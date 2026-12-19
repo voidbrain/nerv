@@ -4,7 +4,7 @@
   "parent": "B-462",
   "title": "Failing test first, then a peer's decision is recorded with a peer channel, not 'telegram'",
   "goal": "Failing test first, then a peer's decision is recorded with a peer channel, not 'telegram'",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A decision relayed by a peer is recorded with its own channel (the peer base); failing test first across the peer handler and the approval store."
   ],

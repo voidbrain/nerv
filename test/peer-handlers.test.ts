@@ -45,13 +45,13 @@ describe('F-080-T01: peer handlers module', () => {
       events: async () => [],
     });
 
-    const ok = await handlers.onDecide('ap-1', 'approve');
-    const rej = await handlers.onDecide('ap-2', 'reject');
+    const ok = await handlers.onDecide('ap-1', 'approve', 'NERV-02');
+    const rej = await handlers.onDecide('ap-2', 'reject', 'NERV-02');
     assert.match(ok, /Approved/);
     assert.match(rej, /Rejected/);
     assert.deepEqual(seen, [
-      { id: 'ap-1', decision: 'approve', source: 'telegram' },
-      { id: 'ap-2', decision: 'reject', source: 'telegram' },
+      { id: 'ap-1', decision: 'approve', source: 'peer:NERV-02' },
+      { id: 'ap-2', decision: 'reject', source: 'peer:NERV-02' },
     ]);
   });
 
