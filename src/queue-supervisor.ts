@@ -211,6 +211,8 @@ const WORDS = {
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
+    diskStill: (gb: string) =>
+      `The worktree sweep is done and the disk is still low: ${gb} GB free, still under ${DISK_MIN_FREE_GB} GB. Free space by hand; the queues stay paused until then.`,
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -283,6 +285,8 @@ const WORDS = {
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
     diskCard: (gb: string) =>
       `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
+    diskStill: (gb: string) =>
+      `La pulizia dei worktree è finita e il disco è ancora basso: ${gb} GB liberi, ancora sotto i ${DISK_MIN_FREE_GB} GB. Libera spazio a mano; le code restano in pausa fino ad allora.`,
   },
 } as const;
 
@@ -311,6 +315,9 @@ export class QueueSupervisor {
   private diskLow = false;
   /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
   private diskSaid = false;
+  /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
+  private diskStill: number | null = null;
+  private diskStillSaid = false;
   /** B-440-T01: the repositories a sweep is running in now. */
   private readonly sweeping = new Set<string>();
   constructor(deps: QueueSupervisorDeps) {
@@ -535,11 +542,30 @@ export class QueueSupervisor {
     }
     if (!this.diskLow) {
       this.diskLow = true;
-      this.sweepAll();
+      this.diskStill = null;
+      this.diskStillSaid = false;
+      // B-441-T14: once the sweeps end, one line in the queue log with what they freed; the notice says if still low.
+      void this.sweepAll().then(() => {
+        const after = this.deps.freeGB?.();
+        if (after === undefined) return;
+        const freed = Math.max(0, after - free);
+        console.log(
+          `Worktree sweep on low disk: freed ${freed.toFixed(1)} GB, ${after.toFixed(1)} GB free` +
+            (after < DISK_MIN_FREE_GB ? `, still under ${DISK_MIN_FREE_GB} GB.` : '.'),
+        );
+        if (after < DISK_MIN_FREE_GB && this.diskLow) this.diskStill = after;
+      });
     }
-    if (!this.diskSaid && this.deps.notify && !this.deps.quiet?.(now)) {
-      this.diskSaid = true;
-      this.deps.notify(this.words.diskCard(free.toFixed(1)));
+    if (this.deps.notify && !this.deps.quiet?.(now)) {
+      const still = this.diskStill !== null && !this.diskStillSaid;
+      if (!this.diskSaid || still) {
+        const parts: string[] = [];
+        if (!this.diskSaid) parts.push(this.words.diskCard(free.toFixed(1)));
+        if (still) parts.push(this.words.diskStill(this.diskStill!.toFixed(1)));
+        this.diskSaid = true;
+        if (still) this.diskStillSaid = true;
+        this.deps.notify(parts.join(' '));
+      }
     }
     return free;
   }
@@ -565,16 +591,20 @@ export class QueueSupervisor {
   }
 
   /** B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). */
-  private sweepAll(): void {
+  private sweepAll(): Promise<void> {
     const sweep = this.deps.sweep;
-    if (!sweep) return;
+    if (!sweep) return Promise.resolve();
+    const all: Promise<void>[] = [];
     for (const repo of this.deps.repos()) {
       if (this.sweeping.has(repo)) continue;
       this.sweeping.add(repo);
-      void sweep(repo)
-        .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
-        .finally(() => this.sweeping.delete(repo));
+      all.push(
+        sweep(repo)
+          .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
+          .finally(() => this.sweeping.delete(repo)),
+      );
     }
+    return Promise.all(all).then(() => undefined);
   }
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */

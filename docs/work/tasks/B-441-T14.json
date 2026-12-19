@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "On low disk, run the worktree sweep",
   "goal": "On low disk, run the worktree sweep",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: free disk under the threshold B-440 uses runs the worktree sweep (B-440) once, logs what it freed, and says so if still low; one line in the queue log and the message"
   ],

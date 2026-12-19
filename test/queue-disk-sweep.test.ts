@@ -93,9 +93,11 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
     w.setFree(12);
     await w.supervisor.tick();
+    await new Promise((r) => setImmediate(r));
     await w.supervisor.tick();
     assert.deepEqual(w.acts, [], 'no start card while the disk is low');
-    assert.equal(w.notes.length, 1, 'one inbox notice, not one per pass');
+    // B-441-T14: the notice, then one more once the sweep leaves the disk still low.
+    assert.equal(w.notes.length, 2, 'two inbox notices, not one per pass');
     assert.match(w.notes[0]!, /12\.0 GB free/);
     assert.deepEqual(w.supervisor.status()[0]!.causes, ['disk']);
     assert.deepEqual(w.swept, ['alpha', 'beta'], 'a low disk sweeps once at the start of the spell');
@@ -104,7 +106,7 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     assert.equal(w.acts.length, 1, 'the queue goes on');
     w.setFree(5);
     await w.supervisor.tick();
-    assert.equal(w.notes.length, 2, 'a new spell says it again');
+    assert.equal(w.notes.length, 3, 'a new spell says it again');
   });
 
   it('holds the low-disk notice during quiet hours and says it after them if the disk is still low', async () => {
@@ -119,6 +121,7 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     assert.deepEqual(w.acts, []);
     assert.deepEqual(w.swept, ['alpha', 'beta'], 'and sweeps at once');
     assert.deepEqual(w.notes, [], 'no notice in quiet hours');
+    await new Promise((r) => setImmediate(r));
     w.at('2030-01-09T08:05:00Z');
     w.setFree(11);
     await w.supervisor.tick();
@@ -173,7 +176,10 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
       await w.supervisor.tick();
       await new Promise((r) => setImmediate(r));
       await w.supervisor.tick();
-      assert.ok(lines.some((l) => /freed 18\.0 GB/.test(l)), lines.join('\n'));
+      assert.ok(
+        lines.some((l) => /freed 18\.0 GB/.test(l)),
+        lines.join('\n'),
+      );
       assert.equal(w.notes.length, 1, 'only the first notice');
     } finally {
       console.log = log;
