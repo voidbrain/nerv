@@ -31,7 +31,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2072,
+      "note": "owner gives the second grant"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
