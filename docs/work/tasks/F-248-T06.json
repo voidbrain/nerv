@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-248-T06",
+  "parent": "F-248",
+  "title": "Queue steps get their runner and model automatically per step (kind, size, credit left); the queue's own choice becomes an override",
+  "goal": "Queue steps get their runner and model automatically per step (kind, size, credit left); the queue's own choice becomes an override",
+  "status": "planned",
+  "acceptance": [
+    "Proposed 2026-12-19, waiting on the owner: when a queue starts a step, NERV picks runner and model from the step's category and size and the credit left, in the owner's pay order (expiring credit, subscriptions, API), shows the choice and its reason on the job, and a queue set to a fixed runner and model keeps it; tested"
+  ],
+  "dependsOn": [
+    "F-248-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
