@@ -4,7 +4,8 @@
  * one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
  * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
  * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
- * Plain TypeScript.
+ * The repositories are public, so anyone can comment: only a verdict by the gh user NERV runs as, or by an OWNER, MEMBER
+ * or COLLABORATOR of the repository, counts. Plain TypeScript.
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -25,10 +26,29 @@ export interface LandGreenResult {
   failing: { pr: number; why: string }[];
 }
 
-/** The latest "Review verdict:" comment: APPROVE or CHANGES, and the head it names; null when there is none. */
-function latestVerdict(comments: unknown): { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null {
+const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+
+interface PrComment {
+  body?: unknown;
+  author?: { login?: unknown } | null;
+  authorAssociation?: unknown;
+}
+
+/**
+ * The latest "Review verdict:" comment by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
+ * COLLABORATOR): APPROVE or CHANGES, and the head it names; null when there is none.
+ */
+function latestVerdict(
+  comments: unknown,
+  viewer: string | null,
+): { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null {
   let found: { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null = null;
-  for (const c of Array.isArray(comments) ? (comments as { body?: unknown }[]) : []) {
+  for (const c of Array.isArray(comments) ? (comments as PrComment[]) : []) {
+    const login = c?.author?.login;
+    const trusted =
+      (viewer !== null && typeof login === 'string' && login === viewer) ||
+      (typeof c?.authorAssociation === 'string' && REVIEWERS.has(c.authorAssociation));
+    if (!trusted) continue;
     const body = typeof c?.body === 'string' ? c.body : '';
     const v = /Review verdict:\s*(APPROVE|CHANGES)\b/.exec(body);
     if (v)
@@ -41,6 +61,7 @@ function latestVerdict(comments: unknown): { verdict: 'APPROVE' | 'CHANGES'; hea
 export function partitionPrs(
   repo: string,
   list: unknown,
+  viewer: string | null = null,
 ): { green: { pr: number; head: string }[]; failing: { pr: number; why: string }[] } {
   const green: { pr: number; head: string }[] = [];
   const failing: { pr: number; why: string }[] = [];
@@ -54,7 +75,7 @@ export function partitionPrs(
       continue;
     }
     if (state.state !== 'open') continue;
-    const review = latestVerdict(raw.comments);
+    const review = latestVerdict(raw.comments, viewer);
     if (state.status === 'failed') failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
     else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
     else if (state.status === 'green' && review?.verdict === 'CHANGES')
@@ -68,7 +89,10 @@ export function partitionPrs(
 /**
  * Review of #2023: the merge-when-green lander holding voidbrain/`repo`'s lock (tools/merge-when-green.mjs, F-141-T01:
  * `<cache>/merge-when-green/voidbrain@<repo>.lock`, and the older `voidbrain-<repo>.lock`), read as the tool reads it: a
- * PID that ended or runs no merge-when-green is stale; null when none holds it.
+ * PID that ended or runs no merge-when-green is stale, and one whose command ps cannot read holds it; null when none
+ * holds it. The folder follows the tool's rule: $XDG_CACHE_HOME when set, else ~/.cache. The service passes
+ * XDG_CACHE_HOME to its children (src/process-client.ts), so a lander run with the service's environment is found; one
+ * run with another XDG_CACHE_HOME than the service's is not (its own lock still refuses a second tool run).
  */
 export function outsideLander(
   repo: string,
@@ -87,11 +111,19 @@ export function outsideLander(
     if (typeof pid !== 'number' || !Number.isInteger(pid)) continue;
     try {
       process.kill(pid, 0);
-      const command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
-      if (!/merge-when-green/.test(command)) continue;
     } catch {
       continue;
     }
+    let command: string | null;
+    try {
+      command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+    } catch {
+      command = null; // ps failed: the lock is held, as the tool reads it (F-141-T03)
+    }
+    if (command !== null && !/merge-when-green/.test(command)) continue;
     const prs = Array.isArray(held.prs) ? held.prs.filter((n): n is number => typeof n === 'number') : [];
     return { pid, prs };
   }
@@ -115,10 +147,12 @@ export async function landGreenPrs(
     list(repo: string): Promise<unknown>;
     /** Review of #2023: a lander outside NERV holding the repository's lock (absent: none is checked). */
     outside?(repo: string): { pid: number; prs: number[] } | null;
+    /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
+    viewer?(): Promise<string | null>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
-  const { green, failing } = partitionPrs(repo, await deps.list(repo));
+  const { green, failing } = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null);
   if (held) return { started: [], running: true, failing };
   const outside = deps.outside?.(repo);
   if (outside) return { started: [], running: true, outside, failing };
@@ -134,9 +168,34 @@ export async function landGreenPrs(
   return { started, running: false, failing };
 }
 
-/** The open PRs of voidbrain/`repo` with what a lander and the failing list need, off the service's event loop. */
+const run = promisify(execFile);
+const ghOptions = () => ({ encoding: 'utf8' as const, env: gitCommandEnv(), timeout: 30_000 });
+
+let viewerLogin: string | undefined;
+/** Review of #2023: the gh user NERV runs as (`gh api user`), cached once read; null when gh cannot say. */
+export async function ghViewer(): Promise<string | null> {
+  if (viewerLogin) return viewerLogin;
+  try {
+    const login = (await run('gh', ['api', 'user', '-q', '.login'], ghOptions())).stdout.trim();
+    if (login) viewerLogin = login;
+    return login || null;
+  } catch {
+    return null;
+  }
+}
+
+/** gh's PR list returns a PR's first 100 comments only (`comments(first: 100)`). */
+const LIST_COMMENTS = 100;
+const LAST_COMMENTS = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    comments(last: ${LIST_COMMENTS}) { nodes { author { login } authorAssociation body } } } } }`;
+
+/**
+ * The open PRs of voidbrain/`repo` with what a lander and the failing list need, off the service's event loop. Review
+ * of #2023: a PR with 100 or more comments has its last 100 read again, so its latest verdict is among them.
+ */
 export async function readOpenPrList(repo: string): Promise<unknown> {
-  const { stdout } = await promisify(execFile)(
+  const { stdout } = await run(
     'gh',
     [
       'pr',
@@ -150,9 +209,35 @@ export async function readOpenPrList(repo: string): Promise<unknown> {
       '--json',
       `number,comments,${PR_VIEW_FIELDS}`,
     ],
-    { encoding: 'utf8', env: gitCommandEnv(), timeout: 30_000 },
+    ghOptions(),
   );
-  return JSON.parse(stdout) as unknown;
+  const list = JSON.parse(stdout) as unknown;
+  for (const raw of Array.isArray(list) ? (list as Record<string, unknown>[]) : []) {
+    if (!Array.isArray(raw?.comments) || raw.comments.length < LIST_COMMENTS || typeof raw.number !== 'number')
+      continue;
+    const last = await run(
+      'gh',
+      [
+        'api',
+        'graphql',
+        '-f',
+        `query=${LAST_COMMENTS}`,
+        '-F',
+        'owner=voidbrain',
+        '-F',
+        `name=${repo}`,
+        '-F',
+        `number=${raw.number}`,
+      ],
+      ghOptions(),
+    );
+    const nodes = (
+      JSON.parse(last.stdout) as { data?: { repository?: { pullRequest?: { comments?: { nodes?: unknown } } } } }
+    ).data?.repository?.pullRequest?.comments?.nodes;
+    if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${raw.number}`);
+    raw.comments = nodes;
+  }
+  return list;
 }
 
 const list = (n: number[]) => n.map((x) => `#${x}`).join(', ');

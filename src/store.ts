@@ -73,7 +73,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
+import { ghViewer, landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
@@ -1739,7 +1739,7 @@ export class Store {
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
-    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander });
+    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander, viewer: ghViewer });
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),
