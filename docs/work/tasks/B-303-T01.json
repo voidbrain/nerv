@@ -4,9 +4,10 @@
   "parent": "B-303",
   "title": "Put the old dashboard's simulation banner inside a landmark",
   "goal": "Put the old dashboard's simulation banner inside a landmark",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "test/axe-routes.browser.mjs prints no reported region line for /dashboard/; the banner's note and buttons are still read and reachable by keyboard."
+    "test/axe-routes.browser.mjs prints no reported region line for /dashboard/; the banner's note and buttons are still read and reachable by keyboard.",
+    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): closed, main already does it. B-154-T03 (aa07e62a2) put the SHADOW UI banner in an <aside aria-label=\"Demo or live data\"> landmark in web/public/dashboard/index.html, its note and buttons unchanged; on origin/main ad4b6a05c, npm run build then node --test test/axe-routes.browser.mjs passed and printed no reported line for any route, so none for /dashboard/. The first attempt on branch queue/nod (PR #1777, closed, branch kept on GitHub) is superseded."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,11 +27,17 @@
     "size": "small",
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.5
+    "reviewed": "2026-12-19",
+    "agentHours": 0,
+    "baselineAgentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1777,
+      "note": "first attempt, superseded by B-154-T03; closed 2026-12-19, branch queue/nod kept"
+    }
+  ],
   "relates": [
     {
       "step": "F-130-T28",
