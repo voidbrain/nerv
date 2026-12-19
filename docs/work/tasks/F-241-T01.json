@@ -4,11 +4,12 @@
   "parent": "F-241",
   "title": "Review class from changed files at PR open (none, quick, design, security/design), stored with the PR's data",
   "goal": "Review class from changed files at PR open (none, quick, design, security/design), stored with the PR's data",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: from a PR's changed files, one class: records, docs or notes only → none; mechanical (version bumps, byte copies, generated views) → quick review; behaviour code (src/, web/src/) → design review; risk-sensitive (git and jobs, approvals and grants, Telegram and outside messages, auth and tokens, sandbox, lifecycle and updates, harness files) → security/design review on the strongest model, required to land",
     "Reuses the risk-sensitive globs tools/plan-verification.mjs reads (.harness.json verification risk), extended there for the areas above, not a second list",
-    "The class is set when the PR opens and stored with the PR's data NERV keeps"
+    "The class is set when the PR opens and stored with the PR's data NERV keeps",
+    "2026-12-20, closed (derived closing, F-034-T02): #1958 merged 2026-12-18 and #2073 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,7 +33,7 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +44,10 @@
     {
       "pr": 2073,
       "note": "review class set at PR open, stored with the PR thread"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [
