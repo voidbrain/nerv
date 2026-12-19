@@ -3,7 +3,15 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
-import { queueHealth, trackIdle, type QueueCause, type QueueIdleStatus } from '../src/queue-idle.ts';
+import {
+  queueHealth,
+  queueHealthHead,
+  queueHealthWait,
+  trackIdle,
+  type QueueCause,
+  type QueueHealth,
+  type QueueIdleStatus,
+} from '../src/queue-idle.ts';
 import { scanStalls, stallLine } from '../src/stall-notices.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -134,5 +142,40 @@ describe('B-441-T01 GET /api/queues/health', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('B-441-T06 queue health words for the River', () => {
+  const words = {
+    rvHealthWorking: 'working',
+    rvHealthWaiting: 'waiting',
+    rvHealthWaitingSince: 'waiting since {time}',
+    rvHealthIdle: 'stuck since {time}',
+  };
+  const when = (iso: string) => iso.slice(11, 16);
+  const health = (over: Partial<QueueHealth>): QueueHealth => ({
+    queue: 1,
+    state: 'working',
+    batch: 1,
+    wait: null,
+    causes: [],
+    since: null,
+    action: null,
+    ...over,
+  });
+  it('says working, waiting with or without since, and stuck since', () => {
+    assert.equal(queueHealthHead(health({}), words, when), 'working');
+    assert.equal(queueHealthHead(health({ state: 'waiting', wait: 'paused' }), words, when), 'waiting');
+    const since = '2026-12-19T12:40:00.000Z';
+    assert.equal(queueHealthHead(health({ state: 'waiting', since }), words, when), 'waiting since 12:40');
+    assert.equal(queueHealthHead(health({ state: 'idle', since }), words, when), 'stuck since 12:40');
+  });
+  it('joins the wait and the action; none while it works or without a wait', () => {
+    const wait = 'Alpha has 23 open PRs (limit 10)';
+    const action = 'starts the next step once the open PRs fall under the limit';
+    assert.equal(queueHealthWait(health({ state: 'idle', wait, action })), `${wait} · ${action}`);
+    assert.equal(queueHealthWait(health({ state: 'waiting', wait })), wait);
+    assert.equal(queueHealthWait(health({ state: 'waiting' })), null);
+    assert.equal(queueHealthWait(health({ wait })), null);
   });
 });

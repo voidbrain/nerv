@@ -4,6 +4,7 @@ import { CommonSettings, commonSettingsPort, commonSettingsService } from './com
 import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
+import { readHostUsage } from './host-usage.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { servedHostNames } from './host-check.ts';
 import { tailnetBase } from './pairing-qr.ts';
@@ -1077,6 +1078,7 @@ try {
             },
             onOffers: (id, tools) => runtime.notePeerOffers(id, tools),
             onFeatures: (id, features) => runtime.notePeerFeatures(id, features),
+            usage: () => readHostUsage(),
             pilots: () => runtime.offeredPilots(),
             onPilots: (id, pilots) => runtime.notePeerPilots(id, pilots),
             operator: () => runtime.ownOperatorEntry(),

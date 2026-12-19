@@ -4,7 +4,7 @@
   "parent": "B-410",
   "title": "A throw in a coding job's success handler still reports its end to the lane",
   "goal": "A throw in a coding job's success handler still reports its end to the lane",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A throw inside the success handler of a coding job (handOff, notify or proposePr) still reports the job's end to its lane once, as a failure with the reason (F-223-T03); test failing first",
     "Found 2026-12-15 in the review of #1662's merge with main"
@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2084,
+      "note": "lane end reported once when the success handler throws; none twice after a package restart"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

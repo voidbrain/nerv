@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-241-T07",
+  "parent": "F-241",
+  "title": "PRs opened by the order job or outside NERV also get a stored review class",
+  "goal": "PRs opened by the order job or outside NERV also get a stored review class",
+  "status": "planned",
+  "acceptance": [
+    "A PR opened by the solution-order job and a PR opened outside NERV (found when NERV first reads it) get a review class stored once, like coding.push_pr PRs; a test covers each path; found in the #2073 review"
+  ],
+  "dependsOn": [
+    "F-241-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2080,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

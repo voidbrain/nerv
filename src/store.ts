@@ -48,6 +48,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { parseActor, type Actor } from './actor.ts';
 import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { PrThreads } from './pr-threads.ts';
+import type { ReviewClass } from './review-class.ts';
 import { StoreAlerts } from './store-alerts.ts';
 import {
   DeliveryChannels,
@@ -352,8 +353,8 @@ export class Store {
   get prThreads(): PrThreads {
     return (this.prThreadsValue ??= new PrThreads(this.db));
   }
-  watchPr(url: string): void {
-    this.prThreads.watch(url);
+  watchPr(url: string, reviewClass?: ReviewClass): void {
+    this.prThreads.watch(url, reviewClass);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {

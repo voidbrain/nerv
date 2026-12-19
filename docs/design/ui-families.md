@@ -22,6 +22,7 @@ Bricks part: **`bx-step-card`**, sizes `full`, `row`, `block` (calendar and Time
 | Workshop, Runway | a block that is a step | `web/src/runway-panel.ts` | `bx-disclosure` | `row` |
 | Workshop, Backlog view | a record's steps | `web/src/backlog-view.ts` | `bx-step-card size="row"` | `row` (done) |
 | Workshop, River | a step in its batch, and in the river's side panel | `bx-river` rows; `rv-panel` in `web/src/river-view.ts` | `bx-river` draws the rows; the side panel is NERV's | `row` |
+| Workshop, River, stacked batch card (override) | a step's two-line card in a stacked batch: its second line wraps, so it ends with its hours and ~HH:MM and a carried step's reason stays readable | `.rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-meta-text` in `web/src/river-view.ts` (𖣂 NERV:B-458-T01) | `bx-step-card` (two-line row) cuts the line with an ellipsis; a local CSS override of Bricks' internal classes until 🧱 Bricks:B-077-T02 (bricks#539) adds a wrap option, then it goes | `row` |
 | Workshop, Timeline | a step as a bar; as a calendar item | `web/src/timeline-view.ts` | `bx-gantt`, `bx-calendar` draw their own | `bar`, `block` |
 | Workshop search | a record or step found | `web/src/live-index-search.ts` | `bx-search-popover` draws its own rows | `row` |
 | /full, Agenda | to-dos, landed today, in progress, next per project | `web/src/agenda-card.ts` | none | `row` |
@@ -34,7 +35,7 @@ Bricks parts: **`bx-disclosure`** for a folding group, **`bx-batch-band`** for a
 
 | Group | Where | Code | Bricks today |
 |---|---|---|---|
-| Batch (a queue's closed run) | River | `bx-river` columns, `web/src/river-view.ts` | `bx-river` (`bx-batch-band` is not used in NERV) |
+| Batch (a queue's closed run) | River | `bx-river` columns, `web/src/river-view.ts` | `bx-river`, which draws each batch with `bx-batch-band` (NERV does not use `bx-batch-band` directly) |
 | Session (an owner session on a day) | Your turn rows | `wg-turn-sess` in `web/src/work-graph.ts` | none |
 | Night (a night run's slot) | Timeline calendar | `web/src/timeline-view.ts` | `bx-calendar` |
 | Kanban column | Workshop, Kanban | `wg-group` in `web/src/work-graph.ts` | none |
