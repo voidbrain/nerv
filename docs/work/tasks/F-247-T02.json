@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-247-T02",
+  "parent": "F-247",
+  "title": "Screenshot check brief: build the app, capture each step's view at 1440 and 1600 px, compare to acceptance and mock",
+  "goal": "Screenshot check brief: build the app, capture each step's view at 1440 and 1600 px, compare to acceptance and mock",
+  "status": "planned",
+  "acceptance": [
+    "One brief for a queue job: build the app from main, open the step's view with invented or copied data, capture at 1440 and 1600 px (and the step's own width when it names one), compare with its acceptance and the approved mock where one exists; close the step with the screenshot as evidence, or reopen it with what differs",
+    "Device, owner, live-service and hardware checks are refused by the brief and stay with their owners"
+  ],
+  "dependsOn": [
+    "F-247-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
