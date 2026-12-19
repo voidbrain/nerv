@@ -103,7 +103,7 @@ test(
         // F-130-T18: the bricks stat keeps the workspace look (padding, corners, line height of the old stat).
         assert.deepEqual(
           await evaluate(
-            `(() => { const s = ${remindersStat}; const c = getComputedStyle(s); return [c.paddingTop, c.paddingLeft, c.borderTopLeftRadius, getComputedStyle(s.querySelector('.label')).lineHeight, s.getAttribute('role')]; })()`,
+            `(() => { const s = ${remindersStat}; const c = getComputedStyle(s); return [c.paddingTop, c.paddingLeft, c.borderTopLeftRadius, getComputedStyle(s.querySelector('.bx-stat-label')).lineHeight, s.getAttribute('role')]; })()`,
           ),
           ['10px', '12px', '6px', 'normal', 'group'],
         );

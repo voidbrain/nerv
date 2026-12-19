@@ -4,7 +4,7 @@
   "parent": "F-207",
   "title": "Paste text inside each owner step as code blocks with a copy button; the separate section goes",
   "goal": "Paste text inside each owner step as code blocks with a copy button; the separate section goes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-11 (~18:40), screenshot of \"To paste in each session\": \"To paste in each session shouldnt be inside their items? maybe an expandable section or the details dialog?\" and \"they have id, no icon, no formatting. a \"code\" section for each copy past, button to copy\"",
     "Found on 2026-12-11: the section is the Timeline calendar list of F-170-T10 (web/src/timeline-view.ts, tl-cal-paste); the Today card of F-171-T02 (web/src/agenda-card.ts) prints the same \"To paste:\" lines",
@@ -51,6 +51,10 @@
     {
       "pr": 1598,
       "note": "2026-12-13 gap review proposal 5"
+    },
+    {
+      "pr": 2079,
+      "note": "paste blocks in each owner step; separate section gone"
     }
   ],
   "areas": [

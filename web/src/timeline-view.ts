@@ -331,26 +331,13 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           [group]="g"
           [repos]="repos()"
           [working]="working()"
+          [paste]="pasteById()"
           (stepOpen)="stepOpen.emit($event)"
           (closed)="groupId.set(null)"
         />
       }
       <p class="meta" data-testid="tl-cal-hint">{{ t().tlMoveHint }}</p>
       <p class="meta" data-testid="tl-cal-basis">{{ basisText() }}</p>
-      @if (sessionPaste().length) {
-        <section class="tl-paste" data-testid="tl-cal-paste" [attr.aria-label]="t().tlPasteHeading">
-          <h3 class="tl-h">{{ t().tlPasteHeading }}</h3>
-          @for (s of sessionPaste(); track s.day + s.time) {
-            <p class="tl-bar"><strong>{{ s.when }}</strong></p>
-            @for (step of s.steps; track step.id) {
-              <p class="meta">{{ step.line }} · {{ t().agPaste }}</p>
-              @for (p of step.paste; track p) {
-                <code class="tl-paste-code">{{ p }}</code>
-              }
-            }
-          }
-        </section>
-      }
       </details>
       <details class="tl-sec" data-testid="tl-sec-unscheduled" open>
       <summary class="tl-h">{{ t().tlUnscheduled }} ({{ unscheduled().length }})</summary>
@@ -445,11 +432,6 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     .tl-group {
       max-block-size: 60vh;
       margin-block: 8px;
-    }
-    .tl-paste-code {
-      display: block;
-      margin-block-end: 4px;
-      overflow-wrap: anywhere;
     }
     .tl-bar,
     .tl-sum {
@@ -801,8 +783,6 @@ export class TimelineView {
   /** F-181-T13: the calendar keeps its hour grid; this switches it to the day-cell look the river's plan uses. */
   protected readonly planner = signal(false);
   private readonly shownForecast = computed(() => (this.changed() ? this.whatIf() : this.current()));
-  private readonly titles = computed(() => new Map(this.nodes().map((n) => [n.id, n.title])));
-  private readonly line = (id: string) => `${id} · ${this.titles().get(id) ?? ''}`;
   /** The owner's sessions: proposed by the forecast until the owner keeps or moves them. */
   protected readonly calSessions = computed<CalendarSession[]>(() =>
     this.shownForecast().sessions.map((s) => ({
@@ -1025,21 +1005,8 @@ export class TimelineView {
   /** F-170-T04: the saved baselines, newest first, the chosen one (the newest by default) and its comparison. */
   private readonly session = inject(Session);
   /** F-170-T10: each owner step's text to paste (its acceptance's code spans), from the agenda's to-dos. */
-  private readonly pasteById = signal(new Map<string, readonly string[]>());
+  protected readonly pasteById = signal(new Map<string, readonly string[]>());
   protected readonly weekdayNames = computed(() => this.t().tlWeekdays.split(','));
-  /** F-170-T10: the shown sessions that have something to paste, each step with its text. */
-  protected readonly sessionPaste = computed(() =>
-    this.shownForecast()
-      .sessions.map((s) => ({
-        day: s.day,
-        time: s.time ?? '',
-        when: `${this.dayText(s.day)}${s.time ? ' ' + s.time : ''}`,
-        steps: s.items
-          .map((id) => ({ id, line: this.line(id), paste: this.pasteById().get(id) ?? [] }))
-          .filter((x) => x.paste.length),
-      }))
-      .filter((s) => s.steps.length),
-  );
   protected readonly baselines = signal<BaselineSummary[]>([]);
   protected readonly chosen = signal<number | null>(null);
   private readonly baseline = signal<Baseline | null>(null);

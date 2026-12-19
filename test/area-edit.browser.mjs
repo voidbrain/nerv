@@ -132,7 +132,9 @@ test(
         await until(`(${lane}).join() === 'alpha:F-001-T01,now:divider,alpha:F-001-T02'`, 30000);
 
         // The pin from Core dropped below the line of Docs asks first; Move opens the retag PR behind the card.
-        await evaluate(click('[data-testid="wg-arrange-lane"] li[data-item-id="alpha:F-001-T01"] .move-down'));
+        await evaluate(
+          click('[data-testid="wg-arrange-lane"] li[data-item-id="alpha:F-001-T01"] .bx-sortable-list-move-down'),
+        );
         await until(`!!document.querySelector('[data-testid="wg-move-confirm"]')`, 10000);
         assert.match(
           await evaluate(`document.querySelector('[data-testid="wg-move-confirm"]').textContent`),
