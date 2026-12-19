@@ -7,11 +7,18 @@
   "status": "planned",
   "acceptance": [
     "On idle: an interrupted or finished batch gets its next batch frozen and its card sent; a self-update left uncertain is never released by NERV (F-005: the release is the owner's confirmed step, a safeguard) but is said within minutes with the copy-paste recovery and its cause (B-364); a job that ended without progress gets its step marked from its PR (B-437); a repository over its open-PR limit gets a lander for its green PRs and the failing ones named; a known flaky check is re-run once; low disk runs the sweep (B-440). Each action is one line in the queue's log and the message; failing test first per fix.",
-    "2026-12-18: depends on B-437-T01 (job without progress) and B-440-T01 (disk sweep): two of its six self-fixes need them; queues refroze it and skipped it as too big. Split into one step per fix when those land."
+    "2026-12-18: depends on B-437-T01 (job without progress) and B-440-T01 (disk sweep): two of its six self-fixes need them; queues refroze it and skipped it as too big. Split into one step per fix when those land.",
+    "2026-12-19: split into one step per fix now that B-437 and B-440 are closed: B-441-T10, B-441-T11, B-441-T12, B-441-T13, B-441-T14; the first fix (freeze the next batch and send its card on idle) is F-185-T37. This step closes when they do."
   ],
   "dependsOn": [
     "B-437-T01",
-    "B-440-T01"
+    "B-440-T01",
+    "B-441-T10",
+    "B-441-T11",
+    "B-441-T12",
+    "B-441-T13",
+    "B-441-T14",
+    "F-185-T37"
   ],
   "resources": [
     "AGENTS.md"
@@ -28,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
     "reviewed": "2026-12-17",
-    "agentHours": 3
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
