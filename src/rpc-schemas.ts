@@ -174,6 +174,12 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'queue.landGreen': {
+    type: 'object',
+    required: ['repo'],
+    properties: { repo: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' } },
+    additionalProperties: false,
+  },
   'queue.stopJob': {
     type: 'object',
     required: ['queue'],
