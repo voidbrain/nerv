@@ -4,7 +4,7 @@
   "parent": "B-469",
   "title": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
   "goal": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests (already committed, red on main): test/browser-suite-coverage.test.ts and test/bricks-first.test.ts. After the fix both pass, and agenda-card, paste-blocks-phone, workshop-calendar-paste, plan-column-panel and workshop-river browser tests stay green after npm run build.",
     "Relates to F-207-T01 (PR #2079), which added the browser test and the two details elements"
@@ -35,7 +35,9 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    2100
+  ],
   "areas": [
     "ci-and-tests"
   ]
