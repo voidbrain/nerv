@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-452-T03",
+  "parent": "B-452",
+  "title": "A running job's commit never breaks git fetch in the primary repository",
+  "goal": "A running job's commit never breaks git fetch in the primary repository",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: while a queue job runs and has committed in its private object folder, git fetch and git worktree add in the primary repository and other worktrees still succeed (the job worktree's HEAD names no commit missing from the shared objects, or NERV keeps the job's objects reachable)",
+    "Evidence 2026-12-19 13:21: job nerv:F-191-T11 (Queue 1) running; its HEAD fe808148e names a commit missing from the shared objects; every git fetch failed with 'bad object worktrees/job-f-191-t11-050a272b/HEAD', blocking worktree creation and landers until the job ends"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
