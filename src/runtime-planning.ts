@@ -191,6 +191,7 @@ export class RuntimePlanning {
         reply = withRemoteResults(
           reply,
           (await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => [])) as string[],
+          lang(),
         ).slice(0, 4000);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
