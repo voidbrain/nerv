@@ -17,8 +17,7 @@ for (const name of CARD_TOOLS) {
   test(`${name} waits for the owner's card at Sync Ratio 90`, () => {
     const tool = builtinTools.find((t) => t.name === name);
     const action: Action = { tool: name, args: {}, trust: 'trusted', stage: 'production', cost: 0 };
-    const casper = { seat: 'casper', vote: 'approve', reason: 'ok', confidence: 1 } as const;
-    const result = ballot(action, tool, defaultPolicy, 0, casper);
+    const result = ballot(action, tool, defaultPolicy, 0, { seat: 'casper', vote: 'approve', reason: 'ok', confidence: 1 });
     assert.equal(result.sync.value, 90);
     assert.equal(result.outcome, 'approval');
     assert.equal(result.reason, 'Every call of this tool waits for the owner.');

@@ -4,12 +4,11 @@
   "parent": "B-424",
   "title": "Hold the other solution PR tools to the Orange card the Workshop design names",
   "goal": "solution.positions_pr, solution.area_edit_pr, solution.notes_pr and solution.new_record_pr (also proposed from src/finding-send.ts:99) wait for the owner's card at any Sync Ratio, like solution.reorder_pr since B-424-T01: today none has card: true, so each is granted on its own at Sync Ratio >= 80",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a Casper approval at Sync Ratio 90 on each tool the design puts behind the Orange card gives approval; each tool's design line is cited",
     "2026-12-15, reviewer's list (review of #1809): solution.positions_pr, solution.area_edit_pr, solution.notes_pr, solution.new_record_pr (also via src/finding-send.ts:99) lack card: true and auto-grant at Sync >= 80",
-    "2026-12-19 (closing sweep of stale PRs): brought onto main from branch queue/s2-1215 (PR #1809, closed, branch kept); not started. Main still has no card: true on these tools.",
-    "2026-12-19, implemented (Q-03 batch 26, branch queue/q3-b26, job branch of this step): failing test first (test/solution-pr-card.test.ts, commit 2530f3b73: a Casper approval at confidence 1, Sync Ratio 90, grants each of the four tools; design docs/decisions/workshop-v2.md l.11, l.61); fix: card: true on solution.positions_pr, solution.area_edit_pr, solution.notes_pr and solution.new_record_pr in src/executors.ts, so src/finding-send.ts:99's proposal waits for the card too. Not done here: solution.reorder_pr still lacks card: true on main (B-424-T01 is not on main). Local: the new test and unit tests; the git-init join tests (area-edit, new-record, positions) cannot run in the job sandbox, CI runs them. PR number: set when NERV opens it."
+    "2026-12-19 (closing sweep of stale PRs): brought onto main from branch queue/s2-1215 (PR #1809, closed, branch kept); not started. Main still has no card: true on these tools."
   ],
   "dependsOn": [],
   "resources": [
@@ -41,6 +40,10 @@
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2093,
+      "note": "implementation"
     }
   ],
   "areas": [
