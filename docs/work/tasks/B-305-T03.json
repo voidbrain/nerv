@@ -44,5 +44,12 @@
   ],
   "areas": [
     "security"
+  ],
+  "relates": [
+    {
+      "step": "B-305-T01",
+      "kind": "distinct",
+      "why": "T01 triaged the 29 alerts opened 2026-12-05 to 2026-12-12; T03 covers four new ones (146, 148, 150, 151) opened since 2026-12-13"
+    }
   ]
 }
