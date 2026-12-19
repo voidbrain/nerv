@@ -184,3 +184,139 @@ test('F-121-T06: an unknown part among several asks back and slices nothing', as
   assert.equal(out.reply.needsAnswer, true);
   assert.match(out.reply.reply, /elica/);
 });
+
+// Smoke as Blueprints serves it on 2026-12-19 (aos-5 5.1): the left and the right foot (two of each on the drone) and
+// the GPS buzzer fin, all TPU; part names and ids as Blueprints keeps them, file contents invented.
+interface FixturePart {
+  part: string;
+  name: string;
+  side: 'left' | 'right' | 'none';
+  qty: number;
+  aliases?: string[];
+}
+const smokeRead = (parts: FixturePart[]): GrantedRead => {
+  const bytes = (part: string) => Buffer.from(`solid ${part}\nendsolid ${part}\n`);
+  return async (_server, tool, args) => {
+    if (tool === 'get_drone')
+      return { drone: { name: 'Smoke', colour: 'black', blueprint: { id: 'aos-5', version: '5.1' } } };
+    const printed = parts.map((p) => ({
+      part: p.part,
+      name: p.name,
+      qty: p.qty,
+      positions: [],
+      material: 'TPU',
+      ...(p.aliases ? { aliases: p.aliases } : {}),
+    }));
+    if (tool === 'blueprint_lookup') return { printed };
+    const p = parts.find((x) => x.part === args.part)!;
+    const b = bytes(p.part);
+    return {
+      ...printed.find((x) => x.part === args.part)!,
+      side: p.side,
+      printProfile: 'Generic TPU',
+      files: [
+        {
+          name: `${p.part}.stl`,
+          sha256: `sha256:${hash(b)}`,
+          ...(args.bytesOf ? { base64: b.toString('base64') } : {}),
+        },
+      ],
+    };
+  };
+};
+const SMOKE: FixturePart[] = [
+  { part: 'aos5-foot-left', name: 'AOS 5 foot, left', side: 'left', qty: 2 },
+  { part: 'aos5-foot-right', name: 'AOS 5 foot, right', side: 'right', qty: 2 },
+  { part: 'gps-buzzer-fin', name: 'GPS buzzer fin', side: 'none', qty: 1 },
+];
+const smokeFile = (part: string) => {
+  const b = Buffer.from(`solid ${part}\nendsolid ${part}\n`);
+  return { file: `blueprints/aos-5/${part}.stl`, sha256: hash(b), bytes: b.length };
+};
+
+// B-455-T01: sortie S-CF2B: "stampa i piedini di Smoke" asked which foot. A plural part word with no side means the
+// pair: one left and one right; a count doubles both; a singular word with no side still asks.
+for (const [phrase, copies] of [
+  ['stampa i piedini di Smoke', 1],
+  ['stampa i piedi di Smoke', 1],
+  ['stampa i braccetti di Smoke', 1],
+  ['print the feet for Smoke', 1],
+  ['stampa i piedini di Smoke, due copie', 2],
+] as const) {
+  test(`B-455-T01: "${phrase}" prepares the left and the right foot, ${copies} each`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    assert.deepEqual(out.prepared.request.part, smokeFile('aos5-foot-left'));
+    assert.equal(out.prepared.request.copies ?? 1, copies);
+    assert.deepEqual(out.prepared.request.others, [{ ...smokeFile('aos5-foot-right'), copies }]);
+    assert.equal(out.prepared.request.prints, 1);
+  });
+}
+
+test('B-455-T01: a singular part word with no side still asks which one', async () => {
+  const out = await prepareBlueprintPrint('print the foot for Smoke', smokeRead(SMOKE));
+  assert.ok('reply' in out, JSON.stringify(out));
+  assert.equal(out.reply.needsAnswer, true);
+  assert.match(out.reply.reply, /AOS 5 foot, left \(left\).*AOS 5 foot, right \(right\)/);
+});
+
+// B-455-T02: an Italian request gets the blueprint print questions in Italian; an English one keeps English.
+test('B-455-T02: "stampa il piedino di Smoke" asks which one in Italian', async () => {
+  const out = await prepareBlueprintPrint('stampa il piedino di Smoke', smokeRead(SMOKE));
+  assert.ok('reply' in out, JSON.stringify(out));
+  assert.equal(out.reply.needsAnswer, true);
+  assert.match(out.reply.reply, /^"piedino" corrisponde a più parti stampate di Smoke \(aos-5 5\.1\): .*Quale\?$/);
+});
+
+test('B-455-T02: an unknown part in an Italian request is asked back in Italian', async () => {
+  const out = await prepareBlueprintPrint("stampa l'elica di Smoke", smokeRead(SMOKE));
+  assert.ok('reply' in out, JSON.stringify(out));
+  assert.match(
+    out.reply.reply,
+    /^Smoke \(aos-5 5\.1\) non ha la parte stampata "elica" in Blueprints\. Le sue parti stampate: .*Quale\?$/,
+  );
+});
+
+test('B-455-T02: the same question in an English request stays in English', async () => {
+  const out = await prepareBlueprintPrint("print Smoke's propeller", smokeRead(SMOKE));
+  assert.ok('reply' in out, JSON.stringify(out));
+  assert.match(out.reply.reply, /^Smoke \(aos-5 5\.1\) has no printed part "propeller" in Blueprints\./);
+});
+
+// F-121-T06 (owner 2026-12-18): "una coppia di piedini", "un paio di piedini", "a pair of feet": the left and right foot.
+for (const phrase of [
+  'stampa una coppia di piedini per Smoke',
+  'stampa un paio di piedini per Smoke',
+  'print a pair of feet for Smoke',
+]) {
+  test(`F-121-T06: "${phrase}" prepares one left and one right foot`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    assert.deepEqual(out.prepared.request.part, smokeFile('aos5-foot-left'));
+    assert.equal(out.prepared.request.copies ?? 1, 1);
+    assert.deepEqual(out.prepared.request.others, [{ ...smokeFile('aos5-foot-right'), copies: 1 }]);
+  });
+}
+
+// B-457-T01: part nicknames come from Blueprints' blueprint_lookup; NERV matches them as it matches the name.
+test('B-457-T01: a nickname blueprint_lookup lists for a part finds it', async () => {
+  const parts: FixturePart[] = [
+    ...SMOKE,
+    { part: 'aos5-camera-bumper', name: 'AOS 5 camera bumper', side: 'none', qty: 1, aliases: ['paraurti', 'musetto'] },
+  ];
+  const out = await prepareBlueprintPrint('stampa il musetto di Smoke', smokeRead(parts));
+  assert.ok('prepared' in out, JSON.stringify(out));
+  assert.deepEqual(out.prepared.request.part, smokeFile('aos5-camera-bumper'));
+  assert.equal(out.prepared.request.others, undefined);
+});
+
+// B-457-T01, owner 2026-12-19: "stampa la pinna di Smoke": the GPS buzzer fin, also while Blueprints serves no aliases.
+for (const phrase of ['stampa la pinna di Smoke', 'print the fin for Smoke']) {
+  test(`B-457-T01: "${phrase}" prepares the GPS buzzer fin`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    assert.deepEqual(out.prepared.request.part, smokeFile('gps-buzzer-fin'));
+    assert.equal(out.prepared.request.copies ?? 1, 1);
+    assert.equal(out.prepared.request.others, undefined);
+  });
+}
