@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "The queue page shows per day and per queue how many jobs merged, repeated a step, ended with no result, failed or had their PR closed, with the reason group, and dollars spent per landed job for claude-sdk runs",
-    "A test reads queue_jobs fixtures and gets the same counts as the 2026-12-19 hand count (178 jobs: 55 merged, 51 duplicate, 28 no result)"
+    "A test reads queue_jobs fixtures and gets the same counts as the 2026-12-19 hand count (178 jobs: 55 merged, 51 duplicate, 28 no result)",
+    "The queue card or River row shows a job that ended skipped as skipped, never with the green done check (owner 2026-12-19: F-005-T29 and F-008-T06 looked complete)"
   ],
   "dependsOn": [
     "B-467-T01"
