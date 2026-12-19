@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "On low disk, run the worktree sweep",
   "goal": "On low disk, run the worktree sweep",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Failing test first: free disk under the threshold B-440 uses runs the worktree sweep (B-440) once, logs what it freed, and says so if still low; one line in the queue log and the message"
+    "Failing test first: free disk under the threshold B-440 uses runs the worktree sweep (B-440) once, logs what it freed, and says so if still low; one line in the queue log and the message",
+    "2026-12-19, closed (derived closing, F-034-T02): #2024 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,17 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2024,
       "note": "queue coding job"
+    },
+    {
+      "pr": 2050,
+      "note": "derived closing 2026-12-19"
     }
   ],
   "areas": [

@@ -4,9 +4,10 @@
   "parent": "F-174",
   "title": "Owner: answer the 5 questions in the text suggestions design (docs/design/F-174-T20.md)",
   "goal": "Owner: answer the 5 questions in the text suggestions design (docs/design/F-174-T20.md)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner answers the 5 questions of docs/design/F-174-T20.md in chat, in plain words; the answers and their date go in the design and F-174's Notes before any text suggestion code"
+    "The owner answers the 5 questions of docs/design/F-174-T20.md in chat, in plain words; the answers and their date go in the design and F-174's Notes before any text suggestion code",
+    "Owner 2026-12-19 in chat: \"ok\" to all: the design is approved and every recommended answer is taken"
   ],
   "dependsOn": [
     "F-174-T20"
@@ -29,7 +30,8 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.25
+    "agentHours": 0,
+    "ownerHours": 0
   },
   "category": "owner-check",
   "prs": [],

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-247",
+  "kind": "feature",
+  "title": "Agent screenshot checks for implemented steps that wait only on a look",
+  "priority": "P2",
+  "opened": "2026-12-19",
+  "reviewed": "2026-12-19"
+}

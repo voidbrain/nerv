@@ -530,7 +530,7 @@ const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
  * with the reason, nothing frozen, when the work graph cannot be read. B-441-T09: one freeze per queue at a time
  * (`queue N close` and `queue N next` race), and an answer within the deadline while it still runs. B-445-T07: a step a
  * merged PR names goes in as verify-and-close; when a repository's merged work cannot be read, its steps go in as
- * normal jobs and the note says so.
+ * normal jobs and the note says so. B-445-T05: a step an open PR names (title or head branch) is left out as taken.
  */
 export async function readQueueNext(
   options: { home?: string; toolsProcess: () => ProcessClient; deadlineMs?: number; shipped?: ShippedReader },
@@ -554,7 +554,12 @@ export async function readQueueNext(
       const nodes = view.graph.nodes;
       const ready = nodes.filter((n) => n.kind === 'step' && agentCanStart(n)).map((n) => n.id);
       const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
-      const { sources, unread } = await (options.shipped ?? shippedWork).read(repos);
+      const reader = options.shipped ?? shippedWork;
+      // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
+      const [{ sources, unread }, open] = await Promise.all([reader.read(repos), reader.readOpen(repos)]);
+      const openPrs = new Map(
+        [...shippedSteps(ready, open.sources)].map(([step, ref]) => [step, Number(ref.slice('PR #'.length))]),
+      );
       // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named
       // first.
       const r = queues.next(
@@ -564,10 +569,16 @@ export async function readQueueNext(
         await releases.unreleased(nodes),
         named,
         shippedSteps(ready, sources),
+        openPrs,
       );
-      const said = unread.map(
-        (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
-      );
+      const said = [
+        ...unread.map(
+          (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
+        ),
+        ...open.unread.map(
+          (u) => ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+        ),
+      ];
       return said.length ? { ...r, note: r.note + said.join('') } : r;
     })().finally(() => running.delete(queue));
     running.set(queue, freeze);
