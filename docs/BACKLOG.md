@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 891.25 h agent + 29.75 h owner across 593 open steps of 117 features and 105 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 893.75 h agent + 29.75 h owner across 595 open steps of 117 features and 105 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -608,60 +608,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-445"></a>[🐞 B-445](#top)
-
-**x**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) (Planned).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-17/18: queue 1 froze B-441-T03/T04/T05 in batches 31, 32 and 33 and F-185-T35 in 34 and 35; queue 3 froze B-441-T03/T05 and bricks:F-017-T05 in batch 3. Each was skipped (too big, owner check, needs a draft PR, release outside jobs) or done with its PR still open, and the next freeze took it again: the queue spent hours idle or re-skipping. Records fixed by hand (category owner-check, dependsOn) in #1924. |
-| **Reproduce** | nerv queue 1 skip STEP --note ...; close the batch; nerv queue 1 next: the same STEP is frozen again. |
-| **Check** | A freeze leaves out a step the queue skipped in its last batch with a reason that still holds (until its record changes, a dependency lands, or the owner reopens it) and a step marked done in a batch whose PR is still open; the skip reason shows on the step in Workshop; failing test first with the 2026-12-17 shape. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-445-t03"></a>B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) | — | 0 h | 0.5 h | Planned | updates-and-reliability | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟢 Small | <a id="b-445-t05"></a>B-445-T05 — Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented: done, running or open-PR steps held, freeze note names where |
-| 🟢 Small | <a id="b-445-t06"></a>B-445-T06 — Failing test first: a freeze leaves out a step any queue skipped while its skip reason holds, not only the queue's own last batch | — | 0 h | 0 h | Implemented; verification pending | updates-and-reliability | [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented with B-445-T05: a job's skip is marked, held in every queue |
-| 🟢 Small | <a id="b-445-t07"></a>B-445-T07 — The queue's freeze callers read merged PRs and main commits and pass them to QueueStore.next as shipped work | — | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #2011](https://github.com/voidbrain/nerv/pull/2011) folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader) |
-| 🟢 Small | **Total** | — | 0 h (0 of 7 steps recorded) | 0.5 h | 3 of 7 completed | | |
-
-<details><summary>Done steps (3)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-445-t01"></a>B-445-T01 — A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop | — | 0 h | Completed | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
-| — | <a id="b-445-t02"></a>B-445-T02 — Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check | — | 0 h | Completed | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #2011](https://github.com/voidbrain/nerv/pull/2011) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 |
-| — | <a id="b-445-t04"></a>B-445-T04 — The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01 | — | 0 h | Completed | [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-445.md) · [Notes](work/notes/B-445/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #2011](https://github.com/voidbrain/nerv/pull/2011) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T04: [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented: done, running or open-PR steps held, freeze note names where · B-445-T06: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented with B-445-T05: a job's skip is marked, held in every queue · B-445-T07: [PR #2011](https://github.com/voidbrain/nerv/pull/2011) folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader). — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-17 |
-| Verification | Pending |
-| Reviewed | 2026-12-17 |
-
-</details>
-
----
-
 ### <a id="b-172"></a>[🐞 B-172](#top)
 
 **A main named before coordinator relocation holds no coordinator state, so it cannot name a standby and the relocation cannot start**
@@ -1136,6 +1082,62 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-442-T01: [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-445"></a>[🐞 B-445](#top)
+
+**x**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17/18: queue 1 froze B-441-T03/T04/T05 in batches 31, 32 and 33 and F-185-T35 in 34 and 35; queue 3 froze B-441-T03/T05 and bricks:F-017-T05 in batch 3. Each was skipped (too big, owner check, needs a draft PR, release outside jobs) or done with its PR still open, and the next freeze took it again: the queue spent hours idle or re-skipping. Records fixed by hand (category owner-check, dependsOn) in #1924. |
+| **Reproduce** | nerv queue 1 skip STEP --note ...; close the batch; nerv queue 1 next: the same STEP is frozen again. |
+| **Check** | A freeze leaves out a step the queue skipped in its last batch with a reason that still holds (until its record changes, a dependency lands, or the owner reopens it) and a step marked done in a batch whose PR is still open; the skip reason shows on the step in Workshop; failing test first with the 2026-12-17 shape. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-445-t03"></a>B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) | — | 0 h | 0.5 h | Planned | — | — | updates-and-reliability | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
+| 🟢 Small | <a id="b-445-t05"></a>B-445-T05 — Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names | — | 0 h | 0 h | Implemented; verification pending | — | [B-445-T08](#b-445-t08), [B-445-T09](#b-445-t09) | updates-and-reliability | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented: done, running or open-PR steps held, freeze note names where |
+| 🟢 Small | <a id="b-445-t06"></a>B-445-T06 — Failing test first: a freeze leaves out a step any queue skipped while its skip reason holds, not only the queue's own last batch | — | 0 h | 0 h | Implemented; verification pending | — | — | updates-and-reliability | [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented with B-445-T05: a job's skip is marked, held in every queue |
+| 🟢 Small | <a id="b-445-t07"></a>B-445-T07 — The queue's freeze callers read merged PRs and main commits and pass them to QueueStore.next as shipped work | — | 0 h | 0 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2011](https://github.com/voidbrain/nerv/pull/2011) folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader) |
+| 🟡 Medium | <a id="b-445-t08"></a>B-445-T08 — A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step | — | 0 h | 1.5 h | Planned | [B-445-T05](#b-445-t05) | — | coding-agents | [PR #2055](https://github.com/voidbrain/nerv/pull/2055) |
+| 🟢 Small | <a id="b-445-t09"></a>B-445-T09 — Freeze notes: an owner-named step done by the same queue says so; a failed open-PR read has a test | — | 0 h | 1 h | Planned | [B-445-T05](#b-445-t05) | — | coding-agents | [PR #2055](https://github.com/voidbrain/nerv/pull/2055) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 9 steps recorded) | 3 h | 3 of 9 completed | | | | |
+
+<details><summary>Done steps (3)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-445-t01"></a>B-445-T01 — A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop | — | 0 h | Completed | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
+| — | <a id="b-445-t02"></a>B-445-T02 — Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check | — | 0 h | Completed | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #2011](https://github.com/voidbrain/nerv/pull/2011) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 |
+| — | <a id="b-445-t04"></a>B-445-T04 — The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01 | — | 0 h | Completed | [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-445.md) · [Notes](work/notes/B-445/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #2011](https://github.com/voidbrain/nerv/pull/2011) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T04: [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented: done, running or open-PR steps held, freeze note names where · B-445-T06: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented with B-445-T05: a job's skip is marked, held in every queue · B-445-T07: [PR #2011](https://github.com/voidbrain/nerv/pull/2011) folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader) · B-445-T08: [PR #2055](https://github.com/voidbrain/nerv/pull/2055) · B-445-T09: [PR #2055](https://github.com/voidbrain/nerv/pull/2055). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
