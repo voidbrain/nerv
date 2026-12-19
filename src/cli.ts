@@ -351,17 +351,30 @@ try {
               : 'No facts yet.',
           );
         } else if (sub === 'episodes') {
-          const list = m.episodes();
+          const list = m.recallableEpisodes();
           console.log(
             list.length
               ? list
                   .map(
                     (e) =>
-                      `${e.until.slice(0, 16)}  ${e.exchanges} exchange(s), ${e.proposed} proposed  ${e.summary || '(nothing to consolidate)'}`,
+                      `${e.id.slice(0, 8)}  ${e.until.slice(0, 16)}  ${e.tainted ? 'tainted' : 'trusted'}  ${e.exchanges} exchange(s), ${e.proposed} proposed  ${e.summary || '(nothing to consolidate)'}`,
                   )
                   .join('\n')
               : 'No episodes yet.',
           );
+        } else if (sub === 'forget-episode' || sub === 'restore-episode') {
+          const forget = sub === 'forget-episode';
+          const match = m.episodes(100).filter((e) => e.id.startsWith(id ?? '-') && !!e.forgotten !== forget);
+          if (match.length !== 1)
+            throw new Error(
+              match.length
+                ? 'Several episodes start with that id; give more of it.'
+                : `No ${forget ? 'recallable' : 'forgotten'} episode with that id (see memory episodes).`,
+            );
+          const e = match[0]!;
+          if (forget) m.forgetEpisode(e.id, 'owner');
+          else m.restoreEpisode(e.id, 'owner');
+          console.log(`${forget ? 'Forgot' : 'Restored'} episode ${e.id.slice(0, 8)}.`);
         } else if (sub === 'add') {
           const f = m.add([id, ...rest].join(' '), 'owner');
           console.log(`Remembered ${f.id.slice(0, 8)}: ${f.text}`);
@@ -387,7 +400,10 @@ try {
                 .map((h) => `${h.created}  ${h.kind}  ${h.source}  ${h.text}`)
                 .join('\n'),
             );
-          else throw new Error('Usage: memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes');
+          else
+            throw new Error(
+              'Usage: memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes | forget-episode ID | restore-episode ID',
+            );
         }
         break;
       }

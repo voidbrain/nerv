@@ -198,6 +198,9 @@ export const builtinTools: Tool[] = [
   { name: 'memory.remember', effect: 'write-local', inverse: 'memory.forget', owner: true },
   { name: 'memory.edit', effect: 'write-local', owner: true },
   { name: 'memory.forget', effect: 'write-local', removes: true },
+  // B-443-T02: a recalled episode stops coming back only after the owner approves its card; restoring it is the undo.
+  { name: 'memory.forget_episode', effect: 'write-local', inverse: 'memory.restore_episode', owner: true },
+  { name: 'memory.restore_episode', effect: 'write-local', inverse: 'memory.forget_episode', owner: true },
   { name: 'docs.list', effect: 'read' },
   { name: 'docs.show', effect: 'read' },
   { name: 'docs.compute', effect: 'read' },
@@ -351,6 +354,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'memory.remember': 'memory',
   'memory.edit': 'memory',
   'memory.forget': 'memory',
+  'memory.forget_episode': 'memory',
+  'memory.restore_episode': 'memory',
   'lists.add_items': 'lists',
   'lists.show': 'lists',
   'lists.set_done': 'lists',
@@ -477,6 +482,19 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-local',
     about: 'Forgets a fact by its id from memory.recall or the memory list.',
     args: '{"id": fact id}',
+  },
+  {
+    name: 'memory.forget_episode',
+    effect: 'write-local',
+    about:
+      'Proposes that an old conversation summary (an episode from memory.recall, kind summary) is no longer recalled. Always asks the owner first; it stays in history and can be restored.',
+    args: '{"id": episode id}',
+  },
+  {
+    name: 'memory.restore_episode',
+    effect: 'write-local',
+    about: 'Proposes recalling a forgotten episode again. Always asks the owner first.',
+    args: '{"id": episode id}',
   },
   {
     name: 'lists.add_items',
@@ -1418,6 +1436,15 @@ function executeRaw(
     case 'memory.forget':
       only(args, ['id']);
       return { forgotten: backend.memory.forget(text(args, 'id'), 'misato') };
+    case 'memory.forget_episode':
+    case 'memory.restore_episode': {
+      only(args, ['id']);
+      const id = text(args, 'id');
+      const forget = tool === 'memory.forget_episode';
+      const changed = forget ? backend.memory.forgetEpisode(id, 'misato') : backend.memory.restoreEpisode(id, 'misato');
+      if (!changed) throw new Error(`No ${forget ? 'recallable' : 'forgotten'} episode with id ${id}.`);
+      return { id, forgotten: forget };
+    }
     case 'batteries.list':
       only(args, []);
       if (!backend.batteries) throw new Error('Battery registry is not available here.');
