@@ -120,6 +120,8 @@ export interface ReminderBackend {
   queueStartBatch?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-185-T34: the queue.allow executor (the queue's one approval). */
   queueAllow?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
+  /** F-185-T35: the queue.allow_night executor (one approval for every running queue until quiet hours end). */
+  queueAllowNight?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
   lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
@@ -278,6 +280,8 @@ export const builtinTools: Tool[] = [
   // F-185-T34: the owner's one approval of a queue (Blue): each next batch starts and each of its jobs' PRs opens with no
   // card, each still its own ledger action approved by the grant; only the service's queue supervisor proposes it.
   { name: 'queue.allow', effect: 'write-local', owner: true },
+  // F-185-T35: the same for every running queue at the start of quiet hours, until they end.
+  { name: 'queue.allow_night', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -400,6 +404,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'lane.approve': 'agency',
   'queue.start_batch': 'agency',
   'queue.allow': 'agency',
+  'queue.allow_night': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
@@ -959,6 +964,11 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
     about:
       "Lets a queue run until a time or until the owner pauses or stops it: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
     args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time}',
+  },
+  'queue.allow_night': {
+    about:
+      "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
+    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time}]}',
   },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
@@ -1850,6 +1860,11 @@ function executeRaw(
       if (!backend.queueAllow) throw new Error('Queues are not available on this base.');
       if (!context.ownerApproved) throw new Error('queue.allow runs only from the owner’s approved card.');
       return backend.queueAllow(args, context.approvalId);
+    }
+    case 'queue.allow_night': {
+      if (!backend.queueAllowNight) throw new Error('Queues are not available on this base.');
+      if (!context.ownerApproved) throw new Error('queue.allow_night runs only from the owner’s approved card.');
+      return backend.queueAllowNight(args, context.approvalId);
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);
