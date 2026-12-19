@@ -152,10 +152,14 @@ test(
         assert.deepEqual(await evaluate(lane), ['now:divider', 'alpha:F-001-T01', 'alpha:F-001-T02']);
 
         // Moving a step above the line pins it in Now; moving an area down reorders the areas. Each saves the draft.
-        await evaluate(click('[data-testid="wg-arrange-lane"] li[data-item-id="alpha:F-001-T01"] .move-up'));
+        await evaluate(
+          click('[data-testid="wg-arrange-lane"] li[data-item-id="alpha:F-001-T01"] .bx-sortable-list-move-up'),
+        );
         await until(`!!document.querySelector('[data-testid="wg-arrange-draft"]')`, 10000);
         assert.deepEqual(await evaluate(lane), ['alpha:F-001-T01', 'now:divider', 'alpha:F-001-T02']);
-        await evaluate(click('[data-testid="wg-arrange-areas"] li[data-item-id="alpha:core"] .move-down'));
+        await evaluate(
+          click('[data-testid="wg-arrange-areas"] li[data-item-id="alpha:core"] .bx-sortable-list-move-down'),
+        );
         await until(`(${areas}).join() === 'beta:core,alpha:core,alpha:docs'`, 10000);
         await until(`!!document.querySelector('[data-testid="wg-arrange-draft"]')`, 10000);
         // The second save reaches the service before the first is answered, or never does while it waits.

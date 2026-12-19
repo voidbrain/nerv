@@ -83,6 +83,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await until(`!!${tab}`, 10000);
             await evaluate(`${tab}.click()`);
           }
+          // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): fold every queue to read the batch's lines.
+          await evaluate(
+            `(() => { const all = document.querySelector('[data-testid="rv-stack-all"]'); if (all?.getAttribute('aria-pressed') === 'true') all.click(); })()`,
+          );
           // The landing arrives after the first draw: wait for queue B's batch to say its line.
           await until(
             `(${b2}?.querySelector('.bx-bb-note')?.textContent ?? '').includes(${JSON.stringify(w.line)})`,

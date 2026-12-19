@@ -18,7 +18,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
-  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-projects"] .bx-data-table-mark-btn':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
@@ -127,9 +128,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const finding = `${card}.querySelector('[data-testid="li-summary-finding"][data-finding="A1"]')`;
       const findingAccept = `${finding}.querySelector('[data-testid="li-summary-finding-accept"]')`;
       const send = `${card}.querySelector('[data-testid="li-summary-send-decisions"]')`;
-      const row = `${q('li-gap-table')}.querySelector('tbody tr:not(.panel-row)')`;
+      const row = `${q('li-gap-table')}.querySelector('tbody tr:not(.bx-data-table-panel-row)')`;
       // The row's action labels, compared here: no label text goes into the page's code.
-      const gapActions = `[...(${row}?.querySelectorAll('button.action') ?? [])].map((b) => b.textContent.trim())`;
+      const gapActions = `[...(${row}?.querySelectorAll('button.bx-data-table-action') ?? [])].map((b) => b.textContent.trim())`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           /** Waits until the gap row's actions do (or do not) offer Accept. */

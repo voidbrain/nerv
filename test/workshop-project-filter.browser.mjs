@@ -241,7 +241,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.body.click()`);
       };
       // The rows: ID, project and forecast end; the picker's projects.
-      const rows = `[...(${table}?.querySelectorAll('tbody tr:not(.panel-row)') ?? [])].map((r) => [r.cells[1].textContent.trim(), r.cells[2].textContent.trim(), r.cells[r.cells.length - 1].textContent.trim()])`;
+      const rows = `[...(${table}?.querySelectorAll('tbody tr:not(.bx-data-table-panel-row)') ?? [])].map((r) => [r.cells[1].textContent.trim(), r.cells[2].textContent.trim(), r.cells[r.cells.length - 1].textContent.trim()])`;
       const picker = `[...${view}.querySelector('select').options].map((o) => o.value)`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {

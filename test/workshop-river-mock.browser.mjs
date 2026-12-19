@@ -204,9 +204,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${band}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
             /^ ?Q-01·1\b.*\d\d:\d\d · 3\/10/,
           );
-          assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
-          await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
+          await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
+          // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): folded, it says the step now and next.
+          assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
           const icons = await evaluate(
             `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => l.dataset.state + (l.hasAttribute('data-owner') ? '+owner' : ''))`,
           );
@@ -237,7 +238,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Zone 10 (F-181-T40): a stacked card says its kind and state, its hours and its expected finish, edged in
           // its area's colour.
           const cards = await evaluate(
-            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-tone')]]))`,
+            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge')]]))`,
           );
           assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
           assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
