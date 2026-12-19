@@ -33,5 +33,12 @@
   "prs": [],
   "areas": [
     "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "B-436-T01",
+      "kind": "distinct",
+      "why": "B-436-T01 fixed approvals.pending (shared in-flight request, one retry, warning once a minute); this step makes Telegram delivery, card cleanup and Kaji calls retry a refused or timed-out call on the next pass, with one warning a minute per call kind."
+    }
   ]
 }
