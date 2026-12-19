@@ -502,6 +502,84 @@ export function pushBranchAndOpenPr(
 }
 
 /**
+ * B-447-T01: the guard and harness files a push may not change under a queue's standing approval: anything in
+ * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired) and every file the
+ * base's `.harness.json` lists as copied, forked or adapted (the guard among them). `harness` is that file's text, or
+ * null when the base has none.
+ */
+export function protectedPushFiles(files: readonly string[], harness: string | null): string[] {
+  const listed = new Set<string>();
+  if (harness !== null) {
+    const parsed = JSON.parse(harness) as Record<string, unknown>;
+    for (const key of ['copied', 'forked', 'adapted']) {
+      const v = parsed[key];
+      const paths = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v) : [];
+      for (const p of paths) if (typeof p === 'string') listed.add(p);
+    }
+  }
+  return files.filter(
+    (f) => f.startsWith('.github/') || f === '.harness.json' || f === '.claude/settings.json' || listed.has(f),
+  );
+}
+
+/**
+ * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
+ * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
+ * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
+ * and the approved head, renames split into both paths, replace refs ignored. Any failure to read them asks too.
+ */
+export function standingPushRefusal(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'baseBranch' | 'head' | 'remote'>,
+  timeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const prefix = 'Not covered by the standing approval:';
+  try {
+    const repoPath = jobRepoPath(resolve(request.worktreePath));
+    const env = { ...repositoryGitEnv(repoPath), GIT_NO_REPLACE_OBJECTS: '1' };
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs,
+      });
+    const remote = request.remote?.trim() || 'origin';
+    const ref = `refs/heads/${request.baseBranch.trim()}`;
+    const tip = git('ls-remote', '--', remote, ref)
+      .split('\n')
+      .map((l) => l.split('\t'))
+      .find((p) => p[1] === ref)?.[0];
+    if (!tip || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(tip)) throw new Error('no base branch on the remote');
+    const has = () => {
+      try {
+        git('cat-file', '-e', `${tip}^{commit}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (!has()) git('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!has()) throw new Error('the base commit is missing');
+    const files = git('diff', '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
+      .split('\0')
+      .filter(Boolean);
+    let harness: string | null;
+    try {
+      harness = git('show', `${tip}:.harness.json`);
+    } catch {
+      harness = null; // the base keeps no .harness.json
+    }
+    const hit = protectedPushFiles(files, harness);
+    if (!hit.length) return null;
+    const shown = hit.slice(0, 5).join(', ') + (hit.length > 5 ? ` and ${hit.length - 5} more` : '');
+    return `${prefix} it changes guard or harness files (${shown}).`;
+  } catch {
+    return `${prefix} the files it changes could not be checked.`;
+  }
+}
+
+/**
  * F-241-T01: the files a pushed head changes against its base branch (the remote's copy, else the local branch), read in
  * the repository's own checkout like the push; null when git cannot list them.
  */
