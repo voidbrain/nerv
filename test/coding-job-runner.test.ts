@@ -253,6 +253,29 @@ describe('F-090-T07 coding job from NERV', () => {
     assert.match(rows[0]!.detail, /runner binding failed/);
   });
 
+  it('B-410-T01: a throw in the success handler still reports the lane end once, as a failure with the reason', async () => {
+    const { root, repo } = makeRepo();
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const ends: { laneId?: string; error?: string; result?: unknown }[] = [];
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async () => ({ testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 }),
+      notify: () => {
+        throw new Error('notify broke');
+      },
+      onEnded: (e) => ends.push(e),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const job = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p', laneId: 'lane-1' }, sortie);
+    await jobs.settled(job.jobId);
+    assert.equal(ends.length, 1);
+    assert.equal(ends[0]!.laneId, 'lane-1');
+    assert.match(ends[0]!.error ?? '', /notify broke/);
+    assert.equal(ends[0]!.result, undefined);
+  });
+
   it('refuses a repository outside the allowlist, a bad agent, a bad step id and an empty prompt', () => {
     const { root } = makeRepo();
     const store = new Store(join(root, 'nerv.db'));
