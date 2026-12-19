@@ -1,0 +1,104 @@
+# A database panel on the Coding page (F-174-T17)
+
+Status: **proposed, the owner decides** (2026-12-19). Owner in chat, 2026-12-15, on the Coding page: "db connect,
+query, view tables, visual (tables, lines)". "Visual" is the schema diagram: tables as boxes, foreign keys as lines.
+Query results are a table; no charts. Nothing here is built.
+
+## 1. What the panel does
+
+A panel (a window like the terminals, [web terminals](web-terminals.md) section 4) with four parts:
+
+1. **Connections**: a list of saved connections and "Add".
+2. **Tables**: the tables and views of the open connection, with columns, types, keys and row counts; clicking a table
+   shows its first 100 rows (paged, 100 per page).
+3. **Query**: an editor (the code editor of F-174-T07 and F-006-T10 to T12) and Run; the result is a table with the row
+   count and the time taken, capped at 1,000 rows and 5 MB, with "truncated" said when it is.
+4. **Diagram**: the schema as boxes (table name, columns, key marks) and lines (foreign keys, one end per column), drawn
+   from the schema alone, laid out automatically, panned and zoomed; clicking a box opens its rows.
+
+## 2. Connections
+
+| Kind | How | Order |
+|---|---|---|
+| SQLite file | A path under an allowlisted repository or a place the owner saved ([coding remote hosts](coding-remote-hosts.md) section 1), including NERV's own databases | First |
+| PostgreSQL | host, port, database, user; password from the Keychain | Second |
+| MySQL | the same | Second |
+| Remote PostgreSQL or MySQL | The same, through an F-174-T14 saved host: a local port forward (`ssh -N -L 127.0.0.1:<free port>:<db host>:<port> <alias>`) run by the terminal host for the life of the panel, then an ordinary local connection | Third |
+
+- **Passwords** live in the macOS Keychain (`security add-generic-password` and `find-generic-password`, service
+  `nerv-db`, account the connection's label), read when a connection opens and held in memory only. NERV's SQLite keeps
+  `{label, kind, host, port, database, user, path, host alias}`: never a password, a connection string with one, or a
+  key. Logs, the ledger and errors show the label only; driver errors are passed through the redactor
+  (`redactOutput`, `src/coding-job-output.ts`) before they reach the page. A connection URL pasted by the owner is
+  split: its password goes to the Keychain and the rest is saved.
+- **TLS.** PostgreSQL and MySQL connect with TLS required except to `127.0.0.1` through an SSH forward, where SSH
+  protects the link; a server that offers no TLS on a non-loopback address is refused with the reason.
+- **Local only.** The panel runs on the base serving the page, behind the same sign-in and the same gate; nothing is
+  opened over the Kaji line or from another base.
+
+## 3. Read-only by default, and writes
+
+- **NERV's own databases** open read-only (`SQLITE_OPEN_READONLY`; `?mode=ro`, also `PRAGMA query_only=ON`), always:
+  the panel has no write path to them, because NERV's writes go through NERV's own operations and ledger. This cannot
+  be switched off in the panel.
+- **Other SQLite files, PostgreSQL and MySQL** open read-only too: for the servers, a read-only transaction
+  (`SET TRANSACTION READ ONLY`, `START TRANSACTION READ ONLY`) around every statement, plus the owner's advice to give
+  the panel a read-only database user.
+- **Writes** need the owner to turn on "Allow writes" for that connection and session; then each statement that is not a
+  plain `SELECT`, `EXPLAIN` or `SHOW` asks before it runs: a card shows the statement, the connection and the rows it
+  would touch where the engine can say (an `EXPLAIN` first), and runs only on the owner's click. Statements are
+  classified by the engine's own parser result (the first keyword is not enough: `WITH … DELETE`); one that cannot be
+  classified is treated as a write. DDL (`DROP`, `ALTER`, `TRUNCATE`) names itself on the card.
+- **Limits.** One statement per Run (no multi-statement text); a 30 s statement timeout; at most 2 open connections per
+  base; a query is cancelled when its window closes.
+- **Ledger.** `db.open`, `db.query` and `db.write` with the connection label, the device, the statement kind (read or
+  write), the time taken and the row count. Never the statement text or the rows. (Statement text may hold secrets.)
+
+## 4. The diagram
+
+- **Source.** SQLite: `PRAGMA table_info` and `PRAGMA foreign_key_list`. PostgreSQL and MySQL: `information_schema`
+  (`tables`, `columns`, `key_column_usage`, `referential_constraints`). Only the schema is read, never rows.
+- **Drawing.** SVG, boxes in the style guide's card tokens, lines by the foreign keys; a layered automatic layout, the
+  owner can drag boxes and the positions are saved per connection and device. Above 60 tables the diagram starts with
+  the neighbours of one chosen table and expands on click. A line to a table in another schema is shown as a stub.
+- **Bricks first.** The result table is the existing table part where it fits (its need: paging and sticky header). The
+  diagram (`bx-schema-diagram`: boxes, lines, pan and zoom) and the connection list row are new Bricks parts, recorded
+  in bricks when the design is approved and built there before NERV's page; no local copy.
+
+## 5. Drivers: cost and risk
+
+| Engine | Driver | Note |
+|---|---|---|
+| SQLite | `node:sqlite`, already used by NERV | No new dependency |
+| PostgreSQL | `pg` | A new npm package |
+| MySQL | `mysql2` | A new npm package |
+
+A new package goes through the owner's npm gate: the first step needs none (SQLite only); the two drivers are a later
+step, each with its exact version, and live in the terminal host process, never in the service ([runtime
+boundaries](runtime-boundaries.md): third-party code that talks to the network is isolated).
+
+## 6. Risks and what stops them
+
+| Risk | Stop |
+|---|---|
+| A password in NERV's database or a log | Keychain only; redactor on every error; ledger holds no statements |
+| A write to NERV's own database | Opened read-only with `query_only`; no write path in the panel |
+| `DELETE` hidden in a `WITH` or a comment | Engine-side read-only transactions, so the engine refuses it; parser classification on top |
+| A huge result freezes the page | 1,000 rows and 5 MB, paged, a 30 s timeout |
+| A remote database reachable by anyone | SSH forward on loopback only; TLS otherwise |
+
+## 7. Steps after approval
+
+Estimates at agent speed, not measurements: (1) SQLite connections, the table list and row browser, 3 h; (2) the query
+editor and result table with the read-only guard, 2.5 h; (3) the schema diagram, after its Bricks part, 3 h; (4)
+Keychain-backed PostgreSQL and MySQL with the two drivers (npm gate), 4 h; (5) writes with the approval cards, 2.5 h; (6)
+connections through an SSH host, after F-174-T14's tunnel, 2 h; (7) the owner's check on a real database, 0.25 h owner.
+
+## Open questions for the owner
+
+1. Approve the design as the order above (SQLite first, then the two servers, then SSH)?
+2. Writes: the panel can write to non-NERV databases after "Allow writes" and a card per statement (recommended), or
+   stay read-only for good?
+3. The diagram starts from the whole schema up to 60 tables, then from one table's neighbours (recommended), or always
+   the whole schema?
+4. May the two drivers (`pg`, `mysql2`) be added when their step comes (the npm gate asks you then)?
