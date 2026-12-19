@@ -1682,7 +1682,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-439-t02"></a>B-439-T02 — Each ring shows its reset time and the time left, as herdr does | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-439-T08](#b-439-t08) | coding-agents | [PR #1994](https://github.com/voidbrain/nerv/pull/1994) implementation |
 | 🟡 Medium | <a id="b-439-t04"></a>B-439-T04 — Antigravity and Qwen in the usage bar | — | 0 h | 2 h | Implemented; verification pending | — | — | coding-agents | [PR #1995](https://github.com/voidbrain/nerv/pull/1995) implementation |
-| 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Planned | — | — | coding-agents | [PR #2072](https://github.com/voidbrain/nerv/pull/2072) owner gives the second grant |
+| 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Implemented; verification pending | — | — | coding-agents | [PR #2072](https://github.com/voidbrain/nerv/pull/2072) owner gives the second grant; [PR #2089](https://github.com/voidbrain/nerv/pull/2089) implementation |
 | 🟢 Small | <a id="b-439-t07"></a>B-439-T07 — The forecast and the allowance consumers still read stale usage windows as current | 1 h | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | [PR #2088](https://github.com/voidbrain/nerv/pull/2088) implementation |
 | 🟢 Small | <a id="b-439-t08"></a>B-439-T08 — Screenshot of the usage rings beside herdr's | — | 0 h | 0.5 h | Planned | [B-439-T02](#b-439-t02) | — | coding-agents | — |
 | 🔴 Large | **Total** | 1 h (1 of 8 steps) | 0 h (0 of 8 steps recorded) | 6 h | 3 of 8 completed | | | | |
@@ -1704,7 +1704,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-439-T02: [PR #1994](https://github.com/voidbrain/nerv/pull/1994) implementation · B-439-T03: [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-439-T04: [PR #1995](https://github.com/voidbrain/nerv/pull/1995) implementation · B-439-T05: [PR #2072](https://github.com/voidbrain/nerv/pull/2072) owner gives the second grant · B-439-T06: [PR #1996](https://github.com/voidbrain/nerv/pull/1996) implementation; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-439-T07: [PR #2088](https://github.com/voidbrain/nerv/pull/2088) implementation. — |
+| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-439-T02: [PR #1994](https://github.com/voidbrain/nerv/pull/1994) implementation · B-439-T03: [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-439-T04: [PR #1995](https://github.com/voidbrain/nerv/pull/1995) implementation · B-439-T05: [PR #2072](https://github.com/voidbrain/nerv/pull/2072) owner gives the second grant; [PR #2089](https://github.com/voidbrain/nerv/pull/2089) implementation · B-439-T06: [PR #1996](https://github.com/voidbrain/nerv/pull/1996) implementation; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-439-T07: [PR #2088](https://github.com/voidbrain/nerv/pull/2088) implementation. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -11261,9 +11261,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-408-T01 — Failing test, then a result after a cut reply does not settle to the short count (Planned).
+💻 **→** Next: B-408-T01 — Failing test, then a result after a cut reply does not settle to the short count (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -11273,10 +11273,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-408-t01"></a>B-408-T01 — Failing test, then a result after a cut reply does not settle to the short count | — | 0 h | 1.5 h | Planned | coding-agents |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-408-t01"></a>B-408-T01 — Failing test, then a result after a cut reply does not settle to the short count | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #2078](https://github.com/voidbrain/nerv/pull/2078) a result after a cut reply stays unsettled |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -11285,7 +11285,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-408-T01: [PR #2078](https://github.com/voidbrain/nerv/pull/2078) a result after a cut reply stays unsettled. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-15 |
