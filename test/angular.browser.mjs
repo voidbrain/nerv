@@ -717,7 +717,10 @@ test(
         `window.__nervSetSurface({ version: 1, component: 'nerv-checklist-card', props: { listId: 'lst_demo', name: 'Shopping', items: [{ id: 'li_1', text: 'Milk', done: false }, { id: 'li_2', text: 'Pasta', done: true }] } })`,
       );
       await until(`document.querySelector('bx-surface bx-checklist-card')!==null`);
-      assert.equal(await evaluate(`document.querySelector('bx-checklist-card .name').textContent`), 'Shopping');
+      assert.equal(
+        await evaluate(`document.querySelector('bx-checklist-card .bx-checklist-card-name').textContent`),
+        'Shopping',
+      );
       await evaluate(`document.querySelector('bx-checklist-card input[type="checkbox"]').click()`);
       await until(`document.querySelector('bx-checklist-card [role="status"]').textContent === '2/2'`);
       await audit('genui-checklist-card');
