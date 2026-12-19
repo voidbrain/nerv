@@ -34,7 +34,7 @@ import { workingShort } from './working-words.ts';
     @for (p of pasteSteps(); track p.id) {
       <!-- F-207-T01: an owner step's text to paste stays with its step: one code block per text, with a copy button. -->
       <details class="gp-paste" data-testid="gp-paste">
-        <summary>{{ p.shown }} · {{ t().agPaste }}</summary>
+        <summary>{{ p.shown }} · {{ p.title }} · {{ t().agPaste }}</summary>
         @for (text of p.paste; track text) {
           <bx-copy-block [text]="text" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
         }
@@ -67,7 +67,7 @@ import { workingShort } from './working-words.ts';
     .gp-paste {
       min-inline-size: 0;
       margin-block-start: var(--bx-space-2);
-      font-size: 13px;
+      font-size: var(--bx-font-size-sm);
     }
     .gp-paste bx-copy-block {
       margin-block-start: var(--bx-space-1);
@@ -164,7 +164,7 @@ export class GroupPanel {
   protected readonly pasteSteps = computed(() =>
     this.group().steps.flatMap((s) => {
       const paste = this.paste().get(s.id) ?? [];
-      return paste.length ? [{ id: s.id, shown: refName(this.repos(), s.id), paste }] : [];
+      return paste.length ? [{ id: s.id, shown: refName(this.repos(), s.id), title: s.title, paste }] : [];
     }),
   );
 

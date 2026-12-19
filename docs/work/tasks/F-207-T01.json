@@ -12,8 +12,6 @@
     "Browser test committed failing first (the copy button puts exactly the block text on the clipboard); axe; Italian and English; the 320 px phone keeps each block inside the screen (it scrolls sideways inside the block, not the page)",
     "Searched 2026-12-11: no open step covers it (F-170-T10 built the list; F-164-T52 the Your turn tab; F-178 has no copy block step)",
     "2026-12-13: bricks:F-047-T01 met (externalMet): closed and released in bricks 0.25.0; NERV pins ^0.31.0 (2026-12-13 gap review proposal 5, coordinator:F-039-T03, accepted by the owner in chat (\"accept all\"))"
-    ,
-    "2026-12-19 (Q-02 batch 72, branch queue/q2-b72): implemented. Today card and step details use bx-copy-block (one block per text, copy button) in a \"To paste\" details; the Timeline's separate section, sessionPaste and their CSS are gone, and the session's group panel shows a \"To paste\" details per owner step. Browser tests (calendar-paste, agenda-card) committed first; not run here (CI only), so axe, the 320 px check and the screenshot are open for CI/the owner. Bricks need: bx-group-panel/StepCardItem has no slot for an expandable section on the row itself, so the paste sits under the panel, labelled with the step's project and ID, not on the row (to record in bricks)"
   ],
   "dependsOn": [
     "bricks:F-047-T01"
@@ -53,6 +51,10 @@
     {
       "pr": 1598,
       "note": "2026-12-13 gap review proposal 5"
+    },
+    {
+      "pr": 2079,
+      "note": "paste blocks in each owner step; separate section gone"
     }
   ],
   "areas": [

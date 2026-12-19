@@ -195,11 +195,6 @@ const EVERY_MS = 60_000;
     }
     .paste bx-copy-block {
       margin-block-start: 4px;
-      /* bx-copy-block reads the Bricks tokens: map them to the workspace's. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-surface-sunken: var(--bg);
     }
     code {
       font-size: 12px;

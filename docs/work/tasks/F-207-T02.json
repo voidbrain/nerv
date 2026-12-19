@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-207-T02",
+  "parent": "F-207",
+  "title": "The calendar session's text to paste moves onto each step's row",
+  "goal": "In the calendar session's panel, an owner step's To paste blocks sit on that step's own row",
+  "status": "planned",
+  "acceptance": [
+    "From F-207-T01 (review of #2079): bx-group-panel has no place for row content, so the session's paste blocks sit under the panel, each headed with the step's project, ID and title; once 🧱 Bricks:F-045-T02 (bricks#544) is released and adopted, they move into the step's own row and the blocks under the panel go",
+    "The calendar paste browser test asserts the blocks inside the step's row; axe; Italian and English; 320 px keeps each block inside the screen"
+  ],
+  "dependsOn": [
+    "F-207-T01",
+    "bricks:F-045-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

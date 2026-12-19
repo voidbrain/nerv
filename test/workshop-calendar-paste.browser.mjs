@@ -90,11 +90,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // one code block per text with a copy button; the separate "To paste in each session" section is gone.
           assert.equal(await evaluate(q('[data-testid="tl-cal-paste"]') + ' === null'), true, 'no separate section');
           await until(`!!${q('nerv-timeline [data-cal-session]')}`, 10000);
-          await evaluate(`${q('nerv-timeline [data-cal-session]')}.click()`);
+          await evaluate(`${q('nerv-timeline [data-cal-session] button')}.click()`);
           const paste = 'nerv-group-panel [data-testid="gp-paste"]';
           await until(`!!${q(paste)}`, 10000);
           // The heading names the step as the cards do: project, ID, then its title.
-          assert.match(await evaluate(text(paste + ' summary')), new RegExp(`F-001-T01.*Invented owner check.*${w.paste}`));
+          assert.match(
+            await evaluate(text(paste + ' summary')),
+            new RegExp(`F-001-T01.*Invented owner check.*${w.paste}`),
+          );
           await evaluate(`${q(paste + ' summary')}.click()`);
           assert.deepEqual(
             await evaluate(`[...document.querySelectorAll('${paste} bx-copy-block code')].map((c) => c.textContent)`),
@@ -115,7 +118,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(await evaluate(text(turnPaste + ' summary')), new RegExp(w.paste));
           await evaluate(`${q(turnPaste + ' summary')}.click()`);
           assert.deepEqual(
-            await evaluate(`[...document.querySelectorAll('${turnPaste} bx-copy-block code')].map((c) => c.textContent)`),
+            await evaluate(
+              `[...document.querySelectorAll('${turnPaste} bx-copy-block code')].map((c) => c.textContent)`,
+            ),
             ['nerv doctor', 'open the invented page'],
           );
           assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]')), { violations: [], undecided: [] });
