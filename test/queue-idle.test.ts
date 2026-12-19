@@ -58,10 +58,10 @@ describe('B-441-T01 queue health', () => {
     });
 
   // B-441-T08 (requirement changed, acceptance "Health reports 'working' only when the queue has a running job"): a
-  // queue paused, above the count or without a batch is no longer 'working'; it waits, with no since and no idle stall.
-  it('only a queue with a job is working; paused, above the count or without a batch waits; working again resets since', () => {
+  // queue above the count or without a batch is no longer 'working'; it waits, with no since and no idle stall.
+  // B-471-T01 (requirement changed): a paused queue is 'paused', no longer 'waiting' (tested above).
+  it('only a queue with a job is working; above the count or without a batch waits; working again resets since', () => {
     for (const [over, count] of [
-      [{ control: 'paused' }, 1],
       [{ queue: 2 }, 1],
       [{ batch: null }, 1],
     ] as const) {

@@ -4,7 +4,7 @@
   "parent": "B-471",
   "title": "A queue you paused shows 'waiting' on its head, not 'paused'",
   "goal": "A queue you paused shows 'waiting' on its head, not 'paused'",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a queue with control 'paused' reports state 'paused' (and 'stopped' for Stop) in queue health and on the River's queue head, in Italian and English; a queue held by NERV or the PR limit still reports 'waiting'."
   ],
