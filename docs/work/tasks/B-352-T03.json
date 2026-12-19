@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-352-T03",
+  "parent": "B-352",
+  "title": "Test gap: the River test proves the now line was off-screen before Now is pressed",
+  "goal": "Test gap: the River test proves the now line was off-screen before Now is pressed",
+  "status": "planned",
+  "acceptance": [
+    "After #1986 the River test no longer shows the now line out of view before Now; the test scrolls it off-screen first, asserts it is not visible, presses Now and asserts it is visible; the test fails if Now does nothing"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2033,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

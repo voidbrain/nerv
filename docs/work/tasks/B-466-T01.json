@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-466-T01",
+  "parent": "B-466",
+  "title": "Fix briefs forbid merging main without a conflict; check the night's PR branches for merge commits from main",
+  "goal": "Fix briefs forbid merging main without a conflict; check the night's PR branches for merge commits from main",
+  "status": "planned",
+  "acceptance": [
+    "Every fix brief comes from npm run new -- brief and says in its own words: no merge or rebase from main unless GitHub reports a conflict; a brief written by hand is refused by the guard; the next night shows no such merge."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2033,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

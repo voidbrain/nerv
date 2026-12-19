@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-465-T01",
+  "parent": "B-465",
+  "title": "Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first)",
+  "goal": "Confirm the sweep removes the ops install, then keep it (lock the worktree or a sweep rule with a failing test first)",
+  "status": "planned",
+  "acceptance": [
+    "Confirm the cause from the sweep's output; a long-lived worktree keeps its install (it is locked with git worktree lock, which the sweep never touches, or the sweep skips it by rule); failing test first if the sweep changes."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2033,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}
