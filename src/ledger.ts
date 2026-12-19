@@ -58,6 +58,8 @@ export interface Proposal {
   laneSnapshot?: { commit: string; blobs: Record<string, string | null> };
   /** F-224: this card's own time to wait for the owner, instead of the ledger's; set only by NERV's own callers. */
   approvalTtlMs?: number;
+  /** B-447-T01: why this card asks although a standing approval might cover it; set only by NERV's own callers. */
+  askReason?: string;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -388,6 +390,7 @@ export class Ledger {
           p = { ...p, args };
         }
       }
+      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
