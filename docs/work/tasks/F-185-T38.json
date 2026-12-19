@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-185-T38",
+  "parent": "F-185",
+  "title": "Owner decides: may NERV open the closing sweep's records-only PR by itself, with no approval card?",
+  "goal": "Owner decides: may NERV open the closing sweep's records-only PR by itself, with no approval card?",
+  "status": "planned",
+  "acceptance": [
+    "Owner question, in plain words: when a queue batch ends, NERV now writes the report and names the steps that can be closed, but it does not open the pull request that closes them (a records-only PR). May NERV open and land that PR by itself, with no card for you to approve, or should each one come to you as a card first?",
+    "Answer recorded on this step as an 'Owner <date> …' line: (a) yes, no card; (b) a card each time; or (c) another rule the owner names. F-185-T37's report already lists these steps under the sweep note meanwhile."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-19. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/work/tasks/F-185-T38.json"
+}
