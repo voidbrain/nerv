@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-445-T08",
+  "parent": "B-445",
+  "title": "A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step",
+  "goal": "A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step",
+  "status": "planned",
+  "acceptance": [
+    "Review of #2051 (2026-12-19, should-fix 1, src/queue-store.ts:724): a done row with no PR is held 7 days even when the job's PR closed unmerged, because the job's PR number never reaches the row. Failing test first: once NERV opens the job's PR its number is stored on the row; closing it unmerged frees the step at the next freeze"
+  ],
+  "dependsOn": [
+    "B-445-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2055
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

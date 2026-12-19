@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-445-T09",
+  "parent": "B-445",
+  "title": "Freeze notes: an owner-named step done by the same queue says so; a failed open-PR read has a test",
+  "goal": "Freeze notes: an owner-named step done by the same queue says so; a failed open-PR read has a test",
+  "status": "planned",
+  "acceptance": [
+    "Review of #2051 (should-fix 2 and 3): a step the owner names on the run that the same queue already did is refused with that reason, not 'taken by another queue or a night draft' (src/queues.ts:245); a test proves a failed open-PR read lets the freeze go ahead with the note that the PRs could not be read (src/runtime-tools.ts:578)",
+    "Notes, not this step: the open-PR read sees the 50 newest open PRs; a docs step named only by a docs-only open PR can still be frozen again"
+  ],
+  "dependsOn": [
+    "B-445-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2055
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
