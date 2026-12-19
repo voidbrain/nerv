@@ -22,6 +22,7 @@ import {
 export const WORKER_PROTOCOL_VERSION = 1;
 /** How long stop() waits for a connection attempt and session cleanups still in flight (B-118). */
 const WORKER_STOP_GRACE_MS = 5000;
+const PRESENCE_WRITE_MS = 5000;
 const PATH = '/kaji/worker';
 const MAX_WORKER_BODY_BYTES = WORKER_MAX_INFER_PROMPT_BYTES + WORKER_MAX_INFER_SYSTEM_BYTES + 4096;
 // Four requests and their four responses may arrive in one WebSocket read.
@@ -650,8 +651,17 @@ export class WorkerLink {
     // (a nervous-process call) took 0.6-2.6 s on loaded Windows runners, past the ping budget and near the 5 s hello
     // budget, so a slow store ended or blocked healthy sessions. The arriving frame is the liveness event; the budgets
     // still end a session whose peer stops answering. A failed write is retried by the next ping (`seen` keeps the newest).
-    void this.settings.registry.seen({ [remote]: new Date().toISOString() }).catch(() => {});
+    // B-444-T05: the store serves its calls in order, so a write per frame queued ahead of the action calls of a
+    // worker.run (claim, open, act, finish) and held its reply past 2 s on a slow runner. Online lasts ONLINE_MS (90 s):
+    // one write per remote every PRESENCE_WRITE_MS is enough.
+    const now = Date.now();
+    if ((this.presenceAt.get(remote) ?? 0) + PRESENCE_WRITE_MS > now) return;
+    this.presenceAt.set(remote, now);
+    void this.settings.registry.seen({ [remote]: new Date(now).toISOString() }).catch(() => {
+      this.presenceAt.delete(remote);
+    });
   }
+  private presenceAt = new Map<string, number>();
   accept(peer: Peer) {
     const old = this.peers.get(peer.remote);
     this.peers.set(peer.remote, peer);
