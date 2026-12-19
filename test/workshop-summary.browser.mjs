@@ -22,8 +22,10 @@ import { AXE_SOURCE, axeRun, svgStill, textContrast } from './fixtures/axe.mjs';
 const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
   // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
-  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
-  '[data-testid="li-summary-solution"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-projects"] .bx-data-table-mark-btn':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-solution"] .bx-data-table-mark-btn':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
 
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
@@ -228,7 +230,7 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
         // The visible label of each header (its hint is read on hover, focus and by screen readers).
         const heads = await evaluate(
-          `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
+          `[...${table}.querySelectorAll('th')].map((h) => [...h.querySelectorAll('button, .bx-data-table-hint-head')].map((b) => b.textContent.trim()).join('') || h.textContent.trim())`,
         );
         assert.ok(heads.includes(words.open), `${words.open} in ${heads}`);
         // F-170-T19: the work in open PRs, not yet on main, said in hours.
@@ -363,13 +365,15 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`!!${steps}?.querySelector('svg')`, 10000);
         assert.deepEqual(
           await evaluate(
-            `[...${steps}.querySelectorAll('svg text.icon')].map((t) => [t.firstChild.textContent.trim(), t.querySelector('title')?.textContent, t.getAttribute('transform')])`,
+            `[...${steps}.querySelectorAll('svg text.bx-chart-icon')].map((t) => [t.firstChild.textContent.trim(), t.querySelector('title')?.textContent, t.getAttribute('transform')])`,
           ),
           [['🅰️', 'Alpha', null]],
         );
         assert.ok(
           (
-            await evaluate(`[...${steps}.querySelectorAll('svg text:not(.icon)')].map((t) => t.textContent).join(' ')`)
+            await evaluate(
+              `[...${steps}.querySelectorAll('svg text:not(.bx-chart-icon)')].map((t) => t.textContent).join(' ')`,
+            )
           ).includes('Beta'),
           'a project with no icon keeps its name',
         );
@@ -397,7 +401,10 @@ for (const [language, words] of /** @type {const} */ ([
         const sun = `document.querySelector('[data-testid="li-charts"] bx-sunburst-chart')`;
         await until(`!!${sun}?.querySelector('svg')`, 10000);
         assert.ok((await evaluate(`${sun}.textContent`)).includes(words.hoursLeft), 'the sunburst is named');
-        assert.equal(await evaluate(`${sun}.querySelector('.centre-label').textContent.trim()`), words.solutionWord);
+        assert.equal(
+          await evaluate(`${sun}.querySelector('.bx-chart-centre-label').textContent.trim()`),
+          words.solutionWord,
+        );
         const sunTable = await evaluate(
           `[...${sun}.querySelectorAll('table tbody tr')].map(r => [...r.children].map(c => c.textContent.trim()).join('|')).join(' / ')`,
         );
@@ -405,22 +412,26 @@ for (const [language, words] of /** @type {const} */ ([
         assert.match(sunTable, /F-001/, `and its record: ${sunTable}`);
         assert.doesNotMatch(sunTable, /Beta/, 'a project with nothing left is not drawn');
         await evaluate(
-          `[...${sun}.querySelectorAll('g.datum')].find(g => g.getAttribute('aria-label').startsWith('Alpha')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
+          `[...${sun}.querySelectorAll('g.bx-chart-datum')].find(g => g.getAttribute('aria-label').startsWith('Alpha')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
         );
-        await until(`${sun}.querySelector('.centre-label')?.textContent.trim() === 'Alpha'`, 5000);
+        await until(`${sun}.querySelector('.bx-chart-centre-label')?.textContent.trim() === 'Alpha'`, 5000);
         // An answer that changes nothing drawn (the late views) keeps the zoom.
         await views.release();
         await new Promise((done) => setTimeout(done, 500));
-        assert.equal(await evaluate(`${sun}.querySelector('.centre-label').textContent.trim()`), 'Alpha');
+        assert.equal(await evaluate(`${sun}.querySelector('.bx-chart-centre-label').textContent.trim()`), 'Alpha');
         // The centre's label follows its text: wait for it rather than read it once (null on a slow Windows run).
-        await until(`!!${sun}.querySelector('g.centre')?.getAttribute('aria-label')`, 5000);
+        await until(`!!${sun}.querySelector('g.bx-chart-centre')?.getAttribute('aria-label')`, 5000);
         assert.ok(
-          (await evaluate(`${sun}.querySelector('g.centre').getAttribute('aria-label')`)).startsWith(words.back),
+          (await evaluate(`${sun}.querySelector('g.bx-chart-centre').getAttribute('aria-label')`)).startsWith(
+            words.back,
+          ),
           'zoomed in, the centre names the way back',
         );
-        await evaluate(`${sun}.querySelector('g.centre').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+        await evaluate(
+          `${sun}.querySelector('g.bx-chart-centre').dispatchEvent(new MouseEvent('click', { bubbles: true }))`,
+        );
         await until(
-          `${sun}.querySelector('.centre-label')?.textContent.trim() === ${JSON.stringify(words.solutionWord)}`,
+          `${sun}.querySelector('.bx-chart-centre-label')?.textContent.trim() === ${JSON.stringify(words.solutionWord)}`,
           5000,
         );
         // Metric (Steps/Hours) and Breakdown (Status/Type of job/Areas) switches update the charts cleanly.
@@ -516,13 +527,13 @@ for (const [language, words] of /** @type {const} */ ([
         );
         assert.equal(
           await evaluate(
-            `[...${procs}.querySelectorAll('button.action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).length`,
+            `[...${procs}.querySelectorAll('button.bx-data-table-action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).length`,
           ),
           1,
           'Open guide where the index names a guide',
         );
         await evaluate(
-          `[...${procs}.querySelectorAll('button.action')].find((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).click()`,
+          `[...${procs}.querySelectorAll('button.bx-data-table-action')].find((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).click()`,
         );
         await until(`document.querySelector('dialog[open]')?.textContent.includes('docs/agents/audit.md')`, 10000);
         await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]').click()`);
@@ -551,10 +562,12 @@ for (const [language, words] of /** @type {const} */ ([
           'focus back on the mark',
         );
         // F-166-T23: the project icon opens the same panel in place; Escape closes it and focus returns to the icon.
-        await evaluate(`${row('Alpha')}.querySelector('button.icon-cell').click()`);
+        await evaluate(`${row('Alpha')}.querySelector('button.bx-data-table-icon-cell').click()`);
         await until(`!!${card('alpha')}`, 10000);
         assert.equal(
-          await evaluate(`${row('Alpha')}.querySelector('button.icon-cell').getAttribute('aria-expanded')`),
+          await evaluate(
+            `${row('Alpha')}.querySelector('button.bx-data-table-icon-cell').getAttribute('aria-expanded')`,
+          ),
           'true',
           'the icon says its panel is open',
         );
@@ -563,7 +576,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await until(`!${card('alpha')}`, 5000);
         assert.equal(
-          await evaluate(`document.activeElement?.classList.contains('icon-cell')`),
+          await evaluate(`document.activeElement?.classList.contains('bx-data-table-icon-cell')`),
           true,
           'focus back on the icon',
         );

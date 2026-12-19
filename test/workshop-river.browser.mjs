@@ -623,7 +623,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `document.querySelector('[data-testid="rv-panel"] .bx-gp-head bx-icon-button button').click()`,
           );
           const plan = `document.querySelector('[data-testid="rv-plan"]')`;
-          await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.planner')`, 5000);
+          await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.bx-calendar-planner')`, 5000);
           // F-181-T26: the toggles are Bricks switches (bx-toggle), no native toggle buttons.
           assert.deepEqual(
             await evaluate(
@@ -656,7 +656,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.equal(cut, false, `nothing cut: ${text}`);
           }
           const frame = await evaluate(
-            `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"] .card')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0]; })()`,
+            `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"] .bx-card')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0]; })()`,
           );
           // F-181-T38 (the approved mock): the calendar is a Bricks card, today picked on open.
           assert.deepEqual(frame, ['solid', true], "the calendar card's frame");
@@ -797,14 +797,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('[data-testid="wg-detail"]')`, 10000);
           // F-181-T13: the Timeline's calendar keeps its hour grid, with a switch to the day-cell look.
           assert.equal(
-            await evaluate(`!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.planner')`),
+            await evaluate(`!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.bx-calendar-planner')`),
             false,
           );
           const planner = `document.querySelector('[data-testid="tl-planner"]')`;
           assert.equal(await evaluate(`${planner}.closest('label').textContent.trim()`), words.planner);
           await evaluate(`${planner}.click()`);
           await until(
-            `!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.planner [data-cal-night]')`,
+            `!!document.querySelector('nerv-timeline bx-calendar .bx-cal-grid.bx-calendar-planner [data-cal-night]')`,
             5000,
           );
           assert.deepEqual(errors, [], 'no page errors');

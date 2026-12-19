@@ -60,7 +60,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // Four Bricks cards, one above the other, in the mock's order; a heading on each but the calendar's.
         const panels = await evaluate(
-          `[...${plan}.querySelectorAll('bx-card')].map((c) => [c.dataset.testid, c.querySelector('.title')?.textContent.trim() ?? ''])`,
+          `[...${plan}.querySelectorAll('bx-card')].map((c) => [c.dataset.testid, c.querySelector('.bx-card-title')?.textContent.trim() ?? ''])`,
         );
         assert.deepEqual(
           panels,
@@ -82,7 +82,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
 
         // Run: its head says it is the Timeline's setting; no select; ⋯ on the row sets the agents.
-        assert.equal(await evaluate(`${card('rv-run')}.querySelector('.meta').textContent.trim()`), w.runMeta);
+        assert.equal(await evaluate(`${card('rv-run')}.querySelector('.bx-card-meta').textContent.trim()`), w.runMeta);
         assert.equal(await evaluate(`${card('rv-run')}.querySelectorAll('select').length`), 0);
         assert.equal(await evaluate(`document.querySelector('[data-testid="rv-queues"]').dataset.queues`), '2');
         const rows = await evaluate(
@@ -108,7 +108,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
 
         // Planned: "N slots"; each slot a card with its steps as chips, or "Drop steps here".
-        assert.match(await evaluate(`${card('rv-plan-planned')}.querySelector('.meta').textContent.trim()`), w.slots);
+        assert.match(
+          await evaluate(`${card('rv-plan-planned')}.querySelector('.bx-card-meta').textContent.trim()`),
+          w.slots,
+        );
         const slots = await evaluate(
           `[...${card('rv-plan-planned')}.querySelectorAll('[data-testid="rv-slot"]')].map((s) => [s.querySelectorAll('bx-tag').length, s.querySelector('.rp-drop')?.textContent.trim() ?? ''])`,
         );
@@ -121,12 +124,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // Unplanned: "steps to place · N" in its head, the hint under its steps.
         assert.match(
-          await evaluate(`${card('rv-plan-unplanned')}.querySelector('.meta').textContent.trim()`),
+          await evaluate(`${card('rv-plan-unplanned')}.querySelector('.bx-card-meta').textContent.trim()`),
           w.unplanned,
         );
         assert.match(
           await evaluate(
-            `[...${card('rv-plan-unplanned')}.querySelectorAll('.body > *')].at(-2)?.textContent.trim() ?? ''`,
+            `[...${card('rv-plan-unplanned')}.querySelectorAll('.bx-card-body > *')].at(-2)?.textContent.trim() ?? ''`,
           ),
           w.hint,
         );

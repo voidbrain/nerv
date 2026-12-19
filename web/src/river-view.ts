@@ -503,7 +503,7 @@ function storedFlag(key: string): boolean {
       --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
     }
-    .rv-plan ::ng-deep bx-card .head {
+    .rv-plan ::ng-deep bx-card .bx-card-head {
       border-block-end: 0;
       letter-spacing: normal;
     }
@@ -511,7 +511,7 @@ function storedFlag(key: string): boolean {
     .rv-plan ::ng-deep [data-testid='rv-slot'] .bx-sc[data-size='full'] {
       min-block-size: 0;
     }
-    .rv-plan ::ng-deep bx-card .title {
+    .rv-plan ::ng-deep bx-card .bx-card-title {
       font-size: 0.95rem;
       letter-spacing: normal;
       text-transform: none;
