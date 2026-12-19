@@ -155,6 +155,13 @@ describe('B-445-T06 a skip holds in every queue while its reason holds', () => {
     assert.equal(q.next(2, graph(), at).frozen, false);
   });
 
+  it('the freeze note names the earlier skip in another queue', () => {
+    const q = skippedByJob();
+    const r = q.next(2, graph(), at);
+    assert.deepEqual(steps(r), [T2, T3]);
+    assert.match(r.note, /a:F-001-T01 skipped in Q-01 batch 1 \(too big for one job\), unchanged since/);
+  });
+
   it('a change in its record since the skip frees it', () => {
     const q = skippedByJob();
     const changed = graph().map((n) => (n.id === T1 ? { ...n, title: 'a:F-001-T01, split', agentHours: 0.25 } : n));
