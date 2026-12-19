@@ -296,6 +296,41 @@ describe('stallLine and stallMessage (F-191-T01)', () => {
   });
 });
 
+describe('an uncertain self-update (B-441-T10)', () => {
+  const uncertain = {
+    state: 'uncertain' as const,
+    at: '2026-12-14T14:40:00Z',
+    reasons: ['The updater has said nothing since 2026-12-14T14:40:00Z (last step: Stopping the service).'],
+    recovery: ['nerv nodes lifecycle-inspect --action start', 'nerv nodes lifecycle-recover --fence 7'],
+  };
+  const o = { now: NOW, timeZone: 'UTC' };
+  it('is one stall, with its cause and recovery, due at once', () => {
+    const { stalls } = scanStalls(input({ nodes: [], updater: uncertain }));
+    assert.deepEqual(stalls, [
+      { key: 'update:uncertain', kind: 'update', since: uncertain.at, what: [uncertain.reasons[0], ...uncertain.recovery] },
+    ]);
+    assert.ok(isDue('update', uncertain.at, new Date(uncertain.at)));
+  });
+  it('says the cause and the copy-paste recovery, and that NERV does not release it', () => {
+    const [stall] = scanStalls(input({ nodes: [], updater: uncertain })).stalls;
+    const line = stallLine({ ...stall!, since: uncertain.at }, 'en', o);
+    assert.match(line, /self-update is uncertain since today 14:40/);
+    assert.ok(line.includes(uncertain.reasons[0]!));
+    assert.ok(line.includes('NERV does not release it'));
+    for (const command of uncertain.recovery) assert.ok(line.includes(command));
+    assert.match(stallLine({ ...stall!, since: uncertain.at }, 'it', o), /aggiornamento .* incerto/);
+  });
+  it('a running, finished, dismissed or unread update is no stall', () => {
+    for (const updater of [
+      { ...uncertain, state: 'running' as const },
+      { ...uncertain, state: 'completed' as const },
+      { ...uncertain, dismissed: true },
+      null,
+    ])
+      assert.deepEqual(scanStalls(input({ nodes: [], updater })).stalls, []);
+  });
+});
+
 describe('movedLine and movedMessage (B-454-T01)', () => {
   const o = { now: NOW, timeZone: 'UTC' };
   const since = '2026-12-14T12:30:00Z';
