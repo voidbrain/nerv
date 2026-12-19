@@ -1,6 +1,7 @@
 // F-178-T18: NERV may pin @voidbrain/bricks to a Bricks next build (the next-<shortsha> GitHub prerelease of
 // bricks:F-087-T01, never on npm) for at most 3 days; the owner-approved npm release is the reconcile step that switches
-// the pin back to ^x.y.z. The pin date is the commit that last switched package.json to that tarball.
+// the pin back to ^x.y.z. The pin date is the author date of the commit that last switched package.json to that
+// tarball, so a rebase or amend keeps it. An undated next-build pin fails in CI and once HEAD holds it.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +21,7 @@ export function parseBricksPin(spec) {
 export function nextBuildPinnedAt(cwd, spec) {
   const run = (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   try {
-    const commits = run(['log', '--format=%H %cI', `-S${spec}`, '--', 'package.json']).trim().split('\n');
+    const commits = run(['log', '--format=%H %aI', `-S${spec}`, '--', 'package.json']).trim().split('\n');
     for (const line of commits) {
       const [hash, date] = line.split(' ');
       if (hash && run(['show', `${hash}:package.json`]).includes(spec)) return Date.parse(date);
@@ -31,13 +32,31 @@ export function nextBuildPinnedAt(cwd, spec) {
   return undefined;
 }
 
-export function checkBricksPin({ spec, pinnedAt, now, maxDays = MAX_NEXT_DAYS }) {
+export function headHoldsPin(cwd, spec) {
+  try {
+    return execFileSync('git', ['show', 'HEAD:package.json'], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).includes(spec);
+  } catch {
+    return false;
+  }
+}
+
+export function checkBricksPin({ spec, pinnedAt, now, headHasPin = false, ci = false, maxDays = MAX_NEXT_DAYS }) {
   const pin = parseBricksPin(spec);
   if (pin.kind === 'release') return { ok: true, message: `@voidbrain/bricks ${spec}: a release.` };
   if (pin.kind === 'other') {
     return {
       ok: false,
       message: `@voidbrain/bricks ${spec}: neither a release range nor a next-<sha> tarball of a Bricks next build.`,
+    };
+  }
+  if (pinnedAt === undefined && (headHasPin || ci)) {
+    return {
+      ok: false,
+      message: `@voidbrain/bricks next-${pin.sha}: no commit dates this pin (${headHasPin ? 'HEAD holds it' : 'in CI'}); check the Git history.`,
     };
   }
   if (pinnedAt === undefined) return { ok: true, message: `@voidbrain/bricks next-${pin.sha}: pinned, not committed yet.` };
@@ -63,8 +82,14 @@ const direct = (() => {
 if (direct) {
   const cwd = process.cwd();
   const spec = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')).dependencies?.['@voidbrain/bricks'];
-  const pinnedAt = parseBricksPin(spec).kind === 'next' ? nextBuildPinnedAt(cwd, spec) : undefined;
-  const result = checkBricksPin({ spec, pinnedAt, now: Date.now() });
+  const next = parseBricksPin(spec).kind === 'next';
+  const result = checkBricksPin({
+    spec,
+    pinnedAt: next ? nextBuildPinnedAt(cwd, spec) : undefined,
+    headHasPin: next && headHoldsPin(cwd, spec),
+    ci: Boolean(process.env.CI),
+    now: Date.now(),
+  });
   console.log(result.message);
   if (!result.ok) process.exitCode = 1;
 }

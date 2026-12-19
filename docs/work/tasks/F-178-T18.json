@@ -24,7 +24,8 @@
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "Harness: the check:bricks-pin script and its check:fast entry in package.json (a harness adapted file) are a project-only change; the template is not changed"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
