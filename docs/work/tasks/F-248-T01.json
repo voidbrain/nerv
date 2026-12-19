@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "docs/design/F-248.md maps today's keeper loop (health check, draft, name PR, duplicates, skips, fresh-context review, fix-back, lander, report) to code checks or model jobs, names the runner and model per job, the token budget per day, and the owner cards; a fresh-context design review is recorded",
-    "It reuses what exists: merge-when-green trains, B-445 duplicate hold, B-467 screening, F-166 review results, F-191 release approvals"
+    "It reuses what exists: merge-when-green trains, B-445 duplicate hold, B-467 screening, F-166 review results, F-191 release approvals",
+    "Owner 2026-12-19: the keeper is Misato. Her keeper work runs on a model chosen like a queue's (local, Claude subscription runner, Claude API), changed from the same ⋯ menu, next to her existing roles.misato route (local or cloud); the note says which keeper jobs need a strong model (design and security reviews) and which a small or local one (health check, duplicates, screening)"
   ],
   "dependsOn": [],
   "resources": [
