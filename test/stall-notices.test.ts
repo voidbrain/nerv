@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
   isDue,
+  MOVES_AGAIN,
   movedLine,
   movedMessage,
   scanStalls,
@@ -293,6 +294,52 @@ describe('stallLine and stallMessage (F-191-T01)', () => {
   it('one message for every notice raised together', () => {
     assert.equal(stallMessage(['A.', 'B.'], 'en'), 'Nothing is moving:\n• A.\n• B.');
     assert.equal(stallMessage(['A.'], 'it'), 'Niente si muove:\n• A.');
+  });
+});
+
+describe('an uncertain self-update (B-441-T10)', () => {
+  const uncertain = {
+    state: 'uncertain' as const,
+    at: '2026-12-14T14:40:00Z',
+    reasons: ['The updater has said nothing since 2026-12-14T14:40:00Z (last step: Stopping the service).'],
+    recovery: ['nerv nodes lifecycle-inspect --action start', 'nerv nodes lifecycle-recover --fence 7'],
+  };
+  const o = { now: NOW, timeZone: 'UTC' };
+  it('is one stall, with its cause and recovery, due at once', () => {
+    const { stalls } = scanStalls(input({ nodes: [], updater: uncertain }));
+    assert.deepEqual(stalls, [
+      {
+        key: 'update:uncertain',
+        kind: 'update',
+        since: uncertain.at,
+        what: [uncertain.reasons[0], ...uncertain.recovery],
+      },
+    ]);
+    assert.ok(isDue('update', uncertain.at, new Date(uncertain.at)));
+  });
+  it('says the cause and the copy-paste recovery, and that NERV does not release it', () => {
+    const [stall] = scanStalls(input({ nodes: [], updater: uncertain })).stalls;
+    const line = stallLine({ ...stall!, since: uncertain.at }, 'en', o);
+    assert.match(line, /self-update is uncertain since today 14:40/);
+    assert.ok(line.includes(uncertain.reasons[0]!));
+    assert.ok(line.includes('NERV does not release it'));
+    for (const command of uncertain.recovery) assert.ok(line.includes(command));
+    assert.match(stallLine({ ...stall!, since: uncertain.at }, 'it', o), /aggiornamento .* incerto/);
+  });
+  it("is not held to morning while a night queue's cover lets stalls speak, and says once when it settles", () => {
+    assert.ok(MOVES_AGAIN.has('update'));
+    const settled = { key: 'update:uncertain', kind: 'update' as const, since: uncertain.at };
+    assert.equal(movedLine(settled, 'en', o), "NERV's self-update is settled (uncertain since today 14:40).");
+    assert.equal(movedLine(settled, 'it', o), "L'aggiornamento di NERV non è più incerto (lo era da oggi 14:40).");
+  });
+  it('a running, finished, dismissed or unread update is no stall', () => {
+    for (const updater of [
+      { ...uncertain, state: 'running' as const },
+      { ...uncertain, state: 'completed' as const },
+      { ...uncertain, dismissed: true },
+      null,
+    ])
+      assert.deepEqual(scanStalls(input({ nodes: [], updater })).stalls, []);
   });
 });
 

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OPEN_PR_LIMIT, nextInQueue, prWait } from '../src/queues.ts';
 import { QueueStore, batchPrWait, queueBatchText, type QueueBatch } from '../src/queue-store.ts';
-import { OpenPrCounts, countOpenPrs } from '../src/open-prs.ts';
+import { OpenPrCounts, branchPrs, countOpenPrs } from '../src/open-prs.ts';
 import type { OpenPrCount } from '../src/queues.ts';
 import { makeServer } from '../src/server.ts';
 import { readConfig } from '../src/config.ts';
@@ -205,4 +205,17 @@ test('F-185-T12 across the join: GET /api/live-index/queue-batches carries each 
   } finally {
     await new Promise((done) => server.close(() => done(undefined)));
   }
+});
+
+test('B-441-T11: branchPrs asks gh for the PRs of one head branch in any state, and none when gh fails', async () => {
+  const asked: string[][] = [];
+  const found = await branchPrs('alpha', 'coding/job-1', async (args) => {
+    asked.push(args);
+    return JSON.stringify([{ number: 12 }, { number: 'x' }]);
+  });
+  assert.deepEqual(found, [12]);
+  assert.deepEqual(asked, [
+    ['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all', '--json', 'number'],
+  ]);
+  assert.deepEqual(await branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))), []);
 });
