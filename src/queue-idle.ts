@@ -145,3 +145,22 @@ export function queueHealth(
     };
   });
 }
+
+/** B-441-T06: the River's words for a queue's health. */
+export interface QueueHealthWords {
+  rvHealthWorking: string;
+  rvHealthWaiting: string;
+  rvHealthWaitingSince: string;
+  rvHealthIdle: string;
+}
+
+/** B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54". */
+export function queueHealthHead(h: QueueHealth, words: QueueHealthWords, when: (iso: string) => string): string {
+  if (h.state === 'working') return words.rvHealthWorking;
+  if (h.since === null) return words.rvHealthWaiting;
+  return (h.state === 'idle' ? words.rvHealthIdle : words.rvHealthWaitingSince).replace('{time}', when(h.since));
+}
+
+/** B-441-T06: why a queue that starts nothing waits and what NERV does about it ("… · starts once …"); null while it works. */
+export const queueHealthWait = (h: QueueHealth): string | null =>
+  h.state === 'working' || !h.wait ? null : [h.wait, ...(h.action ? [h.action] : [])].join(' · ');

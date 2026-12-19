@@ -8,7 +8,8 @@ import type { ToolDoc } from './misato.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener } from './coding-job.ts';
+import { prReviewClass, type ReviewClass } from './review-class.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -111,7 +112,7 @@ export interface ReminderBackend {
   desktop?: DesktopControl;
   codingPrOpener?: CodingJobPrOpener;
   /** F-173-T03: opens the thread of a PR NERV opened, which the PR poller then follows. */
-  watchPr?: (url: string) => void;
+  watchPr?: (url: string, reviewClass?: ReviewClass) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -1738,21 +1739,20 @@ function executeRaw(
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
-      const pushed = pushBranchAndOpenPr(
-        {
-          worktreePath: text(args, 'worktreePath'),
-          branch: text(args, 'branch'),
-          baseBranch: text(args, 'baseBranch'),
-          title: text(args, 'title'),
-          head: text(args, 'head'),
-          ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
-          ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
-        },
-        backend.codingPrOpener,
-      );
-      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing.
+      const request = {
+        worktreePath: text(args, 'worktreePath'),
+        branch: text(args, 'branch'),
+        baseBranch: text(args, 'baseBranch'),
+        title: text(args, 'title'),
+        head: text(args, 'head'),
+        ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
+        ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
+      };
+      const pushed = pushBranchAndOpenPr(request, backend.codingPrOpener);
+      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
+      // review class is set now, from the files the pushed head changes, and stored with the thread.
       try {
-        backend.watchPr?.(pushed.prUrl);
+        backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
       }
