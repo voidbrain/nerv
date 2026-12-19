@@ -1,7 +1,7 @@
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -184,6 +184,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
@@ -1867,6 +1868,11 @@ export class Runtime implements StoreApi {
     this.queueStore ??= new QueueStore(this.healthDb!);
     return this.queueStore.queuesRan();
   }
+  /** B-439-T06: each runner's newest queue job start, on this process's own connection (the Runtime has no `db`). */
+  runnerLastStarts(): Map<string, string> {
+    this.orderDrafts();
+    return runnerLastStarts(this.healthDb!);
+  }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
@@ -1952,6 +1958,8 @@ export class Runtime implements StoreApi {
       notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
+      // F-185-T35: the end of quiet hours, for the one night card.
+      quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());

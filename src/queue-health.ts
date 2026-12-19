@@ -3,6 +3,7 @@
  * (English and Italian), with what the queue does next: stop and tell the owner once, wait for a provider's reset,
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
+import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
@@ -185,6 +186,40 @@ export function quotaResetAt(provider: string, snapshots: readonly AllowanceSnap
     .filter((b) => b.usedPercent >= 100 && b.resetsAt !== null && Date.parse(b.resetsAt) > now)
     .map((b) => Date.parse(b.resetsAt as string));
   return resets.length ? new Date(Math.max(...resets)).toISOString() : null;
+}
+
+/** The provider whose allowance a runner spends; null for a local model, which has none. */
+const PROVIDER: Record<string, string | null | undefined> = {
+  claude: 'claude',
+  'claude-sdk': 'claude',
+  codex: 'codex',
+  'opencode-local': null,
+};
+
+/**
+ * F-221-T02 (owner 2026-12-16, "Any runner"): the runners other than the held one that could finish its steps now: a
+ * provider with a reading (so the owner is signed in there) and no full window still ahead, or a local model when one is
+ * set. A runner on the held provider shares its limit and is left out. The queue only offers these; the owner taps.
+ */
+export function runnersWithRoom(
+  held: string,
+  snapshots: readonly AllowanceSnapshot[],
+  now: number,
+  localModel: boolean,
+): Runner[] {
+  return RUNNERS.filter((r) => {
+    if (r === held || !runnerAgent(r)) return false;
+    const provider = PROVIDER[r];
+    if (provider === undefined || provider === PROVIDER[held]) return false;
+    if (provider === null) return localModel;
+    const mine = snapshots.filter((s) => s.provider === provider);
+    return (
+      mine.length > 0 &&
+      !mine.some((s) =>
+        s.buckets.some((b) => b.usedPercent >= 100 && (b.resetsAt === null || Date.parse(b.resetsAt) > now)),
+      )
+    );
+  });
 }
 
 export interface QueueStateInput {

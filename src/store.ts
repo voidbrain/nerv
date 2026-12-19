@@ -61,6 +61,7 @@ import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
   approveQueueAllow,
+  approveQueueNight,
   approveStartBatch,
   onGrantRunner,
   parseStartBatchCard,
@@ -126,6 +127,8 @@ import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
+import { runnerLastStarts } from './queue-grants.ts';
+import { readAllowances, silentSources, workUsageStore } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -1498,8 +1501,17 @@ export class Store {
         .get(),
       policy: { source: this.policySource, ...this.ledger.policy },
       promptSizes: new PromptSampleStore(this.db).summarizeLastDay(),
+      // B-439-T06: a provider that ran jobs while its newest usage reading is over a day old, and the command to fix.
+      usageSources: this.silentUsageSources(),
       ...(this.fpv.fleetError ? { fleet: { error: this.fpv.fleetError } } : {}),
     };
+  }
+  private silentUsageSources() {
+    try {
+      return silentSources(readAllowances(workUsageStore()), this.runnerLastStarts(), Date.now());
+    } catch {
+      return [];
+    }
   }
   /** F-188-T01: this base's coordinator epoch and fence and the newest epoch in the registry, where a state exists. */
   private coordinatorDoctor() {
@@ -1677,6 +1689,14 @@ export class Store {
       approvalId,
     );
   }
+  /** F-185-T35: the queue.allow_night executor: approves the queue grants proposed with this one card, re-checked. */
+  queueAllowNight(args: Record<string, unknown>, approvalId: string | undefined) {
+    return approveQueueNight(
+      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
+      args,
+      approvalId,
+    );
+  }
   /**
    * F-185-T34: the nervous RPC queue.coverBatch: a batch of a queue whose grant holds starts with no card. Its
    * queue.start_batch card is made through the gate and approved by the grant (approvals.source `grant:<id>`) in one
@@ -1752,6 +1772,10 @@ export class Store {
       new EvaJobs(this.db).recover(this.ledger, now);
       this.queues().grants.recover(now);
     });
+  }
+  /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
+  runnerLastStarts(): Map<string, string> {
+    return runnerLastStarts(this.db);
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {

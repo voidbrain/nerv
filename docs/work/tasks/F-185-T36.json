@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T36",
+  "parent": "F-185",
+  "title": "Cards proposed during quiet hours are held and delivered when they end, except failures and security alerts",
+  "goal": "At night the owner gets no card notification every few minutes: every card proposed in quiet hours waits and goes out at their end, failures and security alerts excepted",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T35 on 2026-12-18: owner 2026-12-17 'allow cards should respect silent hours. tonite i dont want to get a notif every 5 minutes'. T35 made the one night card; this holds every other card (Telegram delivery) until quiet hours end, except failures and security alerts. 🧑 Owner question first: B-446-T01 (owner 2026-12-18) kept 'cards are never held' in Telegram, and an approval card has an expiry that quiet hours may outlast; decide whether held cards keep their expiry or restart it at the end of quiet hours. A failing test first; en and it; design-reviewed before merge."
+  ],
+  "dependsOn": [
+    "F-185-T35"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -596,6 +596,21 @@ export class QueueStore {
   }
 
   /**
+   * B-441-T09: the answer to `next` while the queue's latest batch still has open steps (null otherwise), from the
+   * store alone, so the route can give it before reading the live index. A night queue is refused here too.
+   */
+  openBatchNext(queue: number): QueueNext | null {
+    checkQueue(queue);
+    // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
+    if (this.night(queue))
+      throw new Error(`${queueName(queue)} is a night queue: its batch is the drafts the owner confirms.`);
+    const last = this.current(queue);
+    return last?.steps.some((s) => s.state === 'open')
+      ? { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` }
+      : null;
+  }
+
+  /**
    * F-185-T14: freezes the queue's next batch once its batch is closed, planned from the work graph against the open
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
@@ -616,13 +631,9 @@ export class QueueStore {
     named: readonly string[] = [],
     shipped: ReadonlyMap<string, string> = new Map(),
   ): QueueNext {
-    checkQueue(queue);
-    // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
-    if (this.night(queue))
-      throw new Error(`${queueName(queue)} is a night queue: its batch is the drafts the owner confirms.`);
+    const open = this.openBatchNext(queue);
+    if (open) return open;
     const last = this.current(queue);
-    if (last?.steps.some((s) => s.state === 'open'))
-      return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
     const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named);
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
