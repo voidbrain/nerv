@@ -397,8 +397,11 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         return { testPassed: false, testSummary: `claude-sdk ended without a result${note}.`, ...spend };
       }
       // The proxy's count of what the API reported, not the SDK's estimate.
-      const { tokens, costUsd } = grant.usage();
-      options.spend.settle(reservation, costUsd);
+      const { tokens, costUsd, cut } = grant.usage();
+      // B-408: a reply cut earlier in the job (and retried by the SDK) counted its input, not the output it streamed:
+      // the reservation stays (or the count, if more), the count beside it, as without a result.
+      if (cut) options.spend.leaveUnsettled(reservation, costUsd);
+      else options.spend.settle(reservation, costUsd);
       if (result.subtype === 'error_max_budget_usd')
         return {
           testPassed: false,
