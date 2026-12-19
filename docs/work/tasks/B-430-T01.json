@@ -4,7 +4,7 @@
   "parent": "B-430",
   "title": "Make workshop-river-queue-menu wait for the pause request before reading the queue controls",
   "goal": "Make workshop-river-queue-menu wait for the pause request before reading the queue controls",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The (it) case waits for the pause request to be saved (its response, or the stored control read back) before it reads the controls, and passes in repeated runs"
   ],

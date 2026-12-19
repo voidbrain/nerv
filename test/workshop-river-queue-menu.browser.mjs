@@ -121,11 +121,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await new Promise((done) => setTimeout(done, 100));
           }
         };
+        // The menu closes before its POST lands: wait for the stored controls, up to 5 s (B-430).
+        const settled = async (/** @type {unknown} */ want) => {
+          for (let i = 0; i < 50; i++) {
+            const now = await fixture.controls();
+            if (JSON.stringify(now) === JSON.stringify(want)) return now;
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          return fixture.controls();
+        };
         assert.deepEqual(await menuOf(1), w.last);
         await evaluate(choose(w.last[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await settled([{ queue: 2, control: 'paused' }]), [{ queue: 2, control: 'paused' }]);
         assert.deepEqual(await menuOnceSaved(1, w.lastPaused), w.lastPaused);
-        assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'paused' }]);
         await evaluate(choose(w.lastPaused[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await menuOnceSaved(1, w.last), w.last);
@@ -202,15 +211,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(!rows.some((/** @type {string} */ r) => w.laterRow.test(r)), JSON.stringify(rows));
 
-        // The menu closes before its POST lands: wait for the stored controls, up to 5 s.
-        const settled = async (/** @type {unknown} */ want) => {
-          for (let i = 0; i < 50; i++) {
-            const now = await fixture.controls();
-            if (JSON.stringify(now) === JSON.stringify(want)) return now;
-            await new Promise((r) => setTimeout(r, 100));
-          }
-          return fixture.controls();
-        };
         // Stop on the last queue still running: its stored control is stopped, its head stays and offers Resume.
         assert.deepEqual(await fixture.controls(), []);
         await menuOf(1);
