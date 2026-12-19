@@ -32,7 +32,7 @@ import { workingShort } from './working-words.ts';
       (closed)="closed.emit()"
     />
     @for (p of pasteSteps(); track p.id) {
-      <!-- F-207-T01: an owner step's text to paste stays with its step: one code block per text, with a copy button. -->
+      <!-- An owner step's text to paste stays with its step: one code block per text, with a copy button. -->
       <details class="gp-paste" data-testid="gp-paste">
         <summary>{{ p.shown }} · {{ p.title }} · {{ t().agPaste }}</summary>
         @for (text of p.paste; track text) {

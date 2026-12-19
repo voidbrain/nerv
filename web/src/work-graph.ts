@@ -642,7 +642,7 @@ function readRiverLines(): boolean {
                   </span>
                 }
                 @if (turnPaste().get(n.id); as paste) {
-                  <!-- F-207-T01: the step's text to paste stays on its row: one code block per text, with a copy button. -->
+                  <!-- The step's text to paste stays on its row: one code block per text, with a copy button. -->
                   <details class="wg-turn-paste" data-testid="wg-turn-paste">
                     <summary>{{ t().agPaste }}<span class="bx-sr-only"> {{ n.stepId }}</span></summary>
                     @for (c of paste; track c) {
