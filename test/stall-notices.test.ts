@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
   isDue,
+  MOVES_AGAIN,
   movedLine,
   movedMessage,
   scanStalls,
@@ -324,6 +325,12 @@ describe('an uncertain self-update (B-441-T10)', () => {
     assert.ok(line.includes('NERV does not release it'));
     for (const command of uncertain.recovery) assert.ok(line.includes(command));
     assert.match(stallLine({ ...stall!, since: uncertain.at }, 'it', o), /aggiornamento .* incerto/);
+  });
+  it("is not held to morning while a night queue's cover lets stalls speak, and says once when it settles", () => {
+    assert.ok(MOVES_AGAIN.has('update'));
+    const settled = { key: 'update:uncertain', kind: 'update' as const, since: uncertain.at };
+    assert.equal(movedLine(settled, 'en', o), "NERV's self-update is settled (uncertain since today 14:40).");
+    assert.equal(movedLine(settled, 'it', o), "L'aggiornamento di NERV non è più incerto (lo era da oggi 14:40).");
   });
   it('a running, finished, dismissed or unread update is no stall', () => {
     for (const updater of [
