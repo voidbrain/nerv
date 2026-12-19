@@ -253,6 +253,81 @@ describe('F-090-T07 coding job from NERV', () => {
     assert.match(rows[0]!.detail, /runner binding failed/);
   });
 
+  // B-410-T01: a lane job (claude-sdk or opencode, a step, a start commit) whose success handler throws still
+  // reports its end to the lane, once, as a failure with the reason; without that the lane waits for an end forever.
+  const laneStart = (repo: string) => ({
+    repoId: 'sample',
+    agent: 'opencode' as const,
+    model: 'local-small',
+    prompt: 'p',
+    stepId: 'F-001-T01',
+    laneId: 'lane-1',
+    startRef: execFileSync('git', ['-C', repo, 'rev-parse', 'main'], { encoding: 'utf8' }).trim(),
+  });
+
+  it('B-410-T01: a throw in the success handler still reports the lane end once, as a failure with the reason', async () => {
+    const { root, repo } = makeRepo();
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const ends: { laneId?: string; error?: string; result?: unknown }[] = [];
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async () => ({ testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 }),
+      notify: () => {
+        throw new Error('notify broke');
+      },
+      onEnded: (e) => ends.push(e),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const job = jobs.start(laneStart(repo), sortie);
+    await jobs.settled(job.jobId)?.catch(() => undefined);
+    assert.equal(ends.length, 1, 'the lane hears the job end once');
+    assert.equal(ends[0]!.laneId, 'lane-1');
+    assert.match(ends[0]!.error ?? '', /notify broke/);
+    assert.equal(ends[0]!.result, undefined);
+  });
+
+  it('B-410-T01: a throw in the restart notice after a package restart leaves the lane end to the restarted job', async () => {
+    const { root, repo } = makeRepo();
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const ends: { runId: string; laneId?: string; error?: string }[] = [];
+    let runs = 0;
+    const commit = execFileSync('git', ['-C', repo, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async () =>
+        ++runs === 1
+          ? {
+              testPassed: false,
+              testSummary:
+                'I need a package.\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"dates"}',
+              tokens: 1,
+              costUsd: 0,
+            }
+          : { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 },
+      packageAllowlist: () => ['tiny-date@1.2.3'],
+      installPackage: async () => ({ ok: true, commit }),
+      notify: (_message, _actor, notice) => {
+        if (notice?.outcome === 'started') throw new Error('notify broke');
+      },
+      onEnded: (e) => ends.push(e),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const { jobId } = jobs.start(laneStart(repo), sortie);
+    await jobs.settled(jobId)?.catch(() => undefined);
+    const restarted = jobs.list().find((j) => j.jobId !== jobId)!;
+    assert.ok(restarted, 'the job restarted');
+    await jobs.settled(restarted.jobId);
+    assert.deepEqual(
+      ends.map((e) => [e.runId, e.laneId, e.error]),
+      [[restarted.jobId, 'lane-1', undefined]],
+      'only the restarted job reports the lane end',
+    );
+  });
+
   it('refuses a repository outside the allowlist, a bad agent, a bad step id and an empty prompt', () => {
     const { root } = makeRepo();
     const store = new Store(join(root, 'nerv.db'));
