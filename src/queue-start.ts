@@ -210,7 +210,7 @@ export function parseAllowCard(value: unknown): AllowCard {
 export function allowRequest(
   card: AllowCard,
   language: 'en' | 'it',
-  options: { now: Date; timeZone?: string },
+  options: { now: Date; timeZone?: string; repos?: readonly string[] },
 ): string {
   const on = `${card.runner}${card.model === 'default' ? '' : ` ${card.model}`}`;
   const letter = queueName(card.queue);
@@ -230,10 +230,14 @@ export function allowRequest(
     : n
       ? `for ${n} ${n === 1 ? 'step' : 'steps'} or until you stop it`
       : 'until you stop it';
+  // B-447-T02: the card names the repositories the approval covers (codingRepos, or the fewer the queue is limited to).
+  const repos = options.repos?.length ? options.repos.join(', ') : null;
+  const inIt = repos ? ` (repository: ${repos})` : '';
+  const inEn = repos ? ` (${options.repos!.length === 1 ? 'repository' : 'repositories'}: ${repos})` : '';
   // Review of #1888: the card says the grant outlives a service restart.
   return language === 'it'
-    ? `${letter} gira su ${on} ${it}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
-    : `${letter} runs on ${on} ${en}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
+    ? `${letter} gira su ${on} ${it}${inIt}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
+    : `${letter} runs on ${on} ${en}${inEn}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
 }
 
 /**

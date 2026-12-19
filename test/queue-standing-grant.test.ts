@@ -14,7 +14,13 @@ import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { allowRequest, approveQueueAllow, nightRequest, parseNightCard, type StartBatchCard } from '../src/queue-start.ts';
+import {
+  allowRequest,
+  approveQueueAllow,
+  nightRequest,
+  parseNightCard,
+  type StartBatchCard,
+} from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -401,7 +407,10 @@ describe(
       await h.supervisor.tick();
       const until = new Date(at).toISOString();
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', until });
-      assert.match(h.requests[0]!.request, /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it:/);
+      assert.match(
+        h.requests[0]!.request,
+        /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it \(repository: alpha\):/,
+      );
       approveAllow(h);
       h.hold();
       await h.supervisor.tick();
@@ -444,7 +453,7 @@ describe(
       await h.supervisor.tick();
       assert.equal(
         h.requests[0]!.request,
-        'Q-01 gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
+        'Q-01 gira su claude finché non la fermi (repository: alpha): ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
       );
     });
 
@@ -761,7 +770,10 @@ describe(
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', steps: 1 });
-      assert.match(h.requests[0]!.request, /^Q-01 runs on claude for 1 step or until you stop it:/);
+      assert.match(
+        h.requests[0]!.request,
+        /^Q-01 runs on claude for 1 step or until you stop it \(repository: alpha\):/,
+      );
       approveAllow(h);
       await h.supervisor.tick();
       await h.settled();
@@ -894,8 +906,14 @@ describe(
     it('the standing queue card names the repositories it covers, in English and Italian', () => {
       const card = { queue: 1, runner: 'claude' as const, model: 'default' };
       const now = new Date();
-      assert.match(allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }), /until you stop it \(repositories: alpha, beta\):/);
-      assert.match(allowRequest(card, 'it', { now, repos: ['alpha', 'beta'] }), /finché non la fermi \(repository: alpha, beta\):/);
+      assert.match(
+        allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }),
+        /until you stop it \(repositories: alpha, beta\):/,
+      );
+      assert.match(
+        allowRequest(card, 'it', { now, repos: ['alpha', 'beta'] }),
+        /finché non la fermi \(repository: alpha, beta\):/,
+      );
       const one = allowRequest(card, 'en', { now, repos: ['beta'] });
       assert.match(one, /\(repository: beta\)/);
       assert.doesNotMatch(one, /alpha/);

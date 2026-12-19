@@ -4,7 +4,7 @@
   "parent": "B-447",
   "title": "The standing card text (src/queue-start.ts ~457) lists the repositories it covers",
   "goal": "The standing card text (src/queue-start.ts ~457) lists the repositories it covers",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: the standing queue.allow card text, en and it, names every repository in codingRepos the approval covers; a card for a queue limited to fewer repositories names only those."
   ],
