@@ -6,10 +6,10 @@
 // opener. Invented steps and repositories only; nothing reaches GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
@@ -68,7 +68,9 @@ interface Row {
   approvalId: string;
 }
 
-function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runner?: RunnerChoice } = {}) {
+function setup(
+  options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runner?: RunnerChoice; agentFile?: string } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
   dirs.push(root);
   const origin = join(root, 'origin.git');
@@ -93,7 +95,9 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     runnerFor: () => async (worktree, prompt) => {
       agents.push(prompt);
       if (hold) await hold;
-      writeFileSync(join(worktree, `b-${agents.length}.txt`), 'b\n');
+      const file = options.agentFile ?? `b-${agents.length}.txt`;
+      mkdirSync(dirname(join(worktree, file)), { recursive: true });
+      writeFileSync(join(worktree, file), 'b\n');
       git(worktree, 'add', '.');
       git(worktree, 'commit', '-qm', `step ${agents.length}`);
       return ok;
@@ -790,6 +794,29 @@ describe(
       assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the push asks');
       await h.supervisor.tick();
       assert.equal(h.grantId(), undefined, 'the grant ended');
+    });
+  },
+);
+
+describe(
+  'B-447-T01 a push under a standing approval whose diff touches .github/ asks with the reason',
+  { skip: process.platform === 'win32' },
+  () => {
+    it('a job that edits a workflow: its push falls back to a card naming the reason, and opens no PR', async () => {
+      const h = setup({ agentFile: '.github/workflows/ci.yml' });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, null, 'the push waits for the owner');
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const card = h.store.db.prepare('SELECT card FROM approvals WHERE id = ?').get(push.approvalId) as {
+        card: string;
+      };
+      assert.match(card.card, /standing approval/i, 'the card names why it asks');
+      assert.match(card.card, /\.github\//, 'and the path');
     });
   },
 );
