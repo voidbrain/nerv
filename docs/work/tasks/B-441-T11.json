@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "Mark a step from its PR when its job ended without progress",
   "goal": "Mark a step from its PR when its job ended without progress",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Failing test first: a job that ended without progress but whose branch has an open or merged PR gets its step marked from that PR (B-437); one line in the queue log and the message"
+    "Failing test first: a job that ended without progress but whose branch has an open or merged PR gets its step marked from that PR (B-437); one line in the queue log and the message",
+    "2026-12-19, queue job (Q-02 batch 33): implemented in src/queue-supervisor.ts, test first in test/queue-supervisor.test.ts; PR number is NERV's to open. The PR is the one the live index lists for the step (merged before open); the line is the step's note and the inbox message."
   ],
   "dependsOn": [],
   "resources": [

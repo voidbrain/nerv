@@ -168,6 +168,8 @@ const WORDS = {
     tried: 'job ended, step still open: waits for you',
     unreported: (letter: string, step: string) =>
       `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
+    fromPr: (letter: string, step: string, pr: number) =>
+      `${letter}: the job on ${step} ended without reporting; marked done from its PR #${pr}.`,
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
@@ -240,6 +242,8 @@ const WORDS = {
     tried: 'job finito, passo ancora aperto: aspetta te',
     unreported: (letter: string, step: string) =>
       `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
+    fromPr: (letter: string, step: string, pr: number) =>
+      `${letter}: il job su ${step} è finito senza riportare; segnato fatto dalla sua PR #${pr}.`,
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
@@ -1038,8 +1042,20 @@ export class QueueSupervisor {
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now))
-        this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
+      if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now)) {
+        // B-441-T11 (B-437): the step has an open or merged PR: it is marked done from that PR, with one line saying so.
+        const nodes = await ctx.graph();
+        const pr = nodes
+          ?.find((n) => n.id === s.step)
+          ?.prs?.filter((p) => p.state === 'open' || p.state === 'merged')
+          .sort((a, b) => Number(b.state === 'merged') - Number(a.state === 'merged'))[0];
+        if (pr) {
+          // The line is the step's note, which the batch text shows, and the message.
+          const line = this.words.fromPr(queueName(queue), s.step, pr.number);
+          this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
+          this.deps.notify?.(line);
+        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
+      }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
       if (last.cause === 'session-resume') {
