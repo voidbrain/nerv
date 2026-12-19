@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-441-T18",
+  "parent": "B-441",
+  "title": "The lander reads review verdicts again just before it lands a queued PR",
+  "goal": "The lander reads review verdicts again just before it lands a queued PR",
+  "status": "planned",
+  "acceptance": [
+    "Note on #2023: a CHANGES verdict posted after a PR joined the landing queue is not read again before landing; the lander re-reads the PR's latest verdict comments at landing time and leaves out a PR whose newest verdict is CHANGES, saying so; failing test first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2033,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
