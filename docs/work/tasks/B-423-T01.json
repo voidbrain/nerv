@@ -40,6 +40,10 @@
     {
       "pr": 1806,
       "note": "first fix, superseded by B-431-T01; closed 2026-12-19, branch queue/b423-1215 kept"
+    },
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
     }
   ],
   "areas": [

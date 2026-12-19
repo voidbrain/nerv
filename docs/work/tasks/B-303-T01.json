@@ -36,6 +36,10 @@
     {
       "pr": 1777,
       "note": "first attempt, superseded by B-154-T03; closed 2026-12-19, branch queue/nod kept"
+    },
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
     }
   ],
   "relates": [

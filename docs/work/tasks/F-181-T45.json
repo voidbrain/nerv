@@ -40,6 +40,10 @@
     {
       "pr": 1692,
       "note": "first attempt; closed 2026-12-19, branch kept"
+    },
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
     }
   ],
   "areas": [

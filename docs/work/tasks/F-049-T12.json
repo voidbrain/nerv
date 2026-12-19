@@ -53,5 +53,11 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
+    }
   ]
 }

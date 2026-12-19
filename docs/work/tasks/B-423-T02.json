@@ -30,7 +30,12 @@
     "agentHours": 0.5
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
