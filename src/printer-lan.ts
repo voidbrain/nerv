@@ -121,7 +121,7 @@ const verified = new WeakSet<object>();
 export function checkPrinterSocket(
   config: LanPrinterConfig,
   port: number,
-  socket: Pick<TLSSocket, 'getPeerCertificate' | 'isSessionReused'>,
+  socket: { getPeerCertificate(): { subject?: { CN?: string } } | undefined; isSessionReused(): boolean },
   reuse?: object,
 ): string | undefined {
   const cn = socket.getPeerCertificate()?.subject?.CN;
