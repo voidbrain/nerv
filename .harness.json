@@ -132,6 +132,17 @@
       "after": []
     },
     {
+      "id": "runtime-map",
+      "when": [
+        "src/*.ts",
+        "tools/architecture-map.mjs"
+      ],
+      "then": "Regenerate the runtime section of docs/architecture/runtime.md: node tools/architecture-map.mjs (it reads every top-level src/*.ts: processes and who starts them, server-side routes, runners).",
+      "run": "npm run check:architecture-map",
+      "checked": "npm run check:architecture-map in CI validate",
+      "after": []
+    },
+    {
       "id": "core",
       "when": [
         "src/**",
