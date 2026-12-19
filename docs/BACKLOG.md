@@ -1287,9 +1287,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-456-T01 — Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen (Planned).
+💻 **→** Next: B-456-T01 — Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1301,8 +1301,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-456-t01"></a>B-456-T01 — Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen | — | 0 h | 2 h | Planned | fpv | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded |
-| 🟡 Medium | <a id="b-456-t02"></a>B-456-T02 — Failing test first: Misato never says a job is queued or sent when the tool result says it failed | — | 0 h | 1.5 h | Planned | assistant-skills | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded |
+| 🟡 Medium | <a id="b-456-t01"></a>B-456-T01 — Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen | — | 0 h | 2 h | Implemented; verification pending | fpv | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: resumed FTPS data session accepted behind a checked control certificate |
+| 🟡 Medium | <a id="b-456-t02"></a>B-456-T02 — Failing test first: Misato never says a job is queued or sent when the tool result says it failed | — | 0 h | 1.5 h | Implemented; verification pending | assistant-skills | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: a failed remote result leads the reply |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | |
 
 <details>
@@ -1312,7 +1312,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-456-T01: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded · B-456-T02: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded. — |
+| PR / evidence | Steps: B-456-T01: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: resumed FTPS data session accepted behind a checked control certificate · B-456-T02: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: a failed remote result leads the reply. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -6122,7 +6122,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-455-T01 — Failing test first: a plural part word with no side prints the left and right pair (Planned).
+💻 **→** Next: B-455-T01 — Failing test first: a plural part word with no side prints the left and right pair (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6134,8 +6134,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-455-t01"></a>B-455-T01 — Failing test first: a plural part word with no side prints the left and right pair | — | 0 h | 1.5 h | Planned | — | [B-455-T02](#b-455-t02) | fpv | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded |
-| 🟡 Medium | <a id="b-455-t02"></a>B-455-T02 — Failing test first: blueprint print replies in Italian to an Italian request | — | 0 h | 1.5 h | Planned | [B-455-T01](#b-455-t01) | — | fpv | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded |
+| 🟡 Medium | <a id="b-455-t01"></a>B-455-T01 — Failing test first: a plural part word with no side prints the left and right pair | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-455-T02](#b-455-t02) | fpv | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: plural part word with no side prints the pair |
+| 🟡 Medium | <a id="b-455-t02"></a>B-455-T02 — Failing test first: blueprint print replies in Italian to an Italian request | — | 0 h | 1.5 h | Planned | [B-455-T01](#b-455-t01) | — | fpv | [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code in part: blueprint-print questions in Italian; card summary and not-sliced errors still English |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 0 of 2 completed | | | | |
 
 <details>
@@ -6145,7 +6145,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-455-T01: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded · B-455-T02: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded. — |
+| PR / evidence | Steps: B-455-T01: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: plural part word with no side prints the pair · B-455-T02: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code in part: blueprint-print questions in Italian; card summary and not-sliced errors still English. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -6176,7 +6176,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-457-t01"></a>B-457-T01 — Read part aliases from Blueprints and remove NERV's hard-coded ALIASES | — | 0 h | 1.5 h | Planned | fpv | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded |
+| 🟡 Medium | <a id="b-457-t01"></a>B-457-T01 — Read part aliases from Blueprints and remove NERV's hard-coded ALIASES | — | 0 h | 1.5 h | Planned | fpv | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code in part: aliases from blueprint&#95;lookup matched; ALIASES bridge stays (with pinna) until blueprints:F-025-T01 |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -6186,7 +6186,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-457-T01: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded. — |
+| PR / evidence | Steps: B-457-T01: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code in part: aliases from blueprint&#95;lookup matched; ALIASES bridge stays (with pinna) until blueprints:F-025-T01. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -12533,7 +12533,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
-| 🟡 Medium | <a id="f-121-t06"></a>F-121-T06 — A print request names parts in Italian and may ask for several: "stampa un piedino sx e uno dx per Smoke" | — | 0 h | 3 h | Planned | fpv | [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record; [PR #1919](https://github.com/voidbrain/nerv/pull/1919) code: part words, sides, counts, one plate with --orient/--arrange, plate over Kaji, overflow reply; open: real Bambu Studio plate run on the slicing base, Gauntlet cases in nerv-planner-v1; [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded |
+| 🟡 Medium | <a id="f-121-t06"></a>F-121-T06 — A print request names parts in Italian and may ask for several: "stampa un piedino sx e uno dx per Smoke" | — | 0 h | 3 h | Planned | fpv | [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record; [PR #1919](https://github.com/voidbrain/nerv/pull/1919) code: part words, sides, counts, one plate with --orient/--arrange, plate over Kaji, overflow reply; open: real Bambu Studio plate run on the slicing base, Gauntlet cases in nerv-planner-v1; [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: coppia/paio/pair of = the left and right pair |
 | 🟢 Small | <a id="f-121-t07"></a>F-121-T07 — The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool | — | 0 h | 1 h | Implemented; verification pending | fpv | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | 🟡 Medium | <a id="f-121-t08"></a>F-121-T08 — A Bambu slice is right for the A1 and its material: profiles resolve their inherits, the A1 check reads printer&#95;model, a failed remote action says why | — | 0 h | 2 h | Planned | fpv | [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record; [PR #1913](https://github.com/voidbrain/nerv/pull/1913) implementation |
 | 🟡 Medium | <a id="f-121-t09"></a>F-121-T09 — One approval starts a LAN print from chat: the approved card on the main base also covers printer.start on the slicing base | — | 0 h | 3 h | Planned | fpv | [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record; [PR #1917](https://github.com/voidbrain/nerv/pull/1917) implementation; fresh security review before merge |
@@ -12558,7 +12558,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record; [PR #1919](https://github.com/voidbrain/nerv/pull/1919) code: part words, sides, counts, one plate with --orient/--arrange, plate over Kaji, overflow reply; open: real Bambu Studio plate run on the slicing base, Gauntlet cases in nerv-planner-v1; [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-121-T08: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record; [PR #1913](https://github.com/voidbrain/nerv/pull/1913) implementation · F-121-T09: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record; [PR #1917](https://github.com/voidbrain/nerv/pull/1917) implementation; fresh security review before merge · F-121-T10: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded. — |
+| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record; [PR #1919](https://github.com/voidbrain/nerv/pull/1919) code: part words, sides, counts, one plate with --orient/--arrange, plate over Kaji, overflow reply; open: real Bambu Studio plate run on the slicing base, Gauntlet cases in nerv-planner-v1; [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded; [PR #2049](https://github.com/voidbrain/nerv/pull/2049) code: coppia/paio/pair of = the left and right pair · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-121-T08: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record; [PR #1913](https://github.com/voidbrain/nerv/pull/1913) implementation · F-121-T09: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record; [PR #1917](https://github.com/voidbrain/nerv/pull/1917) implementation; fresh security review before merge · F-121-T10: [PR #1979](https://github.com/voidbrain/nerv/pull/1979) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
