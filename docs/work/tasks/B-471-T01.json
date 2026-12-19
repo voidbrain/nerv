@@ -34,6 +34,10 @@
     {
       "pr": 2105,
       "note": "record"
+    },
+    {
+      "pr": 2117,
+      "note": "paused and stopped queue states"
     }
   ],
   "areas": [
