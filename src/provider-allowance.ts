@@ -66,11 +66,14 @@ export interface ProviderAllowance {
 export function providerAllowances(
   usage: readonly UsageProvider[],
   landed: Readonly<Record<string, number>>,
+  now: number,
 ): ProviderAllowance[] {
   return usage.map((p) => {
-    // B-439-T07: a week the usage view marks stale (older than the week, or past its reset) is unknown, never gated on.
+    // B-439-T07: a week the usage view marks stale (older than the week, or past its reset) is unknown, never gated on;
+    // so is one whose reset passed after the view was read.
     const found = p.windows.find((w) => w.windowMinutes === WEEK_MINUTES);
-    const week = found?.stale ? undefined : found;
+    const over = found?.resetsAt ? Date.parse(found.resetsAt) <= now : false;
+    const week = found?.stale || over ? undefined : found;
     const share = (week?.usedPercent ?? 0) / 100;
     const resetsAt = week?.resetsAt ? Date.parse(week.resetsAt) : null;
     const hours = landed[p.provider] ?? 0;
