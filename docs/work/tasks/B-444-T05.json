@@ -4,9 +4,10 @@
   "parent": "B-444",
   "title": "Failing test first: worker.run result survives a slow Windows runner in the B-066-T02 heartbeat test",
   "goal": "Failing test first: worker.run result survives a slow Windows runner in the B-066-T02 heartbeat test",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Evidence 2026-12-18 after #1980 landed: #1941's windows-1 job failed test/worker-link-heartbeat.test.ts:202 (B-066-T02: heartbeats survive slow registry IPC) with 'Worker result unknown after timeout' (src/worker-link.ts:412; method worker.run, role coordinator, budgetMs 2000, elapsedMs 2011, firstLatenessMs 11, lastFrameAgoMs 37, pending 1). Find what holds the worker.run reply past 2 s on Windows (as #1980 found the presence write for ping and hello), hold it open in a test that fails first, fix the order; no budget raised blindly; counts toward B-444-T03's ten consecutive Windows runs"
+    "Evidence 2026-12-18 after #1980 landed: #1941's windows-1 job failed test/worker-link-heartbeat.test.ts:202 (B-066-T02: heartbeats survive slow registry IPC) with 'Worker result unknown after timeout' (src/worker-link.ts:412; method worker.run, role coordinator, budgetMs 2000, elapsedMs 2011, firstLatenessMs 11, lastFrameAgoMs 37, pending 1). Find what holds the worker.run reply past 2 s on Windows (as #1980 found the presence write for ping and hello), hold it open in a test that fails first, fix the order; no budget raised blindly; counts toward B-444-T03's ten consecutive Windows runs",
+    "2026-12-19, implemented on branch queue/q1-b71 (job commit, not pushed; PR number recorded by NERV): cause found by measuring the run path: a worker.run is five serial store calls on the worker (worker.claim, sorties.open, actions.preview, actions.act, worker.finish), and the worker's link wrote the coordinator's presence (kaji.seen) on every ping reply, one write per tick with none waiting for the last, so on a slow runner those writes (0.6-2.6 s) queue ahead of the five calls. Failing test first (committed before the fix): 'B-444-T05: slow presence writes do not pile up in the store ahead of a worker.run' failed 7 !== 1; the fix keeps one presence write per peer in flight (src/worker-link.ts observe). No budget changed. The Windows result stays unproven until CI runs: it counts toward B-444-T03's ten runs only when they are green."
   ],
   "dependsOn": [],
   "resources": [

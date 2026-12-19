@@ -650,8 +650,16 @@ export class WorkerLink {
     // (a nervous-process call) took 0.6-2.6 s on loaded Windows runners, past the ping budget and near the 5 s hello
     // budget, so a slow store ended or blocked healthy sessions. The arriving frame is the liveness event; the budgets
     // still end a session whose peer stops answering. A failed write is retried by the next ping (`seen` keeps the newest).
-    void this.settings.registry.seen({ [remote]: new Date().toISOString() }).catch(() => {});
+    // B-444-T05: one write per peer in flight. A write per ping tick, none waiting for the last, queued ahead of the
+    // calls a worker.run makes in the same store and held its reply past the budget; the next ping records again.
+    if (this.recording.has(remote)) return;
+    this.recording.add(remote);
+    void this.settings.registry
+      .seen({ [remote]: new Date().toISOString() })
+      .catch(() => {})
+      .finally(() => this.recording.delete(remote));
   }
+  private recording = new Set<string>();
   accept(peer: Peer) {
     const old = this.peers.get(peer.remote);
     this.peers.set(peer.remote, peer);
