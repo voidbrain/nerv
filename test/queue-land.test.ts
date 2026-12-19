@@ -8,7 +8,14 @@ import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { landGreenPrs, landGreenText, outsideLander, partitionPrs, type LandGreenResult } from '../src/queue-land.ts';
+import {
+  landGreenPrs,
+  landGreenText,
+  outsideLander,
+  partitionPrs,
+  readOpenPrList,
+  type LandGreenResult,
+} from '../src/queue-land.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
@@ -39,8 +46,9 @@ const pr = (
 });
 
 // The owner's review rule is a PR comment (main has no GitHub review rule; reviewDecision is '' everywhere).
-const verdict = (v: 'APPROVE' | 'CHANGES', head: string) => ({
-  author: { login: 'voidbrain' },
+const verdict = (v: 'APPROVE' | 'CHANGES', head: string, author = 'voidbrain', authorAssociation = 'OWNER') => ({
+  author: { login: author },
+  authorAssociation,
   body: `Review verdict: ${v}\nhead ${head}\nReviewer: design-reviewer (fresh context)\n\nInvented.`,
 });
 const approved = (n: number) => ({ comments: [verdict('APPROVE', sha(n))] });
@@ -58,6 +66,40 @@ const LIST = [
 ];
 
 describe('B-441-T12 which open PRs a lander takes', () => {
+  // Review of #2023 (security, public repository): anyone can comment, so only a verdict by the gh user NERV runs as, or
+  // by an OWNER, MEMBER or COLLABORATOR of the repository, counts.
+  it("a stranger's APPROVE never lands a PR, alone or after the owner's CHANGES", () => {
+    const stranger = verdict('APPROVE', sha(7), 'passer-by', 'NONE');
+    const p = partitionPrs(
+      'alpha',
+      [pr(7, { comments: [verdict('CHANGES', sha(7)), stranger] }), pr(8, { comments: [stranger] })],
+      'voidbrain',
+    );
+    assert.deepEqual(p.green, []);
+    assert.deepEqual(p.failing, [{ pr: 7, why: 'changes requested' }], "the owner's CHANGES still stands");
+    assert.deepEqual(
+      partitionPrs('alpha', [pr(9, { comments: [verdict('APPROVE', sha(9), 'passer-by', 'CONTRIBUTOR')] })]).green,
+      [],
+      'a contributor is no reviewer',
+    );
+  });
+
+  it("the owner's APPROVE at the current head lands: by association, or as the gh user NERV runs as", () => {
+    assert.deepEqual(
+      partitionPrs('alpha', [
+        pr(1, approved(1)),
+        pr(2, { comments: [verdict('APPROVE', sha(2), 'helper', 'COLLABORATOR')] }),
+      ]).green.map((g) => g.pr),
+      [1, 2],
+    );
+    const self = { comments: [verdict('APPROVE', sha(3), 'nerv-bot', 'NONE')] };
+    assert.deepEqual(
+      partitionPrs('alpha', [pr(3, self)], 'nerv-bot').green.map((g) => g.pr),
+      [3],
+    );
+    assert.deepEqual(partitionPrs('alpha', [pr(3, self)], null).green, [], 'no gh user known: association only');
+  });
+
   it('only an APPROVE verdict on the current head counts as reviewed: an unreviewed green PR and a stale-head APPROVE never land', () => {
     const p = partitionPrs('alpha', [pr(8), pr(9, { comments: [verdict('APPROVE', 'a'.repeat(40))] })]);
     assert.deepEqual(p.green, []);
@@ -172,6 +214,31 @@ describe('B-441-T12 the lander starts once', () => {
     }
   });
 
+  it(
+    'a live PID whose command ps cannot read holds the lock, as merge-when-green reads it',
+    { skip: process.platform === 'win32' },
+    () => {
+      const cache = mkdtempSync(join(tmpdir(), 'nerv-land-ps-'));
+      const bin = join(cache, 'bin');
+      const saved = process.env.PATH;
+      try {
+        mkdirSync(join(cache, 'merge-when-green'));
+        mkdirSync(bin);
+        writeFileSync(join(bin, 'ps'), '#!/bin/sh\nexit 1\n');
+        chmodSync(join(bin, 'ps'), 0o755);
+        writeFileSync(
+          join(cache, 'merge-when-green', 'voidbrain@alpha.lock'),
+          JSON.stringify({ pid: process.pid, prs: [4] }),
+        );
+        process.env.PATH = bin + delimiter + saved;
+        assert.deepEqual(outsideLander('alpha', cache), { pid: process.pid, prs: [4] });
+      } finally {
+        process.env.PATH = saved;
+        rmSync(cache, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('another repository is not held by it', async () => {
     const l = lander();
     await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST });
@@ -254,8 +321,8 @@ describe('B-441-T12 the queue supervisor over the open-PR limit', () => {
 });
 
 // B-441-T12 review: the join from the Runtime's supervisor dep through the nervous RPC queue.landGreen to the Store's
-// lander, with a fake gh on PATH and HOME (so the lock folder ~/.cache/merge-when-green) in a temporary folder: the
-// nervous process gets only PATH, LANG and HOME (src/process-client.ts). Invented PRs only.
+// lander, with a fake gh on PATH, HOME and XDG_CACHE_HOME (so the lock folder $XDG_CACHE_HOME/merge-when-green) in a
+// temporary folder: the nervous process gets PATH, LANG, HOME and XDG_CACHE_HOME (src/process-client.ts). Invented PRs.
 describe('B-441-T12 the join: Runtime → queue.landGreen → Store', { skip: process.platform === 'win32' }, () => {
   it(
     'lands only the approved green PR, and says an outside lander instead of starting one',
@@ -268,20 +335,29 @@ describe('B-441-T12 the join: Runtime → queue.landGreen → Store', { skip: pr
       const checkout = join(home, 'alpha');
       mkdirSync(bin);
       mkdirSync(checkout);
-      writeFileSync(join(home, 'prs.json'), JSON.stringify([pr(1, approved(1)), pr(8)]));
+      // #1 approved by the gh user NERV runs as (association read as NONE); #10 approved by a stranger only.
+      const self = verdict('APPROVE', sha(1), 'voidbrain', 'NONE');
+      const stranger = verdict('APPROVE', sha(10), 'passer-by', 'NONE');
+      writeFileSync(
+        join(home, 'prs.json'),
+        JSON.stringify([pr(1, { comments: [self] }), pr(8), pr(10, { comments: [stranger] })]),
+      );
       writeFileSync(
         join(bin, 'gh'),
         `#!/usr/bin/env node
 const a = process.argv.slice(2);
 if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'prs.json'))}, 'utf8'));
+else if (a[0] === 'api' && a[1] === 'user') process.stdout.write('voidbrain\\n');
 else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
 `,
       );
       chmodSync(join(bin, 'gh'), 0o755);
-      const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
+      const saved = { PATH: process.env.PATH, HOME: process.env.HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
       process.env.PATH = bin + delimiter + process.env.PATH;
       process.env.HOME = home;
-      mkdirSync(join(home, '.cache', 'merge-when-green'), { recursive: true });
+      // Review of #2023: merge-when-green writes its lock under $XDG_CACHE_HOME when set; the service's children see it too.
+      process.env.XDG_CACHE_HOME = join(home, 'xdg');
+      mkdirSync(join(home, 'xdg', 'merge-when-green'), { recursive: true });
       writeFileSync(
         join(home, 'config.json'),
         JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
@@ -292,22 +368,64 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
         await runtime.ready();
         const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
           .landGreen!;
-        const lock = join(home, '.cache', 'merge-when-green', 'voidbrain@alpha.lock');
+        const lock = join(home, 'xdg', 'merge-when-green', 'voidbrain@alpha.lock');
         writeFileSync(lock, JSON.stringify({ pid: child.pid, prs: [5] }));
         const held = await land('alpha');
         assert.deepEqual(held.started, []);
         assert.deepEqual(held.outside, { pid: child.pid, prs: [5] });
         rmSync(lock);
         const r = await land('alpha');
-        assert.deepEqual(r.started, [1], 'the unreviewed green #8 is not landed');
+        assert.deepEqual(r.started, [1], 'the unreviewed green #8 and the stranger-approved #10 are not landed');
         assert.equal(r.outside, undefined);
       } finally {
         child.kill();
         await runtime.close();
         process.env.PATH = saved.PATH;
         process.env.HOME = saved.HOME;
+        if (saved.XDG_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME;
+        else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
         rmSync(home, { recursive: true, force: true });
       }
     },
   );
+});
+
+// Review of #2023: `gh pr list --json comments` returns a PR's first 100 comments only, so a longer thread's latest
+// verdict is read again from its last 100.
+describe('B-441-T12 a long review thread', { skip: process.platform === 'win32' }, () => {
+  it('reads the latest verdict past the first 100 comments', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-land-long-'));
+    const saved = process.env.PATH;
+    try {
+      const chatter = { author: { login: 'voidbrain' }, authorAssociation: 'OWNER', body: 'Invented note.' };
+      const first = [verdict('APPROVE', sha(11)), ...Array.from({ length: 99 }, () => chatter)];
+      const last = [...Array.from({ length: 99 }, () => chatter), verdict('CHANGES', sha(11))];
+      writeFileSync(join(home, 'prs.json'), JSON.stringify([pr(11, { comments: first }), pr(1, approved(1))]));
+      writeFileSync(
+        join(home, 'last.json'),
+        JSON.stringify({ data: { repository: { pullRequest: { comments: { nodes: last } } } } }),
+      );
+      writeFileSync(
+        join(home, 'gh'),
+        `#!/usr/bin/env node
+const a = process.argv.slice(2);
+const read = (f) => require('node:fs').readFileSync(require('node:path').join(${JSON.stringify(home)}, f), 'utf8');
+if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(read('prs.json'));
+else if (a[0] === 'api' && a[1] === 'graphql' && a.includes('number=11')) process.stdout.write(read('last.json'));
+else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+`,
+      );
+      chmodSync(join(home, 'gh'), 0o755);
+      process.env.PATH = home + delimiter + saved;
+      const p = partitionPrs('alpha', await readOpenPrList('alpha'));
+      assert.deepEqual(
+        p.green.map((g) => g.pr),
+        [1],
+      );
+      assert.deepEqual(p.failing, [{ pr: 11, why: 'changes requested' }]);
+    } finally {
+      process.env.PATH = saved;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
 });
