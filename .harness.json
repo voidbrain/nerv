@@ -906,6 +906,38 @@
       "test/native-fixture.ts",
       "src/events.ts"
     ],
+    "review": {
+      "security": [
+        "src/lander*.ts",
+        "src/eva-*.ts",
+        "src/coding-job*.ts",
+        "src/job-command*.ts",
+        "src/worker-jobs.ts",
+        "src/solution-order-job.ts",
+        "src/whole-job-handoff.ts",
+        "src/pr-buttons.ts",
+        "src/queue-grants.ts",
+        "src/tools-regrant.ts",
+        "src/*approval*.ts",
+        "src/telegram*.ts",
+        "src/channel-state.ts",
+        "src/*auth*.ts",
+        "src/*token*.ts",
+        "src/*sandbox*.ts",
+        "src/*lifecycle*.ts",
+        "src/*update*.ts",
+        "src/updater-*.ts",
+        "src/coordinator-authority.ts"
+      ],
+      "mechanical": [
+        "package-lock.json",
+        "*/package-lock.json"
+      ],
+      "behaviour": [
+        "src/**",
+        "web/src/**"
+      ]
+    },
     "sources": [
       "src/**",
       "test/**",

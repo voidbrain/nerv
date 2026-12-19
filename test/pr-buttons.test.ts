@@ -22,6 +22,7 @@ const pr = (extra: Partial<PrState> = {}): PrState => ({
   checks: 'passed',
   failed: [],
   status: 'green',
+  reviewClass: 'design',
   ...extra,
 });
 const train = (members: number[], extra: Partial<LandingTrainView> = {}): LandingTrainView => ({
