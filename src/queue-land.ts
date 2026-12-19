@@ -248,6 +248,30 @@ export async function readOpenPrList(repo: string): Promise<unknown> {
   return list;
 }
 
+/** B-441-T18: one PR's newest review verdict (the last 100 comments), read just before the lander takes it. */
+export async function readPrVerdict(repo: string, pr: number): Promise<'APPROVE' | 'CHANGES' | null> {
+  const { stdout } = await run(
+    'gh',
+    [
+      'api',
+      'graphql',
+      '-f',
+      `query=${LAST_COMMENTS}`,
+      '-F',
+      'owner=voidbrain',
+      '-F',
+      `name=${repo}`,
+      '-F',
+      `number=${pr}`,
+    ],
+    ghOptions(),
+  );
+  const nodes = (JSON.parse(stdout) as { data?: { repository?: { pullRequest?: { comments?: { nodes?: unknown } } } } })
+    .data?.repository?.pullRequest?.comments?.nodes;
+  if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${pr}`);
+  return latestVerdict(nodes, await ghViewer())?.verdict ?? null;
+}
+
 const list = (n: number[]) => n.map((x) => `#${x}`).join(', ');
 
 /** The one line for the inbox and the queue log. */

@@ -74,7 +74,14 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { ghViewer, landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
+import {
+  ghViewer,
+  landGreenPrs,
+  outsideLander,
+  readOpenPrList,
+  readPrVerdict,
+  type LandGreenResult,
+} from './queue-land.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
@@ -668,6 +675,7 @@ export class Store {
       db: this.db,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message) => this.addBrief(message),
+      readVerdict: readPrVerdict,
     });
     return this.landerValue;
   }

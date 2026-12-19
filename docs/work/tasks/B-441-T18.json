@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "The lander reads review verdicts again just before it lands a queued PR",
   "goal": "The lander reads review verdicts again just before it lands a queued PR",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Note on #2023: a CHANGES verdict posted after a PR joined the landing queue is not read again before landing; the lander re-reads the PR's latest verdict comments at landing time and leaves out a PR whose newest verdict is CHANGES, saying so; failing test first"
+    "Note on #2023: a CHANGES verdict posted after a PR joined the landing queue is not read again before landing; the lander re-reads the PR's latest verdict comments at landing time and leaves out a PR whose newest verdict is CHANGES, saying so; failing test first",
+    "2026-12-19, branch queue/q2-b89 (job commit after f52c926a5, the failing test): Lander.readVerdict (src/lander.ts) is read for each waiting row just before the tool starts; a newest CHANGES sets the row not-ready (\"changes requested\"), says it in the inbox and never runs the tool for it; an unreadable verdict leaves the PR in. NERV's lander reads it with readPrVerdict (src/queue-land.ts, last 100 comments, same trust rule as the queue check). Tests in test/lander.test.ts pass; push and PR are NERV's"
   ],
   "dependsOn": [],
   "resources": [

@@ -115,6 +115,11 @@ export interface LanderDeps {
   notify(message: string): void;
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
+  /**
+   * B-441-T18: a PR's newest review verdict, read again just before it lands (a CHANGES posted after it joined the
+   * queue still stops it). A reader that throws leaves the PR in: its verdict was checked when it joined.
+   */
+  readVerdict?(repo: string, pr: number): Promise<'APPROVE' | 'CHANGES' | null>;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -145,6 +150,8 @@ export class Lander {
   private readonly deps: LanderDeps;
   private readonly children = new Map<string, ChildProcess>();
   private readonly runs = new Map<string, Promise<void>>();
+  /** Repositories whose waiting PRs' verdicts are being read again (B-441-T18). */
+  private readonly checks = new Map<string, Promise<void>>();
   /** Repositories another lander holds (exit 10), said once per hold. */
   private readonly held = new Set<string>();
   private stopped = false;
@@ -189,6 +196,7 @@ export class Lander {
   /** Resolves when the repository's current run has ended and its rows are set (tests wait on it). */
   async settled(repo: string): Promise<void> {
     await new Promise((resolve) => setImmediate(resolve));
+    await this.checks.get(repo);
     await this.runs.get(repo);
   }
 
@@ -199,6 +207,36 @@ export class Lander {
   }
 
   private kick(repo: string): void {
+    if (this.stopped || this.children.has(repo) || this.checks.has(repo)) return;
+    if (!this.deps.readVerdict) return this.start(repo);
+    const check = this.dropSentBack(repo).finally(() => {
+      this.checks.delete(repo);
+      this.start(repo);
+    });
+    this.checks.set(repo, check);
+  }
+
+  /** B-441-T18: waiting PRs whose newest verdict is CHANGES are left out, and said. */
+  private async dropSentBack(repo: string): Promise<void> {
+    const waiting = this.deps.db
+      .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
+      .all(repo) as unknown as LandingRow[];
+    for (const r of waiting) {
+      let verdict: 'APPROVE' | 'CHANGES' | null;
+      try {
+        verdict = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
+      } catch {
+        continue;
+      }
+      if (verdict !== 'CHANGES' || this.stopped) continue;
+      this.deps.db
+        .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
+        .run('changes requested', new Date().toISOString(), r.id);
+      this.deps.notify(landingNotice({ repo, pr: r.pr, reason: 'changes requested' }, null));
+    }
+  }
+
+  private start(repo: string): void {
     if (this.stopped || this.children.has(repo)) return;
     const waiting = (
       this.deps.db

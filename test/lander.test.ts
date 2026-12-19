@@ -270,7 +270,9 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
 
   it('only the sent-back PR is left out of a train; an approved one still lands', async () => {
     rmSync(marker, { force: true });
-    const { lander } = setup(['11', '13'], tool(), { readVerdict: async (_repo, n) => (n === 11 ? 'CHANGES' : 'APPROVE') });
+    const { lander } = setup(['11', '13'], tool(), {
+      readVerdict: async (_repo, n) => (n === 11 ? 'CHANGES' : 'APPROVE'),
+    });
     lander.request({ repo: 'alpha', pr: 11, head: A }, 'train');
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
     await lander.settled('alpha');
