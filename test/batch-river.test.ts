@@ -2,7 +2,9 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { skipMark } from '../src/queues.ts';
 import {
+  heldSkipSteps,
   laneStatus,
   laneRuns,
   servedLanes,
@@ -854,6 +856,43 @@ test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its
   // Times leave the skipped step out of its batch: the open one starts now (the skipped one waits in the next batch).
   const times = riverTimes(plan, new Map(), 0);
   assert.equal(times.steps.get(id(2))?.start, 0);
+});
+
+// B-445-T04: B-445-T01 made the queue's freeze leave out a skip that still holds (its skipMark unchanged); the River's
+// forecast still carried it into the queue's next batch.
+test('B-445-T04: the forecast leaves out a skip that still holds, and takes it again once its mark changed', () => {
+  const nodes = Array.from({ length: 12 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const id = (i: number) => nodes[i]!.id;
+  const current = new Map([
+    [
+      1,
+      [
+        { step: id(0), state: 'skipped', note: 'owner check' },
+        { step: id(1), state: 'open' },
+      ],
+    ],
+  ]);
+  const closed = new Map([[2, { steps: [{ step: id(2), state: 'skipped', note: 'too big' }], before: [] }]]);
+  const everywhere = (heldSkips: ReadonlySet<string>) =>
+    // The running batch q1-b1 is the store's own and draws its skipped step; the forecast is every batch after it.
+    riverPlan(nodes, { queues: 2, rounds: 3, current, closed, heldSkips })
+      .filter((b) => b.id !== 'q1-b1')
+      .flatMap((b) => steps(b));
+  assert.ok(everywhere(new Set()).includes('S00'), 'a skip with nothing held is carried, as before');
+  assert.ok(everywhere(new Set()).includes('S02'));
+  const held = everywhere(new Set([id(0), id(2)]));
+  assert.ok(!held.includes('S00'), 'the skip held in the open batch is carried by none');
+  assert.ok(!held.includes('S02'), 'the skip held in the closed batch is frozen by none');
+  assert.ok(held.includes('S03'), 'the rest of the order still fills the batches');
+  // heldSkipSteps: a latest skip whose mark is the step's mark now holds; a changed mark frees it.
+  const mark = (n: WorkGraphNode) => skipMark(n, byId);
+  const marks = [
+    { step: id(0), mark: mark(nodes[0]!) },
+    { step: id(2), mark: 'older mark' },
+    { step: 'alpha:GONE', mark: 'x' },
+  ];
+  assert.deepEqual([...heldSkipSteps(marks, byId)], [id(0)]);
 });
 
 test('B-435-T02: a store batch is Running only while a job runs one of its steps', () => {

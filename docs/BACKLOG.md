@@ -1627,7 +1627,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-445-t02"></a>B-445-T02 — Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records |
 | 🟢 Small | <a id="b-445-t03"></a>B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) | — | 0 h | 0.5 h | Planned | updates-and-reliability | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟢 Small | <a id="b-445-t04"></a>B-445-T04 — The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01 | — | 0 h | 1 h | Planned | workshop-and-planning | — |
+| 🟢 Small | <a id="b-445-t04"></a>B-445-T04 — The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01 | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job |
 | 🟡 Medium | <a id="b-445-t05"></a>B-445-T05 — Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded |
 | 🟡 Medium | <a id="b-445-t06"></a>B-445-T06 — Failing test first: a freeze leaves out a step any queue skipped while its skip reason holds, not only the queue's own last batch | — | 0 h | 1.5 h | Planned | updates-and-reliability | [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 6 steps recorded) | 7 h | 1 of 6 completed | | |
@@ -1647,7 +1647,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded · B-445-T06: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded. — |
+| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T04: [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded · B-445-T06: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -7196,7 +7196,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🔴 Large | 8 h | `project-harness:F-157-T01`, `project-harness:F-156-T01` | — | 🤖 | — | — |
 
-💻 **→** Next: F-245-T02 — Architecture runtime section generated from code, with a freshness check (Planned).
+💻 **→** Next: F-245-T02 — Architecture runtime section generated from code, with a freshness check (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7208,7 +7208,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-245-t02"></a>F-245-T02 — Architecture runtime section generated from code, with a freshness check | — | 0 h | 4 h | Planned | — | [F-245-T03](#f-245-t03) | one-version | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded |
+| 🟡 Medium | <a id="f-245-t02"></a>F-245-T02 — Architecture runtime section generated from code, with a freshness check | — | 0 h | 4 h | Implemented; verification pending | — | [F-245-T03](#f-245-t03) | one-version | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job |
 | 🟡 Medium | <a id="f-245-t01"></a>F-245-T01 — Registry check: adopt 🦺 Harness:F-157-T01 (entities.json completeness in check:conventions) and complete NERV's registry | — | 0 h | 2 h | Planned | `project-harness:F-157-T01` | — | one-version | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded |
 | 🟡 Medium | <a id="f-245-t03"></a>F-245-T03 — Adopt 🦺 Harness F-156: declare NERV's architecture boundary files and generated section | — | 0 h | 2 h | Planned | `project-harness:F-156-T01`, [F-245-T02](#f-245-t02) | — | maintenance | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 8 h | 0 of 3 completed | | | | |
@@ -7220,7 +7220,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-245-T01: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded · F-245-T02: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded · F-245-T03: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded. — |
+| PR / evidence | Steps: F-245-T01: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded · F-245-T02: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job · F-245-T03: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
