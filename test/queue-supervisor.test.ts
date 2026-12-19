@@ -55,6 +55,8 @@ function harness(
     allowances?: AllowanceSnapshot[];
     /** F-221-T02: false when no local model is set (default: one is). */
     local?: boolean;
+    /** B-441-T11: the PR numbers opened from each branch (absent: none). */
+    branchPrs?: Record<string, number[]>;
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -115,6 +117,7 @@ function harness(
     },
     notify: (message) => notes.push(message),
     allowances: () => options.allowances ?? [],
+    branchPrs: async (_repo, branch) => options.branchPrs?.[branch] ?? [],
     now: () => clock,
   };
   const supervisor = new QueueSupervisor(deps);
@@ -326,6 +329,48 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.equal(flagged().length, 1);
     await new QueueSupervisor(h.deps).tick();
     assert.equal(flagged().length, 1, 'the mark is on the job row: a restart does not say it again');
+  });
+
+  it('B-441-T11: a job that ended without progress, its step having an open or merged PR, marks the step done from it', async () => {
+    const prs = [
+      { number: 11, state: 'closed', ci: null },
+      { number: 12, state: 'open', ci: null },
+      { number: 13, state: 'merged', ci: null },
+    ];
+    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)], branchPrs: { 'coding/job-1': [12, 13] } });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    const step = h.queues.current(1)!.steps.find((s) => s.step === A1)!;
+    assert.equal(step.state, 'done');
+    assert.equal(step.pr, 13, 'the merged PR wins over the open one');
+    assert.match(step.note ?? '', /marked done from its PR #13/);
+    const said = h.notes.filter((n) => n.includes(A1));
+    assert.equal(said.length, 1);
+    assert.match(said[0]!, /marked done from its PR #13/);
+  });
+
+  it("B-441-T11: a reopened step's older merged PR is not the ended job's: the step stays open and is said", async () => {
+    // The B-437 false-done: PR #9 merged before the step was reopened; the re-run job's own branch opened none.
+    const prs = [{ number: 9, state: 'merged', ci: null }];
+    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)], branchPrs: { 'coding/job-0': [9] } });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    const step = h.queues.current(1)!.steps.find((s) => s.step === A1)!;
+    assert.notEqual(step.state, 'done');
+    assert.equal(step.pr ?? null, null);
+    const said = h.notes.filter((n) => n.includes(A1));
+    assert.equal(said.length, 1);
+    assert.match(said[0]!, /ended without reporting its step: it is still open/);
   });
 
   it('a failed start is not retried and is said', async () => {
