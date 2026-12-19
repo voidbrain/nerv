@@ -215,6 +215,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - run: npm run check:conventions
+      - name: Bricks next-build pin at most 3 days old (F-178-T18)
+        run: npm run check:bricks-pin
       - run: npm run check:integrations
       - run: npm run check:rules
       - name: Rule load budgets (warnings only)
