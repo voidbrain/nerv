@@ -263,18 +263,19 @@ export const builtinTools: Tool[] = [
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
   { name: 'solution.reorder_pr', effect: 'write-external' },
   // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
-  { name: 'solution.positions_pr', effect: 'write-external' },
+  // B-424-T02: like every solution PR tool, each call waits for the owner's card (workshop-v2 design), whatever the Sync Ratio.
+  { name: 'solution.positions_pr', effect: 'write-external', card: true },
   // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
-  { name: 'solution.area_edit_pr', effect: 'write-external' },
+  { name: 'solution.area_edit_pr', effect: 'write-external', card: true },
   // F-169-T04: owner notes into their steps' records, one PR per repository, Orange like the reorder PR; never merges.
-  { name: 'solution.notes_pr', effect: 'write-external' },
+  { name: 'solution.notes_pr', effect: 'write-external', card: true },
   // F-185-T03: a step's runner into its task file, one PR per repository; always the owner's card, whatever the Sync
   // Ratio (a runner hands work to an agent); never merges.
   { name: 'solution.runner_pr', effect: 'write-external', card: true },
   // F-185-T27: the runner the Gauntlet coding pack proposes, as the Workshop's Suggest runner; it writes nothing.
   { name: 'solution.runner_suggest', effect: 'read' },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
-  { name: 'solution.new_record_pr', effect: 'write-external' },
+  { name: 'solution.new_record_pr', effect: 'write-external', card: true },
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
   // only the service's queue supervisor proposes it.
   { name: 'queue.start_batch', effect: 'write-local', owner: true },
