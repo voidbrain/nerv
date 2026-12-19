@@ -190,6 +190,7 @@ import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
+import { readUpdaterStatus } from './updater-status.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { nightAt } from './night-queue.ts';
 import type { QueueHealth } from './queue-idle.ts';
@@ -2020,6 +2021,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
+      updater: () => (this.home ? readUpdaterStatus(this.home) : null),
       // F-170-T15: the night queues live in the queue state, beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),

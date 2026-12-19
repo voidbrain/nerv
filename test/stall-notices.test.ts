@@ -307,7 +307,12 @@ describe('an uncertain self-update (B-441-T10)', () => {
   it('is one stall, with its cause and recovery, due at once', () => {
     const { stalls } = scanStalls(input({ nodes: [], updater: uncertain }));
     assert.deepEqual(stalls, [
-      { key: 'update:uncertain', kind: 'update', since: uncertain.at, what: [uncertain.reasons[0], ...uncertain.recovery] },
+      {
+        key: 'update:uncertain',
+        kind: 'update',
+        since: uncertain.at,
+        what: [uncertain.reasons[0], ...uncertain.recovery],
+      },
     ]);
     assert.ok(isDue('update', uncertain.at, new Date(uncertain.at)));
   });

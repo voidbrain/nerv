@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Say an uncertain self-update within minutes, with its cause and the copy-paste recovery (never release it)",
   "goal": "Say an uncertain self-update within minutes, with its cause and the copy-paste recovery (never release it)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: a self-update left uncertain is never released by NERV (F-005 safeguard) but reported within minutes with its cause and the copy-paste recovery (B-364); one line in the queue log and the message"
   ],
