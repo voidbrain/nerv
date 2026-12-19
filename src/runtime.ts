@@ -469,7 +469,7 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' = 'api',
+    source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
     const pending = await this.approvals(50).catch(() => []);

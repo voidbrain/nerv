@@ -4,7 +4,7 @@
   "parent": "B-453",
   "title": "Failing test first: an older settings save's reply never overwrites a newer change",
   "goal": "Failing test first: an older settings save's reply never overwrites a newer change",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing browser or unit test first: two settings saves whose replies arrive out of order leave the newer change in place; then the store applies only the reply to its newest save (or serialises saves)."
   ],
@@ -33,6 +33,10 @@
   "prs": [
     {
       "pr": 1971,
+      "note": "recorded"
+    },
+    {
+      "pr": 2061,
       "note": "recorded"
     }
   ],

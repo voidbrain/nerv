@@ -769,6 +769,25 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
   });
 
+  // F-221-T06: the switch card left unanswered until it expires switches nothing and the queue says it is held.
+  it('a switch card that expires unanswered leaves the queue held, switches nothing and says so', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    assert.equal(h.cards.length, 2);
+    h.advance(2 * 3_600_000); // the offer's hour passes, still before the reset
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'nothing started on the other runner');
+    assert.equal(h.cards.length, 2, 'no second offer for the same limit');
+    assert.equal(
+      h.queues.grants.jobs(1, 1).some((j) => j.runner === 'codex'),
+      false,
+    );
+    assert.notEqual(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset), 'it says it waits for the provider’s reset');
+  });
+
   // Review of #1993: past the reset, a declined or expired card for the queue's own runner is asked again only by a save.
   it('declining or letting expire the own-runner card after the reset makes no new card; a save asks again', async () => {
     const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });

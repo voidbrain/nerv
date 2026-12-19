@@ -6,7 +6,8 @@
   "goal": "The owner sees outages where they look",
   "status": "planned",
   "acceptance": [
-    "Read docs/STYLE-GUIDE.md first; bricks components; a card on /full and a doctor section list each service with its state and incident title and link; a read tool lets Misato answer in Italian and English; a join test across reader, API and card"
+    "Read docs/STYLE-GUIDE.md first; bricks components; a card on /full and a doctor section list each service with its state and incident title and link; a read tool lets Misato answer in Italian and English; a join test across reader, API and card",
+    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main (no services card or services view). Redo from main; the old branch queue/nod (PR #1777, closed, branch kept on GitHub) holds a first attempt (src/services-view.ts, src/service-status.ts, web/src/services-card.ts, test/services-card.browser.mjs, test/services-view.test.ts). Bricks first for the card."
   ],
   "dependsOn": [
     "F-165-T01"
@@ -46,6 +47,14 @@
     {
       "pr": 929,
       "note": "plan"
+    },
+    {
+      "pr": 1777,
+      "note": "first attempt; closed 2026-12-19, branch queue/nod kept"
+    },
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
     }
   ],
   "areas": [
