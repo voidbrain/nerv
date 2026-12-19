@@ -1,0 +1,4 @@
+{
+  "count": 15,
+  "note": "F-178-T11: the number of interim lines in docs/work/records/F-178.md. test/bricks-first.test.ts fails when the list is longer, and when it is shorter and this count was not lowered in the same change."
+}
