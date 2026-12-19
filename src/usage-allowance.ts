@@ -160,6 +160,14 @@ const letterOf = (b: AllowanceBucket): string => {
   return (/[a-z]/i.exec(b.bucket)?.[0] ?? '?').toUpperCase();
 };
 
+/** B-439-T01, B-439-T07: a reading older than its window, or past its reset, belongs to a window that is over. */
+export function isStaleBucket(b: AllowanceBucket, observedAt: string, now: number): boolean {
+  const ageMinutes = Math.max(0, Math.floor((now - Date.parse(observedAt)) / 60000));
+  return (
+    (b.windowMinutes !== null && ageMinutes > b.windowMinutes) || (b.resetsAt !== null && Date.parse(b.resetsAt) <= now)
+  );
+}
+
 /** What each ring shows at `now` (ms). */
 export function usageView(
   snapshots: AllowanceSnapshot[],
@@ -181,10 +189,7 @@ export function usageView(
               .sort((a, b) => Number(b.bucket.startsWith('default:')) - Number(a.bucket.startsWith('default:')))
               .filter((b) => b.windowMinutes === null || (!seen.has(b.windowMinutes) && !!seen.add(b.windowMinutes)));
       const windows = buckets.map((b): UsageWindow => {
-        // B-439-T01: older than its window, or past its reset, the percentage belongs to a window that is over.
-        const stale =
-          (b.windowMinutes !== null && ageMinutes > b.windowMinutes) ||
-          (b.resetsAt !== null && Date.parse(b.resetsAt) <= now);
+        const stale = isStaleBucket(b, s.observedAt, now);
         let expected: number | null = null;
         if (b.windowMinutes !== null && b.resetsAt !== null) {
           const left = (Date.parse(b.resetsAt) - now) / 60000;

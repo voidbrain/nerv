@@ -1,10 +1,23 @@
 // F-164-T92: a queue's state and why its agent cannot run, in plain words. Invented runners, errors and times only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterRunFailure, classifyRunFailure, queueState, quotaResetAt } from '../src/queue-health.ts';
+import { afterRunFailure, classifyRunFailure, queueState, quotaResetAt, runnersWithRoom } from '../src/queue-health.ts';
 import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
+
+test('B-439-T07: a full window the usage view marks stale does not keep a provider from offering room', () => {
+  const codex = (observedAt: string): AllowanceSnapshot[] => [
+    {
+      provider: 'codex',
+      observedAt,
+      buckets: [{ bucket: 'session', usedPercent: 100, windowMinutes: 300, resetsAt: null }],
+    },
+  ];
+  // Read 6 hours ago for a 5-hour window: unknown, not full. Read 1 hour ago: still full.
+  assert.deepEqual(runnersWithRoom('claude', codex('2026-12-14T04:00:00Z'), NOW, false), ['codex']);
+  assert.deepEqual(runnersWithRoom('claude', codex('2026-12-14T09:00:00Z'), NOW, false), []);
+});
 
 test('a runner that is not installed is runner-missing, with the fix to paste in both languages', () => {
   const f = classifyRunFailure('claude', 'setup: claude is not installed or not on PATH (claude)');

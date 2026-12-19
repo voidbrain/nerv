@@ -1,6 +1,6 @@
 import { queueName } from '../../src/queue-runs.ts';
 import { Component, computed, inject, input, output } from '@angular/core';
-import { BxCopyBlock, BxGroupPanel, type StepCardItem } from '@voidbrain/bricks/components';
+import { BxCopyBlock, BxDisclosure, BxGroupPanel, type StepCardItem } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import type { StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
@@ -15,7 +15,7 @@ import { workingShort } from './working-words.ts';
  */
 @Component({
   selector: 'nerv-group-panel',
-  imports: [BxCopyBlock, BxGroupPanel],
+  imports: [BxCopyBlock, BxDisclosure, BxGroupPanel],
   template: `
     <bx-group-panel
       class="gp-panel"
@@ -33,12 +33,11 @@ import { workingShort } from './working-words.ts';
     />
     @for (p of pasteSteps(); track p.id) {
       <!-- An owner step's text to paste stays with its step: one code block per text, with a copy button. -->
-      <details class="gp-paste" data-testid="gp-paste">
-        <summary>{{ p.shown }} · {{ p.title }} · {{ t().agPaste }}</summary>
+      <bx-disclosure class="gp-paste" data-testid="gp-paste" [summary]="p.shown + ' · ' + p.title + ' · ' + t().agPaste">
         @for (text of p.paste; track text) {
           <bx-copy-block [text]="text" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
         }
-      </details>
+      </bx-disclosure>
     }
   `,
   styles: `

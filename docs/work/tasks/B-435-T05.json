@@ -6,7 +6,8 @@
   "goal": "Drop the River's pool workarounds once Bricks B-076 is released",
   "status": "planned",
   "acceptance": [
-    "After 🧱 Bricks:B-076-T01 ships and NERV adopts that release: remove the openMilestones filter and the ::ng-deep .bx-rv-flow-label wrap from web/src/river-view.ts (and openMilestones from src/ with its test); test/workshop-river-unbatched.browser.mjs still passes unchanged, en and it, 390 and 1440 px"
+    "After 🧱 Bricks:B-076-T01 ships and NERV adopts that release: remove the openMilestones filter and the ::ng-deep .bx-rv-flow-label wrap from web/src/river-view.ts (and openMilestones from src/ with its test); test/workshop-river-unbatched.browser.mjs still passes unchanged, en and it, 390 and 1440 px",
+    "test/workshop-river-unbatched.browser.mjs (it) no longer fails axe on contrast where elements overlap (flaked on #2078, 2026-12-19)"
   ],
   "dependsOn": [],
   "resources": [
