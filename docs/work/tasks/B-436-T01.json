@@ -4,9 +4,10 @@
   "parent": "B-436",
   "title": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
   "goal": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning"
+    "A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning",
+    "2026-12-19, implemented on branch queue/q2-b33 (job branch, not pushed): test/process-queue-full.test.ts committed failing first; ProcessClient.call now waits in order for a free slot and refuses (-32004) only after its own call timeout. Touched tests and check:fast green; the full suite runs in CI"
   ],
   "dependsOn": [],
   "resources": [

@@ -31,6 +31,11 @@ export class ProcessClient {
   >();
   private closed = false;
   private waiting = 0;
+  /** B-436-T01: callers waiting for a free slot, oldest first; one wakes each time a slot frees. */
+  private slotWaiters: (() => void)[] = [];
+  private freeSlot() {
+    this.slotWaiters[0]?.();
+  }
   /** Settles once the child says it is ready (READY), or when it exits or fails to start. A call's own timer starts only
      after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
   private readonly ready: Promise<boolean>;
@@ -112,6 +117,7 @@ export class ProcessClient {
       if (!pending) return;
       clearTimeout(pending.timer);
       this.pending.delete(reply.id);
+      this.freeSlot();
       // B-189: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
       const replyBound = this.role === 'tools' ? MAX_TOOL_REPLY_BYTES : MAX_FRAME_BYTES;
       if (Buffer.byteLength(JSON.stringify(reply)) > replyBound) {
@@ -132,6 +138,7 @@ export class ProcessClient {
         p.reject(new Error(`${role} process unavailable.`));
       }
       this.pending.clear();
+      for (const wake of [...this.slotWaiters]) wake();
     };
     this.child.once('exit', fail);
     this.child.once('error', fail);
@@ -141,7 +148,23 @@ export class ProcessClient {
     authorize('coordinator', this.role, method);
     validateParams(method, params);
     if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
-    if (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
+    // B-436-T01: a full queue makes the caller wait for a slot (in order) and refuses it only after its own call timeout.
+    const deadline = Date.now() + timeoutMs;
+    while (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) {
+      const left = deadline - Date.now();
+      if (left <= 0) throw new RpcFault(-32004, 'Process queue is full.');
+      await new Promise<void>((resume) => {
+        const wake = () => {
+          clearTimeout(timer);
+          const at = this.slotWaiters.indexOf(wake);
+          if (at >= 0) this.slotWaiters.splice(at, 1);
+          resume();
+        };
+        const timer = setTimeout(wake, left);
+        this.slotWaiters.push(wake);
+      });
+      if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+    }
     this.waiting++;
     let sent = false;
     try {
@@ -176,13 +199,17 @@ export class ProcessClient {
             if (p) {
               clearTimeout(p.timer);
               this.pending.delete(id);
+              this.freeSlot();
               p.reject(error);
             }
           }
         });
       });
     } finally {
-      if (!sent) this.waiting--;
+      if (!sent) {
+        this.waiting--;
+        this.freeSlot();
+      }
     }
   }
   /** B-126-T02: how the child stands when it did not become ready: its exit code and signal, or that it is still
