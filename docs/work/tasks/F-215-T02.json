@@ -7,8 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "Each base adds a compact usage summary (the F-215-T01 sample, validated and bounded like health and offers) to its 30 s Kaji heartbeat, so the main base always has a value under 30 s old; while a usage panel is open the main base asks the bases on demand through a signed Kaji call (e.g. POST /kaji/usage) at most every 5 s per base, and stops asking when no panel has asked for 15 s",
-    "First-hand only: a base reports only itself, never relayed; an invalid summary is dropped and logged once; an unreachable base shows its last sample with its age. A test across two Kaji links (base and main) with invented hosts",
-    "2026-12-19 (Queue Q-03, batch 24, job branch): implemented. src/host-usage.ts sanitizeHostUsage keeps a sample only when every field is well-formed and bounded (512 cores, 64 disks, 20 reasons). src/kaji-link.ts: the usage option adds the sample to every heartbeat (request and reply); heardUsage keeps it under the signed sender only, an invalid one is dropped and logged once per base; POST /kaji/usage answers only the main base; requestUsage()/pollUsage() ask each base at most every 5 s while a panel has asked within 15 s, then stop; peerUsage() gives each base's last sample with its arrival time, kept while it is unreachable. src/cli.ts wires readHostUsage. test/kaji-usage.test.ts runs two Kaji links with invented hosts. The usage panel that calls requestUsage() is a later step; the PR number is added when NERV opens it"
+    "First-hand only: a base reports only itself, never relayed; an invalid summary is dropped and logged once; an unreachable base shows its last sample with its age. A test across two Kaji links (base and main) with invented hosts"
   ],
   "dependsOn": [
     "F-215-T01"
@@ -38,6 +37,10 @@
     {
       "pr": 1599,
       "note": "recorded"
+    },
+    {
+      "pr": 2071,
+      "note": "usage in the Kaji heartbeat; signed POST /kaji/usage"
     }
   ],
   "areas": [
