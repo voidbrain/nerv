@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { timeLeft } from '../src/dates.ts';
 import { readAllowances, readSnapshot, usageView } from '../src/usage-allowance.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -241,5 +242,14 @@ describe('F-170-T06 allowance snapshots', () => {
       rmSync(dir, { recursive: true, force: true });
       rmSync(home, { recursive: true, force: true });
     }
+  });
+
+  it('B-439-T02: the time left to a reset is a short label, two units at most', () => {
+    const at = (minutes: number) => new Date(NOW + minutes * 60000).toISOString();
+    assert.equal(timeLeft(at(5 * 1440 + 14 * 60 + 20), NOW), '5d 14h');
+    assert.equal(timeLeft(at(2 * 60 + 30), NOW), '2h 30m');
+    assert.equal(timeLeft(at(12), NOW), '12m');
+    assert.equal(timeLeft(at(0), NOW), '0m');
+    assert.equal(timeLeft(at(-30), NOW), '0m', 'a reset in the past is never negative');
   });
 });
