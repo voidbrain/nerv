@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-462-T01",
+  "parent": "B-462",
+  "title": "Failing test first, then a peer's decision is recorded with a peer channel, not 'telegram'",
+  "goal": "Failing test first, then a peer's decision is recorded with a peer channel, not 'telegram'",
+  "status": "planned",
+  "acceptance": [
+    "A decision relayed by a peer is recorded with its own channel (the peer base); failing test first across the peer handler and the approval store."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "multi-node"
+  ]
+}

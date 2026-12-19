@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-441-T16",
+  "parent": "B-441",
+  "title": "Failing test first: 'still freezing' is not an error, so queue N close exits 0",
+  "goal": "Failing test first: 'still freezing' is not an error, so queue N close exits 0",
+  "status": "planned",
+  "acceptance": [
+    "Follow-up to #2009: while a freeze is still running the close route answers HTTP 400 'still freezing' and nerv queue N close exits non-zero; the route answers a non-error status (or the CLI waits and retries) and the CLI exits 0 with a clear line; failing test first across the route and the CLI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

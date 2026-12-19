@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-221-T06",
+  "parent": "F-221",
+  "title": "Tests: queue_grants migration and an expiring switch card",
+  "goal": "Tests: queue_grants migration and an expiring switch card",
+  "status": "planned",
+  "acceptance": [
+    "Follow-up to #1993: a migration test opens a database without queue_grants and finds the table after start; a switch card that expires unanswered leaves the queue held, switches nothing and says so; both tests run in CI"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

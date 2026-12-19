@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-465",
+  "kind": "bug",
+  "title": "The ops worktree's node_modules disappears between uses, so its tools fail with 'ajv' missing",
+  "priority": "P2",
+  "opened": "2026-12-19",
+  "reviewed": "2026-12-19"
+}
