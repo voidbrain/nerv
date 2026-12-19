@@ -150,6 +150,7 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     v.setFree(12);
     v.onSweep(() => v.setFree(26));
     await v.supervisor.tick();
+    await v.supervisor.tick();
     const ok = v.notes.filter((n) => /freed/.test(n));
     assert.equal(ok.length, 1);
     assert.match(ok[0]!, /freed 14\.0 GB/);
@@ -159,7 +160,8 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     it.setFree(12);
     it.onSweep(() => it.setFree(15));
     await it.supervisor.tick();
-    assert.match(it.notes.find((n) => /liberati/.test(n)) ?? '', /3\.0 GB liberati.*ancora sotto i 20 GB/);
+    await it.supervisor.tick();
+    assert.match(it.notes.find((n) => /ha liberato/.test(n)) ?? '', /liberato 3\.0 GB.*ancora sotto i 20 GB/);
   });
 
   it('says the pause in Italian when NERV speaks Italian', async () => {

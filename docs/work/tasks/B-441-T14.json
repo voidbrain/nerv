@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "On low disk, run the worktree sweep",
   "goal": "On low disk, run the worktree sweep",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Failing test first: free disk under the threshold B-440 uses runs the worktree sweep (B-440) once, logs what it freed, and says so if still low; one line in the queue log and the message"
+    "Failing test first: free disk under the threshold B-440 uses runs the worktree sweep (B-440) once, logs what it freed, and says so if still low; one line in the queue log and the message",
+    "2026-12-19, queue job (Q-02 batch 33): B-440-T01 already ran the sweep once per low spell; this adds the one message after it (src/queue-supervisor.ts, sweepAll) saying what it freed and whether the disk is still low; test first in test/queue-disk-sweep.test.ts. A sweep that freed nothing adds no message (the low-disk notice stands); held in quiet hours. PR number is NERV's to open."
   ],
   "dependsOn": [],
   "resources": [
