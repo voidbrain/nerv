@@ -42,6 +42,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2050,
+      "note": "derived closing 2026-12-19"
     }
   ],
   "areas": [

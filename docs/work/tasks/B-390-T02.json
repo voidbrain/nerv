@@ -40,6 +40,10 @@
     {
       "pr": 1998,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2050,
+      "note": "derived closing 2026-12-19"
     }
   ],
   "areas": [
