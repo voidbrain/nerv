@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { ChecklistSurface } from '../shared/surface.ts';
+import type { ChecklistSurface } from '@voidbrain/bricks/contract';
 import { transaction } from './sqlite-transaction.ts';
 
 export const LISTS_SCHEMA = `
