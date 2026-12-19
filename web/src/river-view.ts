@@ -507,6 +507,11 @@ function storedFlag(key: string): boolean {
       --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
     }
+    /* Bricks' quiet card keeps its 12 px title; the mock draws Run, Planned and Unplanned a step larger. Interim
+       until Bricks gives the card title a size token (docs/design/ui-families.md section 7). */
+    .rv-plan ::ng-deep bx-card.bx-card-quiet .bx-card-title {
+      font-size: var(--bx-font-size-md);
+    }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;
       min-block-size: 0;
