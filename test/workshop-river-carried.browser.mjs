@@ -64,7 +64,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await text(now), new RegExp(`${w.from}: ${w.why.source}`));
         // Folded, each step is a tick (🧱 Bricks 0.36.0, B-074-T01): the skipped one ↷, its name and title saying
         // why and where it went; the carried one says where it was skipped. A tick opens its step.
-        await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
+        await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
         const old = `${river}.querySelector('[data-zone="past"] [data-batch-id="q1-p0"]')`;
         await until(`!!${old}?.querySelector('li[data-state="skipped"]')`, 10000);
         const skipped = `${old}.querySelector('li[data-state="skipped"] .bx-bb-tick')`;

@@ -108,7 +108,7 @@ for (const [language, words] of /** @type {const} */ ([
         `(() => { const i = document.querySelector('[data-testid="li-search"] input[role="combobox"]'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); })()`;
       const option = (text) =>
         `[...document.querySelectorAll('[data-testid="li-search"] [role="option"]')].find((o) => o.textContent.includes(${JSON.stringify(text)}))`;
-      const rows = `[...document.querySelectorAll('[data-testid="li-search"] .group-heading')].map((h) => h.textContent.trim())`;
+      const rows = `[...document.querySelectorAll('[data-testid="li-search"] .bx-listbox-group-heading')].map((h) => h.textContent.trim())`;
       const beta = `[...document.querySelectorAll('[data-testid="li-search"] [role="group"][aria-label="${words.projects}"] button')].find((b) => b.title === 'Beta')`;
       const panelTitle = `document.querySelector('#wg-panel-title')?.textContent.trim()`;
       const areasText = `document.querySelector('nerv-areas-panel').textContent`;

@@ -102,7 +102,7 @@ for (const [language, words] of /** @type {const} */ ([
         );
     };
     const options = `[...document.querySelectorAll('[data-testid="li-search"] [role="option"]')].map((o) => o.textContent.trim())`;
-    const rows = `[...document.querySelectorAll('[data-testid="li-search"] .group-heading')].map((h) => h.textContent.trim())`;
+    const rows = `[...document.querySelectorAll('[data-testid="li-search"] .bx-listbox-group-heading')].map((h) => h.textContent.trim())`;
     const empty = `(document.querySelector('[data-testid="li-search"] .bx-sp-empty')?.textContent.trim() ?? '')`;
     const status = `document.querySelector('[data-testid="li-search-status"]').textContent.trim()`;
     try {

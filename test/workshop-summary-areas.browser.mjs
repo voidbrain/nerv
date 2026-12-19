@@ -186,11 +186,15 @@ for (const [language, words] of /** @type {const} */ ([
           for (const name of ['Invented core', 'Invented docs']) {
             const cell = `[...${area(name)}.querySelectorAll('td, th')].find((c) => c.innerText.includes('${name}'))`;
             assert.equal(await evaluate(`!!${cell}.querySelector('button')`), false, `${name} is plain text`);
-            assert.match(await evaluate(`${cell}.querySelector('.area-square').style.background`), /var\(--/);
+            assert.match(
+              await evaluate(`${cell}.querySelector('.bx-data-table-area-square').style.background`),
+              /var\(--/,
+            );
             const last = `[...${area(name)}.querySelectorAll('td, th')].at(-1)`;
             assert.equal(await evaluate(`${last}.querySelector('button')?.textContent.trim()`), words.open);
           }
-          const colour = (name) => `getComputedStyle(${area(name)}.querySelector('.area-square')).backgroundColor`;
+          const colour = (name) =>
+            `getComputedStyle(${area(name)}.querySelector('.bx-data-table-area-square')).backgroundColor`;
           assert.notEqual(await evaluate(colour('Invented core')), await evaluate(colour('Invented docs')));
 
           await evaluate(AXE_SOURCE);
@@ -219,7 +223,7 @@ for (const [language, words] of /** @type {const} */ ([
           );
           await until(shown, 5000);
           // F-198-T05: % sorts by its number (100% before 50% going down, as text it came last), each area under its macro-area row.
-          const percent = `[...document.querySelectorAll('[data-testid="li-summary-areas"] thead th')].find((h) => h.textContent.trim() === '%').querySelector('button.sort')`;
+          const percent = `[...document.querySelectorAll('[data-testid="li-summary-areas"] thead th')].find((h) => h.textContent.trim() === '%').querySelector('button.bx-data-table-sort')`;
           await evaluate(`${percent}.click()`);
           await evaluate(`${percent}.click()`);
           await until(

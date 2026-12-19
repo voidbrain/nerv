@@ -354,10 +354,13 @@ export function approveQueueNight(
   const approved: number[] = [];
   for (const q of card.queues) {
     const s = stores.grants.standing(q.queue);
-    if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId) continue;
+    // B-444-T06: as queue.allow (B-444-T04), a grant whose card id the supervisor has not written yet (`approval` null) is
+    // this card's when every check below holds, and binds it; a different card id still refuses.
+    if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId)) continue;
     if (q.queue > stores.count || stores.queues.control(q.queue)) continue;
     if (s.runner !== q.runner || s.model !== q.model || s.until !== q.until || s.steps !== null) continue;
     if (s.until! <= now.toISOString()) continue;
+    if (s.approval === null) stores.grants.setStandingApproval(s.id, approvalId);
     if (stores.grants.approveStanding(s.id, approvalId, now)) approved.push(q.queue);
   }
   if (!approved.length) throw new Error('This card is not the card any queue waits for: nothing runs.');
