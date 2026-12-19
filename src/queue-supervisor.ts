@@ -549,17 +549,22 @@ export class QueueSupervisor {
       const spell = ++this.diskSpell;
       // B-441-T14: once the sweeps end, one line in the queue log with what they freed; the notice says if still low.
       // Review of #2024: a sweep still running from an earlier spell is waited for, and only this spell's line is said.
-      void this.sweepAll().then(() => {
-        if (spell !== this.diskSpell) return;
-        const after = this.deps.freeGB?.();
-        if (after === undefined) return;
-        const freed = Math.max(0, after - free);
-        console.log(
-          `Worktree sweep on low disk: freed ${freed.toFixed(1)} GB, ${after.toFixed(1)} GB free` +
-            (after < DISK_MIN_FREE_GB ? `, still under ${DISK_MIN_FREE_GB} GB.` : '.'),
-        );
-        if (after < DISK_MIN_FREE_GB && this.diskLow) this.diskStill = after;
-      });
+      void this.sweepAll()
+        .then(() => {
+          if (spell !== this.diskSpell) return;
+          const after = this.deps.freeGB?.();
+          if (after === undefined) return;
+          const freed = Math.max(0, after - free);
+          console.log(
+            `Worktree sweep on low disk: freed ${freed.toFixed(1)} GB, ${after.toFixed(1)} GB free` +
+              (after < DISK_MIN_FREE_GB ? `, still under ${DISK_MIN_FREE_GB} GB.` : '.'),
+          );
+          if (after < DISK_MIN_FREE_GB && this.diskLow) this.diskStill = after;
+        })
+        .catch((error: unknown) => {
+          // Review of #2024: a failing free-space read after the sweep is logged; unhandled, it would end the service.
+          console.error(`Worktree sweep on low disk: ${error instanceof Error ? error.message : String(error)}`);
+        });
     }
     if (this.deps.notify && !this.deps.quiet?.(now)) {
       const still = this.diskStill !== null && !this.diskStillSaid;
