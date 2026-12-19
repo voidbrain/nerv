@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { runnersWithRoom } from '../src/queue-health.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
@@ -52,6 +53,8 @@ function harness(
     language?: 'en' | 'it';
     note?: (ref: string) => string | undefined;
     allowances?: AllowanceSnapshot[];
+    /** F-221-T02: false when no local model is set (default: one is). */
+    local?: boolean;
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -83,7 +86,7 @@ function harness(
     nodes: async () => nodes,
     repos: () => options.repos ?? ['alpha', 'beta'],
     queueRunner: () => DEFAULT_QUEUE_RUNNER,
-    localModel: () => 'gemma4:26b',
+    localModel: () => (options.local === false ? undefined : 'gemma4:26b'),
     language: () => options.language ?? 'en',
     note: options.note ?? (() => undefined),
     approval: (id) => decisions.get(id) ?? null,
@@ -505,6 +508,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     const reset = '2030-01-08T12:00:00.000Z';
     const h = harness({
       queues: 1,
+      local: false,
       allowances: [
         {
           provider: 'claude',
@@ -595,7 +599,7 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
   });
 
   it('a limit’s reset kept on the job row holds across a restart and after the snapshot no longer shows it', async () => {
-    const h = harness({ queues: 1 });
+    const h = harness({ queues: 1, local: false });
     await approved(h);
     h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached', { cause: 'quota', resetAt: reset });
     const again = new QueueSupervisor({ ...h.deps, allowances: () => [] });
@@ -632,6 +636,156 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     await h.supervisor.settingsSaved(false);
     assert.equal(h.cards.length, before + 1);
     assert.equal(h.cards.at(-1)!.args.queue, 1);
+  });
+});
+
+describe('F-221-T02: a queue held by a limit offers another runner, never switching on its own', () => {
+  const reset = '2030-01-08T12:00:00.000Z';
+  const snap = (provider: string, usedPercent: number): AllowanceSnapshot => ({
+    provider,
+    observedAt: '2030-01-08T09:00:00.000Z',
+    buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
+  });
+  const limited = async (h: ReturnType<typeof harness>) => {
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached', { cause: 'quota', resetAt: reset });
+    await h.supervisor.tick();
+  };
+
+  it('offers a card with the other runner for the held steps; nothing starts until the owner approves it', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    assert.equal(h.cards.length, 2);
+    assert.deepEqual(
+      h.cards[1]!.args.steps.map((s) => [s.step, s.runner]),
+      [
+        [A1, 'codex'],
+        [A2, 'codex'],
+      ],
+    );
+    assert.match(h.cards[1]!.request, /held by claude's limit/);
+    assert.match(h.cards[1]!.request, /codex is signed in and has room/);
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 2, 'one offer, not one per tick');
+    assert.equal(h.starts.length, 1, 'no silent switch');
+  });
+
+  it('the offer is in Italian when NERV speaks it', async () => {
+    const h = harness({
+      queues: 1,
+      local: false,
+      language: 'it',
+      allowances: [snap('claude', 100), snap('codex', 20)],
+    });
+    await limited(h);
+    assert.match(h.cards[1]!.request, /ha l'accesso e ha margine/);
+  });
+
+  it('once the owner approves, the step starts on the other runner', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.approve(1);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+    assert.equal(h.queues.grants.jobs(1, 1).at(-1)!.runner, 'codex');
+  });
+
+  it('a local model counts as a runner with room', async () => {
+    const h = harness({ queues: 1, allowances: [snap('claude', 100)] });
+    await limited(h);
+    assert.equal(h.cards.at(-1)!.args.steps[0]!.runner, 'opencode-local');
+    assert.equal(h.cards.at(-1)!.args.steps[0]!.model, 'gemma4:26b');
+  });
+
+  it('with no other runner that has room, the queue only waits for the reset', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 100)] });
+    await limited(h);
+    assert.equal(h.cards.length, 1);
+    assert.match(h.status(1).wait!, new RegExp(reset));
+  });
+
+  it('a declined offer goes back to waiting; after the reset the queue asks again for its own runner', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 2, 'no second offer for the same limit');
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 3);
+    assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // Review of #1993: past the reset, a declined or expired card for the queue's own runner is asked again only by a save.
+  it('declining or letting expire the own-runner card after the reset makes no new card; a save asks again', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 3);
+    h.decisions.set('ap-3', { decision: 'reject', expires: '2030-01-08T14:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 3, 'a declined own-runner card is not asked again at once');
+    h.advance(3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 3);
+    await h.supervisor.saved();
+    assert.equal(h.cards.length, 4, 'a save asks again');
+    h.advance(2 * 3_600_000);
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 4, 'an expired own-runner card is not asked again either');
+  });
+
+  // Review of #1993 (second): the switch offer is marked on its round, never read from a runner that differs from the
+  // held job's: the queue's own runner, changed to codex and saved, is no switch offer when declined.
+  it('a declined own-runner card on a runner changed by a save is asked again only by a save', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 3);
+    h.decisions.set('ap-3', { decision: 'reject', expires: '2030-01-08T14:00:00.000Z' });
+    await h.supervisor.tick();
+    h.settings.runs = [{ runner: 'codex', model: 'default', start: 'now' }];
+    await h.supervisor.saved();
+    assert.equal(h.cards.length, 4);
+    assert.equal(h.cards[3]!.args.steps[0]!.runner, 'codex');
+    h.decisions.set('ap-4', { decision: 'reject', expires: '2030-01-08T14:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    h.advance(3_600_000);
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 4, 'a declined own-runner card on the saved runner is not asked again');
+  });
+
+  it('runnersWithRoom leaves out the held provider’s own runners, full providers and ones with no reading', () => {
+    const now = Date.parse('2030-01-08T10:00:00.000Z');
+    assert.deepEqual(runnersWithRoom('claude', [snap('claude', 100), snap('codex', 99)], now, false), ['codex']);
+    assert.deepEqual(runnersWithRoom('claude', [snap('claude', 100), snap('codex', 100)], now, false), []);
+    assert.deepEqual(runnersWithRoom('claude', [snap('claude', 100)], now, false), []);
+    assert.deepEqual(runnersWithRoom('codex', [snap('claude', 10)], now, true), [
+      'claude',
+      'claude-sdk',
+      'opencode-local',
+    ]);
+    assert.deepEqual(runnersWithRoom('claude', [snap('codex', 100)], Date.parse('2030-01-08T13:00:00.000Z'), false), [
+      'codex',
+    ]);
   });
 });
 
