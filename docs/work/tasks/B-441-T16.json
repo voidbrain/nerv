@@ -34,6 +34,10 @@
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2115,
+      "note": "still freezing is not an error"
     }
   ],
   "areas": [
