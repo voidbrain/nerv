@@ -134,16 +134,10 @@
     {
       "id": "runtime-map",
       "when": [
-        "src/*-process.ts",
-        "src/server*.ts",
-        "src/runtime-routes.ts",
-        "src/eva-runner.ts",
-        "src/coding-job-runner.ts",
-        "src/step-runner.ts",
-        "src/claude-sdk-runner.ts",
+        "src/*.ts",
         "tools/architecture-map.mjs"
       ],
-      "then": "Regenerate the runtime section of docs/architecture/runtime.md: node tools/architecture-map.mjs.",
+      "then": "Regenerate the runtime section of docs/architecture/runtime.md: node tools/architecture-map.mjs (it reads every top-level src/*.ts: processes and who starts them, server-side routes, runners).",
       "run": "npm run check:architecture-map",
       "checked": "npm run check:architecture-map in CI validate",
       "after": []

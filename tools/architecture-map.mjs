@@ -20,28 +20,135 @@ const srcFiles = (root) =>
   existsSync(join(root, 'src')) ? readdirSync(join(root, 'src')).filter((f) => f.endsWith('.ts')).sort() : [];
 const sorted = (set) => [...set].sort();
 
-/** The first line comment naming a boundary, else the first line comment: what the file says it is. */
-function firstComment(text) {
-  const lines = [...text.matchAll(/^\/\/ ?(.*)$/gm)].map((m) => m[1].trim()).filter(Boolean);
-  return lines.find((l) => /boundary/i.test(l)) ?? lines[0] ?? 'no header comment';
+/** The comment blocks at column 0 (runs of `//` lines, or a `/** … *\/` block), each joined into one line. */
+function commentBlocks(text) {
+  const blocks = [];
+  let run = [];
+  const flush = () => {
+    if (run.length) blocks.push(run.join(' ').replace(/\s+/g, ' ').trim());
+    run = [];
+  };
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\/\/ ?/.test(line)) {
+      run.push(line.replace(/^\/\/ ?/, ''));
+      continue;
+    }
+    flush();
+    if (/^\/\*\*/.test(line)) {
+      const doc = [];
+      for (; i < lines.length; i++) {
+        doc.push(lines[i].replace(/^\s*\/\*\*\s?|^\s*\*\/|\s*\*\/\s*$|^\s*\* ?/g, ''));
+        if (lines[i].includes('*/')) break;
+      }
+      blocks.push(doc.join(' ').replace(/\s+/g, ' ').trim());
+    }
+  }
+  flush();
+  return blocks.filter(Boolean);
 }
 
-/** The first doc comment line of a runner, else its first line comment. */
-function summary(text) {
-  const doc = /\/\*\*\s*\n?\s*\*?\s*([^\n*][^\n]*?)\s*(?:\*\/|\n)/.exec(text);
-  return (doc?.[1] ?? firstComment(text)).replace(/\s+/g, ' ');
+/**
+ * What the file says it is: the first sentence of its first top-level comment (for a process, of the first one naming
+ * its boundary, when one does).
+ */
+function summary(text, { boundary = false } = {}) {
+  const blocks = commentBlocks(text);
+  const block = (boundary && blocks.find((b) => /boundary/i.test(b))) || blocks[0];
+  if (!block) return 'no header comment';
+  return /^.*?[.!?](?=\s|$)/.exec(block)?.[0] ?? block;
 }
 
-/** The `/api…` paths a file matches against, with the methods named in the same file. */
+/** The text inside the parentheses that open at `open` (balanced). */
+function balanced(text, open) {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth === 0) return text.slice(open + 1, i);
+  }
+  return '';
+}
+
+/** A route regex as a readable path: `/^\/api\/x\/[a-f0-9-]+$/` gives `/api/x/[a-f0-9-]+`. */
+const regexPath = (source) => source.replace(/^\^/, '').replace(/\$$/, '').replace(/\\\//g, '/');
+
+/**
+ * The routes a server-side module matches: each `if` condition that compares the request `path` with an `/api` path
+ * (`path === '…'`, `path.startsWith('…')`, `[…].includes(path)`, or a regex `.test(path)` / `.exec(path)`), with the
+ * methods (`req.method === '…'`) the same condition names. A path only ever matched without a method shows `ANY`
+ * (the handler checks the method inside); guards that only refuse a path are folded into its real routes.
+ */
 export function routesOf(text) {
-  if (!/req\.method|path ===|pathname|path\.startsWith/.test(text)) return [];
-  return sorted(new Set([...text.matchAll(/['"`](\/api(?:\/[A-Za-z0-9_\-.:/{}$]*)?)['"`]/g)].map((m) => m[1])));
+  const consts = new Map([...text.matchAll(/const ([A-Z_][A-Z0-9_]*) = \/(\^\\\/api[^\n]*?)\/[a-z]*;/g)].map((m) => [m[1], m[2]]));
+  const methods = new Map();
+  for (const m of text.matchAll(/\bif \(/g)) {
+    const cond = balanced(text, m.index + m[0].length - 1);
+    if (!/\bpath\b/.test(cond) || /!\(/.test(cond)) continue;
+    const paths = new Set();
+    for (const p of cond.matchAll(/\bpath === ['"`](\/api[^'"`]*)['"`]/g)) paths.add(p[1]);
+    for (const p of cond.matchAll(/\b(?<!!)path\.startsWith\(['"`](\/api[^'"`]*)['"`]\)/g)) paths.add(`${p[1]}*`);
+    for (const p of cond.matchAll(/\[([^\]]*)\]\s*\.includes\(path\)/g)) {
+      for (const q of p[1].matchAll(/['"`](\/api[^'"`]*)['"`]/g)) paths.add(q[1]);
+    }
+    for (const p of cond.matchAll(/\/(\^\\\/api.*?)\/[a-z]*\.(?:test|exec)\(path\)/g)) paths.add(regexPath(p[1]));
+    for (const p of cond.matchAll(/\b([A-Z_][A-Z0-9_]*)\.(?:test|exec)\(path\)/g)) {
+      if (consts.has(p[1])) paths.add(regexPath(consts.get(p[1])));
+    }
+    const named = [...cond.matchAll(/req\.method === ['"`]([A-Z]+)['"`]/g)].map((x) => x[1]);
+    for (const path of paths) {
+      const set = methods.get(path) ?? new Set();
+      for (const method of named.length ? named : ['ANY']) set.add(method);
+      methods.set(path, set);
+    }
+  }
+  const out = [];
+  for (const path of sorted(methods.keys())) {
+    const set = methods.get(path);
+    if (set.size > 1) set.delete('ANY');
+    out.push(`${sorted(set).join(', ')} ${path}`);
+  }
+  return out;
 }
 
-/** The environment variables a file reads by name, and the sandbox mechanisms it names. */
+const TOKEN_LIKE = /TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL/;
+
+/**
+ * What a runner takes from the environment and gives its job: the variables it reads by name (`process.env.NAME`,
+ * `env.NAME`, `const { NAME } = process.env`), whether it takes the whole process environment, the variables it sets
+ * in an `env: { … }` object for the job, the token-like ones among them, and the sandbox mechanisms it names.
+ */
 function boundaryOf(text) {
-  const env = sorted(new Set([...text.matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1])));
-  return { env, sandbox: SANDBOX.filter((s) => text.includes(s)) };
+  const read = new Set([...text.matchAll(/\b(?:process\.)?env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]));
+  for (const m of text.matchAll(/const \{([^}]*)\} = (?:process\.)?env\b/g)) {
+    for (const k of m[1].matchAll(/\b([A-Z][A-Z0-9_]*)\b/g)) read.add(k[1]);
+  }
+  const passed = new Set();
+  for (const m of text.matchAll(/\benv: \{/g)) {
+    let depth = 0;
+    let i = m.index + m[0].length - 1;
+    for (; i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}' && --depth === 0) break;
+    }
+    const body = text.slice(m.index + m[0].length, i);
+    for (const k of body.matchAll(/^\s*([A-Z][A-Z0-9_]*):/gm)) passed.add(k[1]);
+    for (const k of body.matchAll(/[{,]\s*([A-Z][A-Z0-9_]*):/g)) passed.add(k[1]);
+  }
+  return {
+    env: sorted(read),
+    whole: /\bprocess\.env\b(?!\s*\.|\s*\[)/.test(text),
+    passed: sorted(passed),
+    tokens: sorted(passed).filter((k) => TOKEN_LIKE.test(k)),
+    sandbox: SANDBOX.filter((s) => text.includes(s)),
+  };
+}
+
+const codes = (list) => list.map((x) => `\`${x}\``).join(', ');
+
+/** The source files that start a process: they name its file as `./name.ts`. */
+function startersOf(root, file) {
+  return srcFiles(root).filter((f) => f !== file && new RegExp(`['"\`]\\./${file.replace('.', '\\.')}['"\`]`).test(read(root, `src/${f}`)));
 }
 
 /** The generated section for the tree under `root` (without markers). */
@@ -49,12 +156,14 @@ export function runtimeSection(root) {
   const out = [];
   out.push('### Processes', '');
   for (const f of srcFiles(root).filter((n) => n.endsWith('-process.ts'))) {
-    out.push(`- \`src/${f}\`: ${firstComment(read(root, `src/${f}`))}`);
+    const starters = startersOf(root, f);
+    const by = starters.length ? ` (started by ${codes(starters.map((s) => `src/${s}`))})` : '';
+    out.push(`- \`src/${f}\`${by}: ${summary(read(root, `src/${f}`), { boundary: true })}`);
   }
   out.push('', '### API routes', '');
   for (const f of srcFiles(root)) {
     const routes = routesOf(read(root, `src/${f}`));
-    if (routes.length) out.push(`- \`src/${f}\`: ${routes.map((r) => `\`${r}\``).join(', ')}`);
+    if (routes.length) out.push(`- \`src/${f}\`: ${codes(routes)}`);
   }
   out.push('', '### Runners', '');
   const trust = [];
@@ -62,11 +171,14 @@ export function runtimeSection(root) {
     const text = read(root, `src/${name}.ts`);
     if (text === null) continue;
     out.push(`- \`src/${name}.ts\`: ${summary(text)}`);
-    const { env, sandbox } = boundaryOf(text);
-    trust.push(
-      `- \`src/${name}.ts\`: sandbox ${sandbox.length ? sandbox.map((s) => `\`${s}\``).join(', ') : 'none named'}; ` +
-        `environment read ${env.length ? env.map((e) => `\`${e}\``).join(', ') : 'none by name'}`,
-    );
+    const { env, whole, passed, tokens, sandbox } = boundaryOf(text);
+    const parts = [`sandbox ${sandbox.length ? codes(sandbox) : 'none named'}`];
+    if (env.length) parts.push(`environment read ${codes(env)}`);
+    if (whole) parts.push('takes the whole process environment');
+    if (!env.length && !whole) parts.push('environment read none by name');
+    if (passed.length) parts.push(`sets for the job ${codes(passed)}`);
+    if (tokens.length) parts.push(`${tokens.length > 1 ? 'tokens' : 'token'} passed to the job ${codes(tokens)}`);
+    trust.push(`- \`src/${name}.ts\`: ${parts.join('; ')}`);
   }
   out.push('', '### Trust boundaries the runners cross', '', ...trust);
   return out.join('\n');
