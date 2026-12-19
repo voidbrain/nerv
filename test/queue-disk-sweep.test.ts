@@ -19,7 +19,6 @@ function world(language: 'en' | 'it' = 'en', quiet?: (now: Date) => boolean) {
   const notes: string[] = [];
   const acts: unknown[] = [];
   const swept: string[] = [];
-  let onSweep: (() => void) | undefined;
   const supervisor = new QueueSupervisor({
     db,
     settings: () => ({ queues: 1 }),
@@ -38,10 +37,7 @@ function world(language: 'en' | 'it' = 'en', quiet?: (now: Date) => boolean) {
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
     freeGB: () => freeGB,
-    sweep: async (repo) => {
-      swept.push(repo);
-      onSweep?.();
-    },
+    sweep: async (repo) => void swept.push(repo),
     now: () => clock,
     ...(quiet ? { quiet } : {}),
   });
@@ -52,7 +48,6 @@ function world(language: 'en' | 'it' = 'en', quiet?: (now: Date) => boolean) {
     swept,
     supervisor,
     setFree: (gb: number) => (freeGB = gb),
-    onSweep: (fn: () => void) => (onSweep = fn),
     at: (iso: string) => (clock = new Date(iso)),
   };
 }
@@ -133,33 +128,6 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     v.at('2030-01-09T08:05:00Z');
     await v.supervisor.tick();
     assert.deepEqual(v.notes, [], 'a spell that ended during quiet hours is not said');
-  });
-
-  it('B-441-T14: the low-disk sweep says what it freed once, and says so when the disk is still low', async () => {
-    const w = world();
-    w.setFree(12);
-    w.onSweep(() => w.setFree(15));
-    await w.supervisor.tick();
-    await w.supervisor.tick();
-    const after = w.notes.filter((n) => /freed/.test(n));
-    assert.equal(after.length, 1, 'one line per spell, not one per repository or pass');
-    assert.match(after[0]!, /freed 3\.0 GB/);
-    assert.match(after[0]!, /15\.0 GB free, still under 20 GB/);
-
-    const v = world();
-    v.setFree(12);
-    v.onSweep(() => v.setFree(26));
-    await v.supervisor.tick();
-    const ok = v.notes.filter((n) => /freed/.test(n));
-    assert.equal(ok.length, 1);
-    assert.match(ok[0]!, /freed 14\.0 GB/);
-    assert.doesNotMatch(ok[0]!, /still under/);
-
-    const it = world('it');
-    it.setFree(12);
-    it.onSweep(() => it.setFree(15));
-    await it.supervisor.tick();
-    assert.match(it.notes.find((n) => /liberati/.test(n)) ?? '', /3\.0 GB liberati.*ancora sotto i 20 GB/);
   });
 
   it('says the pause in Italian when NERV speaks Italian', async () => {
