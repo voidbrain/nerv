@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Failing test first: 'still freezing' is not an error, so queue N close exits 0",
   "goal": "Failing test first: 'still freezing' is not an error, so queue N close exits 0",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Follow-up to #2009: while a freeze is still running the close route answers HTTP 400 'still freezing' and nerv queue N close exits non-zero; the route answers a non-error status (or the CLI waits and retries) and the CLI exits 0 with a clear line; failing test first across the route and the CLI"
   ],
