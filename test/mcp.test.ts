@@ -21,8 +21,8 @@ test("NERV's own tools expose stable versioned descriptors in the tool registry 
   // F-185-T34's queue.allow, for the same reason.
   assert.equal(
     builtinToolDescriptors.length,
-    toolDocs.length + 4,
-    'kaji.run, lane.approve, queue.start_batch and queue.allow are not in the planner docs',
+    toolDocs.length + 5,
+    'kaji.run, lane.approve, queue.start_batch, queue.allow and queue.allow_night are not in the planner docs',
   );
   assert.ok(builtinToolDescriptors.every((tool) => tool.source === 'nerv'));
   assert.ok(builtinToolDescriptors.every((tool) => /^[0-9a-f]{16}$/.test(tool.version)));
