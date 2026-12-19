@@ -42,6 +42,7 @@ import {
   riverPool,
   riverTimes,
   shownSteps,
+  heldSkipSteps,
   laneStatus,
   laneRuns,
   servedLanes,
@@ -693,6 +694,8 @@ function storedFlag(key: string): boolean {
 export class RiverView {
   /** Every node of the graph: the queues freeze from all of them, as F-164-T12 does. */
   readonly nodes = input.required<readonly WorkGraphNode[]>();
+  /** B-445-T04: the done prerequisites the open part names only by a met edge (metPrerequisites), for held skips. */
+  readonly metDone = input<ReadonlyMap<string, unknown>>(new Map());
   /** B-295: the projects' icons and names, so a step reads "🚦 Coordinator:B-020-T01". */
   readonly repos = input<readonly RepoName[]>([]);
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
@@ -720,6 +723,8 @@ export class RiverView {
   private readonly closedKept = signal<readonly PastBatchInput[]>([]);
   /** B-435-T02: each queue's closed latest store batch, as the river plans from it. */
   private readonly closedLanes = signal<ReadonlyMap<number, ClosedLane>>(new Map());
+  /** B-445-T04: each step's latest skip with the mark it was made under; the forecast leaves out those that still hold. */
+  private readonly skipMarks = signal<readonly { step: string; mark: string }[]>([]);
   /** B-435-T02: each queue's latest store batch number, open or closed. */
   private readonly numbers = signal<ReadonlyMap<number, number>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
@@ -904,6 +909,7 @@ export class RiverView {
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
         this.pastKept.set(past);
+        this.skipMarks.set((r as { skipMarks?: { step: string; mark: string }[] }).skipMarks ?? []);
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
@@ -1187,6 +1193,11 @@ export class RiverView {
       frozen: this.frozenAt(),
       numbers: this.numbers(),
       closed: this.closedLanes(),
+      heldSkips: heldSkipSteps(
+        this.skipMarks(),
+        new Map(this.nodes().map((n) => [n.id, n])),
+        new Set(this.metDone().keys()),
+      ),
     });
   }
   /** F-164-T05: what runs on each step, from evidence only. */
