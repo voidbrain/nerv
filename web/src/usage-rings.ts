@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { BxRingMeter } from '@voidbrain/bricks/components';
 import type { UsageView, UsageWindow } from '../../src/usage-allowance.ts';
-import { formatDate } from '../../src/dates.ts';
+import { formatDate, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -12,7 +12,7 @@ const EVERY_MS = 60_000;
  * F-170-T06 (owner 2026-12-03: "small donut for each metric (session 5 hours, week..) S and W inside"): on the header
  * line, each agent provider's allowance windows as 🧱 Bricks ring meters (bricks:F-026-T01): the filled arc is the share
  * used, the tick the even pace for the time gone, the tone ok, warn or danger against it; each ring is named in words
- * (its accessible name and tooltip), and the snapshot's age follows the provider. Nothing shows when no snapshot exists.
+ * (its accessible name and tooltip), and each ring shows when it resets (B-439-T02: "↻ 5d 14h", the full date on hover). Nothing shows when no snapshot exists.
  */
 @Component({
   selector: 'nerv-usage-rings',
@@ -40,11 +40,13 @@ const EVERY_MS = 60_000;
                       [tone]="w.tone"
                       [label]="ringLabel(p.provider, w)"
                     />
+                    @if (w.resetsAt) {
+                      <span class="age" data-testid="usage-reset" [title]="resetTitle(w.resetsAt)">↻ {{
+                        timeLeft(w.resetsAt, now())
+                      }}</span>
+                    }
                   }
                 }
-                <span class="age" [title]="t().usAgeLong.replace('{n}', '' + p.ageMinutes)">{{
-                  t().usAge.replace('{n}', '' + p.ageMinutes)
-                }}</span>
               }
             </li>
           }
@@ -86,7 +88,10 @@ export class UsageRings {
   protected readonly t = this.language.t;
   protected readonly lang = this.language.lang;
   protected readonly formatDate = formatDate;
+  protected readonly timeLeft = timeLeft;
   protected readonly view = signal<UsageView | null>(null);
+  /** Refreshed with each load, so the countdown moves with the minute timer. */
+  protected readonly now = signal(Date.now());
 
   constructor() {
     void this.load();
@@ -95,6 +100,7 @@ export class UsageRings {
   }
 
   private async load(): Promise<void> {
+    this.now.set(Date.now());
     try {
       this.view.set((await this.session.request('usage')) as UsageView);
     } catch (e) {
@@ -104,6 +110,11 @@ export class UsageRings {
 
   protected providerName(id: string): string {
     return id.charAt(0).toUpperCase() + id.slice(1);
+  }
+
+  /** The full reset date on hover: "resets Wednesday 9 December 2026 01:00". */
+  protected resetTitle(resetsAt: string): string {
+    return this.t().usResets.replace('{d}', formatDate(resetsAt, this.language.lang()).full);
   }
 
   /** "Claude week: 27% used, 64% expected by now, resets Wednesday 9 December 2026 01:00". */
