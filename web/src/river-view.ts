@@ -145,8 +145,8 @@ function storedFlag(key: string): boolean {
  * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
  * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
- * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is hidden with ::ng-deep until
- * 🧱 Bricks:B-054 gives the host an input for it (B-352-T02). B-353: the Find field drops the page's base label margins.
+ * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is left out with its
+ * `tools` input (🧱 Bricks:B-054, B-352-T02) and Now calls its toNow(). B-353: the Find field drops the page's base label margins.
  * B-435-T03: until 🧱 Bricks:B-076 fixes its pool (B-435-T05 drops this), the River passes no milestone of a collapsed group and wraps a time label
  * longer than the pool's time column.
  */
@@ -192,7 +192,7 @@ function storedFlag(key: string): boolean {
               />
             </form>
           </bx-toolbar-group>
-          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is hidden), + Queue. -->
+          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is left out), + Queue. -->
           <bx-toolbar-group>
             <span class="rv-field rv-zoom"
               ><span aria-hidden="true">{{ t().rvZoom }}:</span>
@@ -298,6 +298,7 @@ function storedFlag(key: string): boolean {
         [stacked]="shownNames()"
         [openGroups]="openGroups()"
         [(zoom)]="zoom"
+        [tools]="false"
         (openGroupsChange)="keepOpenGroups($event)"
         [changes]="whatIfView().changes"
         [whatIf]="whatIfView().whatIf"
@@ -537,11 +538,6 @@ function storedFlag(key: string): boolean {
     }
     .rv-river {
       min-inline-size: 0;
-    }
-    /* bx-river's Zoom and Now row would take a row of its own under the toolbar (and grow when Now shows):
-       the River's toolbar holds them instead. Bricks has no input for it yet (see the class comment). */
-    .rv-river ::ng-deep .bx-rv-tools {
-      display: none;
     }
     /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
        label wraps inside the column instead (see the class comment). */
@@ -1732,7 +1728,7 @@ export class RiverView {
   }
   /** B-352, F-181-T35 (the mock): the toolbar's Now button, always on the row, scrolls the now line into view. */
   protected toNow(): void {
-    this.host.nativeElement.querySelector('bx-river .bx-rv-now')?.scrollIntoView({ block: 'center' });
+    this.river()?.toNow();
   }
   /** The shown ID of every step (Alpha:F-001-T03, refName) back to its own: pool chips, Parked rows, band cards. */
   private readonly stepIds = computed(() => new Map(this.nodes().map((n) => [refName(this.repos(), n.id), n.id])));

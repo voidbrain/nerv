@@ -4,9 +4,10 @@
   "parent": "B-439",
   "title": "Each ring shows its reset time and the time left, as herdr does",
   "goal": "Each ring shows its reset time and the time left, as herdr does",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Each S and W ring shows used %, when it resets and the time left (a short label like '↻ 5d 14h' and the full date on hover); the age-in-minutes label is gone; failing test first; screenshot beside herdr's."
+    "Each S and W ring shows used %, when it resets and the time left (a short label like '↻ 5d 14h' and the full date on hover); the age-in-minutes label is gone; failing test first; screenshot beside herdr's.",
+    "2026-12-18: implemented in #1994: timeLeft() in src/dates.ts (unit test committed failing first), each ring followed by '↻ 2h 30m' with the full reset date as its title, the age-in-minutes label and its two strings removed; the header's browser test is updated. Not done: the screenshot beside herdr's; it is its own step, B-439-T08, so this step does not close it."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1994,
+      "note": "implementation"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
