@@ -602,10 +602,15 @@ export async function readQueueNext(
     running.set(queue, freeze);
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, fail) => {
+  // B-441-T16: a freeze still running is not an error: a note, nothing frozen yet, so the route answers 200.
+  const late = new Promise<QueueNext>((done) => {
     timer = setTimeout(
       () =>
-        fail(new Error(`Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`)),
+        done({
+          frozen: false,
+          batch: null,
+          note: `Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`,
+        }),
       options.deadlineMs ?? QUEUE_NEXT_DEADLINE_MS,
     );
   });
