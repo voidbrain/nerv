@@ -409,6 +409,10 @@ function storedFlag(key: string): boolean {
       }
     </div>
   `,
+  // B-458-T01: Bricks cuts a stacked card's second line with an ellipsis, so a carried step's reason pushed its hours
+  // and finish out of view; the styles let that line wrap, so it always ends with them and the reason stays readable.
+  // An override of Bricks' internal classes (.bx-sc-two .bx-sc-meta-text) until 🧱 Bricks:B-077-T02 adds a wrap option
+  // (docs/design/ui-families.md).
   styles: `
     .rv-wrap {
       display: grid;
@@ -547,9 +551,7 @@ function storedFlag(key: string): boolean {
       text-wrap: balance;
       text-align: end;
     }
-    /* B-458-T01: Bricks cuts a stacked card's second line with an ellipsis, so a carried step's reason pushed its hours
-       and finish out of view; the line wraps instead and always ends with them, the reason readable in it. An override
-       of Bricks' internal classes until 🧱 Bricks:B-077-T02 adds a wrap option (docs/design/ui-families.md). */
+    /* A stacked card's second line wraps, not cut (see the comment above the styles). */
     .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-meta-text {
       white-space: normal;
       overflow-wrap: anywhere;
