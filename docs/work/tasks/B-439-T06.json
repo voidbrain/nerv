@@ -4,9 +4,10 @@
   "parent": "B-439",
   "title": "A usage source that stops is flagged within a day",
   "goal": "A usage source that stops is flagged within a day",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "nerv doctor and the bar flag a provider whose newest reading is older than a day while it ran jobs, naming the command that should write it (the statusLine path that broke on 2026-11-28); failing test first."
+    "nerv doctor and the bar flag a provider whose newest reading is older than a day while it ran jobs, naming the command that should write it (the statusLine path that broke on 2026-11-28); failing test first.",
+    "2026-12-19, closed (derived closing, F-034-T02): #1996 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
     "reviewed": "2026-12-17",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

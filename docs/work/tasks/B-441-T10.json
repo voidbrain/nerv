@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "Say an uncertain self-update within minutes, with its cause and the copy-paste recovery (never release it)",
   "goal": "Say an uncertain self-update within minutes, with its cause and the copy-paste recovery (never release it)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Failing test first: a self-update left uncertain is never released by NERV (F-005 safeguard) but reported within minutes with its cause and the copy-paste recovery (B-364); one line in the queue log and the message"
+    "Failing test first: a self-update left uncertain is never released by NERV (F-005 safeguard) but reported within minutes with its cause and the copy-paste recovery (B-364); one line in the queue log and the message",
+    "2026-12-19, closed (derived closing, F-034-T02): #2021 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

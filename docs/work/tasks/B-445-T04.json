@@ -4,9 +4,10 @@
   "parent": "B-445",
   "title": "The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01",
   "goal": "The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "src/batch-river.ts no longer forecasts a skipped step into a queue's next batch while its skip holds (QueueStore.heldSkips: its skipMark unchanged); a failing test first."
+    "src/batch-river.ts no longer forecasts a skipped step into a queue's next batch while its skip holds (QueueStore.heldSkips: its skipMark unchanged); a failing test first.",
+    "2026-12-19, closed (derived closing, F-034-T02): #2018 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-445-T01"
@@ -29,7 +30,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

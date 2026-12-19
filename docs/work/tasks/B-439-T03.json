@@ -4,10 +4,11 @@
   "parent": "B-439",
   "title": "Codex's limits shown once",
   "goal": "Codex's limits shown once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The default:* and codex:* buckets of one Codex reading show as one S and one W ring; failing test first.",
-    "2026-12-18, implemented on the job branch: usageView keeps one window per length for a Codex reading, default:* first (src/usage-allowance.ts); test/usage-allowance.test.ts was committed failing first (efb5bfe79); the PR number is added when NERV opens it"
+    "2026-12-18, implemented on the job branch: usageView keeps one window per length for a Codex reading, default:* first (src/usage-allowance.ts); test/usage-allowance.test.ts was committed failing first (efb5bfe79); the PR number is added when NERV opens it",
+    "2026-12-19, closed (derived closing, F-034-T02): #1960 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
     "reviewed": "2026-12-17",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

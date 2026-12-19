@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "Failing test first: POST /api/queues/N/next on an already frozen batch answers at once",
   "goal": "Failing test first: POST /api/queues/N/next on an already frozen batch answers at once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Evidence 2026-12-18: closing queue 1 batch 47 froze batch 48 by itself at 19:17:10 UTC; a POST /api/queues/1/next sent at the same time hung about 30 s and ended with an empty body (earlier, at 17:43, the same call ended with no HTTP status). The route answers within a second with the open batch ('batch N is open: nothing to freeze') or its error, never an empty body; a test races the automatic freeze against the POST"
+    "Evidence 2026-12-18: closing queue 1 batch 47 froze batch 48 by itself at 19:17:10 UTC; a POST /api/queues/1/next sent at the same time hung about 30 s and ended with an empty body (earlier, at 17:43, the same call ended with no HTTP status). The route answers within a second with the open batch ('batch N is open: nothing to freeze') or its error, never an empty body; a test races the automatic freeze against the POST",
+    "2026-12-19, closed (derived closing, F-034-T02): #1985 merged 2026-12-18 and #2009 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
