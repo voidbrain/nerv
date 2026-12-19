@@ -4,7 +4,7 @@
 //
 //   node tools/architecture-map.mjs           write the section
 //   node tools/architecture-map.mjs --check   fail when the committed section differs from what the code gives
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -203,7 +203,14 @@ export function checkRuntime({ rootDir = process.cwd() } = {}) {
   return { ok: true, errors: [] };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   if (process.argv.includes('--check')) {
     const result = checkRuntime();
     for (const e of result.errors) console.error(e);
