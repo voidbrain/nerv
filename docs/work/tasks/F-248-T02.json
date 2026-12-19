@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-248-T02",
+  "parent": "F-248",
+  "title": "Night run: a whole day of queues with no Claude Code session, compared with a keeper day",
+  "goal": "Night run: a whole day of queues with no Claude Code session, compared with a keeper day",
+  "status": "planned",
+  "acceptance": [
+    "One day with only NERV keeping the queues; the B-467-T02 counts (merged, duplicate, no result, failed, closed) and credit per landed job compared with 2026-12-19, recorded in F-248.md"
+  ],
+  "dependsOn": [
+    "F-248-T03,F-248-T04,B-467-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 2
+  },
+  "category": "night-run",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

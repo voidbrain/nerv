@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-248",
+  "kind": "feature",
+  "title": "NERV keeps its own queues: reviews, fixes, lands and screens queue PRs without a Claude Code session",
+  "priority": "P1",
+  "opened": "2026-12-19",
+  "reviewed": "2026-12-19"
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-248-T03",
+  "parent": "F-248",
+  "title": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
+  "goal": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
+  "status": "planned",
+  "acceptance": [
+    "A CHANGES verdict starts a fix job with the review text on the PR branch (no force-push, no main merge without conflict); after two CHANGES rounds NERV sends the owner one card instead; tested"
+  ],
+  "dependsOn": [
+    "F-248-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-248-T04",
+  "parent": "F-248",
+  "title": "NERV runs the lander itself: approved green PRs land in trains, failures go back to their owner job",
+  "goal": "NERV runs the lander itself: approved green PRs land in trains, failures go back to their owner job",
+  "status": "planned",
+  "acceptance": [
+    "NERV starts merge-when-green for every approved green non-draft PR per repository (one lander per repo, the lock kept), a failed or conflicting PR goes back to a fix job, one rerun for a known flaky check; tested with a fake gh"
+  ],
+  "dependsOn": [
+    "F-248-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
