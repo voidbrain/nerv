@@ -4,9 +4,10 @@
   "parent": "B-436",
   "title": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
   "goal": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning"
+    "A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning",
+    "2026-12-19, closed (derived closing, F-034-T02): #1889 merged 2026-12-17 and #2025 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
     "reviewed": "2026-12-17",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2025,
       "note": "queue coding job"
+    },
+    {
+      "pr": 2050,
+      "note": "derived closing 2026-12-19"
     }
   ],
   "areas": [

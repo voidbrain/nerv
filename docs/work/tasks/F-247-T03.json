@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-247-T03",
+  "parent": "F-247",
+  "title": "First queue batch of screenshot checks: ten steps from F-247-T01's list",
+  "goal": "First queue batch of screenshot checks: ten steps from F-247-T01's list",
+  "status": "planned",
+  "acceptance": [
+    "Ten steps from F-247-T01's agent list are checked with F-247-T02's brief; each closes with its screenshot or reopens with what differs; the batch report counts both, and the next batches follow from the list"
+  ],
+  "dependsOn": [
+    "F-247-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 3
+  },
+  "category": "night-run",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

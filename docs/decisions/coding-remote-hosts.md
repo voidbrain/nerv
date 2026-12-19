@@ -108,3 +108,7 @@ approved.
    starts that job?
 4. Agent buttons: type the command and wait for Enter the first time (recommended), or always run at once?
 5. SFTP client: the system `sftp` in batch mode (no new package, recommended) or a small npm package (the npm gate)?
+
+## Owner answers
+
+2026-12-19 in chat: "ok" to all. The design is approved and every recommended answer is taken.

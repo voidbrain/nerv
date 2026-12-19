@@ -4,9 +4,10 @@
   "parent": "F-174",
   "title": "Owner: answer the 5 questions in the remote-hosts design (docs/decisions/coding-remote-hosts.md)",
   "goal": "Owner: answer the 5 questions in the remote-hosts design (docs/decisions/coding-remote-hosts.md)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner answers the 5 questions of docs/decisions/coding-remote-hosts.md in chat, in plain words (recommendations are given for questions 2 to 5); the answers and their date go in the design note and F-174's Notes before any remote-host code"
+    "The owner answers the 5 questions of docs/decisions/coding-remote-hosts.md in chat, in plain words (recommendations are given for questions 2 to 5); the answers and their date go in the design note and F-174's Notes before any remote-host code",
+    "Owner 2026-12-19 in chat: \"ok\" to all: the design is approved and every recommended answer is taken"
   ],
   "dependsOn": [
     "F-174-T14"
@@ -29,7 +30,8 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.25
+    "agentHours": 0,
+    "ownerHours": 0
   },
   "category": "owner-check",
   "prs": [],

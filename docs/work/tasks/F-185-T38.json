@@ -4,10 +4,11 @@
   "parent": "F-185",
   "title": "Owner decides: may NERV open the closing sweep's records-only PR by itself, with no approval card?",
   "goal": "Owner decides: may NERV open the closing sweep's records-only PR by itself, with no approval card?",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner question, in plain words: when a queue batch ends, NERV now writes the report and names the steps that can be closed, but it does not open the pull request that closes them (a records-only PR). May NERV open and land that PR by itself, with no card for you to approve, or should each one come to you as a card first?",
-    "Answer recorded on this step as an 'Owner <date> …' line: (a) yes, no card; (b) a card each time; or (c) another rule the owner names. F-185-T37's report already lists these steps under the sweep note meanwhile."
+    "Answer recorded on this step as an 'Owner <date> …' line: (a) yes, no card; (b) a card each time; or (c) another rule the owner names. F-185-T37's report already lists these steps under the sweep note meanwhile.",
+    "Owner 2026-12-19 in chat: \"F-185-T38 ok\", answer (a): NERV opens and lands the closing sweep's records-only PR by itself, with no approval card. Built by F-185-T39."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-19. Not a measurement.",
+    "basis": "Estimated 2026-12-19. Not a measurement. Owner answered in chat 2026-12-19; owner time not measured.",
     "reviewed": "2026-12-19",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
