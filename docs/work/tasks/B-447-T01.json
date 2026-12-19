@@ -37,7 +37,7 @@
     },
     {
       "pr": 2099,
-      "note": "failing tests, then the fix; Test: test/queue-standing-grant.test.ts \"B-447-T01\""
+      "note": "failing tests, then the fix"
     }
   ],
   "areas": [
