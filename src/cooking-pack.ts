@@ -33,7 +33,7 @@ export const cookingPackManifest: PackManifest = {
       const doc = (await ctx.findDocument(cooking.recipe)) as {
         title: string;
         body: string;
-        photos?: import('../shared/surface.ts').RecipePhoto[];
+        photos?: import('@voidbrain/bricks/contract').RecipePhoto[];
       } | null;
       return doc ? sessions.start(conversation, doc.title, doc.body, cooking.it, doc.photos) : undefined;
     }
