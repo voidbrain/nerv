@@ -320,3 +320,13 @@ for (const phrase of ['stampa la pinna di Smoke', 'print the fin for Smoke']) {
     assert.equal(out.prepared.request.others, undefined);
   });
 }
+
+// B-457-T01 review (#2049): aliases that are not a list of words are ignored, never a crash.
+for (const aliases of ['pinna', 42, { it: 'pinna' }, [null, 7]] as unknown[]) {
+  test(`B-457-T01: aliases ${JSON.stringify(aliases)} from Blueprints are ignored`, async () => {
+    const parts = SMOKE.map((p) => (p.part === 'gps-buzzer-fin' ? { ...p, aliases: aliases as string[] } : p));
+    const out = await prepareBlueprintPrint('stampa la pinna di Smoke', smokeRead(parts));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    assert.deepEqual(out.prepared.request.part, smokeFile('gps-buzzer-fin'));
+  });
+}

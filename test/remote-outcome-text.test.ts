@@ -39,10 +39,10 @@ test('B-094: a reply after kaji.run carries the results already recorded, and ke
     withRemoteResults('Sent to Tabgha.', ['Tabgha ran reminders.add (“Stretch”).']),
     'Sent to Tabgha.\n\nTabgha ran reminders.add (“Stretch”).',
   );
-  // B-456-T02 changed this requirement: a refused result leads, and the reply's "Sent." claim is dropped.
+  // B-456-T02 changed this requirement: a refused result among others leads, named as the part that failed.
   assert.equal(
     withRemoteResults('Sent.', ['NERV-03 refused reminders.add: busy.', 'NERV-02 may have run x.']),
-    'It did not succeed:\nNERV-03 refused reminders.add: busy.\nNERV-02 may have run x.',
+    'Part of it did not succeed:\nFailed: NERV-03 refused reminders.add: busy.\nNERV-02 may have run x.\n\nSent.',
   );
 });
 
@@ -76,4 +76,27 @@ test('B-456-T02: a failed remote result keeps a reply that claims nothing, below
   const reply = withRemoteResults('Ho chiesto a NERV-02 di avviare la stampa.', [S_CF2B], 'it');
   assert.ok(reply.startsWith('Non è andato a buon fine'), reply);
   assert.ok(reply.endsWith('Ho chiesto a NERV-02 di avviare la stampa.'), reply);
+});
+
+// B-456-T02 review (#2049): an uncertain outcome is never called failed: the print may be running, and a second one
+// must not be started on a wrong "did not succeed".
+test('B-456-T02: an uncertain remote result leads with "Not confirmed" and keeps the reply', async () => {
+  const { remoteOutcomeText, withRemoteResults } = await import('../src/runtime-api.ts');
+  const uncertain = remoteOutcomeText('NERV-02', 'printer.start', { outcome: 'uncertain' });
+  for (const [lang, lead] of [
+    ['en', 'Not confirmed:'],
+    ['it', 'Non confermato:'],
+  ] as const) {
+    const reply = withRemoteResults('The print started on NERV-02.', [uncertain], lang);
+    assert.ok(reply.startsWith(`${lead}\n${uncertain}`), reply);
+    assert.doesNotMatch(reply, /did not succeed|buon fine/);
+    assert.ok(reply.endsWith('The print started on NERV-02.'), reply);
+  }
+});
+
+test('B-456-T02: mixed results name the part that failed and keep the one that ran', async () => {
+  const { withRemoteResults } = await import('../src/runtime-api.ts');
+  const ran = 'Tabgha ran reminders.add (“Stretch”).';
+  const reply = withRemoteResults('Fatto.', [ran, S_CF2B], 'it');
+  assert.equal(reply, `Una parte non è andata a buon fine:\n${ran}\nNon riuscito: ${S_CF2B}\n\nFatto.`);
 });
