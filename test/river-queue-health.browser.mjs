@@ -19,8 +19,8 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      stuck: /Queue A[^]*stuck since (\w+ \d+ \w+ )?\d{2}:\d{2}/,
-      working: /Queue B[^]*working/,
+      stuck: /Q-01[^]*stuck since (\w+ \d+ \w+ )?\d{2}:\d{2}/,
+      working: /Q-02[^]*working/,
       wait: 'Alpha has 23 open PRs (limit 10)',
       action: 'starts the next step once the open PRs fall under the limit',
     },
@@ -28,8 +28,8 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'it',
     {
-      stuck: /Coda A[^]*ferma dalle (\w+ \d+ \w+ )?\d{2}:\d{2}/,
-      working: /Coda B[^]*al lavoro/,
+      stuck: /Q-01[^]*ferma dalle (\w+ \d+ \w+ )?\d{2}:\d{2}/,
+      working: /Q-02[^]*al lavoro/,
       wait: 'Alpha ha 23 PR aperte (limite 10)',
       action: 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
     },
