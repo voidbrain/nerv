@@ -4,9 +4,10 @@
   "parent": "F-228",
   "title": "Fold the package install commit onto the job git of B-390 and B-392",
   "goal": "Fold the package install commit onto the job git of B-390 and B-392",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Once #1661 and #1680 land, the install commit in src/package-install.ts uses jobWorktreeGitEnv (worktreeConfig and submodule guards) and the B-392 job HEAD model (detached HEAD, adoptJobCommits) instead of its own GIT_DIR env and the symbolic-ref check; the F-228 join test still passes"
+    "Once #1661 and #1680 land, the install commit in src/package-install.ts uses jobWorktreeGitEnv (worktreeConfig and submodule guards) and the B-392 job HEAD model (detached HEAD, adoptJobCommits) instead of its own GIT_DIR env and the symbolic-ref check; the F-228 join test still passes",
+    "2026-12-19: already on main, no code change: commit f5abb520c (fix(B-376, B-392)) moved commitOnBranch in src/package-install.ts onto commitOnJobTip, which builds on jobWorktreeGitEnv and the detached job HEAD (the symbolic-ref check there is B-392's own attached-HEAD refusal, not a leftover); src/package-install.ts has no GIT_DIR of its own. The job sandbox cannot run npm pack, so test/package-install.test.ts (the F-228 join test) was not run here; CI runs it."
   ],
   "dependsOn": [
     "F-228-T04"
