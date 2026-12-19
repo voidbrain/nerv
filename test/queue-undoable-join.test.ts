@@ -43,7 +43,8 @@ const WORK_GRAPH = {
 const toolsProcess = () => ({ call: async () => ({ structured: GRAPH }) }) as unknown as ProcessClient;
 const shipped = new ShippedReader(async () => '[]');
 
-describe('B-467-T01 the freeze reads task files', () => {
+// codingRepos takes a POSIX absolute path, as the other queue joins do.
+describe('B-467-T01 the freeze reads task files', { skip: process.platform === 'win32' }, () => {
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
