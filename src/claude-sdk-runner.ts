@@ -131,6 +131,15 @@ export class ApiCreditSpend {
       else settled += Number(r.usd);
     return { settled: round(settled), held: round(held) };
   }
+  /** B-439-T05: recorded spend written after `asOf` (UTC ISO); every row without one (rows before `at` count then too). */
+  spentSince(asOf?: string): number {
+    const row = (
+      asOf
+        ? this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE at > ?').get(asOf)
+        : this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend').get()
+    ) as { usd: number };
+    return round(Number(row.usd));
+  }
   /** What counts against the day cap: every row of the day. */
   spentOn(day: string): number {
     const { settled, held } = this.usedOn(day);

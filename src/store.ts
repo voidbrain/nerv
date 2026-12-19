@@ -130,7 +130,7 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, silentSources, workUsageStore } from './usage-allowance.ts';
+import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -1784,6 +1784,14 @@ export class Store {
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
     return runnerLastStarts(this.db);
+  }
+  /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
+  apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
+    const spend = new ApiCreditSpend(this.db);
+    return {
+      grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
+      spentSince: (asOf) => spend.spentSince(asOf),
+    };
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {

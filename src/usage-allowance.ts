@@ -90,8 +90,63 @@ export interface NoLimit {
   provider: string;
   reason: 'local' | 'unknown';
 }
+/**
+ * B-439-T05: one Console credit grant (config.json apiCredit.grants). `usedUsd` is what the Console showed spent at
+ * `asOf` (UTC ISO); recorded claude-sdk spend after that counts on top. Here, not in config.ts, so the web bundle that
+ * reads this module never pulls in config.ts and what it imports.
+ */
+export interface ApiCreditGrant {
+  name: string;
+  usd: number;
+  /** The last day the grant is good, YYYY-MM-DD (UTC). */
+  expires: string;
+  usedUsd?: number;
+  asOf?: string;
+}
+/** B-439-T05: one Console credit grant of the Claude API runner, with what is spent and left of it. */
+export interface ApiGrantView {
+  name: string;
+  usd: number;
+  expires: string;
+  spentUsd: number;
+  leftUsd: number;
+  expired: boolean;
+}
 export type UsageView =
-  { state: 'ready'; providers: UsageProvider[]; noLimit: NoLimit[] } | { state: 'unavailable'; reason: string };
+  | { state: 'ready'; providers: UsageProvider[]; noLimit: NoLimit[]; apiCredit: ApiGrantView[] }
+  | { state: 'unavailable'; reason: string };
+
+const cents = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * B-439-T05: spent and left per grant, earliest expiry first. A grant starts from the Console figure the owner gave
+ * (`usedUsd` at `asOf`); `spentSince(asOf)` is the recorded claude-sdk spend after that time (all of it for undefined).
+ * A grant without `asOf` starts at the newest reading of any grant: what was spent before it is already inside that
+ * figure; with no reading at all it counts all recorded spend.
+ * Recorded spend fills the earliest-expiring grant first, then the next. An expired grant is left out and takes none.
+ */
+export function apiGrantView(
+  grants: readonly ApiCreditGrant[],
+  spentSince: (asOf?: string) => number,
+  now: number,
+): ApiGrantView[] {
+  const live = grants
+    .filter((g) => Date.parse(g.expires) + DAY_MINUTES * 60000 > now)
+    .sort((a, b) => a.expires.localeCompare(b.expires));
+  const newest = grants.reduce<string | undefined>(
+    (n, g) => (g.asOf && (!n || Date.parse(g.asOf) > Date.parse(n)) ? g.asOf : n),
+    undefined,
+  );
+  let allocated = 0;
+  return live.map((g) => {
+    const base = g.usedUsd ?? 0;
+    const pool = Math.max(0, spentSince(g.asOf ?? newest) - allocated);
+    const take = Math.min(pool, g.usd - base);
+    allocated += take;
+    const spentUsd = cents(base + take);
+    return { name: g.name, usd: g.usd, expires: g.expires, spentUsd, leftUsd: cents(g.usd - spentUsd), expired: false };
+  });
+}
 
 /** Runners the bar always names: Antigravity has no limit source yet; the local Qwen runner has no quota. */
 const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
@@ -173,10 +228,13 @@ export function usageView(
   snapshots: AllowanceSnapshot[],
   now: number,
   lastJobStart: ReadonlyMap<string, string> = new Map(),
+  grants: readonly ApiCreditGrant[] = [],
+  spentSince: (asOf?: string) => number = () => 0,
 ): UsageView {
   const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
   return {
     state: 'ready',
+    apiCredit: apiGrantView(grants, spentSince, now),
     noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
     providers: snapshots.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
