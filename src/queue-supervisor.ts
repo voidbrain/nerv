@@ -9,7 +9,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
-import type { WorkGraphNode } from './live-index.ts';
+import { agentCanStart, type WorkGraphNode } from './live-index.ts';
 import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import {
   afterRunFailure,
@@ -314,8 +314,14 @@ export class QueueSupervisor {
   private timer?: NodeJS.Timeout;
   /** B-440-T01: the last batch of each queue whose end has swept the repositories. */
   private readonly sweptBatch = new Map<number, number>();
-  /** F-185-T37: a closed batch whose next freeze found nothing or failed: not asked again before `until`. */
-  private readonly freezeWait = new Map<number, { batch: number; until: number; ms: number }>();
+  /**
+   * F-185-T37: a closed batch whose next freeze found nothing or failed: not asked again before `until`, unless the
+   * startable steps (`graph`, null when unread) or the queue count changed since (review of #2027); Resume clears it.
+   */
+  private readonly freezeWait = new Map<
+    number,
+    { batch: number; until: number; ms: number; graph: string | null; count: number }
+  >();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
   /** B-440-T01: whether the disk was low in the last pass (one notice per spell). */
@@ -375,11 +381,16 @@ export class QueueSupervisor {
     const now = this.deps.now?.() ?? new Date();
     if (queue === 'all') {
       if (action === 'pause') this.store.pauseAll(now);
-      else if (action === 'resume') for (const q of this.store.resumeAll()) this.resumed.add(q);
+      else if (action === 'resume')
+        for (const q of this.store.resumeAll()) {
+          this.resumed.add(q);
+          this.freezeWait.delete(q);
+        }
       else throw new Error('Stop acts on one queue; all queues take Pause or Resume.');
     } else if (action === 'resume') {
       this.store.setControl(queue, null);
       this.resumed.add(queue);
+      this.freezeWait.delete(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
     else throw new Error('A queue takes pause, stop or resume.');
@@ -464,7 +475,7 @@ export class QueueSupervisor {
         this.sweepAll();
       }
       // F-185-T37: a finished batch no agent runs closes by itself, and the next one freezes.
-      if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count);
+      if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count, graph);
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
       const g = this.store.grants.get(queue, b.batch);
@@ -517,8 +528,15 @@ export class QueueSupervisor {
    * written). Once closed, the next batch freezes (a Pause, Stop, night queue or queue above the count does not), and
    * NERV's own report names what the freeze did under Next batch. A freeze that finds nothing or fails is asked again
    * after a wait that doubles (FREEZE_RETRY_MS up to FREEZE_RETRY_MAX_MS), not every pass: each ask reads the live index.
+   * Review of #2027: a change in the startable steps of the pass's graph, a rise in the queue count or a Resume ends the
+   * wait, so the queue moves in the pass after a step becomes startable or a PR lands.
    */
-  private async closeFinished(queue: number, b: QueueBatch, count: number): Promise<void> {
+  private async closeFinished(
+    queue: number,
+    b: QueueBatch,
+    count: number,
+    graph: () => Promise<readonly WorkGraphNode[] | null>,
+  ): Promise<void> {
     const outside = this.store.agent(queue, b.batch);
     if (outside && !outside.ended) return;
     const now = this.deps.now?.() ?? new Date();
@@ -539,11 +557,20 @@ export class QueueSupervisor {
       return;
     }
     if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
+    const nodes = await graph();
+    const startable = nodes
+      ? nodes
+          .filter(agentCanStart)
+          .map((n) => n.id)
+          .sort()
+          .join(' ')
+      : null;
     const wait = this.freezeWait.get(queue);
-    if (wait?.batch === b.batch && now.getTime() < wait.until) return;
+    const changed = !!wait && ((startable !== null && startable !== wait.graph) || count > wait.count);
+    if (wait?.batch === b.batch && now.getTime() < wait.until && !changed) return;
     const backOff = () => {
-      const ms = wait?.batch === b.batch ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
-      this.freezeWait.set(queue, { batch: b.batch, until: now.getTime() + ms, ms });
+      const ms = wait?.batch === b.batch && !changed ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
+      this.freezeWait.set(queue, { batch: b.batch, until: now.getTime() + ms, ms, graph: startable, count });
       return ms;
     };
     let next: string;
