@@ -4,7 +4,7 @@
 // (a stub lander would hide the cases that matter). Neutral invented data.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -244,6 +244,50 @@ describe('review of #1559: every run settles once, with its real cause', () => {
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'merged');
+  });
+});
+
+describe('B-441-T18: verdicts are read again just before a queued PR lands', () => {
+  const marker = join(dir, 'tool-ran');
+  const tool = () => {
+    const file = join(dir, 'stub-marker.mjs');
+    writeFileSync(file, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran');`);
+    return file;
+  };
+
+  it('a CHANGES verdict posted after the PR joined the queue leaves it out, said, and the tool never runs for it', async () => {
+    rmSync(marker, { force: true });
+    const { lander, notices } = setup(['13'], tool(), { readVerdict: async () => 'CHANGES' });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    const row = lander.rows()[0]!;
+    assert.equal(row.state, 'not-ready');
+    assert.equal(row.reason, 'changes requested');
+    assert.equal(notices.length, 1, notices.join('\n'));
+    assert.match(notices[0]!, /^Landing alpha#13 .* did not land: changes requested\.$/);
+    assert.equal(existsSync(marker), false, 'the lander must not start for a PR sent back');
+  });
+
+  it('only the sent-back PR is left out of a train; an approved one still lands', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['11', '13'], tool(), { readVerdict: async (_repo, n) => (n === 11 ? 'CHANGES' : 'APPROVE') });
+    lander.request({ repo: 'alpha', pr: 11, head: A }, 'train');
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows().find((r) => r.pr === 11)!.reason, 'changes requested');
+    assert.equal(existsSync(marker), true);
+  });
+
+  it('a verdict that cannot be read does not stop the landing', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['13'], tool(), {
+      readVerdict: async () => {
+        throw new Error('gh down');
+      },
+    });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    assert.equal(existsSync(marker), true);
   });
 });
 
