@@ -116,10 +116,10 @@ export interface LanderDeps {
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
   /**
-   * B-441-T18: a PR's newest review verdict, read again just before it lands (a CHANGES posted after it joined the
-   * queue still stops it). A reader that throws leaves the PR in: its verdict was checked when it joined.
+   * B-441-T18: a PR's newest review verdict and the head it names, read again just before it lands. Only an APPROVE
+   * naming the row's head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
    */
-  readVerdict?(repo: string, pr: number): Promise<'APPROVE' | 'CHANGES' | null>;
+  readVerdict?(repo: string, pr: number): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -216,23 +216,33 @@ export class Lander {
     this.checks.set(repo, check);
   }
 
-  /** B-441-T18: waiting PRs whose newest verdict is CHANGES are left out, and said. */
+  /** B-441-T18: a waiting PR lands only when its newest verdict is APPROVE naming its head; the rest are left out, and said. */
   private async dropSentBack(repo: string): Promise<void> {
     const waiting = this.deps.db
       .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
       .all(repo) as unknown as LandingRow[];
     for (const r of waiting) {
-      let verdict: 'APPROVE' | 'CHANGES' | null;
+      let reason: string | null;
       try {
-        verdict = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
+        const v = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
+        reason =
+          v === null
+            ? 'no review verdict'
+            : v.verdict === 'CHANGES'
+              ? 'changes requested'
+              : v.head === null
+                ? 'the approval names no head'
+                : v.head !== r.head
+                  ? 'the approval names another head'
+                  : null;
       } catch {
-        continue;
+        reason = 'the review verdict could not be read';
       }
-      if (verdict !== 'CHANGES' || this.stopped) continue;
+      if (reason === null || this.stopped) continue;
       this.deps.db
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
-        .run('changes requested', new Date().toISOString(), r.id);
-      this.deps.notify(landingNotice({ repo, pr: r.pr, reason: 'changes requested' }, null));
+        .run(reason, new Date().toISOString(), r.id);
+      this.deps.notify(landingNotice({ repo, pr: r.pr, reason }, null));
     }
   }
 

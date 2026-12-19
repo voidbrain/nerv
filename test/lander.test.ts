@@ -257,7 +257,7 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
 
   it('a CHANGES verdict posted after the PR joined the queue leaves it out, said, and the tool never runs for it', async () => {
     rmSync(marker, { force: true });
-    const { lander, notices } = setup(['13'], tool(), { readVerdict: async () => 'CHANGES' });
+    const { lander, notices } = setup(['13'], tool(), { readVerdict: async () => ({ verdict: 'CHANGES', head: D }) });
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
     await lander.settled('alpha');
     const row = lander.rows()[0]!;
@@ -271,7 +271,7 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
   it('only the sent-back PR is left out of a train; an approved one still lands', async () => {
     rmSync(marker, { force: true });
     const { lander } = setup(['11', '13'], tool(), {
-      readVerdict: async (_repo, n) => (n === 11 ? 'CHANGES' : 'APPROVE'),
+      readVerdict: async (_repo, n) => (n === 11 ? { verdict: 'CHANGES', head: A } : { verdict: 'APPROVE', head: D }),
     });
     lander.request({ repo: 'alpha', pr: 11, head: A }, 'train');
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
@@ -280,13 +280,39 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
     assert.equal(existsSync(marker), true);
   });
 
-  it('a verdict that cannot be read does not stop the landing', async () => {
-    rmSync(marker, { force: true });
-    const { lander } = setup(['13'], tool(), {
-      readVerdict: async () => {
+  // Requirement clarified in review of #2122: an unreadable verdict fails closed (it used to let the PR land).
+  const keptOut: [string, () => Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>, string][] = [
+    [
+      'an APPROVE naming another head',
+      async () => ({ verdict: 'APPROVE', head: A }),
+      'the approval names another head',
+    ],
+    ['an APPROVE with no head', async () => ({ verdict: 'APPROVE', head: null }), 'the approval names no head'],
+    ['no verdict at all', async () => null, 'no review verdict'],
+    [
+      'a verdict that cannot be read',
+      async () => {
         throw new Error('gh down');
       },
+      'the review verdict could not be read',
+    ],
+  ];
+  for (const [what, readVerdict, reason] of keptOut)
+    it(`${what} keeps the PR out (fail closed), said, and the tool never runs`, async () => {
+      rmSync(marker, { force: true });
+      const { lander, notices } = setup(['13'], tool(), { readVerdict });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+      await lander.settled('alpha');
+      const row = lander.rows()[0]!;
+      assert.equal(row.state, 'not-ready');
+      assert.equal(row.reason, reason);
+      assert.equal(notices.length, 1, notices.join('\n'));
+      assert.equal(existsSync(marker), false);
     });
+
+  it('an APPROVE naming the current head lands', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['13'], tool(), { readVerdict: async () => ({ verdict: 'APPROVE', head: D }) });
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
     await lander.settled('alpha');
     assert.equal(existsSync(marker), true);
