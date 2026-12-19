@@ -4,9 +4,10 @@
   "parent": "B-458",
   "title": "Failing browser test first: a carried card keeps its hours and expected finish visible at the end of its second line",
   "goal": "Failing browser test first: a carried card keeps its hours and expected finish visible at the end of its second line",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Every stacked card's second line ends with its hours and ~HH:MM, visible at 1440 px and 390 px; the skip reason stays readable (hover title or its own line), en and it"
+    "Every stacked card's second line ends with its hours and ~HH:MM, visible at 1440 px and 390 px; the skip reason stays readable (hover title or its own line), en and it",
+    "2026-12-20, closed (derived closing, F-034-T02): #1987 merged 2026-12-18 and #2062 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2062,
       "note": "recorded"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [
