@@ -1,11 +1,15 @@
+// B-436: under two running queues the nervous child answered approvals.pending late ("timed out after 5000 ms") and
+// pollers piled up until "Process queue is full". Concurrent identical approvals.pending calls now share one request,
+// a read that times out or is refused is retried once, and the log gets at most one warning a minute. F-013's bounded
+// admission (fast refusal past MAX_CHILD_REQUESTS) is kept. Invented data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Runtime } from '../src/runtime.ts';
-import { MAX_CHILD_REQUESTS } from '../src/process-client.ts';
-import type { RpcFault } from '../src/rpc.ts';
+import { MAX_CHILD_REQUESTS, ProcessClient } from '../src/process-client.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -21,6 +25,7 @@ function stall(runtime: Runtime) {
     return true;
   };
   return {
+    held,
     release() {
       if (child.send === original) return;
       child.send = original;
@@ -29,31 +34,55 @@ function stall(runtime: Runtime) {
   };
 }
 
-test('B-436-T01: calls beyond the process queue bound wait for a slot and are answered, never refused', async () => {
+test('B-436-T01: concurrent approvals.pending calls beyond the bound share one request and are all answered', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-b436-'));
   const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
   let child: ReturnType<typeof stall> | undefined;
   try {
     await runtime.ready();
     child = stall(runtime);
-    // Two running queues' worth of Telegram delivery, card cleanup and Kaji calls: more than the bound at once.
-    const outcome = (p: Promise<unknown>) =>
-      p.then(
-        () => 'answered',
-        (e: RpcFault) => `refused ${e.code}: ${e.message}`,
-      );
-    const calls = Array.from({ length: MAX_CHILD_REQUESTS + 8 }, () => outcome(runtime.nervous.call('kaji.main')));
+    // Two running queues' pollers (Telegram delivery, card cleanup, the dashboard) asking at once: more than the bound.
+    const calls = Array.from({ length: MAX_CHILD_REQUESTS + 8 }, () =>
+      runtime.nervous.call('approvals.pending', { limit: 20 }).then(
+        (v) => (Array.isArray(v) ? 'answered' : 'odd'),
+        (e: Error) => `refused: ${e.message}`,
+      ),
+    );
     await wait(50);
+    assert.equal(child.held.length, 1, 'one request reaches the child');
     child.release();
-    const results = await Promise.all(calls);
     assert.deepEqual(
-      results.filter((r) => r !== 'answered'),
+      (await Promise.all(calls)).filter((r) => r !== 'answered'),
       [],
-      'no call is refused with "Process queue is full"',
     );
   } finally {
     child?.release();
     await runtime.close();
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-436-T01: an approvals.pending that times out is retried once, with one warning a minute', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-b436-retry-'));
+  const file = join(dir, 'late.mjs');
+  // Ignores every odd request (the child is busy) and answers every even one.
+  writeFileSync(
+    file,
+    "let n=0;process.on('message',(m)=>{if(++n%2)return;process.send({jsonrpc:'2.0',id:m.id,result:[]});});" +
+      "process.on('disconnect',()=>process.exit(0));process.send({nerv:'ready'});",
+  );
+  const c = new ProcessClient(pathToFileURL(file), [], 'nervous', 100);
+  const warnings: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => void warnings.push(a.join(' '));
+  try {
+    assert.deepEqual(await c.call('approvals.pending', { limit: 5 }), []);
+    assert.deepEqual(await c.call('approvals.pending', { limit: 5 }), []);
+    assert.equal(warnings.length, 1, warnings.join('\n'));
+    assert.match(warnings[0]!, /nervous approvals\.pending/);
+  } finally {
+    console.warn = warn;
+    await c.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
