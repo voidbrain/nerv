@@ -40,6 +40,7 @@ import { SeatPool } from './seat-pool.ts';
 
 import { assertRootMigrationReady, rootMigrationCommand } from './root-migration.ts';
 import { formatCommandHelp, formatHelp } from './cli-help.ts';
+import { formatEpisodes } from './memory.ts';
 import { nodesCommand } from './nodes-cli.ts';
 import { placementEvidence, placementReport } from './placement-report.ts';
 import { backupCommand } from './backup-cli.ts';
@@ -351,16 +352,11 @@ try {
               : 'No facts yet.',
           );
         } else if (sub === 'episodes') {
-          const list = m.recallableEpisodes();
           console.log(
-            list.length
-              ? list
-                  .map(
-                    (e) =>
-                      `${e.id.slice(0, 8)}  ${e.until.slice(0, 16)}  ${e.tainted ? 'tainted' : 'trusted'}  ${e.exchanges} exchange(s), ${e.proposed} proposed  ${e.summary || '(nothing to consolidate)'}`,
-                  )
-                  .join('\n')
-              : 'No episodes yet.',
+            formatEpisodes(
+              m.recallableEpisodes(),
+              m.episodes(100).filter((e) => e.forgotten),
+            ),
           );
         } else if (sub === 'forget-episode' || sub === 'restore-episode') {
           const forget = sub === 'forget-episode';

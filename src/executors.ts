@@ -199,6 +199,7 @@ export const builtinTools: Tool[] = [
   { name: 'memory.edit', effect: 'write-local', owner: true },
   { name: 'memory.forget', effect: 'write-local', removes: true },
   // B-443-T02: a recalled episode stops coming back only after the owner approves its card; restoring it is the undo.
+  // Not offered to Misato yet (UNLISTED_DESCRIPTORS): her tool docs have no room until B-420-T02 (B-443-T03).
   { name: 'memory.forget_episode', effect: 'write-local', inverse: 'memory.restore_episode', owner: true },
   { name: 'memory.restore_episode', effect: 'write-local', inverse: 'memory.forget_episode', owner: true },
   { name: 'docs.list', effect: 'read' },
@@ -482,19 +483,6 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-local',
     about: 'Forgets a fact by its id from memory.recall or the memory list.',
     args: '{"id": fact id}',
-  },
-  {
-    name: 'memory.forget_episode',
-    effect: 'write-local',
-    about:
-      'Proposes that an old conversation summary (an episode from memory.recall, kind summary) is no longer recalled. Always asks the owner first; it stays in history and can be restored.',
-    args: '{"id": episode id}',
-  },
-  {
-    name: 'memory.restore_episode',
-    effect: 'write-local',
-    about: 'Proposes recalling a forgotten episode again. Always asks the owner first.',
-    args: '{"id": episode id}',
   },
   {
     name: 'lists.add_items',
@@ -966,7 +954,8 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 });
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
- * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise).
+ * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
+ * and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'lane.approve': {
@@ -989,6 +978,11 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
       "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
     args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time}]}',
   },
+  'memory.forget_episode': {
+    about: 'Stops recalling an episode; it stays in history. Owner card.',
+    args: '{"id": episode id}',
+  },
+  'memory.restore_episode': { about: 'Recalls a forgotten episode again. Owner card.', args: '{"id": episode id}' },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
     args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',

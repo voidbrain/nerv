@@ -71,6 +71,19 @@ export interface Episode {
 }
 type EpisodeRow = Omit<Episode, 'tainted' | 'forgotten'> & { tainted: number; forgotten: number };
 const toEpisode = (e: EpisodeRow): Episode => ({ ...e, tainted: e.tainted === 1, forgotten: e.forgotten === 1 });
+/** `nerv memory episodes`: recallable episodes, then forgotten ones, whose ids memory restore-episode takes. */
+export function formatEpisodes(recallable: Episode[], forgotten: Episode[]): string {
+  const line = (e: Episode) =>
+    `${e.id.slice(0, 8)}  ${e.until.slice(0, 16)}  ${e.tainted ? 'tainted' : 'trusted'}  ${e.exchanges} exchange(s), ${e.proposed} proposed  ${e.summary || '(nothing to consolidate)'}`;
+  const listed = recallable.length
+    ? recallable.map(line).join('\n')
+    : forgotten.length
+      ? 'No recallable episodes.'
+      : 'No episodes yet.';
+  return forgotten.length
+    ? `${listed}\n\nForgotten (undo with memory restore-episode ID):\n${forgotten.map(line).join('\n')}`
+    : listed;
+}
 export interface Fact {
   id: string;
   text: string;

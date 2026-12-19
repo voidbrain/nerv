@@ -6,7 +6,6 @@
   "goal": "x",
   "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-17: useful, and it did not exist: memory forget covers facts only, and episodes such as the tainted 7cd5facf and e6937af4 about Smoke had no way out.",
     "'nerv memory episodes' lists recallable episodes with ids and taint; 'nerv memory forget-episode ID' (and a chat tool) marks it forgotten so context.intake no longer recalls it, keeps it in history, goes through the gate (owner card for the chat tool) and can be undone. Tests first."
   ],
   "dependsOn": [],
@@ -35,6 +34,10 @@
     {
       "pr": 1912,
       "note": "record"
+    },
+    {
+      "pr": 2095,
+      "note": "implementation"
     }
   ],
   "areas": [
