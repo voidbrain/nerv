@@ -278,8 +278,17 @@ describe('B-439-T05: the Claude API credit, spent and left per grant', () => {
     const view = apiGrantView(grants, (asOf) => (asOf ? 1 : 3), NOW);
     assert.deepEqual(view, [
       { name: 'API credit (Max)', usd: 100, expires: '2026-12-25', spentUsd: 99.49, leftUsd: 0.51, expired: false },
-      { name: 'API credit (Ultra)', usd: 167.65, expires: '2027-01-13', spentUsd: 2, leftUsd: 165.65, expired: false },
+      { name: 'API credit (Ultra)', usd: 167.65, expires: '2027-01-13', spentUsd: 0, leftUsd: 167.65, expired: false },
     ]);
+  });
+  it('a grant without its own reading starts at the newest reading: spend before it is already in that figure', () => {
+    // $3 recorded in all, $1 of it after the Max reading: the $2 before is inside Max's 98.49, never charged to Ultra.
+    const spent = (asOf?: string) => (asOf === undefined ? 3 : asOf < '2026-12-19T12:45:00.000Z' ? 2 : 1);
+    const [max, ultra] = apiGrantView(grants, spent, NOW);
+    assert.deepEqual([max!.spentUsd, ultra!.spentUsd, ultra!.leftUsd], [99.49, 0, 167.65]);
+    // Once Max is used up, the rest after the reading goes to Ultra: $3 after the reading, $1.51 to Max, $1.49 to Ultra.
+    const [, later] = apiGrantView(grants, (asOf) => (asOf === undefined ? 5 : 3), NOW);
+    assert.equal(later!.spentUsd, 1.49);
   });
   it('an expired grant is left out and takes no spend', () => {
     const view = apiGrantView(grants, () => 5, Date.parse('2026-12-26T00:00:00.000Z'));
