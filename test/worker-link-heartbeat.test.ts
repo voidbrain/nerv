@@ -422,6 +422,39 @@ test(
     }
   },
 );
+// B-444-T05 (Windows CI, 2026-12-18, #1941 windows-1): B-066-T02's `worker.run` ended with "Worker result unknown after
+// timeout" at its 2 s budget while the session was alive (last frame 37 ms ago). The worker's nervous process runs its
+// calls one after another, and every answered ping queued a presence write (kaji.seen) ahead of the run's own calls
+// (worker.claim, sorties.open, actions.act, worker.finish), each write taking 0.6-2.6 s there. Here the worker's nervous
+// process is a single queue and a presence write costs 700 ms; a write per ping builds a backlog the run waits behind.
+test(
+  'B-444-T05: a worker.run is not queued behind a backlog of presence writes on the worker',
+  { timeout: 30000 },
+  async () => {
+    const f = await fixture(500, 500);
+    const hellos = countHellos();
+    try {
+      await f.start();
+      const negotiated = hellos.hellos();
+      const call = f.rb.nervous.call.bind(f.rb.nervous);
+      let queue: Promise<unknown> = Promise.resolve();
+      f.rb.nervous.call = (method, params = {}, timeout) => {
+        const turn = queue.then(async () => {
+          if (method === 'kaji.seen') await wait(700);
+          return call(method, params, timeout);
+        });
+        queue = turn.catch(() => undefined);
+        return turn;
+      };
+      await wait(2000);
+      assert.equal(hellos.hellos() - negotiated, 0, 'the session must stay up while presence writes are slow');
+      assert.equal(((await f.main.run('NERV-02', item(201), 2000)) as { outcome: string }).outcome, 'grant');
+    } finally {
+      hellos.restore();
+      await f.close();
+    }
+  },
+);
 test(
   'B-444: a presence write held past the 5 s hello budget does not stop the link connecting',
   { timeout: 30000 },
