@@ -547,6 +547,13 @@ function storedFlag(key: string): boolean {
       text-wrap: balance;
       text-align: end;
     }
+    /* B-458-T01: Bricks cuts a stacked card's second line with an ellipsis, so a carried step's reason pushed its hours
+       and finish out of view; the line wraps instead and always ends with them, the reason readable in it. */
+    .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-meta-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: end;
+    }
     /* The arrow is drawn, not read: the button's name stays its word. */
     .rv-now::before {
       content: '↓ ';
@@ -1577,10 +1584,11 @@ export class RiverView {
                         : [
                             active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
                             ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                            // F-185-T07: the step's brief from the freeze, on the running batch's card; B-458-T01:
+                            // before the hours and finish, which end every card's line.
+                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                             ...(s.hours === null ? [] : [s.hours + ' h']),
                             ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                            // F-185-T07: the step's brief from the freeze, on the running batch's card.
-                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                           ]),
                   ].join(' · '),
                 },
