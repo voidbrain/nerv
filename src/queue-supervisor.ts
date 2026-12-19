@@ -211,8 +211,6 @@ const WORDS = {
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
-    diskSwept: (freed: string, gb: string, low: boolean) =>
-      `The worktree sweep freed ${freed} GB: ${gb} GB free${low ? `, still under ${DISK_MIN_FREE_GB} GB: free space by hand` : ''}.`,
     diskCard: (gb: string) =>
       `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
   },
@@ -287,8 +285,6 @@ const WORDS = {
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
-    diskSwept: (freed: string, gb: string, low: boolean) =>
-      `La pulizia dei worktree ha liberato ${freed} GB: ${gb} GB liberi${low ? `, ancora sotto i ${DISK_MIN_FREE_GB} GB: libera spazio a mano` : ''}.`,
     diskCard: (gb: string) =>
       `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
   },
@@ -543,7 +539,7 @@ export class QueueSupervisor {
     }
     if (!this.diskLow) {
       this.diskLow = true;
-      this.sweepAll(free);
+      this.sweepAll();
     }
     if (!this.diskSaid && this.deps.notify && !this.deps.quiet?.(now)) {
       this.diskSaid = true;
@@ -573,29 +569,16 @@ export class QueueSupervisor {
   }
 
   /** B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). */
-  private sweepAll(before?: number): void {
+  private sweepAll(): void {
     const sweep = this.deps.sweep;
     if (!sweep) return;
-    const all: Promise<void>[] = [];
     for (const repo of this.deps.repos()) {
       if (this.sweeping.has(repo)) continue;
       this.sweeping.add(repo);
-      all.push(
-        sweep(repo)
-          .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
-          .finally(() => this.sweeping.delete(repo)),
-      );
+      void sweep(repo)
+        .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
+        .finally(() => this.sweeping.delete(repo));
     }
-    // B-441-T14: the sweep a low-disk spell started says what it freed, and that the disk is still low if it is; once
-    // per spell, in the owner's hours; a sweep that freed nothing adds nothing to the low-disk notice already sent.
-    if (before === undefined) return;
-    void Promise.all(all).then(() => {
-      const free = this.deps.freeGB?.();
-      const now = this.deps.now?.() ?? new Date();
-      if (free === undefined || free - before < 0.05 || this.deps.quiet?.(now)) return;
-      const freed = (free - before).toFixed(1);
-      this.deps.notify?.(this.words.diskSwept(freed, free.toFixed(1), free < DISK_MIN_FREE_GB));
-    });
   }
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
