@@ -1086,7 +1086,11 @@ export class QueueSupervisor {
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
-        request: allowRequest(args, this.deps.language(), { now: ctx.now, ...(timeZone ? { timeZone } : {}) }),
+        request: allowRequest(args, this.deps.language(), {
+          now: ctx.now,
+          repos: this.deps.repos(),
+          ...(timeZone ? { timeZone } : {}),
+        }),
         tool: 'queue.allow',
         args: { ...args },
       });
