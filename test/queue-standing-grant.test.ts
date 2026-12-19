@@ -14,7 +14,7 @@ import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { approveQueueAllow, nightRequest, parseNightCard, type StartBatchCard } from '../src/queue-start.ts';
+import { allowRequest, approveQueueAllow, nightRequest, parseNightCard, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -218,7 +218,7 @@ describe(
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
       assert.equal(
         h.requests[0]!.request,
-        "Q-01 runs on claude until you stop it: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
+        "Q-01 runs on claude until you stop it (repository: alpha): each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -887,6 +887,19 @@ describe(
       assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
       assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
       assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
+    });
+
+    // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
+    // limited to fewer repositories names only those.
+    it('the standing queue card names the repositories it covers, in English and Italian', () => {
+      const card = { queue: 1, runner: 'claude' as const, model: 'default' };
+      const now = new Date();
+      assert.match(allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }), /until you stop it \(repositories: alpha, beta\):/);
+      assert.match(allowRequest(card, 'it', { now, repos: ['alpha', 'beta'] }), /finché non la fermi \(repository: alpha, beta\):/);
+      const one = allowRequest(card, 'en', { now, repos: ['beta'] });
+      assert.match(one, /\(repository: beta\)/);
+      assert.doesNotMatch(one, /alpha/);
+      assert.match(allowRequest(card, 'it', { now, repos: ['beta'] }), /\(repository: beta\)/);
     });
 
     it('declined: the queue starts nothing and no second card is made', async () => {
