@@ -4,9 +4,9 @@ import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
-import { pasteTexts } from './live-index.ts';
+import { agentCanStart, pasteTexts } from './live-index.ts';
 import { failedRead } from './live-index-cache.ts';
-import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
+import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -50,6 +50,7 @@ import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
+import { ShippedReader } from './shipped-work.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -513,12 +514,16 @@ export async function readQueuePreview(
 /** F-185-T22: the service's one release reader, so its GitHub reads are kept across freezes. */
 const releases = new ReleaseReader();
 
+/** B-445-T07: the service's one reader of merged work, so its GitHub reads are kept across freezes. */
+const shippedWork = new ShippedReader();
+
 /**
  * F-185-T14: the queue's next batch, frozen from `work_graph` once its batch is closed (`QueueStore.next`); refused
- * with the reason, nothing frozen, when the work graph cannot be read.
+ * with the reason, nothing frozen, when the work graph cannot be read. B-445-T07: a step a merged PR names goes in as
+ * verify-and-close; when a repository's merged work cannot be read, its steps go in as normal jobs and the note says so.
  */
 export async function readQueueNext(
-  options: { home?: string; toolsProcess: () => ProcessClient },
+  options: { home?: string; toolsProcess: () => ProcessClient; shipped?: ShippedReader },
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
@@ -526,8 +531,23 @@ export async function readQueueNext(
   const view = await readLiveIndexGraph(options);
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
+  const nodes = view.graph.nodes;
+  const ready = nodes.filter((n) => n.kind === 'step' && agentCanStart(n)).map((n) => n.id);
+  const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
+  const { sources, unread } = await (options.shipped ?? shippedWork).read(repos);
   // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named first.
-  return queues.next(queue, view.graph.nodes, new Date(), await releases.unreleased(view.graph.nodes), named);
+  const r = queues.next(
+    queue,
+    nodes,
+    new Date(),
+    await releases.unreleased(nodes),
+    named,
+    shippedSteps(ready, sources),
+  );
+  const said = unread.map(
+    (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
+  );
+  return said.length ? { ...r, note: r.note + said.join('') } : r;
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

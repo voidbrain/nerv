@@ -25,7 +25,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Implemented 2026-12-19 on the NERV job branch for B-445-T02: shippedSteps (src/queues.ts) and QueueStore.next's shipped argument (src/queue-store.ts); failing test first in test/queue-verify-close.test.ts. The caller that reads merged PRs and main commits is B-445-T07.",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Implemented 2026-12-19 on the NERV job branch for B-445-T02: shippedSteps (src/queues.ts) and QueueStore.next's shipped argument (src/queue-store.ts); failing test first in test/queue-verify-close.test.ts. The caller wiring (B-445-T07) is in the same PR #2011 after review.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
