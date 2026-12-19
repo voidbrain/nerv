@@ -409,6 +409,10 @@ function storedFlag(key: string): boolean {
       }
     </div>
   `,
+  // B-458-T01: Bricks cuts a stacked card's second line with an ellipsis, so a carried step's reason pushed its hours
+  // and finish out of view; the styles let that line wrap, so it always ends with them and the reason stays readable.
+  // An override of Bricks' internal classes (.bx-sc-two .bx-sc-meta-text) until 🧱 Bricks:B-077-T02 adds a wrap option
+  // (docs/design/ui-families.md).
   styles: `
     .rv-wrap {
       display: grid;
@@ -545,6 +549,12 @@ function storedFlag(key: string): boolean {
     .rv-river ::ng-deep .bx-rv-flow-label {
       white-space: normal;
       text-wrap: balance;
+      text-align: end;
+    }
+    /* A stacked card's second line wraps, not cut (see the comment above the styles). */
+    .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-meta-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
       text-align: end;
     }
     /* The arrow is drawn, not read: the button's name stays its word. */
@@ -1577,10 +1587,11 @@ export class RiverView {
                         : [
                             active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
                             ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                            // F-185-T07: the step's brief from the freeze, on the running batch's card; B-458-T01:
+                            // before the hours and finish, which end every card's line.
+                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                             ...(s.hours === null ? [] : [s.hours + ' h']),
                             ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                            // F-185-T07: the step's brief from the freeze, on the running batch's card.
-                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                           ]),
                   ].join(' · '),
                 },

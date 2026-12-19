@@ -396,7 +396,8 @@
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-queue-menu.browser.mjs",
         "test/workshop-river-past.browser.mjs",
-        "test/workshop-river-carried.browser.mjs"
+        "test/workshop-river-carried.browser.mjs",
+        "test/workshop-river-carried-card.browser.mjs"
       ],
       "families": [
         "workshop-river",
