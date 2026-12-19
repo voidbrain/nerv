@@ -9,7 +9,8 @@
     "Once the installed @voidbrain/bricks ships ui-roles.json (🧱 Bricks:F-062-T01, Bricks#338, not on npm on 2026-12-14): conventions.uiRoles is node_modules/@voidbrain/bricks/ui-roles.json; node tools/check-conventions.mjs --baseline writes docs/ui-baseline.json from that day's counts; .harness.json records conventions.uiReconciled { version, total } (no previous at the first); check:conventions and check:freshness pass",
     "2026-12-15 (Queue MX, branch queue/mx-1215): skipped, Bricks need. The installed @voidbrain/bricks 0.33.0 (the newest on npm today) ships no ui-roles.json, so conventions.uiRoles has nothing to point at; the step waits for 🧱 Bricks:F-062-T01 (Bricks#338) to publish the role map in a release",
     "2026-12-16 (Queue QA, branch queue/qa-1216): skipped, still waiting: the latest @voidbrain/bricks on npm (0.34.1) ships no ui-roles.json, and 🧱 Bricks:F-062-T01 (Bricks#338) is still planned",
-    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, Bricks need still open: @voidbrain/bricks on npm is 0.34.1 (0.35.0 is dated today in Bricks' CHANGELOG but not yet on npm) and neither ships ui-roles.json; 🧱 Bricks:F-062-T01 (Bricks#338) is still planned"
+    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, Bricks need still open: @voidbrain/bricks on npm is 0.34.1 (0.35.0 is dated today in Bricks' CHANGELOG but not yet on npm) and neither ships ui-roles.json; 🧱 Bricks:F-062-T01 (Bricks#338) is still planned",
+    "2026-12-19 (Queue Q-02, batch 31): skipped, Bricks need still open: the installed @voidbrain/bricks (package.json ^0.36.0) ships no ui-roles.json; the step waits for 🧱 Bricks:F-062-T01 (Bricks#338) to publish the role map in a release"
   ],
   "dependsOn": [],
   "resources": [
