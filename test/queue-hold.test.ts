@@ -40,9 +40,11 @@ describe('B-441-T04 nervHold', () => {
       node('nerv:F-1-T09', { category: 'owner-check' }),
     ];
     const hold = nervHold(['nerv:F-1-T01', 'nerv:F-1-T02', 'nerv:F-1-T03'], nodes);
-    assert.deepEqual(hold, ['bricks:F-9-T01', 'nerv:F-1-T00 #42', 'nerv:F-1-T09']);
-    assert.equal(heldText(hold!, 'en'), 'paused by NERV: waits on bricks:F-9-T01, nerv:F-1-T00 #42, nerv:F-1-T09');
-    assert.match(heldText(hold!, 'it'), /^in pausa da NERV: aspetta bricks:F-9-T01/);
+    assert.deepEqual(hold?.on, ['bricks:F-9-T01', 'nerv:F-1-T00 #42', 'nerv:F-1-T09']);
+    // B-441-T08, review of #2000: a failing check and an owner step are their own causes, not 'prerequisite'.
+    assert.deepEqual(hold?.causes, ['prerequisite', 'pr-check', 'owner']);
+    assert.equal(heldText(hold!.on, 'en'), 'paused by NERV: waits on bricks:F-9-T01, nerv:F-1-T00 #42, nerv:F-1-T09');
+    assert.match(heldText(hold!.on, 'it'), /^in pausa da NERV: aspetta bricks:F-9-T01/);
   });
 
   it('the owner block a prerequisite reaches is named', () => {
@@ -50,7 +52,7 @@ describe('B-441-T04 nervHold', () => {
       node('nerv:F-1-T01', { dependsOn: ['nerv:F-1-T00'] }),
       node('nerv:F-1-T00', { block: { kind: 'owner', id: 'nerv:F-1-T08' } }),
     ];
-    assert.deepEqual(nervHold(['nerv:F-1-T01'], nodes), ['nerv:F-1-T08']);
+    assert.deepEqual(nervHold(['nerv:F-1-T01'], nodes), { on: ['nerv:F-1-T08'], causes: ['owner'] });
   });
 
   it('does not hold when one step can run, waits on agent work in its own repository, or there is no step', () => {
@@ -62,6 +64,40 @@ describe('B-441-T04 nervHold', () => {
     assert.equal(nervHold([], [bricks]), null);
     // A prerequisite in another queue's batch is NERV's own work.
     assert.equal(nervHold(['nerv:F-1-T01'], [out, bricks], new Set(['bricks:F-9-T01'])), null);
+  });
+
+  // B-441-T08: merged is not verified; the step waiting on an implemented prerequisite names it and its PR.
+  it('names a prerequisite that is merged but not verified, in its own or another repository', () => {
+    const merged = { prs: [{ number: 7, state: 'merged', ci: null }], status: 'implemented' };
+    const nodes = [
+      node('nerv:F-1-T01', { dependsOn: ['nerv:F-1-T00'] }),
+      node('nerv:F-1-T00', merged),
+      node('nerv:F-1-T02', { dependsOn: ['bricks:F-9-T01'] }),
+      node('bricks:F-9-T01', { ...merged, prs: [{ number: 12, state: 'merged', ci: null }] }),
+    ];
+    const hold = nervHold(['nerv:F-1-T01', 'nerv:F-1-T02'], nodes);
+    assert.deepEqual(hold?.on, [
+      'nerv:F-1-T00 to be verified (merged in #7)',
+      'bricks:F-9-T01 to be verified (merged in #12)',
+    ]);
+    assert.deepEqual(hold?.causes, ['verification']);
+    // Review of #2000: the action names the verification, not "done or merged".
+    const status: QueueIdleStatus = {
+      queue: 1,
+      control: null,
+      held: heldText(hold!.on, 'en'),
+      batch: 32,
+      job: null,
+      wait: heldText(hold!.on, 'en'),
+      causes: hold!.causes,
+    };
+    const [h] = queueHealth([status], new Map(), new Date('2030-01-01T01:00:00Z'), 'en');
+    assert.equal(h!.state, 'waiting');
+    assert.deepEqual(h!.causes, ['verification']);
+    assert.equal(h!.action, 'starts once the prerequisite is verified');
+    assert.doesNotMatch(h!.action!, /merged/);
+    const [it] = queueHealth([status], new Map(), new Date('2030-01-01T01:00:00Z'), 'it');
+    assert.equal(it!.action, 'avvia quando il prerequisito è verificato');
   });
 
   it('resumes by itself once the cause clears', () => {
@@ -78,11 +114,15 @@ describe('B-441-T04 nervHold', () => {
       batch: 32,
       job: null,
       wait: 'paused by NERV: waits on bricks:F-9-T01',
-      causes: [],
+      causes: ['prerequisite'],
     };
     assert.equal(shouldWork(held, 1), false);
     const since = trackIdle(new Map([[1, '2030-01-01T00:00:00.000Z']]), [held], 1, new Date('2030-01-01T01:00:00Z'));
-    assert.equal(queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en')[0]!.state, 'working');
+    // B-441-T08 (requirement changed): a held queue starts nothing, so health never says "working" for it.
+    const [h] = queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en');
+    assert.equal(h!.state, 'waiting');
+    assert.equal(h!.wait, held.wait);
+    assert.deepEqual(h!.causes, ['prerequisite']);
     assert.equal(shouldWork({ ...held, held: null }, 1), true);
     assert.equal(shouldWork({ ...held, held: null, control: 'paused' }, 1), false);
   });
@@ -137,7 +177,7 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     assert.deepEqual(notes, [], 'quiet hours hold the notice');
     clock = new Date('2030-01-09T01:00:00Z');
     await supervisor.tick();
-    assert.equal(supervisor.health()[0]!.state, 'working', 'a hold under 2 hours is not stuck');
+    assert.equal(supervisor.health()[0]!.state, 'waiting', 'a hold under 2 hours is waiting, not stuck, not working');
     clock = new Date('2030-01-09T08:05:00Z');
     await supervisor.tick();
     assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
@@ -153,6 +193,7 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     prereq = node(B9, { state: 'done' });
     await supervisor.tick();
     assert.deepEqual(starts, [A1], 'the cause cleared: the queue starts its step');
+    assert.equal(supervisor.health()[0]!.state, 'working', 'working while its job runs');
     assert.equal(status().held, null);
   });
 });

@@ -43,6 +43,8 @@ export interface QueueGrant {
   steps: CardStep[];
   /** 1, then one more at each re-proposal: steps are tried once per round. */
   round: number;
+  /** F-221-T02: the other runner this round's card offered while a limit held the queue's own; null for its own card. */
+  switchTo: Runner | null;
   reason: string | null;
   created: string;
   decided: string | null;
@@ -108,10 +110,15 @@ export interface StandingGrant {
   decided: string | null;
 }
 
-interface GrantRow extends Omit<QueueGrant, 'steps'> {
+interface GrantRow extends Omit<QueueGrant, 'steps' | 'switchTo'> {
   steps: string;
+  switch_to: Runner | null;
 }
-const toGrant = (r: GrantRow): QueueGrant => ({ ...r, steps: JSON.parse(r.steps) as CardStep[] });
+const toGrant = ({ switch_to, ...r }: GrantRow): QueueGrant => ({
+  ...r,
+  steps: JSON.parse(r.steps) as CardStep[],
+  switchTo: switch_to ?? null,
+});
 const JOB_COLUMNS =
   'queue, batch, step, job_id AS jobId, runner, model, state, round, reason, started, ended, cause, ' +
   'reset_at AS resetAt, notified, stopped, grant_id AS "grant" FROM queue_jobs';
@@ -128,6 +135,8 @@ export class QueueGrants {
     // F-185-T34, additive: the queue grant a batch was started under.
     const grantColumns = (db.prepare('PRAGMA table_info(queue_grants)').all() as { name: string }[]).map((c) => c.name);
     if (!grantColumns.includes('cover')) db.exec('ALTER TABLE queue_grants ADD COLUMN cover TEXT');
+    // F-221-T02, additive: the round's card was a switch offer.
+    if (!grantColumns.includes('switch_to')) db.exec('ALTER TABLE queue_grants ADD COLUMN switch_to TEXT');
     const standingColumns = (db.prepare('PRAGMA table_info(queue_standing)').all() as { name: string }[]).map(
       (c) => c.name,
     );
@@ -279,18 +288,26 @@ export class QueueGrants {
   /**
    * Claims the card for a batch before it is made: a new `proposed` grant, or a refused or interrupted one proposed
    * again (a new round, the old approval forgotten). Null when another tick holds it: only one card is ever made.
+   * F-221-T02: `switchTo` marks the round's card as the offer of another runner while a limit holds the queue.
    */
-  propose(queue: number, batch: number, frozen: string, steps: CardStep[], now = new Date()): QueueGrant | null {
+  propose(
+    queue: number,
+    batch: number,
+    frozen: string,
+    steps: CardStep[],
+    now = new Date(),
+    switchTo: Runner | null = null,
+  ): QueueGrant | null {
     const at = now.toISOString();
     const changed =
       this.db
         .prepare(
-          "INSERT INTO queue_grants(queue, batch, frozen, approval, state, steps, round, reason, created) VALUES(?, ?, ?, NULL, 'proposed', ?, 1, NULL, ?) " +
+          "INSERT INTO queue_grants(queue, batch, frozen, approval, state, steps, round, reason, created, switch_to) VALUES(?, ?, ?, NULL, 'proposed', ?, 1, NULL, ?, ?) " +
             "ON CONFLICT(queue, batch) DO UPDATE SET state = 'proposed', approval = NULL, frozen = excluded.frozen, " +
-            'steps = excluded.steps, round = round + 1, reason = NULL, created = excluded.created, decided = NULL ' +
-            "WHERE state IN ('refused', 'interrupted')",
+            'steps = excluded.steps, round = round + 1, reason = NULL, created = excluded.created, decided = NULL, ' +
+            "switch_to = excluded.switch_to WHERE state IN ('refused', 'interrupted')",
         )
-        .run(queue, batch, frozen, JSON.stringify(steps), at).changes > 0;
+        .run(queue, batch, frozen, JSON.stringify(steps), at, switchTo).changes > 0;
     return changed ? this.get(queue, batch) : null;
   }
 

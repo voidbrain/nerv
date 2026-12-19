@@ -17,10 +17,11 @@ import {
   describeFailure,
   queueState,
   quotaResetAt,
+  runnersWithRoom,
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
-import { heldText, nervHold, QUEUE_HOLD_STUCK_MS } from './queue-hold.ts';
+import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   queueName,
@@ -34,6 +35,7 @@ import {
 import {
   allowRequest,
   cardRequest,
+  nightRequest,
   onGrantRunner,
   QUEUE_PROMPT,
   type AllowCard,
@@ -91,6 +93,8 @@ export interface QueueSupervisorDeps {
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
    */
   quiet?(now: Date): boolean;
+  /** F-185-T35: when the quiet hours running now end; null outside them (absent: no night card). */
+  quietEnd?(now: Date): Date | null;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
@@ -168,6 +172,8 @@ const WORDS = {
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
+    switchOffer: (letter: string, held: string, other: string, at: string) =>
+      `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
     stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
     held: (letter: string, on: string) =>
       `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
@@ -238,6 +244,8 @@ const WORDS = {
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
+    switchOffer: (letter: string, held: string, other: string, at: string) =>
+      `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     held: (letter: string, on: string) =>
       `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
@@ -287,7 +295,7 @@ export class QueueSupervisor {
   /** B-441-T04, review of #1907: each held queue's spell: since when, and whether its notice went out. */
   private holds = new Map<number, { since: string; said: boolean }>();
   /** What each queue held in this pass waits on. */
-  private heldOn = new Map<number, string[]>();
+  private heldOn = new Map<number, NervHold>();
   private ticking?: Promise<void>;
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
@@ -406,6 +414,7 @@ export class QueueSupervisor {
     this.heldOn.clear();
     this.nightlySweep(now);
     const lowGB = this.checkDisk(now);
+    if (lowGB === null) await this.proposeNight(now, settings, count);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -503,11 +512,11 @@ export class QueueSupervisor {
       }
       const hold = this.holds.get(st.queue) ?? { since: now.toISOString(), said: false };
       this.holds.set(st.queue, hold);
-      st.causes = ['prerequisite'];
+      st.causes = on.causes;
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
-        this.deps.notify(this.words.held(queueName(st.queue), on.join(', ')));
+        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')));
       }
     }
   }
@@ -614,6 +623,19 @@ export class QueueSupervisor {
       const stuck = last?.state === 'failed' && last.notified !== null;
       if (ctx.resaved || (ctx.resumed && stuck)) return propose();
       if (stuck) ctx.health.stuck = this.failure(last);
+      // F-221-T02: a switch card the owner declined (or let expire) while a limit held the queue: back to waiting for
+      // the reset, then a card for the queue's own runner again, once. Review of #1993: only the round marked as the
+      // switch offer re-asks, never one read from a runner difference; a declined or expired own-runner card waits for
+      // a save.
+      const held = this.store.grants.jobs(queue, b.batch).at(-1);
+      if (g.switchTo && held?.state === 'failed' && held.notified === null) {
+        const limit = this.failure(held);
+        if ((limit.cause === 'quota' || limit.cause === 'rate-limit') && limit.resetAt) {
+          if (Date.parse(limit.resetAt) <= ctx.now.getTime()) return propose();
+          ctx.health.until = limit.resetAt;
+          return void (st.wait = this.words.resets(limit.resetAt));
+        }
+      }
       return void (st.wait = g.reason);
     }
     if (g.state === 'interrupted') {
@@ -807,6 +829,57 @@ export class QueueSupervisor {
     return reason;
   }
 
+  /**
+   * F-185-T35 (owner 2026-12-17, "a global allow card will let the nite work continue without stops"): in quiet hours,
+   * every queue that works (a running job or an open step) with no queue grant of any kind yet gets one grant ending
+   * with quiet hours, all proposed with one queue.allow_night card; each batch under it then starts as under any queue
+   * grant. A queue with a grant, a card waiting, a declined card, a Pause or Stop, or a run of N steps is left to its own.
+   */
+  private async proposeNight(
+    now: Date,
+    settings: { runs?: readonly QueueRun[]; queues?: number },
+    count: number,
+  ): Promise<void> {
+    const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
+    if (!end) return;
+    const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
+    // Review of #1991, owner B-447 "2 B": an opencode-local queue (unsandboxed) gets no night grant; the card names it.
+    const own: number[] = [];
+    for (let queue = 1; queue <= count; queue++) {
+      const b = this.store.current(queue);
+      if (!b || this.store.control(queue)) continue;
+      if (!this.store.grants.running(queue) && !b.steps.some((s) => s.state === 'open')) continue;
+      const have = this.store.grants.standing(queue);
+      if (have && have.state !== 'ended') continue;
+      if (have && have.steps !== null) continue;
+      const c = this.queueChoice(queue, settings, now);
+      if (c.steps !== null) continue;
+      if (c.runner === 'opencode-local') {
+        own.push(queue);
+        continue;
+      }
+      const until = c.until !== null && c.until < end.toISOString() ? c.until : end.toISOString();
+      if (until <= now.toISOString()) continue;
+      const s = this.store.grants.proposeStanding(queue, { ...c, until, steps: null }, now);
+      if (s) claimed.push({ id: s.id, queue, runner: c.runner, model: c.model, until });
+    }
+    if (!claimed.length) return;
+    const queues = claimed.map(({ queue, runner, model, until }) => ({ queue, runner, model, until }));
+    const timeZone = this.deps.timeZone?.();
+    try {
+      const res = await this.deps.act({
+        request: nightRequest({ queues }, this.deps.language(), { now, own, ...(timeZone ? { timeZone } : {}) }),
+        tool: 'queue.allow_night',
+        args: { queues },
+      });
+      if (!res.approvalId) throw new Error(res.reason);
+      for (const c of claimed) this.store.grants.setStandingApproval(c.id, res.approvalId);
+    } catch (e) {
+      const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
+      for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
+    }
+  }
+
   /** F-185-T34: claims the queue's grant, then makes its queue.allow card; a card that cannot be made refuses it. */
   private async proposeAllow(
     queue: number,
@@ -859,9 +932,11 @@ export class QueueSupervisor {
     nodes: readonly WorkGraphNode[],
     settings: { runs?: readonly QueueRun[]; queues?: number },
     now: Date,
+    /** F-221-T02: every step on this runner instead (the switch the owner is offered while its own is limited). */
+    switchTo?: Runner,
   ): StartBatchCard {
     const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run ?? null;
-    const fallback = this.deps.queueRunner();
+    const fallback = switchTo ? { runner: switchTo, model: 'default' } : this.deps.queueRunner();
     const byId = new Map(nodes.map((n) => [n.id, n]));
     return {
       queue,
@@ -872,7 +947,7 @@ export class QueueSupervisor {
       steps: b.steps
         .filter((s) => s.state === 'open')
         .map((s) => {
-          const choice = stepRunner(byId.get(s.step)?.runner ?? null, run, fallback);
+          const choice = switchTo ? fallback : stepRunner(byId.get(s.step)?.runner ?? null, run, fallback);
           const model = choice.runner === 'opencode-local' ? (this.deps.localModel() ?? 'default') : choice.model;
           const note = this.deps.note(s.step);
           return {
@@ -895,6 +970,8 @@ export class QueueSupervisor {
       settings: { runs?: readonly QueueRun[]; queues?: number };
       graph: () => Promise<readonly WorkGraphNode[] | null>;
       st: QueueStatus;
+      /** F-221-T02: the other runner offered while the queue's own is held by a limit, and why, said on the card. */
+      switchTo?: { runner: Runner; why: string };
     },
   ): Promise<void> {
     const { st } = ctx;
@@ -903,15 +980,15 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
-    const card = this.card(queue, b, nodes, ctx.settings, ctx.now);
+    const card = this.card(queue, b, nodes, ctx.settings, ctx.now, ctx.switchTo?.runner);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
-    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now);
+    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner);
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
     try {
       const res = await this.deps.act({
-        request: cardRequest(card, this.deps.language()),
+        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${cardRequest(card, this.deps.language())}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });
@@ -931,7 +1008,13 @@ export class QueueSupervisor {
     queue: number,
     b: QueueBatch,
     g: QueueGrant,
-    ctx: { now: Date; graph: () => Promise<readonly WorkGraphNode[] | null>; st: QueueStatus; health: Health },
+    ctx: {
+      now: Date;
+      settings: { runs?: readonly QueueRun[]; queues?: number };
+      graph: () => Promise<readonly WorkGraphNode[] | null>;
+      st: QueueStatus;
+      health: Health;
+    },
   ): Promise<void> {
     const { st } = ctx;
     if (st.job) return;
@@ -977,7 +1060,19 @@ export class QueueSupervisor {
       }
       if (action.do === 'wait') {
         ctx.health.until = action.until;
-        return void (st.wait = this.words.resets(action.until));
+        // F-221-T02 (owner 2026-12-16, "Any runner"): another runner with room is offered on a card, never switched to
+        // on its own; the batch's grant is set aside for that card, and a decline goes back to waiting for the reset.
+        const other = runnersWithRoom(
+          last.runner,
+          this.deps.allowances?.() ?? [],
+          ctx.now.getTime(),
+          this.deps.localModel() !== undefined,
+        )[0];
+        if (!other) return void (st.wait = this.words.resets(action.until));
+        this.store.grants.stuck(queue, b.batch, this.words.resets(action.until), ctx.now);
+        st.grant = 'refused';
+        const why = this.words.switchOffer(queueName(queue), last.runner, other, action.until);
+        return this.propose(queue, b, { ...ctx, switchTo: { runner: other, why } });
       }
       const why = failure[this.deps.language()];
       ctx.health.stuck = failure;
@@ -1061,7 +1156,7 @@ export class QueueSupervisor {
         ? null
         : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
     if (held) {
-      st.held = st.wait = heldText(held, this.deps.language());
+      st.held = st.wait = heldText(held.on, this.deps.language());
       this.heldOn.set(queue, held);
       return;
     }
@@ -1071,7 +1166,7 @@ export class QueueSupervisor {
       const label =
         q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));
       waits.push(w.waitsOn(q.step, q.on, label));
-      causes.add('prerequisite');
+      causes.add(q.queue === 'verification' ? 'verification' : 'prerequisite');
     }
     // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
     // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.

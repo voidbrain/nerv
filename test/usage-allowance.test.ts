@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { timeLeft } from '../src/dates.ts';
 import { readAllowances, readSnapshot, usageView } from '../src/usage-allowance.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -135,6 +136,35 @@ describe('F-170-T06 allowance snapshots', () => {
     );
   });
 
+  // B-439-T03: one Codex reading lists the same limits under default:* and codex:*; they show once.
+  it('shows the default:* and codex:* buckets of one Codex reading as one S and one W ring', () => {
+    const at = (bucket: string, w: typeof session) => ({ ...w, bucket });
+    const view = usageView(
+      [
+        {
+          provider: 'codex',
+          observedAt: '2026-12-06T11:00:00.000Z',
+          buckets: [
+            at('default:primary', session),
+            at('default:secondary', week),
+            at('codex:primary', session),
+            at('codex:secondary', week),
+          ],
+        },
+      ],
+      NOW,
+    );
+    assert.equal(view.state, 'ready');
+    if (view.state !== 'ready') return;
+    assert.deepEqual(
+      view.providers[0].windows.map((w) => [w.letter, w.bucket]),
+      [
+        ['S', 'default:primary'],
+        ['W', 'default:secondary'],
+      ],
+    );
+  });
+
   // B-404-T01: the harness work-usage store wraps each snapshot as {job, snapshot} (project-harness tools/work-usage.mjs
   // recordAllowance); the reader takes the wrapped form and still the bare one, and GET /api/usage then lists the provider.
   it('reads a snapshot wrapped as {job, snapshot}, as the store writes it, and still a bare one', async () => {
@@ -212,5 +242,14 @@ describe('F-170-T06 allowance snapshots', () => {
       rmSync(dir, { recursive: true, force: true });
       rmSync(home, { recursive: true, force: true });
     }
+  });
+
+  it('B-439-T02: the time left to a reset is a short label, two units at most', () => {
+    const at = (minutes: number) => new Date(NOW + minutes * 60000).toISOString();
+    assert.equal(timeLeft(at(5 * 1440 + 14 * 60 + 20), NOW), '5d 14h');
+    assert.equal(timeLeft(at(2 * 60 + 30), NOW), '2h 30m');
+    assert.equal(timeLeft(at(12), NOW), '12m');
+    assert.equal(timeLeft(at(0), NOW), '0m');
+    assert.equal(timeLeft(at(-30), NOW), '0m', 'a reset in the past is never negative');
   });
 });

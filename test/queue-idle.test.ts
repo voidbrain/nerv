@@ -31,6 +31,9 @@ describe('B-441-T01 queue health', () => {
     ['approval-limit', "the queue's end passed: nothing more starts", /approve a new queue card.*raise the limit/],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
     ['disk', 'the disk is full', /disk has room/],
+    ['verification', 'nerv:B-1-T02 waits on nerv:B-1-T01 (verification)', /prerequisite is verified/],
+    ['pr-check', 'paused by NERV: waits on nerv:B-1-T01 #42', /PR passes its checks/],
+    ['owner', 'paused by NERV: waits on nerv:B-1-T09', /your decision or step/],
   ];
   for (const [cause, wait, action] of CASES)
     it(`names the ${cause} cause after 10 minutes, with since and action`, () => {
@@ -46,17 +49,30 @@ describe('B-441-T01 queue health', () => {
       assert.match(h!.action!, action);
     });
 
-  it('a queue paused, above the count, without a batch or with a job is working; working again resets since', () => {
+  // B-441-T08 (requirement changed, acceptance "Health reports 'working' only when the queue has a running job"): a
+  // queue paused, above the count or without a batch is no longer 'working'; it waits, with no since and no idle stall.
+  it('only a queue with a job is working; paused, above the count or without a batch waits; working again resets since', () => {
     for (const [over, count] of [
       [{ control: 'paused' }, 1],
       [{ queue: 2 }, 1],
       [{ batch: null }, 1],
-      [{ job: { step: 'nerv:B-1-T01' } }, 1],
     ] as const) {
-      const s = [status(['card'], 'waits for your start card', over as Partial<QueueIdleStatus>)];
+      const s = [status([], 'paused', over as Partial<QueueIdleStatus>)];
       const since = trackIdle(new Map([[s[0]!.queue, T0.toISOString()]]), s, count, at(30));
-      assert.equal(queueHealth(s, since, at(30), 'en')[0]!.state, 'working');
+      const [h] = queueHealth(s, since, at(30), 'en');
+      assert.equal(h!.state, 'waiting');
+      assert.equal(h!.since, null);
+      assert.equal(h!.wait, 'paused');
+      assert.equal(h!.action, null);
     }
+    const job = [status(['card'], 'waits for your start card', { job: { step: 'nerv:B-1-T01' } })];
+    const busy = trackIdle(new Map([[1, T0.toISOString()]]), job, 1, at(30));
+    assert.equal(queueHealth(job, busy, at(30), 'en')[0]!.state, 'working');
+    // The first pass of a queue that should work: no since recorded yet, no job: not working.
+    assert.equal(
+      queueHealth([status(['card'], 'waits for your start card')], new Map(), at(30), 'en')[0]!.state,
+      'waiting',
+    );
     const s = [status([], '')];
     const since = trackIdle(new Map(), s, 1, at(30));
     assert.equal(since.get(1), at(30).toISOString());
