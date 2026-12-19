@@ -252,8 +252,8 @@ export function stallLine(
       return it ? `La coda prevista per ${when} non è partita.` : `The queue set for ${when} did not start.`;
     case 'update':
       return it
-        ? `L'aggiornamento di NERV è incerto da ${when}. NERV non lo rilascia da solo; per ripristinare, incolla: ${stall.what.join(' · ')}`
-        : `NERV's self-update is uncertain since ${when}. NERV does not release it; to recover, paste: ${stall.what.join(' · ')}`;
+        ? `L'aggiornamento di NERV è incerto da ${when}. NERV non lo rilascia da solo; per ripristinare: ${stall.what.join(' · ')}`
+        : `NERV's self-update is uncertain since ${when}. NERV does not release it; to recover: ${stall.what.join(' · ')}`;
     case 'overdue':
       return it ? `${project}: ${what} in ritardo dal ${when}.` : `${project}: ${what} overdue since ${when}.`;
   }
@@ -264,8 +264,11 @@ export interface StallsView {
   stalls: { key: string; line: string }[];
 }
 
-/** B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared. */
-export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue']);
+/**
+ * B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared; a night queue's cover lets them
+ * speak in quiet hours. B-441-T10: an uncertain self-update too, so a night run does not hold it to morning.
+ */
+export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue', 'update']);
 
 /** B-441-T02: a said idle or queue stall that cleared, in a line; B-454-T01: a queue's names the queue (B-448: as Q-NN, like stallLine). */
 export function movedLine(
@@ -281,6 +284,10 @@ export function movedLine(
       ? `${queueName(Number(q))} è di nuovo al lavoro (nessun job da ${when}).`
       : `${queueName(Number(q))} runs again (none since ${when}).`;
   }
+  if (stall.kind === 'update')
+    return it
+      ? `L'aggiornamento di NERV non è più incerto (lo era da ${when}).`
+      : `NERV's self-update is settled (uncertain since ${when}).`;
   if (stall.kind === 'idle')
     return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;
   if (stall.night) return it ? `La coda notturna di ${when} è partita.` : `The night queue of ${when} started.`;

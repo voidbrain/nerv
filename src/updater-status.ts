@@ -76,10 +76,17 @@ export function readUpdaterStatus(home: string, now = Date.now()): UpdaterStatus
   return {
     ...status,
     state: 'uncertain',
+    // B-441-T10: the cause in plain words and a recovery the owner can paste as it is.
     reasons: [
-      `The updater has said nothing since ${status.at}` + (status.step ? ` (last step: ${status.step}).` : '.'),
+      `The update has not reported any progress since ${status.at}` +
+        (status.step ? ` (last step: ${status.step})` : '') +
+        '; it may have stopped halfway.',
     ],
-    recovery: [LOG_HINT],
+    recovery: [
+      'Paste `tail -n 50 ~/.nerv/updater.log` to see where it stopped.',
+      'If NERV is not running, paste `nerv nodes lifecycle-inspect --action start`.',
+      LOG_HINT,
+    ],
   };
 }
 
