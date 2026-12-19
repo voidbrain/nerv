@@ -417,6 +417,27 @@ describe(
       assert.equal(h.agents.length, 1, 'no second step started');
     });
 
+    it('B-441-T07: a grant whose step limit is used up is named as the approval limit in the queue health, not other', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({
+        queues: 1,
+        runs: [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 1 } }],
+      });
+      h.queues.freeze(1, [A1, A2]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the one step the grant allows started');
+      h.queues.progress(1, A1, { state: 'done', pr: 1 });
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.agents.length, 1, 'no second step starts');
+      const [health] = h.supervisor.health();
+      assert.deepEqual(health!.causes, ['approval-limit']);
+      assert.match(health!.action!, /approve a new queue card|raise/);
+    });
+
     it('the card speaks Italian when NERV does', async () => {
       const h = setup({ language: 'it' });
       h.queues.freeze(1, [A1]);
