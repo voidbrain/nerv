@@ -43,6 +43,8 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
+import { closeBatch } from './queue-close.ts';
+import { sweepProposal, type StepEvidence, type SweepItem } from './queue-sweep.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type StuckReason } from './queue-store.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
@@ -101,6 +103,13 @@ export interface QueueSupervisorDeps {
   freeGB?(): number;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
   sweep?(repo: string): Promise<void>;
+  /**
+   * F-185-T37: the sweep evidence of a finished batch (gh). Present: NERV writes the batch's report and sweep itself
+   * (absent: an agent session does, as before).
+   */
+  closeEvidence?(batch: QueueBatch): Promise<ReadonlyMap<string, StepEvidence>> | ReadonlyMap<string, StepEvidence>;
+  /** F-185-T37: opens the records-only sweep PR for the steps to close; its PR numbers, or null when none opened. */
+  sweepPr?(batch: QueueBatch, items: readonly SweepItem[]): Promise<string | null>;
   now?(): Date;
 }
 
@@ -311,6 +320,8 @@ export class QueueSupervisor {
   private diskLow = false;
   /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
   private diskSaid = false;
+  /** F-185-T37: the queues whose batch is being closed now. */
+  private readonly closing = new Set<number>();
   /** B-440-T01: the repositories a sweep is running in now. */
   private readonly sweeping = new Set<string>();
   constructor(deps: QueueSupervisorDeps) {
@@ -452,6 +463,7 @@ export class QueueSupervisor {
         this.sweptBatch.set(queue, b.batch);
         this.sweepAll();
       }
+      if (!running && !b.steps.some((s) => s.state === 'open')) this.closeFinished(queue, b);
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
       const g = this.store.grants.get(queue, b.batch);
@@ -562,6 +574,32 @@ export class QueueSupervisor {
       this.nightlyDay = day;
       this.sweepAll();
     }
+  }
+
+  /**
+   * F-185-T37: a batch with every step done or skipped, whose sweep is open or report missing, is closed here, in the
+   * background: the report from queue state and the evidence, the sweep from its proposal. What an agent wrote first
+   * stays; a failed read leaves the closing open for the next pass.
+   */
+  private closeFinished(queue: number, b: QueueBatch): void {
+    const read = this.deps.closeEvidence;
+    const have = this.store.closing(queue, b.batch);
+    if (!read || (have && have.sweep !== 'open' && have.report) || this.closing.has(queue)) return;
+    this.closing.add(queue);
+    void (async () => {
+      const evidence = await read(b);
+      const items = sweepProposal(b, evidence);
+      const toClose = items.filter((i) => i.verdict === 'close');
+      const prs = toClose.length ? ((await this.deps.sweepPr?.(b, items)) ?? undefined) : undefined;
+      const result = closeBatch(b, this.store.grants.jobs(queue, b.batch), evidence, items, prs);
+      const now = this.deps.now?.() ?? new Date();
+      const cur = this.store.closing(queue, b.batch);
+      if (this.store.current(queue)?.batch !== b.batch) return;
+      if (!cur || cur.sweep === 'open') this.store.sweep(queue, result.sweep.state, result.sweep.note, now);
+      if (!cur?.report) this.store.report(queue, result.report, now);
+    })()
+      .catch(() => console.error(`${queueName(queue)} closing failed; the next pass retries.`))
+      .finally(() => this.closing.delete(queue));
   }
 
   /** B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). */

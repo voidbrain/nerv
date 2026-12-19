@@ -184,6 +184,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
@@ -1951,6 +1952,8 @@ export class Runtime implements StoreApi {
           approvalId: string;
         }>,
       timeZone: () => config()?.timeZone,
+      // F-185-T37: a finished batch is closed by NERV: its report and sweep from the evidence read through gh.
+      closeEvidence: (batch) => readSweepEvidence(batch),
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
