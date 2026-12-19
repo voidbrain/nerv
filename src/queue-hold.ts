@@ -7,6 +7,7 @@
  */
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { DateLanguage } from './dates.ts';
+import type { QueueCause } from './queue-idle.ts';
 
 /**
  * Review of #1907: how long NERV's hold lasts before the queue is stuck. Queues have no time-based stuck threshold of
@@ -14,38 +15,53 @@ import type { DateLanguage } from './dates.ts';
  */
 export const QUEUE_HOLD_STUCK_MS = 2 * 60 * 60_000;
 
-/** What one step waits on, when it is outside this repository's agent work; null otherwise. */
-function heldOn(id: string, byId: ReadonlyMap<string, WorkGraphNode>, queued: ReadonlySet<string>): string | null {
+/** What NERV holds a queue on, and the kinds of wait behind it (review of #2000: each its own cause). */
+export interface NervHold {
+  on: string[];
+  causes: QueueCause[];
+}
+
+/** What one step waits on, and why, when it is outside this repository's agent work; null otherwise. */
+function heldOn(
+  id: string,
+  byId: ReadonlyMap<string, WorkGraphNode>,
+  queued: ReadonlySet<string>,
+): { on: string; cause: QueueCause } | null {
   const n = byId.get(id);
   // As nextInQueue: the first prerequisite not done holds the step; one in a queue's batch is NERV's own work.
   const d = n?.dependsOn.find((p) => byId.get(p)?.state !== 'done');
   if (!n || !d || queued.has(d)) return null;
   const p = byId.get(d);
-  if (!p || p.repo !== n.repo) return d;
+  // B-441-T08: merged is not verified; an implemented prerequisite is waiting for its verification, which no step run does.
+  const merged = p?.status === 'implemented' ? p.prs.find((pr) => pr.state === 'merged') : undefined;
+  if (merged) return { on: `${d} to be verified (merged in #${merged.number})`, cause: 'verification' };
+  if (!p || p.repo !== n.repo) return { on: d, cause: 'prerequisite' };
   const failing = p.prs.find((pr) => pr.state === 'open' && /fail/i.test(pr.ci ?? ''));
-  if (failing) return `${d} #${failing.number}`;
-  if (p.block?.kind === 'owner') return p.block.id;
-  return isOwnersStep(p) ? d : null;
+  if (failing) return { on: `${d} #${failing.number}`, cause: 'pr-check' };
+  if (p.block?.kind === 'owner') return { on: p.block.id, cause: 'owner' };
+  return isOwnersStep(p) ? { on: d, cause: 'owner' } : null;
 }
 
 /**
- * What each open step waits on, once each, when every one of them is held; null when one is not, or there are none.
+ * What each open step waits on, once each, with its causes, when every one of them is held; null when one is not, or there are none.
  * `queued`: the steps in any queue's batch (a prerequisite there is NERV's own work, never a hold).
  */
 export function nervHold(
   steps: readonly string[],
   nodes: readonly WorkGraphNode[],
   queued: ReadonlySet<string> = new Set(),
-): string[] | null {
+): NervHold | null {
   if (!steps.length) return null;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const on = new Set<string>();
+  const causes = new Set<QueueCause>();
   for (const s of steps) {
     const h = heldOn(s, byId, queued);
     if (h === null) return null;
-    on.add(h);
+    on.add(h.on);
+    causes.add(h.cause);
   }
-  return [...on];
+  return { on: [...on], causes: [...causes] };
 }
 
 /** The queue's wait while NERV holds it. */

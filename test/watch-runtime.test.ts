@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { watchQuiet } from '../src/watch.ts';
+import { watchQuiet, watchQuietEnd } from '../src/watch.ts';
 import { quietNow, setup, trigger } from './fixtures/watch-runtime.ts';
 test('F-026: explicit watch uses local planning once through A/B/C, shares concurrent polls and publishes one separate Hyuga brief', async () => {
   const t = await setup(['{"reply":"Fixture status is ready."}']);
@@ -204,6 +204,19 @@ test('F-026: quiet-hours boundaries follow local wall time with an exclusive end
   ] as const)
     assert.equal(watchQuiet(new Date('2030-01-01T' + at + ':00Z'), 'UTC', { from: '22:00', until: '07:00' }), quiet);
   assert.equal(watchQuiet(new Date('2030-01-01T12:00:00Z'), 'UTC', { from: '09:00', until: '17:00' }), true);
+});
+
+// F-185-T35, review of #1991: the end of quiet hours is 07:00 local on both DST nights, not an hour off.
+test('F-185-T35: quiet hours end at local wall time across both DST changes', () => {
+  const quiet = { from: '22:00', until: '07:00' };
+  const end = (at: string) => watchQuietEnd(new Date(at), 'Europe/Rome', quiet)?.toISOString() ?? null;
+  // Spring 2027-03-28: 00:30Z is 01:30 CET; 07:00 CEST is 05:00Z.
+  assert.equal(end('2027-03-28T00:30:00Z'), '2027-03-28T05:00:00.000Z');
+  // Autumn 2026-10-25: 00:30Z is 02:30 CEST; 07:00 CET is 06:00Z.
+  assert.equal(end('2026-10-25T00:30:00Z'), '2026-10-25T06:00:00.000Z');
+  // An ordinary night, before midnight: 23:15 CET ends 07:00 CET the next day.
+  assert.equal(end('2026-12-19T22:15:00Z'), '2026-12-20T06:00:00.000Z');
+  assert.equal(end('2026-12-19T12:00:00Z'), null);
 });
 
 test('F-026: absent opt-in creates no work, while a subscribed owner completion produces one non-recursive event watch', async () => {
