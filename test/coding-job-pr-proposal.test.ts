@@ -100,28 +100,41 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     const { run, repo, cards } = setup([
       (w) => {
         commit()(w);
+        writeFileSync(armed, ''); // after the job's own start fetch
         return ok;
       },
     ]);
-    // A remote whose upload-pack leaves a marker: any ls-remote or fetch would write it.
+    // A remote whose upload-pack leaves a marker once armed: any later ls-remote or fetch would write it.
+    const armed = join(dirs[0]!, 'remote-armed');
     const marker = join(dirs[0]!, 'remote-touched');
     const origin = join(dirs[0]!, 'origin.git');
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
     git(repo, 'remote', 'add', 'origin', origin);
-    git(repo, 'config', 'remote.origin.uploadpack', `touch ${marker} && git-upload-pack`);
+    git(repo, 'push', '-q', 'origin', 'main');
+    git(repo, 'config', 'remote.origin.uploadpack', `test -e ${armed} && touch ${marker}; git-upload-pack`);
     await run('F-001-T01');
     assert.equal(cards().length, 1, 'the owner card is proposed');
     assert.equal(existsSync(marker), false, 'the remote was never asked');
   });
 
-  it('B-447-T07 the push check fails closed when git does not answer in time', () => {
+  it('B-447-T07 the push check fails closed when git does not answer in time', { timeout: 10_000 }, () => {
     const { repo } = setup([]);
+    // A reachable remote whose upload-pack never answers: ls-remote hangs until the timeout stops it.
+    const origin = join(dirs[0]!, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'config', 'remote.origin.uploadpack', 'sleep 20;:');
     const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
     mkdirSync(dirname(worktree), { recursive: true });
     git(repo, 'worktree', 'add', '-q', '--detach', worktree);
     const head = git(worktree, 'rev-parse', 'HEAD').trim();
     const request = { worktreePath: worktree, baseBranch: 'main', head, remote: 'origin' };
-    assert.match(standingPushRefusal(request, 1) ?? '', /could not be checked/);
+    const started = Date.now();
+    const refusal = standingPushRefusal(request, 500);
+    const elapsed = Date.now() - started;
+    assert.match(refusal ?? '', /could not be checked/);
+    assert.ok(elapsed >= 500, `git waited for the remote until the timeout (${elapsed} ms)`);
+    assert.ok(elapsed < 5_000, `the timeout stopped the wait (${elapsed} ms)`);
   });
 
   it('a job with no commits proposes nothing', async () => {

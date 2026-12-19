@@ -7,8 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "A test shows that when the changed files cannot be computed (no base branch on the remote, or the base commit missing), a queue job's push under a standing approval waits for the owner and the card names why",
-    "A PR proposal does no blocking git fetch on every call: it uses the base tip the job already fetched, or a bounded timeout that fails closed to the owner's card; a test covers the timeout or missing-tip case",
-    "2026-12-19 (queue 2, batch 87): implemented on the job branch, not pushed (NERV pushes and opens the PR). Store.proposeCodingPr reads the remote only when a queue grant might cover the push (pushCover peek); a grant that appears after the read asks the owner. Tests: test/queue-standing-grant.test.ts (base branch missing on the remote asks, card names why), test/coding-job-pr-proposal.test.ts (no remote call without a grant; 1 ms timeout fails closed). Not run here: the job sandbox refuses git init in tests; check:fast green, the touched tests run in CI."
+    "A PR proposal does no blocking git fetch on every call: it uses the base tip the job already fetched, or a bounded timeout that fails closed to the owner's card; a test covers the timeout or missing-tip case"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +35,10 @@
     {
       "pr": 2099,
       "note": "recorded"
+    },
+    {
+      "pr": 2114,
+      "note": "implemented: proposal reads the remote only when a grant may cover it; fail-closed tests"
     }
   ],
   "areas": [
