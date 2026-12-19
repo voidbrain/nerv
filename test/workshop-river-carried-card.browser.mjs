@@ -46,6 +46,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await fixture.open(b);
             const card = `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] bx-step-card')].find((c) => /F-001-T05/.test(c.querySelector('.bx-sc-id').textContent))`;
             await until(`!!${card}?.querySelector('.bx-sc-meta-text')`, 10000);
+            // The store's batches arrive after the first draw, and with them the carry: wait for queue A's kept batch.
+            await until(`/3\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 10000);
+            await until(`/Q-01·0/.test(${card}.querySelector('.bx-sc-meta-text').textContent)`, 10000);
             const meta = `${card}.querySelector('.bx-sc-meta-text')`;
             const text = await evaluate(`${meta}.textContent.replace(/\\s+/g, ' ').trim()`);
             assert.match(text, / · \d+(\.\d+)? h · ~\d\d:\d\d$/, text);
