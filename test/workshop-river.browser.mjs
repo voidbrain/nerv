@@ -43,7 +43,7 @@ const WORDS = {
     day: 'Day',
     zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
     toNow: /Now$/,
-    stack: 'Stack Q-02',
+    stack: 'Stack',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
@@ -84,7 +84,7 @@ const WORDS = {
     day: 'Giorno',
     zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
     toNow: /Adesso$/,
-    stack: 'Impila Q-02',
+    stack: 'Impila',
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
@@ -229,13 +229,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
-          // Bricks 0.23.0 (F-033-T11): each head holds the queue's name and a Stack toggle named in the page's words.
+          // Each head holds the queue's name; since 🧱 Bricks 0.37.0 (F-033-T31) the Stack toggle is on each band,
+          // named in the page's words with the band's label (F-181-T51).
           const heads = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.trim(), h.querySelector('.bx-rv-stack').getAttribute('aria-label')])`,
+            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => h.querySelector('.bx-rv-head-name').textContent.trim())`,
           );
           assert.equal(heads.length, 2);
-          assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
-          assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
+          assert.equal(heads[1].replace(/\u00a0/g, ' '), words.queue);
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack').length`), 0);
+          assert.match(
+            await evaluate(
+              `${river}.querySelector('[data-batch-id="q2-b1"] .bx-bb-stack-toggle').getAttribute('aria-label')`,
+            ),
+            new RegExp(`^${words.stack} \\S+$`),
+          );
           // F-170-T22: the queue count is a plan, said in words until the running queues drive it; F-181-T33 (the
           // mock, replacing F-181-T17's Planned word and info button): one muted line closes the Run block.
           assert.equal(
@@ -346,11 +353,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `the claimed step says it runs: ${JSON.stringify(q1)}`,
           );
           assert.equal((await evaluate(cards('q1-b2'))).length, 3, 'the queued batch lists its steps too');
-          const stackOf = (i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[${i}]`;
-          assert.equal(await evaluate(`${stackOf(0)}.getAttribute('aria-pressed')`), 'true', 'steps shown by default');
-          await evaluate(`${stackOf(0)}.click()`);
-          await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'false'`, 5000);
-          assert.equal((await evaluate(cards('q1-b1'))).length, 0, 'folded to its count');
+          // F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) folds its whole queue, as the queue head's did.
+          const toggle = (b) => `${river}.querySelector('[data-batch-id="${b}"] .bx-bb-stack-toggle')`;
+          assert.equal(
+            await evaluate(`${toggle('q1-b1')}.getAttribute('aria-pressed')`),
+            'true',
+            'steps shown by default',
+          );
+          await evaluate(`${toggle('q1-b1')}.click()`);
+          await until(`${cards('q1-b1')}.length === 0`, 5000);
+          assert.equal((await evaluate(cards('q1-b2'))).length, 0, 'the whole queue folds');
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
           assert.ok((await evaluate(cards('q2-b1'))).length > 0, 'the other queue keeps its steps');
           assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[1]', 'kept on this device');
@@ -361,18 +373,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             words.stackAll,
           );
           await evaluate(`${all}.click()`);
-          await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'true'`, 5000);
+          await until(`${toggle('q1-b1')}?.getAttribute('aria-pressed') === 'true'`, 5000);
           assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[]');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue with its steps');
           await evaluate(`${all}.click()`);
-          await until(
-            `${stackOf(0)}.getAttribute('aria-pressed') === 'false' && ${stackOf(1)}.getAttribute('aria-pressed') === 'false'`,
-            5000,
-          );
+          await until(`${cards('q1-b1')}.length === 0 && ${cards('q2-b1')}.length === 0`, 5000);
           assert.equal((await evaluate(cards('q2-b1'))).length, 0, 'every queue folded');
           await evaluate(`${all}.click()`);
-          await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
+          await until(`${toggle('q2-b1')}?.getAttribute('aria-pressed') === 'true'`, 5000);
 
           // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on); an
           // open card, since 🧱 Bricks 0.34.0 folds a queued band's cards (F-033-T26).

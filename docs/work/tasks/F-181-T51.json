@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-181-T51",
+  "parent": "F-181",
+  "title": "NERV adopts Bricks 0.37.0",
+  "goal": "NERV's web app runs on @voidbrain/bricks 0.37.0 and its River keeps today's stacking after the breaking bx-river stacked change (F-033-T31).",
+  "status": "planned",
+  "acceptance": [
+    "package.json asks for ^0.37.0 and package-lock.json resolves 0.37.0",
+    "bx-river's stacked gets the batch ids of the queues shown as cards and a band's Stack toggle stacks or folds its whole queue, so behaviour stays as today (the per-band toggle itself is F-181-T45)",
+    "build, typecheck, affected unit and River and Workshop browser tests and check:fast pass; the PR lists the changelog items NERV gets and any visual change to look at"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

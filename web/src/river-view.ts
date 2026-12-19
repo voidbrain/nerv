@@ -296,7 +296,7 @@ function storedFlag(key: string): boolean {
         [milestones]="milestones()"
         [parked]="pool().parked"
         [labels]="labels()"
-        [stacked]="shownNames()"
+        [stacked]="stackedBatches()"
         [openGroups]="openGroups()"
         [(zoom)]="zoom"
         [tools]="false"
@@ -307,7 +307,7 @@ function storedFlag(key: string): boolean {
         (apply)="applyWhatIf()"
         (discard)="discardWhatIf()"
         [(selected)]="selected"
-        (stackToggle)="stackToggle($event)"
+        (stackToggle)="bandStackToggle($event)"
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
@@ -1598,6 +1598,16 @@ export class RiverView {
    */
   private readonly folded = signal<readonly number[]>(storedFolds());
   protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
+  /**
+   * F-181-T51: 🧱 Bricks 0.37.0 stacks bands by batch id (F-033-T31): the bands of the queues shown as cards, so a queue
+   * still stacks as a whole until F-181-T45 redoes the per-band toggle.
+   */
+  protected readonly stackedBatches = computed(() => {
+    const shown = new Set(this.shownNames());
+    return this.batches()
+      .filter((b) => shown.has(b.queue))
+      .map((b) => b.id);
+  });
   protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
@@ -1632,6 +1642,11 @@ export class RiverView {
     if (!q) return;
     const now = this.folded();
     this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+  }
+  /** F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) stacks or folds its whole queue, as the queue head's did. */
+  protected bandStackToggle(batch: string): void {
+    const queue = this.batches().find((b) => b.id === batch)?.queue;
+    if (queue) this.stackToggle(queue);
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);

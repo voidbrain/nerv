@@ -97,7 +97,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await text(`${band('q2-b1')}.querySelector('.bx-bb-label')`), 'Q-02·2');
         assert.doesNotMatch(await text(`${band('q2-b1')}.querySelector('bx-badge')`), /Running|In corso/);
         // Folded, each tick draws its state; a skipped one is drawn skipped and the carried one says why.
-        await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
+        await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
         await until(`${a}.querySelectorAll('li[data-state="skipped"]').length === 3`, 10000);
         assert.match(await text(`${a}.querySelector('.bx-bb-meta')`), new RegExp(w.count));
         const carried = `[...${a}.querySelectorAll('.bx-bb-tick')].find((t) => t.getAttribute('aria-label').includes(', ${w.carried}'))`;
