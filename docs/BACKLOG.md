@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 929.25 h agent + 29.75 h owner across 612 open steps of 117 features and 109 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 930.25 h agent + 29.75 h owner across 613 open steps of 117 features and 109 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6509,9 +6509,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3.5 h | `bricks:F-045-T02` | — | 🤖 | — | — |
 
-💻 **→** Next: F-207-T01 — Paste text inside each owner step as code blocks with a copy button; the separate section goes (Planned).
+💻 **→** Next: F-207-T01 — Paste text inside each owner step as code blocks with a copy button; the separate section goes (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6521,10 +6521,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-207-t01"></a>F-207-T01 — Paste text inside each owner step as code blocks with a copy button; the separate section goes | — | 0 h | 2.5 h | Planned | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1598](https://github.com/voidbrain/nerv/pull/1598) 2026-12-13 gap review proposal 5 |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2.5 h | 0 of 1 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-207-t01"></a>F-207-T01 — Paste text inside each owner step as code blocks with a copy button; the separate section goes | — | 0 h | 2.5 h | Implemented; verification pending | — | [F-207-T02](#f-207-t02) | workshop-and-planning | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1598](https://github.com/voidbrain/nerv/pull/1598) 2026-12-13 gap review proposal 5; [PR #2079](https://github.com/voidbrain/nerv/pull/2079) paste blocks in each owner step; separate section gone |
+| 🟢 Small | <a id="f-207-t02"></a>F-207-T02 — The calendar session's text to paste moves onto each step's row | — | 0 h | 1 h | Planned | [F-207-T01](#f-207-t01), `bricks:F-045-T02` | — | workshop-and-planning | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6533,7 +6534,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-207-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1598](https://github.com/voidbrain/nerv/pull/1598) 2026-12-13 gap review proposal 5. — |
+| PR / evidence | Steps: F-207-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1598](https://github.com/voidbrain/nerv/pull/1598) 2026-12-13 gap review proposal 5; [PR #2079](https://github.com/voidbrain/nerv/pull/2079) paste blocks in each owner step; separate section gone. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
