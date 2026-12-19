@@ -514,20 +514,56 @@ export async function readQueuePreview(
 const releases = new ReleaseReader();
 
 /**
+ * B-441-T09: how long POST /api/queues/N/next waits on a freeze before it answers "still freezing": under the
+ * server's 15 s socket timeout, which otherwise drops the request with an empty reply.
+ */
+const QUEUE_NEXT_DEADLINE_MS = 10_000;
+/** B-441-T09: the freeze running for each queue of a store, which a second `next` joins instead of starting another. */
+const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
+
+/**
  * F-185-T14: the queue's next batch, frozen from `work_graph` once its batch is closed (`QueueStore.next`); refused
- * with the reason, nothing frozen, when the work graph cannot be read.
+ * with the reason, nothing frozen, when the work graph cannot be read. B-441-T09: one freeze per queue at a time
+ * (`queue N close` and `queue N next` race), and an answer within the deadline while it still runs.
  */
 export async function readQueueNext(
-  options: { home?: string; toolsProcess: () => ProcessClient },
+  options: { home?: string; toolsProcess: () => ProcessClient; deadlineMs?: number },
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
 ): Promise<QueueNext> {
-  const view = await readLiveIndexGraph(options);
-  if (view.state !== 'ready')
-    throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
-  // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named first.
-  return queues.next(queue, view.graph.nodes, new Date(), await releases.unreleased(view.graph.nodes), named);
+  // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
+  const open = queues.openBatchNext(queue);
+  if (open) return open;
+  const running = freezing.get(queues) ?? new Map<number, Promise<QueueNext>>();
+  freezing.set(queues, running);
+  let freeze = running.get(queue);
+  if (!freeze) {
+    freeze = (async () => {
+      const view = await readLiveIndexGraph(options);
+      if (view.state !== 'ready')
+        throw new Error(
+          `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
+        );
+      // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named
+      // first.
+      return queues.next(queue, view.graph.nodes, new Date(), await releases.unreleased(view.graph.nodes), named);
+    })().finally(() => running.delete(queue));
+    running.set(queue, freeze);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    timer = setTimeout(
+      () =>
+        fail(new Error(`Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`)),
+      options.deadlineMs ?? QUEUE_NEXT_DEADLINE_MS,
+    );
+  });
+  try {
+    return await Promise.race([freeze, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

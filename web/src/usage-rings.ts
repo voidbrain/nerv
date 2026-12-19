@@ -19,11 +19,22 @@ const EVERY_MS = 60_000;
   imports: [BxRingMeter],
   template: `
     @if (view(); as v) {
-      @if (v.state === 'ready' && v.providers.length) {
+      @if (v.state === 'ready' && (v.providers.length || v.noLimit.length)) {
         <ul class="usage" data-testid="usage-rings" [attr.aria-label]="t().usTitle">
+          @for (n of v.noLimit; track n.provider) {
+            <li data-testid="usage-no-limit" [attr.data-provider]="n.provider">
+              <span class="name">{{ providerName(n.provider) }}</span>
+              <span class="age">{{ n.reason === 'local' ? t().usNoQuota : t().usNoLimit }}</span>
+            </li>
+          }
           @for (p of v.providers; track p.provider) {
             <li data-testid="usage-provider" [attr.data-provider]="p.provider">
               <span class="name">{{ providerName(p.provider) }}</span>
+              @if (p.silent) {
+                <span class="age" data-testid="usage-silent" [title]="t().usSilentLong.replace('{c}', p.silent)">{{
+                  t().usSilent
+                }}</span>
+              }
               @if (p.stale) {
                 <span class="age" data-testid="usage-stale" [title]="formatDate(p.observedAt, lang()).full">{{
                   t().usNoReading.replace('{d}', formatDate(p.observedAt, lang()).short)

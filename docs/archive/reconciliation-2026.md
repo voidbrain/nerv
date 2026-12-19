@@ -1205,3 +1205,11 @@ Merge train #2014: #2001, #1858, merged together from main and tested by one CI 
 ## 2026-12-19 — merge train #2019
 
 Merge train #2019: #2015, #2016, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2020
+
+Merge train #2020: #2009, #1999, #1996, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2028
+
+Merge train #2028: #2018, #2013, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

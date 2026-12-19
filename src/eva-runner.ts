@@ -1,3 +1,5 @@
+// EVA runner (F-049): runs one job in a fresh instance of its EVA class, confined by the host sandbox (sandbox-exec on
+// macOS, bwrap on Linux), and discards the instance after.
 import { execFile, spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';

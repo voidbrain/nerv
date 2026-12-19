@@ -744,6 +744,7 @@ function readRiverLines(): boolean {
           [dependencyLines]="riverLines()"
           (dependencyLinesChange)="keepRiverLines($event)"
           [nodes]="graph().nodes"
+          [metDone]="metDone()"
           [repos]="graph().repos"
           [jobs]="jobs()"
           [atLanding]="riverAtLanding()"
@@ -5312,7 +5313,7 @@ export class WorkGraphView {
   });
   private readonly nodeById = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));
   /** F-214-T02: done prerequisites known from the open part's met edges before the done part arrives. */
-  private readonly metDone = computed(() => metPrerequisites(this.graph()));
+  protected readonly metDone = computed(() => metPrerequisites(this.graph()));
   /** F-169-T13: the step's state, what it waits on and the block its chain reaches. */
   protected recapOf(n: WorkGraphNode): StepRecap {
     const byId = this.nodeById();
