@@ -2,8 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { reviewClass, reviewGlobs, type ReviewClass } from '../src/review-class.ts';
-import { parsePrState } from '../src/pr-state.ts';
+import { prReviewClass, reviewClass, reviewGlobs, type ReviewClass } from '../src/review-class.ts';
 
 const verification = JSON.parse(readFileSync('.harness.json', 'utf8')).verification;
 const globs = reviewGlobs(verification)!;
@@ -30,35 +29,22 @@ describe('reviewClass (F-241-T01)', () => {
   ];
   for (const [name, files, want] of table) it(name, () => assert.equal(reviewClass(files, globs), want));
 
-  it('reuses the verification risk list: every risk glob that is not mechanical is security', () => {
+  it('reuses the verification risk list: every risk glob that is not a lockfile is security', () => {
     for (const glob of verification.risk as string[]) {
-      const file = glob.replace('**', 'x/y').replace('*', 'z');
-      if (globs.review.mechanical.length && reviewClass([file], globs) === 'quick') continue;
+      const file = glob.replaceAll('**', 'x/y').replaceAll('*', 'z');
+      if (file.endsWith('package-lock.json')) continue;
       assert.equal(reviewClass([file], globs), 'security', glob);
     }
   });
 
-  it('refuses settings without the review globs', () => {
-    assert.equal(reviewGlobs({ risk: [], documentation: [] }), null);
+  it('refuses settings without the risk and documentation globs', () => {
+    assert.equal(reviewGlobs({ risk: [] }), null);
     assert.equal(reviewGlobs(null), null);
   });
-});
 
-describe('a PR keeps its review class (F-241-T01)', () => {
-  const view = (files: unknown) => ({
-    state: 'OPEN',
-    headRefOid: 'a'.repeat(40),
-    statusCheckRollup: [],
-    files,
-  });
-  it('is set from the changed files when the PR is read', () => {
-    assert.equal(parsePrState('nerv', 1, view([{ path: 'docs/a.md' }])).reviewClass, 'none');
-    assert.equal(
-      parsePrState('nerv', 2, view([{ path: 'src/lander.ts' }, { path: 'docs/a.md' }])).reviewClass,
-      'security',
-    );
-  });
-  it('is design at least when gh gave no file list', () => {
-    assert.equal(parsePrState('nerv', 3, view(undefined)).reviewClass, 'design');
+  it('classes a PR with these globs; files git could not list are security', () => {
+    assert.equal(prReviewClass(['docs/a.md']), 'none');
+    assert.equal(prReviewClass(['src/telegram.ts']), 'security');
+    assert.equal(prReviewClass(null), 'security');
   });
 });
