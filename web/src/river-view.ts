@@ -498,9 +498,7 @@ function storedFlag(key: string): boolean {
       flex: none;
       margin-block-end: var(--bx-space-3);
     }
-    /* The column's four Bricks cards on the workspace tokens. Interim until the Bricks step named in
-       plan-column.ts: a quiet card head (the title in sentence case with no rule under the head, as the mock draws
-       Run, Planned, Unplanned) and a slot card without the step card's 88 px minimum. */
+    /* The column's four Bricks cards on the workspace tokens; Run, Planned and Unplanned are quiet cards. */
     .rv-plan {
       --bx-card-bg: var(--panel);
       --bx-card-border: var(--border);
@@ -508,19 +506,6 @@ function storedFlag(key: string): boolean {
       --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
       --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
-    }
-    .rv-plan ::ng-deep bx-card .bx-card-head {
-      border-block-end: 0;
-      letter-spacing: normal;
-    }
-    /* A slot card holds one line and its chips: not the step card's 88 px (the same Bricks step). */
-    .rv-plan ::ng-deep [data-testid='rv-slot'] .bx-sc[data-size='full'] {
-      min-block-size: 0;
-    }
-    .rv-plan ::ng-deep bx-card .bx-card-title {
-      font-size: 0.95rem;
-      letter-spacing: normal;
-      text-transform: none;
     }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;

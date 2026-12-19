@@ -19,7 +19,7 @@ import { QueueForm } from './queue-form.ts';
   imports: [BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, QueueForm],
   template: `
     <!-- The approved mock: the Run panel, a Bricks card; its head says it is the Timeline's setting. -->
-    <bx-card data-testid="rv-run" [heading]="t().rvRun">
+    <bx-card data-testid="rv-run" [quiet]="true" [heading]="t().rvRun">
       <span bx-card-meta class="rb-meta">{{ t().rvRunSame }}</span>
       @for (row of rows(); track row.key) {
         <div class="rb-row">
