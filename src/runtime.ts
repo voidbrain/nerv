@@ -184,6 +184,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
@@ -1950,6 +1951,9 @@ export class Runtime implements StoreApi {
         this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
           approvalId: string;
         }>,
+      // F-185-T37: a finished batch closes by itself (report and sweep from the queue's data), then the next freezes.
+      sweepEvidence: (batch) => readSweepEvidence(batch),
+      next: (queue) => this.queueNext(queue),
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),

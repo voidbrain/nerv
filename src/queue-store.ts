@@ -153,7 +153,7 @@ export interface QueueControlRow {
 
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
-const REPORT_MAX = 8000;
+export const REPORT_MAX = 8000;
 
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
@@ -437,6 +437,16 @@ export class QueueStore {
   }
 
   /**
+   * F-185-T37: NERV's own report of a batch, rewritten with the freeze's outcome under Next batch once the freeze ran
+   * (the batch is then no longer the latest). The supervisor passes only a report NERV wrote; cut to the report's size.
+   */
+  reportNext(queue: number, batch: number, text: string): void {
+    this.db
+      .prepare('UPDATE queue_closings SET report = ? WHERE queue = ? AND batch = ?')
+      .run(text.slice(0, REPORT_MAX), queue, batch);
+  }
+
+  /**
    * The batch report, plain text with the four headings; replaced while its batch is the latest. F-185-T17: with the
    * agent hours the batch took and whether the agent's context ran out, which the next batches' budget measures.
    */
@@ -620,7 +630,8 @@ export class QueueStore {
    * the run (a first skip) or freezes it by hand.
    * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
    * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
-   * run's `steps`) go first, in their order.
+   * run's `steps`) go first, in their order. B-445-T02: a step in `shipped` (step to the merged PR or main commit that
+   * names it) is frozen with a "verify and close" brief, not as a full coding job.
    */
   next(
     queue: number,
@@ -628,6 +639,7 @@ export class QueueStore {
     now = new Date(),
     unreleased: ReadonlyMap<string, string> = new Map(),
     named: readonly string[] = [],
+    shipped: ReadonlyMap<string, string> = new Map(),
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
@@ -639,7 +651,16 @@ export class QueueStore {
       this.stuck(queue, reasons(), now);
       return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     }
-    const batch = this.freeze(queue, steps, now);
+    // B-445-T02: a step whose work a merged PR or main commit already names is a short verify-and-close check.
+    const briefs = Object.fromEntries(
+      steps
+        .filter((s) => shipped.has(s))
+        .map((s) => [
+          s,
+          `verify and close: ${shipped.get(s)} names it; confirm every acceptance item is on main; do whatever is not`,
+        ]),
+    );
+    const batch = this.freeze(queue, steps, now, { briefs });
     return {
       frozen: true,
       batch,

@@ -14,7 +14,7 @@ import { awaitsVerification } from './queues.ts';
 /** The GitHub CLI with these arguments, its standard output. */
 export type GhRun = (args: string[]) => Promise<string>;
 
-const ghLater: GhRun = async (args) =>
+export const ghLater: GhRun = async (args) =>
   (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 10_000 })).stdout;
 
 const repoOf = (id: string) => id.slice(0, id.indexOf(':'));
