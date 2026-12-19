@@ -4,10 +4,11 @@
   "parent": "B-441",
   "title": "Mark a step from its PR when its job ended without progress",
   "goal": "Mark a step from its PR when its job ended without progress",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a job that ended without progress but whose branch has an open or merged PR gets its step marked from that PR (B-437); one line in the queue log and the message",
-    "2026-12-19, queue job (Q-02 batch 33): implemented in src/queue-supervisor.ts, test first in test/queue-supervisor.test.ts. Review fix (#2022): the PR must be one opened from the ended job's own branch (gh, src/open-prs.ts branchPrs) and open or merged in the live index (merged before open); a reopened step's older merged PR never counts. The line is the step's note and the inbox message."
+    "2026-12-19, queue job (Q-02 batch 33): implemented in src/queue-supervisor.ts, test first in test/queue-supervisor.test.ts. Review fix (#2022): the PR must be one opened from the ended job's own branch (gh, src/open-prs.ts branchPrs) and open or merged in the live index (merged before open); a reopened step's older merged PR never counts. The line is the step's note and the inbox message.",
+    "2026-12-19, closed (derived closing, F-034-T02): #2022 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,13 +29,17 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2022,
       "note": "queue coding job"
+    },
+    {
+      "pr": 2050,
+      "note": "derived closing 2026-12-19"
     }
   ],
   "areas": [

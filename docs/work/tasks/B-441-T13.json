@@ -6,7 +6,8 @@
   "goal": "Re-run a known flaky check once",
   "status": "planned",
   "acceptance": [
-    "Failing test first: a PR check that failed on a test listed as a known flake (B-444, B-459 and the like, read from the records) is re-run once, never twice; one line in the queue log and the message"
+    "Failing test first: a PR check that failed on a test listed as a known flake (B-444, B-459 and the like, read from the records) is re-run once, never twice; one line in the queue log and the message",
+    "Owner 2026-12-19 in chat: \"ok\": NERV re-runs a known flaky check once by itself, with no approval card; never twice"
   ],
   "dependsOn": [],
   "resources": [
