@@ -242,6 +242,70 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
   });
 });
 
+describe(
+  'B-390-T02: a job reads only its own admin folder and the shared Git objects, refs and config',
+  unixOnly,
+  () => {
+    it("reads no other job's admin folder, worktree index or the rest of the common Git folder", () => {
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-reads-')));
+      try {
+        const repo = join(base, 'repo');
+        const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+        execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+        git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
+        const job = join(base, 'repo.worktrees', 'job-b390');
+        git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+        git('worktree', 'add', '-q', '-b', 'coding/other', join(base, 'repo.worktrees', 'job-other'));
+        const { allowRead } = jobSandbox(job, {}).filesystem;
+        const common = join(repo, '.git');
+        const own = join(common, 'worktrees', 'job-b390');
+        const readable = (p: string) => allowRead.some((a) => !relative(a, p).startsWith('..'));
+        for (const p of [
+          join(job, 'src', 'a.ts'),
+          join(own, 'index'),
+          join(own, 'HEAD'),
+          join(own, 'objects', 'ab', 'cdef'),
+          join(common, 'objects', 'ab', 'cdef'),
+          join(common, 'refs', 'heads', 'main'),
+          join(common, 'packed-refs'),
+          join(common, 'config'),
+        ])
+          assert.ok(readable(p), `${p} is readable`);
+        for (const p of [
+          join(common, 'worktrees', 'job-other', 'index'),
+          join(common, 'worktrees', 'job-other', 'objects', 'ab', 'cdef'),
+          join(common, 'worktrees', 'job-other', 'HEAD'),
+          join(common, 'worktrees', 'owner', 'index'),
+          join(common, 'hooks', 'pre-push'),
+          join(common, 'index'),
+        ])
+          assert.ok(!readable(p), `${p} is not readable`);
+      } finally {
+        rmSync(base, { recursive: true, force: true });
+      }
+    });
+
+    it("drops a common Git folder that lies inside NERV's data home", () => {
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-reads-')));
+      try {
+        const home = join(base, 'home');
+        const repo = join(home, '.nerv-app', 'repo');
+        mkdirSync(repo, { recursive: true });
+        const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+        execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+        git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
+        const job = join(home, '.nerv-app', 'repo.worktrees', 'job-b390');
+        git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+        const { allowRead } = jobSandbox(job, { HOME: home, PATH: '/usr/bin' }).filesystem;
+        assert.ok(!allowRead.some((a) => !relative(join(repo, '.git'), a).startsWith('..')));
+        assert.ok(!allowRead.some((a) => !relative(a, join(repo, '.git', 'objects')).startsWith('..')));
+      } finally {
+        rmSync(base, { recursive: true, force: true });
+      }
+    });
+  },
+);
+
 describe('B-378-T02: a job reads in the home folder only its worktree and toolchain', () => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-reads-')));
   after(() => rmSync(home, { recursive: true, force: true }));

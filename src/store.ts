@@ -61,6 +61,7 @@ import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
   approveQueueAllow,
+  approveQueueNight,
   approveStartBatch,
   onGrantRunner,
   parseStartBatchCard,
@@ -1683,6 +1684,14 @@ export class Store {
   /** F-185-T34: the queue.allow executor: approves the queue's grant proposed with this card, re-checked. */
   queueAllow(args: Record<string, unknown>, approvalId: string | undefined) {
     return approveQueueAllow(
+      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
+      args,
+      approvalId,
+    );
+  }
+  /** F-185-T35: the queue.allow_night executor: approves the queue grants proposed with this one card, re-checked. */
+  queueAllowNight(args: Record<string, unknown>, approvalId: string | undefined) {
+    return approveQueueNight(
       { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
       args,
       approvalId,

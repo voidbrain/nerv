@@ -4,7 +4,7 @@
   "parent": "B-450",
   "title": "Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest",
   "goal": "Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A coding-job notice carries its outcome as data on the inbox item and reaches Telegram in HTML parse mode: a bold first line with the outcome emoji (✅ done/PR opened, ❌ failed, ⏸️ waiting on the owner, ⏭️ skipped, 🛑 stopped, ▶️ started), the queue (Q-0N), step ID and title; then PR #N linked and the duration; then at most 3 lines of summary; job text escaped; the quiet-hours digest lists one line per job with the emoji, step and PR; English and Italian; ⏰ only for reminders; a test per outcome, for escaping <script> and &, and for the digest."
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1950 (9866b4529, CI 50305177696 green) merged; tests: test/coding-job-notice.test.ts, test/telegram.test.ts (PR run 50292853974: tests and full suite green); live: src/telegram.ts sends codingNoticeHtml/codingDigest; live install at 1802ff0f5; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1950,
       "note": "coding-job notices by outcome in Telegram HTML, and the digest"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

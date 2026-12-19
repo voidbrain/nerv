@@ -230,9 +230,9 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
   const denyWrite = git ? jobGitDenied(git) : [];
   const nerv = env.NERV_HOME ?? env.NODO_HOME;
   const denyRead = [...(env.HOME ? [real(env.HOME)] : []), ...(nerv ? [real(nerv)] : [])];
-  // B-378-T02: the worktree and its repository's Git folder are read again (a commit reads the shared objects as
-  // alternates, and the config there), then the toolchain.
-  const allowRead = [root, ...(git ? [git.common] : []), ...jobToolchainReads(env, toolDirs(env.HOME))];
+  // B-378-T02, B-390-T02: the worktree and, of its Git folders, only what a commit reads (see `jobGitReads`), then the
+  // toolchain.
+  const allowRead = [root, ...(git ? jobGitReads(git, env) : []), ...jobToolchainReads(env, toolDirs(env.HOME))];
   return {
     enabled: true,
     failIfUnavailable: true,
@@ -241,6 +241,19 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
     network: { allowedDomains: [] as string[], strictAllowlist: true, allowLocalBinding: true },
     filesystem: { allowWrite, denyWrite, denyRead, allowRead },
   };
+}
+
+/**
+ * B-390-T02: what git reads in the repository's common Git folder for a job's `status`, `diff`, `log` and `commit`: the
+ * shared objects (alternates), refs, packed-refs, config and `info` (exclude rules), plus the job's own admin folder.
+ * Never the rest: another job's admin folder (its index and unadopted objects), hooks or the owner's index. A path that
+ * is, holds or lies inside a protected path (NERV's data home, credentials) is dropped.
+ */
+function jobGitReads(git: { common: string; admin: string }, env: NodeJS.ProcessEnv): string[] {
+  const guarded = protectedPaths(env);
+  return [git.admin, ...['objects', 'refs', 'packed-refs', 'config', 'info'].map((f) => join(git.common, f))].filter(
+    (p) => !guarded.some((g) => within(p, g) || within(g, p)),
+  );
 }
 
 /**
