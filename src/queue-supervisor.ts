@@ -318,8 +318,10 @@ export class QueueSupervisor {
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
   private diskStill: number | null = null;
   private diskStillSaid = false;
-  /** B-440-T01: the repositories a sweep is running in now. */
-  private readonly sweeping = new Set<string>();
+  /** B-440-T01: the repositories a sweep is running in now, with that sweep. */
+  private readonly sweeping = new Map<string, Promise<void>>();
+  /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
+  private diskSpell = 0;
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -544,8 +546,11 @@ export class QueueSupervisor {
       this.diskLow = true;
       this.diskStill = null;
       this.diskStillSaid = false;
+      const spell = ++this.diskSpell;
       // B-441-T14: once the sweeps end, one line in the queue log with what they freed; the notice says if still low.
+      // Review of #2024: a sweep still running from an earlier spell is waited for, and only this spell's line is said.
       void this.sweepAll().then(() => {
+        if (spell !== this.diskSpell) return;
         const after = this.deps.freeGB?.();
         if (after === undefined) return;
         const freed = Math.max(0, after - free);
@@ -590,19 +595,25 @@ export class QueueSupervisor {
     }
   }
 
-  /** B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). */
+  /**
+   * B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). Review of #2024:
+   * a repository already being swept is not swept again, and the promise waits for that sweep too.
+   */
   private sweepAll(): Promise<void> {
     const sweep = this.deps.sweep;
     if (!sweep) return Promise.resolve();
     const all: Promise<void>[] = [];
     for (const repo of this.deps.repos()) {
-      if (this.sweeping.has(repo)) continue;
-      this.sweeping.add(repo);
-      all.push(
-        sweep(repo)
-          .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
-          .finally(() => this.sweeping.delete(repo)),
-      );
+      const running = this.sweeping.get(repo);
+      if (running) {
+        all.push(running);
+        continue;
+      }
+      const run = sweep(repo)
+        .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
+        .finally(() => this.sweeping.delete(repo));
+      this.sweeping.set(repo, run);
+      all.push(run);
     }
     return Promise.all(all).then(() => undefined);
   }
