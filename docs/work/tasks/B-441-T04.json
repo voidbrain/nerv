@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Pause the queues whose work waits on something else, and resume them when it clears",
   "goal": "Pause the queues whose work waits on something else, and resume them when it clears",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A queue whose every open step waits on another repository's unreleased work, a failing check or an owner decision is paused by NERV with that reason (shown as 'paused by NERV: waits on 🧱 Bricks 0.36.0'), and resumed by itself when the cause clears; the owner's own Pause or Stop is never undone; failing test first.",
     "2026-12-18 review of #1907: a held queue's notice goes out once per hold spell, held during quiet hours and said at the first pass after, naming what it waits on; a hold past 2 hours (QUEUE_HOLD_STUCK_MS: queues have no time-based stuck threshold of their own) is stuck: status Stuck, health idle since the hold began with cause prerequisite. Failing test first across store, supervisor pass, notice, status and health (test/queue-hold.test.ts)."
@@ -25,15 +25,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1907 (5105215c2, CI 50321844025 green) merged; tests: test/queue-hold.test.ts (PR run 50297995402 green); live: src/queue-supervisor.ts uses nervHold and QUEUE_HOLD_STUCK_MS; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1907
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [
