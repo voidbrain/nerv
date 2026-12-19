@@ -90,6 +90,31 @@ export function readPrinterAccessCode(home: string): string | undefined {
 }
 
 /**
+ * B-456-T01: why a TLS connection to `port` is not the configured printer, or undefined when it is. Its certificate
+ * must name the serial; a resumed session may show no certificate (the FTPS data connection resumes the control
+ * connection's session), and is accepted only when `controlVerified`: the session it resumes is one whose certificate
+ * this module already checked. The CN the device sent is shown as short plain text.
+ */
+export function printerIdentityError(
+  config: LanPrinterConfig,
+  port: number,
+  peer: { cn?: string; resumed: boolean },
+  controlVerified: boolean,
+): string | undefined {
+  if (peer.cn === config.serial) return undefined;
+  if (!peer.cn && peer.resumed && controlVerified) return undefined;
+  const seen = peer.cn
+    ? `its certificate names ${peer.cn.replace(/[^\x20-\x7e]/g, '?').slice(0, 64)}`
+    : peer.resumed
+      ? 'no certificate on a resumed session'
+      : 'no certificate';
+  return `The device at ${config.host} is not printer ${config.serial} on port ${port} (${seen}): nothing was sent.`;
+}
+
+/** The connections whose certificate named the serial: a data connection may resume only one of their sessions. */
+const verified = new WeakSet<Duplex>();
+
+/**
  * The one connection NERV opens to a printer: TLS to the configured address. The certificate must chain to the
  * Bambu Lab authority in `ca` (not the public ones) and name the configured serial (an IP address is not in it).
  */
@@ -105,10 +130,11 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
         port,
         ca,
         rejectUnauthorized: true,
-        checkServerIdentity: (_host, cert) =>
-          cert.subject?.CN === config.serial
-            ? undefined
-            : new Error(`The device at ${config.host} is not printer ${config.serial}: nothing was sent.`),
+        // Node calls this on a full handshake only; a resumed one is judged on secureConnect.
+        checkServerIdentity: (_host, cert) => {
+          const problem = printerIdentityError(config, port, { cn: cert.subject?.CN, resumed: false }, false);
+          return problem ? new Error(problem) : undefined;
+        },
         ...(session ? { session } : {}),
       });
       const timer = setTimeout(() => {
@@ -117,12 +143,20 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
       }, 10_000);
       socket.once('secureConnect', () => {
         clearTimeout(timer);
-        const name = socket.getPeerCertificate()?.subject?.CN;
-        if (name !== config.serial) {
+        const cn = socket.getPeerCertificate()?.subject?.CN;
+        const resumed = Boolean(session) && socket.isSessionReused();
+        const problem = printerIdentityError(
+          config,
+          port,
+          { ...(cn ? { cn } : {}), resumed },
+          resumed && reuse !== undefined && verified.has(reuse),
+        );
+        if (problem) {
           socket.destroy();
-          fail(new Error(`The device at ${config.host} is not printer ${config.serial}: nothing was sent.`));
+          fail(new Error(problem));
           return;
         }
+        if (cn === config.serial) verified.add(socket);
         done(socket);
       });
       socket.once('error', (error) => {
