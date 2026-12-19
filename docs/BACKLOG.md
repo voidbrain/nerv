@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 32 | 17 | 98 | 81 |
+| **This week** | 32 | 17 | 99 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 121 | 143 |
+| **Open** | 121 | 144 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 940.75 h agent + 30 h owner across 621 open steps of 118 features and 112 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 941.75 h agent + 30 h owner across 622 open steps of 118 features and 113 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2179,7 +2179,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
 |---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="b-447-t01"></a>B-447-T01 — Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason | — | 0 h | 1.5 h | Implemented; verification pending | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix |
-| 🟢 Small | <a id="b-447-t02"></a>B-447-T02 — The standing card text (src/queue-start.ts ~457) lists the repositories it covers | — | 0 h | 0.75 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
+| 🟢 Small | <a id="b-447-t02"></a>B-447-T02 — The standing card text (src/queue-start.ts ~457) lists the repositories it covers | — | 0 h | 0.75 h | Implemented; verification pending | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2103](https://github.com/voidbrain/nerv/pull/2103) push gate: owner card names the repositories |
 | 🟢 Small | <a id="b-447-t03"></a>B-447-T03 — Tests for coverBatch refusing a paused queue and a batch that is not waiting | — | 0 h | 0.5 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
 | 🟡 Medium | <a id="b-447-t05"></a>B-447-T05 — Failing test first: a standing approval with no end time gets a default 12-hour end time | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
 | 🟡 Medium | <a id="b-447-t06"></a>B-447-T06 — Failing test first: a job on opencode-local under a standing approval asks with its own card | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
@@ -2201,7 +2201,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-447-T01: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix · B-447-T02: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T04: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T05: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T06: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T07: [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded. — |
+| PR / evidence | Steps: B-447-T01: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix · B-447-T02: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2103](https://github.com/voidbrain/nerv/pull/2103) push gate: owner card names the repositories · B-447-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T04: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T05: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T06: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T07: [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -4934,6 +4934,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-468-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="b-471"></a>[🐞 B-471](#top)
+
+**A queue you paused shows 'waiting' on its head, not 'paused'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-471-T01 — A queue you paused shows 'waiting' on its head, not 'paused' (Planned).
+
+| | |
+|---|---|
+| **Issue** | Since B-441-T08 (live 2026-12-19), queue health has three states (working, waiting, idle) and an owner-paused or stopped queue falls into 'waiting'. Owner 2026-12-19, after pausing queues 3 and 4: 'Queues 3 and 4 says waiting instead of paused'. The reason line says 'paused: Resume takes its next ready step', but the state on the queue head reads waiting, like a queue held by the PR limit. |
+| **Reproduce** | Pause a queue (POST /api/queues/controls with queue 3 and action pause), then GET /api/queues/health: state is 'waiting'. |
+| **Check** | A failing test first: a queue with control 'paused' reports state 'paused' (and 'stopped' for Stop) in queue health and on the River's queue head, in Italian and English; a queue held by NERV or the PR limit still reports 'waiting'. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-471-t01"></a>B-471-T01 — A queue you paused shows 'waiting' on its head, not 'paused' | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #2105](https://github.com/voidbrain/nerv/pull/2105) record |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-471.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-471-T01: [PR #2105](https://github.com/voidbrain/nerv/pull/2105) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
