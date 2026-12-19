@@ -4,7 +4,7 @@
   "parent": "F-221",
   "title": "Tests: queue_grants migration and an expiring switch card",
   "goal": "Tests: queue_grants migration and an expiring switch card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Follow-up to #1993: a migration test opens a database without queue_grants and finds the table after start; a switch card that expires unanswered leaves the queue held, switches nothing and says so; both tests run in CI"
   ],
@@ -33,6 +33,10 @@
   "prs": [
     {
       "pr": 2033,
+      "note": "recorded"
+    },
+    {
+      "pr": 2063,
       "note": "recorded"
     }
   ],
