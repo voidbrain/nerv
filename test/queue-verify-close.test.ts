@@ -91,7 +91,7 @@ describe('B-445-T02 the freeze', () => {
     assert.match(brief(T4)!, /^verify and close: PR #8 names it/);
     assert.equal(brief(T5), undefined);
     // B-445 review of #2011: a PR body that only mentions a step must not close unfinished work.
-    assert.match(brief(T3)!, /confirm the work is on main; if it is not, do the step/);
+    assert.match(brief(T3)!, /confirm every acceptance item is on main; do whatever is not/);
   });
 
   it('freezes every step as a normal job when no evidence is given', () => {

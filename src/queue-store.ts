@@ -647,7 +647,7 @@ export class QueueStore {
         .filter((s) => shipped.has(s))
         .map((s) => [
           s,
-          `verify and close: ${shipped.get(s)} names it; confirm the work is on main; if it is not, do the step`,
+          `verify and close: ${shipped.get(s)} names it; confirm every acceptance item is on main; do whatever is not`,
         ]),
     );
     const batch = this.freeze(queue, steps, now, { briefs });
