@@ -248,7 +248,9 @@ export function approveQueueAllow(
 ): { queue: number; approved: true; until: string | null } {
   const card = parseAllowCard(args);
   const s = stores.grants.standing(card.queue);
-  if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId)
+  // B-444-T04: the card is visible to the owner as soon as the Ledger writes it, before the supervisor writes its id on the
+  // grant (`approval` null). An approval in that gap is for this grant when every check below holds, and binds the card.
+  if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId))
     throw new Error(
       `This card is not the card ${queueName(card.queue)} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
     );
@@ -264,6 +266,7 @@ export function approveQueueAllow(
   )
     throw new Error("The card's runner, model or end differ from the ones proposed for this queue: nothing runs.");
   if (s.until !== null && s.until <= now.toISOString()) throw new Error("The card's end has passed: nothing runs.");
+  if (s.approval === null) stores.grants.setStandingApproval(s.id, approvalId);
   if (!stores.grants.approveStanding(s.id, approvalId, now)) throw new Error('This card was already decided.');
   return { queue: card.queue, approved: true, until: s.until };
 }
