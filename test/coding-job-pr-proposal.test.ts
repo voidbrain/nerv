@@ -15,7 +15,8 @@ const dirs: string[] = [];
 const stores: Store[] = [];
 afterEach(() => {
   for (const s of stores.splice(0)) s.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // Retries: on Windows a process that just ended can hold its folder for a moment (B-447-T07's killed remote).
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 const git = (cwd: string, ...args: string[]) =>
@@ -119,11 +120,13 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
 
   it('B-447-T07 the push check fails closed when git does not answer in time', { timeout: 10_000 }, () => {
     const { repo } = setup([]);
-    // A reachable remote whose upload-pack never answers: ls-remote hangs until the timeout stops it.
+    // A reachable remote whose upload-pack never answers: ls-remote hangs until the timeout stops it. The hang reads
+    // its stdin to the end, so it ends when the killed git closes the pipe: on Windows a `sleep` outlived git and held
+    // the temporary folder, and the cleanup failed with EPERM.
     const origin = join(dirs[0]!, 'origin.git');
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
     git(repo, 'remote', 'add', 'origin', origin);
-    git(repo, 'config', 'remote.origin.uploadpack', 'sleep 20;:');
+    git(repo, 'config', 'remote.origin.uploadpack', 'cat >/dev/null;:');
     const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
     mkdirSync(dirname(worktree), { recursive: true });
     git(repo, 'worktree', 'add', '-q', '--detach', worktree);
