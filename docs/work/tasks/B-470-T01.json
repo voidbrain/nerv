@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-470-T01",
+  "parent": "B-470",
+  "title": "NERV's own lander never lands: the service cannot find gh",
+  "goal": "NERV's own lander never lands: the service cannot find gh",
+  "status": "planned",
+  "acceptance": [
+    "A test runs the lander with the service's environment (no shell PATH) and gh is found (absolute path from config or a PATH that includes Homebrew); a missing gh fails at once with one owner-facing line instead of retrying while it holds the lock"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2098,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-249-T02",
+  "parent": "F-249",
+  "title": "Send only important Telegram notices at once; the rest go to the digest and the dashboard",
+  "goal": "Send only important Telegram notices at once; the rest go to the digest and the dashboard",
+  "status": "planned",
+  "acceptance": [
+    "Every proactive notice carries the level chosen in F-249-T01; a setting notices.telegramLevel (important | info | all, default important per the owner 2026-12-19) decides what Telegram gets at once; below the level a notice waits for the daily digest (the B-446 digest) and stays visible on the dashboard; the owner can change the level in chat (/notifiche or settings) in Italian and English; a test per level and a join test from a queue notice through delivery"
+  ],
+  "dependsOn": [
+    "F-249-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2098,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
