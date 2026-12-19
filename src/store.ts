@@ -12,7 +12,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import type { CodingJobAgentRunner, CodingJobPrOpener } from './coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -497,6 +497,10 @@ export class Store {
     }
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
+    // B-447-T01: a push that changes guard or harness files, or whose files cannot be checked, is never approved by a
+    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network).
+    const refusal = standingPushRefusal(args);
+    let askReason: string | undefined;
     // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
     // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
     // either lands before the check (no cover) or waits until the approval is written.
@@ -508,6 +512,10 @@ export class Store {
         this.queueCount(),
       );
       if (!cover) return undefined;
+      if (refusal) {
+        askReason = refusal;
+        return undefined;
+      }
       // B-450 review: the job's line is kept until its push answers, so a restart or a rejection still writes it.
       if (proposal.line)
         this.db
@@ -531,6 +539,7 @@ export class Store {
         stage: 'production',
         args: { ...args },
         approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+        ...(askReason ? { askReason } : {}),
       });
       if (result.outcome !== 'approval' || !result.approvalId)
         throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
