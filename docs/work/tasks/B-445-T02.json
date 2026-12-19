@@ -4,7 +4,7 @@
   "parent": "B-445",
   "title": "Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check",
   "goal": "Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Before a freeze, the queue looks for a merged PR or a commit on main that names the step ID, or names it as part of a broader change. If one is found, the step goes in as a short 'verify and close' check (confirm the work, then close the step), not a full coding job. Evidence: nerv:B-441-T03 got three job runs (#1906, #1914, and one on 2026-12-17) before being skipped as too big; nerv:F-238-T03 was mostly done by #1916 while its record still said planned. Failing test first: a step whose ID a merged PR or main commit names (alone, and inside a broader change) is frozen as verify-and-close, and a step with no such evidence is frozen as a normal job."
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Implemented 2026-12-19 on the NERV job branch for B-445-T02: shippedSteps (src/queues.ts) and QueueStore.next's shipped argument (src/queue-store.ts); failing test first in test/queue-verify-close.test.ts. The caller that reads merged PRs and main commits is B-445-T07.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -605,7 +605,8 @@ export class QueueStore {
    * the run (a first skip) or freezes it by hand.
    * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
    * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
-   * run's `steps`) go first, in their order.
+   * run's `steps`) go first, in their order. B-445-T02: a step in `shipped` (step to the merged PR or main commit that
+   * names it) is frozen with a "verify and close" brief, not as a full coding job.
    */
   next(
     queue: number,
@@ -613,6 +614,7 @@ export class QueueStore {
     now = new Date(),
     unreleased: ReadonlyMap<string, string> = new Map(),
     named: readonly string[] = [],
+    shipped: ReadonlyMap<string, string> = new Map(),
   ): QueueNext {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
@@ -628,7 +630,16 @@ export class QueueStore {
       this.stuck(queue, reasons(), now);
       return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     }
-    const batch = this.freeze(queue, steps, now);
+    // B-445-T02: a step whose work a merged PR or main commit already names is a short verify-and-close check.
+    const briefs = Object.fromEntries(
+      steps
+        .filter((s) => shipped.has(s))
+        .map((s) => [
+          s,
+          `verify and close: ${shipped.get(s)} names it; confirm the work is on main, then close the step`,
+        ]),
+    );
+    const batch = this.freeze(queue, steps, now, { briefs });
     return {
       frozen: true,
       batch,

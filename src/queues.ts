@@ -107,6 +107,29 @@ export function skipMark(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNo
   ]);
 }
 
+/** B-445-T02: work already on main: a merged PR or a main commit of `repo`, by its name ("PR #7") and its words. */
+export interface ShippedWork {
+  repo: string;
+  ref: string;
+  text: string;
+}
+
+/**
+ * B-445-T02: for each step of `steps` (repo:ID), the first of `sources` (newest first) of its repository whose text
+ * names its ID, alone or inside a broader change ("B-441-T03, B-441-T04 and ..."). The ID is a whole token: B-001-T05
+ * is not named by B-001-T050.
+ */
+export function shippedSteps(steps: readonly string[], sources: readonly ShippedWork[]): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const step of steps) {
+    const [repo, id] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
+    const named = new RegExp(`(?<![A-Za-z0-9-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
+    const source = sources.find((s) => s.repo === repo && named.test(s.text));
+    if (source) found.set(step, source.ref);
+  }
+  return found;
+}
+
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
