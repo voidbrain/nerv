@@ -24,13 +24,15 @@ const ORDER = { en: ['Order', 'Hours left', 'Priority'], it: ['Ordine', 'Ore rim
 const shown = (table) => `JSON.stringify({
   heads: [...document.querySelectorAll('${table} thead th')].map((h) => h.textContent.trim()),
   sort: document.querySelector('${table} thead th').getAttribute('aria-sort'),
-  rows: [...document.querySelectorAll('${table} tbody tr:not(.panel-row)')].map((r) => [...r.cells].slice(0, 2).map((c) => c.textContent.trim())),
+  rows: [...document.querySelectorAll('${table} tbody tr:not(.bx-data-table-panel-row)')].map((r) => [...r.cells].slice(0, 2).map((c) => c.textContent.trim())),
 })`;
 const press = (table, head) =>
   `[...document.querySelectorAll('${table} thead th')].find((h) => h.textContent.trim() === ${JSON.stringify(head)}).querySelector('button').click()`;
 
 /** The text of each cell of the table outside its wrap column whose boxes sit on more than one line. */
-const broken = (table) => `[...document.querySelectorAll('${table} tbody tr:not(.panel-row) td:not([data-wrap])')]
+const broken = (
+  table,
+) => `[...document.querySelectorAll('${table} tbody tr:not(.bx-data-table-panel-row) td:not([data-wrap])')]
   .filter((td) => {
     const range = document.createRange();
     range.selectNodeContents(td);
