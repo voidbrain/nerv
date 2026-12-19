@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 31 | 17 | 95 | 81 |
+| **This week** | 31 | 17 | 96 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 120 | 140 |
+| **Open** | 120 | 141 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 930.25 h agent + 29.75 h owner across 613 open steps of 117 features and 109 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 931.25 h agent + 29.75 h owner across 614 open steps of 117 features and 110 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -603,6 +603,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-469"></a>[🐞 B-469](#top)
+
+**Main red after the paste sections: a browser test outside the suite and two hand-built disclosures**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-469-T01 — Main red after the paste sections: a browser test outside the suite and two hand-built disclosures (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Since PR #2079 landed, every PR's Windows shards fail two repo-wide tests that main's own CI does not run: test/paste-blocks-phone.browser.mjs is in no browser group of evals/suite.json, and web/src/agenda-card.ts and web/src/group-panel.ts hand-build their To paste sections with a details element instead of bx-disclosure. |
+| **Reproduce** | On origin/main a4d13c1b1: node --test test/browser-suite-coverage.test.ts test/bricks-first.test.ts fails 'every browser test runs in CI' (paste-blocks-phone.browser.mjs missing) and the F-178-T02 web/src test (agenda-card.ts and group-panel.ts hand-build a disclosure). |
+| **Check** | Failing tests (already committed, red on main): test/browser-suite-coverage.test.ts and test/bricks-first.test.ts. After the fix both pass, and agenda-card, paste-blocks-phone, workshop-calendar-paste, plan-column-panel and workshop-river browser tests stay green after npm run build. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-469-t01"></a>B-469-T01 — Main red after the paste sections: a browser test outside the suite and two hand-built disclosures | — | 0 h | 1 h | Implemented; verification pending | ci-and-tests | [PR #2100](https://github.com/voidbrain/nerv/pull/2100) suite entry; two bx-disclosure swaps |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-469.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-469-T01: [PR #2100](https://github.com/voidbrain/nerv/pull/2100) suite entry; two bx-disclosure swaps. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
 
 </details>
 
