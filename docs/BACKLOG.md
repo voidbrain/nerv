@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 939.25 h agent + 30 h owner across 620 open steps of 118 features and 112 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 940.75 h agent + 30 h owner across 621 open steps of 118 features and 112 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1757,59 +1757,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-447"></a>[🐞 B-447](#top)
-
-**A standing queue approval runs unreviewed job PRs that can change CI workflows, and its card never names the repositories**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 6.75 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-447-T01 — Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason (Planned).
-
-| | |
-|---|---|
-| **Issue** | Post-merge security review of #1888 (F-185-T34), 2026-12-18. The standing queue card names one queue, runner and model, but no repository. Steps and end time are optional, so the default card has no limit and lasts until Pause or Stop. Under it, batches start in every repository in codingRepos, and job PRs open with no diff review: the coding.push_pr executor (src/executors.ts ~1719) checks only the head and the branch name, so a job's edits to .github/workflows run in CI unreviewed. opencode-local jobs run unsandboxed (src/coding-agents.ts:93) while the grant lives in SQLite. Found OK: Pause, Stop, limits, push refs and merge cards; tests cover the refusals at test/queue-standing-grant.test.ts:269-598. |
-| **Reproduce** | Approve a standing queue card with no steps and no end time; a job in any codingRepos repository edits .github/workflows and its push opens a PR with no card; CI runs the changed workflow. |
-| **Check** | A push under a standing approval whose diff touches .github/ falls back to a card with the reason; the standing card names the repositories it covers; coverBatch refusals are tested; the owner decided the default limit and the opencode-local question. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
-|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="b-447-t01"></a>B-447-T01 — Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason | — | 0 h | 1.5 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟢 Small | <a id="b-447-t02"></a>B-447-T02 — The standing card text (src/queue-start.ts ~457) lists the repositories it covers | — | 0 h | 0.75 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟢 Small | <a id="b-447-t03"></a>B-447-T03 — Tests for coverBatch refusing a paused queue and a batch that is not waiting | — | 0 h | 0.5 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟡 Medium | <a id="b-447-t05"></a>B-447-T05 — Failing test first: a standing approval with no end time gets a default 12-hour end time | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
-| 🟡 Medium | <a id="b-447-t06"></a>B-447-T06 — Failing test first: a job on opencode-local under a standing approval asks with its own card | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 6 steps recorded) | 6.75 h | 1 of 6 completed | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-447-t04"></a>B-447-T04 — Owner decision: should a standing approval default to an end time or a step limit, and may opencode-local stay allowed under one | — | 0 h | Completed | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-447.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-447-T01: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T02: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T04: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T05: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T06: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-18 |
-| Verification | Pending |
-| Reviewed | 2026-12-18 |
-
-</details>
-
----
-
 ### <a id="b-449"></a>[🐞 B-449](#top)
 
 **A queue whose open step waits on an implemented-but-not-done prerequisite sits idle with no visible reason (cause 'other')**
@@ -2206,6 +2153,60 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-17 |
 | Verification | Pending |
 | Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-447"></a>[🐞 B-447](#top)
+
+**A standing queue approval runs unreviewed job PRs that can change CI workflows, and its card never names the repositories**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 8.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-447-T01 — Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Post-merge security review of #1888 (F-185-T34), 2026-12-18. The standing queue card names one queue, runner and model, but no repository. Steps and end time are optional, so the default card has no limit and lasts until Pause or Stop. Under it, batches start in every repository in codingRepos, and job PRs open with no diff review: the coding.push_pr executor (src/executors.ts ~1719) checks only the head and the branch name, so a job's edits to .github/workflows run in CI unreviewed. opencode-local jobs run unsandboxed (src/coding-agents.ts:93) while the grant lives in SQLite. Found OK: Pause, Stop, limits, push refs and merge cards; tests cover the refusals at test/queue-standing-grant.test.ts:269-598. |
+| **Reproduce** | Approve a standing queue card with no steps and no end time; a job in any codingRepos repository edits .github/workflows and its push opens a PR with no card; CI runs the changed workflow. |
+| **Check** | A push under a standing approval whose diff touches .github/ falls back to a card with the reason; the standing card names the repositories it covers; coverBatch refusals are tested; the owner decided the default limit and the opencode-local question. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
+|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="b-447-t01"></a>B-447-T01 — Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason | — | 0 h | 1.5 h | Implemented; verification pending | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix |
+| 🟢 Small | <a id="b-447-t02"></a>B-447-T02 — The standing card text (src/queue-start.ts ~457) lists the repositories it covers | — | 0 h | 0.75 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
+| 🟢 Small | <a id="b-447-t03"></a>B-447-T03 — Tests for coverBatch refusing a paused queue and a batch that is not waiting | — | 0 h | 0.5 h | Planned | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
+| 🟡 Medium | <a id="b-447-t05"></a>B-447-T05 — Failing test first: a standing approval with no end time gets a default 12-hour end time | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
+| 🟡 Medium | <a id="b-447-t06"></a>B-447-T06 — Failing test first: a job on opencode-local under a standing approval asks with its own card | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
+| 🟡 Medium | <a id="b-447-t07"></a>B-447-T07 — Standing-approval push check: test its error path and keep the base lookup off the blocking path | — | 0 h | 1.5 h | Planned | security | 🤖 | [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 7 steps recorded) | 8.25 h | 1 of 7 completed | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-447-t04"></a>B-447-T04 — Owner decision: should a standing approval default to an end time or a step limit, and may opencode-local stay allowed under one | — | 0 h | Completed | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-447.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-447-T01: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix · B-447-T02: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-447-T04: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T05: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T06: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T07: [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
@@ -5615,7 +5616,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-305-t01"></a>B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal | — | 0 h | 2 h | Implemented; verification pending | security | [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded |
-| 🟡 Medium | <a id="b-305-t03"></a>B-305-T03 — Triage the four CodeQL alerts opened in src/ since 2026-12-13 (146, 148, 150, 151) | — | 0 h | 1.5 h | Planned | security | [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded |
+| 🟡 Medium | <a id="b-305-t03"></a>B-305-T03 — Triage the four CodeQL alerts opened in src/ since 2026-12-13 (146, 148, 150, 151) | — | 0 h | 1.5 h | Planned | security | [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded; [PR #2097](https://github.com/voidbrain/nerv/pull/2097) implementation |
 | 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 3.5 h | 1 of 3 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -5633,7 +5634,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded · B-305-T02: [PR #1607](https://github.com/voidbrain/nerv/pull/1607) owner decision: SARIF filter before upload · B-305-T03: [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded. — |
+| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded · B-305-T02: [PR #1607](https://github.com/voidbrain/nerv/pull/1607) owner decision: SARIF filter before upload · B-305-T03: [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded; [PR #2097](https://github.com/voidbrain/nerv/pull/2097) implementation. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-10 |
