@@ -4,7 +4,7 @@
 // (a stub lander would hide the cases that matter). Neutral invented data.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -308,6 +308,46 @@ describe('B-441-T18: verdicts are read again just before a queued PR lands', () 
       assert.equal(row.reason, reason);
       assert.equal(notices.length, 1, notices.join('\n'));
       assert.equal(existsSync(marker), false);
+    });
+
+  // Review of #2122: a row requested while the check runs must be read too, never started unread.
+  const raceTool = (log: string) => {
+    const file = join(dir, 'stub-args.mjs');
+    writeFileSync(
+      file,
+      `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)));`,
+    );
+    return file;
+  };
+  const E = 'e'.repeat(40);
+  for (const [mode, first] of [
+    ['train', { verdict: 'APPROVE', head: D }],
+    ['one', { verdict: 'CHANGES', head: D }],
+  ] as const)
+    it(`${mode}: a row requested while the verdict check runs is read before it can land`, async () => {
+      const log = join(dir, `race-${mode}`);
+      rmSync(log, { force: true });
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const { lander } = setup(['13'], raceTool(log), {
+        readVerdict: async (_repo, n) => {
+          await gate;
+          return n === 13 ? first : null;
+        },
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, mode);
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      lander.request({ repo: 'alpha', pr: 14, head: E }, mode); // no verdict at all
+      release();
+      await lander.settled('alpha');
+      await lander.settled('alpha');
+      const ran = existsSync(log) ? (JSON.parse(readFileSync(log, 'utf8')) as string[]) : [];
+      assert.equal(ran.includes('14'), false, `the tool ran with ${ran.join(' ')}`);
+      assert.equal(ran.includes('13'), mode === 'train');
+      const row14 = lander.rows().find((r) => r.pr === 14)!;
+      assert.equal(row14.state, 'not-ready');
+      assert.equal(row14.reason, 'no review verdict');
     });
 
   it('an APPROVE naming the current head lands', async () => {
