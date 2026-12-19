@@ -20,7 +20,7 @@ import {
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
-import { heldText, nervHold, QUEUE_HOLD_STUCK_MS } from './queue-hold.ts';
+import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   queueName,
@@ -287,7 +287,7 @@ export class QueueSupervisor {
   /** B-441-T04, review of #1907: each held queue's spell: since when, and whether its notice went out. */
   private holds = new Map<number, { since: string; said: boolean }>();
   /** What each queue held in this pass waits on. */
-  private heldOn = new Map<number, string[]>();
+  private heldOn = new Map<number, NervHold>();
   private ticking?: Promise<void>;
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
@@ -503,11 +503,11 @@ export class QueueSupervisor {
       }
       const hold = this.holds.get(st.queue) ?? { since: now.toISOString(), said: false };
       this.holds.set(st.queue, hold);
-      st.causes = ['prerequisite'];
+      st.causes = on.causes;
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
-        this.deps.notify(this.words.held(queueName(st.queue), on.join(', ')));
+        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')));
       }
     }
   }
@@ -1058,7 +1058,7 @@ export class QueueSupervisor {
         ? null
         : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
     if (held) {
-      st.held = st.wait = heldText(held, this.deps.language());
+      st.held = st.wait = heldText(held.on, this.deps.language());
       this.heldOn.set(queue, held);
       return;
     }
@@ -1068,7 +1068,7 @@ export class QueueSupervisor {
       const label =
         q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));
       waits.push(w.waitsOn(q.step, q.on, label));
-      causes.add('prerequisite');
+      causes.add(q.queue === 'verification' ? 'verification' : 'prerequisite');
     }
     // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
     // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.

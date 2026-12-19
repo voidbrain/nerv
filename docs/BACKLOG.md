@@ -873,9 +873,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-390-T02 — Narrow a job's Git reads: objects, refs, packed-refs, config and its own admin folder (Planned).
+💻 **→** Next: B-390-T02 — Narrow a job's Git reads: objects, refs, packed-refs, config and its own admin folder (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -887,7 +887,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-390-t02"></a>B-390-T02 — Narrow a job's Git reads: objects, refs, packed-refs, config and its own admin folder | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1661](https://github.com/voidbrain/nerv/pull/1661) recorded from the merge review |
+| 🟡 Medium | <a id="b-390-t02"></a>B-390-T02 — Narrow a job's Git reads: objects, refs, packed-refs, config and its own admin folder | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #1661](https://github.com/voidbrain/nerv/pull/1661) recorded from the merge review; [PR #1998](https://github.com/voidbrain/nerv/pull/1998) queue job PR |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -905,7 +905,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-390-T01: [PR #1667](https://github.com/voidbrain/nerv/pull/1667) fix: git about a job names its Git folders outright; the job sandbox writes only its own index, HEAD, logs, branch and objects; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-390-T02: [PR #1661](https://github.com/voidbrain/nerv/pull/1661) recorded from the merge review. — |
+| PR / evidence | Steps: B-390-T01: [PR #1667](https://github.com/voidbrain/nerv/pull/1667) fix: git about a job names its Git folders outright; the job sandbox writes only its own index, HEAD, logs, branch and objects; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-390-T02: [PR #1661](https://github.com/voidbrain/nerv/pull/1661) recorded from the merge review; [PR #1998](https://github.com/voidbrain/nerv/pull/1998) queue job PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
@@ -1893,7 +1893,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="b-441-t03"></a>B-441-T03 — Fix by itself what NERV can fix, each fix logged | — | 0 h | 3 h | Planned | — | — | updates-and-reliability | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record |
 | 🟢 Small | <a id="b-441-t05"></a>B-441-T05 — Owner check: a day of queues with no idle spell left untold | — | 0 h | 1 h | Planned | — | — | updates-and-reliability | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record |
 | 🟢 Small | <a id="b-441-t07"></a>B-441-T07 — Queue health names the standing approval's step limit when it has been used up, not 'other' | — | 0 h | 0.75 h | Planned | — | — | workshop-and-planning | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟡 Medium | <a id="b-441-t08"></a>B-441-T08 — Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded |
+| 🟡 Medium | <a id="b-441-t08"></a>B-441-T08 — Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency | — | 0 h | 2 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR |
 | 🟢 Small | <a id="b-441-t09"></a>B-441-T09 — Failing test first: POST /api/queues/N/next on an already frozen batch answers at once | — | 0 h | 1 h | Planned | — | — | workshop-and-planning | [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded |
 | 🟡 Medium | <a id="b-441-t06"></a>B-441-T06 — The River shows each queue's health from GET /api/queues/health | — | 0 h | 1.5 h | Planned | [B-441-T01](#b-441-t01) | — | workshop-and-planning | [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded |
 | 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 13.25 h | 1 of 9 completed | | | | |
@@ -1913,7 +1913,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded. — |
+| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
