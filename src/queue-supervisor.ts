@@ -43,6 +43,8 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
+import { closingReport, closingSweep, type ClosingFailure } from './queue-closing.ts';
+import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type StuckReason } from './queue-store.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
@@ -101,6 +103,13 @@ export interface QueueSupervisorDeps {
   freeGB?(): number;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
   sweep?(repo: string): Promise<void>;
+  /**
+   * F-185-T37: the evidence for a finished batch's closing (its steps' PRs and CI runs, as `readSweepEvidence` reads
+   * them). Absent: NERV does not close a batch by itself.
+   */
+  closingEvidence?(b: QueueBatch): ReadonlyMap<string, StepEvidence>;
+  /** F-185-T37: freezes the queue's next batch once its batch is closed (the `queue N next` the agent session ran). */
+  freezeNext?(queue: number): Promise<unknown>;
   now?(): Date;
 }
 
@@ -313,6 +322,8 @@ export class QueueSupervisor {
   private diskSaid = false;
   /** B-440-T01: the repositories a sweep is running in now. */
   private readonly sweeping = new Set<string>();
+  /** F-185-T37: the batches ("queue:batch") whose next batch was asked for after their closing. */
+  private readonly frozenAfter = new Set<string>();
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -452,6 +463,8 @@ export class QueueSupervisor {
         this.sweptBatch.set(queue, b.batch);
         this.sweepAll();
       }
+      // F-185-T37: a finished batch is closed by NERV (report and sweep from its own data), then the next one freezes.
+      if (!running && !st.control && queue <= count) await this.closeFinished(queue, b, now);
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
       const g = this.store.grants.get(queue, b.batch);
@@ -496,6 +509,54 @@ export class QueueSupervisor {
     this.idleSince = trackIdle(this.idleSince, out, count, now);
     // A hold past its limit is idle since the hold began, so health names it at once.
     for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
+  }
+
+  /**
+   * F-185-T37: when every step of the queue's latest batch is done or skipped and no agent runs it, writes the report
+   * from the queue's data and records the sweep from the proposal, each only when still open (an agent's own closing
+   * stands), then asks for the next batch (retried each pass until the freeze answers). A batch frozen before closings
+   * has no row and is left alone.
+   */
+  private async closeFinished(queue: number, b: QueueBatch, now: Date): Promise<void> {
+    const read = this.deps.closingEvidence;
+    if (!read || b.steps.some((s) => s.state === 'open')) return;
+    const outside = this.store.agent(queue, b.batch);
+    if (outside && !outside.ended) return;
+    const closing = this.store.closing(queue, b.batch);
+    if (!closing) return;
+    if (closing.sweep === 'open' || !closing.report) {
+      let evidence: ReadonlyMap<string, StepEvidence>;
+      try {
+        evidence = read(b);
+      } catch {
+        return void console.error(
+          `${queueName(queue)} closing: the evidence could not be read; the next pass retries.`,
+        );
+      }
+      const items = sweepProposal(b, evidence);
+      const sweep = closingSweep(items);
+      if (closing.sweep === 'open') this.store.sweep(queue, sweep.state, sweep.note.slice(0, 500), now);
+      if (!closing.report) {
+        const failures: ClosingFailure[] = [];
+        for (const s of b.steps) {
+          const last = this.store.grants
+            .jobs(queue, b.batch)
+            .filter((j) => j.step === s.step)
+            .at(-1);
+          if (last?.state === 'failed' && s.state !== 'done')
+            failures.push({ step: s.step, cause: this.failure(last).en.reason });
+        }
+        this.store.report(queue, closingReport(queue, b, evidence, failures, sweep.note, items), now);
+      }
+    }
+    const key = `${queue}:${b.batch}`;
+    if (!this.deps.freezeNext || this.frozenAfter.has(key) || this.store.night(queue)) return;
+    try {
+      await this.deps.freezeNext(queue);
+      this.frozenAfter.add(key);
+    } catch {
+      console.error(`${queueName(queue)} closing: the next batch could not be frozen; the next pass retries.`);
+    }
   }
 
   /**

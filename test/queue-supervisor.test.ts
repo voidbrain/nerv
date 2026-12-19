@@ -1102,3 +1102,71 @@ describe('B-445-T01 the skip mark is taken at skip time', () => {
     assert.match(r.note, /alpha:F-001-T02 not carried: skipped \(too big\), unchanged since/);
   });
 });
+
+// F-185-T37: NERV closes a finished batch by itself (report and sweep from its own data), then the next one freezes.
+describe('F-185-T37 closing a finished batch without a session', () => {
+  const evidence = (pr: string) =>
+    new Map([
+      [
+        A1,
+        {
+          task: { acceptance: ['Invented acceptance.'] },
+          pr: { state: pr, mergeCommit: pr === 'MERGED' ? 'abcdef0123456789' : null },
+          runs: [
+            {
+              databaseId: 9,
+              workflowName: 'ci',
+              status: 'completed',
+              conclusion: 'success',
+              attempt: 1,
+              event: 'push',
+              headBranch: 'main',
+            },
+          ],
+        },
+      ],
+    ]);
+  function closing(pr: string) {
+    const h = harness({ queues: 1 });
+    const froze: number[] = [];
+    h.deps.closingEvidence = () => evidence(pr);
+    h.deps.freezeNext = async (q) => void froze.push(q);
+    h.queues.freeze(1, [A1, A2]);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.queues.progress(1, A2, { state: 'skipped', note: 'owner question: which runner?' });
+    return { h, froze };
+  }
+
+  it('writes the report and the sweep from queue state, then asks for the next batch, with no CLI call', async () => {
+    const { h, froze } = closing('MERGED');
+    await h.supervisor.tick();
+    const c = h.queues.closing(1)!;
+    assert.equal(c.sweep, 'skipped');
+    assert.match(c.note!, /1 to close \(alpha:F-001-T01\)/);
+    assert.match(c.report!, /Landed\n- alpha:F-001-T01 · #7 merged/);
+    assert.match(c.report!, /Waiting on the owner\n- alpha:F-001-T02: owner question: which runner\?/);
+    assert.deepEqual(froze, [1]);
+    await h.supervisor.tick();
+    assert.deepEqual(froze, [1], 'asked once per batch');
+  });
+
+  it('lists an open PR as in review', async () => {
+    const { h } = closing('OPEN');
+    await h.supervisor.tick();
+    assert.match(h.queues.closing(1)!.report!, /alpha:F-001-T01 · #7 in review/);
+  });
+
+  it('leaves a closing an agent wrote first, and does nothing while a step is open', async () => {
+    const { h } = closing('MERGED');
+    h.queues.sweep(1, 'skipped', 'agent sweep');
+    h.queues.report(1, 'Landed\nFailed\nWaiting on the owner\nNext batch\nagent wrote this');
+    await h.supervisor.tick();
+    assert.equal(h.queues.closing(1)!.note, 'agent sweep');
+    assert.match(h.queues.closing(1)!.report!, /agent wrote this/);
+    const open = harness({ queues: 1 });
+    open.deps.closingEvidence = () => new Map();
+    open.queues.freeze(1, [A1]);
+    await open.supervisor.tick();
+    assert.equal(open.queues.closing(1)!.report, null);
+  });
+});

@@ -184,6 +184,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
@@ -1967,6 +1968,9 @@ export class Runtime implements StoreApi {
           return [];
         }
       },
+      // F-185-T37: a finished batch is closed from the queue's own data, then its next batch freezes.
+      closingEvidence: (b) => readSweepEvidence(b),
+      freezeNext: (queue) => this.queueNext(queue),
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
         ? {
