@@ -69,7 +69,16 @@ interface Row {
 }
 
 function setup(
-  options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runner?: RunnerChoice; agentFile?: string } = {},
+  options: {
+    nodes?: WorkGraphNode[];
+    language?: 'en' | 'it';
+    runner?: RunnerChoice;
+    agentFile?: string;
+    /** B-447-T01: files on main before the job starts (path -> content). */
+    baseFiles?: Record<string, string>;
+    /** B-447-T01: the fake agent moves this file (from -> to) instead of writing one. */
+    agentMove?: [string, string];
+  } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
   dirs.push(root);
@@ -78,6 +87,10 @@ function setup(
   const repo = join(root, 'alpha');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   writeFileSync(join(repo, 'a.txt'), '1\n');
+  for (const [file, content] of Object.entries(options.baseFiles ?? {})) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), content);
+  }
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'a');
   git(repo, 'remote', 'add', 'origin', origin);
@@ -95,9 +108,12 @@ function setup(
     runnerFor: () => async (worktree, prompt) => {
       agents.push(prompt);
       if (hold) await hold;
-      const file = options.agentFile ?? `b-${agents.length}.txt`;
-      mkdirSync(dirname(join(worktree, file)), { recursive: true });
-      writeFileSync(join(worktree, file), 'b\n');
+      if (options.agentMove) git(worktree, 'mv', ...options.agentMove);
+      else {
+        const file = options.agentFile ?? `b-${agents.length}.txt`;
+        mkdirSync(dirname(join(worktree, file)), { recursive: true });
+        writeFileSync(join(worktree, file), 'b\n');
+      }
       git(worktree, 'add', '.');
       git(worktree, 'commit', '-qm', `step ${agents.length}`);
       return ok;
@@ -817,6 +833,63 @@ describe(
       };
       assert.match(card.card, /standing approval/i, 'the card names why it asks');
       assert.match(card.card, /\.github\//, 'and the path');
+    });
+
+    // The repository's guard and harness files: .harness.json itself, the files it lists as copied, forked or adapted
+    // (the guard among them), and .claude/settings.json, where the guard's agent adapter is wired.
+    const harness = JSON.stringify({
+      copied: { 'tools/guard.mjs': 'core/tools/guard.mjs' },
+      forked: { 'tools/forked-check.mjs': 'core/tools/forked-check.mjs' },
+      adapted: { 'AGENTS.md': 'core/AGENTS.md' },
+    });
+    const asks = async (h: ReturnType<typeof setup>, path: string) => {
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, null, `the push touching ${path} waits for the owner`);
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const card = h.store.db.prepare('SELECT card FROM approvals WHERE id = ?').get(push.approvalId) as {
+        card: string;
+      };
+      assert.match(card.card, /standing approval/i, 'the card names why it asks');
+      assert.ok(card.card.includes(path), `and the path ${path}`);
+    };
+    for (const path of [
+      '.github/dependabot.yml',
+      '.harness.json',
+      '.claude/settings.json',
+      'tools/guard.mjs',
+      'tools/forked-check.mjs',
+      'AGENTS.md',
+    ])
+      it(`a job that edits ${path}: its push asks the owner`, async () => {
+        await asks(setup({ agentFile: path, baseFiles: { '.harness.json': harness } }), path);
+      });
+    it('a job that edits a harness file with no .harness.json on main: .harness.json it adds asks', async () => {
+      await asks(setup({ agentFile: '.harness.json' }), '.harness.json');
+    });
+    it('a job that moves a workflow out of .github/: its push asks, naming the old path', async () => {
+      await asks(
+        setup({
+          baseFiles: { '.github/workflows/ci.yml': 'on: push\n' },
+          agentMove: ['.github/workflows/ci.yml', 'ci.yml'],
+        }),
+        '.github/workflows/ci.yml',
+      );
+    });
+    it('a file the harness does not list still pushes under the standing approval', async () => {
+      const h = setup({ baseFiles: { '.harness.json': harness } });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, 'approve', 'covered by the standing approval');
+      assert.equal(h.opened.length, 1, 'its PR opened');
     });
   },
 );
