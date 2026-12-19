@@ -78,7 +78,8 @@ test('an older settings save reply never overwrites a newer change', { timeout: 
   const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
   const dialog = q('.rv-tools nerv-queue-form bx-dialog');
   const open = q('.rv-tools [data-testid="qf-open"] button');
-  const rows = `[...document.querySelectorAll('[data-testid="rv-run"] [data-testid="rv-run-row"] summary')]`;
+  // The queues that run now share one Run row; each queue + Queue added names its runner there.
+  const rows = `[...document.querySelectorAll('[data-testid="rv-run"] [data-testid="rv-run-agent"]')].filter((a) => a.textContent.includes('claude'))`;
   const addQueue = async (/** @type {(js: string) => Promise<unknown>} */ evaluate, until) => {
     await evaluate(`${open}.click()`);
     await until(`!!${dialog}.querySelector('dialog[open]')`, 5000);
