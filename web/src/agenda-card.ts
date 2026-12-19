@@ -1,6 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { BxCopyBlock } from '@voidbrain/bricks/components';
 import type { Agenda } from '../../src/agenda.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
@@ -26,7 +27,7 @@ const EVERY_MS = 60_000;
  */
 @Component({
   selector: 'nerv-agenda-card',
-  imports: [Panel, NgTemplateOutlet, RouterLink],
+  imports: [BxCopyBlock, Panel, NgTemplateOutlet, RouterLink],
   template: `
     <nerv-panel [heading]="t().agTitle" headingId="dash-agenda">
       @if (read(); as r) {
@@ -45,10 +46,12 @@ const EVERY_MS = 60_000;
                   <li [attr.data-key]="s.id">
                     <ng-container *ngTemplateOutlet="row; context: { $implicit: s }" />
                     @if (s.paste.length) {
-                      <p class="paste-label">{{ t().agPaste }}</p>
-                      @for (p of s.paste; track p) {
-                        <code class="paste" data-testid="ag-paste">{{ p }}</code>
-                      }
+                      <details class="paste" data-testid="ag-paste">
+                        <summary>{{ t().agPaste }}</summary>
+                        @for (p of s.paste; track p) {
+                          <bx-copy-block [text]="p" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
+                        }
+                      </details>
                     }
                   </li>
                 } @empty {
@@ -180,14 +183,23 @@ const EVERY_MS = 60_000;
       color: var(--accent);
     }
     .meta,
-    .empty,
-    .paste-label {
+    .empty {
       color: var(--muted);
       font-size: 12px;
     }
-    .paste-label {
+    .paste {
       flex-basis: 100%;
-      margin: 0;
+      min-width: 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .paste bx-copy-block {
+      margin-block-start: 4px;
+      /* bx-copy-block reads the Bricks tokens: map them to the workspace's. */
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-surface-sunken: var(--bg);
     }
     code {
       font-size: 12px;

@@ -114,7 +114,9 @@ for (const [language, words] of /** @type {const} */ ([
           const todo = await evaluate(text('[data-testid="ag-todo"] li'));
           assert.match(todo, /^🚦 Alpha:F-001-T01 · Invented F-001-T01 0.25 h/);
           assert.deepEqual(
-            await evaluate(`[...document.querySelectorAll('[data-testid="ag-paste"] bx-copy-block code')].map((c) => c.textContent)`),
+            await evaluate(
+              `[...document.querySelectorAll('[data-testid="ag-paste"] bx-copy-block code')].map((c) => c.textContent)`,
+            ),
             ['nerv open full'],
           );
           // F-207-T01: the copy button puts exactly the block's text on the clipboard.

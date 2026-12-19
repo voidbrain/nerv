@@ -91,7 +91,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(q('[data-testid="tl-cal-paste"]') + ' === null'), true, 'no separate section');
           await until(`!!${q('nerv-timeline [data-cal-session]')}`, 10000);
           await evaluate(`${q('nerv-timeline [data-cal-session]')}.click()`);
-          const paste = '[data-testid="group-panel"] [data-testid="gp-paste"]';
+          const paste = 'nerv-group-panel [data-testid="gp-paste"]';
           await until(`!!${q(paste)}`, 10000);
           assert.match(await evaluate(text(paste + ' summary')), new RegExp(`F-001-T01.*${w.paste}`));
           await evaluate(`${q(paste + ' summary')}.click()`);

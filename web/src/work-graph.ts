@@ -134,6 +134,7 @@ import {
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import { StallAlerts } from './stall-alerts.ts';
 import {
+  BxCopyBlock,
   BxDialog,
   BxDraftBar,
   BxDisclosure,
@@ -313,6 +314,7 @@ function readRiverLines(): boolean {
   imports: [
     StepNote,
     MockCompare,
+    BxCopyBlock,
     BxDialog,
     PrButtons,
     BxDisclosure,
@@ -1448,14 +1450,13 @@ function readRiverLines(): boolean {
                 @if (sel.ownerKind !== 'decision') {
                   <p>
                     <span class="wg-recap-label">{{ t().wgBriefDo }}</span>
-                    @if (stepPaste().length) {
-                      @for (c of stepPaste(); track c) {
-                        <code>{{ c }}</code>
-                      }
-                    } @else {
+                    @if (!stepPaste().length) {
                       {{ sel.title }}
                     }
                   </p>
+                  @for (c of stepPaste(); track c) {
+                    <bx-copy-block [text]="c" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
+                  }
                 }
                 @if (sel.ownerKind !== 'procedure') {
                   <p>
