@@ -230,6 +230,8 @@ export class LandingZoneReader {
   private kept?: { at: number; view: { state: 'ready'; lists: RepoList[] } | LandingZoneView };
   /** F-191-T13: NERV's own landings at the last gh read: when they change, the lists are read again at once. */
   private ownSeen = '';
+  /** F-238-T05: PRs read on their own, by repo#number. */
+  private readonly viewed = new Map<string, { at: number; merged: boolean; row: Record<string, unknown> }>();
   private readonly run: (args: string[]) => string | Promise<string>;
   private readonly now: () => number;
   private readonly held: (repo: string) => LanderHold | null;
@@ -246,7 +248,52 @@ export class LandingZoneReader {
     this.own = own;
   }
 
-  async read(repos: PrRepos): Promise<LandingZoneView> {
+  /**
+   * F-238-T05: a PR a batch names that the repository's newest 30 do not hold, read on its own (`gh pr view`). A merged
+   * one never changes and is kept; any other is kept as long as the lists are. A PR gh cannot read is left out.
+   */
+  private async namedRows(
+    lists: readonly RepoList[],
+    named: readonly { repo: string; pr: number }[],
+    now: number,
+  ): Promise<Map<string, Record<string, unknown>[]>> {
+    const rows = new Map<string, Record<string, unknown>[]>();
+    const listed = new Set(
+      lists.flatMap(([repo, list]) =>
+        (Array.isArray(list) ? (list as Record<string, unknown>[]) : []).map((r) => `${repo}#${r?.number}`),
+      ),
+    );
+    const repoNames = new Set(lists.map(([repo]) => repo));
+    for (const { repo, pr } of named) {
+      const key = `${repo}#${pr}`;
+      if (!repoNames.has(repo) || listed.has(key)) continue;
+      listed.add(key);
+      let row = this.viewed.get(key);
+      if (!row || (!row.merged && now - row.at >= CACHE_MS)) {
+        try {
+          const raw = JSON.parse(
+            await this.run([
+              'pr',
+              'view',
+              String(pr),
+              '--repo',
+              `voidbrain/${repo}`,
+              '--json',
+              `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
+            ]),
+          ) as Record<string, unknown>;
+          row = { at: now, merged: String(raw?.state).toUpperCase() === 'MERGED', row: raw };
+          this.viewed.set(key, row);
+        } catch {
+          continue;
+        }
+      }
+      rows.set(repo, [...(rows.get(repo) ?? []), row.row]);
+    }
+    return rows;
+  }
+
+  async read(repos: PrRepos, named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     const now = this.now();
     const own = this.own().filter((r) => r.state === 'waiting' || r.state === 'running');
     const seen = own.map((r) => `${r.repo}#${r.pr}:${r.state}:${r.updated}`).join(' ');
@@ -257,9 +304,12 @@ export class LandingZoneReader {
         ? this.kept.view
         : await this.readLists(repos, now);
     if (!('lists' in fresh)) return fresh;
+    const extra = await this.namedRows(fresh.lists, named, now);
     return {
       state: 'ready',
-      prs: fresh.lists.flatMap(([repo, list]) => prLandings(repo, list)),
+      prs: fresh.lists.flatMap(([repo, list]) =>
+        prLandings(repo, [...(Array.isArray(list) ? list : []), ...(extra.get(repo) ?? [])]),
+      ),
       trains: fresh.lists.flatMap(([repo, list, runs]) => {
         const rows = new Map(
           (list as Record<string, unknown>[]).flatMap((r) =>
