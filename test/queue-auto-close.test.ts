@@ -8,6 +8,7 @@ import { closeBatch } from '../src/queue-close.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import type { QueueNext } from '../src/queue-store.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { sweepProposal, type StepEvidence } from '../src/queue-sweep.ts';
 
@@ -39,14 +40,16 @@ const inReview: StepEvidence = {
 
 function world(evidence: Map<string, StepEvidence>, next?: (queue: number) => Promise<QueueNext>) {
   const db = new DatabaseSync(':memory:');
+  let nodes: WorkGraphNode[] = [];
+  let queues = 1;
   const q = new QueueStore(db);
   const clock = new Date('2030-01-08T10:00:00Z');
   let now = clock;
   let asked = 0;
   const supervisor = new QueueSupervisor({
     db,
-    settings: () => ({ queues: 1 }),
-    nodes: async () => [],
+    settings: () => ({ queues }),
+    nodes: async () => nodes,
     repos: () => ['alpha'],
     queueRunner: () => DEFAULT_QUEUE_RUNNER,
     localModel: () => undefined,
@@ -70,6 +73,12 @@ function world(evidence: Map<string, StepEvidence>, next?: (queue: number) => Pr
     supervisor,
     clock,
     asked: () => asked,
+    setNodes: (n: WorkGraphNode[]) => {
+      nodes = n;
+    },
+    setQueues: (n: number) => {
+      queues = n;
+    },
     later: (ms: number) => {
       now = new Date(now.getTime() + ms);
     },
@@ -164,6 +173,49 @@ describe('F-185-T37 NERV closes a finished batch by itself', () => {
     w.later(6 * 60_000);
     await w.supervisor.tick();
     assert.equal(w.asked(), 2, 'the wait doubles');
+  });
+
+  // Review of #2027: the wait clears when the work graph changes, on Resume and when the queue count rises, so a
+  // queue whose freeze found nothing starts within one pass of a step becoming startable, not up to an hour later.
+  const nothing = async (): Promise<QueueNext> => ({ frozen: false, batch: null, note: 'no step can start now.' });
+  const startable = (id: string) => ({ id, agentReady: true }) as WorkGraphNode;
+  const waiting = async () => {
+    const w = world(new Map(), nothing);
+    w.q.freeze(1, [A], new Date('2030-01-08T09:00:00Z'));
+    w.q.progress(1, A, { state: 'skipped', note: 'later' }, w.clock);
+    await w.supervisor.tick();
+    assert.equal(w.asked(), 1);
+    w.later(60_000);
+    await w.supervisor.tick();
+    assert.equal(w.asked(), 1, 'nothing changed: it waits');
+    return w;
+  };
+
+  it('asks again in the next pass once a step becomes startable', async () => {
+    const w = await waiting();
+    w.setNodes([startable(NEXT)]);
+    w.later(60_000);
+    await w.supervisor.tick();
+    assert.equal(w.asked(), 2, 'the graph changed: it asks at once');
+    w.later(60_000);
+    await w.supervisor.tick();
+    assert.equal(w.asked(), 2, 'the same graph again: it waits');
+  });
+
+  it('asks again on Resume', async () => {
+    const w = await waiting();
+    w.q.setControl(1, 'paused', w.clock);
+    await w.supervisor.tick();
+    await w.supervisor.control(1, 'resume');
+    assert.equal(w.asked(), 2);
+  });
+
+  it('asks again when the queue count rises', async () => {
+    const w = await waiting();
+    w.setQueues(2);
+    w.later(60_000);
+    await w.supervisor.tick();
+    assert.equal(w.asked(), 2);
   });
 
   it('says the next batch could not start, with the error, apart from the closing', async () => {
