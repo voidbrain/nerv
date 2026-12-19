@@ -356,6 +356,33 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
   });
 
+  it('B-408: a job that ends with a result after a reply was cut keeps the reservation, the short count beside it', async () => {
+    const { deps, spend } = setup({ cost: 0.3 });
+    const credit = deps.credit;
+    const grant = credit.grant;
+    // The proxy marked a reply cut mid-stream (a dropped connection the SDK retried): its count holds the input only.
+    credit.grant = async (budgetUsd: number) => ({
+      ...(await grant(budgetUsd)),
+      usage: () => ({ tokens: 1160, costUsd: 0.3, cut: true }),
+    });
+    const db = (spend as unknown as { db: DatabaseSync }).db;
+    const out = await createClaudeSdkRunner({ ...deps, query: fakeSdk(() => success(0.3)).query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.testPassed, true);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
+    assert.deepEqual(
+      { ...db.prepare('SELECT usd, counted_usd, settled FROM api_credit_spend').get() },
+      {
+        usd: 1,
+        counted_usd: 0.3,
+        settled: 0,
+      },
+    );
+  });
+
   it('B-387: a timed-out job settles its reservation to its real usage, zero when none is known', async () => {
     const { deps, spend } = setup({ cost: 0 });
     const query: SdkQuery = ({ options }) =>

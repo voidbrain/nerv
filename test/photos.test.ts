@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateSurface } from '../shared/surface.ts';
+import { validateSurface } from '@voidbrain/bricks/contract';
 import { CookingSessions } from '../src/cooking-session.ts';
 import { toRecipeSurface } from '../src/documents.ts';
 import { execute } from '../src/executors.ts';

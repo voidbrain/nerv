@@ -519,7 +519,7 @@ export class QueueSupervisor {
         // Review of #1888: a queue above the count runs on no grant; its running job's push asks.
         if (this.deps.coverBatch) this.store.grants.endStanding(queue, this.words.aboveCount, now);
         // Draining: the running job finishes; nothing new starts until the count rises again.
-        st.wait = running ? this.words.drains : g?.state === 'approved' ? this.words.above : null;
+        st.wait = running ? this.words.drains : this.words.above;
         continue;
       }
       const outside = this.store.agent(queue, b.batch);
@@ -1086,7 +1086,11 @@ export class QueueSupervisor {
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
-        request: allowRequest(args, this.deps.language(), { now: ctx.now, ...(timeZone ? { timeZone } : {}) }),
+        request: allowRequest(args, this.deps.language(), {
+          now: ctx.now,
+          repos: this.deps.repos(),
+          ...(timeZone ? { timeZone } : {}),
+        }),
         tool: 'queue.allow',
         args: { ...args },
       });
