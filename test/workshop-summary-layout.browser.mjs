@@ -18,8 +18,10 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const CHART_SVG = 'measured by textContrast in test/work-graph.browser.mjs';
 const AXE = axeRun('[data-testid="li-summary"]', {
-  '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
-  '[data-testid="li-summary-solution"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-projects"] .bx-data-table-mark-btn':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
+  '[data-testid="li-summary-solution"] .bx-data-table-mark-btn':
+    'measured by textContrast in test/workshop-summary.browser.mjs',
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
@@ -186,7 +188,7 @@ for (const [language, words] of /** @type {const} */ ([
             'the queues field is labelled',
           );
           const box = (id) =>
-            `(() => { const c = ${field(id)}.querySelector('select, input').getBoundingClientRect(); const l = ${field(id)}.closest('bx-form-field').querySelector('.text').getBoundingClientRect(); return { top: Math.round(c.top - l.bottom), height: Math.round(c.height) }; })()`;
+            `(() => { const c = ${field(id)}.querySelector('select, input').getBoundingClientRect(); const l = ${field(id)}.closest('bx-form-field').querySelector('.bx-form-field-text').getBoundingClientRect(); return { top: Math.round(c.top - l.bottom), height: Math.round(c.height) }; })()`;
           const queues = await evaluate(box('sm-queues'));
           const hours = await evaluate(box('sm-hours'));
           assert.ok(queues.top >= 0 && hours.top >= 0, `labels on top: ${JSON.stringify([queues, hours])}`);
@@ -194,7 +196,7 @@ for (const [language, words] of /** @type {const} */ ([
           // B-319: both labels' tops and both fields' tops line up at every width (the longer label wrapped to two
           // lines and the row aligned the fields' bottoms, so the shorter label sat a line lower); when narrow the result
           // ("4 h a day", F-166-T31) goes below the fields.
-          const tops = `(() => { const at = (id, sel) => (sel ? document.querySelector('[data-testid="' + id + '"]').closest('bx-form-field').querySelector(sel) : document.querySelector('[data-testid="' + id + '"]')).getBoundingClientRect(); return { labels: [at('sm-queues', '.text').top, at('sm-hours', '.text').top], fields: [at('sm-queues', 'select').top, at('sm-hours', 'input').top], fieldBottom: at('sm-hours', 'input').bottom, basis: at('sm-total').top }; })()`;
+          const tops = `(() => { const at = (id, sel) => (sel ? document.querySelector('[data-testid="' + id + '"]').closest('bx-form-field').querySelector(sel) : document.querySelector('[data-testid="' + id + '"]')).getBoundingClientRect(); return { labels: [at('sm-queues', '.bx-form-field-text').top, at('sm-hours', '.bx-form-field-text').top], fields: [at('sm-queues', 'select').top, at('sm-hours', 'input').top], fieldBottom: at('sm-hours', 'input').bottom, basis: at('sm-total').top }; })()`;
           for (const width of [320, 1024, 1600]) {
             await page('Emulation.setDeviceMetricsOverride', {
               width,
@@ -237,7 +239,7 @@ for (const [language, words] of /** @type {const} */ ([
           const title = (chart) => `document.querySelector('${chart} [id^="bx-chart-title"]')?.textContent.trim()`;
           const donut = title('bx-donut-chart');
           assert.equal(await evaluate(donut), words.open);
-          const legend = `[...document.querySelectorAll('bx-donut-chart .legend-label')].map((l) => l.textContent.trim())`;
+          const legend = `[...document.querySelectorAll('bx-donut-chart .bx-chart-frame-legend-label')].map((l) => l.textContent.trim())`;
           assert.ok(!(await evaluate(legend)).includes(words.done), 'no done record while Open');
           const toggle = `document.querySelector('[data-testid="li-charts-controls"] [data-testid="sm-chart-show-done"] [role="switch"]')`;
           assert.equal(await evaluate(`${toggle}.getAttribute('aria-checked')`), 'false');

@@ -38,6 +38,7 @@ import {
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
+import { ApiCreditSpend } from './claude-sdk-runner.ts';
 import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
@@ -186,7 +187,7 @@ import {
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore } from './usage-allowance.ts';
+import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import type { LandGreenResult } from './queue-land.ts';
@@ -1875,6 +1876,15 @@ export class Runtime implements StoreApi {
   runnerLastStarts(): Map<string, string> {
     this.orderDrafts();
     return runnerLastStarts(this.healthDb!);
+  }
+  /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
+  apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
+    this.orderDrafts();
+    const spend = new ApiCreditSpend(this.healthDb!);
+    return {
+      grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
+      spentSince: (asOf) => spend.spentSince(asOf),
+    };
   }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {

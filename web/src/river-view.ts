@@ -297,7 +297,8 @@ function storedFlag(key: string): boolean {
         [milestones]="milestones()"
         [parked]="pool().parked"
         [labels]="labels()"
-        [stacked]="shownNames()"
+        [stacked]="stackedBatches()"
+        [stackedNote]="true"
         [openGroups]="openGroups()"
         [(zoom)]="zoom"
         [tools]="false"
@@ -308,7 +309,7 @@ function storedFlag(key: string): boolean {
         (apply)="applyWhatIf()"
         (discard)="discardWhatIf()"
         [(selected)]="selected"
-        (stackToggle)="stackToggle($event)"
+        (stackToggle)="bandStackToggle($event)"
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
@@ -497,9 +498,7 @@ function storedFlag(key: string): boolean {
       flex: none;
       margin-block-end: var(--bx-space-3);
     }
-    /* The column's four Bricks cards on the workspace tokens. Interim until the Bricks step named in
-       plan-column.ts: a quiet card head (the title in sentence case with no rule under the head, as the mock draws
-       Run, Planned, Unplanned) and a slot card without the step card's 88 px minimum. */
+    /* The column's four Bricks cards on the workspace tokens; Run, Planned and Unplanned are quiet cards. */
     .rv-plan {
       --bx-card-bg: var(--panel);
       --bx-card-border: var(--border);
@@ -508,18 +507,10 @@ function storedFlag(key: string): boolean {
       --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
     }
-    .rv-plan ::ng-deep bx-card .head {
-      border-block-end: 0;
-      letter-spacing: normal;
-    }
-    /* A slot card holds one line and its chips: not the step card's 88 px (the same Bricks step). */
-    .rv-plan ::ng-deep [data-testid='rv-slot'] .bx-sc[data-size='full'] {
-      min-block-size: 0;
-    }
-    .rv-plan ::ng-deep bx-card .title {
-      font-size: 0.95rem;
-      letter-spacing: normal;
-      text-transform: none;
+    /* Bricks' quiet card keeps its 12 px title; the mock draws Run, Planned and Unplanned a step larger. Interim
+       until Bricks gives the card title a size token (docs/design/ui-families.md section 7). */
+    .rv-plan ::ng-deep bx-card.bx-card-quiet .bx-card-title {
+      font-size: var(--bx-font-size-md);
     }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;
@@ -1627,6 +1618,16 @@ export class RiverView {
    */
   private readonly folded = signal<readonly number[]>(storedFolds());
   protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
+  /**
+   * F-181-T51: 🧱 Bricks 0.37.0 stacks bands by batch id (F-033-T31): the bands of the queues shown as cards, so a queue
+   * still stacks as a whole until F-181-T45 redoes the per-band toggle.
+   */
+  protected readonly stackedBatches = computed(() => {
+    const shown = new Set(this.shownNames());
+    return this.batches()
+      .filter((b) => shown.has(b.queue))
+      .map((b) => b.id);
+  });
   protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
@@ -1661,6 +1662,11 @@ export class RiverView {
     if (!q) return;
     const now = this.folded();
     this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+  }
+  /** F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) stacks or folds its whole queue, as the queue head's did. */
+  protected bandStackToggle(batch: string): void {
+    const queue = this.batches().find((b) => b.id === batch)?.queue;
+    if (queue) this.stackToggle(queue);
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);

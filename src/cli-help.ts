@@ -83,9 +83,11 @@ export const HELP_GROUPS: HelpGroup[] = [
     commands: [
       {
         name: 'memory',
-        args: 'list|add|edit|forget|history|episodes',
-        about: 'Confirmed facts (Lilith)',
-        usage: ['memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes'],
+        args: 'list|add|edit|forget|history|episodes|forget-episode|restore-episode',
+        about: 'Confirmed facts and recalled episodes (Lilith)',
+        usage: [
+          'memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes | forget-episode ID | restore-episode ID',
+        ],
       },
       { name: 'instrumentality', about: 'Run fact consolidation; proposals wait for you' },
       {

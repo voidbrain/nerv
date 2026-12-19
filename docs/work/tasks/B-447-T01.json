@@ -4,7 +4,7 @@
   "parent": "B-447",
   "title": "Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason",
   "goal": "Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A push under a standing approval whose diff touches .github/ falls back to a card with the reason; the standing card names the repositories it covers; coverBatch refusals are tested; the owner decided the default limit and the opencode-local question."
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1927,
       "note": "record"
+    },
+    {
+      "pr": 2099,
+      "note": "failing tests, then the fix"
     }
   ],
   "areas": [

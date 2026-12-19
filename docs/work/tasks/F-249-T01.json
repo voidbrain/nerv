@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-249-T01",
+  "parent": "F-249",
+  "title": "List every proactive Telegram notice with a proposed level; the owner picks which are very important",
+  "goal": "Telegram notice levels: only very important messages reach the phone",
+  "status": "planned",
+  "acceptance": [
+    "A table in docs/design/telegram-notice-levels.md lists each notice kind NERV sends unasked (sender in src, example text, how many on 2026-12-19 from the log), with a proposed level: important (the owner must act or something is broken: approval cards, a base down, a failed release, a stuck queue), info (outcomes: landed, built, skipped), debug (traces); /log stays the chat-reply trace and is out of scope",
+    "Owner decision: which kinds are important (default proposed: approval cards, a base or the main service down, a stuck or failed queue, security alerts); the owner answers in chat"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1.5,
+    "ownerHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2098,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

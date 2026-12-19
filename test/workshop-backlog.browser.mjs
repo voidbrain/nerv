@@ -102,7 +102,7 @@ for (const [language, says] of /** @type {const} */ ([
           // folded in a second table.
           const table = `${view}.querySelector('[data-testid="bl-table"]')`;
           const cells = (row) =>
-            `[...${table}.querySelectorAll('tbody tr:not(.panel-row)')[${row}].cells].map((c) => c.textContent.trim())`;
+            `[...${table}.querySelectorAll('tbody tr:not(.bx-data-table-panel-row)')[${row}].cells].map((c) => c.textContent.trim())`;
           await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
           assert.deepEqual(
             await evaluate(`[...${table}.querySelectorAll('tbody tr')].map((r) => r.cells[1].textContent.trim())`),
@@ -134,8 +134,8 @@ for (const [language, says] of /** @type {const} */ ([
 
           // The ID opens the row's steps in place, as step cards with the meter of its steps.
           await evaluate(`${table}.querySelectorAll('tbody tr')[1].querySelector('button').click()`);
-          await until(`${table}.querySelectorAll('.panel-row bx-step-card').length === 2`, 5000);
-          assert.equal(await evaluate(`${table}.querySelector('.panel-row bx-meter') !== null`), true);
+          await until(`${table}.querySelectorAll('.bx-data-table-panel-row bx-step-card').length === 2`, 5000);
+          assert.equal(await evaluate(`${table}.querySelector('.bx-data-table-panel-row bx-meter') !== null`), true);
 
           // At 320 px the table reflows to the list: each record a disclosure whose line says the same.
           await page('Emulation.setDeviceMetricsOverride', {

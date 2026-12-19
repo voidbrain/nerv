@@ -219,9 +219,9 @@ test('the Workshop filter menus: names in the body colour, rows that never overl
     const textColour = getComputedStyle(probe).color;
     probe.remove();
     return opts.map((o) => {
-      const label = o.querySelector('.label');
+      const label = o.querySelector('.bx-listbox-label');
       const r = o.getBoundingClientRect();
-      const description = o.querySelector('.description')?.getBoundingClientRect();
+      const description = o.querySelector('.bx-listbox-description')?.getBoundingClientRect();
       return {
         name: label.textContent.trim(),
         body: getComputedStyle(label).color === textColour,

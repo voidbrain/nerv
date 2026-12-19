@@ -5,7 +5,7 @@ import { messages } from './i18n';
 import { RouterLink } from '@angular/router';
 import { UpdatePrompt } from './update-prompt';
 import { DoctorView } from './doctor-view';
-import { SurfaceRenderer } from './surface-renderer';
+import { BxSurface, type SurfaceLabels } from '@voidbrain/bricks/surfaces';
 import { BatteryCards, type BatteryCardItem } from './battery-cards';
 import { RemindersPanel } from './reminders-panel';
 import { InboxPanel } from './inbox-panel';
@@ -25,7 +25,7 @@ import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
     RouterLink,
     UpdatePrompt,
     DoctorView,
-    SurfaceRenderer,
+    BxSurface,
     BatteryCards,
     RemindersPanel,
     InboxPanel,
@@ -37,7 +37,7 @@ import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
 <main><nerv-update-prompt [t]="t()" /><header><nerv-language-control /><span>{{t().workspace}}</span><button class="quiet refresh-btn" (click)="refresh()">{{t().refresh}}</button>@if(connected()&&pushSupported()){<button class="quiet push-toggle" [class.active]="pushSubscribed()" [attr.aria-pressed]="pushSubscribed()" [disabled]="pushPending()" (click)="togglePush()">{{pushSubscribed()?t().pushActive:t().pushInactive}}</button>}<a class="full-link" routerLink="/full">{{t().fullDashboard}} →</a></header><section class="intro"><p class="eyebrow">{{t().tagline}}</p><h1>{{t().world}}<br><em>{{t().together}}</em></h1><p>{{t().intro}}</p></section>
 @if(!connected()){<section class="connect panel"><h2>{{t().connectTitle}}</h2><p>{{t().connectHint}}</p><form (submit)="$event.preventDefault();signIn(token.value);token.value=''"><label>{{t().token}}<input #token name="signin" type="password" autocomplete="off" placeholder="XXXX-XXXX"></label><button type="submit">{{t().connect}}</button></form></section>}
 @if(error()){<p role="alert" class="error">{{error()}}</p>}
-@if(connected()){<nerv-surface-renderer [surface]="statusSurface()" [t]="t()" (checklistToggle)="onChecklistToggle($event)"></nerv-surface-renderer>
+@if(connected()){<h2 class="sr-only">{{t().surfaceStatus}}</h2>@defer (on immediate) {<bx-surface [surface]="statusSurface()" [labels]="surfaceLabels()" [rejectedText]="t().surfaceRejected" (rejected)="onSurfaceRejected($event)" (checklistToggle)="onChecklistToggle($event)"></bx-surface>}
 @if(view()!=='doctor'){<nerv-reminders [t]="t()" [language]="language()" [heading]="view()==='home'?t().horizon:t().reminders" [reload]="reload()" [busy]="paging()" (failed)="error.set($event)" /><nerv-inbox [t]="t()" [language]="language()" [reload]="reload()" [busy]="paging()" (failed)="error.set($event)" />}
 @if(view()==='doctor'){<nerv-doctor-view [t]="t()" [raw]="doctorRaw()"></nerv-doctor-view>}
 @if(modules.shown('fpvbuddy')){<nerv-battery-cards [cards]="batteries()" [t]="t()" [language]="language()" (addBattery)="onAddBattery($event)" />}
@@ -58,6 +58,13 @@ export class Nodo {
         props: { title: this.t().doctor, detail: this.t().doctorHint, status: this.runtimeState() },
       },
   );
+  /** The status card reads "Stato: ok" / "Status: ok" (owner 2026-11-27: a bare "ok" said nothing). */
+  surfaceLabels = computed<SurfaceLabels>(() => ({ status: { status: this.t().surfaceStatus } }));
+  /** Kept for the browser test: a rejected payload and the reason, newest last. */
+  onSurfaceRejected(reason: string) {
+    const w = window as unknown as { __nervSurfaceRejections?: { reason: string; raw: unknown }[] };
+    (w.__nervSurfaceRejections ??= []).push({ reason, raw: this.customSurface() });
+  }
   runtimeState = signal<'ok' | 'waiting' | 'error'>('waiting');
   private readonly lang = inject(Language);
   language = this.lang.lang;

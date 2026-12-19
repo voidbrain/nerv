@@ -89,7 +89,8 @@ for (const [language, tab] of /** @type {const} */ ([
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const table = `document.querySelector('[data-testid="li-gap-table"]')`;
-      const cell = (/** @type {number} */ n) => `${table}.querySelector('tbody tr:not(.panel-row) td:nth-child(${n})')`;
+      const cell = (/** @type {number} */ n) =>
+        `${table}.querySelector('tbody tr:not(.bx-data-table-panel-row) td:nth-child(${n})')`;
       /** A token's colour as the page computes it, inside the table. */
       const token_ = (/** @type {string} */ name) =>
         `(() => { const p = document.createElement('i'); p.style.color = 'var(${name})'; ${table}.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })()`;
@@ -112,10 +113,10 @@ for (const [language, tab] of /** @type {const} */ ([
             30000,
           );
           await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
-          await until(`!!${cell(5)}?.querySelector('button.action')`, 10000);
+          await until(`!!${cell(5)}?.querySelector('button.bx-data-table-action')`, 10000);
 
           // The actions take the theme's raised surface and text, never Bricks' light defaults.
-          const actions = `[...${cell(5)}.querySelectorAll('button.action')]`;
+          const actions = `[...${cell(5)}.querySelectorAll('button.bx-data-table-action')]`;
           const panel2 = await evaluate(token_('--panel2'));
           const text = await evaluate(token_('--text'));
           for (const [bg, fg] of await evaluate(
@@ -134,7 +135,9 @@ for (const [language, tab] of /** @type {const} */ ([
           // B-292-T02: the evidence is plain text; its IDs are links in the row's panel, to the task panel.
           assert.equal(await evaluate(`${cell(3)}.querySelector('a')`), null, 'no link in the evidence cell');
           assert.match(await evaluate(`${cell(3)}.textContent`), /F-001-T02 has no estimate/);
-          await evaluate(`${table}.querySelector('tbody tr:not(.panel-row) td:first-child button').click()`);
+          await evaluate(
+            `${table}.querySelector('tbody tr:not(.bx-data-table-panel-row) td:first-child button').click()`,
+          );
           await until(`!!document.querySelector('[data-testid="li-gap-panel"]')`, 10000);
           assert.deepEqual(
             await evaluate(

@@ -69,17 +69,18 @@ export function providerAllowances(
   now: number,
 ): ProviderAllowance[] {
   return usage.map((p) => {
-    const week = p.windows.find((w) => w.windowMinutes === WEEK_MINUTES);
+    // B-439-T07: a week the usage view marks stale (older than the week, or past its reset) is unknown, never gated on;
+    // so is one whose reset passed after the view was read.
+    const found = p.windows.find((w) => w.windowMinutes === WEEK_MINUTES);
+    const over = found?.resetsAt ? Date.parse(found.resetsAt) <= now : false;
+    const week = found?.stale || over ? undefined : found;
     const share = (week?.usedPercent ?? 0) / 100;
-    let resetsAt = week?.resetsAt ? Date.parse(week.resetsAt) : null;
-    // A week that reset after the snapshot: nothing of the new week is known used; the next reset is a whole week on.
-    const stale = resetsAt !== null && resetsAt <= now;
-    if (resetsAt !== null && stale) resetsAt += Math.ceil((now - resetsAt + 1) / WEEK) * WEEK;
+    const resetsAt = week?.resetsAt ? Date.parse(week.resetsAt) : null;
     const hours = landed[p.provider] ?? 0;
     return {
       provider: p.provider,
       hours: week && resetsAt !== null && share > 0 && hours > 0 ? Math.round((hours / share) * 10) / 10 : null,
-      used: stale ? 0 : share,
+      used: share,
       resetsAt,
     };
   });

@@ -53,7 +53,7 @@ test(
         // Signed in: the choice is saved, and a fresh visit follows it.
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
-        await until(`!!${SELECT} && !!document.querySelector('nerv-nodo nerv-surface-renderer')`, 30000);
+        await until(`!!${SELECT} && !!document.querySelector('nerv-nodo bx-surface')`, 30000);
         await evaluate(pick('it'));
         await until(
           `document.querySelector('nerv-nodo nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,

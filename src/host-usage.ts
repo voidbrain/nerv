@@ -320,6 +320,89 @@ export function hostUsageSampler(sources: HostUsageSources = defaultSources()): 
   };
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const num = (v: unknown, max = 1e15): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
+const numOrNull = (v: unknown, max?: number): v is number | null => v === null || num(v, max);
+const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, ' ');
+
+/**
+ * F-215-T02: a usage sample heard from another base, kept only when every field is well-formed and bounded (at most 512
+ * cores, 64 disks, 20 reasons); anything else drops the whole sample. Display text loses control characters.
+ */
+export function sanitizeHostUsage(value: unknown): HostUsage | undefined {
+  if (!isObject(value)) return undefined;
+  const { at, cpu, gpu, memory, disks, reasons, note } = value;
+  if (!text(at, 40) || !Number.isFinite(Date.parse(at)) || !text(note, 300) || !isObject(cpu) || !isObject(memory))
+    return undefined;
+  const { load, cores } = cpu;
+  if (!Array.isArray(load) || load.length !== 3 || !load.every((n) => num(n, 1e6))) return undefined;
+  if (cores !== null && (!Array.isArray(cores) || cores.length > 512 || !cores.every((n) => num(n, 100))))
+    return undefined;
+  let cleanGpu: GpuUsage | null = null;
+  if (gpu !== null) {
+    if (
+      !isObject(gpu) ||
+      !numOrNull(gpu.devicePercent, 100) ||
+      !numOrNull(gpu.rendererPercent, 100) ||
+      !numOrNull(gpu.tilerPercent, 100) ||
+      !numOrNull(gpu.inUseBytes)
+    )
+      return undefined;
+    cleanGpu = {
+      devicePercent: gpu.devicePercent,
+      rendererPercent: gpu.rendererPercent,
+      tilerPercent: gpu.tilerPercent,
+      inUseBytes: gpu.inUseBytes,
+    };
+  }
+  const { totalBytes, usedBytes, pressure, swap } = memory;
+  if (!num(totalBytes) || !numOrNull(usedBytes)) return undefined;
+  let cleanPressure: MemoryUsage['pressure'] = null;
+  if (pressure !== null) {
+    if (!isObject(pressure)) return undefined;
+    if (pressure.level === 'normal' || pressure.level === 'warn' || pressure.level === 'critical')
+      cleanPressure = { level: pressure.level };
+    else if (num(pressure.someAvg10, 100)) cleanPressure = { someAvg10: pressure.someAvg10 };
+    else return undefined;
+  }
+  let cleanSwap: MemoryUsage['swap'] = null;
+  if (swap !== null) {
+    if (!isObject(swap) || !num(swap.totalBytes) || !num(swap.usedBytes)) return undefined;
+    cleanSwap = { totalBytes: swap.totalBytes, usedBytes: swap.usedBytes };
+  }
+  let cleanDisks: DiskUsage[] | null = null;
+  if (disks !== null) {
+    if (!Array.isArray(disks) || disks.length > 64) return undefined;
+    cleanDisks = [];
+    for (const d of disks) {
+      if (!isObject(d) || !text(d.mount, 256) || !num(d.sizeBytes) || !num(d.freeBytes) || !num(d.availableBytes))
+        return undefined;
+      cleanDisks.push({
+        mount: clean(d.mount),
+        sizeBytes: d.sizeBytes,
+        freeBytes: d.freeBytes,
+        availableBytes: d.availableBytes,
+      });
+    }
+  }
+  if (!isObject(reasons) || Object.keys(reasons).length > 20) return undefined;
+  const cleanReasons: Record<string, string> = {};
+  for (const [k, v] of Object.entries(reasons)) {
+    if (!text(k, 80) || !text(v, 300)) return undefined;
+    cleanReasons[clean(k)] = clean(v);
+  }
+  return {
+    at,
+    cpu: { load: [load[0], load[1], load[2]], cores: cores as number[] | null },
+    gpu: cleanGpu,
+    memory: { totalBytes, usedBytes, pressure: cleanPressure, swap: cleanSwap },
+    disks: cleanDisks,
+    reasons: cleanReasons,
+    note: clean(note),
+  };
+}
+
 let shared: (() => Promise<HostUsage>) | undefined;
 /** This host's sample, shared by every caller and cached for 2 s; created on first use, so nothing samples unasked. */
 export function readHostUsage(): Promise<HostUsage> {

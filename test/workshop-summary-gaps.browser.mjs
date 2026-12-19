@@ -169,10 +169,10 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         // F-166-T20: the review is Bricks' bx-data-table; its row panel holds the IDs, Explain's answer and the reason.
-        const rows = `[...${gaps}.querySelectorAll('[data-testid="li-gap-table"] tbody tr:not(.panel-row)')]`;
+        const rows = `[...${gaps}.querySelectorAll('[data-testid="li-gap-table"] tbody tr:not(.bx-data-table-panel-row)')]`;
         const gapPanel = `${gaps}.querySelector('[data-testid="li-gap-panel"]')`;
         const action = (/** @type {number} */ i, /** @type {string} */ label) =>
-          `[...${rows}[${i}].querySelectorAll('button.action')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
+          `[...${rows}[${i}].querySelectorAll('button.bx-data-table-action')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
         await until(`${rows}.length === 3`, 10000);
         assert.equal(await evaluate(`${gaps}.querySelector('h3').textContent.trim()`), words.title);
         const first = await evaluate(`${rows}[0].textContent.replace(/\\s+/g, ' ')`);
@@ -189,7 +189,7 @@ for (const [language, words] of /** @type {const} */ ([
           ),
           '#7',
         );
-        assert.equal(await evaluate(`${rows}[2].querySelectorAll('button.action').length`), 0);
+        assert.equal(await evaluate(`${rows}[2].querySelectorAll('button.bx-data-table-action').length`), 0);
 
         // Explain asks Misato on the local model and shows the answer in the row's panel.
         await evaluate(`${action(0, words.explain)}.click()`);
