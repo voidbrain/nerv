@@ -78,6 +78,8 @@ function setup(
     baseFiles?: Record<string, string>;
     /** B-447-T01: the fake agent moves this file (from -> to) instead of writing one. */
     agentMove?: [string, string];
+    /** B-447-T01: the fake agent adds a second commit and points the shared refs/remotes/origin/main at its first. */
+    agentForgeBase?: boolean;
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
@@ -116,6 +118,13 @@ function setup(
       }
       git(worktree, 'add', '.');
       git(worktree, 'commit', '-qm', `step ${agents.length}`);
+      if (options.agentForgeBase) {
+        // A harmless second commit, and the shared copy of main moved onto the first: locally only it looks changed.
+        writeFileSync(join(worktree, 'c.txt'), 'c\n');
+        git(worktree, 'add', '.');
+        git(worktree, 'commit', '-qm', 'harmless');
+        git(worktree, 'update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+      }
       return ok;
     },
     notify: (line, actor, notice) => store.addCodingJobNotice(line, actor, notice),
@@ -879,6 +888,9 @@ describe(
         }),
         '.github/workflows/ci.yml',
       );
+    });
+    it('a job that moves its local copy of main past its workflow edit: the edit still asks', async () => {
+      await asks(setup({ agentFile: '.github/workflows/ci.yml', agentForgeBase: true }), '.github/workflows/ci.yml');
     });
     it('a file the harness does not list still pushes under the standing approval', async () => {
       const h = setup({ baseFiles: { '.harness.json': harness } });
