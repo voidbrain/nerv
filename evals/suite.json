@@ -443,7 +443,8 @@
         "test/mobile-viewport.browser.mjs",
         "test/updater-status.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
-        "test/queue-pr-wait.browser.mjs"
+        "test/queue-pr-wait.browser.mjs",
+        "test/river-queue-health.browser.mjs"
       ],
       "families": [
         "workshop-graph",
