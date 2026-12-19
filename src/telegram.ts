@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
+import { refusalLog } from './refusal-log.ts';
 import type { StoreApi } from './runtime.ts';
 import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -483,11 +484,11 @@ export class TelegramChannel {
             const rows = message.rows.filter((row) => row.some((b) => keep.has(b.callback_data.split(':').at(-1)!)));
             if (JSON.stringify(rows) !== JSON.stringify(message.rows))
               await this.markup(message.messageId, rows, true, deadline).catch((e) =>
-                this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`),
+                this.refused('Telegram card cleanup', e, 'failed'),
               );
           }
         } catch (e) {
-          this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
+          this.refused('Telegram card cleanup', e, 'failed');
         }
       }
       this.cleanupCursor = (this.cleanupCursor + 1) % Math.max(1, entries.length);
@@ -544,7 +545,7 @@ export class TelegramChannel {
           const rows = await this.pendingRows(buttons, baseId);
           if (JSON.stringify(rows) !== JSON.stringify(buttons)) await this.markup(message.message_id, rows, true);
         } catch (e) {
-          this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
+          this.refused('Telegram card cleanup', e, 'failed');
         }
       }
     } catch (e) {
@@ -609,6 +610,7 @@ export class TelegramChannel {
     this.chatId = options.chatId;
     this.statePath = options.statePath;
     this.log = options.log ?? ((line) => console.error(line));
+    this.refused = refusalLog(this.log);
     if (existsSync(this.statePath)) {
       try {
         const saved = JSON.parse(readFileSync(this.statePath, 'utf8')) as Partial<State>;
@@ -618,6 +620,8 @@ export class TelegramChannel {
       }
     }
   }
+  /** B-436-T04: a refused or late call is retried on the next pass; its log line is rate-limited per kind. */
+  private readonly refused: ReturnType<typeof refusalLog>;
   private readonly authority: ((() => boolean) & { close?: () => void }) | undefined;
   private readonly continuity: TelegramContinuity | undefined;
   private readonly standbyCheckMs: number;
@@ -1017,7 +1021,7 @@ export class TelegramChannel {
     try {
       await this.store.recordDelivery?.(id, 'telegram', outcome, reason);
     } catch (e) {
-      this.log(`Telegram delivery state: ${e instanceof Error ? e.message : 'not recorded'}.`);
+      this.refused('Telegram delivery state', e, 'not recorded');
     }
   }
   private async deliverOnce(): Promise<void> {
@@ -1103,7 +1107,7 @@ export class TelegramChannel {
       await this.sendHeldJobs();
       await this.pushFallback();
     } catch (e) {
-      this.log(`Telegram delivery: ${e instanceof Error ? e.message : 'failed'}.`);
+      this.refused('Telegram delivery', e, 'failed');
     }
   }
   /** B-446-T01: once quiet hours end, the held coding-job notices go out as one message, each job on its own line. */

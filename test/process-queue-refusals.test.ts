@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TelegramChannel } from '../src/telegram.ts';
 import { RpcFault } from '../src/rpc.ts';
+import { refusalLog } from '../src/refusal-log.ts';
 import type { StoreApi } from '../src/runtime.ts';
 
 const REFUSED = () => new RpcFault(-32004, 'Process queue is full.');
@@ -19,7 +20,10 @@ function channel(store: Partial<StoreApi>, state?: unknown) {
   if (state) writeFileSync(statePath, JSON.stringify(state));
   const sent: string[] = [];
   const lines: string[] = [];
-  const api = { send: async (_chat: number, text: string) => (sent.push(text), { message_id: 7 }), call: async () => ({}) };
+  const api = {
+    send: async (_chat: number, text: string) => (sent.push(text), { message_id: 7 }),
+    call: async () => ({}),
+  };
   const c = new TelegramChannel({
     api: api as never,
     store: store as StoreApi,
@@ -53,6 +57,24 @@ test('B-436-T04: a refused or late delivery pass is retried on the next pass, wi
   } finally {
     t.done();
   }
+});
+
+test('B-436-T04: the refusal log warns once a minute per kind, counts the rest, and never hides another failure', () => {
+  const lines: string[] = [];
+  let at = 0;
+  const log = refusalLog(
+    (l) => lines.push(l),
+    () => at,
+  );
+  log('Kaji', REFUSED(), 'x');
+  log('Kaji', LATE(), 'x');
+  log('Kaji: relay', REFUSED(), 'x');
+  assert.equal(lines.length, 2, 'one line per kind');
+  log('Kaji', new Error('bad signature'), 'x');
+  assert.equal(lines.length, 3, 'a failure that is not a refusal is always logged');
+  at = 61_000;
+  log('Kaji', REFUSED(), 'x');
+  assert.match(lines.at(-1)!, /1 more since the last warning/);
 });
 
 test('B-436-T04: a refused card cleanup is retried on the next pass, with one warning a minute', async () => {
