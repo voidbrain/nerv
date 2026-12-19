@@ -103,4 +103,12 @@ describe('F-173-T03 PR threads with state events', () => {
     store.watchPr('https://github.com/example/sample/pull/9');
     assert.deepEqual(new PrThreads(store.db).open(), ['example/sample#9']);
   });
+
+  it('keeps the review class set when the PR opened, once (F-241-T01)', () => {
+    const threads = new PrThreads(openStore().db);
+    const subject = threads.watch('https://github.com/example/sample/pull/10', 'design');
+    threads.watch('https://github.com/example/sample/pull/10', 'none');
+    assert.equal(threads.reviewClass(subject), 'design');
+    assert.equal(threads.reviewClass('example/sample#11'), undefined);
+  });
 });
