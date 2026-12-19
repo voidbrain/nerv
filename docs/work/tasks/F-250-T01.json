@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-250-T01",
+  "parent": "F-250",
+  "title": "One Misato conversation follows you across pages",
+  "goal": "One Misato conversation follows you across pages",
+  "status": "planned",
+  "acceptance": [
+    "One floating chat on every page (Workshop, dashboard, Coding page) with one conversation id kept for the session: moving between pages keeps the messages and what Misato sees; the page and selected item travel as the About line; New conversation still starts fresh; a browser test moves River, dashboard, Coding page and Misato's next turn carries the earlier messages."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}
