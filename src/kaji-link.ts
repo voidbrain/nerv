@@ -15,6 +15,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
+import { sanitizeHostUsage, type HostUsage } from './host-usage.ts';
 // Types only: common-settings.ts reads config.ts, whose imports lead back here.
 import type { CommonSettingsPort, CommonSettingsRefused } from './common-settings.ts';
 /**
@@ -25,6 +26,14 @@ import type { CommonSettingsPort, CommonSettingsRefused } from './common-setting
  * Tailscale encrypts the traffic; these signatures are what make a message trustworthy.
  */
 export const KAJI_PORT = 4320;
+/** F-215-T02: the main base asks a base for its usage at most this often while a panel is open, and stops this long after the last ask. */
+export const USAGE_ASK_MS = 5_000;
+export const USAGE_PANEL_IDLE_MS = 15_000;
+/** A base's usage sample as the main base holds it: the sample, and when it arrived here (its age is now minus this). */
+export interface HeardUsage {
+  usage: HostUsage;
+  receivedAt: string;
+}
 export const ONLINE_MS = 90_000;
 const MAX_BODY = 256 * 1024,
   HEARTBEAT_MS = 30_000;
@@ -277,6 +286,8 @@ export class KajiLink {
     onOffers?: (baseId: string, offers: string[]) => void;
     /** F-121-T09: what a base said it understands on the line (KAJI_FEATURES), first-hand from its heartbeat. */
     onFeatures?: (baseId: string, features: string[]) => void;
+    /** F-215-T02: this base's own host usage, said in every heartbeat and on a signed `/kaji/usage` ask. */
+    usage?: () => Promise<HostUsage>;
     pilots?: () => PilotOffer[];
     onPilots?: (baseId: string, pilots: PilotOffer[]) => void;
     operator?: () => SignedOperatorEntry | undefined;
@@ -354,6 +365,7 @@ export class KajiLink {
     this.offers = options.offers;
     this.onOffers = options.onOffers;
     this.onFeatures = options.onFeatures;
+    this.usage = options.usage;
     this.pilotOffers = options.pilots;
     this.onPilots = options.onPilots;
     this.ownOperator = options.operator;
@@ -498,6 +510,72 @@ export class KajiLink {
     const f = sanitizeFeatures(value);
     if (f) this.onFeatures?.(from, f);
   }
+  private readonly usage: (() => Promise<HostUsage>) | undefined;
+  private readonly usageHeard = new Map<string, HeardUsage>();
+  private readonly usageDropped = new Set<string>();
+  private readonly usageAskedAt = new Map<string, number>();
+  private usagePanelAt = 0;
+  private usageTimer?: NodeJS.Timeout;
+  /** This base's host usage for a message; omitted when none is wired or the sample fails or is invalid. */
+  private async ownUsage(): Promise<HostUsage | undefined> {
+    if (!this.usage) return undefined;
+    try {
+      return sanitizeHostUsage(await this.usage());
+    } catch {
+      return undefined;
+    }
+  }
+  /** F-215-T02: usage is first-hand: kept under the signed sender only, never for a third base; an invalid sample is dropped and logged once per base. */
+  private heardUsage(from: string, value: unknown) {
+    if (value === undefined) return;
+    const usage = sanitizeHostUsage(value);
+    if (!usage) {
+      if (!this.usageDropped.has(from)) this.log(`Kaji: a usage sample from ${from} was invalid; dropped.`);
+      this.usageDropped.add(from);
+      return;
+    }
+    this.usageDropped.delete(from);
+    this.usageHeard.set(from, { usage, receivedAt: new Date().toISOString() });
+  }
+  /** The last usage sample heard from each base, with when it arrived: an unreachable base keeps its last one. */
+  peerUsage(): Record<string, HeardUsage> {
+    return Object.fromEntries(this.usageHeard);
+  }
+  /**
+   * F-215-T02, on the main base: a usage panel is open. Asks every other base now and then every 5 s (per base) until no
+   * panel has asked for 15 s; nothing is asked of a base while no panel is open.
+   */
+  requestUsage(): void {
+    this.usagePanelAt = Date.now();
+    if (!this.usageTimer && !this.stopped) {
+      this.usageTimer = setInterval(() => void this.pollUsage(), USAGE_ASK_MS);
+      this.usageTimer.unref();
+    }
+    void this.pollUsage();
+  }
+  /** One ask round: stops the timer when no panel asked within 15 s; asks each base not asked in the last 5 s. */
+  async pollUsage(now = Date.now()): Promise<void> {
+    if (now - this.usagePanelAt > USAGE_PANEL_IDLE_MS || this.stopped) {
+      if (this.usageTimer) clearInterval(this.usageTimer);
+      this.usageTimer = undefined;
+      return;
+    }
+    if ((await this.port.main?.()) !== this.baseId) return;
+    const peers = (await this.bases()).filter((b) => b.status === 'enrolled' && b.publicKey !== this.publicKey);
+    await Promise.all(
+      peers.map(async (peer) => {
+        const last = this.usageAskedAt.get(peer.baseId);
+        if (last !== undefined && now - last < USAGE_ASK_MS) return;
+        this.usageAskedAt.set(peer.baseId, now);
+        try {
+          const r = (await this.call(peer, 'POST', '/kaji/usage', {}, 3000)) as { usage?: unknown };
+          this.heardUsage(peer.baseId, r.usage);
+        } catch {
+          // Unreachable or refused: the heartbeat marks reachability; the last sample stays, with its age.
+        }
+      }),
+    );
+  }
   /** Pilots offered by a base in its heartbeat (F-045-T01): first-hand only, validated against PilotOffer schema. */
   private heardPilots(from: string, value: unknown) {
     if (value === undefined) return;
@@ -543,6 +621,8 @@ export class KajiLink {
     this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.usageTimer) clearInterval(this.usageTimer);
+    this.usageTimer = undefined;
     await this.workers?.stop();
     await this.closeServer();
     this.listening = undefined;
@@ -686,6 +766,7 @@ export class KajiLink {
           channel?: unknown;
           operator?: unknown;
           reachable?: unknown;
+          usage?: unknown;
         };
         const now = new Date().toISOString();
         await this.port.seen({ ...sanitizeSeen(hb.seen, bases), [from]: now, [this.baseId]: now });
@@ -696,7 +777,9 @@ export class KajiLink {
         this.heardChannel(from, hb.channel);
         this.heardOperator(from, hb.operator, bases);
         this.heardReachable(from, hb.reachable, bases);
+        this.heardUsage(from, hb.usage);
         const health = await this.own();
+        const usage = await this.ownUsage();
         const offers = this.offers?.();
         const pilots = this.pilotOffers?.();
         const channel = this.ownChannel();
@@ -711,11 +794,26 @@ export class KajiLink {
           features: KAJI_FEATURES,
           ...(settings ? { settings } : {}),
           ...(health ? { health } : {}),
+          ...(usage ? { usage } : {}),
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
           ...(operator ? { operator } : {}),
         });
+        return;
+      }
+      // F-215-T02: the main base asks for this base's usage now (a usage panel is open there). Only this base's own.
+      if (req.method === 'POST' && req.url === '/kaji/usage') {
+        if ((await this.port.main?.()) !== from || !this.usage) {
+          reply(403, { error: 'only the main base asks for usage here' });
+          return;
+        }
+        const usage = await this.ownUsage();
+        if (!usage) {
+          reply(503, { error: 'usage unavailable' });
+          return;
+        }
+        reply(200, { usage });
         return;
       }
       // F-110-T05: a common settings record. Pushed only by the main base; anyone may pull the one held here, since the
@@ -1479,6 +1577,7 @@ export class KajiLink {
     const main = this.watcher ? await this.port.main?.() : undefined;
     await this.port.seen({ [this.baseId]: new Date().toISOString() });
     const health = await this.own();
+    const usage = await this.ownUsage();
     let heardMain = false;
     for (const peer of bases.filter((b) => b.status === 'enrolled' && b.publicKey !== this.publicKey)) {
       try {
@@ -1495,6 +1594,7 @@ export class KajiLink {
           features: KAJI_FEATURES,
           ...(settingsHead ? { settings: settingsHead } : {}),
           ...(health ? { health } : {}),
+          ...(usage ? { usage } : {}),
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
@@ -1510,6 +1610,7 @@ export class KajiLink {
           operator?: unknown;
           reachable?: unknown;
           settings?: unknown;
+          usage?: unknown;
         };
         await this.port.seen({ ...sanitizeSeen(r.seen, bases), [peer.baseId]: new Date().toISOString() });
         this.mark(peer.baseId, true);
@@ -1521,6 +1622,7 @@ export class KajiLink {
         this.heardChannel(peer.baseId, r.channel);
         this.heardOperator(peer.baseId, r.operator, bases);
         this.heardReachable(peer.baseId, r.reachable, bases);
+        this.heardUsage(peer.baseId, r.usage);
         const mine = head(await this.port.records());
         if (r.head.count > mine.count || r.head.serial > mine.serial) {
           const got = (await this.call(peer, 'GET', '/kaji/registry')) as { records: SignedRecord[] };
