@@ -306,13 +306,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate(`[...${zoom}.options].map((o) => o.textContent.trim())`), words.zooms);
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
+          // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now
+          // that does nothing the last wait fails.
+          const nowInView = `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`;
           await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
+          await until(`!${nowInView}`, 5000);
+          assert.equal(await evaluate(nowInView), false, 'the now line is out of view before Now is pressed');
           assert.match(await evaluate(`${nowButton}.textContent.trim()`), words.toNow);
           await evaluate(`${nowButton}.click()`);
-          await until(
-            `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`,
-            5000,
-          );
+          await until(nowInView, 5000);
           await evaluate(`${area}.scrollTop = 0`);
 
           // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
