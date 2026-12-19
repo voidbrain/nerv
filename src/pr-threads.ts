@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { defaultGhAsync } from './coding-job-view.ts';
+import type { ReviewClass } from './review-class.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -23,7 +24,11 @@ CREATE TABLE IF NOT EXISTS thread_messages(
   body TEXT NOT NULL,
   created TEXT NOT NULL,
   answers TEXT,
-  wait_until TEXT)`;
+  wait_until TEXT);
+CREATE TABLE IF NOT EXISTS pr_review_classes(
+  subject TEXT PRIMARY KEY,
+  class TEXT NOT NULL CHECK(class IN ('none','quick','design','security')),
+  set_at TEXT NOT NULL)`;
 
 export type PrLabel =
   | 'checks pending'
@@ -95,15 +100,32 @@ export class PrThreads {
     db.exec(SCHEMA);
   }
 
-  /** Opens (once) the thread of a PR by its GitHub URL; returns its subject, `owner/repo#N`. */
-  watch(url: string): string {
+  /**
+   * Opens (once) the thread of a PR by its GitHub URL; returns its subject, `owner/repo#N`. F-241-T01: the review class
+   * set when NERV opened the PR is stored with it, once.
+   */
+  watch(url: string, reviewClass?: ReviewClass): string {
     const m = PR_URL.exec(url.trim());
     if (!m) throw new Error(`Not a GitHub pull request URL: ${url.slice(0, 200)}`);
     const subject = `${m[1]}#${m[2]}`;
-    this.db
-      .prepare('INSERT OR IGNORE INTO threads(id, subject, created) VALUES(?, ?, ?)')
-      .run(randomUUID(), subject, new Date().toISOString());
+    const now = new Date().toISOString();
+    transaction(this.db, () => {
+      this.db
+        .prepare('INSERT OR IGNORE INTO threads(id, subject, created) VALUES(?, ?, ?)')
+        .run(randomUUID(), subject, now);
+      if (reviewClass)
+        this.db
+          .prepare('INSERT OR IGNORE INTO pr_review_classes(subject, class, set_at) VALUES(?, ?, ?)')
+          .run(subject, reviewClass, now);
+    });
     return subject;
+  }
+
+  /** F-241-T01: the review class stored when NERV opened the PR; undefined for a PR it did not open. */
+  reviewClass(subject: string): ReviewClass | undefined {
+    const row = this.db.prepare('SELECT class FROM pr_review_classes WHERE subject=?').get(subject) as
+      { class: ReviewClass } | undefined;
+    return row?.class;
   }
 
   /** The PR threads still open (not merged or closed), which the poller reads. */
