@@ -99,6 +99,8 @@ export interface QueueSupervisorDeps {
   allowances?(): readonly AllowanceSnapshot[];
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
+  /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
+  branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
   sweep?(repo: string): Promise<void>;
   now?(): Date;
@@ -1043,11 +1045,13 @@ export class QueueSupervisor {
       // the queue waits for that reset, then leaves the step to the resumed session.
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
       if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now)) {
-        // B-441-T11 (B-437): the step has an open or merged PR: it is marked done from that PR, with one line saying so.
+        // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
+        // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
         const nodes = await ctx.graph();
-        const pr = nodes
-          ?.find((n) => n.id === s.step)
-          ?.prs?.filter((p) => p.state === 'open' || p.state === 'merged')
+        const node = nodes?.find((n) => n.id === s.step);
+        const own = node ? ((await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? []) : [];
+        const pr = node?.prs
+          ?.filter((p) => (p.state === 'open' || p.state === 'merged') && own.includes(p.number))
           .sort((a, b) => Number(b.state === 'merged') - Number(a.state === 'merged'))[0];
         if (pr) {
           // The line is the step's note, which the batch text shows, and the message.
