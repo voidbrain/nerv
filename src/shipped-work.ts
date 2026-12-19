@@ -3,7 +3,8 @@
  * short verify-and-close check (B-445-T02, `shippedSteps`). Main is ruleset-protected, so every main commit lands
  * through a PR: the merged PRs (title, head branch and body, newest first) stand for main's commits. A PR that changes
  * only docs/ ships nothing (records). Read through the GitHub CLI, all repositories at once under one
- * deadline; a read is kept for ten minutes, a failed one for two. Plain TypeScript.
+ * deadline; a read is kept for ten minutes, a failed one for two. B-445-T05: the open PRs too (title and head branch),
+ * read the same way, so a freeze leaves out a step an open PR names. Plain TypeScript.
  */
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 import type { ShippedWork } from './queues.ts';
@@ -23,6 +24,7 @@ const FAILED_MS = 2 * 60_000;
 const DEADLINE_MS = 4_000;
 
 type Read = { ok: true; list: ShippedWork[] } | { ok: false; why: string };
+type State = 'merged' | 'open';
 
 /** Reads each repository's recently merged PRs; one per service, so its reads are kept across freezes. */
 export class ShippedReader {
@@ -42,7 +44,22 @@ export class ShippedReader {
    * The merged work of `repos`, and the repositories it could not read, each with the reason. All are read at once;
    * one that has not answered by the deadline is unread this time, and its answer, when it comes, is kept.
    */
-  async read(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  read(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+    return this.readAll('merged', repos);
+  }
+
+  /**
+   * B-445-T05: the open PRs of `repos` as `read` gives merged ones, by title and head branch (a branch is lower case:
+   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing.
+   */
+  readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+    return this.readAll('open', repos);
+  }
+
+  private async readAll(
+    state: State,
+    repos: readonly string[],
+  ): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Read>((done) => {
       timer = setTimeout(
@@ -51,7 +68,7 @@ export class ShippedReader {
       );
     });
     try {
-      const reads = await Promise.all(repos.map((repo) => Promise.race([this.readOne(repo), late])));
+      const reads = await Promise.all(repos.map((repo) => Promise.race([this.readOne(state, repo), late])));
       const sources: ShippedWork[] = [];
       const unread: { repo: string; why: string }[] = [];
       reads.forEach((r, i) => (r.ok ? sources.push(...r.list) : unread.push({ repo: repos[i]!, why: r.why })));
@@ -61,10 +78,11 @@ export class ShippedReader {
     }
   }
 
-  private readOne(repo: string): Promise<Read> {
-    const kept = this.kept.get(repo);
+  private readOne(state: State, repo: string): Promise<Read> {
+    const key = `${state}:${repo}`;
+    const kept = this.kept.get(key);
     if (kept && this.now() - kept.at < (kept.ok ? STALE_MS : FAILED_MS)) return Promise.resolve(kept);
-    const running = this.pending.get(repo);
+    const running = this.pending.get(key);
     if (running) return running;
     const read = (async (): Promise<Read> => {
       try {
@@ -75,7 +93,7 @@ export class ShippedReader {
             '--repo',
             `voidbrain/${repo}`,
             '--state',
-            'merged',
+            state,
             '--json',
             'number,title,body,headRefName,files',
             '--limit',
@@ -84,18 +102,25 @@ export class ShippedReader {
         ) as MergedPr[];
         const list = prs
           .filter((pr) => pr.files.some((f) => !f.path.startsWith('docs/')))
-          .map((pr) => ({ repo, ref: `PR #${pr.number}`, text: `${pr.title}\n${pr.headRefName}\n${pr.body}` }));
+          .map((pr) => ({
+            repo,
+            ref: `PR #${pr.number}`,
+            text:
+              state === 'open'
+                ? `${pr.title}\n${pr.headRefName.toUpperCase()}`
+                : `${pr.title}\n${pr.headRefName}\n${pr.body}`,
+          }));
         return { ok: true, list };
       } catch (e) {
         const why = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
         return { ok: false, why: why.slice(0, 120) };
       }
     })().then((r) => {
-      this.kept.set(repo, { ...r, at: this.now() });
-      this.pending.delete(repo);
+      this.kept.set(key, { ...r, at: this.now() });
+      this.pending.delete(key);
       return r;
     });
-    this.pending.set(repo, read);
+    this.pending.set(key, read);
     return read;
   }
 }

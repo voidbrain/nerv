@@ -100,14 +100,16 @@ describe('B-435-T01 a freeze takes only steps that can run now', () => {
     assert.deepEqual(frozen(r, 1, reopened.slice(0, 1)), ['a:F-001-T01']);
   });
 
-  it('a step marked done with no PR, or done over a week ago, is work again (review of #1872)', () => {
+  // B-445-T05 changed the first half deliberately (2026-12-19): a queue job marks its step done before NERV opens its PR,
+  // so a step done with no PR known is held too (review of #1872 had freed it); only the week frees it.
+  it('a step marked done, with or without a PR, is work again after a week (review of #1872, B-445-T05)', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     q.freeze(2, ['a:F-001-T01', 'a:F-001-T02'], at);
     q.progress(2, 'a:F-001-T01', { state: 'done' }, at);
     q.progress(2, 'a:F-001-T02', { state: 'done', pr: 8 }, at);
     settle(q, 2);
     const nodes = [node('a:F-001-T01', 1), node('a:F-001-T02', 2)];
-    assert.deepEqual(frozen(q, 1, nodes), ['a:F-001-T01']);
+    assert.deepEqual(frozen(q, 1, nodes), []);
     const later = new Date(at.getTime() + 8 * 86_400_000);
     const r = new QueueStore(new DatabaseSync(':memory:'));
     r.freeze(2, ['a:F-001-T02'], at);
