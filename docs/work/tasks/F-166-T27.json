@@ -13,7 +13,14 @@
     "2026-12-11 (Queue A batch 27): skipped again, not built: the design-review need above stands. Plan written for that review: docs/design/F-166-T27.md (call the harness tool's start, import and finish from CodingJobs; questions: importing a copied tool from src/, which activity a coding job gets, a store failure never fails the job).",
     "2026-12-13 (Queue C batch 5, #1577): skipped, not started. docs/design/F-166-T27.md still lists its questions for the review, and no review is recorded. A second writer of the private work-usage store is a privacy change, which the queue rules send to that review first.",
     "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. The fresh-context design review of docs/design/F-166-T27.md (a second writer of the private work-usage store) is still not recorded.",
-    "Owner 2026-12-19 in chat: close PR #1727 for now; the fresh-context design review of docs/design/F-166-T27.md is done first, then the step is redone from main"
+    "Owner 2026-12-19 in chat: close PR #1727 for now; the fresh-context design review of docs/design/F-166-T27.md is done first, then the step is redone from main",
+    "Design review 2026-12-19 (design-reviewer, fresh context, on origin/main 524ac20d9): APPROVE WITH CONDITIONS. Safe as a second writer only through tools/work-usage.mjs main(): unique-name 0600 files, no read-modify-write, 0700 folders outside the checkout; writes ids, agent, model, activity, times and token counts only",
+    "Condition a: Claude jobs import a validated delta (no --format; claude-message rejects result totals) from the result usage, source nerv-coding-job, eventId <runId>:<n>; Codex turn.completed each <runId>:turn:<n>",
+    "Condition b: usage travels parseAgentOutput -> createAgentRunner -> coding-job -> coding-job-steps as a list of deltas; error paths record no event and coverage unavailable or partial, never a zero",
+    "Condition c: the writer uses the reader's store path (workUsageStore() or the injected usageStore) with --store; tests use a throwaway store and cwd",
+    "Condition d: a thrown launch, an abort and a limit hand-off finish the job once; a resumed session never counts usage twice",
+    "Condition e: the import file lives in an mkdtemp 0700 folder, mode 0600, removed in finally; every store failure is caught, logged in one line without contents, and never changes the job result",
+    "Activity: build jobs record coding, review jobs review (implementation is not a valid phase). F-166-T21 counts only review; widening it to build jobs is scope growth for the owner, not part of this step"
   ],
   "dependsOn": [
     "F-166-T21"
