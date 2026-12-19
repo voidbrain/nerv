@@ -3,26 +3,10 @@
  * `gh pr view --json` on a repository that is both in the solution and in the owner's coding allowlist, cached 30 s.
  * Plain TypeScript.
  */
-import { readFileSync } from 'node:fs';
 import { ghList } from './open-prs.ts';
-import { reviewClass, reviewGlobs, type ReviewClass } from './review-class.ts';
 
 export const PR_VIEW_FIELDS =
-  'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,baseRefName,headRefName,headRepositoryOwner,files';
-
-/** F-241-T01: the globs of this checkout's .harness.json, read once; null when they cannot be read. */
-let globs: ReturnType<typeof reviewGlobs> | undefined;
-function harnessGlobs(): ReturnType<typeof reviewGlobs> {
-  if (globs === undefined) {
-    try {
-      const file = new URL('../.harness.json', import.meta.url);
-      globs = reviewGlobs((JSON.parse(readFileSync(file, 'utf8')) as { verification?: unknown }).verification);
-    } catch {
-      globs = null;
-    }
-  }
-  return globs;
-}
+  'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,baseRefName,headRefName,headRepositoryOwner';
 const CACHE_MS = 30_000;
 
 /** The checks together: a failed one beats a pending one; none yet is its own answer. */
@@ -49,8 +33,6 @@ export interface PrState {
   /** The names of the failed checks. */
   failed: string[];
   status: PrStatus;
-  /** F-241-T01: the review the changed files call for (none, quick, design, security). */
-  reviewClass: ReviewClass;
 }
 
 export type PrStateView = { state: 'ready'; pr: PrState } | { state: 'failed'; reason: string };
@@ -64,17 +46,6 @@ export function outcome(c: Record<string, unknown>): 'passed' | 'pending' | 'fai
   const result = String((status && status !== 'COMPLETED' ? '' : c.conclusion) || c.state || '').toUpperCase();
   if (FAILED.has(result)) return 'failed';
   return PASSED.has(result) ? 'passed' : 'pending';
-}
-
-/** The class from gh's changed files; no file list is design (never none), globs that cannot be read are security. */
-function classOf(files: unknown): ReviewClass {
-  if (!Array.isArray(files)) return 'design';
-  const g = harnessGlobs();
-  if (!g) return 'security';
-  const paths = files
-    .map((f) => (f as { path?: unknown } | null)?.path)
-    .filter((p): p is string => typeof p === 'string');
-  return reviewClass(paths, g);
 }
 
 /** `gh pr view --json <PR_VIEW_FIELDS>` to the state the buttons read; throws on anything else. */
@@ -138,7 +109,6 @@ export function parsePrState(repo: string, pr: number, value: unknown): PrState 
     checks,
     failed,
     status,
-    reviewClass: classOf(v.files),
   };
 }
 

@@ -8,8 +8,7 @@
   "acceptance": [
     "A failing test first: from a PR's changed files, one class: records, docs or notes only → none; mechanical (version bumps, byte copies, generated views) → quick review; behaviour code (src/, web/src/) → design review; risk-sensitive (git and jobs, approvals and grants, Telegram and outside messages, auth and tokens, sandbox, lifecycle and updates, harness files) → security/design review on the strongest model, required to land",
     "Reuses the risk-sensitive globs tools/plan-verification.mjs reads (.harness.json verification risk), extended there for the areas above, not a second list",
-    "The class is set when the PR opens and stored with the PR's data NERV keeps",
-    "2026-12-19, implemented on branch queue/q1-b89 (Q-01, batch 89; PR to come, NERV opens it): src/review-class.ts classifies the changed files (mechanical, then risk and review.security, then behaviour, then docs; an unmapped file is design); .harness.json verification.review adds the security areas (jobs and lander, approvals and grants, Telegram, auth and tokens, updates), the mechanical and the behaviour globs, on top of the existing verification.risk; PrState.reviewClass is set in parsePrState from gh's `files` (added to PR_VIEW_FIELDS), so the PR's cached state carries it: no file list reads as design, unreadable globs as security. Tests: test/review-class.test.ts, test/pr-state.test.ts. Assumption: the globs are this checkout's .harness.json, so another repository's PR is classed by NERV's globs; gh lists at most 100 files per PR."
+    "The class is set when the PR opens and stored with the PR's data NERV keeps"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +39,10 @@
     {
       "pr": 1958,
       "note": "records PR"
+    },
+    {
+      "pr": 2073,
+      "note": "review class set at PR open, stored with the PR thread"
     }
   ],
   "areas": [
