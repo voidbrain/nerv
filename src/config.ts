@@ -541,9 +541,42 @@ export function readModelKey(home: string): string | undefined {
   if (key.length < 20 || /[\s]/.test(key)) throw new Error('Invalid anthropic-key file.');
   return key;
 }
+/**
+ * B-439-T05: one Console credit grant. `usedUsd` is what the Console showed spent at `asOf` (UTC ISO); recorded
+ * claude-sdk spend after `asOf` (all of it without one) counts on top.
+ */
+export interface ApiCreditGrant {
+  name: string;
+  usd: number;
+  /** The last day the grant is good, YYYY-MM-DD (UTC). */
+  expires: string;
+  usedUsd?: number;
+  asOf?: string;
+}
 export interface ApiCreditCaps {
   jobUsd: number;
   dayUsd: number;
+  grants?: ApiCreditGrant[];
+}
+
+const GRANT_KEYS = new Set(['name', 'usd', 'expires', 'usedUsd', 'asOf']);
+function validGrant(g: unknown): g is ApiCreditGrant {
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return false;
+  const v = g as Record<string, unknown>;
+  const money = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100000;
+  return (
+    Object.keys(v).every((k) => GRANT_KEYS.has(k)) &&
+    typeof v.name === 'string' &&
+    v.name.length > 0 &&
+    v.name.length <= 80 &&
+    money(v.usd) &&
+    (v.usd as number) > 0 &&
+    typeof v.expires === 'string' &&
+    /^\d{4}-\d\d-\d\d$/.test(v.expires) &&
+    Number.isFinite(Date.parse(v.expires)) &&
+    (v.usedUsd === undefined || (money(v.usedUsd) && (v.usedUsd as number) <= (v.usd as number))) &&
+    (v.asOf === undefined || (typeof v.asOf === 'string' && Number.isFinite(Date.parse(v.asOf))))
+  );
 }
 /** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
 export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
@@ -556,15 +589,20 @@ export function validateApiCredit(value: unknown): ApiCreditCaps {
     !v ||
     typeof v !== 'object' ||
     Array.isArray(v) ||
-    Object.keys(v).some((k) => k !== 'jobUsd' && k !== 'dayUsd') ||
+    Object.keys(v).some((k) => k !== 'jobUsd' && k !== 'dayUsd' && k !== 'grants') ||
     !usd(v.jobUsd) ||
     !usd(v.dayUsd) ||
-    (v.jobUsd as number) > (v.dayUsd as number)
+    (v.jobUsd as number) > (v.dayUsd as number) ||
+    (v.grants !== undefined && (!Array.isArray(v.grants) || v.grants.length > 20 || !v.grants.every(validGrant)))
   )
     throw new Error(
-      'Invalid apiCredit: {"jobUsd": dollars per job, "dayUsd": dollars per day}, each above 0 and at most 100, jobUsd not above dayUsd.',
+      'Invalid apiCredit: {"jobUsd": dollars per job, "dayUsd": dollars per day}, each above 0 and at most 100, jobUsd not above dayUsd; optional "grants": [{"name", "usd", "expires": "YYYY-MM-DD", "usedUsd", "asOf"}].',
     );
-  return { jobUsd: v.jobUsd as number, dayUsd: v.dayUsd as number };
+  return {
+    jobUsd: v.jobUsd as number,
+    dayUsd: v.dayUsd as number,
+    ...(v.grants ? { grants: v.grants as ApiCreditGrant[] } : {}),
+  };
 }
 
 /** Private per-seat API key file under `seat-keys/` (F-025-T02). */

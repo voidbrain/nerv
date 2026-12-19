@@ -58,7 +58,7 @@ import {
   type FallbackItem,
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
-import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig, type ApiCreditGrant } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
   approveQueueAllow,
@@ -1784,6 +1784,14 @@ export class Store {
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
     return runnerLastStarts(this.db);
+  }
+  /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
+  apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
+    const spend = new ApiCreditSpend(this.db);
+    return {
+      grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
+      spentSince: (asOf) => spend.spentSince(asOf),
+    };
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {
