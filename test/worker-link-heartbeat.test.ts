@@ -422,6 +422,35 @@ test(
     }
   },
 );
+// B-444-T05 (#1941 Windows job, 2026-12-18): worker.run timed out at 2 s ("Worker result unknown after timeout.", loop on
+// time, pending 1). The worker's nervous process serves its calls one after another (src/process-client.ts), and every
+// ping answer wrote presence (kaji.seen) to it, unthrottled; on a slow runner the writes queued ahead of the run's own
+// calls (worker.claim, sorties.open, actions.act, worker.finish). Modelled here: each presence write holds the worker's
+// nervous process 900 ms, calls are served in order, and the pings come every 500 ms.
+test(
+  'B-444-T05: presence writes do not queue ahead of a worker.run in the worker nervous process',
+  { timeout: 30000 },
+  async () => {
+    const f = await fixture(500, 500);
+    try {
+      await f.start();
+      let tail: Promise<unknown> = Promise.resolve();
+      const call = f.rb.nervous.call.bind(f.rb.nervous);
+      f.rb.nervous.call = (method, params = {}, timeout) => {
+        const turn = tail.then(async () => {
+          if (method === 'kaji.seen') await wait(900);
+          return call(method, params, timeout);
+        });
+        tail = turn.catch(() => undefined);
+        return turn;
+      };
+      await wait(4000);
+      assert.equal(((await f.main.run('NERV-02', item(201), 2000)) as { outcome: string }).outcome, 'grant');
+    } finally {
+      await f.close();
+    }
+  },
+);
 test(
   'B-444: a presence write held past the 5 s hello budget does not stop the link connecting',
   { timeout: 30000 },
