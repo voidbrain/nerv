@@ -30,3 +30,23 @@ bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-b
 bx-copy-block{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-sunken:var(--bg)}
 /* F-130-T26 review: a reply's checklist (Bricks bx-surface) keeps its own label look, not the page's form labels. */
 bx-surface label{margin:0;font-size:inherit;color:inherit}
+
+/* Text for screen readers only: the simple page's h2 above bx-surface, whose status card titles with an h3. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* bx-surface on the simple page draws on the page's panel, so its text keeps the page's contrast. */
+nerv-nodo bx-surface {
+  --bx-surface: var(--panel);
+  --bx-surface-raised: var(--panel);
+  --bx-card-bg: var(--panel);
+  --bx-card-fg: var(--text);
+  --bx-card-border: var(--line);
+  --bx-text: var(--text);
+  --bx-text-muted: var(--muted);
+}
