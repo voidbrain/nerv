@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-451",
+  "kind": "bug",
+  "title": "River: the now line holds every forecast batch, not only what is on the table now",
+  "priority": "P2",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}
