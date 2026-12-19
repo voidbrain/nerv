@@ -373,11 +373,14 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     );
     assert.equal(out.testPassed, true);
     assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
-    assert.deepEqual({ ...db.prepare('SELECT usd, counted_usd, settled FROM api_credit_spend').get() }, {
-      usd: 1,
-      counted_usd: 0.3,
-      settled: 0,
-    });
+    assert.deepEqual(
+      { ...db.prepare('SELECT usd, counted_usd, settled FROM api_credit_spend').get() },
+      {
+        usd: 1,
+        counted_usd: 0.3,
+        settled: 0,
+      },
+    );
   });
 
   it('B-387: a timed-out job settles its reservation to its real usage, zero when none is known', async () => {
