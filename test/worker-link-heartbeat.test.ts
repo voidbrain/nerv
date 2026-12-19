@@ -422,6 +422,40 @@ test(
     }
   },
 );
+// B-444-T05 (Windows CI, 2026-12-18, #1941: "Worker result unknown after timeout", worker.run, 2,011 ms of a 2,000 ms
+// budget, the link alive): the worker recorded the coordinator's presence on every ping reply, one store write per tick
+// with none waiting for the last. On a slow runner those writes (0.6-2.6 s) queue ahead of the five calls a worker.run
+// makes in the same store (claim, open, preview, act, finish) and hold its reply past the budget. One write per peer in
+// flight is enough: the next ping records presence again once it is done.
+test(
+  'B-444-T05: slow presence writes do not pile up in the store ahead of a worker.run',
+  { timeout: 30000 },
+  async () => {
+    const f = await fixture(60000, 400);
+    try {
+      await f.start();
+      const seen = f.rb.kaji.seen.bind(f.rb.kaji);
+      let release = () => {};
+      const gate = new Promise<void>((done) => (release = done));
+      let held = 0;
+      (f.rb.kaji as unknown as { seen: (u: Record<string, string>) => unknown }).seen = async (updates) => {
+        held++;
+        await gate;
+        return seen(updates);
+      };
+      try {
+        await until(() => held >= 1);
+        await wait(2500);
+        assert.equal(held, 1, 'a presence write already in flight for the peer is not followed by another');
+        assert.ok(f.main.connected('NERV-02') && f.link.connected('NERV-01'));
+      } finally {
+        release();
+      }
+    } finally {
+      await f.close();
+    }
+  },
+);
 test(
   'B-444: a presence write held past the 5 s hello budget does not stop the link connecting',
   { timeout: 30000 },
