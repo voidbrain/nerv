@@ -7,7 +7,7 @@
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
@@ -123,18 +123,39 @@ export interface LanderDeps {
   retryMs?: number;
   /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
   timeoutMs?: number;
-  /** The environment the lander starts from (default process.env; tests pass the service's). */
-  env?: NodeJS.ProcessEnv;
   /** Tool folders added to its PATH (default: Homebrew and the user's bin folders). */
   toolDirs?: readonly string[];
 }
 
-/** Whether a `gh` executable is on the environment's PATH. */
+/**
+ * B-470: the environment with its PATH under the key `PATH` alone. A copied Windows environment names it `Path`, which
+ * `gitCommandEnv` would not read.
+ */
+function withPathKey(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  const key = Object.keys(out).find((k) => k.toUpperCase() === 'PATH');
+  const path = key === undefined ? undefined : out[key];
+  for (const k of Object.keys(out)) if (k.toUpperCase() === 'PATH') delete out[k];
+  if (path !== undefined) out.PATH = path;
+  return out;
+}
+
+/** Whether a `gh` file is on the environment's PATH (on Windows also `gh` with a PATHEXT extension). */
 function ghOnPath(env: NodeJS.ProcessEnv): boolean {
+  const names =
+    process.platform === 'win32'
+      ? [
+          'gh',
+          ...(env.PATHEXT ?? '.EXE;.CMD;.BAT')
+            .split(';')
+            .filter(Boolean)
+            .map((e) => `gh${e.toLowerCase()}`),
+        ]
+      : ['gh'];
   return (env.PATH ?? '')
     .split(delimiter)
     .filter(Boolean)
-    .some((d) => existsSync(join(d, 'gh')) || existsSync(join(d, 'gh.exe')));
+    .some((d) => names.some((n) => statSync(join(d, n), { throwIfNoEntry: false })?.isFile()));
 }
 
 /** A lander waits for CI rounds and splits failing trains; past this it is stopped and its PRs said not landed. */
@@ -232,7 +253,7 @@ export class Lander {
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),
     ];
     // B-470: the service's PATH lacks Homebrew, so the tool's gh would not be found
-    const env = gitCommandEnv({ ...(this.deps.env ?? process.env), GH_REPO: `voidbrain/${repo}` }, this.deps.toolDirs);
+    const env = gitCommandEnv(withPathKey({ ...process.env, GH_REPO: `voidbrain/${repo}` }), this.deps.toolDirs);
     delete env.GH_HOST;
     if (!ghOnPath(env)) {
       this.fail(

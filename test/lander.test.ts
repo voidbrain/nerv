@@ -4,7 +4,7 @@
 // (a stub lander would hide the cases that matter). Neutral invented data.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -145,39 +145,57 @@ describe('the landings table and restarts', () => {
     return file;
   };
 
-  // B-470: the launchd service has no Homebrew on PATH; the lander finds gh in the known tool folders or fails at once
-  const serviceEnv = { PATH: '/usr/bin:/bin' };
+  // B-470: the launchd service's PATH has no Homebrew. Each test sets process.env.PATH to a service-like PATH: an empty
+  // folder (no gh on any machine), not the fake gh's folder; the lander must find gh in the tool folders it is given.
+  const noGh = mkdtempSync(join(tmpdir(), 'nerv-no-gh-'));
+  after(() => rmSync(noGh, { recursive: true, force: true }));
+  const withServicePath = async (run: () => Promise<void>) => {
+    const saved = process.env.PATH;
+    process.env.PATH = noGh;
+    try {
+      await run();
+    } finally {
+      process.env.PATH = saved;
+    }
+  };
+  // The probe tool runs gh and leaves a mark only when it ran; the PR reads merged only then.
+  const ghRan = join(dir, 'gh-ran');
   const probe = () => {
+    rmSync(ghRan, { force: true });
     const file = join(dir, 'probe-gh.mjs');
     writeFileSync(
       file,
       `import { execFileSync } from 'node:child_process';
-try { execFileSync('gh', ['--version'], { stdio: 'ignore' }); } catch { process.exit(1); }`,
+import { writeFileSync } from 'node:fs';
+try { execFileSync('gh', ['repo', 'view'], { stdio: 'ignore' }); } catch { process.exit(1); }
+writeFileSync(${JSON.stringify(ghRan)}, 'ok');`,
     );
     return file;
   };
 
-  it("finds gh with the service's environment (no shell PATH)", async () => {
-    const { lander } = setup(['13'], probe(), {
-      env: serviceEnv,
-      toolDirs: [bin],
-      readPr: () => pr(13, D, 'feat/thirteen', { state: 'MERGED' }),
-    });
-    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
-    await lander.settled('alpha');
-    assert.equal(lander.rows()[0]!.state, 'merged');
-  });
+  it("finds gh in a known tool folder under the service's PATH", { skip }, () =>
+    withServicePath(async () => {
+      const { lander } = setup(['13'], probe(), {
+        toolDirs: [bin],
+        readPr: () => pr(13, D, 'feat/thirteen', { state: existsSync(ghRan) ? 'MERGED' : 'OPEN' }),
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+      await lander.settled('alpha');
+      assert.equal(lander.rows()[0]!.state, 'merged');
+    }),
+  );
 
-  it('a missing gh fails at once with one owner-facing line, never retried', async () => {
-    const { lander, notices } = setup(['13'], probe(), { env: serviceEnv, toolDirs: [] });
-    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
-    await lander.settled('alpha');
-    assert.equal(lander.rows()[0]!.state, 'failed');
-    assert.equal(notices.length, 1);
-    assert.match(notices[0]!, /^The GitHub CLI \(gh\) is not installed or not found on this Mac/);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal(lander.rows()[0]!.state, 'failed');
-  });
+  it('a missing gh fails at once with one owner-facing line, never retried', () =>
+    withServicePath(async () => {
+      const { lander, notices } = setup(['13'], probe(), { toolDirs: [noGh] });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+      await lander.settled('alpha');
+      assert.equal(lander.rows()[0]!.state, 'failed');
+      assert.equal(notices.length, 1);
+      assert.match(notices[0]!, /^The GitHub CLI \(gh\) is not installed or not found on this Mac/);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(lander.rows()[0]!.state, 'failed');
+    }));
 
   it('exit 9 is failed with a notice naming the branch, never retried on its own', async () => {
     const { lander, notices } = setup(['13'], stub(9, 'train/12-13 is on the remote'));
