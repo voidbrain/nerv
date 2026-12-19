@@ -115,7 +115,15 @@ export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageVie
     state: 'ready',
     providers: snapshots.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
-      const windows = s.buckets.map((b): UsageWindow => {
+      // B-439-T03: a Codex reading lists its limits under default:* and codex:*; one window length shows once, default first.
+      const seen = new Set<number>();
+      const buckets =
+        s.provider !== 'codex'
+          ? s.buckets
+          : [...s.buckets]
+              .sort((a, b) => Number(b.bucket.startsWith('default:')) - Number(a.bucket.startsWith('default:')))
+              .filter((b) => b.windowMinutes === null || (!seen.has(b.windowMinutes) && !!seen.add(b.windowMinutes)));
+      const windows = buckets.map((b): UsageWindow => {
         // B-439-T01: older than its window, or past its reset, the percentage belongs to a window that is over.
         const stale =
           (b.windowMinutes !== null && ageMinutes > b.windowMinutes) ||

@@ -1927,7 +1927,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-439-t01"></a>B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change |
 | 🟡 Medium | <a id="b-439-t02"></a>B-439-T02 — Each ring shows its reset time and the time left, as herdr does | — | 0 h | 1.5 h | Planned | coding-agents | — |
-| 🟢 Small | <a id="b-439-t03"></a>B-439-T03 — Codex's limits shown once | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-439-t03"></a>B-439-T03 — Codex's limits shown once | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation |
 | 🟡 Medium | <a id="b-439-t04"></a>B-439-T04 — Antigravity and Qwen in the usage bar | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟢 Small | <a id="b-439-t06"></a>B-439-T06 — A usage source that stops is flagged within a day | — | 0 h | 1 h | Planned | coding-agents | — |
@@ -1941,7 +1941,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change. — |
+| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change · B-439-T03: [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
