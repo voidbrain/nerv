@@ -304,7 +304,9 @@ export class StoreSorties {
     // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
     // turns on only by a tap in Telegram.
     const queueCard = this.host.db
-      .prepare("SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool='queue.allow'")
+      .prepare(
+        "SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool IN ('queue.allow','queue.allow_night')",
+      )
       .get(id);
     if (queueCard && decision !== 'reject' && source !== 'telegram')
       throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
