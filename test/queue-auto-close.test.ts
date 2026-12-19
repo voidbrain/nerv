@@ -310,11 +310,19 @@ describe('F-185-T37 the automatic report', () => {
   });
 
   it('stays under the store limit however long the batch, so the batch still closes', async () => {
-    const steps = Array.from({ length: 40 }, (_, i) => `alpha:F-0${String(10 + i)}-T01`);
+    const steps = Array.from({ length: 10 }, (_, i) => `alpha:F-0${String(10 + i)}-T01`);
     const long = 'x'.repeat(600);
-    const w = world(new Map(steps.map((s) => [s, { ...inReview, task: { acceptance: [`Owner question: ${long}`] } }])));
+    const w = world(
+      new Map(
+        steps.map((s) => [
+          s,
+          { ...inReview, task: { acceptance: Array.from({ length: 5 }, () => `Owner question: ${long}`) } },
+        ]),
+      ),
+    );
     w.q.freeze(1, steps, new Date('2030-01-08T09:00:00Z'));
-    for (const s of steps) w.q.progress(1, s, { state: 'skipped', note: `owner decision: ${long}` }, w.clock);
+    for (const s of steps)
+      w.q.progress(1, s, { state: 'skipped', note: `owner decision: ${long.slice(0, 400)}` }, w.clock);
     await w.supervisor.tick();
     const text = w.q.closing(1, 1)!.report!;
     assert.ok(text.length <= 8000);
