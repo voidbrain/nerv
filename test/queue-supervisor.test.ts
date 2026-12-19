@@ -410,6 +410,15 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     );
   });
 
+  // B-441-T15: a queue above the count that never had an approved grant said nothing: its health read a bare 'waiting'.
+  it('a queue above the count without a grant names why it starts nothing', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [B1]);
+    await h.supervisor.tick();
+    assert.match(h.status(2).wait!, /above the queue count/);
+  });
+
   it('a busy repository takes the next free step', async () => {
     const h = harness({ queues: 1 });
     h.queues.freeze(1, [A1, B1]);

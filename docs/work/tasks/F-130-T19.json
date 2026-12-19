@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Chat surface cards from bricks' bx-surface; retire NERV's surface catalogue and renderer",
   "goal": "The four surface cards in chat render with @voidbrain/bricks' bx-surface, and NERV keeps no copy of the surface catalogue or renderer",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Chat surfaces (the four surface cards: lists, documents, cooking, photos producers) render through bricks' bx-surface in the workspace; web/src/surface-renderer.ts and the surface catalogue in shared/surface.ts are removed with their state, helpers and tests (no dead code)",
     "Backend producers (src/lists.ts, src/documents.ts, src/cooking-pack.ts, src/cooking-session.ts) emit data that validates against bricks' surface schemas; a join test sends each surface kind from the producer through the API into bx-surface; POST /api/lists/toggle keeps working",
@@ -72,6 +72,10 @@
     {
       "pr": 1797,
       "note": "queue R7, skipped"
+    },
+    {
+      "pr": 2091,
+      "note": "implementation"
     }
   ],
   "areas": [
