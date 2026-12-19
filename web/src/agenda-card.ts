@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { BxCopyBlock } from '@voidbrain/bricks/components';
+import { BxCopyBlock, BxDisclosure } from '@voidbrain/bricks/components';
 import type { Agenda } from '../../src/agenda.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
@@ -27,7 +27,7 @@ const EVERY_MS = 60_000;
  */
 @Component({
   selector: 'nerv-agenda-card',
-  imports: [BxCopyBlock, Panel, NgTemplateOutlet, RouterLink],
+  imports: [BxCopyBlock, BxDisclosure, Panel, NgTemplateOutlet, RouterLink],
   template: `
     <nerv-panel [heading]="t().agTitle" headingId="dash-agenda">
       @if (read(); as r) {
@@ -46,12 +46,11 @@ const EVERY_MS = 60_000;
                   <li [attr.data-key]="s.id">
                     <ng-container *ngTemplateOutlet="row; context: { $implicit: s }" />
                     @if (s.paste.length) {
-                      <details class="paste" data-testid="ag-paste">
-                        <summary>{{ t().agPaste }}</summary>
+                      <bx-disclosure class="paste" data-testid="ag-paste" [summary]="t().agPaste">
                         @for (p of s.paste; track p) {
                           <bx-copy-block [text]="p" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
                         }
-                      </details>
+                      </bx-disclosure>
                     }
                   </li>
                 } @empty {
@@ -192,6 +191,7 @@ const EVERY_MS = 60_000;
       min-width: 0;
       font-size: 12px;
       color: var(--muted);
+      --bx-disclosure-fg: var(--muted);
     }
     .paste bx-copy-block {
       margin-block-start: 4px;
