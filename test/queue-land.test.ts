@@ -233,8 +233,12 @@ describe('B-441-T12 the lander starts once', () => {
       writeFileSync(join(dir, 'voidbrain@alpha.lock'), JSON.stringify({ pid: child.pid, prs: [3] }));
       assert.deepEqual(outsideLander('alpha', cache), { pid: child.pid, prs: [3] });
       assert.equal(outsideLander('beta', cache), null);
-      writeFileSync(join(dir, 'voidbrain@alpha.lock'), JSON.stringify({ pid: process.pid, prs: [3] }));
-      assert.equal(outsideLander('alpha', cache), null, 'a PID that runs no lander is stale, as the tool reads it');
+      // On Windows ps does not exist, so a live PID holds the lock whatever it runs, as the tool reads it.
+      if (process.platform !== 'win32') {
+        writeFileSync(join(dir, 'voidbrain@alpha.lock'), JSON.stringify({ pid: process.pid, prs: [3] }));
+        assert.equal(outsideLander('alpha', cache), null, 'a PID that runs no lander is stale, as the tool reads it');
+      }
+      rmSync(join(dir, 'voidbrain@alpha.lock'));
       writeFileSync(join(dir, 'voidbrain-alpha.lock'), JSON.stringify({ pid: child.pid, prs: [] }));
       assert.deepEqual(outsideLander('alpha', cache), { pid: child.pid, prs: [] }, 'the older lock name too');
     } finally {
