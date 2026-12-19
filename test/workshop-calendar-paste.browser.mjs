@@ -1,6 +1,6 @@
 // @ts-check
 // F-170-T10: the calendar says in one line what can be dragged, names its weekdays in the page's language, and lists
-// each session's text to paste (the owner steps' code spans, from the agenda). Italian and English; axe clean. In
+// each session's text to paste (the owner steps' code spans, from the agenda); F-207-T01: so does each Your turn row. Italian and English; axe clean. In
 // Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -93,7 +93,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('nerv-timeline [data-cal-session]')}.click()`);
           const paste = 'nerv-group-panel [data-testid="gp-paste"]';
           await until(`!!${q(paste)}`, 10000);
-          assert.match(await evaluate(text(paste + ' summary')), new RegExp(`F-001-T01.*${w.paste}`));
+          // The heading names the step as the cards do: project, ID, then its title.
+          assert.match(await evaluate(text(paste + ' summary')), new RegExp(`F-001-T01.*Invented owner check.*${w.paste}`));
           await evaluate(`${q(paste + ' summary')}.click()`);
           assert.deepEqual(
             await evaluate(`[...document.querySelectorAll('${paste} bx-copy-block code')].map((c) => c.textContent)`),
@@ -107,6 +108,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(await evaluate('window.__copied'), ['open the invented page']);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun(calendar)), { violations: [], undecided: [] });
+          // The Your turn row keeps the same "To paste" section, one block per text.
+          await evaluate(`${q('[data-testid="li-tab-todo"]')}.click()`);
+          const turnPaste = '[data-testid="wg-turn-paste"]';
+          await until(`!!${q(turnPaste)}`, 10000);
+          assert.match(await evaluate(text(turnPaste + ' summary')), new RegExp(w.paste));
+          await evaluate(`${q(turnPaste + ' summary')}.click()`);
+          assert.deepEqual(
+            await evaluate(`[...document.querySelectorAll('${turnPaste} bx-copy-block code')].map((c) => c.textContent)`),
+            ['nerv doctor', 'open the invented page'],
+          );
+          assert.deepEqual(await evaluate(axeRun('[data-testid="wg-turn-now"]')), { violations: [], undecided: [] });
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
