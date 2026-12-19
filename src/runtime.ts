@@ -187,6 +187,7 @@ import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
+import type { LandGreenResult } from './queue-land.ts';
 import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
@@ -1946,6 +1947,9 @@ export class Runtime implements StoreApi {
         }>,
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
+      // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
+      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }) as Promise<LandGreenResult>,
+      log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.

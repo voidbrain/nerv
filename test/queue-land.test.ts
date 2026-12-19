@@ -63,8 +63,14 @@ describe('B-441-T12 which open PRs a lander takes', () => {
     const r: LandGreenResult = { started: [1, 2], running: false, failing: partitionPrs('alpha', LIST).failing };
     const line = landGreenText(1, 'alpha', 12, 10, r);
     assert.ok(!line.includes('\n'));
-    assert.match(line, /^Q-01 waits on alpha's 12 open PRs \(limit 10\): NERV started a lander for #1, #2\./);
-    assert.match(line, /Failing: #4 \(check failed: test\), #5 \(conflicts with its base\), #6 \(changes requested\)\./);
+    assert.match(
+      line,
+      /^Q-01 waits on alpha's 12 open PRs \(limit 10\): NERV started a lander for #1, #2 \(green, reviewed\)\./,
+    );
+    assert.match(
+      line,
+      /Failing: #4 \(check failed: test\), #5 \(conflicts with its base\), #6 \(changes requested\)\./,
+    );
   });
 });
 

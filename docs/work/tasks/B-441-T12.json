@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Over the open-PR limit, start a lander for the repository's green PRs and name the failing ones",
   "goal": "Over the open-PR limit, start a lander for the repository's green PRs and name the failing ones",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: a queue held by its repository's open-PR limit starts one lander (never a second one: the lock is checked) for the green, reviewed, non-draft PRs and names the failing ones in the message; one line in the queue log"
   ],
