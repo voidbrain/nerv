@@ -31,7 +31,12 @@
     "agentHours": 0.75
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2022,
+      "note": "queue coding job"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
