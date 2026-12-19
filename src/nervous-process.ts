@@ -209,6 +209,8 @@ process.on('message', (value: unknown) => {
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
+      case 'queue.landGreen':
+        return store.queueLandGreen(params.repo as string);
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':
