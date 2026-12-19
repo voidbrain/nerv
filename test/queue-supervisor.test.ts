@@ -328,6 +328,29 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.equal(flagged().length, 1, 'the mark is on the job row: a restart does not say it again');
   });
 
+  it('B-441-T11: a job that ended without progress, its step having an open or merged PR, marks the step done from it', async () => {
+    const prs = [
+      { number: 11, state: 'closed', ci: null },
+      { number: 12, state: 'open', ci: null },
+      { number: 13, state: 'merged', ci: null },
+    ];
+    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    const step = h.queues.current(1)!.steps.find((s) => s.step === A1)!;
+    assert.equal(step.state, 'done');
+    assert.equal(step.pr, 13, 'the merged PR wins over the open one');
+    assert.match(step.note ?? '', /marked done from its PR #13/);
+    const said = h.notes.filter((n) => n.includes(A1));
+    assert.equal(said.length, 1);
+    assert.match(said[0]!, /marked done from its PR #13/);
+  });
+
   it('a failed start is not retried and is said', async () => {
     const h = harness({ queues: 1 });
     h.queues.freeze(1, [A1]);
