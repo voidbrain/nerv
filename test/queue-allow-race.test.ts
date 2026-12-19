@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { approveQueueAllow } from '../src/queue-start.ts';
+import { approveQueueAllow, approveQueueNight } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 
 const card = { queue: 1, runner: 'claude', model: 'default' };
@@ -42,5 +42,45 @@ describe('B-444-T04 an approval that lands before the supervisor has written the
   it('still refuses a card of a queue with no grant claimed', () => {
     const { stores } = setup();
     assert.throws(() => approveQueueAllow(stores, { ...card, queue: 2 }, 'card-1'), /not the card Q-02 waits for/);
+  });
+});
+
+// B-444-T06 (follow-up of B-444-T04, #2036): the same gap for queue.allow_night, which needs `approval === approvalId`.
+describe('B-444-T06 a night approval that lands before the supervisor has written the card id', () => {
+  const until = new Date(Date.now() + 3_600_000).toISOString();
+  const night = { queues: [{ queue: 1, runner: 'claude', model: 'default', until }] };
+
+  function nightSetup() {
+    const queues = new QueueStore(new DatabaseSync(':memory:'));
+    const stores = { grants: queues.grants, queues, count: 1 };
+    const standing = queues.grants.proposeStanding(1, { runner: 'claude', model: 'default', until, steps: null });
+    assert.ok(standing, 'the grant is claimed before its card is made');
+    return { stores, standing };
+  }
+
+  it('approves the claimed grant and keeps the approved card as its card', () => {
+    const { stores, standing } = nightSetup();
+    assert.equal(stores.grants.standingById(standing.id)!.approval, null);
+    assert.deepEqual(approveQueueNight(stores, night, 'card-1'), { queues: [1], approved: true });
+    // The supervisor's late card-id write, after the approval: a no-op here (it writes only while the grant is
+    // proposed with no card id), so the approval above is what bound card-1.
+    stores.grants.setStandingApproval(standing.id, 'card-1');
+    const after = stores.grants.standingById(standing.id)!;
+    assert.equal(after.state, 'approved');
+    assert.equal(after.approval, 'card-1');
+  });
+
+  it('still refuses a card other than the one the grant waits for', () => {
+    const { stores, standing } = nightSetup();
+    stores.grants.setStandingApproval(standing.id, 'card-1');
+    assert.throws(() => approveQueueNight(stores, night, 'card-2'), /not the card any queue waits for/);
+    assert.equal(stores.grants.standingById(standing.id)!.state, 'proposed');
+  });
+
+  it('still refuses a claimed grant whose runner, model or end differ', () => {
+    const { stores, standing } = nightSetup();
+    const other = { queues: [{ ...night.queues[0]!, model: 'opus' }] };
+    assert.throws(() => approveQueueNight(stores, other, 'card-1'), /not the card any queue waits for/);
+    assert.equal(stores.grants.standingById(standing.id)!.state, 'proposed');
   });
 });
