@@ -760,6 +760,9 @@ export class QueueStore {
       }
       unchanged.set(h.step, h.note);
       taken.add(h.step);
+      // B-445-T06: the queue's own last batch says it below ("not carried").
+      if (!takenBy.has(h.step) && !(h.queue === queue && h.batch === last?.batch))
+        takenBy.set(h.step, `skipped in ${queueName(h.queue)} batch ${h.batch} (${h.note}), unchanged since`);
       if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
     }
     const first = namedSteps(named, nodes, { taken, earlier });
@@ -873,10 +876,14 @@ export class QueueStore {
    * B-445-T01: the skips that still hold, in any queue: the step's latest batch row is a skip, marked when it was made,
    * and the step's mark now is the same. The owner frees one by freezing it by hand, or (a first one) by naming it.
    */
-  private heldSkips(byId: ReadonlyMap<string, WorkGraphNode>): { step: string; note: string; skips: number }[] {
+  private heldSkips(
+    byId: ReadonlyMap<string, WorkGraphNode>,
+  ): { step: string; note: string; skips: number; queue: number; batch: number }[] {
     return this.latestSkips().flatMap((r) => {
       const n = byId.get(r.step);
-      return n && r.mark === skipMark(n, byId) ? [{ step: r.step, note: r.note ?? '', skips: r.skips }] : [];
+      return n && r.mark === skipMark(n, byId)
+        ? [{ step: r.step, note: r.note ?? '', skips: r.skips, queue: r.queue, batch: r.batch }]
+        : [];
     });
   }
 
@@ -888,14 +895,29 @@ export class QueueStore {
     return this.latestSkips().map((r) => ({ step: r.step, mark: r.mark }));
   }
 
-  private latestSkips(): { step: string; note: string | null; mark: string; skips: number }[] {
+  private latestSkips(): {
+    step: string;
+    note: string | null;
+    mark: string;
+    skips: number;
+    queue: number;
+    batch: number;
+  }[] {
     const rows = this.db
       .prepare(
-        'SELECT s.step, s.state, s.note, m.mark, m.skips FROM queue_steps s ' +
+        'SELECT s.step, s.state, s.note, m.mark, m.skips, s.queue, s.batch FROM queue_steps s ' +
           'JOIN queue_batches b ON b.queue = s.queue AND b.batch = s.batch ' +
           'JOIN queue_skip_marks m ON m.step = s.step ORDER BY b.frozen, s.queue, s.batch',
       )
-      .all() as { step: string; state: string; note: string | null; mark: string; skips: number }[];
+      .all() as {
+      step: string;
+      state: string;
+      note: string | null;
+      mark: string;
+      skips: number;
+      queue: number;
+      batch: number;
+    }[];
     const latest = new Map(rows.map((r) => [r.step, r]));
     return [...latest.values()].filter((r) => r.state === 'skipped');
   }
