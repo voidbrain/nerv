@@ -30,6 +30,30 @@ export function dateTimeFormat(locale: string, options: Intl.DateTimeFormatOptio
   return formatter;
 }
 
+/**
+ * F-185-T35, review of #1991: the instant of a local wall-clock time, `minutes` after midnight on the local day `day`
+ * (YYYY-MM-DD) in `timeZone`, so a DST change between now and then moves no hour.
+ */
+export function localInstant(day: string, minutes: number, timeZone: string): Date {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const wanted = Date.UTC(y, m - 1, d) + minutes * 60_000;
+  const format = dateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  let guess = wanted;
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(format.formatToParts(new Date(guess)).map((x) => [x.type, Number(x.value)]));
+    guess += wanted - Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!);
+  }
+  return new Date(guess);
+}
+
 const LOCALE: Record<DateLanguage, string> = { en: 'en-GB', it: 'it-IT' };
 const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -292,4 +316,13 @@ export function coarseWhen(
     full:
       from === to ? fullOf(from) : `${fullOf(from)} – ${fullOf(to)} (${COARSE_WORDS[language].days(to - from + 1)})`,
   };
+}
+
+/** B-439-T02: the time left to a reset as herdr shows it, two units at most: "5d 14h", "2h 30m", "12m". Here, not in usage-allowance.ts, so the web bundle needs no node:fs. */
+export function timeLeft(resetsAt: string, now: number): string {
+  const minutes = Math.max(0, Math.floor((Date.parse(resetsAt) - now) / 60000));
+  const d = Math.floor(minutes / 1440);
+  const h = Math.floor((minutes % 1440) / 60);
+  if (d) return `${d}d ${h}h`;
+  return h ? `${h}h ${minutes % 60}m` : `${minutes}m`;
 }

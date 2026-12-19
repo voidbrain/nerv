@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-439-T08",
+  "parent": "B-439",
+  "title": "Screenshot of the usage rings beside herdr's",
+  "goal": "Screenshot of the usage rings beside herdr's",
+  "status": "planned",
+  "acceptance": [
+    "A screenshot of the header's S and W rings (B-439-T02: used %, '↻ 5d 14h', full date on hover) taken beside herdr's reading of the same window at the same time; the used % and the time left agree, or the difference is recorded as a defect. A unit or browser test does not replace it."
+  ],
+  "dependsOn": [
+    "B-439-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

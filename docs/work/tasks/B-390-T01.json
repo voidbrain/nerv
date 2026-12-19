@@ -4,7 +4,7 @@
   "parent": "B-390",
   "title": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
   "goal": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Opening the job view, approving its PR and starting the next job run no git config, hook or fsmonitor the job wrote; a test per path proves it",
     "2026-12-15 (Queue RED, #1661): Windows CI failed in the B-390 sandbox tests (test/job-commands.test.ts) and the B-392 FIFO plant: coding jobs and their sandbox run on macOS and Linux only and Windows has no FIFO, so those tests skip on Windows. Merged main."
@@ -25,16 +25,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1661 (c15f983ff, CI 49767280794 green) merged (#1667 was folded into #1661 (closed, its commits carried), #1661 (train #1838) merged); tests: test/coding-job-view.test.ts 'B-390: the job view and the approve card run no git config, hook or fsmonitor the job wrote', test/coding-job.test.ts, test/job-commands.test.ts (unix only), test/api-credit-proxy.test.ts real-CLI B-390 (Native macOS run 50401465168, 0 skipped); PR run 49757719680 green; live: jobWorktreeGitEnv used by the job view, approve card and sandbox; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1667,
       "note": "fix: git about a job names its Git folders outright; the job sandbox writes only its own index, HEAD, logs, branch and objects"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

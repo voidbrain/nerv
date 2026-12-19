@@ -11,7 +11,8 @@
     "Owner 2026-12-15, \"text suggestion\": the query editor suggests table and column names from the connected database, and SQL keywords"
   ],
   "dependsOn": [
-    "F-174-T17"
+    "F-174-T17",
+    "F-174-T22"
   ],
   "resources": [
     "AGENTS.md"
