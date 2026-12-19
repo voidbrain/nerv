@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 31 | 17 | 96 | 81 |
+| **This week** | 32 | 17 | 98 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 120 | 141 |
+| **Open** | 121 | 143 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 930.25 h agent + 29.75 h owner across 614 open steps of 117 features and 110 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 936.75 h agent + 30 h owner across 618 open steps of 118 features and 112 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -639,6 +639,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-469-T01: [PR #2100](https://github.com/voidbrain/nerv/pull/2100) suite entry; two bx-disclosure swaps. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="b-470"></a>[🐞 B-470](#top)
+
+**NERV's own lander never lands: the service cannot find gh**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-470-T01 — NERV's own lander never lands: the service cannot find gh (Planned).
+
+| | |
+|---|---|
+| **Issue** | Since B-441-T12 (2026-12-19) NERV starts a lander by itself over the open-PR limit; every run under the launchd service failed with 'spawnSync gh ENOENT' (landings rows 1-3: #2074 at 14:24, #2090 and #2088 at 17:21), retrying 10 times and holding the repository's lander lock for up to 20 minutes, so the keeper's lander waited and nothing landed |
+| **Reproduce** | With the queues over the open-PR limit and a green reviewed PR, read the landings table in ~/.nerv/nerv.sqlite: state not-ready, reason 'gh failed 10 times in a row: spawnSync gh ENOENT' |
+| **Check** | A test runs the lander with the service's environment (no shell PATH) and gh is found (absolute path from config or a PATH that includes Homebrew); a missing gh fails at once with one owner-facing line instead of retrying while it holds the lock |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-470-t01"></a>B-470-T01 — NERV's own lander never lands: the service cannot find gh | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-470.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-470-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
@@ -1922,6 +1963,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-249"></a>[✨ F-249](#top)
+
+**Telegram notice levels: only very important messages reach the phone**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 4.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-19: too many Telegram notifications; wants levels, set to only very important messages. /log only sets the trace detail of chat replies, not proactive notices; B-446 (quiet-hours digest), B-450 (notices by outcome) and F-102 (quiet hours) do not filter by importance |
+| **Reproduce** | During a day with 4 queues running, count the Telegram messages NERV sends unasked: queue and coding-job notices, landings, idle notices, alerts; most are not ones the owner must act on |
+| **Check** | Each proactive Telegram notice has a level; with the owner's setting at 'important' only the important ones are sent at once, the rest wait for the daily digest or the dashboard; a test per level |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | 1.5 h agent + 0.25 h owner | Planned | — | [F-249-T02](#f-249-t02) | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🟡 Medium | <a id="f-249-t02"></a>F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard | — | 0 h | 3 h | Planned | [F-249-T01](#f-249-t01) | — | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h agent + 0.25 h owner | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-249.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-249-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded · F-249-T02: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
 ### <a id="f-185"></a>[✨ F-185](#top)
 
 **Queues run themselves: state, order file, assignment, agents, batch sweeps and views**
@@ -2148,7 +2231,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-467-t01"></a>B-467-T01 — Freeze leaves out steps a job cannot finish: owner decision, browser/live/device check, new package | — | 0 h | 3 h | Planned | — | [B-467-T02](#b-467-t02), [B-467-T05](#b-467-t05) | coding-agents | [PR #2057](https://github.com/voidbrain/nerv/pull/2057) record opened |
+| 🟡 Medium | <a id="b-467-t01"></a>B-467-T01 — Freeze leaves out steps a job cannot finish: owner decision, browser/live/device check, new package | — | 0 h | 3 h | Planned | — | [B-467-T02](#b-467-t02), [B-467-T05](#b-467-t05) | coding-agents | [PR #2057](https://github.com/voidbrain/nerv/pull/2057) record opened; [PR #2059](https://github.com/voidbrain/nerv/pull/2059) built by the queue; fix PR |
 | 🟢 Small | <a id="b-467-t03"></a>B-467-T03 — Read the 10 closed-as-wrong PRs and the 6 unclassified jobs, and record a fix for each repeated cause | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
 | 🟡 Medium | <a id="b-467-t04"></a>B-467-T04 — When NERV opens a queue job's PR it names that PR in the step's record, so check:pr-record passes | — | 0 h | 1.5 h | Planned | — | — | coding-agents | [PR #2057](https://github.com/voidbrain/nerv/pull/2057) step recorded |
 | 🟡 Medium | <a id="b-467-t02"></a>B-467-T02 — Daily job-outcome counts per queue: merged, duplicate, no result, failed, closed, and credit per landed job | — | 0 h | 2 h | Planned | [B-467-T01](#b-467-t01) | — | coding-agents | — |
@@ -2162,7 +2245,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-467-T01: [PR #2057](https://github.com/voidbrain/nerv/pull/2057) record opened · B-467-T04: [PR #2057](https://github.com/voidbrain/nerv/pull/2057) step recorded · B-467-T05: [PR #2080](https://github.com/voidbrain/nerv/pull/2080) step recorded. — |
+| PR / evidence | Steps: B-467-T01: [PR #2057](https://github.com/voidbrain/nerv/pull/2057) record opened; [PR #2059](https://github.com/voidbrain/nerv/pull/2059) built by the queue; fix PR · B-467-T04: [PR #2057](https://github.com/voidbrain/nerv/pull/2057) step recorded · B-467-T05: [PR #2080](https://github.com/voidbrain/nerv/pull/2080) step recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
@@ -4809,6 +4892,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-466-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="b-468"></a>[🐞 B-468](#top)
+
+**Recipe-card photos never load in the browser**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-468-T01 — Recipe-card photos never load in the browser (Planned).
+
+| | |
+|---|---|
+| **Issue** | A recipe card's photo is an img whose address needs the bearer token, and an image request cannot send it, so the photo never loads; found while fixing #2091 (F-130-T19) |
+| **Reproduce** | Open a recipe card that has a photo in the web app: the image stays broken; the network panel shows the photo request refused for a missing token |
+| **Check** | A browser test opens a recipe card with a photo and the image loads (naturalWidth > 0) without putting the long-lived token in the address |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-468-t01"></a>B-468-T01 — Recipe-card photos never load in the browser | — | 0 h | 1 h | Planned | assistant-skills | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-468.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-468-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
