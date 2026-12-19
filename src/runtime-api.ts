@@ -253,6 +253,8 @@ export interface StoreApi {
   ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
+  /** B-439-T06: each runner's newest queue job start, so /api/usage can say a usage source stopped. */
+  runnerLastStarts?(): Map<string, string>;
   /** F-191-T03: the merge trains for the river's Landing zone. */
   landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */

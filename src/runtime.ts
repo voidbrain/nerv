@@ -184,6 +184,7 @@ import {
   type ServedQueueBatch,
 } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
@@ -1867,6 +1868,11 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.queueStore ??= new QueueStore(this.healthDb!);
     return this.queueStore.queuesRan();
+  }
+  /** B-439-T06: each runner's newest queue job start, on this process's own connection (the Runtime has no `db`). */
+  runnerLastStarts(): Map<string, string> {
+    this.orderDrafts();
+    return runnerLastStarts(this.healthDb!);
   }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
