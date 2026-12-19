@@ -523,6 +523,9 @@ export async function readQueueNext(
   queue: number,
   named: readonly string[] = [],
 ): Promise<QueueNext> {
+  // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
+  const open = queues.openBatchNext(queue);
+  if (open) return open;
   const view = await readLiveIndexGraph(options);
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
