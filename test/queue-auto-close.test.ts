@@ -279,4 +279,47 @@ describe('F-185-T37 the automatic report', () => {
       /## Waiting on the owner\n- alpha:F-001-T01 · #7 · open owner question: may it ship without a card\?/,
     );
   });
+
+  // Review of #2027: an answer hides only the question it follows; every open question is listed, worded "Owner
+  // question", "Owner decides", "Owner decision" or marked 🧑, and an ownerKind decision with no question line.
+  const waitingOn = (acceptance: string[], ownerKind?: string) => {
+    const b = settled([[A, { state: 'done', pr: 7 }]]);
+    const text = report(b, new Map([[A, { ...inReview, task: { acceptance, ownerKind } }]]));
+    return text.slice(text.indexOf('## Waiting on the owner'), text.indexOf('## Next batch'));
+  };
+
+  it('an answer hides only the question it answers', () => {
+    const text = waitingOn([
+      'Owner question: which runner?',
+      'Owner 2026-12-01: the local one.',
+      'Owner question, in plain words: may it ship without a card?',
+    ]);
+    assert.doesNotMatch(text, /which runner/);
+    assert.match(text, /open owner question: may it ship without a card\?/);
+  });
+
+  it('lists every open question, however the record words it', () => {
+    const text = waitingOn(['Owner decides: the colour.', '🧑 the owner picks a name.', 'It works.']);
+    assert.match(text, /open owner question: the colour\./);
+    assert.match(text, /open owner question: 🧑 the owner picks a name\./);
+  });
+
+  it('names an owner decision step with no question line and no answer', () => {
+    assert.match(waitingOn(['It works.'], 'decision'), /open owner decision \(no answer recorded\)/);
+    assert.doesNotMatch(waitingOn(['Owner 2026-12-01: yes.'], 'decision'), /open owner/);
+  });
+
+  it('stays under the store limit however long the batch, so the batch still closes', async () => {
+    const steps = Array.from({ length: 40 }, (_, i) => `alpha:F-0${String(10 + i)}-T01`);
+    const long = 'x'.repeat(600);
+    const w = world(new Map(steps.map((s) => [s, { ...inReview, task: { acceptance: [`Owner question: ${long}`] } }])));
+    w.q.freeze(1, steps, new Date('2030-01-08T09:00:00Z'));
+    for (const s of steps) w.q.progress(1, s, { state: 'skipped', note: `owner decision: ${long}` }, w.clock);
+    await w.supervisor.tick();
+    const text = w.q.closing(1, 1)!.report!;
+    assert.ok(text.length <= 8000);
+    assert.match(text, /more not shown/);
+    assert.match(text, /## Next batch\nbatch 2 frozen/, 'the freeze outcome is kept whole');
+    assert.equal(w.q.current(1)!.batch, 2, 'the next batch froze');
+  });
 });
