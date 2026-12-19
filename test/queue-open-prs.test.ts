@@ -217,7 +217,10 @@ test('B-441-T11: branchPrs asks gh for the PRs of one head branch in any state, 
   assert.deepEqual(asked, [
     ['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all', '--json', 'number'],
   ]);
-  await assert.rejects(branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))), /offline/);
+  await assert.rejects(
+    branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))),
+    /offline/,
+  );
 });
 
 test('B-441-T17: branchPrs reads bad JSON from gh as no PRs and logs it once', async () => {

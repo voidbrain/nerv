@@ -381,7 +381,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(said[0]!, /ended without reporting its step: it is still open/);
   });
 
-  it('B-441-T17: a gh outage on the ended job\'s PR check does not mark the job: the next pass checks again', async () => {
+  it("B-441-T17: a gh outage on the ended job's PR check does not mark the job: the next pass checks again", async () => {
     const prs = [{ number: 12, state: 'open', ci: null }];
     const h = harness({
       queues: 1,

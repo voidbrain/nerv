@@ -1231,12 +1231,19 @@ export class QueueSupervisor {
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now)) {
+      if (last?.state === 'ended' && last.notified === null) {
         // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
         // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
         const nodes = await ctx.graph();
         const node = nodes?.find((n) => n.id === s.step);
-        const own = node ? ((await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? []) : [];
+        let own: readonly number[] = [];
+        try {
+          if (node) own = (await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? [];
+        } catch {
+          // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
+          continue;
+        }
+        if (!this.store.grants.markNotified(last.jobId, ctx.now)) continue;
         const pr = node?.prs
           ?.filter((p) => (p.state === 'open' || p.state === 'merged') && own.includes(p.number))
           .sort((a, b) => Number(b.state === 'merged') - Number(a.state === 'merged'))[0];
