@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 30 | 17 | 84 | 81 |
+| **This week** | 30 | 17 | 85 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 119 | 129 |
+| **Open** | 119 | 130 |
 | **Require Human 🧑** | 25 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 888.25 h agent + 30 h owner across 592 open steps of 116 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 890.25 h agent + 30 h owner across 594 open steps of 116 features and 102 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1520,49 +1520,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-436"></a>[🐞 B-436](#top)
-
-**The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 8 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-436-T01 — The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full' (Planned).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-17: ~/.nerv/service-error.log holds 141 'Process queue is full.' lines (Telegram delivery, Telegram card cleanup, Kaji), and 'nervous approvals.pending timed out after 5000 ms; outcome may be unknown'. src/process-client.ts:142 refuses a call once waiting + pending reach MAX_CHILD_REQUESTS, so owner cards can arrive late or not at all while queues run. |
-| **Reproduce** | Run two queues with jobs and Telegram delivery for an hour; count 'Process queue is full' in ~/.nerv/service-error.log. |
-| **Check** | A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-436-t01"></a>B-436-T01 — The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full' | — | 0 h | 2 h | Planned | — | — | updates-and-reliability | [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded |
-| 🟡 Medium | <a id="b-436-t02"></a>B-436-T02 — Failing test, then fix: synchronous gh and git calls block the nervous event loop, so RPCs time out after 5000 ms | — | 0 h | 3 h | Implemented; verification pending | — | [B-436-T03](#b-436-t03) | updates-and-reliability | [PR #1937](https://github.com/voidbrain/nerv/pull/1937) recorded; [PR #1939](https://github.com/voidbrain/nerv/pull/1939) gh and git off the nervous event loop; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
-| 🟡 Medium | <a id="b-436-t03"></a>B-436-T03 — Failing test, then fix: coding.push&#95;pr's git push and gh pr create still run synchronously on the nervous event loop (bounded at 120 s and 60 s since B-436-T02) | — | 0 h | 3 h | Planned | [B-436-T02](#b-436-t02) | — | updates-and-reliability | — |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 8 h | 0 of 3 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-436.md) · [Notes](work/notes/B-436/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-436-T01: [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded · B-436-T02: [PR #1937](https://github.com/voidbrain/nerv/pull/1937) recorded; [PR #1939](https://github.com/voidbrain/nerv/pull/1939) gh and git off the nervous event loop; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-17 |
-| Verification | Pending |
-| Reviewed | 2026-12-17 |
-
-</details>
-
----
-
 ### <a id="b-443"></a>[🐞 B-443](#top)
 
 **A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it**
@@ -1815,6 +1772,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-436"></a>[🐞 B-436](#top)
+
+**The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 9.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-436-T01 — The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full' (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17: ~/.nerv/service-error.log holds 141 'Process queue is full.' lines (Telegram delivery, Telegram card cleanup, Kaji), and 'nervous approvals.pending timed out after 5000 ms; outcome may be unknown'. src/process-client.ts:142 refuses a call once waiting + pending reach MAX_CHILD_REQUESTS, so owner cards can arrive late or not at all while queues run. |
+| **Reproduce** | Run two queues with jobs and Telegram delivery for an hour; count 'Process queue is full' in ~/.nerv/service-error.log. |
+| **Check** | A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-436-t01"></a>B-436-T01 — The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full' | — | 0 h | 2 h | Implemented; verification pending | — | — | updates-and-reliability | [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded; [PR #2025](https://github.com/voidbrain/nerv/pull/2025) queue coding job |
+| 🟡 Medium | <a id="b-436-t02"></a>B-436-T02 — Failing test, then fix: synchronous gh and git calls block the nervous event loop, so RPCs time out after 5000 ms | — | 0 h | 3 h | Implemented; verification pending | — | [B-436-T03](#b-436-t03) | updates-and-reliability | [PR #1937](https://github.com/voidbrain/nerv/pull/1937) recorded; [PR #1939](https://github.com/voidbrain/nerv/pull/1939) gh and git off the nervous event loop; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
+| 🟡 Medium | <a id="b-436-t04"></a>B-436-T04 — Failing test, then fix: a refused Telegram delivery, card cleanup or Kaji call is retried, not lost, with one rate-limited warning | — | 0 h | 1.5 h | Planned | — | — | updates-and-reliability | — |
+| 🟡 Medium | <a id="b-436-t03"></a>B-436-T03 — Failing test, then fix: coding.push&#95;pr's git push and gh pr create still run synchronously on the nervous event loop (bounded at 120 s and 60 s since B-436-T02) | — | 0 h | 3 h | Planned | [B-436-T02](#b-436-t02) | — | updates-and-reliability | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 4 steps recorded) | 9.5 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-436.md) · [Notes](work/notes/B-436/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-436-T01: [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded; [PR #2025](https://github.com/voidbrain/nerv/pull/2025) queue coding job · B-436-T02: [PR #1937](https://github.com/voidbrain/nerv/pull/1937) recorded; [PR #1939](https://github.com/voidbrain/nerv/pull/1939) gh and git off the nervous event loop; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
 ### <a id="b-439"></a>[🐞 B-439](#top)
 
 **The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit**
@@ -1982,8 +1983,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="b-441-t07"></a>B-441-T07 — Queue health names the standing approval's step limit when it has been used up, not 'other' | — | 0 h | 0.75 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1999](https://github.com/voidbrain/nerv/pull/1999) queue job PR |
 | 🟡 Medium | <a id="b-441-t08"></a>B-441-T08 — Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency | — | 0 h | 2 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR |
 | 🟢 Small | <a id="b-441-t09"></a>B-441-T09 — Failing test first: POST /api/queues/N/next on an already frozen batch answers at once | — | 0 h | 1 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2009](https://github.com/voidbrain/nerv/pull/2009) queue job; review fix 12-19: one freeze per queue, 10 s bound (server socket drops at 15 s), CLI names a running freeze and an empty reply; route and CLI tests |
-| 🟢 Small | <a id="b-441-t10"></a>B-441-T10 — Say an uncertain self-update within minutes, with its cause and the copy-paste recovery (never release it) | — | 0 h | 0.75 h | Planned | — | [B-441-T03](#b-441-t03) | updates-and-reliability | — |
-| 🟢 Small | <a id="b-441-t11"></a>B-441-T11 — Mark a step from its PR when its job ended without progress | — | 0 h | 0.75 h | Planned | — | [B-441-T03](#b-441-t03) | updates-and-reliability | — |
+| 🟢 Small | <a id="b-441-t10"></a>B-441-T10 — Say an uncertain self-update within minutes, with its cause and the copy-paste recovery (never release it) | — | 0 h | 0.75 h | Implemented; verification pending | — | [B-441-T03](#b-441-t03) | updates-and-reliability | [PR #2021](https://github.com/voidbrain/nerv/pull/2021) queue coding job |
+| 🟢 Small | <a id="b-441-t11"></a>B-441-T11 — Mark a step from its PR when its job ended without progress | — | 0 h | 0.75 h | Implemented; verification pending | — | [B-441-T03](#b-441-t03) | updates-and-reliability | [PR #2022](https://github.com/voidbrain/nerv/pull/2022) queue coding job |
 | 🟢 Small | <a id="b-441-t12"></a>B-441-T12 — Over the open-PR limit, start a lander for the repository's green PRs and name the failing ones | — | 0 h | 0.75 h | Planned | — | [B-441-T03](#b-441-t03) | updates-and-reliability | — |
 | 🟢 Small | <a id="b-441-t13"></a>B-441-T13 — Re-run a known flaky check once | — | 0 h | 0.75 h | Planned | — | [B-441-T03](#b-441-t03) | updates-and-reliability | — |
 | 🟢 Small | <a id="b-441-t14"></a>B-441-T14 — On low disk, run the worktree sweep | — | 0 h | 0.75 h | Implemented; verification pending | — | [B-441-T03](#b-441-t03) | updates-and-reliability | [PR #2024](https://github.com/voidbrain/nerv/pull/2024) queue coding job |
@@ -2006,7 +2007,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2015](https://github.com/voidbrain/nerv/pull/2015) split · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1999](https://github.com/voidbrain/nerv/pull/1999) queue job PR · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2009](https://github.com/voidbrain/nerv/pull/2009) queue job; review fix 12-19: one freeze per queue, 10 s bound (server socket drops at 15 s), CLI names a running freeze and an empty reply; route and CLI tests · B-441-T14: [PR #2024](https://github.com/voidbrain/nerv/pull/2024) queue coding job. — |
+| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2015](https://github.com/voidbrain/nerv/pull/2015) split · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1999](https://github.com/voidbrain/nerv/pull/1999) queue job PR · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2009](https://github.com/voidbrain/nerv/pull/2009) queue job; review fix 12-19: one freeze per queue, 10 s bound (server socket drops at 15 s), CLI names a running freeze and an empty reply; route and CLI tests · B-441-T10: [PR #2021](https://github.com/voidbrain/nerv/pull/2021) queue coding job · B-441-T11: [PR #2022](https://github.com/voidbrain/nerv/pull/2022) queue coding job · B-441-T14: [PR #2024](https://github.com/voidbrain/nerv/pull/2024) queue coding job. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -10041,6 +10042,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="b-461"></a>[🐞 B-461](#top)
+
+**Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-461-T01 — Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails (Planned).
+
+| | |
+|---|---|
+| **Issue** | src/runtime.ts decide() calls this.approvals(50); the approvals.pending schema (src/rpc-schemas.ts) allows a limit of 1 to 20, so the call is refused by validation and .catch(() => []) turns it into no match: the item keys for the card's tool are never found and the item lock is never taken. Found 2026-12-19 while fixing B-436-T01 (PR #2025). |
+| **Reproduce** | Call Runtime.approvals(50): it rejects with an invalid-params error; decide() swallows it. |
+| **Check** | A failing test first: decide() finds the pending card and locks its item keys; the lookup asks at most 20 or looks the card up by id. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-461-t01"></a>B-461-T01 — Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails | — | 0 h | 0.5 h | Planned | updates-and-reliability |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-461.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
 
 </details>
 

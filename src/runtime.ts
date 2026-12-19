@@ -188,10 +188,11 @@ import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
-import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
+import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
+import { readUpdaterStatus } from './updater-status.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { nightAt } from './night-queue.ts';
 import type { QueueHealth } from './queue-idle.ts';
@@ -1957,6 +1958,8 @@ export class Runtime implements StoreApi {
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
+      branchPrs: (repo, branch) => branchPrs(repo, branch),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
@@ -2030,6 +2033,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       queueHealth: () => this.queueHealth(),
+      updater: () => (this.home ? readUpdaterStatus(this.home) : null),
       // F-170-T15: the night queues live in the queue state, beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),

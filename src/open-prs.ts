@@ -44,6 +44,27 @@ export function countOpenPrs(repo: string, run: (args: string[]) => string = ghL
   return parsed(out);
 }
 
+/** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, in any state; none when gh fails. */
+export function branchPrs(
+  repo: string,
+  branch: string,
+  run: (args: string[]) => Promise<string> = ghLater,
+): Promise<number[]> {
+  const args = ['pr', 'list', '--repo', `voidbrain/${repo}`, '--head', branch, '--state', 'all', '--json', 'number'];
+  return run(args).then(
+    (out) =>
+      (JSON.parse(out) as { number?: unknown }[]).flatMap((p) => (typeof p.number === 'number' ? [p.number] : [])),
+    () => [],
+  );
+}
+
+const ghLater = (args: string[]): Promise<string> =>
+  new Promise((done, fail) =>
+    execFile('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out) =>
+      e ? fail(e) : done(out),
+    ),
+  );
+
 /** F-185-T12: the same count without blocking the service while gh runs. */
 export function countOpenPrsLater(repo: string): Promise<OpenPrCount> {
   return new Promise((done) =>

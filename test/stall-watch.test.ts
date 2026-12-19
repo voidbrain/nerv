@@ -477,6 +477,62 @@ describe('Runtime.checkStalls (F-191-T01)', () => {
   );
 });
 
+describe('Runtime.checkStalls reads the updater status (B-441-T10)', () => {
+  it(
+    'a self-update silent past UPDATER_SILENCE_MS reaches the inbox as one uncertain-update notice',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { UPDATER_SILENCE_MS, UPDATER_STATUS } = await import('../src/updater-status.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-update-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const now = new Date();
+      const at = new Date(now.getTime() - UPDATER_SILENCE_MS - 60_000).toISOString();
+      writeFileSync(
+        join(home, UPDATER_STATUS),
+        JSON.stringify({
+          version: 1,
+          state: 'running',
+          channel: 'main',
+          revision: 'abc1234',
+          startedAt: at,
+          at,
+          step: 'Stopping the service',
+          reasons: [],
+          recovery: [],
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      r.liveIndexGraph = async () =>
+        ({ state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [] } }) as unknown as Graph;
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      try {
+        assert.deepEqual(await r.checkStalls(now), ['update:uncertain']);
+        const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+        const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
+        db.close();
+        assert.equal(rows.length, 1);
+        assert.match(rows[0]!.message, /self-update is uncertain since/);
+        assert.match(rows[0]!.message, /Stopping the service/);
+        assert.match(rows[0]!.message, /tail -n 50 ~\/\.nerv\/updater\.log/);
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
 describe('F-191-T17: only the active main base checks and says stalls', () => {
   it(
     'the join: the coordinator state and lease decide whether the service reads its sources and says a stall',
