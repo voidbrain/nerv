@@ -4,9 +4,10 @@
   "parent": "F-238",
   "title": "The landing read covers every PR a shown batch names",
   "goal": "The landing read covers every PR a shown batch names",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "After F-238-T02. A failing test first: a PR a shown batch names that is outside its repository's newest 30 (src/landing-zone.ts reads only those) is read on its own (gh pr view for the missing numbers, kept as the Landing zone's lists are) and its status reaches the batch card; a merged PR from earlier in the day reads merged, never 'not known'"
+    "After F-238-T02. A failing test first: a PR a shown batch names that is outside its repository's newest 30 (src/landing-zone.ts reads only those) is read on its own (gh pr view for the missing numbers, kept as the Landing zone's lists are) and its status reaches the batch card; a merged PR from earlier in the day reads merged, never 'not known'",
+    "2026-12-19, branch queue/q2-b59 (PR number set when NERV opens it): LandingZoneReader.read takes the done steps' PRs; those outside the newest 30 are read with gh pr view (a merged one kept for good, others as long as the lists, a failed read left unknown); GET /api/live-index/step-landings passes them. Test: test/step-landing.test.ts."
   ],
   "dependsOn": [],
   "resources": [

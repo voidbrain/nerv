@@ -880,7 +880,13 @@ export function makeServer(
           return;
         }
         const steps = [...store.queueBatches(), ...(store.queuePast?.() ?? [])].flatMap((b) => b.steps);
-        const zone = await store.landingZone();
+        // F-238-T05: a PR a batch names beyond its repository's newest 30 is read on its own.
+        const named = steps.flatMap((s) =>
+          s.state === 'done' && typeof s.pr === 'number' && s.step.includes(':')
+            ? [{ repo: s.step.slice(0, s.step.indexOf(':')), pr: s.pr }]
+            : [],
+        );
+        const zone = await store.landingZone(named);
         if (zone.state !== 'ready') {
           reply(200, { state: 'failed', reason: zone.reason });
           return;
