@@ -11,11 +11,19 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 
 const T1 = 'alpha:F-001-T01';
 
-function world(language: 'en' | 'it' = 'en', quiet?: (now: Date) => boolean) {
+function world(
+  language: 'en' | 'it' = 'en',
+  quiet?: (now: Date) => boolean,
+  /** What a sweep does to the free space (B-441-T14); default: frees nothing. */
+  onSweep?: (setFree: (gb: number) => void, breakFree: () => void) => void,
+  /** A sweep waits for this before it frees anything (B-441-T14 review of #2024); default: no wait. */
+  gate?: Promise<void>,
+) {
   const db = new DatabaseSync(':memory:');
   const q = new QueueStore(db);
   let clock = new Date('2030-01-08T10:00:00Z');
   let freeGB = 50;
+  let freeBroken = false;
   const notes: string[] = [];
   const acts: unknown[] = [];
   const swept: string[] = [];
@@ -36,8 +44,18 @@ function world(language: 'en' | 'it' = 'en', quiet?: (now: Date) => boolean) {
     startStep: async () => ({ state: 'failed', reason: 'not in this test' }),
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
-    freeGB: () => freeGB,
-    sweep: async (repo) => void swept.push(repo),
+    freeGB: () => {
+      if (freeBroken) throw new Error('statfs failed (invented)');
+      return freeGB;
+    },
+    sweep: async (repo) => {
+      swept.push(repo);
+      await gate;
+      onSweep?.(
+        (gb) => (freeGB = gb),
+        () => (freeBroken = true),
+      );
+    },
     now: () => clock,
     ...(quiet ? { quiet } : {}),
   });
@@ -85,9 +103,11 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
     w.setFree(12);
     await w.supervisor.tick();
+    await new Promise((r) => setImmediate(r));
     await w.supervisor.tick();
     assert.deepEqual(w.acts, [], 'no start card while the disk is low');
-    assert.equal(w.notes.length, 1, 'one inbox notice, not one per pass');
+    // B-441-T14: the notice, then one more once the sweep leaves the disk still low.
+    assert.equal(w.notes.length, 2, 'two inbox notices, not one per pass');
     assert.match(w.notes[0]!, /12\.0 GB free/);
     assert.deepEqual(w.supervisor.status()[0]!.causes, ['disk']);
     assert.deepEqual(w.swept, ['alpha', 'beta'], 'a low disk sweeps once at the start of the spell');
@@ -96,7 +116,7 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     assert.equal(w.acts.length, 1, 'the queue goes on');
     w.setFree(5);
     await w.supervisor.tick();
-    assert.equal(w.notes.length, 2, 'a new spell says it again');
+    assert.equal(w.notes.length, 3, 'a new spell says it again');
   });
 
   it('holds the low-disk notice during quiet hours and says it after them if the disk is still low', async () => {
@@ -111,6 +131,7 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     assert.deepEqual(w.acts, []);
     assert.deepEqual(w.swept, ['alpha', 'beta'], 'and sweeps at once');
     assert.deepEqual(w.notes, [], 'no notice in quiet hours');
+    await new Promise((r) => setImmediate(r));
     w.at('2030-01-09T08:05:00Z');
     w.setFree(11);
     await w.supervisor.tick();
@@ -128,6 +149,113 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     v.at('2030-01-09T08:05:00Z');
     await v.supervisor.tick();
     assert.deepEqual(v.notes, [], 'a spell that ended during quiet hours is not said');
+  });
+
+  it('B-441-T14: logs what the low-disk sweep freed in one line, and says so if the disk is still low', async () => {
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...a: unknown[]) => void lines.push(a.join(' '));
+    try {
+      const w = world();
+      w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+      w.setFree(12);
+      await w.supervisor.tick();
+      await new Promise((r) => setImmediate(r));
+      await w.supervisor.tick();
+      const sweepLines = lines.filter((l) => /worktree sweep/i.test(l));
+      assert.equal(sweepLines.length, 1, 'one queue-log line per low spell');
+      assert.match(sweepLines[0]!, /freed 0\.0 GB/);
+      assert.match(sweepLines[0]!, /12\.0 GB free/);
+      assert.equal(w.notes.length, 2, 'the low-disk notice, then the still-low result');
+      assert.match(w.notes[1]!, /still under 20 GB/);
+      await w.supervisor.tick();
+      assert.equal(w.notes.length, 2, 'said once');
+    } finally {
+      console.log = log;
+    }
+  });
+
+  it('B-441-T14: a sweep that brings the disk back says nothing more than the log line', async () => {
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...a: unknown[]) => void lines.push(a.join(' '));
+    try {
+      const w = world('en', undefined, (set) => set(30));
+      w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+      w.setFree(12);
+      await w.supervisor.tick();
+      await new Promise((r) => setImmediate(r));
+      await w.supervisor.tick();
+      assert.ok(
+        lines.some((l) => /freed 18\.0 GB/.test(l)),
+        lines.join('\n'),
+      );
+      assert.equal(w.notes.length, 1, 'only the first notice');
+    } finally {
+      console.log = log;
+    }
+  });
+
+  it('B-441-T14 review of #2024: a free-space read that fails after the sweep is logged, not left unhandled', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => void unhandled.push(e);
+    process.on('unhandledRejection', onUnhandled);
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (...a: unknown[]) => void errors.push(a.join(' '));
+    try {
+      const w = world('en', undefined, (_set, breakFree) => breakFree());
+      w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+      w.setFree(12);
+      await w.supervisor.tick();
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.deepEqual(unhandled, [], 'no unhandled rejection');
+      assert.ok(
+        errors.some((l) => /worktree sweep/i.test(l) && /statfs failed/.test(l)),
+        errors.join('\n'),
+      );
+    } finally {
+      console.error = error;
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('B-441-T14 review of #2024: a new low spell during a running sweep waits for it and logs once', async () => {
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...a: unknown[]) => void lines.push(a.join(' '));
+    try {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const w = world('en', undefined, (set) => set(15), gate);
+      w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+      w.setFree(12);
+      await w.supervisor.tick();
+      w.setFree(30);
+      await w.supervisor.tick();
+      w.setFree(12);
+      await w.supervisor.tick();
+      await new Promise((r) => setImmediate(r));
+      await w.supervisor.tick();
+      assert.deepEqual(w.swept, ['alpha', 'beta'], 'the running sweep is not started again');
+      assert.deepEqual(
+        lines.filter((l) => /worktree sweep/i.test(l)),
+        [],
+        'no line for a sweep that has not ended',
+      );
+      assert.equal(w.notes.length, 2, 'one notice per spell, no still-low result yet');
+      release();
+      await new Promise((r) => setImmediate(r));
+      await w.supervisor.tick();
+      const sweepLines = lines.filter((l) => /worktree sweep/i.test(l));
+      assert.equal(sweepLines.length, 1, 'one line, for the spell that is on');
+      assert.match(sweepLines[0]!, /freed 3\.0 GB, 15\.0 GB free/);
+      assert.equal(w.notes.length, 3);
+      assert.match(w.notes[2]!, /15\.0 GB/);
+    } finally {
+      console.log = log;
+    }
   });
 
   it('says the pause in Italian when NERV speaks Italian', async () => {
