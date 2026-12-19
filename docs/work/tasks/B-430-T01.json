@@ -4,9 +4,10 @@
   "parent": "B-430",
   "title": "Make workshop-river-queue-menu wait for the pause request before reading the queue controls",
   "goal": "Make workshop-river-queue-menu wait for the pause request before reading the queue controls",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The (it) case waits for the pause request to be saved (its response, or the stored control read back) before it reads the controls, and passes in repeated runs"
+    "The (it) case waits for the pause request to be saved (its response, or the stored control read back) before it reads the controls, and passes in repeated runs",
+    "2026-12-19, implemented on branch queue/q1-b64: the Pause step now waits for the stored control (settled) before the menu and the controls are read; browser runs are CI's, so repeated-run proof comes from the PR's CI"
   ],
   "dependsOn": [],
   "resources": [
