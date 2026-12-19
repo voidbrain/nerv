@@ -8,7 +8,11 @@ const NOW = Date.parse('2026-12-14T10:00:00Z');
 
 test('B-439-T07: a full window the usage view marks stale does not keep a provider from offering room', () => {
   const codex = (observedAt: string): AllowanceSnapshot[] => [
-    { provider: 'codex', observedAt, buckets: [{ bucket: 'session', usedPercent: 100, windowMinutes: 300, resetsAt: null }] },
+    {
+      provider: 'codex',
+      observedAt,
+      buckets: [{ bucket: 'session', usedPercent: 100, windowMinutes: 300, resetsAt: null }],
+    },
   ];
   // Read 6 hours ago for a 5-hour window: unknown, not full. Read 1 hour ago: still full.
   assert.deepEqual(runnersWithRoom('claude', codex('2026-12-14T04:00:00Z'), NOW, false), ['codex']);

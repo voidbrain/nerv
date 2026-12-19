@@ -51,7 +51,7 @@ export function forecastPlan(
   now: number,
 ): { speed: Speed; settings: ForecastSettings; allowances: ProviderAllowance[] } {
   const speed = measuredSpeed(nodes, now, src.queuesRan, src.landingHours, src.landingRepos);
-  const allowances = providerAllowances(src.usage, landedByProvider(nodes, src.jobs, now), now);
+  const allowances = providerAllowances(src.usage, landedByProvider(nodes, src.jobs, now));
   const settings = forecastSettings(speed, src.saved);
   // F-185-T24 (owner 2026-12-16, "1800 lowers"): a stopped queue lowers the count, a paused one stays counted.
   // B-434-T02: the running queues keep their own numbers: their providers are named by number from all the queues set,

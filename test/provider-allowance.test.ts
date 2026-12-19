@@ -133,7 +133,6 @@ test("F-170-T25: a provider's allowance is its landed hours over the week's shar
       usage('gemini', [week(0, resets)]),
     ],
     { claude: 8, antigravity: 3, gemini: 2 },
-    now,
   );
   assert.deepEqual(a, [
     { provider: 'claude', hours: 20, used: 0.4, resetsAt: resets },
@@ -248,7 +247,7 @@ test('F-170-T25: an allowance in words, English and Italian, or unknown', () => 
 test('B-439-T07: a week the usage view marks stale (past its reset, or older than the week) is unknown, never gated on', () => {
   // The requirement changed deliberately: F-170-T25 rolled a past-reset week forward and kept the old share's hours.
   const past = now - 13 * DAY;
-  const [a] = providerAllowances([usage('claude', [{ ...week(60, past), stale: true }])], { claude: 6 }, now);
+  const [a] = providerAllowances([usage('claude', [{ ...week(60, past), stale: true }])], { claude: 6 });
   assert.deepEqual(a, { provider: 'claude', hours: null, used: 0, resetsAt: null });
 });
 
@@ -261,9 +260,12 @@ test('B-439-T07: across usageView and the allowance: a reading older than its we
   const view = usageView([snap], now);
   assert.equal(view.state === 'ready' && view.providers[0]!.windows[0]!.stale, true);
   const providers = view.state === 'ready' ? view.providers : [];
-  const [a] = providerAllowances(providers, { claude: 9 }, now);
+  const [a] = providerAllowances(providers, { claude: 9 });
   assert.deepEqual(a, { provider: 'claude', hours: null, used: 0, resetsAt: null });
-  assert.equal(allowanceText(a!, { tlAllowance: '', tlAllowanceUnknown: '{p}: allowance unknown' }), 'Claude: allowance unknown');
+  assert.equal(
+    allowanceText(a!, { tlAllowance: '', tlAllowanceUnknown: '{p}: allowance unknown' }),
+    'Claude: allowance unknown',
+  );
 });
 
 test("F-170-T25: a queue the plan does not name runs Claude: an owner's queue past the set is capped too", () => {
