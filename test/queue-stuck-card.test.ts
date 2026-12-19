@@ -215,8 +215,9 @@ describe('B-435-T04 a stuck queue sends the owner one information card saying wh
 
     const freed = stuckWorld('en');
     freed.next();
-    // Overnight queue B finished T1 (no PR): queue A could freeze it now, so it is not stuck.
-    freed.q.progress(2, T1, { state: 'done' }, new Date('2030-01-09T02:00:00Z'));
+    // Overnight LIB merged: queue A could freeze T2 now, so it is not stuck. (B-445-T05 changed this case deliberately:
+    // T1 done by queue B with no PR known is held now, so it no longer frees a step.)
+    freed.setNodes(freed.nodes().map((n) => (n.id === LIB ? { ...n, status: 'implemented' as const } : n)));
     freed.at('2030-01-09T07:05:00Z');
     await freed.supervisor.tick();
     assert.deepEqual(freed.notes, [], 'a cleared reason that frees a step: nothing said');
