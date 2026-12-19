@@ -44,9 +44,60 @@ export interface UsageProvider {
   ageMinutes: number;
   /** Every window is stale: the header says "no reading since …" instead of rings. */
   stale: boolean;
+  /** B-439-T06: the reading is over a day old while the provider ran jobs: the command that should write it. */
+  silent?: string;
   windows: UsageWindow[];
 }
-export type UsageView = { state: 'ready'; providers: UsageProvider[] } | { state: 'unavailable'; reason: string };
+
+/** B-439-T06: the command that writes each provider's readings (docs/agents/work-usage-sources.md). */
+const SOURCE_COMMAND: Record<string, string> = {
+  claude:
+    'the Claude Code statusLine in ~/.claude/settings.json (node <NERV checkout>/tools/work-usage.mjs claude-status)',
+  codex: 'node <NERV checkout>/tools/work-usage.mjs collect-codex',
+};
+const DAY_MINUTES = 1440;
+
+export interface SilentSource {
+  provider: string;
+  observedAt: string;
+  ageMinutes: number;
+  command: string;
+}
+
+/** The providers whose newest reading is over a day old although they started a job in the last day. */
+export function silentSources(
+  snapshots: AllowanceSnapshot[],
+  lastJobStart: ReadonlyMap<string, string>,
+  now: number,
+): SilentSource[] {
+  const out: SilentSource[] = [];
+  for (const s of snapshots) {
+    const ran = lastJobStart.get(s.provider);
+    const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
+    if (ageMinutes <= DAY_MINUTES || !ran || now - Date.parse(ran) > DAY_MINUTES * 60000) continue;
+    out.push({
+      provider: s.provider,
+      observedAt: s.observedAt,
+      ageMinutes,
+      command: SOURCE_COMMAND[s.provider] ?? `the command that writes ${s.provider} readings`,
+    });
+  }
+  return out;
+}
+
+/** B-439-T04: a runner with no allowance reading: 'local' has no quota at all, 'unknown' has a limit nobody reports. */
+export interface NoLimit {
+  provider: string;
+  reason: 'local' | 'unknown';
+}
+export type UsageView =
+  { state: 'ready'; providers: UsageProvider[]; noLimit: NoLimit[] } | { state: 'unavailable'; reason: string };
+
+/** Runners the bar always names: Antigravity has no limit source yet; the local Qwen runner has no quota. */
+const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
+  { provider: 'antigravity', reason: 'unknown' },
+  { provider: 'qwen', reason: 'local' },
+];
 
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
@@ -110,9 +161,15 @@ const letterOf = (b: AllowanceBucket): string => {
 };
 
 /** What each ring shows at `now` (ms). */
-export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageView {
+export function usageView(
+  snapshots: AllowanceSnapshot[],
+  now: number,
+  lastJobStart: ReadonlyMap<string, string> = new Map(),
+): UsageView {
+  const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
   return {
     state: 'ready',
+    noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
     providers: snapshots.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
       // B-439-T03: a Codex reading lists its limits under default:* and codex:*; one window length shows once, default first.
@@ -150,6 +207,7 @@ export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageVie
         observedAt: s.observedAt,
         ageMinutes,
         stale: windows.every((w) => w.stale),
+        ...(silent.has(s.provider) ? { silent: silent.get(s.provider)! } : {}),
         windows,
       };
     }),

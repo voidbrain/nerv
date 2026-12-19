@@ -1,3 +1,5 @@
+// Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
+// through schema-validated JSON-RPC IPC.
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';

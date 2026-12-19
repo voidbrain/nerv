@@ -596,6 +596,21 @@ export class QueueStore {
   }
 
   /**
+   * B-441-T09: the answer to `next` while the queue's latest batch still has open steps (null otherwise), from the
+   * store alone, so the route can give it before reading the live index. A night queue is refused here too.
+   */
+  openBatchNext(queue: number): QueueNext | null {
+    checkQueue(queue);
+    // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
+    if (this.night(queue))
+      throw new Error(`${queueName(queue)} is a night queue: its batch is the drafts the owner confirms.`);
+    const last = this.current(queue);
+    return last?.steps.some((s) => s.state === 'open')
+      ? { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` }
+      : null;
+  }
+
+  /**
    * F-185-T14: freezes the queue's next batch once its batch is closed, planned from the work graph against the open
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
@@ -614,13 +629,9 @@ export class QueueStore {
     unreleased: ReadonlyMap<string, string> = new Map(),
     named: readonly string[] = [],
   ): QueueNext {
-    checkQueue(queue);
-    // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
-    if (this.night(queue))
-      throw new Error(`${queueName(queue)} is a night queue: its batch is the drafts the owner confirms.`);
+    const open = this.openBatchNext(queue);
+    if (open) return open;
     const last = this.current(queue);
-    if (last?.steps.some((s) => s.state === 'open'))
-      return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
     const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named);
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
@@ -804,6 +815,21 @@ export class QueueStore {
    * and the step's mark now is the same. The owner frees one by freezing it by hand, or (a first one) by naming it.
    */
   private heldSkips(byId: ReadonlyMap<string, WorkGraphNode>): { step: string; note: string; skips: number }[] {
+    return this.latestSkips().flatMap((r) => {
+      const n = byId.get(r.step);
+      return n && r.mark === skipMark(n, byId) ? [{ step: r.step, note: r.note ?? '', skips: r.skips }] : [];
+    });
+  }
+
+  /**
+   * B-445-T04: each step's latest batch row, in any queue, when it is a skip marked when it was made, with its mark: what
+   * the River needs (served as skipMarks) to tell, as heldSkips does, which skips still hold.
+   */
+  skipMarks(): { step: string; mark: string }[] {
+    return this.latestSkips().map((r) => ({ step: r.step, mark: r.mark }));
+  }
+
+  private latestSkips(): { step: string; note: string | null; mark: string; skips: number }[] {
     const rows = this.db
       .prepare(
         'SELECT s.step, s.state, s.note, m.mark, m.skips FROM queue_steps s ' +
@@ -812,12 +838,7 @@ export class QueueStore {
       )
       .all() as { step: string; state: string; note: string | null; mark: string; skips: number }[];
     const latest = new Map(rows.map((r) => [r.step, r]));
-    return [...latest.values()].flatMap((r) => {
-      const n = byId.get(r.step);
-      return r.state === 'skipped' && n && r.mark === skipMark(n, byId)
-        ? [{ step: r.step, note: r.note ?? '', skips: r.skips }]
-        : [];
-    });
+    return [...latest.values()].filter((r) => r.state === 'skipped');
   }
 
   /**
