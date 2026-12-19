@@ -41,9 +41,6 @@ describe('B-444-T04 an approval that lands before the supervisor has written the
 
   it('still refuses a card of a queue with no grant claimed', () => {
     const { stores } = setup();
-    assert.throws(
-      () => approveQueueAllow(stores, { ...card, queue: 2 }, 'card-1'),
-      /not the card Q-02 waits for/,
-    );
+    assert.throws(() => approveQueueAllow(stores, { ...card, queue: 2 }, 'card-1'), /not the card Q-02 waits for/);
   });
 });

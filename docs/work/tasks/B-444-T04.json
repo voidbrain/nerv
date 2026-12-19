@@ -4,9 +4,10 @@
   "parent": "B-444",
   "title": "Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner",
   "goal": "Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Split from B-444-T03 (review of #1980): test/queue-jobs-join.test.ts:178 failed on the Linux tests job of #1962, #1951 and coding/b-440-t01 on 2026-12-18 with the approval refused as 'This card is not the card queue 1 waits for', while passing 7 of 7 locally. Find the race (which card the queue waits for when the approval lands), hold it open in a test that fails first, then fix the order or wait on the event; no timeout raised blindly; ten consecutive Linux test runs without it"
+    "Split from B-444-T03 (review of #1980): test/queue-jobs-join.test.ts:178 failed on the Linux tests job of #1962, #1951 and coding/b-440-t01 on 2026-12-18 with the approval refused as 'This card is not the card queue 1 waits for', while passing 7 of 7 locally. Find the race (which card the queue waits for when the approval lands), hold it open in a test that fails first, then fix the order or wait on the event; no timeout raised blindly; ten consecutive Linux test runs without it",
+    "2026-12-19, implemented on the job branch (NERV job b-444-t04, queue 3 batch 18; the PR number is added when NERV opens it). Race found: the queue.allow card is visible to the owner once the Ledger writes it, but the supervisor writes its id on the proposed grant only after `act` returns (src/queue-supervisor.ts proposeAllow), so an approval in between met approval null and approveQueueAllow (src/queue-start.ts) refused it. Failing test first: test/queue-allow-race.test.ts (commit e83966673). Fix: an approval while the grant's card id is null is accepted for that queue's proposed grant when the runner, model, end and steps match, and binds the approved card; a different card id still refuses. Not run here: test/queue-jobs-join.test.ts (its git init is blocked in the job sandbox), and the ten consecutive Linux runs, which only CI shows. Open: approveQueueNight (queue.allow_night) has the same null-id gap and is not changed here"
   ],
   "dependsOn": [],
   "resources": [
