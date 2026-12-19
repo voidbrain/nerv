@@ -263,7 +263,10 @@ test('B-439-T07: across usageView and the allowance: a reading older than its we
   const providers = view.state === 'ready' ? view.providers : [];
   const [a] = providerAllowances(providers, { claude: 9 }, now);
   assert.deepEqual(a, { provider: 'claude', hours: null, used: 0, resetsAt: null });
-  assert.equal(allowanceText(a!, { tlAllowance: '', tlAllowanceUnknown: '{p}: allowance unknown' }), 'Claude: allowance unknown');
+  assert.equal(
+    allowanceText(a!, { tlAllowance: '', tlAllowanceUnknown: '{p}: allowance unknown' }),
+    'Claude: allowance unknown',
+  );
 });
 
 test("F-170-T25: a queue the plan does not name runs Claude: an owner's queue past the set is capped too", () => {
