@@ -521,6 +521,16 @@ describe(
       assert.ok(h.grantId());
     });
 
+    it('B-462-T01: a Telegram tap relayed by the main base (peer:<id>) approves the queue card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
+      const out = h.store.decide(card.approvalId, 'approve', 'peer:NERV-01') as { error?: string };
+      assert.equal(out.error, undefined);
+      assert.ok(h.grantId(), 'the relayed tap approved the grant');
+    });
+
     it('review 2: a Stop from another connection cannot land between the push check and its approval', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
