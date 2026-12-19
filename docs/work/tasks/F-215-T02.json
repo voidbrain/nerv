@@ -42,6 +42,10 @@
     {
       "pr": 2071,
       "note": "usage in the Kaji heartbeat; signed POST /kaji/usage"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

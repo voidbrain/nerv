@@ -39,6 +39,10 @@
     {
       "pr": 2103,
       "note": "push gate: owner card names the repositories"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

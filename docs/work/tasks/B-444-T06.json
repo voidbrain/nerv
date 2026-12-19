@@ -35,6 +35,10 @@
     {
       "pr": 2083,
       "note": "failing test first, then approveQueueNight binds a claimed grant with no card id yet"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

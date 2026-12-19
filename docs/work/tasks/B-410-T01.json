@@ -36,6 +36,10 @@
     {
       "pr": 2084,
       "note": "lane end reported once when the success handler throws; none twice after a package restart"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

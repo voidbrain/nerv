@@ -39,6 +39,10 @@
     {
       "pr": 2051,
       "note": "implemented with B-445-T05: a job's skip is marked, held in every queue"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

@@ -39,6 +39,10 @@
     {
       "pr": 2049,
       "note": "code: plural part word with no side prints the pair"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

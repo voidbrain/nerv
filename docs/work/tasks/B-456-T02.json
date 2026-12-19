@@ -39,6 +39,10 @@
     {
       "pr": 2049,
       "note": "code: a failed remote result leads the reply"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

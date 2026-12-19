@@ -44,6 +44,10 @@
     {
       "pr": 2073,
       "note": "review class set at PR open, stored with the PR thread"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

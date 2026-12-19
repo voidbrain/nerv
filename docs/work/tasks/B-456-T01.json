@@ -39,6 +39,10 @@
     {
       "pr": 2049,
       "note": "code: resumed FTPS data session accepted behind a checked control certificate"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [
