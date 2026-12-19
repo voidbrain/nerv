@@ -25,17 +25,20 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "small",
-    "estimate": "1 h agent",
+    "size": "medium",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2057,
+      "note": "record opened"
+    }
+  ],
   "areas": [
     "coding-agents"
-  ],
-  "agentHours": 3,
-  "ownerHours": 0
+  ]
 }
