@@ -62,6 +62,8 @@ describe('B-444-T06 a night approval that lands before the supervisor has writte
     const { stores, standing } = nightSetup();
     assert.equal(stores.grants.standingById(standing.id)!.approval, null);
     assert.deepEqual(approveQueueNight(stores, night, 'card-1'), { queues: [1], approved: true });
+    // The supervisor's late card-id write, after the approval: a no-op here (it writes only while the grant is
+    // proposed with no card id), so the approval above is what bound card-1.
     stores.grants.setStandingApproval(standing.id, 'card-1');
     const after = stores.grants.standingById(standing.id)!;
     assert.equal(after.state, 'approved');
