@@ -6,8 +6,8 @@
  */
 import { queueName } from './queue-runs.ts';
 import type { QueueJob } from './queue-grants.ts';
-import type { QueueBatch } from './queue-store.ts';
-import { openOwnerQuestion, type StepEvidence, type SweepItem } from './queue-sweep.ts';
+import { REPORT_MAX, type QueueBatch } from './queue-store.ts';
+import { openOwnerQuestions, type StepEvidence, type SweepItem } from './queue-sweep.ts';
 
 /** A skip note that names something only the owner can do or decide. */
 const OWNER_NOTE =
@@ -22,6 +22,27 @@ export interface BatchClosing {
 }
 
 const prOf = (s: { pr: number | null }) => (s.pr ? ` · #${s.pr}` : '');
+
+/** Review of #2027: room kept for Next batch (the freeze's note and steps); each other section shares the rest. */
+const NEXT_ROOM = 1000;
+const LINE_MAX = 300;
+const SECTION_MAX = Math.floor((REPORT_MAX - NEXT_ROOM - 300) / 3);
+
+/** A section's lines, each cut to LINE_MAX, as many as fit SECTION_MAX, then how many more were left out. */
+function fit(lines: readonly string[]): string {
+  if (!lines.length) return '- none';
+  const kept: string[] = [];
+  let size = 0;
+  for (const l of lines) {
+    const line = l.length > LINE_MAX ? `${l.slice(0, LINE_MAX - 1)}…` : l;
+    if (size + line.length + 1 > SECTION_MAX - 80) break;
+    kept.push(line);
+    size += line.length + 1;
+  }
+  const more = lines.length - kept.length;
+  if (more) kept.push(`- … ${more} more not shown (the report keeps under ${REPORT_MAX} characters)`);
+  return kept.join('\n');
+}
 
 /** The first line of a report NERV wrote itself; an agent's report never carries it. */
 const BY_NERV = "closed by NERV from the queue's own data.";
@@ -38,7 +59,8 @@ export const withNextBatch = (report: string, next: string): string =>
  * The batch's closing from its own data. Landed: done steps whose PR merged; a done step whose PR is open is "in review".
  * Failed: a step whose last job failed, with the cause, and a done step whose PR closed without merging. Waiting on the
  * owner: skips whose note names an owner action, open owner questions on the batch's steps, and the steps the sweep
- * keeps implemented for a check a merge cannot prove. Next batch: filled with the freeze's outcome once it ran.
+ * keeps implemented for a check a merge cannot prove. Next batch: filled with the freeze's outcome once it ran. Each
+ * section is capped so the report, Next batch included, stays under the store's limit (review of #2027).
  */
 export function closeBatch(
   b: QueueBatch,
@@ -55,8 +77,8 @@ export function closeBatch(
   };
   for (const s of b.steps) {
     const task = evidence.get(s.step)?.task;
-    const question = task && typeof task !== 'string' ? openOwnerQuestion(task) : null;
-    if (question) waiting.push(`- ${s.step}${prOf(s)} · open owner question: ${question}`);
+    if (task && typeof task !== 'string')
+      for (const question of openOwnerQuestions(task)) waiting.push(`- ${s.step}${prOf(s)} · ${question}`);
     if (s.state === 'done' && s.pr !== null && prState(s.step) === 'CLOSED')
       failed.push(`- ${s.step}${prOf(s)} · closed without merging`);
     else if (s.state === 'done')
@@ -80,18 +102,17 @@ export function closeBatch(
   for (const i of items)
     if (i.verdict === 'keep' && OWNER_NOTE.test(i.reason))
       waiting.push(`- ${i.step}${prOf(i)} · stays implemented: ${i.reason}`);
-  const list = (lines: string[]) => (lines.length ? lines.join('\n') : '- none');
   const report = [
     `${queueName(b.queue)}, batch ${b.batch}: ${BY_NERV}`,
     '',
     '## Landed',
-    list(landed),
+    fit(landed),
     '',
     '## Failed',
-    list(failed),
+    fit(failed),
     '',
     '## Waiting on the owner',
-    list(waiting),
+    fit(waiting),
     '',
     NEXT_HEADING,
     'Not frozen yet: NERV freezes it next (a step needing judgement is listed above and does not hold it).',

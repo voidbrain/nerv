@@ -28,10 +28,15 @@ export const SWEEP_CHECK_WORDS = [
 /** An owner's answer recorded on a step: "Owner 2026-12-09 …" at the start of an acceptance line. */
 const ANSWER = /^Owner \d{4}-\d{2}-\d{2}\b/;
 const OWNER_QUESTION = /owner question/i;
+/** Review of #2027: the wordings and the 🧑 mark that put a question to the owner (text-based: no other field says so). */
+const OWNER_ASKS = /owner question|owner decides|owner decision|🧑/i;
+const ASK_PREFIX = /^.*?(owner question|owner decides|owner decision)[^:]*:\s*/i;
 const STEP_ID = /\b[A-Z]-\d{3}-T\d{2,3}\b/g;
 
 export interface SweepTask {
   category?: string;
+  /** The task's ownerKind; `decision` marks a step that waits on the owner's decision. */
+  ownerKind?: string;
   acceptance: string[];
 }
 export interface SweepPr {
@@ -62,11 +67,26 @@ export interface SweepItem {
   runs: number[];
 }
 
-/** F-185-T37: the owner question a step's acceptance asks with no answer recorded on it ("Owner <date> …"), if any. */
-export function openOwnerQuestion(task: SweepTask): string | null {
-  if (task.acceptance.some((a) => ANSWER.test(a))) return null;
-  const line = task.acceptance.find((a) => OWNER_QUESTION.test(a));
-  return line ? line.replace(/^.*?owner question:?\s*/i, '') : null;
+/**
+ * F-185-T37: the owner questions a step's acceptance asks with no answer recorded after them, as report lines. Review of #2027: an
+ * "Owner <date> …" line answers the nearest open question above it, never the others; a question is a line worded
+ * "owner question", "owner decides" or "owner decision", or marked 🧑. An ownerKind decision step with no question
+ * line and no answer is named too. The check reads the text only.
+ */
+export function openOwnerQuestions(task: SweepTask): string[] {
+  const open: string[] = [];
+  let asked = false;
+  let answered = false;
+  for (const a of task.acceptance)
+    if (ANSWER.test(a)) {
+      answered = true;
+      open.pop();
+    } else if (OWNER_ASKS.test(a)) {
+      asked = true;
+      open.push(`open owner question: ${a.replace(ASK_PREFIX, '')}`);
+    }
+  if (!asked && !answered && task.ownerKind === 'decision') return ['open owner decision (no answer recorded)'];
+  return open;
 }
 
 /** The words a line uses that name a check a merge cannot prove, if any. */
@@ -194,10 +214,11 @@ export function readSweepEvidence(batch: QueueBatch, run: (args: string[]) => st
           'Accept: application/vnd.github.raw+json',
           `repos/${repo}/contents/docs/work/tasks/${id}.json?ref=main`,
         ]),
-      ) as { category?: unknown; acceptance?: unknown };
+      ) as { category?: unknown; ownerKind?: unknown; acceptance?: unknown };
       task = Array.isArray(raw.acceptance)
         ? {
             category: typeof raw.category === 'string' ? raw.category : undefined,
+            ownerKind: typeof raw.ownerKind === 'string' ? raw.ownerKind : undefined,
             acceptance: raw.acceptance.map(String),
           }
         : 'the task file on main has no acceptance';

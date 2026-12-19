@@ -153,7 +153,7 @@ export interface QueueControlRow {
 
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
-const REPORT_MAX = 8000;
+export const REPORT_MAX = 8000;
 
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
