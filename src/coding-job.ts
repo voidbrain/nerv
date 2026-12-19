@@ -501,6 +501,33 @@ export function pushBranchAndOpenPr(
   }
 }
 
+/**
+ * F-241-T01: the files a pushed head changes against its base branch (the remote's copy, else the local branch), read in
+ * the repository's own checkout like the push; null when git cannot list them.
+ */
+export function pushedFiles(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch'>,
+  pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
+): string[] | null {
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
+  const base = request.baseBranch.trim();
+  for (const ref of [`refs/remotes/${pushed.remote}/${base}`, `refs/heads/${base}`]) {
+    try {
+      return execFileSync('git', ['diff', '--name-only', '-z', `${ref}...${pushed.head}`, '--'], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env: repositoryGitEnv(repoPath),
+      })
+        .split('\0')
+        .filter(Boolean);
+    } catch {
+      // That base is not here; try the next.
+    }
+  }
+  return null;
+}
+
 /** F-191-T19: the commit a branch points at now. */
 export function branchHead(worktreePath: string, branch: string): string {
   return execFileSync('git', ['-C', worktreePath, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`], {
