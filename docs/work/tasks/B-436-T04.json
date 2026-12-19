@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-436-T04",
+  "parent": "B-436",
+  "title": "Failing test, then fix: a refused Telegram delivery, card cleanup or Kaji call is retried, not lost, with one rate-limited warning",
+  "goal": "Failing test, then fix: a refused Telegram delivery, card cleanup or Kaji call is retried, not lost, with one rate-limited warning",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: a Telegram delivery, Telegram card cleanup or Kaji call refused with 'Process queue is full' (-32004) or timed out (-32001) is retried on the next pass, not lost; service-error.log shows at most one warning a minute per call kind instead of one line per refusal. F-013's bounded admission stays (no longer child backlog); B-436-T01 already covers approvals.pending (shared in-flight request, one retry, warning once a minute)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

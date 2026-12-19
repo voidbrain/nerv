@@ -8,6 +8,10 @@ export const NODE_FLAGS = ['--use-system-ca'] as const;
 /** How long a caller waits for a child's READY before giving up (nothing is sent before it). */
 export const STARTUP_MS = 30_000;
 export const MAX_CHILD_REQUESTS = 32;
+/** B-436-T01: reads whose concurrent identical calls share one request, retried once when late or refused. */
+const SHARED_READS: ReadonlySet<Method> = new Set<Method>(['approvals.pending']);
+const READ_RETRY_MS = 250;
+const READ_WARN_EVERY_MS = 60_000;
 /** B-126-T02: how much of a child's error output a not-ready error quotes. */
 const STDERR_TAIL_CHARS = 4000;
 const STDERR_TAIL_LINES = 8;
@@ -31,11 +35,9 @@ export class ProcessClient {
   >();
   private closed = false;
   private waiting = 0;
-  /** B-436-T01: callers waiting for a free slot, oldest first; one wakes each time a slot frees. */
-  private slotWaiters: (() => void)[] = [];
-  private freeSlot() {
-    this.slotWaiters[0]?.();
-  }
+  /** B-436-T01: the shared read in flight per method and parameters, and when each method last warned. */
+  private readonly reads = new Map<string, Promise<unknown>>();
+  private readonly warned = new Map<string, { atMs: number; quiet: number }>();
   /** Settles once the child says it is ready (READY), or when it exits or fails to start. A call's own timer starts only
      after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
   private readonly ready: Promise<boolean>;
@@ -117,7 +119,6 @@ export class ProcessClient {
       if (!pending) return;
       clearTimeout(pending.timer);
       this.pending.delete(reply.id);
-      this.freeSlot();
       // B-189: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
       const replyBound = this.role === 'tools' ? MAX_TOOL_REPLY_BYTES : MAX_FRAME_BYTES;
       if (Buffer.byteLength(JSON.stringify(reply)) > replyBound) {
@@ -138,7 +139,6 @@ export class ProcessClient {
         p.reject(new Error(`${role} process unavailable.`));
       }
       this.pending.clear();
-      for (const wake of [...this.slotWaiters]) wake();
     };
     this.child.once('exit', fail);
     this.child.once('error', fail);
@@ -147,24 +147,41 @@ export class ProcessClient {
   async call(method: Method, params: Record<string, unknown> = {}, timeoutMs = this.timeoutMs): Promise<unknown> {
     authorize('coordinator', this.role, method);
     validateParams(method, params);
-    if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
-    // B-436-T01: a full queue makes the caller wait for a slot (in order) and refuses it only after its own call timeout.
-    const deadline = Date.now() + timeoutMs;
-    while (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) {
-      const left = deadline - Date.now();
-      if (left <= 0) throw new RpcFault(-32004, 'Process queue is full.');
-      await new Promise<void>((resume) => {
-        const wake = () => {
-          clearTimeout(timer);
-          const at = this.slotWaiters.indexOf(wake);
-          if (at >= 0) this.slotWaiters.splice(at, 1);
-          resume();
-        };
-        const timer = setTimeout(wake, left);
-        this.slotWaiters.push(wake);
-      });
-      if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs);
+    // B-436-T01: pollers asking the same while a read is in flight join it (with its timeout) and get their own copy.
+    const key = `${method} ${JSON.stringify(params)}`;
+    let read = this.reads.get(key);
+    if (!read) {
+      read = this.readWithRetry(method, params, timeoutMs).finally(() => this.reads.delete(key));
+      this.reads.set(key, read);
     }
+    return structuredClone(await read);
+  }
+  /** B-436-T01: a read that timed out (-32001) or was refused (-32004) is asked once more; the log warns once a minute. */
+  private async readWithRetry(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+    try {
+      return await this.send(method, params, timeoutMs);
+    } catch (e) {
+      if (!(e instanceof RpcFault) || (e.code !== -32001 && e.code !== -32004) || this.closed) throw e;
+      this.warnLate(method, e.message);
+      await new Promise((done) => setTimeout(done, READ_RETRY_MS));
+      return this.send(method, params, timeoutMs);
+    }
+  }
+  private warnLate(method: Method, reason: string) {
+    const now = Date.now();
+    const last = this.warned.get(method);
+    if (last && now - last.atMs < READ_WARN_EVERY_MS) {
+      last.quiet++;
+      return;
+    }
+    const more = last?.quiet ? ` (${last.quiet} more since the last warning)` : '';
+    console.warn(`${this.role} ${method} late, retrying once: ${reason}${more}`);
+    this.warned.set(method, { atMs: now, quiet: 0 });
+  }
+  private async send(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+    if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+    if (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
     this.waiting++;
     let sent = false;
     try {
@@ -199,17 +216,13 @@ export class ProcessClient {
             if (p) {
               clearTimeout(p.timer);
               this.pending.delete(id);
-              this.freeSlot();
               p.reject(error);
             }
           }
         });
       });
     } finally {
-      if (!sent) {
-        this.waiting--;
-        this.freeSlot();
-      }
+      if (!sent) this.waiting--;
     }
   }
   /** B-126-T02: how the child stands when it did not become ready: its exit code and signal, or that it is still
