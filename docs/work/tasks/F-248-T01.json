@@ -8,7 +8,8 @@
   "acceptance": [
     "docs/design/F-248.md maps today's keeper loop (health check, draft, name PR, duplicates, skips, fresh-context review, fix-back, lander, report) to code checks or model jobs, names the runner and model per job, the token budget per day, and the owner cards; a fresh-context design review is recorded",
     "It reuses what exists: merge-when-green trains, B-445 duplicate hold, B-467 screening, F-166 review results, F-191 release approvals",
-    "Owner 2026-12-19: the keeper is Misato. Her keeper work runs on a model chosen like a queue's (local, Claude subscription runner, Claude API), changed from the same ⋯ menu, next to her existing roles.misato route (local or cloud); the note says which keeper jobs need a strong model (design and security reviews) and which a small or local one (health check, duplicates, screening)"
+    "Owner 2026-12-19: the keeper is Misato. Her keeper work runs on a model chosen like a queue's (local, Claude subscription runner, Claude API), changed from the same ⋯ menu, next to her existing roles.misato route (local or cloud); the note says which keeper jobs need a strong model (design and security reviews) and which a small or local one (health check, duplicates, screening)",
+    "Owner 2026-12-19 asked \"auto set?\": the model is set automatically per keeper job by default (a job kind → model tier table: strong for design and security reviews, mid for ordinary reviews and fixes, small or local for health checks, duplicates and screening), steps down a tier when a credit grant runs low, and the owner can override one job kind or pin a single model from the ⋯ menu; the automatic choice and its reason show on each job"
   ],
   "dependsOn": [],
   "resources": [
