@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "From F-207-T01 (review of #2079): bx-group-panel has no place for row content, so the session's paste blocks sit under the panel, each headed with the step's project, ID and title; once 🧱 Bricks:F-045-T02 (bricks#544) is released and adopted, they move into the step's own row and the blocks under the panel go",
-    "The calendar paste browser test asserts the blocks inside the step's row; axe; Italian and English; 320 px keeps each block inside the screen"
+    "On the 320 px phone the blocks on the calendar session's row stay inside the screen (sideways scroll inside the block, not the page); the calendar paste browser test asserts them inside the step's row; axe; Italian and English"
   ],
   "dependsOn": [
     "F-207-T01",
