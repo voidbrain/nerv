@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { forecast } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import type { UsageProvider } from '../src/usage-allowance.ts';
+import { usageView, type UsageProvider } from '../src/usage-allowance.ts';
 import {
   allowancePlan,
   upgradeWith,
@@ -245,11 +245,25 @@ test('F-170-T25: an allowance in words, English and Italian, or unknown', () => 
   assert.equal(allowanceText({ ...a, provider: 'codex', hours: null }, en), 'Codex: allowance unknown');
 });
 
-test('F-170-T25: a snapshot whose week already reset counts from the next reset, with nothing used yet', () => {
+test('B-439-T07: a week the usage view marks stale (past its reset, or older than the week) is unknown, never gated on', () => {
+  // The requirement changed deliberately: F-170-T25 rolled a past-reset week forward and kept the old share's hours.
   const past = now - 13 * DAY;
-  const [a] = providerAllowances([usage('claude', [week(60, past)])], { claude: 6 }, now);
-  // 13 days after the snapshot's reset, the week resets again in a day and this week's share is not known: none used.
-  assert.deepEqual(a, { provider: 'claude', hours: 10, used: 0, resetsAt: past + 14 * DAY });
+  const [a] = providerAllowances([usage('claude', [{ ...week(60, past), stale: true }])], { claude: 6 }, now);
+  assert.deepEqual(a, { provider: 'claude', hours: null, used: 0, resetsAt: null });
+});
+
+test('B-439-T07: across usageView and the allowance: a reading older than its week puts no cap on the forecast', () => {
+  const snap = {
+    provider: 'claude',
+    observedAt: new Date(now - 9 * DAY).toISOString(),
+    buckets: [{ bucket: 'week', usedPercent: 90, windowMinutes: 10080, resetsAt: new Date(now + DAY).toISOString() }],
+  };
+  const view = usageView([snap], now);
+  assert.equal(view.state === 'ready' && view.providers[0]!.windows[0]!.stale, true);
+  const providers = view.state === 'ready' ? view.providers : [];
+  const [a] = providerAllowances(providers, { claude: 9 }, now);
+  assert.deepEqual(a, { provider: 'claude', hours: null, used: 0, resetsAt: null });
+  assert.equal(allowanceText(a!, { tlAllowance: '', tlAllowanceUnknown: '{p}: allowance unknown' }), 'Claude: allowance unknown');
 });
 
 test("F-170-T25: a queue the plan does not name runs Claude: an owner's queue past the set is capped too", () => {
