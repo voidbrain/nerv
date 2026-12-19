@@ -4,7 +4,7 @@
   "parent": "F-241",
   "title": "Review class from changed files at PR open (none, quick, design, security/design), stored with the PR's data",
   "goal": "Review class from changed files at PR open (none, quick, design, security/design), stored with the PR's data",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: from a PR's changed files, one class: records, docs or notes only → none; mechanical (version bumps, byte copies, generated views) → quick review; behaviour code (src/, web/src/) → design review; risk-sensitive (git and jobs, approvals and grants, Telegram and outside messages, auth and tokens, sandbox, lifecycle and updates, harness files) → security/design review on the strongest model, required to land",
     "Reuses the risk-sensitive globs tools/plan-verification.mjs reads (.harness.json verification risk), extended there for the areas above, not a second list",
@@ -39,6 +39,10 @@
     {
       "pr": 1958,
       "note": "records PR"
+    },
+    {
+      "pr": 2073,
+      "note": "review class set at PR open, stored with the PR thread"
     }
   ],
   "areas": [

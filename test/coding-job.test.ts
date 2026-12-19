@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, it } from 'node:test';
 import {
@@ -765,6 +765,44 @@ describe('F-091-T01 harness job template', () => {
       head: execFileSync('git', ['-C', job.worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     });
     store.close();
+  });
+});
+
+describe('F-241-T01 a PR NERV opens keeps the review class its changed files call for', () => {
+  const openPr = async (jobId: string, path: string, pr: number) => {
+    const { root, repoPath } = makeRepoWithBareRemote();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    const job = await runCodingJobInWorktree({ repoId: 'sample', jobId, prompt: 'Change' }, allowlist, async (wt) => {
+      mkdirSync(join(wt, dirname(path)), { recursive: true });
+      writeFileSync(join(wt, path), 'changed\n', 'utf8');
+      execFileSync('git', ['-C', wt, 'add', '.'], { stdio: 'pipe' });
+      execFileSync('git', ['-C', wt, 'commit', '-m', 'change'], { stdio: 'pipe' });
+      return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+    });
+    const store = new Store(join(root, 'nerv.db'));
+    store.codingPrOpener = () => `https://github.com/example/sample/pull/${pr}`;
+    const sortie = store.ledger.openSortie('owner', 'Push', 'trusted');
+    const proposal = store.runAction(sortie, {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args: {
+        worktreePath: job.worktreePath,
+        branch: job.branch,
+        baseBranch: 'main',
+        title: 'Change',
+        diffSummary: job.diffSummary,
+        head: headOf(job.worktreePath),
+      },
+    });
+    store.decide(proposal.approvalId!, 'approve', 'owner');
+    const stored = store.prThreads.reviewClass(`example/sample#${pr}`);
+    store.close();
+    return stored;
+  };
+
+  it('stores none for a docs-only PR and security for a lander change, set when the PR opens', async () => {
+    assert.equal(await openPr('rc1', 'docs/note.md', 7), 'none');
+    assert.equal(await openPr('rc2', 'src/lander-extra.ts', 8), 'security');
   });
 });
 
