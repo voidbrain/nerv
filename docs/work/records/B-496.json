@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-496",
+  "kind": "bug",
+  "title": "The calendar paste browser test fails every Sunday evening: it reads the machine's clock, and after the 19:00 session the next one is next week",
+  "priority": "P2",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}
