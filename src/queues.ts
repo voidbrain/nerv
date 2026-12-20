@@ -84,6 +84,15 @@ export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, 
   return openPrerequisites(n, byId)[0];
 }
 
+/** F-185-T18: the first open prerequisite of the step that is parked, or undefined: the views say "waits on X, parked". */
+export function parkedPrerequisite(
+  n: WorkGraphNode,
+  byId: ReadonlyMap<string, WorkGraphNode>,
+  parked: ReadonlySet<string>,
+): string | undefined {
+  return openPrerequisites(n, byId).find((d) => parked.has(d));
+}
+
 /**
  * B-445-T01: what a skipped step's skip depends on, as one string: its record's fields in the graph (an owner's answer
  * shows as its status, readiness or block changing), its linked PRs and the state of each prerequisite. Kept when the

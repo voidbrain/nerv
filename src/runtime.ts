@@ -1,7 +1,8 @@
+import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -473,7 +474,7 @@ export class Runtime implements StoreApi {
     source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
-    const pending = await this.approvals(50).catch(() => []);
+    const pending = await this.approvals(20).catch(() => []);
     const match = pending.find((a) => a.id === id);
     const keys = match ? itemKeysForTool(match.card.tool, match.card.args) : [];
     try {
@@ -1987,6 +1988,8 @@ export class Runtime implements StoreApi {
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       // F-185-T35: the end of quiet hours, for the one night card.
       quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
+      // B-463-T01: when tonight's quiet hours began, for one night card per night.
+      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());
@@ -1994,6 +1997,7 @@ export class Runtime implements StoreApi {
           return [];
         }
       },
+      agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
         ? {
