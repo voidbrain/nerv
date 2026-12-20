@@ -17,6 +17,7 @@ import {
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
 import type { CreditGrant } from './api-credit-proxy.ts';
 import { SDK_MODELS } from './cloud-models.ts';
+import { queueName } from './queue-runs.ts';
 
 /**
  * F-213-T02: a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover
@@ -77,6 +78,8 @@ export class ApiCreditSpend {
       ['holder', 'INTEGER'],
       ['lane_id', 'TEXT'],
       ['at', 'TEXT'],
+      // F-213-T06: a queue job's row names its queue, so the queue's total cap counts it.
+      ['queue_id', 'INTEGER'],
     ])
       if (!columns.includes(name))
         try {
@@ -87,12 +90,21 @@ export class ApiCreditSpend {
         }
   }
   /** B-387: a running job's reservation, held by this process until it settles; a lane job's names its lane. */
-  reserve(day: string, usd: number, laneId?: string): number {
+  reserve(day: string, usd: number, laneId?: string, queue?: number): number {
     return Number(
       this.db
-        .prepare('INSERT INTO api_credit_spend(day, usd, settled, holder, lane_id, at) VALUES(?, ?, 0, ?, ?, ?)')
-        .run(day, usd, process.pid, laneId ?? null, new Date().toISOString()).lastInsertRowid,
+        .prepare(
+          'INSERT INTO api_credit_spend(day, usd, settled, holder, lane_id, at, queue_id) VALUES(?, ?, 0, ?, ?, ?, ?)',
+        )
+        .run(day, usd, process.pid, laneId ?? null, new Date().toISOString(), queue ?? null).lastInsertRowid,
     );
+  }
+  /** F-213-T06: a queue's spend over all days, counted as a lane's is. */
+  queueUsed(queue: number): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE queue_id = ?')
+      .get(queue) as { usd: number };
+    return round(Number(row.usd));
   }
   /** The job's cost is known: the row becomes it. */
   settle(id: number, usd: number): void {
@@ -180,6 +192,8 @@ export interface ClaudeSdkRunnerOptions {
   timeoutMs: number;
   /** F-223-T03: a lane job: its reservation names the lane and its budget stays inside the lane's cap. */
   lane?: { id: string; capUsd: number };
+  /** F-213-T06: a queue job whose queue has a total dollar cap: its runs together stay inside it. */
+  queue?: { id: number; capUsd: number };
   env?: NodeJS.ProcessEnv;
   /** B-437-T01: a queue job's MCP server (`nerv mcp-queue --queue N`), as the claude runner gets it: only it, only its tools. */
   queueMcp?: QueueMcpServer;
@@ -261,7 +275,15 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       return {
         refused: `Not started: lane ${lane.id} reached its cap of ${usd(lane.capUsd)} (${usd(laneUsed)} used).`,
       };
-    return { day, left, laneLeft };
+    // F-213-T06: the same floor for a queue with a total cap; a running step keeps the budget it was given.
+    const q = options.queue;
+    const queueUsed = q ? options.spend.queueUsed(q.id) : 0;
+    const queueLeft = q ? round(q.capUsd - queueUsed) : Infinity;
+    if (q && queueLeft < laneFloor(options.caps.jobUsd))
+      return {
+        refused: `Not started: ${queueName(q.id)} reached its cap of ${usd(q.capUsd)} (${usd(queueUsed)} used).`,
+      };
+    return { day, left, laneLeft: Math.min(laneLeft, queueLeft) };
   };
   const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput) => {
     const key = options.credit.key();
@@ -273,7 +295,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const lane = options.lane;
     const budget = Math.min(options.caps.jobUsd, left, laneLeft);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
-    const reservation = options.spend.reserve(day, budget, lane?.id);
+    const reservation = options.spend.reserve(day, budget, lane?.id, options.queue?.id);
     let grant: CreditGrant;
     try {
       grant = await options.credit.grant(budget);

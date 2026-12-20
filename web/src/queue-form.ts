@@ -72,6 +72,12 @@ import { Language } from './language.ts';
         <bx-form-field [label]="t().qfFirst">
           <bx-input data-testid="qf-first" [(value)]="first" />
         </bx-form-field>
+        <!-- F-213-T06: a claude-sdk queue's total dollar cap; empty: only the job and day caps apply. -->
+        @if (runner() === 'claude-sdk') {
+          <bx-form-field [label]="t().qfCap">
+            <bx-input data-testid="qf-cap" type="number" [min]="1" [max]="1000" [(value)]="cap" />
+          </bx-form-field>
+        }
         <p class="qf-error" data-testid="qf-error" role="alert">{{ error() }}</p>
         <bx-button type="submit" size="sm" data-testid="qf-save">{{ t().qfSave }}</bx-button>
       </form>
@@ -129,6 +135,7 @@ export class QueueForm {
   protected readonly untilDay = signal('');
   protected readonly untilTime = signal('07:00');
   protected readonly first = signal('');
+  protected readonly cap = signal('');
 
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly models = computed<SelectOption[]>(() =>
@@ -153,6 +160,7 @@ export class QueueForm {
     this.day.set(this.today());
     this.untilDay.set(this.today());
     this.first.set('');
+    this.cap.set('');
     this.model.set(modelChoice(this.runner(), this.runs()));
     this.open.set(true);
   }
@@ -179,6 +187,7 @@ export class QueueForm {
       .split(/[\s,]+/)
       .filter(Boolean);
     if (first.length) run['steps'] = first;
+    if (this.runner() === 'claude-sdk' && this.cap().trim()) run['capUsd'] = Number(this.cap());
     try {
       const [checked] = parseQueueRuns([run]);
       this.store.keep(addRun(this.store.saved(), checked!));

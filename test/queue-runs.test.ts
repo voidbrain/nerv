@@ -73,7 +73,7 @@ describe('F-185-T10 queue runs', () => {
       ['shape', 'runner', 'model', 'model', 'start', 'until', 'runs', 'parallel'],
     );
     for (const language of ['en', 'it'] as const)
-      for (const p of ['shape', 'runner', 'model', 'start', 'until', 'runs', 'parallel'] as const)
+      for (const p of ['shape', 'runner', 'model', 'start', 'until', 'runs', 'parallel', 'cap'] as const)
         assert.ok(messages[language][QueueRunError.keys[p]], `${language} ${p}`);
   });
 
@@ -425,6 +425,21 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
 
   it('keeps no paused list in the forecast settings', () => {
     assert.throws(() => parseForecastSettings({ queues: 2, paused: [1] }), /Forecast settings take/);
+  });
+});
+
+describe('F-213-T06 a claude-sdk queue takes a total dollar cap', () => {
+  it('keeps the cap in cents on a claude-sdk run and refuses it elsewhere or out of range', () => {
+    const run = { runner: 'claude-sdk', model: 'default', start: 'now', capUsd: 20.004 };
+    assert.equal(parseQueueRuns([run])[0]!.capUsd, 20);
+    for (const bad of [
+      { ...run, capUsd: 0 },
+      { ...run, capUsd: 1001 },
+      { ...run, capUsd: '5' },
+      { ...run, runner: 'claude' },
+    ])
+      assert.throws(() => parseQueueRuns([bad]), /capUsd/);
+    assert.equal(parseQueueRuns([{ runner: 'claude-sdk', model: 'default', start: 'now' }])[0]!.capUsd, undefined);
   });
 });
 

@@ -1,4 +1,4 @@
-import { queueName } from './queue-runs.ts';
+import { queueName, runRows } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
 import { WeatherForecast } from './weather.ts';
@@ -324,6 +324,11 @@ export class Store {
                   home,
                 ],
               };
+        // F-213-T06: the total dollar cap the owner set on this queue's run, if any.
+        const queueCap =
+          queue === undefined
+            ? undefined
+            : runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run?.capUsd;
         return agent === 'claude-sdk'
           ? createClaudeSdkRunner({
               credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
@@ -333,6 +338,7 @@ export class Store {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
               ...(lane ? { lane: { id: lane.id, capUsd: lane.capUsd } } : {}),
+              ...(queue !== undefined && queueCap !== undefined ? { queue: { id: queue, capUsd: queueCap } } : {}),
               ...(queueMcp ? { queueMcp } : {}),
             })
           : createAgentRunner(agent, {

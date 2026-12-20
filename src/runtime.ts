@@ -189,7 +189,7 @@ import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
-import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
+import { DEFAULT_QUEUE_RUNNER, MAX_QUEUES, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import type { LandGreenResult } from './queue-land.ts';
 import type { OpenPrCount } from './queues.ts';
@@ -1891,6 +1891,17 @@ export class Runtime implements StoreApi {
       grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
       spentSince: (asOf) => spend.spentSince(asOf),
     };
+  }
+  /** F-213-T06: what each queue's claude-sdk runs have spent in all (queues with no spend are left out). */
+  queueSpend(): { queue: number; usd: number }[] {
+    this.orderDrafts();
+    const spend = new ApiCreditSpend(this.healthDb!);
+    const out: { queue: number; usd: number }[] = [];
+    for (let queue = 1; queue <= MAX_QUEUES; queue++) {
+      const usd = spend.queueUsed(queue);
+      if (usd > 0) out.push({ queue, usd });
+    }
+    return out;
   }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {

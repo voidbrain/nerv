@@ -4,11 +4,12 @@
   "parent": "F-213",
   "title": "A total dollar cap per queue for claude-sdk runs",
   "goal": "A queue of claude-sdk runs stops starting steps once its runs together reach the dollar cap set for it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Gap, recorded 2026-12-16 (Queue N1, from the owner's request that day for a claude-sdk queue that stops at $20 in total): NERV caps $3 per job (src/api-credit-proxy.ts) and $50 per day (src/claude-sdk-runner.ts room()); a lane carries capUsd (F-223), but queue jobs carry none, so a queue has no total cap",
     "A failing test first: a queue's claude-sdk runs share a total USD cap set in the queue's settings; once their spend reaches it, no new step of the queue starts (the refusal names the cap and the spend), while a running step finishes",
-    "The queue card shows the cap and the spend against it, Italian and English; axe in every theme"
+    "The queue card shows the cap and the spend against it, Italian and English; axe in every theme",
+    "2026-12-20 (Queue Q-01, batch 146, branch queue/q1-b146): implemented. The cap is the queue run's capUsd (a claude-sdk run only; + Queue form field, saved with the forecast settings). Spend rows of api_credit_spend carry queue_id; the runner refuses a new step once less than the lane floor is left, naming the cap and the spend (test/claude-sdk-runner.test.ts, written first), and a step starts with at most what is left; a running step finishes. The Run block's queue line shows cap and spent (GET /api/queues/controls now also lists spend). Not yet checked: the line in the browser, axe in every theme (CI only); the spend counts every day, and Q-01's earlier runs count against a new run set on the same queue number: raise the cap or clear it when a queue's run is replaced"
   ],
   "dependsOn": [],
   "resources": [
