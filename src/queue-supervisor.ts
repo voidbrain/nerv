@@ -22,6 +22,7 @@ import {
   type RunFailure,
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
+import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
@@ -175,6 +176,7 @@ const WORDS = {
     expired: 'expired: save the queue count to ask again',
     notApproved: 'refused when approved: save the queue count to ask again',
     noCard: (why: string) => `no card: ${why}`,
+    coverLate: (why: string) => `no card yet: ${why} Tried again on the next pass.`,
     reconcile: 'waits for you to reconcile (nerv eva reconcile)',
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
@@ -253,6 +255,7 @@ const WORDS = {
     expired: 'scaduta: salva il numero di code per chiedere di nuovo',
     notApproved: "rifiutata all'approvazione: salva il numero di code per chiedere di nuovo",
     noCard: (why: string) => `nessuna carta: ${why}`,
+    coverLate: (why: string) => `ancora nessuna carta: ${why} Riprovo al prossimo giro.`,
     reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
@@ -1005,6 +1008,13 @@ export class QueueSupervisor {
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
+      // B-490-T01: a timeout (outcome unknown) or a full process queue (nothing sent) is no refusal: the next pass
+      // covers the batch again; the nervous side refuses a second cover of a batch it already started.
+      if (e instanceof RpcFault && (e.code === -32001 || e.code === -32004)) {
+        this.store.grants.retry(queue, b.batch, e.message, ctx.now);
+        st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
