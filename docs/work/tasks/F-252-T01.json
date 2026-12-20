@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-252-T01",
+  "parent": "F-252",
+  "title": "A queue run's verify option freezes only implemented steps whose PR or main commit merged, each with the verify and close brief",
+  "goal": "A queue run's verify option freezes only implemented steps whose PR or main commit merged, each with the verify and close brief",
+  "status": "implemented",
+  "acceptance": [
+    "A queue run (QueueRun, forecast settings runs[], PUT /api/live-index/forecast-settings) takes verify: true; any other value, or named steps beside it, is refused. Such a queue's freeze takes only implemented steps whose PR or main commit merged, in Workshop order, across repositories, up to a batch, each with the verify-and-close brief: the job confirms every acceptance item is on main citing file:line or a test, then closes the step in a records-only PR, or reopens it or records what is missing. No step another queue holds open, no step a verify queue froze before, none an open PR names, none only the owner can check; the open-PR limit per repository applies as for every queue job. Tests: test/queue-verify-run.test.ts.",
+    "2026-12-20 implemented (queue 5 setup, owner 'ok' 2026-12-20): QueueRun.verify (parseRun refuses other values and verify with steps, problem shape); runtime.queueNext passes it to readQueueNext, which reads the merged work of implemented steps (a merged PR the record lists, else a recent merged PR naming it) and calls QueueStore.next with verify; QueueStore.verifyPlan picks the steps (brief prefix VERIFY_BRIEF, so a step frozen once to verify is not frozen again); nextInQueue takes a verify set, so a verify step awaiting verification starts, past prerequisites that await verification too (the supervisor passes the batch steps whose brief starts 'verify and close'). No UI: the owner sets it in the run JSON; the Workshop and + Queue form show the queue as any other. Test: test/queue-verify-run.test.ts. Not verified on the live service."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
