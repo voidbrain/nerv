@@ -4,7 +4,7 @@
 // (a stub lander would hide the cases that matter). Neutral invented data.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -244,6 +244,118 @@ describe('review of #1559: every run settles once, with its real cause', () => {
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'merged');
+  });
+});
+
+describe('B-441-T18: verdicts are read again just before a queued PR lands', () => {
+  const marker = join(dir, 'tool-ran');
+  const tool = () => {
+    const file = join(dir, 'stub-marker.mjs');
+    writeFileSync(file, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran');`);
+    return file;
+  };
+
+  it('a CHANGES verdict posted after the PR joined the queue leaves it out, said, and the tool never runs for it', async () => {
+    rmSync(marker, { force: true });
+    const { lander, notices } = setup(['13'], tool(), { readVerdict: async () => ({ verdict: 'CHANGES', head: D }) });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    const row = lander.rows()[0]!;
+    assert.equal(row.state, 'not-ready');
+    assert.equal(row.reason, 'changes requested');
+    assert.equal(notices.length, 1, notices.join('\n'));
+    assert.match(notices[0]!, /^Landing alpha#13 .* did not land: changes requested\.$/);
+    assert.equal(existsSync(marker), false, 'the lander must not start for a PR sent back');
+  });
+
+  it('only the sent-back PR is left out of a train; an approved one still lands', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['11', '13'], tool(), {
+      readVerdict: async (_repo, n) => (n === 11 ? { verdict: 'CHANGES', head: A } : { verdict: 'APPROVE', head: D }),
+    });
+    lander.request({ repo: 'alpha', pr: 11, head: A }, 'train');
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows().find((r) => r.pr === 11)!.reason, 'changes requested');
+    assert.equal(existsSync(marker), true);
+  });
+
+  // Requirement clarified in review of #2122: an unreadable verdict fails closed (it used to let the PR land).
+  const keptOut: [string, () => Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>, string][] = [
+    [
+      'an APPROVE naming another head',
+      async () => ({ verdict: 'APPROVE', head: A }),
+      'the approval names another head',
+    ],
+    ['an APPROVE with no head', async () => ({ verdict: 'APPROVE', head: null }), 'the approval names no head'],
+    ['no verdict at all', async () => null, 'no review verdict'],
+    [
+      'a verdict that cannot be read',
+      async () => {
+        throw new Error('gh down');
+      },
+      'the review verdict could not be read',
+    ],
+  ];
+  for (const [what, readVerdict, reason] of keptOut)
+    it(`${what} keeps the PR out (fail closed), said, and the tool never runs`, async () => {
+      rmSync(marker, { force: true });
+      const { lander, notices } = setup(['13'], tool(), { readVerdict });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+      await lander.settled('alpha');
+      const row = lander.rows()[0]!;
+      assert.equal(row.state, 'not-ready');
+      assert.equal(row.reason, reason);
+      assert.equal(notices.length, 1, notices.join('\n'));
+      assert.equal(existsSync(marker), false);
+    });
+
+  // Review of #2122: a row requested while the check runs must be read too, never started unread.
+  const raceTool = (log: string) => {
+    const file = join(dir, 'stub-args.mjs');
+    writeFileSync(
+      file,
+      `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)));`,
+    );
+    return file;
+  };
+  const E = 'e'.repeat(40);
+  for (const [mode, first] of [
+    ['train', { verdict: 'APPROVE', head: D }],
+    ['one', { verdict: 'CHANGES', head: D }],
+  ] as const)
+    it(`${mode}: a row requested while the verdict check runs is read before it can land`, async () => {
+      const log = join(dir, `race-${mode}`);
+      rmSync(log, { force: true });
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const { lander } = setup(['13'], raceTool(log), {
+        readVerdict: async (_repo, n) => {
+          await gate;
+          return n === 13 ? first : null;
+        },
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, mode);
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      lander.request({ repo: 'alpha', pr: 14, head: E }, mode); // no verdict at all
+      release();
+      await lander.settled('alpha');
+      await lander.settled('alpha');
+      const ran = existsSync(log) ? (JSON.parse(readFileSync(log, 'utf8')) as string[]) : [];
+      assert.equal(ran.includes('14'), false, `the tool ran with ${ran.join(' ')}`);
+      assert.equal(ran.includes('13'), mode === 'train');
+      const row14 = lander.rows().find((r) => r.pr === 14)!;
+      assert.equal(row14.state, 'not-ready');
+      assert.equal(row14.reason, 'no review verdict');
+    });
+
+  it('an APPROVE naming the current head lands', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['13'], tool(), { readVerdict: async () => ({ verdict: 'APPROVE', head: D }) });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    assert.equal(existsSync(marker), true);
   });
 });
 
