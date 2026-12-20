@@ -6,7 +6,8 @@
   "goal": "The owner confirms printer status and the camera live view on a real print",
   "status": "planned",
   "acceptance": [
-    "During a real print on the A1, paste in NERV chat: stato stampante. Expect an answer in Italian with progress %, layer, time left and nozzle and bed temperature, and the dashboard printer card shows the same with the camera live view. Then paste: printer status. Expect the same in English. Pass if the numbers match the printer's screen and the view moves; note any difference"
+    "During a real print on the A1, paste in NERV chat: stato stampante. Expect an answer in Italian with progress %, layer, time left and nozzle and bed temperature, and the dashboard printer card shows the same with the camera live view. Then paste: printer status. Expect the same in English. Pass if the numbers match the printer's screen and the view moves; note any difference",
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". On the phone as well: during a real print ask in Telegram \"a che punto è la stampa?\" and \"mostrami la stampa\"; expect progress, time left and a photo."
   ],
   "dependsOn": [
     "F-087-T11",

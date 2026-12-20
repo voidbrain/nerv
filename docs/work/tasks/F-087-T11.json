@@ -6,7 +6,8 @@
   "goal": "NERV shows the A1's live state on a printer card and answers 'stato stampante' / 'printer status'",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\". From the same LAN MQTT reports as F-087-T07 NERV reads the A1's state (idle or printing, progress %, layer, time left, nozzle and bed temperature, errors) and shows it on a printer card in the dashboard and as a chat answer to \"stato stampante\" / \"printer status\", in Italian and English. Read only: nothing here controls, pauses or stops the printer. Tests against a fake printer, including an error report and an offline printer"
+    "Owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\". From the same LAN MQTT reports as F-087-T07 NERV reads the A1's state (idle or printing, progress %, layer, time left, nozzle and bed temperature, errors) and shows it on a printer card in the dashboard and as a chat answer to \"stato stampante\" / \"printer status\", in Italian and English. Read only: nothing here controls, pauses or stops the printer. Tests against a fake printer, including an error report and an offline printer",
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". This step is the answer to \"%\" and \"est finish\": a read-only printer.status tool asks the A1 over LAN MQTT for push_status (pushall) and reads mc_percent, mc_remaining_time, layer_num/total_layer_num, gcode_state and the nozzle and bed temperatures, and answers in words in Italian and English. Misato answers \"a che punto è la stampa?\" without an approval card, because it is a read. A failing test comes first, with a recorded push_status fixture (neutral values). The access code stays in the existing printer config and is never printed or logged."
   ],
   "dependsOn": [
     "F-087-T07"
