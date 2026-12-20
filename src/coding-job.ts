@@ -211,10 +211,20 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
     throw new Error(
       `${repoPath} sets extensions.refStorage (reftable): a coding job could write the ref tables git reads, so NERV runs no coding job in it.`,
     );
+  // B-409: git's ref store follows a `commondir` file in GIT_DIR even when GIT_COMMON_DIR is set, and only a job could
+  // have planted one in a checkout's own Git folder. With one there, every ref write through this environment is
+  // refused by git itself (GIT_QUARANTINE_PATH: "ref updates forbidden inside quarantine environment"); reads go on.
+  const planted = !!lstatSync(join(gitDir, 'commondir'), { throwIfNoEntry: false });
   // No fsmonitor, and no recursion into a submodule the job's index names (git would run it with that submodule's own
   // Git folder and config).
   return withGitConfig(
-    { ...base, GIT_DIR: gitDir, GIT_COMMON_DIR: gitDir, GIT_WORK_TREE: resolve(repoPath) },
+    {
+      ...base,
+      GIT_DIR: gitDir,
+      GIT_COMMON_DIR: gitDir,
+      GIT_WORK_TREE: resolve(repoPath),
+      ...(planted ? { GIT_QUARANTINE_PATH: join(gitDir, 'objects') } : {}),
+    },
     { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' },
   );
 }
@@ -222,7 +232,8 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
 /**
  * B-409: the environment for git commands that write refs (the push's remote-tracking refs, the job branch's move).
  * Git's ref store follows a `commondir` file inside GIT_DIR even when GIT_COMMON_DIR is set, so a repository's own Git
- * folder holding one, which only a job could have written, is refused: the write would land in the folder it names.
+ * folder holding one, which only a job could have written, is refused before git starts: the push reaches no remote.
+ * `repositoryGitEnv` itself makes git refuse any other ref write there.
  */
 export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = repositoryGitEnv(repoPath, base);

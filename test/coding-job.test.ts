@@ -23,7 +23,7 @@ import {
   jobBranchCommits,
   jobRepoPath,
   pushBranchAndOpenPr,
-  refWriteGitEnv,
+  repositoryGitEnv,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
   type AllowedCodingRepo,
@@ -1023,7 +1023,7 @@ describe('B-376: an approved push or PR runs no code the job chose', () => {
         execFileSync('git', ['update-ref', 'refs/remotes/origin/b409-probe', head], {
           cwd: repoPath,
           stdio: 'pipe',
-          env: refWriteGitEnv(repoPath),
+          env: repositoryGitEnv(repoPath),
         });
       } catch {
         refused = true;
