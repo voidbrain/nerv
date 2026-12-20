@@ -1104,6 +1104,23 @@ describe(
       assert.equal(h.of('queue.allow_night').length, 1, 'asked once');
     });
 
+    // B-463-T01: one night card per night: a pass that finds tonight's card, answered or not, makes none.
+    for (const answer of ['approve', 'reject', null] as const) {
+      it(`a second pass in the same quiet hours makes no second night card (card ${answer ?? 'unanswered'})`, async () => {
+        const h = setup();
+        h.store.forecastSettings().save({ queues: 2 });
+        h.queues.freeze(1, [A1]);
+        h.setQuietEnd(new Date(until));
+        await h.supervisor.tick();
+        if (answer) h.store.decide(nightCard(h)!.approvalId, answer, 'telegram');
+        // Another queue starts working later the same night.
+        h.queues.freeze(2, [A2]);
+        await h.supervisor.tick();
+        await h.supervisor.tick();
+        assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
+      });
+    }
+
     it('a Pause ends the night grant of that queue at once', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
