@@ -523,25 +523,29 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
 }
 
 // B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
-// on POSIX, `taskkill /T` on Windows), exiting non-zero.
+// on POSIX, `taskkill /T` on Windows), exiting non-zero. Git's output passes through this runner, so only the runner
+// holds the caller's pipes: at the limit it exits at once and the caller returns, while a detached taskkill finishes
+// stopping the tree on Windows (waiting for it held the check up to 2245 ms past a 500 ms limit on Windows CI).
 const TREE_RUNNER = `
 const { spawn } = require('node:child_process');
 const [limit, ...args] = JSON.parse(process.argv[1]);
 const win = process.platform === 'win32';
-const child = spawn('git', args, { stdio: 'inherit', detached: !win });
+const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
 let timedOut = false;
 const timer = setTimeout(() => {
   timedOut = true;
-  if (win) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on('close', () => process.exit(124));
+  if (win) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', detached: true }).unref();
   else {
     try { process.kill(-child.pid, 'SIGKILL'); } catch {}
-    process.exit(124);
   }
+  process.exit(124);
 }, limit);
 child.on('error', () => process.exit(127));
-child.on('exit', (code) => {
+child.on('close', (code) => {
   clearTimeout(timer);
-  if (!timedOut) process.exit(code ?? 1);
+  if (!timedOut) process.exitCode = code ?? 1;
 });
 `;
 
