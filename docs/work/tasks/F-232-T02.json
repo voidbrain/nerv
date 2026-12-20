@@ -2,12 +2,16 @@
   "version": 1,
   "id": "F-232-T02",
   "parent": "F-232",
-  "title": "Qwen Code (qwen CLI) as a headless coding-job runner, local or cloud model",
-  "goal": "Qwen Code (qwen CLI) as a headless coding-job runner, local or cloud model",
+  "title": "Qwen Code (qwen CLI) as a headless coding-job runner, with the owner's Qwen cloud plan first",
+  "goal": "Qwen Code (qwen CLI) as a headless coding-job runner, with the owner's Qwen cloud plan first",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat, after F-232 (agy): \"codex and qwen too\". Codex already runs headless (src/coding-agents.ts). The installed qwen CLI (Qwen Code 1.0.0-preview.2) has a print mode (-p, -o output format, -m model); it can drive a local Ollama model, which today needs opencode (opencode-local), and opencode is not installed on the Mac, so an opencode-local step cannot start",
-    "A qwen runner in RUNNERS and CODING_AGENTS: a step starts a coding job with qwen in print mode in its worktree, with the same sandbox and file limits as claude, its output and usage in the job view; a join test with a fake qwen; the + Queue form offers it; decide with the owner whether qwen replaces opencode-local for local models or both stay"
+    "A qwen runner in RUNNERS and CODING_AGENTS: a step starts a coding job with qwen in print mode in its worktree, with the same sandbox and file limits as claude, its output and usage in the job view; a join test with a fake qwen; the + Queue form offers it; decide with the owner whether qwen replaces opencode-local for local models or both stay",
+    "Owner 2026-12-20 in chat: \"no, qwen cloud. codex / they already are in herdr and works\". The owner has Alibaba's Qwen cloud \"Essential\" plan ($10, single agent). This step targets Qwen Code with the owner's cloud plan first, not a local model; whether qwen replaces opencode-local for local models stays a later decision.",
+    "The job's sandbox matches Claude's jobSandbox: writes only the worktree and the job's Git folder, no reads of the home folder, no network beyond the model endpoint. Why it is needed here and not in herdr: herdr runs are supervised by the owner, queue jobs run unattended.",
+    "Docs read 2026-12-20 (QwenLM/qwen-code docs/users/features/sandbox.md, packages/cli/src/serve/sandbox-macos-*.sb): Qwen Code, a Gemini CLI fork, runs the whole CLI under macOS Seatbelt (sandbox-exec) with -s/--sandbox=sandbox-exec; the profile comes from SEATBELT_PROFILE, either a built-in one (permissive-/restrictive- x open/closed/proxied) or a custom .qwen/sandbox-macos-<name>.sb in the project; the profile gets TARGET_DIR, TMP_DIR, CACHE_DIR, QWEN_DIR, HOME_DIR and INCLUDE_DIR_n params, and a proxy command (QWEN_SANDBOX_PROXY_COMMAND, :::8877) can allowlist the network with a *-proxied profile. Every built-in profile allows file-read* everywhere, so none meets 'no home reads' as shipped. Unlike agy (B-493, no profile NERV could supply), NERV can supply a strict custom profile because the whole CLI runs inside it: it must still let the CLI read its own install and its credentials under ~/.qwen and reach the Qwen cloud endpoint; the profile file sits in the worktree, so NERV writes it before the run and keeps it out of the job's commits. To prove on the Mac: a fake-qwen join test plus one real run where reading a file under the home folder and a write outside the worktree are refused.",
+    "Scope, owner 2026-12-20: \"ok, just the queues for now, claude will be the only cloud option for misato for now\". Qwen Code is a coding-queue runner only; it is not extended to Misato, the Consultant or the pilots, which keep Claude as their only cloud route."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +39,10 @@
     {
       "pr": 1774,
       "note": "recorded"
+    },
+    {
+      "pr": 2224,
+      "note": "2026-12-20 owner answer: cloud plan, sandbox acceptance"
     }
   ],
   "areas": [
