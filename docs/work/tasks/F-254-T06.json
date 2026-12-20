@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-254-T06",
+  "parent": "F-254",
+  "title": "Sync status: pending items, last sync and failed items",
+  "goal": "The installed PWA keeps working with no base reachable and syncs later",
+  "status": "planned",
+  "acceptance": [
+    "The PWA shows how many items wait, when it last synced and which items failed with their reason, with retry and discard for a failed one",
+    "The UI starts in 🧱 Bricks per the style guide and its UI families: an existing component is reused; when a new shared component is needed, this step records the Bricks dependency and waits for it instead of building it here",
+    "A committed failing test first; plain and Eva voices, Italian and English"
+  ],
+  "dependsOn": [
+    "F-254-T05"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "web/public/**",
+    "test/**",
+    "docs/work/records/F-254.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "accessibility",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. A status surface over the outbox. Not a measurement. Target 2026-12-27.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

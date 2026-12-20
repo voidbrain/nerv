@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-254-T04",
+  "parent": "F-254",
+  "title": "Base: re-check a queued offline approval and refuse a stale one with its reason",
+  "goal": "The installed PWA keeps working with no base reachable and syncs later",
+  "status": "planned",
+  "acceptance": [
+    "Built to docs/decisions/pwa-offline.md: the base takes an approval made offline with its client id and the card version it was made on; it applies it only when the card's version, expiry and state are still current, else refuses it with a clear reason (changed, expired, already decided); a repeat of the same client id returns the first answer",
+    "A committed failing test first (current, changed, expired and repeated approvals, invented cards); the normal approval gate is not bypassed"
+  ],
+  "dependsOn": [
+    "F-254-T01"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "web/public/**",
+    "test/**",
+    "docs/work/records/F-254.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "security-review",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. An approval endpoint variant and its tests. Not a measurement. Target 2026-12-25.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}
