@@ -23,7 +23,8 @@ export type ChatNoteKind =
   | 'skill.applied'
   | 'skill.refused'
   | 'kaji.forwarded'
-  | 'kaji.answered';
+  | 'kaji.answered'
+  | 'misato.print-route';
 
 export interface RuntimeChatHost {
   readonly nervous: ProcessClient;
