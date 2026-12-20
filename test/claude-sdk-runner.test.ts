@@ -912,3 +912,20 @@ describe('F-213-T06: a total dollar cap per queue', () => {
     assert.equal(sdk.calls.length, 2, 'no third SDK call');
   });
 });
+
+describe('F-213-T06 review: the cap counts only the current run of a queue', () => {
+  it('a second run on the same queue number starts at $0, not at the earlier run’s spend', async () => {
+    const sdk = fakeSdk(() => success(0.6));
+    const { deps, spend } = setup({ caps: { jobUsd: 1, dayUsd: 50 }, cost: 0.6 });
+    // The earlier Q-01 run spent its whole cap.
+    spend.settle(spend.reserve('2026-12-13', 1.2, undefined, 1), 1.2);
+    await new Promise((done) => setTimeout(done, 5));
+    const since = new Date().toISOString();
+    assert.equal(spend.queueUsed(1, since), 0);
+    const run = createClaudeSdkRunner({ ...deps, queue: { id: 1, capUsd: 1.2, since }, query: sdk.query });
+    const first = await run('/tmp/wt', 'one', new AbortController().signal);
+    assert.equal(first.notStarted, undefined, first.testSummary);
+    assert.equal(sdk.calls[0]!.options.maxBudgetUsd, 1, 'the whole job cap: the new run has spent nothing');
+    assert.equal(spend.queueUsed(1, since), 0.6);
+  });
+});

@@ -30,6 +30,7 @@ import {
   changeQueueModel,
   forecastQueues,
   queueControls,
+  queueCap,
   type RunSettings,
 } from '../src/queue-runs.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -429,17 +430,42 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
 });
 
 describe('F-213-T06 a claude-sdk queue takes a total dollar cap', () => {
+  // Review of #2176 (requirement changed): a cap names when it was set (capSince), so a run counts only its own spend,
+  // and it is at least $1, as the form's minimum says.
   it('keeps the cap in cents on a claude-sdk run and refuses it elsewhere or out of range', () => {
-    const run = { runner: 'claude-sdk', model: 'default', start: 'now', capUsd: 20.004 };
+    const run = { runner: 'claude-sdk', model: 'default', start: 'now', capUsd: 20.004, capSince: 1_766_000_000_000 };
     assert.equal(parseQueueRuns([run])[0]!.capUsd, 20);
+    assert.equal(parseQueueRuns([run])[0]!.capSince, 1_766_000_000_000);
     for (const bad of [
       { ...run, capUsd: 0 },
+      { ...run, capUsd: 0.99 },
+      { ...run, capSince: undefined },
+      { ...run, capSince: 'now' },
       { ...run, capUsd: 1001 },
       { ...run, capUsd: '5' },
       { ...run, runner: 'claude' },
     ])
       assert.throws(() => parseQueueRuns([bad]), /capUsd/);
     assert.equal(parseQueueRuns([{ runner: 'claude-sdk', model: 'default', start: 'now' }])[0]!.capUsd, undefined);
+    assert.throws(
+      () => parseQueueRuns([{ runner: 'claude-sdk', model: 'default', start: 'now', capSince: 1 }]),
+      /capSince/,
+    );
+  });
+
+  it('finds the cap a queue shows in every Run row, a later run included', () => {
+    const now = 1_766_000_000_000;
+    const capped = { runner: 'claude-sdk' as const, model: 'default', capUsd: 5, capSince: now - 1000 };
+    const settings: RunSettings = {
+      queues: 2,
+      runs: [
+        { ...capped, start: 'now' },
+        { ...capped, start: now + 3_600_000, capUsd: 7 },
+      ],
+    };
+    assert.deepEqual(queueCap(settings, now, 2), { capUsd: 5, since: now - 1000 });
+    assert.deepEqual(queueCap(settings, now, 3), { capUsd: 7, since: now - 1000 });
+    assert.equal(queueCap(settings, now, 1), undefined);
   });
 });
 
