@@ -82,11 +82,15 @@ describe('B-480: NERV’s own job-end commits carry an identity', () => {
           caps: { jobUsd: 1, dayUsd: 5 },
           spend: new ApiCreditSpend(db),
           today: () => '2026-12-20',
+          timeoutMs: 30_000,
           query,
         }),
       notify: () => {},
     });
-    const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'Bump a.txt', stepId: 'B-480-T01' }, 's1');
+    const { jobId } = jobs.start(
+      { repoId: 'sample', agent: 'claude-sdk', prompt: 'Bump a.txt', stepId: 'B-480-T01' },
+      's1',
+    );
     const res = await jobs.settled(jobId);
     assert.equal(res?.status, 'failed');
     const { branch } = res!;
