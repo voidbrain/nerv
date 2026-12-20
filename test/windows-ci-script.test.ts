@@ -36,3 +36,22 @@ test('B-444-T02: test-shard deals every test:windows-ci file to exactly one shar
   assert.throws(() => shardArgs(script, 4, 3), /Cannot shard/);
   assert.throws(() => shardArgs(script, 0, 3), /Cannot shard/);
 });
+
+// B-486-T01: the Linux tests job shards test:coverage the same way: its node --test command (not the folder setup nor
+// the summary after it), quotes removed because no shell runs it, every file once.
+test('B-486-T01: test-shard deals every test:coverage file to exactly one shard with the coverage options', () => {
+  const script = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts[
+    'test:coverage'
+  ]!;
+  const all = globSync(['test/*.test.ts', 'test/*.test.mjs']).map((file) => file.replaceAll('\\', '/'));
+  const shards = [1, 2, 3].map((shard) => shardArgs(script, shard, 3) as string[]);
+  for (const args of shards) {
+    assert.equal(args[0], '--test');
+    assert.ok(args.includes('--experimental-test-coverage'));
+    assert.ok(args.includes('--test-coverage-include=src/**'), 'the include glob without its shell quotes');
+    assert.ok(args.includes('--test-reporter-destination=coverage/lcov.info'));
+    assert.ok(!args.some((arg) => /lcov-summary|mkdirSync|&&/.test(arg)));
+  }
+  const files = shards.flatMap((args) => args.filter((arg) => arg.startsWith('test/') && !arg.startsWith('test/fixtures/')));
+  assert.deepEqual([...files].sort(), [...all].sort(), 'every file runs once');
+});
