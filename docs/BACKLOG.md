@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 125 | 166 |
+| **Open** | 127 | 167 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 958.5 h agent + 29.75 h owner across 622 open steps of 121 features and 122 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 991 h agent + 32.75 h owner across 639 open steps of 123 features and 123 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -216,6 +216,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-01 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### <a id="f-249"></a>[✨ F-249](#top)
+
+**Telegram notice levels: only very important messages reach the phone**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 4.5 h agent + 0.25 h owner | — | [F-255-T05](#f-255-t05) | 🤖 | — | — |
+
+💻 **→** Next: F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-19: too many Telegram notifications; wants levels, set to only very important messages. /log only sets the trace detail of chat replies, not proactive notices; B-446 (quiet-hours digest), B-450 (notices by outcome) and F-102 (quiet hours) do not filter by importance |
+| **Reproduce** | During a day with 4 queues running, count the Telegram messages NERV sends unasked: queue and coding-job notices, landings, idle notices, alerts; most are not ones the owner must act on |
+| **Check** | Each proactive Telegram notice has a level; with the owner's setting at 'important' only the important ones are sent at once, the rest wait for the daily digest or the dashboard; a test per level |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | 1.5 h agent + 0.25 h owner | Planned | — | [F-249-T02](#f-249-t02), [F-255-T05](#f-255-t05) | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🟡 Medium | <a id="f-249-t02"></a>F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard | — | 0 h | 3 h | Planned | [F-249-T01](#f-249-t01) | — | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h agent + 0.25 h owner | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-249.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-249-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded · F-249-T02: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
 
 </details>
 
@@ -2482,48 +2524,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-16 |
 | Verification | Pending |
 | Reviewed | 2026-12-16 |
-
-</details>
-
----
-
-### <a id="f-249"></a>[✨ F-249](#top)
-
-**Telegram notice levels: only very important messages reach the phone**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 4.5 h agent + 0.25 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-19: too many Telegram notifications; wants levels, set to only very important messages. /log only sets the trace detail of chat replies, not proactive notices; B-446 (quiet-hours digest), B-450 (notices by outcome) and F-102 (quiet hours) do not filter by importance |
-| **Reproduce** | During a day with 4 queues running, count the Telegram messages NERV sends unasked: queue and coding-job notices, landings, idle notices, alerts; most are not ones the owner must act on |
-| **Check** | Each proactive Telegram notice has a level; with the owner's setting at 'important' only the important ones are sent at once, the rest wait for the daily digest or the dashboard; a test per level |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | 1.5 h agent + 0.25 h owner | Planned | — | [F-249-T02](#f-249-t02) | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
-| 🟡 Medium | <a id="f-249-t02"></a>F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard | — | 0 h | 3 h | Planned | [F-249-T01](#f-249-t01) | — | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h agent + 0.25 h owner | 0 of 2 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-249.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-249-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded · F-249-T02: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-19 |
-| Verification | Pending |
-| Reviewed | 2026-12-19 |
 
 </details>
 
@@ -7301,6 +7301,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-498"></a>[🐞 B-498](#top)
+
+**NERV-03 (Calvary) runs Debian 11 bullseye, end of life: no security fixes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2.5 h agent + 1.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
+
+💻 **→** Next: B-498-T01 — Plan the upgrade of Calvary to Debian 12 bookworm (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-20 while installing the RE toolkit on NERV-03 (Calvary: a Raspberry Pi compute module in a ClockworkPi DevTerm, arm64, kernel 5.10.17-v8+): it runs Debian 11 bullseye, end of life, and security.debian.org no longer serves its packages (apt 404s on the tshark, binwalk and Qt security versions on 2026-12-20). To install the toolkit the security source was repointed to archive.debian.org (backup /etc/apt/sources.list.bak.2026-12-20), which only gives frozen packages, so the base gets no security fixes. Also present: a third-party apt source, raw.githubusercontent.com/clockworkpi/apt (the DevTerm vendor source; its signing is worth reviewing). Searched first (Calvary, NERV-03, Debian, bullseye in docs/work): B-177 and F-005/F-009 name Calvary as Debian 11 but none covers its end of life. |
+| **Reproduce** | `ssh Calvary 'cat /etc/os-release; grep -r ^deb /etc/apt/sources.list*'`: VERSION_CODENAME=bullseye and the security line pointing at archive.debian.org. |
+| **Check** | Calvary runs Debian 12 bookworm (or Raspberry Pi OS bookworm) with its apt security source on security.debian.org; the Kaji link, heartbeat and service are ok; the RE toolkit (tshark, adb, binwalk, a JDK, Ghidra) is installed from the normal mirrors; the clockworkpi source is reviewed (kept signed, or removed). No test: an operating-system upgrade of one host; the check is the after-upgrade verification in B-498-T03. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="b-498-t01"></a>B-498-T01 — Plan the upgrade of Calvary to Debian 12 bookworm | 2 h | 0 h | 2 h | Planned | — | [B-498-T02](#b-498-t02) | security | 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟢 Small | <a id="b-498-t02"></a>B-498-T02 — Owner: approve and run the upgrade or reflash of Calvary | 0 h | 0 h | 0 h agent + 1.5 h owner | Planned | [B-498-T01](#b-498-t01) | [B-498-T03](#b-498-t03) | security | ⏳ 🧑‍🔧 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟢 Small | <a id="b-498-t03"></a>B-498-T03 — Verify Calvary after the upgrade | 0.5 h | 0 h | 0.5 h | Planned | [B-498-T02](#b-498-t02) | — | security | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | **Total** | 2.5 h | 0 h (0 of 3 steps recorded) | 2.5 h agent + 1.5 h owner | 0 of 3 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-498.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-498-T01: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · B-498-T02: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · B-498-T03: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="f-090"></a>[✨ F-090](#top)
 
 **Resume interrupted coding work without the editor**
@@ -9501,6 +9544,53 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="f-254"></a>[✨ F-254](#top)
+
+**Real offline use of the installed PWA, with sync later (reads, chat, notes and approvals)**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 16.5 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
+
+💻 **→** Next: F-254-T01 — Design: what the PWA keeps and queues offline, and how a base re-checks an offline approval (docs/decisions/pwa-offline.md) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-12-21 (chat): "real offline and sync later work"; scope decided the same day: "Everything, approvals too". With no base reachable, the installed PWA (a) reads the last saved dashboard and views, (b) queues chat messages and notes and sends them on reconnect, and (c) also queues approvals, which the owning base re-checks on reconnect (the card's version, expiry and state still current) and refuses with a clear reason when stale; the phone never treats an offline approval as done until the base confirms. Today the service worker caches only the shell (F-004, closed); with no base the PWA shows no data and cannot send anything. Searched first (offline, outbox, IndexedDB, sync in docs/work): the outbox records are the base-to-base Kaji outbox, not the phone; none covers it. Related: F-163 (fallback to another base when the phone's base is off; offline is the case where none answers), F-004 (PWA shell, closed). |
+| **Reproduce** | Put the phone in airplane mode and open the installed PWA: no dashboard data, no way to write a message, a note or approve a card. |
+| **Check** | In airplane mode the installed PWA shows the last saved dashboard and views with their age; chat messages, notes and approvals made offline are queued with client ids and sent on reconnect to the base that owns them, never twice; the base re-checks each queued approval and refuses a stale one with its reason, which the phone shows; a sync status shows pending, last sync and failed items; tests came first; the owner confirms on the phone in airplane mode (F-254-T07). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-254-t01"></a>F-254-T01 — Design: what the PWA keeps and queues offline, and how a base re-checks an offline approval (docs/decisions/pwa-offline.md) | 2.5 h | 0 h | 2.5 h | Planned | — | [F-254-T02](#f-254-t02), [F-254-T04](#f-254-t04) | companion-and-phone | 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-254-t02"></a>F-254-T02 — Offline read cache: the last saved dashboard and views from IndexedDB | 3 h | 0 h | 3 h | Planned | [F-254-T01](#f-254-t01) | [F-254-T03](#f-254-t03) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-254-t03"></a>F-254-T03 — Outbox for chat messages and notes, replayed on reconnect | 3 h | 0 h | 3 h | Planned | [F-254-T02](#f-254-t02) | [F-254-T05](#f-254-t05) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-254-t04"></a>F-254-T04 — Base: re-check a queued offline approval and refuse a stale one with its reason | 3 h | 0 h | 3 h | Planned | [F-254-T01](#f-254-t01) | [F-254-T05](#f-254-t05) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-254-t05"></a>F-254-T05 — Phone: queue approvals offline and show the base's answer | 2.5 h | 0 h | 2.5 h | Planned | [F-254-T03](#f-254-t03), [F-254-T04](#f-254-t04) | [F-254-T06](#f-254-t06) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-254-t06"></a>F-254-T06 — Sync status: pending items, last sync and failed items | 2.5 h | 0 h | 2.5 h | Planned | [F-254-T05](#f-254-t05) | [F-254-T07](#f-254-t07) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟢 Small | <a id="f-254-t07"></a>F-254-T07 — Owner: use the PWA in airplane mode and watch it sync | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-254-T06](#f-254-t06) | — | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟣 Very large | **Total** | 16.5 h | 0 h (0 of 7 steps recorded) | 16.5 h agent + 0.5 h owner | 0 of 7 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-254.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-254-T01: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-254-T02: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-254-T03: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-254-T04: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-254-T05: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-254-T06: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-254-T07: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 
@@ -13472,6 +13562,60 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-163"></a>[✨ F-163](#top)
+
+**Multi-base dashboard: PWA falls back to another base, base switcher, per-base version and "update this base"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🔴 Large | 6 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
+
+💻 **→** Next: F-163-T01 — PWA base fallback and base switcher (Ready).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-12-02: the installed PWA should fall back to another base when its base is off (for example NERV-02 over the tailnet when NERV-01 is off), with a base switcher, the per-base version and an "update this base" button. Today the phone points at one base (`config.json` `phone.url`): when that base is off the PWA cannot load, and there is no switcher, no per-base version and no update button (searched first: B-172, F-016, F-135, F-117, F-102, F-152, none covers it). Updating a base that is not serving the dashboard needs the remote-update design, a design step that is Claude's and not yet recorded; this record covers only what this repository builds and verifies. |
+| **Reproduce** | Power off the base the installed PWA points at: the PWA shows a dead page; the dashboard has no base switcher and shows the serving base's version only. |
+| **Check** | With its base off, the PWA offers the switch to a reachable known base ("NERV-01 is off, NERV-02 is up" and a button) and never switches by itself (owner, 2026-12-21); each base shows its default colour (F-163-T07); the switcher lists the known bases and the owner's choice is remembered per device; every base shows its version; "update this base" on the serving base starts the lifecycle update with an owner confirmation; a base that is not serving the dashboard shows no update button until the remote-update design lands; tests came first; the owner confirms on the phone (F-163-T04). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 1.5 h | 0 h | 1.5 h | Ready | — | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03), [F-163-T07](#f-163-t07) | old-dashboard-migration | 🤖 | [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #2229](https://github.com/voidbrain/nerv/pull/2229) offer-only scope |
+| 🟢 Small | <a id="f-163-t02"></a>F-163-T02 — Per-base version on the dashboard | 0.5 h | 0 h | 0.5 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 | — |
+| 🟢 Small | <a id="f-163-t03"></a>F-163-T03 — "Update this base" button on the serving base | 1 h | 0 h | 1 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 | — |
+| 🟢 Small | <a id="f-163-t04"></a>F-163-T04 — Owner: try the multi-base dashboard on the phone | — | 0 h | 0.5 h owner | Planned | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | — | old-dashboard-migration | ⏳ 🧑‍🔧 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) offer-only wording |
+| 🟡 Medium | <a id="f-163-t07"></a>F-163-T07 — Each base has its own default dashboard colour (NERV-01 orange, NERV-02 Tabgha ochre, NERV-03 Calvary green) | 3 h | 0 h | 3 h | Planned | [F-163-T01](#f-163-t01) | — | old-dashboard-migration | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🔴 Large | **Total** | 7 h (6 of 7 steps) | 0.75 h (1 of 7 steps recorded) | 6 h agent + 0.5 h owner | 2 of 7 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-163-t05"></a>F-163-T05 — Design: how the phone learns each base's dashboard address and checks it is up | 1 h | 0.75 h (stated) | Completed | — |
+| — | <a id="f-163-t06"></a>F-163-T06 — Owner: approve how the phone finds the other bases | 0 h | 0 h | Completed | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) owner answers recorded |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-163.md) · [Notes](work/notes/F-163/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-163-T01: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #2229](https://github.com/voidbrain/nerv/pull/2229) offer-only scope · F-163-T04: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) offer-only wording · F-163-T06: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) owner answers recorded · F-163-T07: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-02 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
 ### <a id="f-169"></a>[✨ F-169](#top)
 
 **Search across all records and steps, and owner notes on an item**
@@ -14053,6 +14197,53 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-255"></a>[✨ F-255](#top)
+
+**One private Telegram group for all base bots, with topics per kind, instead of one bot chat each**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 10.5 h agent + 1.25 h owner | [F-249-T01](#f-249-t01) | — | 🤖 | ⏳ 🧑‍🔧 | ⏳ 🤔 |
+
+💻 **→** Next: F-255-T01 — Design: one Telegram supergroup for all base bots (docs/decisions/telegram-group.md) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner idea 2026-12-21 (chat): "grouping telegram bots (1 per base) in a group chat / channel instead of one each". Today each base has its own bot and answers exactly one private chat, the owner's (src/telegram.ts: startChats requires a private /start); the one-channel rule (authority and handover) lets only one base answer at a time; the owner has N separate bot chats. Proposal to decide: one private Telegram supergroup with all base bots, forum topics per kind (for example Important and approvals, Alerts, Queues and landings, Digest) so the owner mutes the noisy topics; this pairs with F-249 (notice levels), which it does not duplicate. Every bot reads the group (privacy mode off in BotFather, an owner step); only the base holding the one-channel authority answers a plain message; a reply to a bot's message or an @mention addresses that base. Security: only that one group id and the owner's Telegram user id (message and callback from.id) are accepted for chat and approval buttons, anyone else is ignored; the private chat keeps working as the fallback. A broadcast channel was considered for notices only: no conversation, so not the main surface. Searched first (telegram group, supergroup, topics in docs/work): none covers it. |
+| **Reproduce** | With two bases running, count the owner's Telegram chats with NERV bots: one per base, with no shared place and no way to mute one kind of notice. |
+| **Check** | The owner has one private supergroup with every base bot; notices land in their topic by kind and level; a plain message is answered only by the base holding the authority, a reply or @mention by the base addressed; messages and button taps from anyone but the owner, or from another group, are ignored; the private chats still work; tests came first; the owner confirms on the phone (F-255-T07). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-255-t01"></a>F-255-T01 — Design: one Telegram supergroup for all base bots (docs/decisions/telegram-group.md) | 2 h | 0 h | 2 h | Planned | — | [F-255-T02](#f-255-t02) | companion-and-phone | 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟢 Small | <a id="f-255-t02"></a>F-255-T02 — Owner: approve the Telegram group design | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-255-T01](#f-255-t01) | [F-255-T03](#f-255-t03), [F-255-T04](#f-255-t04) | companion-and-phone | ⏳ 🤔 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟢 Small | <a id="f-255-t03"></a>F-255-T03 — Owner: create the supergroup, turn topics on, add the bots, turn privacy mode off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-255-T02](#f-255-t02) | [F-255-T07](#f-255-t07) | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-255-t04"></a>F-255-T04 — Group binding and owner-id gate | 3 h | 0 h | 3 h | Planned | [F-255-T02](#f-255-t02) | [F-255-T05](#f-255-t05), [F-255-T06](#f-255-t06) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-255-t05"></a>F-255-T05 — Route notices to their topic by kind and level | 2.5 h | 0 h | 2.5 h | Planned | [F-255-T04](#f-255-t04), [F-249-T01](#f-249-t01) | [F-255-T07](#f-255-t07) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟡 Medium | <a id="f-255-t06"></a>F-255-T06 — In the group, only the authority base answers; a reply or @mention addresses a base | 3 h | 0 h | 3 h | Planned | [F-255-T04](#f-255-t04) | [F-255-T07](#f-255-t07) | companion-and-phone | ⏳ 🤖 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟢 Small | <a id="f-255-t07"></a>F-255-T07 — Owner: use the Telegram group on the phone | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-255-T03](#f-255-t03), [F-255-T05](#f-255-t05), [F-255-T06](#f-255-t06) | — | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded |
+| 🟣 Very large | **Total** | 10.5 h | 0 h (0 of 7 steps recorded) | 10.5 h agent + 1.25 h owner | 0 of 7 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-255.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-255-T01: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-255-T02: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-255-T03: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-255-T04: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-255-T05: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-255-T06: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded · F-255-T07: [PR #2229](https://github.com/voidbrain/nerv/pull/2229) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="b-056"></a>[🐞 B-056](#top)
 
 **A renewal the companion refuses on the Mac says it was not confirmed**
@@ -14450,59 +14641,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |
-
-</details>
-
----
-
-### <a id="f-163"></a>[✨ F-163](#top)
-
-**Multi-base dashboard: PWA falls back to another base, base switcher, per-base version and "update this base"**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h agent + 0.75 h owner | — | — | ⏳ | ⏳ 🧑‍🔧 | 🤔 |
-
-🧑 **→** Next: [🤔](decisions/base-addresses.md) F-163-T06 — Owner: approve how the phone finds the other bases (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner request 2026-12-02: the installed PWA should fall back to another base when its base is off (for example NERV-02 over the tailnet when NERV-01 is off), with a base switcher, the per-base version and an "update this base" button. Today the phone points at one base (`config.json` `phone.url`): when that base is off the PWA cannot load, and there is no switcher, no per-base version and no update button (searched first: B-172, F-016, F-135, F-117, F-102, F-152, none covers it). Updating a base that is not serving the dashboard needs the remote-update design, a design step that is Claude's and not yet recorded; this record covers only what this repository builds and verifies. |
-| **Reproduce** | Power off the base the installed PWA points at: the PWA shows a dead page; the dashboard has no base switcher and shows the serving base's version only. |
-| **Check** | With its base off, the PWA falls back to the first reachable known base (registry order, the configured base first) and says which base it is on; the switcher lists the known bases and the owner's choice is remembered per device; every base shows its version; "update this base" on the serving base starts the lifecycle update with an owner confirmation; a base that is not serving the dashboard shows no update button until the remote-update design lands; tests came first; the owner confirms on the phone (F-163-T04). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-163-t06"></a>F-163-T06 — Owner: approve how the phone finds the other bases | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-163-T01](#f-163-t01) | old-dashboard-migration | [🤔](decisions/base-addresses.md) | — |
-| 🟡 Medium | <a id="f-163-t01"></a>F-163-T01 — PWA base fallback and base switcher | 1.5 h | 0 h | 1.5 h | Planned | [F-163-T06](#f-163-t06) | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | old-dashboard-migration | ⏳ 🤖 | [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
-| 🟢 Small | <a id="f-163-t02"></a>F-163-T02 — Per-base version on the dashboard | 0.5 h | 0 h | 0.5 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 | — |
-| 🟢 Small | <a id="f-163-t03"></a>F-163-T03 — "Update this base" button on the serving base | 1 h | 0 h | 1 h | Planned | [F-163-T01](#f-163-t01) | [F-163-T04](#f-163-t04) | old-dashboard-migration | ⏳ 🤖 | — |
-| 🟢 Small | <a id="f-163-t04"></a>F-163-T04 — Owner: try the multi-base dashboard on the phone | — | 0 h | 0.5 h owner | Planned | [F-163-T02](#f-163-t02), [F-163-T03](#f-163-t03) | — | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
-| 🟡 Medium | **Total** | 4 h (5 of 6 steps) | 0.75 h (1 of 6 steps recorded) | 3 h agent + 0.75 h owner | 1 of 6 completed | | | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-163-t05"></a>F-163-T05 — Design: how the phone learns each base's dashboard address and checks it is up | 1 h | 0.75 h (stated) | Completed | — |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-163.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-163-T01: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-02 |
-| Verification | Pending |
-| Reviewed | 2026-12-02 |
 
 </details>
 
