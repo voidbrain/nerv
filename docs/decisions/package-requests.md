@@ -13,7 +13,7 @@ A job's command list allows `npm ci --offline` only: no `npm install`, no networ
    - **Pre-approved**: the package at that exact version is in a lockfile that has landed on the origin default branch of another of the owner's repositories (for example `@voidbrain/bricks`, Angular), or the name and version are on the owner's allowlist (config `codingPackages`). NERV runs `git fetch` on each of those repositories first (30 s timeout); a failed fetch counts nothing, so a stale checkout never approves and never blocks: the request goes to the owner.
    - **Owner**: anything else, including a known name at a changed version. Today NERV sends the owner a "needs your approval" notice and nothing installs or restarts; the job ends. The Telegram card the owner taps to approve is coming in F-228-T05 (open PR #2104).
    - **Refused**: a known name and version whose registry integrity differs from the one another repository uses. The install stops and nothing is committed.
-3. **Install, outside the job sandbox** (`src/package-install.ts`). In a fresh temporary folder with no `.npmrc` and no `node_modules`, npm resolves the package from the public registry with `--ignore-scripts`, no user or global npm config and the registry named. NERV then fills npm's cache so the job's `npm ci --offline` finds the tarballs, commits only `package.json` and `package-lock.json` on the job branch, and restarts the job, at most `MAX_PACKAGE_RESTARTS` (3) times per job (`src/coding-job-runner.ts`).
+3. **Install, outside the job sandbox** (`src/package-install.ts`). In a fresh temporary folder with no `.npmrc` and no `node_modules`, npm resolves the package from the public registry with `--ignore-scripts`, no user or global npm config and the registry named. NERV then fills npm's cache so the job's `npm ci --offline --ignore-scripts` finds the tarballs, commits only `package.json` and `package-lock.json` on the job branch, and restarts the job, at most `MAX_PACKAGE_RESTARTS` (3) times per job (`src/coding-job-runner.ts`).
 4. **Lane.** A lane (F-223, [lane-approval](lane-approval.md)) covers starts, never packages: a request from a lane job goes through the same gate and an unknown package still needs the owner.
 
 ## Threat model
@@ -22,7 +22,7 @@ The job wrote its branch and chose its words, so nothing it produced is trusted.
 
 | Threat | Control |
 |---|---|
-| An install script runs code | NERV's own install: `--ignore-scripts` on every npm call (`npm_config_ignore_scripts`, `src/package-install.ts`); tested, no script runs there. The job's own `npm ci --offline` does not turn scripts off: the job command list allows it with or without `--ignore-scripts` (`src/job-commands.ts`), so an approved package's install scripts can run there, and the job sandbox is the control (see "Not covered"). |
+| An install script runs code | NERV's own install: `--ignore-scripts` on every npm call (`npm_config_ignore_scripts`, `src/package-install.ts`); tested, no script runs there. The job's own install is the same: the job command list accepts `npm ci` only as exactly `--offline --ignore-scripts` (`src/job-commands.ts`, B-473-T01); a bare `npm ci --offline` is refused, so an approved package's install scripts never run in the job sandbox (tested in `test/job-commands.test.ts`). |
 | A package name or version smuggles a URL, path, git ref, alias or range | Exact version and npm name regexes; every dependency spec on the job branch must be a registry version, range or tag (`REGISTRY_SPEC` lets only those characters through: no `:` or `/`), including `overrides`. |
 | A package at a known name and version comes from the registry with different contents | The `refused` verdict: a registry integrity that differs from the one another repository's landed lockfile uses stops the install (tested). |
 | The job edits its lockfile to point at another host | Every lockfile entry that differs from the one on origin must resolve from the public registry with a sha512 integrity and pass the gate itself; checked before and after npm runs. |
@@ -34,8 +34,6 @@ The job wrote its branch and chose its words, so nothing it produced is trusted.
 | The owner is shown a misleading request | Today's notice names the package, exact version and the (cleaned, 200-character) reason. Planned in F-228-T05 (open PR #2104), not on main yet: a card with the same details that expires, and an expired card installs nothing. |
 
 Not covered, on purpose: a malicious package at an approved name and version (the registry's and the owner's other repositories' trust); a package's runtime code, which the owner reviews as code in the PR.
-
-Not covered yet: install scripts of an approved package when the job runs `npm ci --offline` without `--ignore-scripts`. They run inside the job sandbox, which is the only control today. Recorded as B-473 (opened in PR #2133; the fix is B-473-T01).
 
 ## Tests
 

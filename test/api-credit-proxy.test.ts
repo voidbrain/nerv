@@ -849,7 +849,7 @@ describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but 
           `own: tryRead('package.json') }));\n`,
       );
       const steps = [
-        'npm ci --offline',
+        'npm ci --offline --ignore-scripts',
         'npm test',
         'node probe.mjs',
         'git add probe.mjs probe.txt',
