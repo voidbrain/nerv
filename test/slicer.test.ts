@@ -593,4 +593,31 @@ describe('B-494: the slicer runs in the job folder, never in the service checkou
       },
     );
   }
+
+  it(
+    "relative model, output and slicer paths still mean the caller's cwd",
+    { skip: process.platform === 'win32' },
+    () => {
+      const dir = makeDir();
+      fakeSlicer(dir);
+      writeFileSync(join(dir, 'bracket.stl'), 'solid bracket\nendsolid bracket\n', 'utf8');
+      const before = process.cwd();
+      process.chdir(dir);
+      try {
+        const result = sliceModelWithProfile(
+          {
+            inputPath: 'bracket.stl',
+            outputPath: 'bracket.gcode.3mf',
+            profileName: 'PLA-Basic',
+            slicerBin: './fake-slicer.sh',
+          },
+          ALLOWLIST,
+        );
+        assert.equal(result.command.at(-1), join(process.cwd(), 'bracket.stl'));
+      } finally {
+        process.chdir(before);
+      }
+      assert.equal(existsSync(join(dir, 'bracket.gcode.3mf')), true);
+    },
+  );
 });
