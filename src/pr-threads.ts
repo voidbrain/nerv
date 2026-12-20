@@ -218,6 +218,13 @@ export class PrThreads {
         "INSERT INTO pr_namings(subject, naming, state, error, updated) VALUES(?, ?, 'not named', ?, ?) ON CONFLICT(subject) DO UPDATE SET naming=excluded.naming, state='not named', attempts=0, error=excluded.error, updated=excluded.updated",
       )
       .run(subject, JSON.stringify(naming), error, new Date().toISOString());
+    for (const wake of this.namingWakers) wake();
+  }
+
+  private readonly namingWakers: (() => void)[] = [];
+  /** B-438-T02: called each time a PR is kept `not named`, so the poller moves its next try to its short interval. */
+  onNotNamed(wake: () => void): void {
+    this.namingWakers.push(wake);
   }
 
   /** B-438-T02: the open PRs still `not named`, oldest first. */
@@ -231,12 +238,19 @@ export class PrThreads {
     ).map((r) => ({ ...r, naming: JSON.parse(r.naming) as PrNaming }));
   }
 
-  /** B-438-T02: a retry's outcome: `named`, or one more failed try (`given up` once `attempts` are spent). */
-  namingTried(subject: string, outcome: { error?: string; attempts: number }): 'named' | 'not named' | 'given up' {
+  /**
+   * B-438-T02: a retry's outcome: `named`, or one more failed try, `given up` when it may not be tried again
+   * (`final`) or once `attempts` are spent.
+   */
+  namingTried(
+    subject: string,
+    outcome: { error?: string; final?: boolean; attempts: number },
+  ): 'named' | 'not named' | 'given up' {
     const row = this.db.prepare('SELECT attempts FROM pr_namings WHERE subject=?').get(subject) as
       { attempts: number } | undefined;
     const attempts = (row?.attempts ?? 0) + 1;
-    const state = outcome.error === undefined ? 'named' : attempts >= outcome.attempts ? 'given up' : 'not named';
+    const state =
+      outcome.error === undefined ? 'named' : outcome.final || attempts >= outcome.attempts ? 'given up' : 'not named';
     this.db
       .prepare('UPDATE pr_namings SET state=?, attempts=?, error=COALESCE(?, error), updated=? WHERE subject=?')
       .run(state, attempts, outcome.error ?? null, new Date().toISOString(), subject);
@@ -244,9 +258,13 @@ export class PrThreads {
   }
 }
 
-/** B-438-T02: how the poller tries again to name a PR in its step's record, and tells the owner how it went. */
+/**
+ * B-438-T02: how the poller tries again to name a PR in its step's record (asynchronously, never holding the event
+ * loop), which failures a later try may get through, and how it tells the owner it gave up (one notice per PR).
+ */
 export interface PrNamingRetry {
-  name: (naming: PrNaming) => unknown;
+  name: (naming: PrNaming) => Promise<unknown>;
+  transient: (message: string) => boolean;
   notify: (message: string) => void;
   /** Tries before it gives up; 5 by default. */
   attempts?: number;
@@ -258,6 +276,8 @@ export class PrPoller {
   private readonly gh: (args: string[]) => string | Promise<string>;
   private readonly naming?: PrNamingRetry;
   private timer?: ReturnType<typeof setTimeout>;
+  /** B-438-T02: when the pending tick runs, so a new unnamed PR can bring it forward. */
+  private dueAt = 0;
   /** B-436-T02: a tick still running; the next one is skipped. */
   private running = false;
   /** B-436-T02 review: stopped for good; a running tick schedules nothing after it. */
@@ -269,7 +289,10 @@ export class PrPoller {
   ) {
     this.threads = threads;
     this.gh = gh;
-    if (naming) this.naming = naming;
+    if (naming) {
+      this.naming = naming;
+      threads.onNotNamed(() => this.wake());
+    }
   }
 
   /** Every 60 s while a wait is on a PR or a PR waits to be named (B-438-T02); every 10 minutes otherwise. */
@@ -289,7 +312,7 @@ export class PrPoller {
   }
 
   private async poll(): Promise<void> {
-    if (this.naming) this.retryNaming(this.naming);
+    if (this.naming) await this.retryNaming(this.naming);
     for (const subject of this.threads.open()) {
       const [repo, number] = subject.split('#') as [string, string];
       try {
@@ -310,21 +333,20 @@ export class PrPoller {
   }
 
   // B-438-T02: one more try for each open PR NERV could not name in its step's record.
-  private retryNaming(retry: PrNamingRetry): void {
+  private async retryNaming(retry: PrNamingRetry): Promise<void> {
     for (const { subject, naming } of this.threads.unnamed()) {
       const pr = `PR #${subject.split('#')[1]}`;
       let error: string | undefined;
       try {
-        retry.name(naming);
+        await retry.name(naming);
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
       const state = this.threads.namingTried(subject, {
         attempts: retry.attempts ?? 5,
-        ...(error === undefined ? {} : { error }),
+        ...(error === undefined ? {} : { error, final: !retry.transient(error) }),
       });
-      if (state === 'named') retry.notify(`${pr} is now named in its step's record.`);
-      else if (state === 'given up')
+      if (state === 'given up')
         retry.notify(
           `${pr} is still not named in its step's record, and NERV stopped trying: ${error}. Name it by hand.`,
         );
@@ -332,13 +354,25 @@ export class PrPoller {
   }
 
   start(): void {
-    const next = () => {
-      // B-436-T02 review: a tick that ends after stop() sets no new timer, so nothing polls a closed store.
-      if (this.stopped) return;
-      this.timer = setTimeout(() => void this.tick().finally(next), this.nextDelayMs());
-      this.timer.unref?.();
-    };
-    if (!this.timer) next();
+    if (!this.timer) this.schedule(this.nextDelayMs());
+  }
+
+  private schedule(delayMs: number): void {
+    // B-436-T02 review: a tick that ends after stop() sets no new timer, so nothing polls a closed store.
+    if (this.stopped) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.dueAt = Date.now() + delayMs;
+    this.timer = setTimeout(() => void this.tick().finally(() => this.schedule(this.nextDelayMs())), delayMs);
+    this.timer.unref?.();
+  }
+
+  /**
+   * B-438-T02: a PR was just kept `not named`: a started poller sleeping longer than its short interval tries within
+   * it. A running tick needs nothing: the next one is set from nextDelayMs.
+   */
+  wake(): void {
+    if (!this.timer || this.running || this.dueAt - Date.now() <= 60_000) return;
+    this.schedule(60_000);
   }
 
   stop(): void {

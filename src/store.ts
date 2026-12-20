@@ -372,13 +372,12 @@ export class Store {
   watchPr(url: string, reviewClass?: ReviewClass): void {
     this.prThreads.watch(url, reviewClass);
   }
-  /** B-438-T02: a PR NERV opened but could not name in its step's record: kept for the PR poller, and in the inbox. */
+  /**
+   * B-438-T02: a PR NERV opened but could not name in its step's record: kept for the PR poller, which tries again
+   * within a minute and tells the owner only if it gives up (F-249: one notice per incident).
+   */
   prNotNamed(naming: PrNaming, error: string): void {
     this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
-    const pr = /\/pull\/(\d+)/.exec(naming.prUrl)?.[1];
-    this.addCodingJobNotice(
-      `PR #${pr} is not named in its step's record (${error.replace(/\s+/g, ' ').slice(0, 300)}); NERV tries again within a minute.`,
-    );
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
