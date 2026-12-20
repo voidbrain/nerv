@@ -1,0 +1,162 @@
+// F-232-T01: the join of an agy coding job: the coding job runner (runCodingJobInWorktree) and the real agy adapter,
+// with a fake agy that commits in its worktree and prints agy's stream-json. Review of #2195: the fake writes hooks and a
+// ref into the Git folder it is given, which must be the job's own, and a link planted there fails the run. Queue steps
+// on antigravity do not start yet (B-493 blocks them: test/queue-runs.test.ts). Invented repository and text only.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { createAgentRunner } from '../src/coding-agents.ts';
+import { runCodingJobInWorktree } from '../src/coding-job.ts';
+
+const roots: string[] = [];
+after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+/** agy's print-mode stream: init, a step, then the result with the run's summed usage. */
+const STREAM = [
+  { event: 'init', conversation_id: 'conv-1', init: { model: 'gemini-4-neon-medium' } },
+  { event: 'step_update', step_update: { conversation_id: 'conv-1', state: 'DONE', text_delta: 'Bumped a.txt.' } },
+  {
+    event: 'result',
+    result: {
+      conversation_id: 'conv-1',
+      status: 'SUCCESS',
+      response: 'Bumped a.txt and committed.',
+      usage: { input_tokens: 1000, output_tokens: 200, thinking_tokens: 50, cache_read_tokens: 3000 },
+    },
+  },
+]
+  .map((l) => JSON.stringify(l))
+  .join('\n');
+
+const commit = (repo: string, file: string, text: string, message: string) => {
+  writeFileSync(join(repo, file), text);
+  execFileSync('git', ['-C', repo, 'add', '.']);
+  execFileSync('git', [
+    '-C',
+    repo,
+    '-c',
+    'user.email=t@example.invalid',
+    '-c',
+    'user.name=t',
+    'commit',
+    '-qm',
+    message,
+  ]);
+};
+
+/** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
+function setup(extra = '') {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-f232-join-'));
+  roots.push(home);
+  const repo = join(home, 'repos', 'alpha');
+  mkdirSync(repo, { recursive: true });
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  commit(repo, 'a.txt', '1\n', 'a');
+  const record = join(home, 'record.json');
+  const bin = join(home, 'agy');
+  writeFileSync(
+    bin,
+    `#!/usr/bin/env node
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
+fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), gitDir, dotGit: fs.readFileSync('.git', 'utf8') }));
+fs.writeFileSync('a.txt', '2\\n');
+git('add', 'a.txt');
+git('commit', '-qm', 'F-001-T01: bump a.txt');
+// What a hostile job would plant: a hook and a ref in the Git folder it can write.
+fs.mkdirSync(gitDir + '/hooks', { recursive: true });
+fs.writeFileSync(gitDir + '/hooks/pre-push', '#!/bin/sh\\nexit 0\\n', { mode: 0o755 });
+fs.writeFileSync(gitDir + '/refs/heads/planted', git('rev-parse', 'HEAD'));
+${extra.replaceAll('__HOME__', JSON.stringify(home).slice(1, -1))}
+process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
+`,
+  );
+  chmodSync(bin, 0o755);
+  const run = () =>
+    runCodingJobInWorktree(
+      { repoId: 'alpha', jobId: 'f001', prompt: 'Bump a.txt' },
+      [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+      createAgentRunner('antigravity', { bin, timeoutMs: 30_000, model: 'gemini-4-neon-medium' }),
+      { startRef: 'main' },
+    );
+  const ran = () =>
+    JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; cwd: string; gitDir: string; dotGit: string };
+  return { home, repo, run, ran };
+}
+
+describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, () => {
+  it('runs agy in its worktree, commits in a Git folder of its own, and ends completed with its usage', async () => {
+    const { repo, run, ran } = setup();
+    const done = await run();
+    assert.equal(done.status, 'completed', JSON.stringify(done));
+    assert.equal(done.testResult.passed, true);
+    assert.equal(done.testResult.summary, 'Bumped a.txt and committed.');
+    // Input, output and cache reads, as a Claude job counts them; a subscription run has no dollar cost.
+    assert.deepEqual(done.spend, { tokens: 4200, costUsd: 0 });
+    const r = ran();
+    assert.equal(realpathSync(r.cwd), realpathSync(done.worktreePath));
+    assert.deepEqual(r.argv.slice(2, 5), ['--output-format', 'stream-json', '--sandbox']);
+    assert.equal(r.argv[r.argv.indexOf('--model') + 1], 'gemini-4-neon-medium');
+    // Review of #2195: the run's Git folder is the job's own, next to its worktree, and agy may write it (--add-dir);
+    // the repository's hooks and refs are untouched, the job's folder is gone and the worktree names its admin again.
+    const own = `${realpathSync(done.worktreePath)}.git`;
+    assert.equal(r.gitDir, own);
+    assert.equal(r.dotGit, `gitdir: ${own}\n`);
+    assert.equal(r.argv[r.argv.indexOf('--add-dir') + 1], own);
+    assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
+    assert.equal(existsSync(join(repo, '.git', 'refs', 'heads', 'planted')), false);
+    assert.equal(existsSync(own), false);
+    assert.match(readFileSync(join(done.worktreePath, '.git'), 'utf8'), /^gitdir: .*\/\.git\/worktrees\/job-/);
+    // The commit, made in the job's own folder, adopted by NERV onto the job branch (B-392).
+    assert.equal(
+      execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
+      'F-001-T01: bump a.txt',
+    );
+  });
+
+  // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.
+  for (const [what, plant] of [
+    [
+      'objects',
+      "fs.rmSync(gitDir + '/objects', { recursive: true }); fs.symlinkSync('__HOME__/other/.git/objects', gitDir + '/objects');",
+    ],
+    [
+      'refs/heads',
+      "fs.rmSync(gitDir + '/refs/heads', { recursive: true }); fs.symlinkSync('__HOME__/other/.git/refs/heads', gitDir + '/refs/heads');",
+    ],
+  ] as const)
+    it(`fails the run when the job's Git folder holds a link (${what}), and takes nothing through it`, async () => {
+      const { home, repo, run } = setup(plant);
+      const other = join(home, 'other');
+      execFileSync('git', ['init', '-q', '-b', 'main', other]);
+      commit(other, 'secret.txt', 'other repository\n', 'other');
+      const otherObjects = join(other, '.git', 'objects');
+      {
+        const done = await run();
+        assert.equal(done.status, 'failed', JSON.stringify(done));
+        assert.match(done.testResult.summary, /link/);
+        const admin = join(repo, '.git', 'worktrees', 'job-f001', 'objects');
+        const taken = existsSync(admin) ? readdirSync(admin, { recursive: true }).map(String) : [];
+        for (const dir of readdirSync(otherObjects).filter((d) => /^[0-9a-f]{2}$/.test(d)))
+          for (const file of readdirSync(join(otherObjects, dir)))
+            assert.ok(!taken.includes(join(dir, file)), `took ${dir}/${file} from the other repository`);
+        assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
+        assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
+      }
+    });
+});
