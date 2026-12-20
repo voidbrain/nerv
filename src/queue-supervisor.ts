@@ -84,7 +84,7 @@ export interface QueueSupervisorDeps {
    */
   coverBatch?(params: { grant: string; request: string; card: StartBatchCard }): Promise<{ approvalId: string }>;
   /** F-185-T37: the closing sweep's evidence for a finished batch (absent: none is read, nothing is proposed to close). */
-  sweepEvidence?(batch: QueueBatch): ReadonlyMap<string, StepEvidence>;
+  sweepEvidence?(batch: QueueBatch): ReadonlyMap<string, StepEvidence> | Promise<ReadonlyMap<string, StepEvidence>>;
   /** F-185-T37: freezes the queue's next batch once its batch is closed (`queue N next`; absent: nothing freezes). */
   next?(queue: number): Promise<QueueNext>;
   /** config.json timeZone, for the queue card's end (absent: the machine's). */
@@ -125,8 +125,10 @@ export const LAND_EVERY_MS = 10 * 60_000;
 
 /** B-482: a done step of a closed batch is swept again at most this often, until its verdict settles. */
 export const LATE_SWEEP_EVERY_MS = 30 * 60_000;
-/** B-482: at most this many steps per pass (each reads gh three times, synchronously). */
+/** B-482: at most this many steps per pass (each reads gh three times). */
 const LATE_SWEEP_STEPS = 3;
+/** B-482 review of #2169: the owner hears the late sweep's verdicts in one digest at most this often. */
+export const LATE_DIGEST_EVERY_MS = 4 * 60 * 60_000;
 
 /** B-440-T01: below this much free space (GB) the queues start nothing new. */
 export const DISK_MIN_FREE_GB = 20;
@@ -375,6 +377,8 @@ export class QueueSupervisor {
   private readonly sweeping = new Map<string, Promise<void>>();
   /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
   private diskSpell = 0;
+  /** B-482 review of #2169: when the owner last got the late sweep's digest (this service run). */
+  private lateDigest?: number;
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -590,7 +594,7 @@ export class QueueSupervisor {
     try {
       const closing = this.store.closing(queue, b.batch);
       if (!closing || closing.sweep === 'open' || !closing.report) {
-        const evidence = this.deps.sweepEvidence?.(b) ?? new Map();
+        const evidence = (await this.deps.sweepEvidence?.(b)) ?? new Map<string, StepEvidence>();
         const items = sweepProposal(b, evidence);
         const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch));
         if (!closing?.report) this.store.report(queue, done.report, now);
@@ -644,8 +648,9 @@ export class QueueSupervisor {
   /**
    * B-482: a batch's closing sweep runs when its jobs end, before trains land their PRs. Each done step of a closed batch
    * whose PR was not settled is swept again, at most every LATE_SWEEP_EVERY_MS: close once its PR merged with CI green
-   * on main, owner when only the owner can check it, wait otherwise. A step closed in the graph is not read. The owner
-   * hears each close and owner verdict once, by repository, held while NERV is quiet.
+   * on main, owner when only the owner can check it and its PR merged, wait otherwise. A step closed in the graph is not
+   * read; one missing from it waits. The owner hears each close and owner verdict once, by repository, in a digest at
+   * most every LATE_DIGEST_EVERY_MS, held while NERV is quiet. The evidence is read asynchronously (review of #2169).
    */
   private async lateSweep(now: Date, graph: () => Promise<readonly WorkGraphNode[] | null>): Promise<void> {
     if (!this.deps.sweepEvidence) return;
@@ -655,10 +660,25 @@ export class QueueSupervisor {
       if (!nodes) return;
       const byId = new Map(nodes.map((n) => [n.id, n]));
       const open = due.filter((d) => byId.has(d.step) && byId.get(d.step)!.state !== 'done');
-      // A step closed or gone from the graph has nothing left to sweep: settled with no word to the owner.
-      const settled = due.filter((d) => !open.includes(d));
+      // A step closed in the graph has nothing left to sweep: settled with no word to the owner. Review of #2169: one
+      // missing from the graph (a repository the index no longer covers) waits, never settled as close.
+      const settled = due.filter((d) => byId.get(d.step)?.state === 'done');
+      const missing = due.filter((d) => !byId.has(d.step));
       this.store.recordLate(
-        settled.map((d) => ({ step: d.step, pr: d.pr, verdict: 'close', reason: 'closed in the work graph' })),
+        [
+          ...settled.map((d) => ({
+            step: d.step,
+            pr: d.pr,
+            verdict: 'close' as const,
+            reason: 'closed in the work graph',
+          })),
+          ...missing.map((d) => ({
+            step: d.step,
+            pr: d.pr,
+            verdict: 'wait' as const,
+            reason: 'not in the work graph',
+          })),
+        ],
         now,
       );
       this.store.markLateSaid(
@@ -673,12 +693,18 @@ export class QueueSupervisor {
           steps: open.map((d) => ({ step: d.step, state: 'done', pr: d.pr, note: null, updated: null })),
         };
         try {
-          const items = sweepProposal(batch, this.deps.sweepEvidence(batch));
+          const evidence = await this.deps.sweepEvidence(batch);
+          // Review of #2169: a step only the owner can check goes to the owner once its PR merged, not before.
+          const merged = (step: string) => {
+            const pr = evidence.get(step)?.pr;
+            return !!pr && typeof pr !== 'string' && pr.state === 'MERGED';
+          };
+          const items = sweepProposal(batch, evidence);
           this.store.recordLate(
             items.map((i) => ({
               step: i.step,
               pr: i.pr,
-              verdict: i.verdict === 'close' ? 'close' : ownerOnly(i) ? 'owner' : 'wait',
+              verdict: i.verdict === 'close' ? 'close' : ownerOnly(i) && merged(i.step) ? 'owner' : 'wait',
               reason: i.reason,
             })),
             now,
@@ -689,8 +715,11 @@ export class QueueSupervisor {
       }
     }
     if (!this.deps.notify || this.deps.quiet?.(now)) return;
+    // Review of #2169: one digest at most every LATE_DIGEST_EVERY_MS; the verdicts in between wait for the next.
+    if (this.lateDigest !== undefined && now.getTime() - this.lateDigest < LATE_DIGEST_EVERY_MS) return;
     const unsaid = this.store.lateSweeps().filter((l) => l.verdict !== 'wait' && l.said === null);
     if (!unsaid.length) return;
+    this.lateDigest = now.getTime();
     const w = this.words;
     const pr = (l: { pr: number | null }) => (l.pr ? ` · #${l.pr}` : '');
     const close = unsaid.filter((l) => l.verdict === 'close');
