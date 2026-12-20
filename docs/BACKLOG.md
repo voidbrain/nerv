@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 34 | 17 | 114 | 81 |
+| **This week** | 34 | 17 | 116 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 123 | 159 |
+| **Open** | 123 | 161 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 958.5 h agent + 30 h owner across 634 open steps of 120 features and 124 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 963.5 h agent + 30 h owner across 636 open steps of 120 features and 126 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1448,6 +1448,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-487"></a>[🐞 B-487](#top)
+
+**The Windows lifecycle stop ends only the wscript launcher and leaves the cmd and serve tree running**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-487-T01 — Failing test first: the Windows stop plans and ends the whole wscript -&gt; cmd -&gt; node serve tree; then the fix (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20, Tabgha (NERV-02, Windows): nerv update 409d129 -> 5ae58fc ended uncertain (fence 18, steps stop:started, planned only the wscript pid 1512). schtasks /End ended wscript; its cmd (2776), the node serve (11192) and serve's children kept running and answered the doctor, so the stop's wait timed out ('Service outcome is unconfirmed'); the task was deleted and NERV stayed fenced until the owner ran taskkill /T by hand. Cause in src/node-lifecycle-windows.ts queryProcesses (unchanged on 5ae58fc): it lists only node.exe and wscript.exe, so the launcher's cmd.exe breaks the descendant chain wscript -> cmd -> node; and the root pattern src[\\\\/]cli\\.ts\\s+(serve\|launch) never matches the launcher's quoted path ('...\\src\\cli.ts" serve', src/service.ts windowsLauncher), so serve is not a root either. The unregister step therefore taskkills nothing but wscript. |
+| **Reproduce** | On Windows with the service installed by service install, run nerv nodes lifecycle-inspect --action stop: before.pids lists only the wscript pid, not the cmd.exe or the node 'cli.ts" serve' under it; apply it and the serve keeps answering /api/doctor until the stop ends uncertain. |
+| **Check** | B-487-T01: a failing test first: a Windows process table with wscript -> cmd.exe -> node.exe ('"C:\\\\...\\\\src\\\\cli.ts" serve', the launcher's exact command line) plans and stops all three; the stop ends completed with no NERV process left; the fix keeps foreign node and cmd processes out of the plan. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-487-t01"></a>B-487-T01 — Failing test first: the Windows stop plans and ends the whole wscript -&gt; cmd -&gt; node serve tree; then the fix | — | 0 h | 3 h | Planned | updates-and-reliability |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-487.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-488"></a>[🐞 B-488](#top)
+
+**nerv update --release-stop is refused by the startup guard, so an unresolved stop can only be released by hand**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-488-T01 — Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20, Tabgha (NERV-02, Windows), after B-487 left fence 18 uncertain: nerv update --release-stop 18, and plain nerv update, print 'Lifecycle operation is unresolved; inspect its receipt before startup.' and change nothing. src/cli.ts (~l.229-234, 409d129 and 5ae58fc) runs guardLocalService -> assertServiceStartup for every command but nodes, help and backup; a held resource makes it throw before updateCommand, so releaseUnresolvedStop (src/lifecycle-unresolved-stop.ts) and the 'Run nerv update --release-stop FENCE' line of B-270 are never reached on any platform. Only nodes lifecycle-release --receipt FILE --evidence FILE works. Related: B-270 (the recovery this blocks), B-273 and B-365 (the guard's scope), B-290. |
+| **Reproduce** | With a lifecycle journal whose resource is held by an uncertain stop (state uncertain, steps stop:started) and nothing it planned alive, run nerv update --release-stop FENCE with the service's data folder: it fails with 'Lifecycle operation is unresolved; inspect its receipt before startup.' |
+| **Check** | B-488-T01: a failing test first, across the CLI and the lifecycle: the real cli.ts entry with a held uncertain stop whose handler and planned pids are gone runs update --release-stop FENCE to the release (receipt released, resource free) and plain update prints the release-stop line instead of the startup refusal; every other command stays fenced. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-488-t01"></a>B-488-T01 — Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix | — | 0 h | 2 h | Planned | updates-and-reliability |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-488.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
 ### <a id="b-489"></a>[🐞 B-489](#top)
 
 **A LAN print starts and the A1 cancels it at once: the sliced plate has the generic fdm_machine_common start gcode, not the A1's**
@@ -2483,7 +2565,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-444-t01"></a>B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes | — | 0 h | 2 h | Implemented; verification pending | — | — | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="b-444-t03"></a>B-444-T03 — Windows flakes: 5 s RPC timeouts on a loaded runner | — | 0 h | 1.5 h | Implemented; verification pending | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 |
+| 🟡 Medium | <a id="b-444-t03"></a>B-444-T03 — Windows flakes: 5 s RPC timeouts on a loaded runner | — | 0 h | 1.5 h | Implemented; verification pending | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19; [PR #2199](https://github.com/voidbrain/nerv/pull/2199) 2026-12-20 flake evidence |
 | 🟡 Medium | <a id="b-444-t04"></a>B-444-T04 — Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner | — | 0 h | 2 h | Implemented; verification pending | — | [B-444-T07](#b-444-t07) | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded; [PR #2036](https://github.com/voidbrain/nerv/pull/2036) fix |
 | 🟡 Medium | <a id="b-444-t05"></a>B-444-T05 — Failing test first: worker.run result survives a slow Windows runner in the B-066-T02 heartbeat test | — | 0 h | 2 h | Planned | — | — | ci-and-tests | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded |
 | 🟡 Medium | <a id="b-444-t07"></a>B-444-T07 — A queue card's id is bound before the card is shown, and orphaned pending queue cards are cancelled | — | 0 h | 2.5 h | Planned | [B-444-T04](#b-444-t04) | — | coding-agents | [PR #2080](https://github.com/voidbrain/nerv/pull/2080) step recorded |
@@ -2505,7 +2587,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-444-T01: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T02: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-444-T03: [PR #1980](https://github.com/voidbrain/nerv/pull/1980); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-444-T04: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded; [PR #2036](https://github.com/voidbrain/nerv/pull/2036) fix · B-444-T05: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded · B-444-T06: [PR #2083](https://github.com/voidbrain/nerv/pull/2083) failing test first, then approveQueueNight binds a claimed grant with no card id yet; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-444-T07: [PR #2080](https://github.com/voidbrain/nerv/pull/2080) step recorded. — |
+| PR / evidence | Steps: B-444-T01: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T02: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-444-T03: [PR #1980](https://github.com/voidbrain/nerv/pull/1980); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19; [PR #2199](https://github.com/voidbrain/nerv/pull/2199) 2026-12-20 flake evidence · B-444-T04: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded; [PR #2036](https://github.com/voidbrain/nerv/pull/2036) fix · B-444-T05: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded · B-444-T06: [PR #2083](https://github.com/voidbrain/nerv/pull/2083) failing test first, then approveQueueNight binds a claimed grant with no card id yet; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-444-T07: [PR #2080](https://github.com/voidbrain/nerv/pull/2080) step recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
