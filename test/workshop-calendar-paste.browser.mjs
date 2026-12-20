@@ -10,8 +10,13 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-496 (as B-347): one fixed clock (a Monday morning) for this process, the server in it and the page. On the
+// machine's clock, a Sunday after the 19:00 session left the Calendar's week with no session to open.
+const CLOCK = pinClock();
 
 const WORDS = {
   en: { hint: /^Drag a session to another day/, monday: 'Mon', paste: 'To paste' },
@@ -20,7 +25,7 @@ const WORDS = {
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `a step kept at 09:00 is saved with its time and drawn at that time (${language})`,
+    `the calendar's drag hint, weekdays and each session's text to paste, on Your turn too (${language})`,
     { timeout: 180000 },
     async () => {
       const w = WORDS[language];
@@ -75,6 +80,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
