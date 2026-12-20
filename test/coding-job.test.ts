@@ -689,6 +689,68 @@ describe('B-389 a job cannot leave a change in the shared Git config for NERV to
       assert.match(job.testResult.summary, /Git config/);
     },
   );
+
+  // B-432-T01: another process using the repository writes branch tracking keys there; that is not the job's change.
+  it('a concurrent branch tracking write neither fails the job nor is reverted', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        // What `git worktree add -b x <path> origin/main` or `git push -u` in another session writes.
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.remote', 'origin'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.merge', 'refs/heads/other'], { stdio: 'pipe' });
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 9;\n', 'utf8');
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'completed');
+    assert.equal(job.testResult.passed, true);
+    assert.match(
+      readFileSync(config, 'utf8'),
+      /\[branch "other"\][^[]*remote = origin/,
+      'the other process keeps its entry',
+    );
+  });
+
+  it('a planted key next to a concurrent branch write still fails the job and is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432b', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.remote', 'origin'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', repoPath, 'config', 'core.fsmonitor', '/nowhere/planted'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
+  });
+
+  // B-432-T01 review: git reads a second header on the same line, so this key is core.fsmonitor, not a branch key.
+  it('a key planted after a branch header on the same line still fails the job and is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432c', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        writeFileSync(config, `${readFileSync(config, 'utf8')}[branch "y"][core]\n\tfsmonitor = /nowhere/planted\n`);
+        assert.equal(
+          execFileSync('git', ['config', '--file', config, '--get', 'core.fsmonitor'], { encoding: 'utf8' }).trim(),
+          '/nowhere/planted',
+        );
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
+  });
 });
 
 describe('F-091-T01 harness job template', () => {
@@ -1521,6 +1583,113 @@ describe('B-412-T02 the push head check accepts SHA-1 and SHA-256 commit IDs', (
       () => pushBranchAndOpenPr({ ...request, head: 'a'.repeat(50) }, () => 'https://example.invalid/pull/3'),
       /40-character SHA-1 or 64-character SHA-256/,
     );
+  });
+});
+
+// B-467-T04: a queue job's PR failed check:pr-record, because no record named the PR NERV had just opened.
+describe('B-467-T04 NERV names the PR it opens in the implemented step it carries', () => {
+  const setup = (task: Record<string, unknown>) => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-job-'));
+    dirs.push(root);
+    const remotePath = join(root, 'remote.git');
+    const repoPath = join(root, 'repo');
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '--bare', remotePath);
+    git('init', '-q', '-b', 'main', repoPath);
+    git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repoPath, 'config', 'user.name', 'Test');
+    git('-C', repoPath, 'remote', 'add', 'origin', remotePath);
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'init');
+    git('-C', repoPath, 'checkout', '-q', '-b', 'job');
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(join(repoPath, 'docs/work/tasks/B-900-T01.json'), JSON.stringify(task, null, 2) + '\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'implement B-900-T01');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const request = { worktreePath: repoPath, repoPath, branch: 'job', baseBranch: 'main', title: 'Job', head };
+    const onRemote = () =>
+      JSON.parse(git('-C', remotePath, 'show', 'refs/heads/job:docs/work/tasks/B-900-T01.json')) as {
+        prs?: { pr: number }[];
+      };
+    return { git, repoPath, remotePath, head, request, onRemote };
+  };
+
+  it('pushes a follow-up commit that lists the PR in the step before the checks run', () => {
+    const { git, repoPath, remotePath, head, request, onRemote } = setup({ id: 'B-900-T01', status: 'implemented' });
+    const pushed = pushBranchAndOpenPr(request, () => 'https://github.com/voidbrain/nerv/pull/55');
+    assert.equal(pushed.head, head);
+    assert.deepEqual(
+      onRemote().prs?.map((p) => p.pr),
+      [55],
+    );
+    const tip = git('-C', remotePath, 'rev-parse', 'refs/heads/job');
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+    assert.equal(git('-C', repoPath, 'rev-parse', 'refs/heads/job'), tip);
+    assert.equal(git('-C', repoPath, 'status', '--porcelain'), '');
+  });
+
+  it('leaves a step that is not implemented, or already names the PR, as it is', () => {
+    const planned = setup({ id: 'B-900-T01', status: 'planned' });
+    pushBranchAndOpenPr(planned.request, () => 'https://github.com/voidbrain/nerv/pull/56');
+    assert.equal(planned.git('-C', planned.remotePath, 'rev-parse', 'refs/heads/job'), planned.head);
+    const named = setup({ id: 'B-900-T01', status: 'implemented', prs: [{ pr: 57, note: 'recorded' }] });
+    pushBranchAndOpenPr(named.request, () => 'https://github.com/voidbrain/nerv/pull/57');
+    assert.equal(named.git('-C', named.remotePath, 'rev-parse', 'refs/heads/job'), named.head);
+  });
+
+  it('opens the PR anyway when its number cannot be read from the URL', () => {
+    const { remotePath, head, request, git } = setup({ id: 'B-900-T01', status: 'implemented' });
+    const pushed = pushBranchAndOpenPr(request, () => 'https://example.invalid/somewhere');
+    assert.equal(pushed.head, head);
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/job'), head);
+  });
+});
+
+// B-467-T04 review: the PR is named in the job's own step (from its branch) even when the job left the step alone, and
+// the job worktree, detached at the approved commit, moves to NERV's commit with its files.
+describe("B-467-T04 NERV names the PR in the job's own step and moves the job worktree", () => {
+  it('names the PR in a planned step the job did not change, and leaves the job worktree clean at the new tip', async () => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    const other = { id: 'B-900-T02', status: 'implemented' };
+    writeFileSync(
+      join(repoPath, 'docs/work/tasks/B-900-T01.json'),
+      JSON.stringify({ id: 'B-900-T01', status: 'planned' }),
+    );
+    writeFileSync(join(repoPath, 'docs/work/tasks/B-900-T02.json'), JSON.stringify(other));
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'steps');
+    git('-C', repoPath, 'push', '-q', 'origin', 'main');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b-900-t01-0123abcd', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (wt) => {
+        writeFileSync(join(wt, 'index.ts'), 'export const value = 2;\n');
+        writeFileSync(join(wt, 'docs/work/tasks/B-900-T02.json'), JSON.stringify({ ...other, title: 'x' }));
+        git('-C', wt, 'add', '.');
+        git('-C', wt, 'commit', '-q', '-m', 'change');
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    const head = headOf(job.worktreePath);
+    const request = { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Job', head };
+    pushBranchAndOpenPr(request, () => 'https://github.com/voidbrain/nerv/pull/58');
+    const at = (file: string) =>
+      JSON.parse(git('-C', remotePath, 'show', `refs/heads/${job.branch}:docs/work/tasks/${file}`)) as {
+        prs?: { pr: number }[];
+      };
+    assert.deepEqual(
+      at('B-900-T01.json').prs?.map((p) => p.pr),
+      [58],
+    );
+    assert.equal(at('B-900-T02.json').prs, undefined, 'another implemented step is not named');
+    const tip = git('-C', remotePath, 'rev-parse', `refs/heads/${job.branch}`);
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+    assert.equal(headOf(job.worktreePath), tip);
+    assert.equal(git('-C', job.worktreePath, 'status', '--porcelain'), '');
   });
 });
 

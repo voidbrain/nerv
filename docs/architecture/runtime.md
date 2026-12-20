@@ -10,6 +10,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 
 ### Processes
 
+- `src/agent-process.ts` (started by `src/runtime.ts`): B-449-T03: whether a process of a queue runner (claude, codex…) runs on this machine, read from `ps`.
 - `src/brain-process.ts` (started by `src/runtime.ts`): Execution boundary: model routes, the Casper seat and Misato's planning step.
 - `src/nervous-process.ts` (started by `src/runtime.ts`): Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only through schema-validated JSON-RPC IPC.
 - `src/tools-process.ts` (started by `src/runtime.ts`): Tools boundary (F-021): the only process that runs MCP servers (outside code).

@@ -4,7 +4,7 @@
   "parent": "B-463",
   "title": "Failing test first, then one night allow card per night across supervisor passes",
   "goal": "Failing test first, then one night allow card per night across supervisor passes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "One night allow card per night: a pass that finds tonight's card, answered or not, makes none; failing test first with two passes in the same quiet hours."
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2150,
+      "note": "fix"
     }
   ],
   "areas": [
