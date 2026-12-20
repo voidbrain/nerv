@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
 
 /**
@@ -22,6 +24,8 @@ export interface AgentCommandInput {
   worktree: string;
   model?: string;
   maxBudgetUsd?: number;
+  /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
+  gitDir?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
 }
@@ -123,6 +127,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
     const args = ['-p', `${JOB_RULES}\n\n${input.prompt}`, '--output-format', 'stream-json', '--sandbox'];
     args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
+    if (input.gitDir) args.push('--add-dir', input.gitDir);
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }
@@ -246,9 +251,19 @@ export function createAgentRunner(
       // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
       if (platform === 'win32')
         return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
+      // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+      let lent: ReturnType<typeof lendJobGitFolder> | undefined;
+      try {
+        if (kind === 'antigravity' && existsSync(join(worktree, '.git'))) lent = lendJobGitFolder(worktree);
+      } catch (e) {
+        return reject(
+          new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`),
+        );
+      }
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
+        ...(lent ? { gitDir: lent.gitDir } : {}),
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
@@ -261,8 +276,7 @@ export function createAgentRunner(
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
         env: {
           ...scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME))),
-          // F-232-T01: and so does an agy job's, adopted the same way.
-          ...(kind === 'claude' || kind === 'antigravity' ? jobGitEnv(worktree) : {}),
+          ...(kind === 'claude' ? jobGitEnv(worktree) : {}),
         },
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -294,9 +308,18 @@ export function createAgentRunner(
       const done = () => {
         clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
+        try {
+          lent?.giveBack();
+          return undefined;
+        } catch (e) {
+          return new Error(
+            `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
+          );
+        }
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
-        done();
+        const back = done();
+        if (back) return reject(back);
         reject(
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
@@ -304,7 +327,8 @@ export function createAgentRunner(
         );
       });
       child.on('close', (code) => {
-        done();
+        const back = done();
+        if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {

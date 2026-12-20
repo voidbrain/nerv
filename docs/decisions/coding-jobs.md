@@ -178,13 +178,20 @@ that fails blocks the command.
 Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule reaches a job). Codex keeps
 `--sandbox workspace-write`; OpenCode is unchanged.
 
-Antigravity (F-232-T01, probed 2026-12-20 with agy): `--sandbox` gives no network, writes only in the worktree, its Git
-folder and the temp folder, and no reads elsewhere in the home folder; `allowNonWorkspaceAccess: false` keeps its file
-tools in the workspace. agy has no per-path allow or deny lists like Claude Code's, so the Git folder is not narrowed
-as B-390 narrows it: B-389's restore of the shared Git config covers it, and the job's objects go to its own folder
-(B-392). agy merges the owner's saved allow rules into the session's and matches a rule by the command's start, so the
-job command list is not enforced as strictly as the Claude hook does: the sandbox is the boundary. The queue's MCP
-server is not passed (agy reads MCP servers only from its saved config).
+Antigravity (F-232-T01, probed 2026-12-20 with agy in a folder under ~/Projects): `--sandbox` gives no network, no
+reads in the home folder outside the workspace (agy's own sign-in under `~/.gemini` included: `test -r` on it is
+refused, as Claude's credentials file is denied), and writes only in the workspace, the folders given with `--add-dir`,
+the temp folder, `~/.cache` and `~/Library/Caches` (B-493). It never writes the `.git` inside the workspace, and the
+repository's own Git folder is outside it, so what contains the job's Git is a **Git folder of its own** (review of
+NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
+points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
+the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
+folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts
+them in the job's admin folder, takes the commits as B-392 does, deletes the folder and points `.git` back.
+`allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
+deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
+job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP
+server is not passed (F-253). A quota stop is not read as a limit yet (B-492).
 
 ## A job that needs a package (F-228)
 

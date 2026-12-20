@@ -1,7 +1,9 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -338,6 +340,93 @@ export function detachJobHead(worktreePath: string): void {
     env: repositoryGitEnv(repoPath),
   }).trim();
   pointJobHead(worktreePath, tip);
+}
+
+/**
+ * F-232-T01, review of #2195: an agy job's Git folder of its own for one run. agy's sandbox lets a command write only
+ * its workspace (never the `.git` in it) and the folders it is given with `--add-dir`, so the job gets a fresh folder
+ * next to its worktree, `job-<id>.git`, with a shallow copy of its start commit, and the worktree's `.git` file names
+ * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
+ * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
+ * loose objects as files, puts them in the job's admin folder for `adoptJobCommits` (B-392), with its index, then
+ * deletes the folder and points the worktree's `.git` file at its admin folder again.
+ */
+export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBack: () => void } {
+  const worktree = realpathSync.native(worktreePath);
+  const { repoPath, admin } = jobGitDirs(worktree);
+  const start = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
+    cwd: worktree,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: jobWorktreeGitEnv(worktree),
+  }).trim();
+  const gitDir = `${worktree}.git`;
+  rmSync(gitDir, { recursive: true, force: true });
+  const { PATH, HOME } = gitCommandEnv();
+  const own = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: worktree,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { PATH, HOME, GIT_DIR: gitDir, GIT_WORK_TREE: worktree, GIT_CONFIG_NOSYSTEM: '1' },
+    }).trim();
+  execFileSync('git', ['init', '-q', '--bare', '--template=', gitDir], { stdio: 'pipe', env: { PATH, HOME } });
+  // Objects stay loose (adoptJobCommits takes no pack); the author is the repository's.
+  const settings: Record<string, string> = { 'core.bare': 'false', 'gc.auto': '0', 'maintenance.auto': 'false' };
+  for (const key of ['user.name', 'user.email']) {
+    try {
+      settings[key] = execFileSync('git', ['config', key], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: repositoryGitEnv(repoPath),
+      }).trim();
+    } catch {
+      /* not set: the job's commit names its own author or fails */
+    }
+  }
+  for (const [key, value] of Object.entries(settings)) own('config', key, value);
+  own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
+  own('update-ref', '--no-deref', 'HEAD', start);
+  own('read-tree', start);
+  const point = (to: string) => {
+    const tmp = join(worktree, `.git.nerv-${randomBytes(8).toString('hex')}`);
+    writeFileSync(tmp, `gitdir: ${to}\n`, { flag: 'wx' });
+    renameSync(tmp, join(worktree, '.git')); // replaces a link the job left, never follows it
+  };
+  point(gitDir);
+  let given = false;
+  const giveBack = () => {
+    if (given) return;
+    given = true;
+    const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
+    try {
+      let head = file(join(gitDir, 'HEAD')).trim();
+      const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
+      if (ref && !ref.split('/').includes('..')) head = file(join(gitDir, ref)).trim();
+      const objects = join(gitDir, 'objects');
+      for (const dir of existsSync(objects) ? readdirSync(objects) : []) {
+        if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
+        mkdirSync(join(admin, 'objects', dir), { recursive: true });
+        for (const name of readdirSync(join(objects, dir))) {
+          const to = join(admin, 'objects', dir, name);
+          if (
+            /^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name) &&
+            lstatSync(join(objects, dir, name)).isFile() &&
+            !existsSync(to)
+          )
+            copyFileSync(join(objects, dir, name), to);
+        }
+      }
+      point(admin);
+      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) pointJobHead(worktree, head);
+      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile())
+        replaceAdminFile(admin, 'index', readFileSync(join(gitDir, 'index')));
+    } finally {
+      if (file(join(worktree, '.git')) !== `gitdir: ${admin}\n`) point(admin);
+      rmSync(gitDir, { recursive: true, force: true });
+    }
+  };
+  return { gitDir, giveBack };
 }
 
 const execFileAsync = promisify(execFile);

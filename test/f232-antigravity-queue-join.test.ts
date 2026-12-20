@@ -146,7 +146,7 @@ describe('F-232-T01 an Antigravity queue step runs on agy', { skip: process.plat
     // Review of #2195: the run's Git folder is the job's own, next to its worktree, and agy may write it (--add-dir);
     // the repository's hooks and refs are untouched, the job's folder is gone and the worktree names its admin again.
     const own = `${realpathSync(done!.worktreePath)}.git`;
-    assert.equal(realpathSync.native(ran.gitDir), own);
+    assert.equal(ran.gitDir, own);
     assert.equal(ran.dotGit, `gitdir: ${own}\n`);
     assert.equal(ran.argv[ran.argv.indexOf('--add-dir') + 1], own);
     assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
