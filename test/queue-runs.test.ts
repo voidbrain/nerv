@@ -467,6 +467,24 @@ describe('F-213-T06 a claude-sdk queue takes a total dollar cap', () => {
     assert.deepEqual(queueCap(settings, now, 3), { capUsd: 7, since: now - 1000 });
     assert.equal(queueCap(settings, now, 1), undefined);
   });
+
+  it('a capped queue changed to another runner from its ⋯ menu drops the cap, and the result parses', () => {
+    const now = 1_766_000_000_000;
+    const settings: RunSettings = {
+      queues: 1,
+      runs: [{ runner: 'claude-sdk', model: 'default', start: 'now', capUsd: 5, capSince: now - 1000 }],
+    };
+    const changed = changeQueueAgent(settings, 1, 'claude', 'default', now);
+    const [run] = parseQueueRuns(changed.runs);
+    assert.equal(run!.runner, 'claude');
+    assert.equal(run!.capUsd, undefined);
+    assert.equal(run!.capSince, undefined);
+    // Back to claude-sdk keeps nothing: a new cap is set with the + Queue form.
+    assert.equal(parseQueueRuns(changeQueueAgent(changed, 1, 'claude-sdk', 'default', now).runs)[0]!.capUsd, undefined);
+    // Another claude-sdk model keeps the cap.
+    const sdk = changeQueueAgent(settings, 1, 'claude-sdk', 'default', now);
+    assert.deepEqual(queueCap(sdk, now, 1), { capUsd: 5, since: now - 1000 });
+  });
 });
 
 describe('F-185-T26 a queue takes the steps the owner names', () => {
