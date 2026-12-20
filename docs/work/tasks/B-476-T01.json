@@ -4,7 +4,7 @@
   "parent": "B-476",
   "title": "Queue jobs commit a bug fix and its failing test in one commit",
   "goal": "Queue jobs commit a bug fix and its failing test in one commit",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a queue job on a 'Failing test first' step that commits test and src together is refused or sent back before its PR opens (or the runner commits the test first itself); the job prompt says so."
   ],
