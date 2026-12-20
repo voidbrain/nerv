@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 36 | 17 | 119 | 81 |
+| **This week** | 36 | 17 | 120 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 125 | 164 |
+| **Open** | 125 | 165 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 976.5 h agent + 30 h owner across 641 open steps of 122 features and 129 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 977.5 h agent + 30 h owner across 642 open steps of 122 features and 130 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -856,6 +856,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-490-T01: [PR #2196](https://github.com/voidbrain/nerv/pull/2196) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-494"></a>[🐞 B-494](#top)
+
+**Every slice leaves Bambu Studio's result.json in the service checkout, so the next lifecycle update refuses an unclean checkout**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-494-T01 — Failing test first, then fix: the slicer runs in the slice's temp folder, not the service's cwd (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20, Tabgha (Windows base): every slice leaves an untracked `result.json` in the NERV checkout the service runs from, and the next lifecycle update refuses ("The source checkout must be clean"); twice that day. The Bambu Studio CLI writes result.json into its working directory, and src/slicer.ts ran it (execSlicerAsync and the synchronous runner) with no `cwd`, so with the service's own working directory. NERV does not read result.json. |
+| **Reproduce** | Slice with a slicer that writes result.json into its working directory, from a process whose cwd is the checkout: the file is left in the checkout. |
+| **Check** | The slicer runs in the slice's per-job temp folder (the one that holds the flattened profiles), and that folder, result.json with it, is removed after the slice; nothing is written into the service's cwd (B-494-T01, test/slicer.test.ts, sync and async). |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-494-t01"></a>B-494-T01 — Failing test first, then fix: the slicer runs in the slice's temp folder, not the service's cwd | — | 0 h | 1 h | Implemented; verification pending | fpv | [PR #2212](https://github.com/voidbrain/nerv/pull/2212) failing test first, then fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-494.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-494-T01: [PR #2212](https://github.com/voidbrain/nerv/pull/2212) failing test first, then fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
