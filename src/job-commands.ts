@@ -13,7 +13,7 @@ export const JOB_RULES =
   'NERV job rules: work only in this worktree, the working directory. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. Bash runs one simple command at a time, no &&, ;, |, ' +
-  'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline, node <file>, node --test <files>, and git ' +
+  'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
   "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
@@ -107,9 +107,9 @@ function listed(words: string[]): string | undefined {
   if (cmd === 'npm') {
     if ((sub === 'test' || (sub === 'run' && rest.length > 0 && !rest[0]!.startsWith('-'))) && !npmFlags(rest))
       return undefined;
-    const ci = rest.join(' ');
-    if (sub === 'ci' && (ci === '--offline' || ci === '--offline --ignore-scripts')) return undefined;
-    return 'npm runs only test, run <script> (no npm options) and ci --offline [--ignore-scripts] in a job';
+    // B-473: an approved package's install scripts (F-228) never run in the job sandbox.
+    if (sub === 'ci' && rest.join(' ') === '--offline --ignore-scripts') return undefined;
+    return 'npm runs only test, run <script> (no npm options) and ci --offline --ignore-scripts in a job';
   }
   if (cmd === 'node') {
     // Node options run code without a file (--import=data:…, -r, --inspect): only --test and plain files pass.
