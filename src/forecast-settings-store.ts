@@ -5,7 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { ForecastSettings } from './forecast.ts';
-import { parseQueueRuns } from './queue-runs.ts';
+import { parseQueueRuns, stampRuns } from './queue-runs.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -123,6 +123,8 @@ export class ForecastSettingsStore {
   /** Replaces the saved settings with checked ones. */
   save(input: unknown): Partial<ForecastSettings> {
     const next = parseForecastSettings(input);
+    // B-479: runs without a queue are bound under the count they were saved with, so a count change moves none.
+    if (next.runs) next.runs = stampRuns(next, this.get().queues ?? next.queues ?? 1);
     this.db
       .prepare(
         'INSERT INTO forecast_settings(id, settings) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings',

@@ -112,6 +112,21 @@ export interface QueueRun {
   until?: RunUntil;
   /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
   steps?: string[];
+  /** B-479: the queue a "now" run belongs to, stamped when saved; older runs have none and bind by position. */
+  queue?: number;
+}
+
+/**
+ * B-479: stamps each unstamped "now" run with the queue it holds under `queues` (the count it was saved with), so a later
+ * count change keeps every run on its own queue.
+ */
+export function stampRuns(settings: RunSettings, queues: number): QueueRun[] {
+  const rows = runRows({ queues, runs: settings.runs }, 0)[0]!.agents;
+  return (settings.runs ?? []).map((r) => {
+    if (r.start !== 'now' || r.queue !== undefined) return r;
+    const a = rows.find((x) => x.run === r);
+    return a ? { ...r, queue: a.queue } : r;
+  });
 }
 
 /** F-185-T26: at most this many named steps on one queue. */
@@ -151,7 +166,7 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'queue']);
 
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
@@ -198,6 +213,11 @@ function parseRun(value: unknown): QueueRun {
       });
     run.steps = steps as string[];
   }
+  if (v.queue !== undefined) {
+    if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > MAX_QUEUES)
+      throw new QueueRunError('shape', `queue is a whole number from 1 to ${MAX_QUEUES}.`);
+    run.queue = v.queue as number;
+  }
   return run;
 }
 /** The saved runs, checked: at most {@link MAX_QUEUES}. */
@@ -217,10 +237,11 @@ export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & {
   const queues = settings.queues ?? 1;
   if (run.start === 'now' && queues >= MAX_QUEUES)
     throw new QueueRunError('parallel', `At most ${MAX_QUEUES} queues run in parallel.`, { n: String(MAX_QUEUES) });
+  const stamped = run.start === 'now' ? { ...run, queue: queues + 1 } : run;
   return {
     ...settings,
     queues: run.start === 'now' ? queues + 1 : queues,
-    runs: [...(settings.runs ?? []), run].slice(-MAX_QUEUES),
+    runs: [...stampRuns(settings, queues), stamped].slice(-MAX_QUEUES),
   };
 }
 
@@ -354,12 +375,20 @@ export interface RunRow {
  */
 export function runRows(settings: RunSettings, now: number): RunRow[] {
   const queues = settings.queues ?? 1;
-  const added = (settings.runs ?? []).filter((r) => r.start === 'now').slice(-queues);
-  const first = queues - added.length;
+  const now_ = (settings.runs ?? []).filter((r) => r.start === 'now');
+  // B-479: a run stamped with its queue stays on that queue whatever the count; only unstamped (older) runs bind by
+  // position from the end, among the queues no stamped run holds.
+  const byQueue = new Map<number, QueueRun>();
+  for (const r of now_)
+    if (r.queue !== undefined && r.queue <= queues && !byQueue.has(r.queue)) byQueue.set(r.queue, r);
+  const free = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !byQueue.has(q));
+  const unstamped = now_.filter((r) => r.queue === undefined);
+  const legacyRuns = free.length === 0 ? [] : unstamped.slice(-free.length);
+  legacyRuns.forEach((r, i) => byQueue.set(free[free.length - legacyRuns.length + i]!, r));
   return [
     {
       start: 'now',
-      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: i < first ? null : added[i - first]! })),
+      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: byQueue.get(i + 1) ?? null })),
     },
     ...laterRuns(settings, now).map((run, i) => ({
       start: run.start,

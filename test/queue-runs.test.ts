@@ -130,7 +130,8 @@ describe('F-185-T10 queue runs', () => {
     const now = AT - 3_600_000;
     const added = addRun({ queues: 2 }, { runner: 'claude', model: 'default', start: 'now' });
     assert.equal(added.queues, 3);
-    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now' }]);
+    // B-479: a run added now is stamped with its queue.
+    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now', queue: 3 }]);
     const later = addRun(added, { runner: 'antigravity', model: 'default', start: AT });
     assert.equal(later.queues, 3);
     assert.deepEqual(laterRuns(later, now), [{ runner: 'antigravity', model: 'default', start: AT }]);
