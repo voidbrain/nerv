@@ -36,6 +36,10 @@
     {
       "pr": 1715,
       "note": "recorded"
+    },
+    {
+      "pr": 2139,
+      "note": "night run, gemma4:12b 0/8, gemma4:26b 0/8"
     }
   ],
   "areas": [
