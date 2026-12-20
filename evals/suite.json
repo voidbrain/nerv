@@ -475,7 +475,8 @@
         "test/workshop-runner.browser.mjs",
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
-        "test/workshop-project-chip.browser.mjs"
+        "test/workshop-project-chip.browser.mjs",
+        "test/reorder-follow.browser.mjs"
       ],
       "families": [
         "workshop-graph",

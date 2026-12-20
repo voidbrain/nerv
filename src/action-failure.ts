@@ -106,7 +106,12 @@ const OTHER: ActionFailure = {
   },
 };
 
+/** B-424: the explanation of a known kind of executor error, or null when only the raw text says what happened. */
+export function knownActionFailure(error: string): ActionFailure | null {
+  return KINDS.find((k) => k.test.test(error))?.failure ?? null;
+}
+
 /** The owner-facing explanation of an executor error. */
 export function explainActionFailure(error: string): ActionFailure {
-  return KINDS.find((k) => k.test.test(error))?.failure ?? OTHER;
+  return knownActionFailure(error) ?? OTHER;
 }

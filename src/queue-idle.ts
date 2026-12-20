@@ -43,9 +43,10 @@ export interface QueueHealth {
   queue: number;
   /**
    * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes, NERV
-   * holds it, or it need not work (paused, stopped, above the count, no batch); idle: should work, 10 minutes or more.
+   * holds it, or it need not work (above the count, no batch); idle: should work, 10 minutes or more; B-471-T01:
+   * paused or stopped: the owner's control.
    */
-  state: 'working' | 'waiting' | 'idle';
+  state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
   batch: number | null;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
@@ -122,6 +123,17 @@ export function queueHealth(
     const from = since.get(s.queue);
     if (s.job)
       return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
+    // B-471-T01: the owner's Pause or Stop is its own state, not a wait.
+    if (s.control === 'paused' || s.control === 'stopped')
+      return {
+        queue: s.queue,
+        state: s.control,
+        batch: s.batch,
+        wait: s.wait,
+        causes: [],
+        since: null,
+        action: null,
+      };
     if (from === undefined)
       // B-441-T08: no job is not working; NERV's hold, the owner's control or no batch waits, with its own causes.
       return {
@@ -152,11 +164,15 @@ export interface QueueHealthWords {
   rvHealthWaiting: string;
   rvHealthWaitingSince: string;
   rvHealthIdle: string;
+  rvHealthPaused: string;
+  rvHealthStopped: string;
 }
 
 /** B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54". */
 export function queueHealthHead(h: QueueHealth, words: QueueHealthWords, when: (iso: string) => string): string {
   if (h.state === 'working') return words.rvHealthWorking;
+  if (h.state === 'paused') return words.rvHealthPaused;
+  if (h.state === 'stopped') return words.rvHealthStopped;
   if (h.since === null) return words.rvHealthWaiting;
   return (h.state === 'idle' ? words.rvHealthIdle : words.rvHealthWaitingSince).replace('{time}', when(h.since));
 }
