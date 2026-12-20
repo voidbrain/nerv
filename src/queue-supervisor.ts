@@ -22,6 +22,7 @@ import {
   type RunFailure,
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
+import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
@@ -44,13 +45,16 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
+import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
 import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
+
+/** B-447-T05: a standing queue approval proposed with no end time and no step limit ends this long after its proposal. */
+const STANDING_DEFAULT_MS = 12 * 3_600_000;
 
 export interface QueueSupervisorDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
@@ -175,6 +179,7 @@ const WORDS = {
     expired: 'expired: save the queue count to ask again',
     notApproved: 'refused when approved: save the queue count to ask again',
     noCard: (why: string) => `no card: ${why}`,
+    coverLate: (why: string) => `no card yet: ${why} Tried again on the next pass.`,
     reconcile: 'waits for you to reconcile (nerv eva reconcile)',
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
@@ -253,6 +258,7 @@ const WORDS = {
     expired: 'scaduta: salva il numero di code per chiedere di nuovo',
     notApproved: "rifiutata all'approvazione: salva il numero di code per chiedere di nuovo",
     noCard: (why: string) => `nessuna carta: ${why}`,
+    coverLate: (why: string) => `ancora nessuna carta: ${why} Riprovo al prossimo giro.`,
     reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
@@ -626,17 +632,20 @@ export class QueueSupervisor {
       if (r.frozen && r.batch) {
         this.freezeWait.delete(queue);
         this.again = true;
-        next = `${r.note} Steps: ${r.batch.steps.map((s) => s.step).join(', ')}.`;
+        next = nextBatchText(
+          r.note,
+          r.batch.steps.map((s) => s.step),
+        );
       } else {
         backOff();
-        next = r.note;
+        next = nextBatchText(r.note, []);
       }
     } catch (e) {
       const ms = backOff();
       console.error(
         `${queueName(queue)} closed batch ${b.batch} but could not start the next batch: ${message(e)}; tried again in ${ms / 60_000} min.`,
       );
-      next = `could not start the next batch: ${message(e)}`;
+      next = nextBatchText(`could not start the next batch: ${message(e)}`, []);
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
@@ -1002,6 +1011,13 @@ export class QueueSupervisor {
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
+      // B-490-T01: a timeout (outcome unknown) or a full process queue (nothing sent) is no refusal: the next pass
+      // covers the batch again; the nervous side refuses a second cover of a batch it already started.
+      if (e instanceof RpcFault && (e.code === -32001 || e.code === -32004)) {
+        this.store.grants.retry(queue, b.batch, e.message, ctx.now);
+        st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
@@ -1096,8 +1112,14 @@ export class QueueSupervisor {
     ctx: { now: Date; settings: { runs?: readonly QueueRun[]; queues?: number }; st: QueueStatus },
   ): Promise<void> {
     const { st } = ctx;
-    const choice = this.queueChoice(queue, ctx.settings, ctx.now);
-    if (choice.until !== null && choice.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+    const chosen = this.queueChoice(queue, ctx.settings, ctx.now);
+    if (chosen.until !== null && chosen.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+    // B-447-T05 (owner B-447-T04 "1 B"): a run with neither an end time nor a step limit ends 12 hours after the
+    // card is made; the card shows it and the owner can raise it in the queue's run. A step limit gets no default end.
+    const defaultEnd = chosen.until === null && chosen.steps === null;
+    const choice = defaultEnd
+      ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
+      : chosen;
     const s = this.store.grants.proposeStanding(queue, choice, ctx.now);
     if (!s) return void (st.wait = this.words.queueCard);
     const args: AllowCard = {
@@ -1114,6 +1136,7 @@ export class QueueSupervisor {
           now: ctx.now,
           repos: this.deps.repos(),
           ...(timeZone ? { timeZone } : {}),
+          defaultEnd,
         }),
         tool: 'queue.allow',
         args: { ...args },
@@ -1355,6 +1378,8 @@ export class QueueSupervisor {
     const next = nextInQueue(queue, nodes, {
       batches,
       running,
+      // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
+      verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
       ...(openPrs ? { openPrs } : {}),
       ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
     });

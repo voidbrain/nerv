@@ -4,7 +4,8 @@ import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
-import { agentCanStart, pasteTexts } from './live-index.ts';
+import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
 import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
@@ -545,6 +546,7 @@ export async function readQueueNext(
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
+  verify = false,
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
@@ -560,7 +562,10 @@ export async function readQueueNext(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
       const nodes = view.graph.nodes;
-      const ready = nodes.filter((n) => n.kind === 'step' && agentCanStart(n)).map((n) => n.id);
+      // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
+      const ready = nodes
+        .filter((n) => n.kind === 'step' && (verify ? toVerify(n) : agentCanStart(n)))
+        .map((n) => n.id);
       const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
       const reader = options.shipped ?? shippedWork;
       // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
@@ -585,9 +590,10 @@ export async function readQueueNext(
         new Date(),
         await releases.unreleased(nodes),
         named,
-        shippedSteps(ready, sources),
+        verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
         openPrs,
         undoableSteps(ready, texts),
+        verify,
       );
       const said = [
         ...unread.map(
@@ -619,6 +625,23 @@ export async function readQueueNext(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * F-252-T01: the merged work of implemented steps: a merged PR its record lists, else a recently merged PR or main
+ * commit that names it.
+ */
+function verifiedWork(
+  nodes: readonly WorkGraphNode[],
+  steps: readonly string[],
+  sources: Parameters<typeof shippedSteps>[1],
+): Map<string, string> {
+  const found = shippedSteps(steps, sources);
+  for (const n of nodes) {
+    const pr = steps.includes(n.id) ? n.prs.find((p) => p.state?.toLowerCase() === 'merged') : undefined;
+    if (pr) found.set(n.id, `PR #${pr.number}`);
+  }
+  return found;
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

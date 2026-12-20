@@ -322,6 +322,7 @@ export function nextInQueue(
     parked = new Set(),
     openPrs,
     prLimit = OPEN_PR_LIMIT,
+    verify = new Set(),
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
@@ -329,6 +330,8 @@ export function nextInQueue(
     /** F-185-T11: each repository's open PR count; a repository missing here has a count that cannot be read. */
     openPrs?: ReadonlyMap<string, OpenPrCount>;
     prLimit?: number;
+    /** F-252-T01: the batch's verify-and-close steps: one awaiting verification starts, past prerequisites that await it too. */
+    verify?: ReadonlySet<string>;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -339,8 +342,10 @@ export function nextInQueue(
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
-    if (!n || awaitsVerification(n)) continue;
-    const blocker = n.dependsOn.find((d) => !isDone(d));
+    if (!n) continue;
+    const checks = verify.has(id) && awaitsVerification(n);
+    if (awaitsVerification(n) && !checks) continue;
+    const blocker = n.dependsOn.find((d) => !isDone(d) && !(checks && byId.has(d) && awaitsVerification(byId.get(d)!)));
     if (blocker) {
       const b = byId.get(blocker);
       const other = parked.has(blocker)

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-488",
+  "kind": "bug",
+  "title": "nerv update --release-stop is refused by the startup guard, so an unresolved stop can only be released by hand",
+  "priority": "P1",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}
