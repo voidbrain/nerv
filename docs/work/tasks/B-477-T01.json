@@ -4,7 +4,7 @@
   "parent": "B-477",
   "title": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
   "goal": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The test passes 20 CI runs in a row under the usual load, or waits on the surface's own ready signal instead of a fixed time; its failure names what it waited for."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2187,
+      "note": "cause: the page applied a late POST /api/lists/toggle answer over the surface shown since; it now refreshes only the list it ticked, and the test holds that answer to make the race deterministic"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
