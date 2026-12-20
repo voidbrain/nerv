@@ -57,3 +57,22 @@ test('B-486-T01: test-shard deals every test:coverage file to exactly one shard 
   );
   assert.deepEqual([...files].sort(), [...all].sort(), 'every file runs once');
 });
+
+// B-486-T01: in CI run 50635926019 B-165's child Gauntlet run (280 s bound) starved on tests-1, where
+// test/gauntlet-ledger.test.mjs shared three workers with process-spawning files (shard file time 1390 s against 776 and
+// 969 s on the others); test/gauntlet.test.mjs alone took 184 s on tests-2. --alone gives a file a shard of its own.
+test('B-486-T01: test-shard gives an --alone file its own shard and deals every other file to exactly one of the rest', () => {
+  const script = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts[
+    'test:coverage'
+  ]!;
+  const alone = ['test/gauntlet-ledger.test.mjs'];
+  const all = globSync(['test/*.test.ts', 'test/*.test.mjs']).map((file) => file.replaceAll('\\', '/'));
+  const tests = (args: string[]) => args.filter((arg) => arg.startsWith('test/'));
+  const shards = [1, 2, 3, 4].map((shard) => tests(shardArgs(script, shard, 4, alone) as string[]));
+  assert.deepEqual(shards[0], alone);
+  assert.deepEqual([...shards.flat()].sort(), [...all].sort(), 'every file runs once');
+  for (const [i, file] of SLOWEST.filter((file: string) => !alone.includes(file)).entries())
+    assert.ok(shards[i + 1]!.includes(file), file + ' leads shard ' + (i + 2));
+  assert.ok(shardArgs(script, 2, 4, alone).includes('--experimental-test-coverage'));
+  assert.throws(() => shardArgs(script, 1, 1, alone), /Cannot shard/);
+});

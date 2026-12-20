@@ -219,7 +219,12 @@ test('B-416: the suite with coverage runs in its own job and the required valida
     checks = job('checks'),
     validate = job('validate');
   // B-486-T01, requirement changed on purpose: the suite runs in the tests-shard jobs; tests merges their coverage.
-  assert.match(job('tests-shard'), /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 3 test:coverage\n/);
+  // B-486-T01: four shards, test/gauntlet-ledger.test.mjs alone on the first (B-165's child Gauntlet run starved next
+  // to process-spawning files and passed its 280 s bound in CI run 50635926019).
+  assert.match(
+    job('tests-shard'),
+    /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 4 test:coverage --alone=test\/gauntlet-ledger\.test\.mjs\n/,
+  );
   assert.match(job('tests-shard'), /timeout-minutes: 20/);
   assert.match(tests, /coverage-table\.mjs --check/);
   assert.doesNotMatch(checks, /test:coverage|selected-tests|coverage-table/);
@@ -265,7 +270,7 @@ test('B-486-T01: the Linux suite runs in parallel shards and the tests job merge
   assert.match(shard, /name: tests-\$\{\{ matrix\.shard \}\}/);
   assert.match(
     shard,
-    /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3\]' \|\| '\[1\]'\) \}\}/,
+    /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3, 4\]' \|\| '\[1\]'\) \}\}/,
   );
   assert.match(shard, /name: coverage-lcov-\$\{\{ matrix\.shard \}\}\n {10}path: coverage\/lcov\.info/);
   assert.match(shard, /run: node tools\/selected-tests\.mjs/);
