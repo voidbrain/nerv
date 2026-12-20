@@ -389,11 +389,17 @@ export function runRows(settings: RunSettings, now: number): RunRow[] {
 }
 
 /** F-213-T06: the total dollar cap of the run a queue number shows in any Run row, and when it was set; none if uncapped. */
-export function queueCap(settings: RunSettings, now: number, queue: number): { capUsd: number; since: number } | undefined {
+export function queueCap(
+  settings: RunSettings,
+  now: number,
+  queue: number,
+): { capUsd: number; since: number } | undefined {
   const run = runRows(settings, now)
     .flatMap((row) => row.agents)
     .find((a) => a.queue === queue)?.run;
-  return run?.capUsd !== undefined && run.capSince !== undefined ? { capUsd: run.capUsd, since: run.capSince } : undefined;
+  return run?.capUsd !== undefined && run.capSince !== undefined
+    ? { capUsd: run.capUsd, since: run.capSince }
+    : undefined;
 }
 
 /**
