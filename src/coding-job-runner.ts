@@ -6,6 +6,7 @@ import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agen
 import {
   jobBranchCommits,
   runCodingJobInWorktree,
+  testFirstRefusal,
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
   type CodingJobResult,
@@ -515,11 +516,17 @@ export class CodingJobs {
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
+          // B-476-T01: a finished job on a 'Failing test first' step whose commits do not hold the test first is sent
+          // back: no PR, and a failed end the queue retries once in a fresh session.
+          const sentBack =
+            res.status === 'completed' && !res.limit && !asked && res.testResult.passed && input.stepId
+              ? this.testFirst(repo, input.stepId, res.branch)
+              : null;
           this.jobEnded(
             runId,
-            res.status === 'completed' && !res.limit ? 'ended' : 'failed',
-            limited ?? `${res.status}: ${res.testResult.summary}`,
-            jobEnd(input.agent, res, limited),
+            res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
+            sentBack ?? limited ?? `${res.status}: ${res.testResult.summary}`,
+            sentBack ? { cause: 'test-first' } : jobEnd(input.agent, res, limited),
           );
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
@@ -533,11 +540,17 @@ export class CodingJobs {
           }
           this.jobs.finish(
             `coding-${runId}`,
-            res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started'
+            !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
               ? res.status
               : 'failed',
-            `${detail} ${actedBy}`,
+            `${sentBack ?? detail} ${actedBy}`,
           );
+          if (sentBack) {
+            const line = `Coding job ${runId} (${repo.id}) sent back, no PR: ${sentBack}`;
+            this.deps.notify(line, actor, notice('failed', sentBack));
+            end({ result: res });
+            return res;
+          }
           if (asked && 'error' in asked) {
             const line = `Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`;
             this.deps.notify(line, undefined, notice('failed', line));
@@ -764,6 +777,17 @@ export class CodingJobs {
     const line = `Coding job ${card.runId}: you refused ${card.name}@${card.version}. Nothing was installed and the request ended; the job does not restart (its branch keeps its work).`;
     // The run has ended, so the job is told on its own line (its notice), which the inbox also shows the owner.
     this.deps.notify(line, undefined, waiting?.tell('stopped', line));
+  }
+
+  /** B-476-T01: why the job's branch breaks a 'Failing test first' step's commit order; null for any other step. */
+  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): string | null {
+    if (!/^Failing test first\b/i.test(stepTitle(repo.localPath, stepId) ?? '')) return null;
+    try {
+      return testFirstRefusal(repo, branch);
+    } catch {
+      // The branch cannot be read: proposePr says so on its own line, as before.
+      return null;
+    }
   }
 
   /** F-185-T04: a failing listener never changes the job's own outcome. */
