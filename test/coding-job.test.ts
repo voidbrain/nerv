@@ -1354,6 +1354,7 @@ describe("B-452-T02: NERV takes a job's commits out of a pack in its object fold
       'a pack file whose bytes are not a pack',
       (own) => {
         const pack = readdirSync(join(own, 'pack')).find((f) => f.endsWith('.pack'))!;
+        chmodSync(join(own, 'pack', pack), 0o644); // git writes its packs read-only
         writeFileSync(join(own, 'pack', pack), 'not a pack');
       },
     ],
