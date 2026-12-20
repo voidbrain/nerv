@@ -8,7 +8,7 @@ import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
-  'runner-missing' | 'signed-out' | 'bad-config' | 'quota' | 'rate-limit' | 'crash' | 'timeout';
+  'runner-missing' | 'signed-out' | 'bad-config' | 'quota' | 'rate-limit' | 'crash' | 'timeout' | 'test-first';
 export interface Words {
   en: string;
   it: string;
@@ -122,6 +122,17 @@ function texts(
           fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
+    case 'test-first':
+      return {
+        en: {
+          reason: `${runner} committed the fix without committing its failing test first.`,
+          fix: 'Redo the step on a new branch: a first commit with only the failing test, then the fix; then save the queue count to ask for a new start card.',
+        },
+        it: {
+          reason: `${runner} ha fatto il commit della correzione senza prima un commit del solo test che fallisce.`,
+          fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi salva il numero di code per chiedere una nuova carta di avvio.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -169,6 +180,11 @@ export function afterRunFailure(
       return failure.resetAt !== null && Date.parse(failure.resetAt) > now
         ? { do: 'wait', until: failure.resetAt }
         : { do: 'stuck', stepBack: true, notify: true, logTail: null };
+    case 'test-first':
+      // B-476-T01: sent back once in a fresh session, whose brief says to commit the test first; then Stuck.
+      return attempt < 2
+        ? { do: 'retry', freshSession: true }
+        : { do: 'stuck', stepBack: false, notify: true, logTail: null };
     case 'crash':
     case 'timeout':
       return attempt < 2

@@ -51,6 +51,17 @@ const NEXT_HEADING = '## Next batch';
 /** Whether NERV wrote this report (its Next batch then takes the freeze's outcome). */
 export const reportByNerv = (report: string): boolean => report.includes(BY_NERV);
 
+/** F-185-T40: Next batch names this many steps, then "+N more". */
+export const NEXT_STEPS_MAX = 5;
+
+/** The freeze's note and its steps (capped to NEXT_STEPS_MAX, then "+N more"), the note cut to LINE_MAX. */
+export function nextBatchText(note: string, steps: readonly string[]): string {
+  const cut = note.length > LINE_MAX ? `${note.slice(0, LINE_MAX - 1)}…` : note;
+  if (!steps.length) return cut;
+  const more = steps.length - NEXT_STEPS_MAX;
+  return `${cut} Steps: ${steps.slice(0, NEXT_STEPS_MAX).join(', ')}${more > 0 ? ` +${more} more` : ''}.`;
+}
+
 /** NERV's report with its Next batch section set to what the freeze did. */
 export const withNextBatch = (report: string, next: string): string =>
   `${report.slice(0, report.lastIndexOf(NEXT_HEADING))}${NEXT_HEADING}\n${next}`;
