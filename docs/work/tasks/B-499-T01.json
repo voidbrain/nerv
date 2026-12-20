@@ -4,7 +4,7 @@
   "parent": "B-499",
   "title": "The queue.allow and queue.allow_night executors use the Store's queue clock; the queue test harness pins it",
   "goal": "The queue.allow and queue.allow_night executors use the Store's queue clock; the queue test harness pins it",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Store.queueAllow and Store.queueAllowNight pass the Store's queueNow() (real time by default) to their executors; test/queue-standing-grant.test.ts sets it to the supervisor's clock; the B-447-T05 test passes at any real time with its assertions and fixed date unchanged."
   ],
