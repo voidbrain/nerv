@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { prepareBlueprintPrint, type GrantedRead } from '../src/blueprint-print.ts';
+import { prepareBlueprintPrint, printRequestRoute, type GrantedRead } from '../src/blueprint-print.ts';
 import { RpcFault } from '../src/rpc.ts';
 
 // F-121-T05: a part file past the tools reply bound reaches NERV as a bound error (or a reply with no readable
@@ -330,3 +330,34 @@ for (const aliases of ['pinna', 42, { it: 'pinna' }, [null, 7]] as unknown[]) {
     assert.deepEqual(out.prepared.request.part, smokeFile('gps-buzzer-fin'));
   });
 }
+
+test('B-483: a print request sent to the raw FPVBuddy or Blueprints reads becomes fleet.print with the owner words only', () => {
+  const ready = () => true;
+  for (const phrase of ['stampa una coppia di piedini di smoke', 'stampa la pinna di smoke'])
+    for (const tool of [
+      'fpvbuddy.get_drone',
+      'fpvbuddy.list_drones',
+      'blueprints.blueprint_lookup',
+      'blueprints.part_file',
+    ])
+      assert.deepEqual(printRequestRoute(phrase, tool, ready), { tool: 'fleet.print', args: { phrase } }, tool);
+  // Other tools, requests that are not print phrases and a setup without the read grants stay as the planner said.
+  assert.equal(printRequestRoute('stampa la pinna di smoke', 'fleet.chat', ready), undefined);
+  assert.equal(printRequestRoute('stampa la pinna di smoke', 'blueprints.bom', ready), undefined);
+  assert.equal(printRequestRoute('quali parti ha Smoke?', 'fpvbuddy.get_drone', ready), undefined);
+  assert.equal(
+    printRequestRoute('stampa la pinna di smoke', 'fpvbuddy.get_drone', () => false),
+    undefined,
+  );
+  assert.equal(printRequestRoute(`stampa la pinna di ${'x'.repeat(500)}`, 'fpvbuddy.get_drone', ready), undefined);
+});
+
+test('B-483 review: a print request in the listing sense keeps the raw reads the planner chose', () => {
+  for (const phrase of ['stampa la lista dei droni di Marco', 'print the parts list of Smoke', 'print my drones list'])
+    for (const tool of ['fpvbuddy.get_drone', 'fpvbuddy.list_drones', 'blueprints.blueprint_lookup'])
+      assert.equal(
+        printRequestRoute(phrase, tool, () => true),
+        undefined,
+        `${phrase} / ${tool}`,
+      );
+});

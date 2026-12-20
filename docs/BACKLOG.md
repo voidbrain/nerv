@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 33 | 17 | 106 | 81 |
+| **This week** | 33 | 17 | 107 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 122 | 151 |
+| **Open** | 122 | 152 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 939.5 h agent + 30 h owner across 620 open steps of 119 features and 116 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 941.5 h agent + 30 h owner across 621 open steps of 119 features and 117 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1360,6 +1360,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-17 |
 | Verification | Pending |
 | Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-483"></a>[🐞 B-483](#top)
+
+**A chat print request goes to FPVBuddy and Blueprints directly, so the second outside read is refused and no print card comes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-483-T01 — A print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print with the owner's words (Ready).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20, sorties S-B457 ('stampa una coppia di piedini di smoke', 08:18Z) and S-4251 (the same words in a new dashboard conversation, 08:21Z): Misato (gemma4:26b) proposed fpvbuddy.list_drones (S-4251: fpvbuddy.get_drone {drone: Smoke}) instead of fleet.print; it was granted, its result tainted the sortie (B-163-T04), and the next proposal blueprints.blueprint_lookup {blueprint: aos-5, version: 5.1} was refused with TAINTED_ISOLATION. No fleet.print ran, so no slice and no Blue print card; the reply told the owner to ask in a new conversation, which failed the same way. |
+| **Reproduce** | Ask 'stampa una coppia di piedini di smoke' or 'stampa la pinna di smoke' in a new dashboard conversation with FPVBuddy and Blueprints granted: the actions table shows a granted fpvbuddy read, then a balthasar reject of blueprints.blueprint_lookup (blocked isolation). |
+| **Check** | A chat print request that parses as a print phrase reaches fleet.print and the Blue hand-off card even when the planner proposes the raw FPVBuddy or Blueprints reads; no outside read takes arguments from a tool result in a tainted sortie; failing test first with the 2026-12-20 shape. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-483-t01"></a>B-483-T01 — A print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print with the owner's words | — | 0 h | 2 h | Ready | security | [PR #2171](https://github.com/voidbrain/nerv/pull/2171) failing test first, then fix: print request routed to fleet.print (draft) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-483.md) · [Notes](work/notes/B-483/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-483-T01: [PR #2171](https://github.com/voidbrain/nerv/pull/2171) failing test first, then fix: print request routed to fleet.print (draft). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
 
 </details>
 
