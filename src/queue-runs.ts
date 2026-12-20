@@ -115,6 +115,8 @@ export interface QueueRun {
   steps?: string[];
   /** F-213-T06: a claude-sdk queue's total dollar cap: once its runs together reach it, no new step starts. */
   capUsd?: number;
+  /** F-213-T06: when the cap was set (epoch ms): only the spend since then counts, so a reused queue number starts at $0. */
+  capSince?: number;
 }
 
 /** F-185-T26: at most this many named steps on one queue. */
@@ -154,7 +156,7 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince']);
 
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
@@ -201,10 +203,20 @@ function parseRun(value: unknown): QueueRun {
       });
     run.steps = steps as string[];
   }
-  if (v.capUsd !== undefined) {
-    if (runner !== 'claude-sdk' || typeof v.capUsd !== 'number' || !(v.capUsd > 0) || v.capUsd > 1000)
-      throw new QueueRunError('cap', 'capUsd is a dollar amount above 0, up to 1000, for a claude-sdk queue.');
+  if (v.capUsd !== undefined || v.capSince !== undefined) {
+    if (
+      runner !== 'claude-sdk' ||
+      typeof v.capUsd !== 'number' ||
+      !(v.capUsd >= 1) ||
+      v.capUsd > 1000 ||
+      !isTime(v.capSince)
+    )
+      throw new QueueRunError(
+        'cap',
+        'capUsd is a dollar amount from 1 to 1000 for a claude-sdk queue, with capSince (when it was set, epoch ms).',
+      );
     run.capUsd = Math.round(v.capUsd * 100) / 100;
+    run.capSince = v.capSince;
   }
   return run;
 }
@@ -374,6 +386,14 @@ export function runRows(settings: RunSettings, now: number): RunRow[] {
       agents: [{ queue: queues + i + 1, run }],
     })),
   ];
+}
+
+/** F-213-T06: the total dollar cap of the run a queue number shows in any Run row, and when it was set; none if uncapped. */
+export function queueCap(settings: RunSettings, now: number, queue: number): { capUsd: number; since: number } | undefined {
+  const run = runRows(settings, now)
+    .flatMap((row) => row.agents)
+    .find((a) => a.queue === queue)?.run;
+  return run?.capUsd !== undefined && run.capSince !== undefined ? { capUsd: run.capUsd, since: run.capSince } : undefined;
 }
 
 /**

@@ -99,11 +99,11 @@ export class ApiCreditSpend {
         .run(day, usd, process.pid, laneId ?? null, new Date().toISOString(), queue ?? null).lastInsertRowid,
     );
   }
-  /** F-213-T06: a queue's spend over all days, counted as a lane's is. */
-  queueUsed(queue: number): number {
+  /** F-213-T06: a queue's spend over all days, counted as a lane's is; with `since` (ISO), only its current run's. */
+  queueUsed(queue: number, since = ''): number {
     const row = this.db
-      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE queue_id = ?')
-      .get(queue) as { usd: number };
+      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE queue_id = ? AND at >= ?')
+      .get(queue, since) as { usd: number };
     return round(Number(row.usd));
   }
   /** The job's cost is known: the row becomes it. */
@@ -193,7 +193,7 @@ export interface ClaudeSdkRunnerOptions {
   /** F-223-T03: a lane job: its reservation names the lane and its budget stays inside the lane's cap. */
   lane?: { id: string; capUsd: number };
   /** F-213-T06: a queue job whose queue has a total dollar cap: its runs together stay inside it. */
-  queue?: { id: number; capUsd: number };
+  queue?: { id: number; capUsd: number; since?: string };
   env?: NodeJS.ProcessEnv;
   /** B-437-T01: a queue job's MCP server (`nerv mcp-queue --queue N`), as the claude runner gets it: only it, only its tools. */
   queueMcp?: QueueMcpServer;
@@ -277,7 +277,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       };
     // F-213-T06: the same floor for a queue with a total cap; a running step keeps the budget it was given.
     const q = options.queue;
-    const queueUsed = q ? options.spend.queueUsed(q.id) : 0;
+    const queueUsed = q ? options.spend.queueUsed(q.id, q.since) : 0;
     const queueLeft = q ? round(q.capUsd - queueUsed) : Infinity;
     if (q && queueLeft < laneFloor(options.caps.jobUsd))
       return {
