@@ -730,6 +730,27 @@ describe('B-389 a job cannot leave a change in the shared Git config for NERV to
     assert.match(job.testResult.summary, /shared Git config/);
     assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
   });
+
+  // B-432-T01 review: git reads a second header on the same line, so this key is core.fsmonitor, not a branch key.
+  it('a key planted after a branch header on the same line still fails the job and is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432c', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        writeFileSync(config, `${readFileSync(config, 'utf8')}[branch "y"][core]\n\tfsmonitor = /nowhere/planted\n`);
+        assert.equal(
+          execFileSync('git', ['config', '--file', config, '--get', 'core.fsmonitor'], { encoding: 'utf8' }).trim(),
+          '/nowhere/planted',
+        );
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
+  });
 });
 
 describe('F-091-T01 harness job template', () => {
