@@ -16,7 +16,7 @@ describe('B-375: the commands a coding job may run', () => {
   for (const command of [
     'npm test',
     'npm run check:fast',
-    'npm ci --offline',
+    'npm ci --offline --ignore-scripts', // B-473: the only npm ci a job runs; install scripts stay off
     'node --test test/a.test.ts',
     'node tools/gauntlet.mjs --pack it',
     'git status --short',
@@ -55,6 +55,9 @@ describe('B-375: the commands a coding job may run', () => {
     ['git commit -qF../../secret', /outside/],
     ['git diff --no-index -O/etc/hosts a b', /outside/],
     ['npm ci --offline --registry=x', /npm runs only/],
+    ['npm ci --offline', /--ignore-scripts/], // B-473: a package's install scripts never run in the job sandbox
+    ['npm ci --ignore-scripts', /npm runs only/],
+    ['npm ci --offline --ignore-scripts --registry=x', /npm runs only/],
     ['npm test --script-shell=x', /npm runs only/],
     ['npm run --prefix=x test', /npm runs only/],
     ['A=1 npm test', /not on/],
