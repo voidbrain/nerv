@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 33 | 17 | 99 | 81 |
+| **This week** | 33 | 17 | 101 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 122 | 144 |
+| **Open** | 122 | 146 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 929 h agent + 30 h owner across 610 open steps of 119 features and 109 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 931 h agent + 30 h owner across 612 open steps of 119 features and 111 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1300,7 +1300,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-454-t02"></a>B-454-T02 — Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded |
-| 🟡 Medium | <a id="b-454-t03"></a>B-454-T03 — Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded |
+| 🟡 Medium | <a id="b-454-t03"></a>B-454-T03 — Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram | — | 0 h | 2 h | Implemented; verification pending | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2131](https://github.com/voidbrain/nerv/pull/2131) |
 | 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 4 h | 2 of 4 completed | | |
 
 <details><summary>Done steps (2)</summary>
@@ -1319,7 +1319,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-454-T01: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-454-T02: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded · B-454-T03: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded · B-454-T04: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19. — |
+| PR / evidence | Steps: B-454-T01: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-454-T02: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded · B-454-T03: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2131](https://github.com/voidbrain/nerv/pull/2131) · B-454-T04: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -5090,6 +5090,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-473"></a>[🐞 B-473](#top)
+
+**An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-473-T01 — An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found in the #2129 follow-up review (2026-12-20): the F-228 install outside the sandbox runs npm with --ignore-scripts (src/package-install.ts ~212), but the job command list allows plain 'npm ci --offline' (src/job-commands.ts ~111), so after an approved install the job's own npm ci runs that package's install scripts inside the job sandbox. The design note #2129 claimed scripts are off there too. |
+| **Reproduce** | Approve a package with a postinstall script for a coding job, then let the job run npm ci --offline: the postinstall runs in the sandbox. |
+| **Check** | A failing test first: the job command list accepts npm ci only with --offline and --ignore-scripts (or NERV adds --ignore-scripts itself); a job's npm ci never runs a package's install scripts; the F-228 design note says so. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-473-t01"></a>B-473-T01 — An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on | — | 0 h | 1 h | Planned | security | [PR #2133](https://github.com/voidbrain/nerv/pull/2133) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-473.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-473-T01: [PR #2133](https://github.com/voidbrain/nerv/pull/2133). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-474"></a>[🐞 B-474](#top)
+
+**Other git calls that reach the remote leave their transport processes running when they time out**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-474-T01 — Other git calls that reach the remote leave their transport processes running when they time out (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found in the #2114 follow-up review (2026-12-20): #2114 kills the whole process tree for the push check's ls-remote and fetch, but other remote git calls still kill only git, so ssh or other transport children can outlive a timeout: src/coding-job.ts ~470, ~490, ~719; src/package-request.ts ~148, ~187; the fetches in src/solution-order-job.ts. Also a detached group outlives the service if it dies inside the timeout window, and the taskkill spawn has no error listener. |
+| **Reproduce** | Point one of those calls at a remote whose transport hangs (as the #2114 test does) and let it time out: a transport process is still running afterwards. |
+| **Check** | A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-474-t01"></a>B-474-T01 — Other git calls that reach the remote leave their transport processes running when they time out | — | 0 h | 1 h | Planned | updates-and-reliability |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-474.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
 ### <a id="f-083"></a>[✨ F-083](#top)
 
 **Saved recipes: keep them by category, recall them, compute only from saved values**
@@ -6061,9 +6143,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-409-T01 — Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir (Planned).
+💻 **→** Next: B-409-T01 — Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6073,10 +6155,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-409-t01"></a>B-409-T01 — Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir | — | 0 h | 4 h | Planned | coding-agents |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-409-t01"></a>B-409-T01 — Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir | — | 0 h | 4 h | Implemented; verification pending | coding-agents | [PR #2132](https://github.com/voidbrain/nerv/pull/2132) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6085,7 +6167,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-409-T01: [PR #2132](https://github.com/voidbrain/nerv/pull/2132). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-15 |

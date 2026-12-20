@@ -238,8 +238,11 @@ describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', 
     const { repo, res } = await runJob(query);
     rmSync(join(repo, '.git', 'commondir'));
     assert.equal(existsSync(marker), false, 'no command from the planted Git folder ran');
-    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
-    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+    // B-409 (requirement changed on purpose): the branch move writes a ref, which git's ref store would send to the
+    // folder commondir names, so NERV refuses it: the branch stays at its start commit and the work stays in the worktree.
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'a');
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '1');
+    assert.equal(readFileSync(join(res.worktreePath, 'a.txt'), 'utf8').trim(), '2');
   });
 });
 

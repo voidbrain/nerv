@@ -16,6 +16,8 @@ import type { Watch } from './watch.ts';
  */
 export interface BriefOptions {
   beforeStop?: boolean;
+  /** B-454-T03: kept in the inbox only (kind `brief_inbox`): never pushed, never sent to Telegram. */
+  inboxOnly?: boolean;
 }
 
 export interface StoreInboxHost {
@@ -148,9 +150,9 @@ export class StoreInbox {
       const id = randomUUID(),
         created = now.toISOString();
       this.host.db
-        .prepare("INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'brief',?,?,NULL)")
-        .run(id, message, created);
-      if (!options.beforeStop) this.host.queuePushFirst?.(id, now);
+        .prepare('INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,?,?,?,NULL)')
+        .run(id, options.inboxOnly ? 'brief_inbox' : 'brief', message, created);
+      if (!options.beforeStop && !options.inboxOnly) this.host.queuePushFirst?.(id, now);
       return { id, created };
     };
     if (day === undefined) return transaction(this.host.db, insert);
