@@ -1,9 +1,20 @@
 // F-232-T01: the join of an Antigravity queue step: queue.startStep on an approved card, runnerAgent, the store's own
 // coding job runner and the real agy adapter, with a fake agy on PATH that commits in its worktree and prints agy's
-// stream-json. The job ends completed with its usage, and its queue row ended. Invented repository and text only.
+// stream-json. The job ends completed with its usage, and its queue row ended. Review of #2195: the fake writes hooks
+// and a ref into the Git folder it is given, which must be the job's own: the repository's stay untouched. Invented
+// repository and text only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -44,11 +55,17 @@ function fakeAgy(dir: string): string {
     `#!/usr/bin/env node
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
-fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: process.env }));
+const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
+fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env: process.env, gitDir, dotGit: fs.readFileSync('.git', 'utf8') }));
 fs.writeFileSync('a.txt', '2\\n');
-const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a]);
 git('add', 'a.txt');
 git('commit', '-qm', 'F-001-T01: bump a.txt');
+// What a hostile job would plant: a hook and a ref in the Git folder it can write.
+fs.mkdirSync(gitDir + '/hooks', { recursive: true });
+fs.writeFileSync(gitDir + '/hooks/pre-push', '#!/bin/sh\\nexit 0\\n', { mode: 0o755 });
+fs.mkdirSync(gitDir + '/refs/heads', { recursive: true });
+fs.writeFileSync(gitDir + '/refs/heads/planted', git('rev-parse', 'HEAD'));
 process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
 `,
   );
@@ -118,14 +135,25 @@ describe('F-232-T01 an Antigravity queue step runs on agy', { skip: process.plat
       argv: string[];
       cwd: string;
       env: Record<string, string>;
+      gitDir: string;
+      dotGit: string;
     };
     assert.equal(realpathSync(ran.cwd), realpathSync(done!.worktreePath));
     assert.match(ran.cwd, /alpha\.worktrees/);
     assert.deepEqual(ran.argv.slice(2, 5), ['--output-format', 'stream-json', '--sandbox']);
     assert.equal(ran.argv[ran.argv.indexOf('--model') + 1], 'gemini-4-neon-medium');
     assert.match(ran.argv[1]!, /Work on backlog step F-001-T01 in alpha/);
-    // B-392: the job's objects in its own folder, adopted by NERV onto the job branch.
-    assert.match(ran.env.GIT_OBJECT_DIRECTORY ?? '', /worktrees/);
+    // Review of #2195: the run's Git folder is the job's own, next to its worktree, and agy may write it (--add-dir);
+    // the repository's hooks and refs are untouched, the job's folder is gone and the worktree names its admin again.
+    const own = `${realpathSync(done!.worktreePath)}.git`;
+    assert.equal(realpathSync.native(ran.gitDir), own);
+    assert.equal(ran.dotGit, `gitdir: ${own}\n`);
+    assert.equal(ran.argv[ran.argv.indexOf('--add-dir') + 1], own);
+    assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
+    assert.equal(existsSync(join(repo, '.git', 'refs', 'heads', 'planted')), false);
+    assert.equal(existsSync(own), false);
+    assert.match(readFileSync(join(done!.worktreePath, '.git'), 'utf8'), /^gitdir: .*\/\.git\/worktrees\/job-/);
+    // The commit, made in the job's own folder, adopted by NERV onto the job branch (B-392).
     assert.equal(
       execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done!.branch], { encoding: 'utf8' }).trim(),
       'F-001-T01: bump a.txt',
