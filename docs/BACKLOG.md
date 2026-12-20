@@ -1326,9 +1326,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-454-T02 — Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced (Planned).
+💻 **→** Next: B-454-T02 — Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1340,7 +1340,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-454-t02"></a>B-454-T02 — Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded |
+| 🟡 Medium | <a id="b-454-t02"></a>B-454-T02 — Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced | — | 0 h | 2 h | Implemented; verification pending | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2130](https://github.com/voidbrain/nerv/pull/2130) |
 | 🟡 Medium | <a id="b-454-t03"></a>B-454-T03 — Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram | — | 0 h | 2 h | Implemented; verification pending | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2131](https://github.com/voidbrain/nerv/pull/2131) |
 | 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 4 h | 2 of 4 completed | | |
 
@@ -1360,7 +1360,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-454-T01: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-454-T02: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded · B-454-T03: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2131](https://github.com/voidbrain/nerv/pull/2131) · B-454-T04: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19. — |
+| PR / evidence | Steps: B-454-T01: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-454-T02: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2130](https://github.com/voidbrain/nerv/pull/2130) · B-454-T03: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded; [PR #2131](https://github.com/voidbrain/nerv/pull/2131) · B-454-T04: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
