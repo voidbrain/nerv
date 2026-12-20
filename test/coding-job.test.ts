@@ -23,7 +23,7 @@ import {
   jobBranchCommits,
   jobRepoPath,
   pushBranchAndOpenPr,
-  repositoryGitEnv,
+  refWriteGitEnv,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
   type AllowedCodingRepo,
@@ -991,10 +991,11 @@ describe('B-376: an approved push or PR runs no code the job chose', () => {
       const evil = join(job.worktreePath, '.job-git');
       evilGitDir(root, repoPath, evil);
       writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
-      const pushed = pushJob(job, fakeGh(root));
-      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
-      assert.deepEqual(ranOnly(root), ['default-guard']);
-      assert.ok(onRemote(remotePath, job.branch));
+      // B-409: the push writes remote-tracking refs, which git's ref store would send to the folder commondir names,
+      // so it is refused (the requirement changed from "pushes anyway" on purpose); no job code ran either way.
+      assert.throws(() => pushJob(job, fakeGh(root)), /commondir/);
+      assert.deepEqual(ranOnly(root), []);
+      assert.ok(!onRemote(remotePath, job.branch));
     },
   );
 
@@ -1022,7 +1023,7 @@ describe('B-376: an approved push or PR runs no code the job chose', () => {
         execFileSync('git', ['update-ref', 'refs/remotes/origin/b409-probe', head], {
           cwd: repoPath,
           stdio: 'pipe',
-          env: repositoryGitEnv(repoPath),
+          env: refWriteGitEnv(repoPath),
         });
       } catch {
         refused = true;

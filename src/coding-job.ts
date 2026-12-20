@@ -219,6 +219,20 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
   );
 }
 
+/**
+ * B-409: the environment for git commands that write refs (the push's remote-tracking refs, the job branch's move).
+ * Git's ref store follows a `commondir` file inside GIT_DIR even when GIT_COMMON_DIR is set, so a repository's own Git
+ * folder holding one, which only a job could have written, is refused: the write would land in the folder it names.
+ */
+export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = repositoryGitEnv(repoPath, base);
+  if (lstatSync(join(env.GIT_DIR!, 'commondir'), { throwIfNoEntry: false }))
+    throw new Error(
+      `${env.GIT_DIR} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
+    );
+  return env;
+}
+
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
 function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
   const count = Number(env.GIT_CONFIG_COUNT) || 0;
@@ -365,7 +379,7 @@ function restoreJobHead(worktreePath: string): string {
 async function takeJobCommits(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const own = join(admin, 'objects');
-  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = repositoryGitEnv(repoPath);
+  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = refWriteGitEnv(repoPath);
   const refuse = (what: string) => {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
@@ -471,7 +485,7 @@ export function pushBranchAndOpenPr(
       cwd: repoPath,
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
-      env: repositoryGitEnv(repoPath),
+      env: refWriteGitEnv(repoPath),
       timeout: pushTimeoutMs,
     });
   } catch (e) {
@@ -491,7 +505,7 @@ export function pushBranchAndOpenPr(
         cwd: repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: repositoryGitEnv(repoPath),
+        env: refWriteGitEnv(repoPath),
         timeout: pushTimeoutMs,
       });
     } catch {
