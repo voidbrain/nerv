@@ -279,9 +279,17 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
           record: async (m: string) => void store.addBrief(m, now, undefined, { inboxOnly: true }),
         });
       // B-454-T02: the pushed one waits the 30-minute window; the inbox-only one is written at once.
-      assert.deepEqual(await run(['alpha'], at(0)), []);
-      assert.deepEqual(await run(['alpha'], at(30)), ['overdue:alpha:audit']);
       const inbox = () => store.inbox() as { id: string; kind: string; message: string }[];
+      assert.deepEqual(await run(['alpha'], at(0)), []);
+      // B-454-T05: already in the inbox after the first check, not held by the window with the pushed one.
+      assert.deepEqual(
+        inbox()
+          .filter((d) => d.kind === 'brief_inbox')
+          .map((d) => d.message),
+        ['Nothing is moving:\n• Beta: audit overdue since 1 Dec.'],
+        'the inbox-only notice is written at once',
+      );
+      assert.deepEqual(await run(['alpha'], at(30)), ['overdue:alpha:audit']);
       const kept = inbox().filter((d) => d.kind === 'brief_inbox');
       assert.deepEqual(
         kept.map((d) => d.message),
