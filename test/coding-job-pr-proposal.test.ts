@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
-import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentOutput } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
@@ -15,7 +15,8 @@ const dirs: string[] = [];
 const stores: Store[] = [];
 afterEach(() => {
   for (const s of stores.splice(0)) s.close();
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  // Retries: on Windows a process that just ended can hold its folder for a moment (B-447-T07's killed remote).
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
 const git = (cwd: string, ...args: string[]) =>
@@ -95,6 +96,59 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     assert.equal(all[0]!.args.head, git(repo, 'rev-parse', `coding/${jobId}`).trim());
     assert.equal(git(repo, 'branch', '-r').trim(), '', 'no push happened');
   });
+
+  it('B-447-T07 a proposal with no standing grant makes no network call to the remote', async () => {
+    const { run, repo, cards } = setup([
+      (w) => {
+        commit()(w);
+        writeFileSync(armed, ''); // after the job's own start fetch
+        return ok;
+      },
+    ]);
+    // A remote whose upload-pack leaves a marker once armed: any later ls-remote or fetch would write it.
+    const armed = join(dirs[0]!, 'remote-armed');
+    const marker = join(dirs[0]!, 'remote-touched');
+    const origin = join(dirs[0]!, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'push', '-q', 'origin', 'main');
+    git(repo, 'config', 'remote.origin.uploadpack', `test -e ${armed} && touch ${marker}; git-upload-pack`);
+    await run('F-001-T01');
+    assert.equal(cards().length, 1, 'the owner card is proposed');
+    assert.equal(existsSync(marker), false, 'the remote was never asked');
+  });
+
+  it(
+    'B-447-T07 the push check fails closed when git does not answer in time, and leaves no process',
+    { timeout: 10_000 },
+    async () => {
+      const { repo } = setup([]);
+      // A reachable remote whose upload-pack answers only after the limit: ls-remote hangs until the timeout stops it. A
+      // timeout that killed only git left the transport's processes running (on POSIX git stops its own child, not that
+      // child's children; on Windows not even the child, which held the temporary folder): this one would write its marker.
+      const origin = join(dirs[0]!, 'origin.git');
+      const marker = join(dirs[0]!, 'outlived-git').replace(/\\/g, '/');
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+      git(repo, 'remote', 'add', 'origin', origin);
+      git(repo, 'config', 'remote.origin.uploadpack', `sh -c 'sleep 2; touch "${marker}"'; :`);
+      const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
+      mkdirSync(dirname(worktree), { recursive: true });
+      git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+      const head = git(worktree, 'rev-parse', 'HEAD').trim();
+      const request = { worktreePath: worktree, baseBranch: 'main', head, remote: 'origin' };
+      const started = Date.now();
+      const refusal = standingPushRefusal(request, 500);
+      const elapsed = Date.now() - started;
+      assert.match(refusal ?? '', /could not be checked/);
+      assert.ok(elapsed >= 500, `git waited for the remote until the timeout (${elapsed} ms)`);
+      assert.ok(elapsed < 2_000, `the timeout stopped the wait (${elapsed} ms)`);
+      // Windows: unproven, so not asserted there (B-474). On windows-1 the remote's process outlived both a detached
+      // taskkill /T (CI run 50569788997) and one the runner waits for (CI run 50571440505); the timing above held.
+      if (process.platform === 'win32') return;
+      await new Promise((r) => setTimeout(r, 3_000));
+      assert.equal(existsSync(marker), false, 'the remote side was stopped with git');
+    },
+  );
 
   it('a job with no commits proposes nothing', async () => {
     const { cards, run } = setup([() => ok]);
