@@ -37,7 +37,12 @@
   },
   "ownerLink": "docs/acceptance/b493-t04-agy-container-signin.md",
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

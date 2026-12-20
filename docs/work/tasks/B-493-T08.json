@@ -32,7 +32,12 @@
     "agentHours": 1
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
