@@ -4,9 +4,10 @@
   "parent": "B-494",
   "title": "Failing test first, then fix: the slicer runs in the slice's temp folder, not the service's cwd",
   "goal": "Failing test first, then fix: the slicer runs in the slice's temp folder, not the service's cwd",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The slicer is spawned with cwd set to the slice's per-job temp folder, which is removed after the slice with its result.json; nothing lands in the service's cwd; failing test first (test/slicer.test.ts, sync and async)."
+    "The slicer is spawned with cwd set to the slice's per-job temp folder, which is removed after the slice with its result.json; nothing lands in the service's cwd; failing test first (test/slicer.test.ts, sync and async).",
+    "2026-12-21, closed (derived closing, F-034-T02): #2212 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
     "reviewed": "2026-12-20",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
