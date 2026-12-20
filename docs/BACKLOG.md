@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 994 h agent + 30.5 h owner across 650 open steps of 122 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 994 h agent + 29.75 h owner across 649 open steps of 122 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3140,7 +3140,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 55.5 h agent + 0.25 h owner | `bricks:F-037-T01`, `bricks:F-037-T02`, `bricks:F-006-T12` | [F-130-T22](#f-130-t22), [F-216-T03](#f-216-t03), [F-221-T05](#f-221-t05) | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 55.5 h agent + 0.25 h owner | `bricks:F-037-T01`, `bricks:F-037-T02`, `bricks:F-006-T12` | [F-130-T22](#f-130-t22), [F-216-T03](#f-216-t03), [F-221-T05](#f-221-t05), [F-232-T02](#f-232-t02) | 🤖 | ⏳ 🧑‍🔧 | — |
 
 💻 **→** Next: F-174-T01 — Design: web terminals, window layout and what moves over from herdr (Implemented; verification pending).
 
@@ -3157,8 +3157,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-174-t01"></a>F-174-T01 — Design: web terminals, window layout and what moves over from herdr | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-174-T02](#f-174-t02), [F-174-T11](#f-174-t11) | coding-agents | 🤖 | [PR #985](https://github.com/voidbrain/nerv/pull/985) Planned; [PR #1039](https://github.com/voidbrain/nerv/pull/1039) owner page decisions; [PR #1335](https://github.com/voidbrain/nerv/pull/1335) implemented |
 | 🟢 Small | <a id="f-174-t10"></a>F-174-T10 — Evaluate unkernel (Linux in WebAssembly, in the browser) for the code page | — | 0 h | 1 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #1530](https://github.com/voidbrain/nerv/pull/1530) recorded; [PR #1722](https://github.com/voidbrain/nerv/pull/1722) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | 🟡 Medium | <a id="f-174-t11"></a>F-174-T11 — Coding page up: the /coding route, its nav entry, and the coding job list and job view moved there from the Dashboard | — | 0 h | 2.5 h | Implemented; verification pending | [F-174-T01](#f-174-t01) | [F-216-T03](#f-216-t03) | coding-agents | 🤖 | [PR #1703](https://github.com/voidbrain/nerv/pull/1703) recorded, then implemented in the same PR |
-| 🟡 Medium | <a id="f-174-t12"></a>F-174-T12 — Coding page: launcher buttons that open a terminal window running an agent (Claude Code, Codex, Qwen Code, agy, OpenCode) in a chosen project folder | — | 0 h | 4 h | Planned | — | — | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
-| 🔴 Large | <a id="f-174-t13"></a>F-174-T13 — Coding page: folder tree and file viewer for the Mac's folders, open a project from it | — | 0 h | 6 h | Planned | — | [F-174-T15](#f-174-t15), [F-174-T16](#f-174-t16) | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
+| 🟡 Medium | <a id="f-174-t12"></a>F-174-T12 — Coding page: launcher buttons that open a terminal window running an agent (Claude Code, Codex, Qwen Code, agy, OpenCode) in a chosen project folder | — | 0 h | 4 h | Planned | — | [F-232-T02](#f-232-t02) | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
+| 🔴 Large | <a id="f-174-t13"></a>F-174-T13 — Coding page: folder tree and file viewer for the Mac's folders, open a project from it | — | 0 h | 6 h | Planned | — | [F-174-T15](#f-174-t15), [F-174-T16](#f-174-t16), [F-232-T02](#f-232-t02) | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
 | 🟡 Medium | <a id="f-174-t14"></a>F-174-T14 — Design: terminals and file browsing on other machines over SSH and SFTP (no plain FTP) | — | 0 h | 2 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2001](https://github.com/voidbrain/nerv/pull/2001) design proposed (Queue 2 batch 29) |
 | 🟡 Medium | <a id="f-174-t17"></a>F-174-T17 — Design: database panel on the Coding page (connect, query, browse tables, schema diagram) | — | 0 h | 2 h | Implemented; verification pending | — | [F-174-T18](#f-174-t18) | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2005](https://github.com/voidbrain/nerv/pull/2005) design proposed (Queue 2 batch 29) |
 | 🟡 Medium | <a id="f-174-t20"></a>F-174-T20 — Design: text suggestions in the terminal and the code editor | — | 0 h | 2 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2008](https://github.com/voidbrain/nerv/pull/2008) queue coding job |
@@ -9007,7 +9007,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 21 h agent + 1.25 h owner | [F-142-T02](#f-142-t02) | — | 🤖 | 🧑‍🔧 | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 21 h agent + 0.5 h owner | [F-142-T02](#f-142-t02) | — | 🤖 | 🧑‍🔧 | — |
 
 💻 **→** Next: F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off (Implemented; verification pending).
 
@@ -9023,17 +9023,16 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-087-t04"></a>F-087-T04 — Owner check on the real printer | — | 0 h | 0 h agent + 0.5 h owner | Planned | — | — | assistant-skills | [🧑‍🔧](decisions/bambu-print-handoff.md) | — |
 | 🟡 Medium | <a id="f-087-t05"></a>F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off | — | 0 h | 2.5 h | Implemented; verification pending | — | — | assistant-skills | 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="f-087-t08"></a>F-087-T08 — Print agent: start a print over the LAN on the owner's command, on Tabgha | — | 0 h | 3 h | Implemented; verification pending | — | [F-087-T07](#f-087-t07), [F-087-T10](#f-087-t10) | assistant-skills | 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
+| 🟡 Medium | <a id="f-087-t08"></a>F-087-T08 — Print agent: start a print over the LAN on the owner's command, on Tabgha | — | 0 h | 3 h | Implemented; verification pending | — | [F-087-T07](#f-087-t07) | assistant-skills | 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | [F-087-T08](#f-087-t08) | [F-087-T09](#f-087-t09), [F-087-T11](#f-087-t11) | assistant-skills | ⏳ 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
 | 🟡 Medium | <a id="f-087-t09"></a>F-087-T09 — Print agent: a camera snapshot from the A1's LAN camera on the print's inbox item | — | 0 h | 2 h | Planned | [F-087-T07](#f-087-t07) | [F-087-T12](#f-087-t12), [F-087-T13](#f-087-t13) | assistant-skills | ⏳ 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
-| 🟢 Small | <a id="f-087-t10"></a>F-087-T10 — Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU | — | 0 h | 0 h agent + 0.75 h owner | Planned | [F-087-T08](#f-087-t08) | — | assistant-skills | ⏳ 🧑‍🔧 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted |
 | 🟡 Medium | <a id="f-087-t11"></a>F-087-T11 — Printer status in NERV: live state on a dashboard card and in chat | — | 0 h | 3 h | Planned | [F-087-T07](#f-087-t07) | [F-087-T13](#f-087-t13), [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
 | 🟡 Medium | <a id="f-087-t12"></a>F-087-T12 — Printer camera live view on the printer card, local only | — | 0 h | 3 h | Planned | [F-087-T09](#f-087-t09) | [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
 | 🟡 Medium | <a id="f-087-t13"></a>F-087-T13 — AI watch of the print: a local vision model checks camera frames and alerts on failure | — | 0 h | 4 h | Planned | [F-087-T11](#f-087-t11), [F-087-T09](#f-087-t09), [F-142-T02](#f-142-t02) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
 | 🟢 Small | <a id="f-087-t14"></a>F-087-T14 — Owner check: ask 'stato stampante' during a real print and see the card with the live view | — | 0 h | 0.5 h | Planned | [F-087-T11](#f-087-t11), [F-087-T12](#f-087-t12) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
-| 🟣 Very large | **Total** | 2.5 h (3 of 14 steps) | 0.25 h (1 of 14 steps recorded) | 21 h agent + 1.25 h owner | 4 of 14 completed | | | | | |
+| 🟣 Very large | **Total** | 2.5 h (3 of 14 steps) | 0.25 h (1 of 14 steps recorded) | 21 h agent + 0.5 h owner | 5 of 14 completed | | | | | |
 
-<details><summary>Done steps (4)</summary>
+<details><summary>Done steps (5)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
@@ -9041,6 +9040,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | — | <a id="f-087-t02"></a>F-087-T02 — Slice with a material profile | 1 h | 0 h | Completed | [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation |
 | — | <a id="f-087-t03"></a>F-087-T03 — Hand off to Bambu Connect with the owner checklist | 1 h | 0 h | Completed | [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) |
 | — | <a id="f-087-t06"></a>F-087-T06 — Owner: decide when to turn on the A1's Developer Mode | — | 0 h | Completed | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded |
+| — | <a id="f-087-t10"></a>F-087-T10 — Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU | — | 0 h | Completed | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts |
 
 </details>
 
@@ -9051,7 +9051,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added. — |
+| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-14 |
@@ -13589,9 +13589,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 8 h | [B-493-T01](#b-493-t01) | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 8 h | [B-493-T01](#b-493-t01), [F-174-T12](#f-174-t12), [F-174-T13](#f-174-t13) | — | ⏳ | — | — |
 
-💻 **→** Next: F-232-T02 — Qwen Code (qwen CLI) as a headless coding-job runner, with the owner's Qwen cloud plan first (Planned).
+💻 **→** Next: F-232-T01 — agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test (Planned).
 
 | | |
 |---|---|
@@ -13603,8 +13603,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-232-t02"></a>F-232-T02 — Qwen Code (qwen CLI) as a headless coding-job runner, with the owner's Qwen cloud plan first | — | 0 h | 4 h | Planned | — | — | coding-agents | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 owner answer: cloud plan, sandbox acceptance |
 | 🟡 Medium | <a id="f-232-t01"></a>F-232-T01 — agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test | — | 0 h | 4 h | Planned | [B-493-T01](#b-493-t01) | — | coding-agents | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented; [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟡 Medium | <a id="f-232-t02"></a>F-232-T02 — Qwen Code (qwen CLI) as a headless coding-job runner, with the owner's Qwen cloud plan first | — | 0 h | 4 h | Planned | [F-174-T12](#f-174-t12), [F-174-T13](#f-174-t13) | — | coding-agents | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 owner answer: cloud plan, sandbox acceptance; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 order: after the Coding page steps |
 | 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 8 h | 0 of 2 completed | | | | |
 
 <details>
@@ -13614,7 +13614,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-232-T01: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented; [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · F-232-T02: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 owner answer: cloud plan, sandbox acceptance. — |
+| PR / evidence | Steps: F-232-T01: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented; [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · F-232-T02: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 owner answer: cloud plan, sandbox acceptance; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 order: after the Coding page steps. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
