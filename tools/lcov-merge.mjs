@@ -2,10 +2,13 @@
 // B-486-T01: merge the LCOV files of the Linux test shards into one, as if one run had written it.
 // Each shard runs a third of the test files with coverage, so a source file can appear in every shard's LCOV. Lines are
 // keyed by line number and their counts summed, so a line is covered when any shard ran it (every shard lists every line
-// of a file it loaded, so lines found are exact). The Node runner names an anonymous function by its position in the
-// shard's list and numbers branches the same way, and a shard lists only the functions and branches of code it
-// compiled, so functions and branches are keyed by line and their order on that line: the merged file has, per line, as
-// many as the shard that listed most, each hit when any shard hit it. The found and hit totals are counted again.
+// of a file it loaded, so lines found are exact; the order a shard lists them in does not matter). Branches and
+// functions have no stable key: the Node runner numbers them by their position in the shard's list, lists only those of
+// code the shard compiled, and V8 does not order a line's branches the same way in every shard (#2188 review:
+// src/process-client.ts:119 was [111, 0] in one shard, [0, 13] in another). So per line the merge takes one shard's
+// whole list, the one with most hit, ties to the longest, and never adds counts position by position: it never counts
+// more hit on a line than one shard proved. It is not exact either way: against an unsharded run it can count fewer
+// branches hit, and more or fewer found (B-486-T02). The found and hit totals are counted again.
 // Usage: node tools/lcov-merge.mjs <output> <input>…
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -15,22 +18,24 @@ import { fileURLToPath } from 'node:url';
 /** @typedef {{ lines: Map<number, number>, functions: Map<number, Fn[]>, branches: Map<number, number[]> }} FileCoverage */
 
 /**
- * Adds one record's per-line lists to the merged ones, item by item in their order on the line.
+ * Keeps, per line, the list of the record that hit most items on it (ties to the longer list); never mixes two lists.
  * @template T
  * @param {Map<number, T[]>} into
  * @param {Map<number, T[]>} from
- * @param {(a: T | undefined, b: T) => T} add
+ * @param {(item: T) => boolean} hit
  */
-function addByLine(into, from, add) {
+function keepBestByLine(into, from, hit) {
+  const score = (/** @type {T[]} */ list) => [list.filter(hit).length, list.length];
   for (const [at, items] of from) {
-    const merged = into.get(at) ?? [];
-    items.forEach((item, i) => (merged[i] = add(merged[i], item)));
-    into.set(at, merged);
+    const kept = into.get(at);
+    const [a, b] = score(items),
+      [c, d] = kept ? score(kept) : [-1, -1];
+    if (a > c || (a === c && b > d)) into.set(at, items);
   }
 }
 
 /**
- * One LCOV text from several: per source file, the union of what each listed.
+ * One LCOV text from several: per source file, every shard's lines and, per line, one shard's branches and functions.
  * @param {string[]} texts
  * @returns {string}
  */
@@ -65,8 +70,8 @@ export function mergeLcov(texts) {
         fns.forEach(({ line: at, name }, i) =>
           functions.set(at, [...(functions.get(at) ?? []), { name, count: fnCounts[i] ?? 0 }]),
         );
-        addByLine(cur.functions, functions, (a, b) => ({ name: a?.name ?? b.name, count: (a?.count ?? 0) + b.count }));
-        addByLine(cur.branches, branches, (a, b) => (a ?? 0) + b);
+        keepBestByLine(cur.functions, functions, (fn) => fn.count > 0);
+        keepBestByLine(cur.branches, branches, (count) => count > 0);
         cur = null;
         continue;
       }

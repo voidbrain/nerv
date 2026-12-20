@@ -2,11 +2,11 @@
   "version": 1,
   "id": "B-486-T02",
   "parent": "B-486",
-  "title": "Coverage baselines and the merged branch figure: CI's merged LCOV reads branches about 2.3 points below an unsharded run",
-  "goal": "Decide how coverage baselines are written now that CI merges shard LCOV, so a baseline written from an unsharded local run does not fail CI's branch check",
+  "title": "Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI",
+  "goal": "Decide how coverage baselines are written now that CI merges shard LCOV. The merge errs both ways per file (branches found and hit, and lines, can be higher or lower than an unsharded run), and in total CI reads branches about 2.3 points below an unsharded run: a baseline written by an unsharded npm run coverage would sit above CI by more than drop: 2 and fail every PR",
   "status": "planned",
   "acceptance": [
-    "A baseline refresh and CI's check measure branches the same way (merged in both, or an exact merge), with the measured gap recorded"
+    "A baseline refresh and CI's check measure coverage the same way (merged in both, or an exact merge), with the measured gap per metric recorded"
   ],
   "dependsOn": [],
   "resources": [
