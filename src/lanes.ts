@@ -533,6 +533,24 @@ export class Lanes {
   }
 
   /**
+   * B-387-T03: the runner refused a lane job (not_started: the day or lane cap). It never ran, so it is no failure: its
+   * step goes back to pending and the lane stops for its cap.
+   */
+  refused(laneId: string, repo: string, step: string, why: string): Lane | undefined {
+    const lane = this.get(laneId);
+    const ref = lane?.refs.find((r) => r.repo === repo && r.step === step && r.state === 'started');
+    if (!lane || !ref) return lane;
+    ref.state = 'pending';
+    ref.note = 'cap reached';
+    delete ref.jobId;
+    delete ref.startRef;
+    delete ref.claimed;
+    if (lane.state === 'active') this.stop(lane, `its cap is reached: ${why.slice(0, 200)}`);
+    else this.save(lane);
+    return lane;
+  }
+
+  /**
    * A lane job ended. `ok`: completed, the agent reported success, and its branch has a commit. Two failures in a row
    * stop the lane; a success resets the count.
    */
