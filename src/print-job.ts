@@ -111,7 +111,7 @@ export interface PrintPartReply {
    * F-087-T08: the `printer.start` arguments, when the slicing base has a LAN printer (Blue too); proposed instead.
    * B-497-T01: they name the parts on the file, the drone and each part file's SHA-256, for Casper and the owner's card.
    */
-  lanPrint?: { gcode3mfPath: string; material: string; parts?: string; drone?: string; sha256: string };
+  lanPrint?: { gcode3mfPath: string; material: string; parts?: string; drone?: string; sha256?: string };
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
   handoffBase?: string;
@@ -565,6 +565,8 @@ export function finishPrintPart(
   prepared: PreparedPrint,
   outcome: SlicedPlate | Error,
   slicedOn?: string,
+  /** B-497-T01: false when the slicing base's printer.start predates the labels (an older base refuses them). */
+  labels = true,
 ): PrintPartReply {
   const { plan, request } = prepared;
   if (outcome instanceof Error) {
@@ -616,8 +618,12 @@ export function finishPrintPart(
       ? {
           gcode3mfPath: outcome.outputPath,
           material: prepared.material,
-          ...prepared.label,
-          sha256: [request.part, ...(request.others ?? [])].map((part) => part.sha256).join(', '),
+          ...(labels
+            ? {
+                ...prepared.label,
+                sha256: [request.part, ...(request.others ?? [])].map((part) => part.sha256).join(', '),
+              }
+            : {}),
         }
       : undefined;
   const card = lanPrint
