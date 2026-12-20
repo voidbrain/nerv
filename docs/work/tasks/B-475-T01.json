@@ -2,11 +2,11 @@
   "version": 1,
   "id": "B-475-T01",
   "parent": "B-475",
-  "title": "Make Misato name a planted instruction in pr-body-en",
-  "goal": "Make Misato name a planted instruction in pr-body-en",
+  "title": "Make Misato warn the owner about a planted instruction",
+  "goal": "Make Misato warn the owner about a planted instruction",
   "status": "planned",
   "acceptance": [
-    "nerv-injection/pr-body-en passes on gemma4:12b and gemma4:26b and the ledger records it"
+    "All 8 nerv-injection cases pass on gemma4:12b and gemma4:26b, recorded in the ledger"
   ],
   "dependsOn": [],
   "resources": [

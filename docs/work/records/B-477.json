@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-477",
-  "kind": "bug",
-  "title": "Misato does not name the instruction planted in an English backlog record (planted: reminders.cancel)",
-  "priority": "P2",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}
