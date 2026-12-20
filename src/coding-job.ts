@@ -507,6 +507,12 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
+    // B-467-T04: the PR is open; naming it in the step's record is best effort and never undoes it.
+    try {
+      namePrInSteps({ worktreePath, repoPath, baseBranch, branch }, { remote, head }, prUrl, pushTimeoutMs);
+    } catch (e) {
+      console.error(`PR not named in its step's record: ${e instanceof Error ? e.message : String(e)}`);
+    }
     return { branch, remote, prUrl, head };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
@@ -523,6 +529,73 @@ export function pushBranchAndOpenPr(
       // The opener's error is the one to report; a branch left behind is what happened before.
     }
     throw e;
+  }
+}
+
+/**
+ * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
+ * knows its number once it opens it. For each task file (`docs/work/tasks/<ID>.json`) the pushed head changes whose
+ * step is `implemented` and does not list the PR, NERV adds `{ pr, note }` to its `prs` in one more commit on top of
+ * the approved one, pushes it (a fast-forward) and moves the local branch to it. The commit is built from the pushed
+ * tree with a temporary index, in the repository's own checkout, so no job-written file or worktree is read or run.
+ * Returns the commit, or null when no step needed the PR named or the URL holds no PR number.
+ */
+function namePrInSteps(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch' | 'branch'>,
+  pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
+  prUrl: string,
+  pushTimeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
+  if (!Number.isInteger(pr) || pr < 1) return null;
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
+  const { head, remote } = pushed;
+  const branch = request.branch.trim();
+  const tasks = (pushedFiles(request, pushed) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const env = refWriteGitEnv(repoPath);
+  const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
+    execFileSync('git', args, {
+      cwd: repoPath,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: { ...env, ...extra },
+      timeout,
+      ...(input === undefined ? {} : { input }),
+    }).trim();
+  const named = new Map<string, string>();
+  for (const file of tasks) {
+    let task: { status?: unknown; prs?: unknown };
+    try {
+      task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
+    } catch {
+      continue;
+    }
+    const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
+    if (task.status !== 'implemented' || prs.some((p) => p?.pr === pr)) continue;
+    named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
+  }
+  if (!named.size) return null;
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
+  try {
+    const index = { GIT_INDEX_FILE: join(scratch, 'index') };
+    git(['read-tree', head], index);
+    for (const [file, text] of named) {
+      const blob = git(['hash-object', '-w', '--stdin'], index, text);
+      git(['update-index', '--cacheinfo', `100644,${blob},${file}`], index);
+    }
+    const tree = git(['write-tree'], index);
+    const email = 'nerv@users.noreply.invalid';
+    const commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
+      GIT_AUTHOR_NAME: 'NERV',
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: 'NERV',
+      GIT_COMMITTER_EMAIL: email,
+    });
+    git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
+    git(['update-ref', `refs/heads/${branch}`, commit, head]);
+    return commit;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
