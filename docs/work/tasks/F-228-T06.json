@@ -37,6 +37,10 @@
     {
       "pr": 2110,
       "note": "draft: no code change; the install commit already runs on the job git (f5abb520c)"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

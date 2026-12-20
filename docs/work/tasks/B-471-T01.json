@@ -39,6 +39,10 @@
     {
       "pr": 2117,
       "note": "paused and stopped queue states"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

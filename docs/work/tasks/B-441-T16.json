@@ -39,6 +39,10 @@
     {
       "pr": 2115,
       "note": "still freezing is not an error"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

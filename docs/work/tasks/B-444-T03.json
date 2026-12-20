@@ -43,6 +43,10 @@
     {
       "pr": 2199,
       "note": "2026-12-20 flake evidence"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [
