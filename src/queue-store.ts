@@ -863,11 +863,20 @@ export class QueueStore {
   seeOpen(nodes: readonly WorkGraphNode[]): void {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const keep = this.db.prepare('INSERT OR REPLACE INTO queue_seen_marks(step, mark) VALUES(?, ?)');
+    const open: string[] = [];
     for (const queue of this.batches().keys())
       for (const s of this.current(queue)!.steps) {
-        const n = s.state === 'open' && byId.get(s.step);
+        if (s.state !== 'open') continue;
+        open.push(s.step);
+        const n = byId.get(s.step);
         if (n) keep.run(s.step, skipMark(n, byId));
       }
+    // B-449-T04: a mark is read only for a step still open in a current batch. Every other mark is pruned: steps of
+    // closed batches and done or skipped steps of an open batch. An open step whose node this read lacks keeps its
+    // last mark, so a skip made next is still marked.
+    this.db
+      .prepare('DELETE FROM queue_seen_marks WHERE step NOT IN (SELECT value FROM json_each(?))')
+      .run(JSON.stringify(open));
   }
 
   /**

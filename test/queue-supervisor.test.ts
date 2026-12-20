@@ -1160,9 +1160,55 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
   });
 });
 
-// B-449-T04 (review of #1951, 2026-12-18): the seen marks.
-describe('B-449-T04 the seen marks', () => {
+// B-449-T04 (review of #1951, 2026-12-18): a batch mixing the two waits, the refreeze loop, and the seen marks.
+describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
   const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  const C1 = 'gamma:F-003-T01';
+  const merged = { number: 5, state: 'merged' } as unknown as WorkGraphNode['prs'][number];
+  const mixed = () => [
+    node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>),
+    node(A2, { dependsOn: [C1], agentReady: true } as Partial<WorkGraphNode>),
+    node(B1, { status: 'implemented', remainingHours: 0, prs: [merged] } as Partial<WorkGraphNode>),
+    node(C1),
+  ];
+
+  // Decision: the hold wins. One step waits on another repository's planned work, which can still finish, so the batch
+  // is paused by NERV (read again each pass) rather than ended with that step skipped; B-449-T01 ends a batch only
+  // when every open step awaits verification.
+  it('a planned cross-repository wait and an awaiting-verification wait hold the batch whole, nothing skipped', async () => {
+    const h = harness({ queues: 1, nodes: mixed() });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    const st = h.status(1);
+    assert.equal(st.held, st.wait);
+    assert.match(st.held!, /^paused by NERV: waits on /);
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.deepEqual(
+      h.queues.current(1)!.steps.map((s) => s.state),
+      ['open', 'open'],
+    );
+  });
+
+  it('a batch ended on an unverified prerequisite freezes nothing again while the graph is unchanged', async () => {
+    const h = harness({ queues: 1, nodes: mixed().filter((n) => n.id !== A2 && n.id !== C1) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1)!.steps[0]!.state, 'skipped');
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const graph = mixed().filter((n) => n.id !== A2 && n.id !== C1);
+    for (let i = 0; i < 3; i++) {
+      const r = h.queues.next(1, graph);
+      assert.equal(r.frozen, false, r.note);
+    }
+    assert.equal(h.queues.current(1)!.batch, 1);
+  });
+
   it('the seen marks of steps no longer open are pruned', async () => {
     const graph = [
       node(A1, { agentReady: true } as Partial<WorkGraphNode>),
@@ -1184,6 +1230,23 @@ describe('B-449-T04 the seen marks', () => {
     h.queues.report(1, REPORT);
     h.queues.seeOpen(graph);
     assert.deepEqual(marks(), []);
+  });
+
+  it('an open step whose node a graph read lacks keeps its seen mark', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    const marks = () =>
+      (h.db.prepare('SELECT step FROM queue_seen_marks ORDER BY step').all() as { step: string }[]).map((r) => r.step);
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(marks(), [A1, A2]);
+    h.queues.seeOpen(graph.filter((n) => n.id !== A2));
+    assert.deepEqual(marks(), [A1, A2]);
   });
 });
 
