@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2210,
+      "note": "failing test first, then an old coverBatch timeout refusal is covered again once"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
