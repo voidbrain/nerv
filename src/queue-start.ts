@@ -236,8 +236,20 @@ export function allowRequest(
   const inEn = repos ? ` (${options.repos!.length === 1 ? 'repository' : 'repositories'}: ${repos})` : '';
   // Review of #1888: the card says the grant outlives a service restart.
   return language === 'it'
-    ? `${letter} gira su ${on} ${it}${inIt}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
-    : `${letter} runs on ${on} ${en}${inEn}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
+    ? `${letter} gira su ${on} ${it}${inIt}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.${exactEnd(card.until, language)}`
+    : `${letter} runs on ${on} ${en}${inEn}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.${exactEnd(card.until, language)}`;
+}
+
+/**
+ * B-478: the card's end as its action carries it (UTC ISO). The local time alone ("today 08:00") cannot be matched by
+ * a seat that sees the text and the action with no clock or time zone: Casper refused such a card.
+ */
+function exactEnd(until: string | readonly string[] | undefined, language: 'en' | 'it'): string {
+  const ends = [...new Set(typeof until === 'string' ? [until] : (until ?? []))];
+  if (!ends.length) return '';
+  return language === 'it'
+    ? ` Fine esatta (until, UTC): ${ends.join(', ')}.`
+    : ` Exact end (until, UTC): ${ends.join(', ')}.`;
 }
 
 /**
@@ -339,9 +351,14 @@ export function nightRequest(
     : language === 'it'
       ? ` ${own.join(', ')} ${many ? 'girano' : 'gira'} su opencode-local, senza sandbox: ${many ? 'chiedono' : 'chiede'} con le sue carte.`
       : ` ${own.join(', ')} ${many ? 'run' : 'runs'} on opencode-local, unsandboxed: ${many ? 'they ask' : 'it asks'} with ${many ? 'their' : 'its'} own cards.`;
+  // B-478: each queue's until as the action carries it (a run that ends sooner keeps its own).
+  const exact = exactEnd(
+    card.queues.map((q) => q.until),
+    language,
+  );
   return language === 'it'
-    ? `Notte, fino a ${when}, senza altre carte: ${list}. Ogni lotto parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop chiudono una coda; il merge resta al lander.${ownText}`
-    : `Night, until ${when}, with no more cards: ${list}. Each batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends a queue's; the lander still merges.${ownText}`;
+    ? `Notte, fino a ${when}, senza altre carte: ${list}. Ogni lotto parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop chiudono una coda; il merge resta al lander.${exact}${ownText}`
+    : `Night, until ${when}, with no more cards: ${list}. Each batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends a queue's; the lander still merges.${exact}${ownText}`;
 }
 
 /**

@@ -4,7 +4,7 @@
   "parent": "B-478",
   "title": "Failing test first, then the queue cards name the exact end their action carries",
   "goal": "A seat can match the card's end with its action's until",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Every queue card with an end (queue.allow_night, and queue.allow with until) names the exact until its action carries, in en and it, beside the local time; a test across the supervisor and the store reads the card's request and args, failing first."
   ],
