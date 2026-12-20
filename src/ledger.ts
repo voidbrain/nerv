@@ -486,7 +486,8 @@ export class Ledger {
       | 'skill.applied'
       | 'skill.refused'
       | 'kaji.forwarded'
-      | 'kaji.answered',
+      | 'kaji.answered'
+      | 'misato.print-route',
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }
