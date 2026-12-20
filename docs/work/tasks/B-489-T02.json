@@ -8,6 +8,7 @@
   "acceptance": [
     "No printer.start on Tabgha until this step's slice check passes. After B-489-T01 installs, Tabgha's hand-flattened copies are refused before slicing, naming the fix.",
     "After a lifecycle install with B-489-T01, Tabgha's slicer-profiles.json names the system profiles (the hand-flattened ~/.nerv/slicer-flat copies retired, kept as a backup), and a fresh TPU slice's project_settings.config machine_start_gcode starts with ';===== machine: A1'.",
+    "Owner hardware check before the approved test print, after the 2026-12-20 14:47Z shaking: belts (tension, teeth, no slip), the bed and plate seated, nozzle and hotend secure, then a homing run and a bed-level run from the printer screen finish without noise or error.",
     "Real check: one owner-approved TPU print of the AOS 5 foot runs past homing; if it still cancels, record the md5 and ams_mapping differences named in B-489's Issue."
   ],
   "dependsOn": [
