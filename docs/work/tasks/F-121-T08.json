@@ -10,7 +10,8 @@
     "(1) Bambu Studio's CLI does not resolve a system profile's inherits chain: 'Generic TPU @BBL A1.json' sliced as filament_type PLA at 200 C. Flattened profiles (parent chain merged, inherits removed) slice TPU at 240 C, 25 min per foot. Fix: the slicer flattens the inherits chain from the profile's own folder, or refuses a profile with inherits and names the fix. Meanwhile Tabgha runs hand-flattened copies in ~/.nerv/slicer-flat (old list kept as slicer-profiles.json.bak-20261217-unflat).",
     "(2) The CLI leaves slice_info printer_model_id empty (N2S lives in the machine model file 'Bambu Lab A1.json', not the preset), so src/printer-lan.ts:140 refuses every CLI slice. Accept project_settings.config printer_model 'Bambu Lab A1' when printer_model_id is empty, nothing weaker; the filament type check stays.",
     "(3) src/runtime-api.ts:63 reports a remote action that failed after an approved card as 'its gate said no': name the action's error, distinct from a refusal.",
-    "Failing tests first. Real check: the owner's first LAN print of the AOS 5 foot."
+    "Failing tests first. Real check: the owner's first LAN print of the AOS 5 foot.",
+    "2026-12-20: B-489-T02 evidence (PR #0): the A1 print of \"stampa una coppia di piedini di smoke\", sortie S-E1C2, sliced on Tabgha with Bambu Studio's own A1 profiles (start gcode ';===== machine: A1' from the include templates), ran and the owner reported \"print job finishied fine\". This is the real check this step names (the owner's first LAN print of the AOS 5 foot); the flattened profiles it used came from B-489-T01's include handling on top of this step's inherits flattening."
   ],
   "dependsOn": [],
   "resources": [
@@ -42,6 +43,10 @@
     {
       "pr": 1913,
       "note": "implementation"
+    },
+    {
+      "pr": 0,
+      "note": "2026-12-20 first good LAN print noted"
     }
   ],
   "areas": [

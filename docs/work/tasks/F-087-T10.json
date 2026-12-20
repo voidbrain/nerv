@@ -24,7 +24,8 @@
   "status": "planned",
   "ownerLink": "docs/acceptance/f087-lan-print-setup.md",
   "acceptance": [
-    "Copy-paste page docs/acceptance/f087-lan-print-setup.md: turn on LAN-only mode and Developer Mode on the A1 (printer screen ▸ Settings ▸ WLAN/LAN-only ▸ Developer mode); read the printer's IP, serial number and LAN access code from the printer screen; store the access code on Tabgha only with nerv printer code (never in chat, Git or logs); set slicer-profiles.json (Generic TPU), prints.accept and prints.printer on Tabgha and printer.start in its offers; prints.slicer NERV-02 and the part library in ~/.nerv/prints on the Mac; then one test print of gps_o4_v2.stl in Generic TPU on the external spool from the chat, approved on the Blue card. Expected: the reply says the printer started it, and the A1 prints it. Recorded here: the reply, the first layer and the printed part"
+    "Copy-paste page docs/acceptance/f087-lan-print-setup.md: turn on LAN-only mode and Developer Mode on the A1 (printer screen ▸ Settings ▸ WLAN/LAN-only ▸ Developer mode); read the printer's IP, serial number and LAN access code from the printer screen; store the access code on Tabgha only with nerv printer code (never in chat, Git or logs); set slicer-profiles.json (Generic TPU), prints.accept and prints.printer on Tabgha and printer.start in its offers; prints.slicer NERV-02 and the part library in ~/.nerv/prints on the Mac; then one test print of gps_o4_v2.stl in Generic TPU on the external spool from the chat, approved on the Blue card. Expected: the reply says the printer started it, and the A1 prints it. Recorded here: the reply, the first layer and the printed part",
+    "2026-12-20: B-489-T02 evidence (PR #0): the A1 print of \"stampa una coppia di piedini di smoke\", sortie S-E1C2, sliced on Tabgha with Bambu Studio's own A1 profiles (start gcode ';===== machine: A1' from the include templates), ran and the owner reported \"print job finishied fine\". Developer Mode, Tabgha and the Mac were therefore set and a TPU test print ran, but on the AOS 5 feet, not the gps_o4_v2.stl this step names; whether that model change satisfies this step is the owner's call."
   ],
   "dependsOn": [
     "F-087-T08"
@@ -43,6 +44,10 @@
     {
       "pr": 1839,
       "note": "recorded"
+    },
+    {
+      "pr": 0,
+      "note": "2026-12-20 first good LAN print noted"
     }
   ]
 }
