@@ -743,6 +743,7 @@ export const methodSchemas = {
           'skill.refused',
           'kaji.forwarded',
           'kaji.answered',
+          'misato.print-route',
         ],
       },
       payload: { type: 'object' },

@@ -69,6 +69,26 @@ test(
         const show = (s) => evaluate(`window.__nervSetSurface(${JSON.stringify(s)})`);
 
         // Lists: rendered, and ticking it goes back through POST /api/lists/toggle to the store.
+        // B-477: the page holds the toggle's answer until the next surface is shown, as a slow answer on a loaded CI
+        // runner did; `__toggleSettled` turns true once the page has read that answer.
+        await evaluate(`(() => {
+          const fetch0 = window.fetch;
+          let release;
+          window.__toggleHeld = new Promise((done) => (release = done));
+          window.__releaseToggle = release;
+          window.fetch = async (input, init) => {
+            const r = await fetch0(input, init);
+            if (!String(input).includes('/api/lists/toggle')) return r;
+            await window.__toggleHeld;
+            const json = r.json.bind(r);
+            r.json = async () => {
+              const value = await json();
+              setTimeout(() => (window.__toggleSettled = true));
+              return value;
+            };
+            return r;
+          };
+        })()`);
         await show(listSurface);
         await until(`document.querySelector('bx-surface bx-checklist-card')?.textContent.includes('flour')`);
         await evaluate(`document.querySelector('bx-checklist-card input[type="checkbox"]').click()`);
@@ -77,8 +97,15 @@ test(
         for (let i = 0; i < 100 && !ticked(); i++) await new Promise((done) => setTimeout(done, 50));
         assert.equal(ticked(), true, 'the tick reached the store through the API');
 
-        // Cooking: the recipe card docs.show produced.
+        // Cooking: the recipe card docs.show produced; the toggle's late answer does not put the list back over it.
         await show(cookingSurface);
+        await evaluate(`window.__releaseToggle()`);
+        await until(`window.__toggleSettled === true`, 5000);
+        assert.equal(
+          await evaluate(`window.__nervApp.customSurface()?.component`),
+          cookingSurface.component,
+          'the late toggle answer left the recipe card shown',
+        );
         await until(`document.querySelector('bx-surface bx-recipe-card pre')?.textContent.includes('200 g oats')`);
 
         // Photos: the uploaded photo on the recipe card, its address served by the API. The page's <img> sends no
