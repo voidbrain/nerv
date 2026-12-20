@@ -23,6 +23,7 @@ import {
   jobBranchCommits,
   jobRepoPath,
   pushBranchAndOpenPr,
+  repositoryGitEnv,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
   type AllowedCodingRepo,
@@ -990,10 +991,54 @@ describe('B-376: an approved push or PR runs no code the job chose', () => {
       const evil = join(job.worktreePath, '.job-git');
       evilGitDir(root, repoPath, evil);
       writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
-      const pushed = pushJob(job, fakeGh(root));
-      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
-      assert.deepEqual(ranOnly(root), ['default-guard']);
-      assert.ok(onRemote(remotePath, job.branch));
+      // B-409: the push writes remote-tracking refs, which git's ref store would send to the folder commondir names,
+      // so it is refused (the requirement changed from "pushes anyway" on purpose); no job code ran either way.
+      assert.throws(() => pushJob(job, fakeGh(root)), /commondir/);
+      assert.deepEqual(ranOnly(root), []);
+      assert.ok(!onRemote(remotePath, job.branch));
+    },
+  );
+
+  it(
+    'B-409: ref writes from repositoryGitEnv stay in the real common dir when a commondir is planted',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath } = setup();
+      const job = await runJob(repoPath, 'b409a');
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
+      const refs = (gitDir: string) =>
+        execFileSync('git', ['--git-dir', gitDir, 'for-each-ref', '--format=%(refname)'], {
+          encoding: 'utf8',
+          env: { PATH: process.env.PATH, HOME: process.env.HOME },
+        })
+          .split('\n')
+          .filter(Boolean);
+      const evilBefore = refs(evil);
+      const head = execFileSync('git', ['-C', repoPath, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+      // A direct ref write through NERV's repository environment, or a refusal of the planted file.
+      let refused = false;
+      try {
+        execFileSync('git', ['update-ref', 'refs/remotes/origin/b409-probe', head], {
+          cwd: repoPath,
+          stdio: 'pipe',
+          env: repositoryGitEnv(repoPath),
+        });
+      } catch {
+        refused = true;
+      }
+      // The push's remote-tracking refs: the push either lands in the real folder or is refused.
+      try {
+        pushJob(job, fakeGh(root));
+      } catch {
+        refused = true;
+      }
+      assert.deepEqual(refs(evil), evilBefore, 'no ref lands in the folder commondir names');
+      if (!refused) {
+        assert.ok(refs(join(repoPath, '.git')).includes('refs/remotes/origin/b409-probe'));
+        assert.ok(refs(join(repoPath, '.git')).includes(`refs/remotes/origin/${job.branch}`));
+      }
     },
   );
 
