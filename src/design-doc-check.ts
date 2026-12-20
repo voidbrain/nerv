@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { commitOnJobTip, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 
@@ -100,7 +100,13 @@ export function leaveOwnerCheck(repo: AllowedCodingRepo, res: CodingJobResult, s
   const made = ownerCheckFor({ stepId, docs, branch: res.branch, tasks });
   if (!made) return undefined;
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(res.worktreePath, made.file), made.content);
-  commitOnJobTip(res.worktreePath, `${made.id}: owner check for ${docs.join(', ')}`, (add) => add('--', made.file));
+  const file = join(res.worktreePath, made.file);
+  writeFileSync(file, made.content);
+  try {
+    commitOnJobTip(res.worktreePath, `${made.id}: owner check for ${docs.join(', ')}`, (add) => add('--', made.file));
+  } catch (e) {
+    rmSync(file, { force: true }); // never left for a later run's commit to take
+    throw e;
+  }
   return made.id;
 }
