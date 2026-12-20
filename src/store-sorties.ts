@@ -56,7 +56,7 @@ const ownerTap = (source: string): boolean => source === 'telegram' || /^peer:[A
  * extracted from Store (F-095-T04).
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
-const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job']);
+const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
 
 export class StoreSorties {
   private readonly host: StoreSortiesHost;
