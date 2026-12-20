@@ -522,6 +522,29 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
   );
 }
 
+// B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
+// on POSIX, `taskkill /T` on Windows), exiting non-zero.
+const TREE_RUNNER = `
+const { spawn } = require('node:child_process');
+const [limit, ...args] = JSON.parse(process.argv[1]);
+const win = process.platform === 'win32';
+const child = spawn('git', args, { stdio: 'inherit', detached: !win });
+let timedOut = false;
+const timer = setTimeout(() => {
+  timedOut = true;
+  if (win) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on('close', () => process.exit(124));
+  else {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+    process.exit(124);
+  }
+}, limit);
+child.on('error', () => process.exit(127));
+child.on('exit', (code) => {
+  clearTimeout(timer);
+  if (!timedOut) process.exit(code ?? 1);
+});
+`;
+
 /**
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
@@ -544,9 +567,19 @@ export function standingPushRefusal(
         env,
         timeout: timeoutMs,
       });
+    // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
+    // only git leaves its transport (ssh, upload-pack) running.
+    const remoteGit = (...args: string[]) =>
+      execFileSync(process.execPath, ['-e', TREE_RUNNER, JSON.stringify([timeoutMs, ...args])], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs + 10_000,
+      });
     const remote = request.remote?.trim() || 'origin';
     const ref = `refs/heads/${request.baseBranch.trim()}`;
-    const tip = git('ls-remote', '--', remote, ref)
+    const tip = remoteGit('ls-remote', '--', remote, ref)
       .split('\n')
       .map((l) => l.split('\t'))
       .find((p) => p[1] === ref)?.[0];
@@ -559,7 +592,7 @@ export function standingPushRefusal(
         return false;
       }
     };
-    if (!has()) git('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!has()) remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
     if (!has()) throw new Error('the base commit is missing');
     const files = git('diff', '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
       .split('\0')
