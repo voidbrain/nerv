@@ -7,12 +7,13 @@
 //   - Procedure files: every rules.procedures file (default docs/BACKLOG-RULES.md, docs/agents/*.md), with its `##`
 //     sections when --sections is given.
 //   - --check (F-076-T05): warns, never fails, when the always-loaded set, a procedure file or a trigger's total passes
-//     rules.budgets ({ always, procedure, trigger }; defaults 3500, 2000, 5000).
+//     rules.budgets ({ always, procedure, trigger }; defaults 3500, 2000, 5000). With --strict (F-149-T04) an overrun
+//     exits 1: the harness repository's CI fails on it; a project's CI keeps the warning.
 // Anchors follow GitHub's slugs without the -1, -2 suffixes of repeated headings; links resolve from the repository
 // root and never above it.
 // Tokens are characters ÷ 4, rounded up, unless --tokenizer="<command>" names a command that reads the text on stdin
 // and prints a token count (an exact count for one model). A report, never a check: budgets are a separate step.
-// Usage: node tools/rule-load.mjs [--json] [--sections] [--check] [--tokenizer="<command>"]
+// Usage: node tools/rule-load.mjs [--json] [--sections] [--check [--strict]] [--tokenizer="<command>"]
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, normalize } from 'node:path';
@@ -274,13 +275,16 @@ if (process.argv[1] && isMain()) {
       withSections: args.includes('--sections'),
     });
     if (args.includes('--check')) {
-      const found = overBudget(report);
-      for (const w of found) console.log(process.env.GITHUB_ACTIONS ? `::warning title=Rule load::${w}` : `! ${w}`);
+      const found = overBudget(report),
+        strict = args.includes('--strict');
+      const level = strict ? 'error' : 'warning';
+      for (const w of found) console.log(process.env.GITHUB_ACTIONS ? `::${level} title=Rule load::${w}` : `! ${w}`);
       console.log(
         found.length
-          ? `Rule load: ${found.length} over budget (a warning, not a failure).`
+          ? `Rule load: ${found.length} over budget (${strict ? '--strict: a failure' : 'a warning, not a failure'}).`
           : 'Rule load: within budgets.',
       );
+      if (found.length && strict) process.exitCode = 1;
     } else console.log(args.includes('--json') ? JSON.stringify(report, null, 2) : format(report));
   } catch (e) {
     console.error(e.message);

@@ -1897,7 +1897,9 @@ function assertNewIdsFree(root, config) {
     );
   // B-167: another open PR that adds the same record or step file takes the same ID; the PR of the CI event (else the
   // checked-out branch) is this one. A merge train (train/…) holds its members' records, so a train and its members
-  // are no clash; a PR stacked on another's branch is (it carries that branch's records). gh lists modified files too.
+  // are no clash. B-196: a PR stacked on another PR's branch carries that branch's records, so the PRs it stacks on
+  // (its base, that base's base) are no clash either; the base comes from the CI event, else from gh's list.
+  // gh lists modified files too.
   // Nothing to compare when gh does not answer (a private repository's CI token without pull-requests: read).
   if (!added.length) return;
   let event;
@@ -1908,12 +1910,25 @@ function assertNewIdsFree(root, config) {
   }
   const current = event?.head?.ref ?? git('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
   if (current.startsWith('train/')) return;
-  const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,headRefName,files'], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 20_000,
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const r = spawnSync(
+    'gh',
+    [
+      'pr',
+      'list',
+      '--state',
+      'open',
+      '--limit',
+      '200',
+      '--json',
+      'number,headRefName,baseRefName,isCrossRepository,files',
+    ],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 20_000,
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
   let prs;
   try {
     prs = JSON.parse(r.stdout);
@@ -1926,8 +1941,24 @@ function assertNewIdsFree(root, config) {
     return;
   }
   const mine = new Set(added.map((f) => f.split('/').pop()));
+  const stackedOn = new Set();
+  // a branch name names a PR of this repository only (a fork's main is not ours); the chain ends at the default branch
+  const own = prs.filter((pr) => !pr.isCrossRepository);
+  let stackBase = event?.base?.ref ?? own.find((pr) => pr.headRefName === current)?.baseRefName;
+  for (
+    let pr;
+    stackBase !== branch && (pr = own.find((p) => p.headRefName === stackBase)) && !stackedOn.has(pr.number);
+    stackBase = pr.baseRefName
+  )
+    stackedOn.add(pr.number);
   const clashes = prs
-    .filter((pr) => pr.number !== event?.number && pr.headRefName !== current && !pr.headRefName?.startsWith('train/'))
+    .filter(
+      (pr) =>
+        pr.number !== event?.number &&
+        (pr.isCrossRepository || pr.headRefName !== current) && // B-197: a fork's same-name branch
+        !pr.headRefName?.startsWith('train/') &&
+        !stackedOn.has(pr.number),
+    )
     .map((pr) => ({
       pr: pr.number,
       ids: [
