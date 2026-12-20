@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-479-T01",
+  "parent": "B-479",
+  "title": "Failing test first, then a queue count change keeps each queue's run and asks only for added queues",
+  "goal": "Failing test first, then a queue count change keeps each queue's run and asks only for added queues",
+  "status": "planned",
+  "acceptance": [
+    "A count change asks only for the queues it adds (or ends the ones it removes); each queue keeps its own run across count changes (a run bound to its queue, not to its position from the end); a test across the settings save, runRows and the supervisor, failing first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/queue-runs.ts",
+    "src/queue-supervisor.ts",
+    "src/server.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

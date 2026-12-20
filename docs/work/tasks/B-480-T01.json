@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-480-T01",
+  "parent": "B-480",
+  "title": "Failing test first, then NERV's job-end commits carry their own git identity",
+  "goal": "Failing test first, then NERV's job-end commits carry their own git identity",
+  "status": "planned",
+  "acceptance": [
+    "NERV's own commits always have an identity: GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL set in the commit's env (a NERV identity, or the repository's configured one when present), or the job fails early with a clear message naming what to set; a test with user.useConfigOnly=true and no identity, failing first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/coding-job.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
