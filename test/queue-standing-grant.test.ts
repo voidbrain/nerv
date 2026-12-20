@@ -148,34 +148,39 @@ function setup(
   const requests: { tool: string; request: string }[] = [];
   let clock: Date | null = null;
   let quietEnd: Date | null = null;
+  let quietStart: Date | null = null;
   let runner: RunnerChoice = options.runner ?? { runner: 'claude', model: 'default' };
-  const supervisor = new QueueSupervisor({
-    db: store.db,
-    settings: () => store.forecastSettings().get(),
-    nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
-    repos: () => ['alpha'],
-    queueRunner: () => runner,
-    localModel: () => undefined,
-    language: () => options.language ?? 'en',
-    timeZone: () => 'UTC',
-    note: () => undefined,
-    approval: (id) =>
-      (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
-        { decision: string | null; expires: string } | undefined) ?? null,
-    // As Runtime.act: one owner sortie and the gate; the card waits for the owner.
-    act: async (action) => {
-      requests.push({ tool: action.tool, request: action.request });
-      const sortie = store.ledger.openSortie('owner', action.request.slice(0, 200), 'trusted');
-      const r = store.runAction(sortie, { tool: action.tool, stage: 'production', args: action.args });
-      return { ...(r.approvalId ? { approvalId: r.approvalId } : {}), outcome: r.outcome, reason: r.reason };
-    },
-    // The nervous RPCs, called in-process here.
-    startStep: async (p) => store.queueStartStep(p),
-    stopJob: async (q) => store.queueStopJob(q),
-    coverBatch: async (p) => store.queueCoverBatch(p),
-    now: () => clock ?? new Date(),
-    quietEnd: () => quietEnd,
-  });
+  // B-463-T01: a restart is a new supervisor on the same database.
+  const newSupervisor = () =>
+    new QueueSupervisor({
+      db: store.db,
+      settings: () => store.forecastSettings().get(),
+      nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
+      repos: () => ['alpha'],
+      queueRunner: () => runner,
+      localModel: () => undefined,
+      language: () => options.language ?? 'en',
+      timeZone: () => 'UTC',
+      note: () => undefined,
+      approval: (id) =>
+        (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
+          { decision: string | null; expires: string } | undefined) ?? null,
+      // As Runtime.act: one owner sortie and the gate; the card waits for the owner.
+      act: async (action) => {
+        requests.push({ tool: action.tool, request: action.request });
+        const sortie = store.ledger.openSortie('owner', action.request.slice(0, 200), 'trusted');
+        const r = store.runAction(sortie, { tool: action.tool, stage: 'production', args: action.args });
+        return { ...(r.approvalId ? { approvalId: r.approvalId } : {}), outcome: r.outcome, reason: r.reason };
+      },
+      // The nervous RPCs, called in-process here.
+      startStep: async (p) => store.queueStartStep(p),
+      stopJob: async (q) => store.queueStopJob(q),
+      coverBatch: async (p) => store.queueCoverBatch(p),
+      now: () => clock ?? new Date(),
+      quietEnd: () => quietEnd,
+      quietStart: () => quietStart,
+    });
+  let supervisor = newSupervisor();
   const rows = (): Row[] =>
     (
       store.db
@@ -197,7 +202,10 @@ function setup(
     dbPath: join(root, 'nerv.db'),
     repo,
     origin,
-    supervisor,
+    get supervisor() {
+      return supervisor;
+    },
+    restart: () => (supervisor = newSupervisor()),
     requests,
     opened,
     agents,
@@ -225,8 +233,11 @@ function setup(
       };
     },
     setClock: (d: Date) => (clock = d),
-    /** F-185-T35: quiet hours run until this time (null: they do not run). */
-    setQuietEnd: (d: Date | null) => (quietEnd = d),
+    /** F-185-T35: quiet hours run until this time (null: they do not run); B-463-T01: they began at `start`. */
+    setQuietEnd: (d: Date | null, start: Date | null = d && new Date(d.getTime() - 14 * 3_600_000)) => {
+      quietEnd = d;
+      quietStart = start;
+    },
     setRunner: (r: RunnerChoice) => (runner = r),
     queues: store.queues(),
   };
@@ -1121,6 +1132,66 @@ describe(
       assert.equal(h.agents.length, 0);
       assert.deepEqual(h.pending(), []);
       assert.equal(h.of('queue.allow_night').length, 1, 'asked once');
+    });
+
+    // B-463-T01: one night card per night: a pass that finds tonight's card, answered or not, makes none.
+    for (const answer of ['approve', 'reject', null] as const) {
+      it(`a second pass in the same quiet hours makes no second night card (card ${answer ?? 'unanswered'})`, async () => {
+        const h = setup();
+        h.store.forecastSettings().save({ queues: 2 });
+        h.queues.freeze(1, [A1]);
+        h.setQuietEnd(new Date(until));
+        await h.supervisor.tick();
+        if (answer) h.store.decide(nightCard(h)!.approvalId, answer, 'telegram');
+        // Another queue starts working later the same night.
+        h.queues.freeze(2, [A2]);
+        await h.supervisor.tick();
+        await h.supervisor.tick();
+        assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
+      });
+    }
+
+    // B-463-T01, review of #2148: tonight starts when the quiet hours began, however long they are.
+    it('long quiet hours (19:00-09:00): a card made at 19:30 still blocks a second card at 21:00', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      // The card is made now, 19:30: quiet hours began 30 min ago and end 13 h 30 min from now.
+      const now = Date.now();
+      h.setQuietEnd(new Date(now + 13.5 * 3_600_000), new Date(now - 0.5 * 3_600_000));
+      await h.supervisor.tick();
+      h.queues.freeze(2, [A2]);
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
+    });
+
+    it('the next night a night card is proposed again', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      h.store.decide(nightCard(h)!.approvalId, 'reject', 'telegram');
+      // The next night's quiet hours begin after last night's card.
+      await new Promise((r) => setTimeout(r, 5));
+      const next = new Date();
+      h.setQuietEnd(new Date(next.getTime() + 14 * 3_600_000), next);
+      h.queues.freeze(2, [A2]);
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 2, 'one card each night');
+    });
+
+    it("after a restart the ledger keeps tonight's card: no second card the same night", async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      h.restart();
+      h.queues.freeze(2, [A2]);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
     });
 
     it('a Pause ends the night grant of that queue at once', async () => {

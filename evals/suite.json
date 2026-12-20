@@ -240,6 +240,7 @@
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/workshop-river-landing.browser.mjs",
+        "test/workshop-river-batch-menu.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
         "test/workshop-scrollbars.browser.mjs",
         "test/workshop-backlog.browser.mjs",

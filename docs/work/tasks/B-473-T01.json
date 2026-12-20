@@ -4,7 +4,7 @@
   "parent": "B-473",
   "title": "An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on",
   "goal": "An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: the job command list accepts npm ci only with --offline and --ignore-scripts (or NERV adds --ignore-scripts itself); a job's npm ci never runs a package's install scripts; the F-228 design note says so."
   ],
@@ -33,6 +33,9 @@
   "prs": [
     {
       "pr": 2133
+    },
+    {
+      "pr": 2140
     }
   ],
   "areas": [
