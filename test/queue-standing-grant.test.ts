@@ -1309,6 +1309,21 @@ describe(
       assert.equal(h.queues.grants.jobs(1, 1)[0]!.state, 'ended');
     });
 
+    it('a test file with a non-ASCII name committed first counts as a test: the PR opens', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [{ 'test/caffè.test.ts': 'fails\n' }, { 'src/invented.ts': 'fix\n' }],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.cause, null, 'not sent back');
+      assert.equal(h.opened.length, 1, 'the PR opened');
+    });
+
     it('a step with another title is not checked: test and source in one commit still open their PR', async () => {
       const h = setup({
         nodes: [node(B1)],
