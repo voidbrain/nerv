@@ -12,7 +12,12 @@ import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
 import { QueueStore } from '../src/queue-store.ts';
-import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '../src/queue-supervisor.ts';
+import {
+  OUTSIDE_AGENT_TIMEOUT_MS,
+  QueueSupervisor,
+  type QueueSupervisorDeps,
+  type StartStepReply,
+} from '../src/queue-supervisor.ts';
 import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const node = (id: string, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
@@ -256,6 +261,28 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.equal(h.cards.length, 0);
     assert.match(h.status(1).wait!, /run by codex outside NERV/);
+  });
+
+  // B-449-T03: an outside-agent claim with no live process once kept the queue skipping its pass until `queue 1 end`.
+  it('an outside claim with no live process, older than the timeout, ends and the queue runs again; a live one stays', async () => {
+    const h = harness();
+    h.queues.freeze(1, [A1]);
+    h.queues.start(1, A1, 'codex', new Date('2030-01-08T09:00:00.000Z'));
+    const alive: string[] = [];
+    h.deps.agentAlive = (runner) => alive.includes(runner);
+    alive.push('codex');
+    h.advance(OUTSIDE_AGENT_TIMEOUT_MS + 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.queues.agent(1, 1)!.ended, null, 'a live process keeps the claim');
+    assert.equal(h.cards.length, 0);
+    alive.length = 0;
+    h.advance(-OUTSIDE_AGENT_TIMEOUT_MS + 120_000);
+    await h.supervisor.tick();
+    assert.equal(h.queues.agent(1, 1)!.ended, null, 'a claim younger than the timeout stays');
+    h.advance(OUTSIDE_AGENT_TIMEOUT_MS);
+    await h.supervisor.tick();
+    assert.notEqual(h.queues.agent(1, 1)!.ended, null, 'a dead, old claim ends');
+    assert.equal(h.cards.length, 1, 'queuePass runs again and proposes the batch');
   });
 
   it('a card over the 8 KB argument cap is not made, and says why', async () => {
