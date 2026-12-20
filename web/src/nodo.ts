@@ -233,13 +233,18 @@ export class Nodo {
     }[failure];
   }
   private listChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('nerv-lists') : null;
-  private applyChecklistToggle(listId: string, itemId: string, done: boolean) {
+  /** The shown surface when it is the checklist card of `listId`. */
+  private shownList(listId: string) {
     const cur = this.customSurface() as {
       version?: number;
       component?: string;
       props?: { listId?: string; name?: string; items?: { id: string; text: string; done: boolean }[] };
     } | null;
-    if (cur?.component === 'nerv-checklist-card' && cur.props?.listId === listId && Array.isArray(cur.props.items)) {
+    return cur?.component === 'nerv-checklist-card' && cur.props?.listId === listId ? cur : null;
+  }
+  private applyChecklistToggle(listId: string, itemId: string, done: boolean) {
+    const cur = this.shownList(listId);
+    if (cur?.props && Array.isArray(cur.props.items)) {
       this.customSurface.set({
         ...cur,
         props: {
@@ -278,7 +283,8 @@ export class Nodo {
       });
       if (r.ok) {
         const data = (await r.json()) as { surface?: unknown };
-        if (data.surface) this.customSurface.set(data.surface);
+        // B-477: a surface shown while the answer travelled stays; the answer only refreshes the list it ticked.
+        if (data.surface && this.shownList(ev.listId)) this.customSurface.set(data.surface);
       }
     } catch {
       // keep optimistic UI state when offline
