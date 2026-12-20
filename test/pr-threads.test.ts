@@ -114,7 +114,9 @@ describe('F-173-T03 PR threads with state events', () => {
 });
 
 // B-438-T02: a PR NERV opened but could not name in its step's record is kept, and the one PR poller tries the naming
-// again on its next tick (every 60 s while one waits) until it is named or the tries run out, which it says.
+// again, asynchronously, on its next tick (within 60 s of the failure) until it is named or it gives up. Requirement
+// changed in review of #2225: the owner hears of it once, only when the poller gives up (F-249), and a failure a
+// later try cannot get through (a refusal) gives up at once.
 describe('B-438-T02 the PR poller retries naming a PR NERV could not name', () => {
   const naming = {
     worktreePath: '/invalid/job',
@@ -126,8 +128,9 @@ describe('B-438-T02 the PR poller retries naming a PR NERV could not name', () =
     prUrl: 'https://github.com/example/sample/pull/61',
   };
   const gh = () => JSON.stringify(snap());
+  const transient = (m: string) => !/refused/.test(m);
 
-  it('retries on the next tick and stops once the PR is named', async () => {
+  it('retries on the next tick and stops once the PR is named, with no notice', async () => {
     const threads = new PrThreads(openStore().db);
     const subject = threads.watch(naming.prUrl);
     threads.notNamed(subject, naming, 'SSL_ERROR_SYSCALL');
@@ -138,10 +141,11 @@ describe('B-438-T02 the PR poller retries naming a PR NERV could not name', () =
     let tries = 0;
     const notes: string[] = [];
     const poller = new PrPoller(threads, gh, {
-      name: () => {
+      name: async () => {
         tries++;
         if (tries === 1) throw new Error('Connection reset by peer');
       },
+      transient,
       notify: (m) => notes.push(m),
       attempts: 3,
     });
@@ -152,23 +156,22 @@ describe('B-438-T02 the PR poller retries naming a PR NERV could not name', () =
     assert.equal(tries, 2);
     assert.deepEqual(threads.unnamed(), []);
     assert.equal(poller.nextDelayMs(), 600_000);
-    assert.ok(
-      notes.some((m) => /#61/.test(m) && /named/.test(m)),
-      notes.join('\n'),
-    );
+    assert.deepEqual(notes, []);
   });
 
-  it('gives up after its tries and says so; a closed PR is not retried', async () => {
+  it('gives up after its tries with one notice; a refusal gives up at once; a closed PR is not retried', async () => {
     const threads = new PrThreads(openStore().db);
     const subject = threads.watch(naming.prUrl);
     threads.notNamed(subject, naming, 'SSL_ERROR_SYSCALL');
     const notes: string[] = [];
     let tries = 0;
+    let error = 'still down';
     const poller = new PrPoller(threads, gh, {
-      name: () => {
+      name: async () => {
         tries++;
-        throw new Error('still down');
+        throw new Error(error);
       },
+      transient,
       notify: (m) => notes.push(m),
       attempts: 2,
     });
@@ -177,14 +180,49 @@ describe('B-438-T02 the PR poller retries naming a PR NERV could not name', () =
     await poller.tick();
     assert.equal(tries, 2);
     assert.deepEqual(threads.unnamed(), []);
-    assert.ok(
-      notes.some((m) => /#61/.test(m) && /still down/.test(m) && /by hand/.test(m)),
-      notes.join('\n'),
-    );
+    assert.equal(notes.length, 1);
+    assert.match(notes[0]!, /#61.*still down.*by hand/);
+
+    const refused = threads.watch('https://github.com/example/sample/pull/63');
+    threads.notNamed(refused, { ...naming, prUrl: 'https://github.com/example/sample/pull/63' }, 'x');
+    error = 'refused by policy';
+    await poller.tick();
+    assert.equal(tries, 3, 'one try');
+    assert.deepEqual(threads.unnamed(), []);
+    assert.equal(notes.length, 2);
+    assert.match(notes[1]!, /#63.*refused by policy/);
 
     const closed = threads.watch('https://github.com/example/sample/pull/62');
     threads.notNamed(closed, { ...naming, prUrl: 'https://github.com/example/sample/pull/62' }, 'x');
     threads.record(closed, snap({ state: 'CLOSED' }));
     assert.deepEqual(threads.unnamed(), []);
+  });
+
+  it('an idle poller tries a new unnamed PR within a minute, not at its 10-minute poll', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const threads = new PrThreads(openStore().db);
+    let named!: () => void;
+    const tried = new Promise<void>((r) => (named = r));
+    let tries = 0;
+    const poller = new PrPoller(threads, gh, {
+      name: async () => {
+        tries++;
+        named();
+      },
+      transient,
+      notify: () => {},
+    });
+    poller.start();
+    try {
+      t.mock.timers.tick(120_000);
+      threads.notNamed(threads.watch(naming.prUrl), naming, 'SSL_ERROR_SYSCALL');
+      t.mock.timers.tick(59_000);
+      assert.equal(tries, 0);
+      t.mock.timers.tick(1_000);
+      await tried;
+      assert.equal(tries, 1);
+    } finally {
+      poller.stop();
+    }
   });
 });

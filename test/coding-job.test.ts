@@ -22,11 +22,12 @@ import {
   defaultPrOpener,
   jobBranchCommits,
   jobRepoPath,
-  nameOpenedPr,
+  nameOpenedPrAsync,
   pushBranchAndOpenPr,
   repositoryGitEnv,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
+  transientPushError,
   type AllowedCodingRepo,
 } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
@@ -1695,8 +1696,9 @@ describe("B-467-T04 NERV names the PR in the job's own step and moves the job wo
 });
 
 // B-438-T02: #2215's naming push failed once ('LibreSSL SSL_connect: SSL_ERROR_SYSCALL'), was logged and never tried
-// again, so check:pr-record failed until a hand edit. A transient push error is retried with backoff; a naming that
-// still fails comes back with the PR, so NERV can keep it and try again.
+// again, so check:pr-record failed until a hand edit. Requirement changed in review of #2225: the approval tries the
+// naming once, with no waits (no retries held on the event loop); a naming that fails comes back with the PR, and the
+// PR poller's asynchronous try is the only retry.
 describe('B-438-T02 NERV retries naming the PR after a failed push', () => {
   const SSL = "fatal: unable to access 'https://example.invalid/': LibreSSL SSL_connect: SSL_ERROR_SYSCALL";
   // The remote refuses the pushes numbered in `fail` (1 is the approved head's push) with `message`.
@@ -1734,35 +1736,58 @@ describe('B-438-T02 NERV retries naming the PR after a failed push', () => {
   };
   const url = 'https://github.com/example/sample/pull/61';
 
-  it('names the PR when the naming push fails once with a TLS error', () => {
-    const { request, named, pushes } = setup([2], SSL);
-    const pushed = pushBranchAndOpenPr(request, () => url, undefined, [0, 0]);
-    assert.deepEqual(named(), [61]);
-    assert.equal(pushes(), 3);
-    assert.equal(pushed.unnamed, undefined);
-  });
-
-  it('returns the PR unnamed, with the error, when every try fails; a later try names it', () => {
-    const { request, remotePath, git, head, branch, named, pushes } = setup([2, 3, 4], SSL);
-    const pushed = pushBranchAndOpenPr(request, () => url, undefined, [0, 0]);
+  it('tries the naming once at approval with no wait, returns the PR unnamed, and the poller try names it', async () => {
+    const { request, remotePath, git, head, branch, named, pushes } = setup([2], SSL);
+    const pushed = pushBranchAndOpenPr(request, () => url);
     assert.equal(pushed.prUrl, url, 'the PR stays open');
+    assert.equal(pushes(), 2, 'one naming push, no retry in line');
     assert.equal(git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`), head);
     assert.match(pushed.unnamed?.error ?? '', /SSL_ERROR_SYSCALL/);
     assert.equal(pushed.unnamed?.naming.prUrl, url);
     assert.equal(pushed.unnamed?.naming.head, head);
-    assert.equal(pushes(), 4);
-    nameOpenedPr(pushed.unnamed!.naming, []);
+    await nameOpenedPrAsync(pushed.unnamed!.naming);
     assert.deepEqual(named(), [61]);
+    const tip = git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`);
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
   });
 
-  it('does not retry a push the remote refused, and still returns the PR unnamed', () => {
+  it('returns the PR unnamed when the remote refuses the naming push', () => {
     const { request, pushes } = setup([2], 'refused by policy');
-    const pushed = pushBranchAndOpenPr(request, () => url, undefined, [0, 0]);
+    const pushed = pushBranchAndOpenPr(request, () => url);
     assert.equal(pushes(), 2);
     assert.match(pushed.unnamed?.error ?? '', /refused by policy/);
   });
 
-  it('through the approved card: an unnamed PR is kept for the PR poller and told in the inbox', async () => {
+  it('a naming push that reached the remote but reported a failure is up to date on the next try: same commit', async () => {
+    const { request, remotePath, repoPath, git, head, branch, named } = setup([], '');
+    const pushed = pushBranchAndOpenPr(request, () => url);
+    const first = git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`);
+    // As if the push had failed after the remote took it: the local branch never moved.
+    git('-C', repoPath, 'reset', '-q', '--hard', head);
+    const again = await nameOpenedPrAsync({ ...request, remote: 'origin', prUrl: pushed.prUrl, repoPath });
+    assert.equal(again, first, 'the same SHA');
+    assert.equal(git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`), first);
+    assert.equal(git('-C', remotePath, 'rev-list', '--count', `${head}..${first}`), '1', 'no second naming commit');
+    assert.equal(git('-C', repoPath, 'rev-parse', `refs/heads/${branch}`), first);
+    assert.deepEqual(named(), [61]);
+  });
+
+  it('counts only network failures as worth another try', () => {
+    const table: [string, boolean][] = [
+      [SSL, true],
+      ["fatal: unable to access 'https://github.com/x/y.git/': Could not resolve host: github.com", true],
+      ['fatal: unable to access: Recv failure: Connection reset by peer', true],
+      ['error: RPC failed; curl 92 HTTP/2 stream 0 was not closed cleanly\nfatal: early EOF', true],
+      ["fatal: unable to access 'https://github.com/x/y.git/': The requested URL returned error: 403", false],
+      ["fatal: unable to access 'https://github.com/x/y.git/': The requested URL returned error: 401", false],
+      ['git push did not finish within 120 s; NERV stopped it.', false],
+      ['Command failed: git push origin abc:refs/heads/x (timed out)', false],
+      [' ! [rejected]        x -> x (non-fast-forward)', false],
+    ];
+    for (const [message, want] of table) assert.equal(transientPushError(message), want, message);
+  });
+
+  it('through the approved card: an unnamed PR is kept for the PR poller, with no notice yet', async () => {
     const { root, remotePath } = makeRepoWithBareRemote();
     const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
     const job = await runCodingJobInWorktree(
@@ -1805,10 +1830,7 @@ describe('B-438-T02 NERV retries naming the PR after a failed push', () => {
       const notices = store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job'").all() as {
         message: string;
       }[];
-      assert.ok(
-        notices.some((n) => /#61/.test(n.message) && /not named/.test(n.message)),
-        JSON.stringify(notices),
-      );
+      assert.deepEqual(notices, [], 'F-249: the owner hears of it only if the poller gives up');
     } finally {
       store.close();
     }
