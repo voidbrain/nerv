@@ -1362,9 +1362,14 @@ export class Runtime implements StoreApi {
       return false;
     }
   }
-  async notice(message: string, options: { beforeStop?: boolean } = {}): Promise<void> {
+  async notice(message: string, options: { beforeStop?: boolean; inboxOnly?: boolean } = {}): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
-    await this.nervous.call('inbox.brief', { message, ...(options.beforeStop ? { beforeStop: true } : {}) });
+    // B-454-T03: an inbox-only notice is never pushed nor sent to Telegram.
+    await this.nervous.call('inbox.brief', {
+      message,
+      ...(options.beforeStop ? { beforeStop: true } : {}),
+      ...(options.inboxOnly ? { inboxOnly: true } : {}),
+    });
   }
   channelState(): ChannelState {
     return this.basesController.channelState();
@@ -2057,6 +2062,7 @@ export class Runtime implements StoreApi {
       ledger: (this.stallLedger ??= new StallLedger(db)),
       scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
       notify: (message) => this.notice(message),
+      record: (message) => this.notice(message, { inboxOnly: true }),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
       // B-441-T02: a night queue with a confirmed batch, in its night now, is the owner's allow to hear it at night.

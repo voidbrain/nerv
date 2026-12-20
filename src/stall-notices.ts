@@ -192,7 +192,10 @@ export function scanStalls(input: StallInput): StallScan {
     for (const p of input.health) {
       const overdue = [
         ...p.reviews.filter((r) => r.overdue).map((r) => ({ kind: r.kind, since: r.due })),
-        ...(p.activities ?? []).filter((a) => a.state === 'overdue').map((a) => ({ kind: a.kind, since: a.next })),
+        // B-454-T03: CI overdue while a train or lander of that repository runs is not a stall.
+        ...(p.activities ?? [])
+          .filter((a) => a.state === 'overdue' && !(a.kind === 'ci' && input.landers.has(p.repo)))
+          .map((a) => ({ kind: a.kind, since: a.next })),
       ];
       for (const o of overdue)
         stalls.push({

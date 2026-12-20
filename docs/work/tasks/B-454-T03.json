@@ -6,8 +6,7 @@
   "goal": "Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram",
   "status": "implemented",
   "acceptance": [
-    "Overdue scheduled workflows, audits and backlog freshness of repositories other than the one a queue works on are listed in Your turn and the inbox but never pushed to Telegram or the phone; CI overdue while a train of that repository runs is not a stall; tests",
-    "2026-12-20, implemented on branch queue/q2-b94 (PR number follows from NERV): failing test first (f1247ba5e: test/stall-watch.test.ts 'an overdue procedure of a repository no queue works on is listed in Your turn, never pushed'), then the fix: checkStalls takes queueRepos (the repositories of the open steps of the queues' batches, wired in runtime.checkStalls); an overdue stall of any other repository is marked raised, so Your turn lists it, but no notice is sent. A green PR in a repository a train or lander holds was already no stall (no-lander skips landers; tested in test/stall-notices.test.ts). Not covered: the Your-turn stalls view is the only place it shows; the inbox listing of it is unchanged."
+    "Overdue scheduled workflows, audits and backlog freshness of repositories other than the one a queue works on are listed in Your turn and the inbox but never pushed to Telegram or the phone; CI overdue while a train of that repository runs is not a stall; tests"
   ],
   "dependsOn": [
     "B-454-T01"
@@ -37,6 +36,9 @@
     {
       "pr": 1977,
       "note": "recorded"
+    },
+    {
+      "pr": 2131
     }
   ],
   "areas": [

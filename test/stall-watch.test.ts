@@ -21,9 +21,12 @@ import {
   type StallSources,
 } from '../src/stall-watch.ts';
 import { makeServer } from '../src/server.ts';
+import { TelegramApi, TelegramChannel } from '../src/telegram.ts';
+import { fakeBotApi, until, wait } from './fixtures/delivery-fakes.ts';
 import type { AddressInfo } from 'node:net';
 
 const T0 = new Date('2026-12-14T09:00:00Z');
+const TOKEN = '123456:' + 'd'.repeat(35);
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 const idle: StallScan = { stalls: [{ key: 'idle', kind: 'idle', what: ['alpha:S01'] }], unread: [] };
 const briefs = (store: Store) =>
@@ -243,6 +246,57 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
       assert.deepEqual(view, ['overdue:alpha:audit', 'overdue:beta:audit']);
     } finally {
       store.close();
+    }
+  });
+
+  it('the overdue procedure no queue works on reaches the inbox, never push or Telegram; no queue filters nothing (B-454-T03)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-b454-'));
+    const bot = await fakeBotApi(TOKEN);
+    const store = new Store(join(dir, 'nerv.sqlite'));
+    const channel = new TelegramChannel({
+      api: new TelegramApi(TOKEN, bot.base),
+      store,
+      chatId: 5150,
+      statePath: join(dir, 'telegram-state.json'),
+      log: () => {},
+    });
+    try {
+      await channel.start(40);
+      const ledger = new StallLedger(store.db);
+      const overdue = (repo: string) => ({
+        key: `overdue:${repo}:audit`,
+        kind: 'overdue' as const,
+        repo,
+        since: '2026-12-01',
+        what: ['audit'],
+      });
+      let scan: StallScan = { stalls: [overdue('alpha'), overdue('beta')], unread: [] };
+      const run = (repos: string[], now: Date) =>
+        check(store, ledger, () => scan, now, {
+          queueRepos: () => new Set(repos),
+          record: async (m: string) => void store.addBrief(m, now, undefined, { inboxOnly: true }),
+        });
+      assert.deepEqual(await run(['alpha'], at(0)), ['overdue:alpha:audit']);
+      const inbox = () => store.inbox() as { id: string; kind: string; message: string }[];
+      const kept = inbox().filter((d) => d.kind === 'brief_inbox');
+      assert.deepEqual(
+        kept.map((d) => d.message),
+        ['Nothing is moving:\n• Beta: audit overdue since 1 Dec.'],
+      );
+      assert.deepEqual(store.deliveryState(kept[0]!.id), {}, 'never queued for the phone');
+      await until(() => bot.sent.length === 1);
+      await wait(200);
+      assert.deepEqual(bot.sent, ['Nothing is moving:\n• Alpha: audit overdue since 1 Dec.']);
+      // An empty set (no queue has open steps) filters nothing: every overdue procedure is said, as before B-454-T03.
+      scan = { stalls: [overdue('gamma')], unread: [] };
+      assert.deepEqual(await run([], at(10)), ['overdue:gamma:audit']);
+      await until(() => bot.sent.length === 2);
+      assert.equal(inbox().filter((d) => d.kind === 'brief_inbox').length, 1);
+    } finally {
+      await channel.stop();
+      store.close();
+      await bot.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
