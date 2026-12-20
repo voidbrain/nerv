@@ -9,6 +9,7 @@ import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { runnersWithRoom } from '../src/queue-health.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -283,6 +284,17 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.notEqual(h.queues.agent(1, 1)!.ended, null, 'a dead, old claim ends');
     assert.equal(h.cards.length, 1, 'queuePass runs again and proposes the batch');
+  });
+
+  it('an outside claim by a runner whose process name is not known never ends, however old', async () => {
+    const h = harness();
+    h.queues.freeze(1, [A1]);
+    h.queues.start(1, A1, 'antigravity', new Date('2030-01-08T09:00:00.000Z'));
+    h.deps.agentAlive = (runner) => agentAlive(runner, () => '\n');
+    h.advance(10 * OUTSIDE_AGENT_TIMEOUT_MS);
+    await h.supervisor.tick();
+    assert.equal(h.queues.agent(1, 1)!.ended, null, 'an unknown runner is never taken for dead');
+    assert.equal(h.cards.length, 0);
   });
 
   it('a card over the 8 KB argument cap is not made, and says why', async () => {
