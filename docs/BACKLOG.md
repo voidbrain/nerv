@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 33 | 17 | 107 | 81 |
+| **This week** | 33 | 17 | 108 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 122 | 152 |
+| **Open** | 122 | 153 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 941.5 h agent + 30 h owner across 621 open steps of 119 features and 117 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 944.5 h agent + 30 h owner across 623 open steps of 119 features and 118 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1396,6 +1396,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-483-T01: [PR #2171](https://github.com/voidbrain/nerv/pull/2171) failing test first, then fix: print request routed to fleet.print (draft). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-486"></a>[🐞 B-486](#top)
+
+**Linux CI tests job cancelled at its 20-minute limit: test:coverage outgrew one runner**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-486-T01 — Find where the tests job's time goes and shard the suite with merged coverage (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20: the tests job (npm run test:coverage, timeout-minutes 20) was cancelled at 20 minutes in the runs of 11:22, 11:39 and 12:02 UTC (job 156203074825) and passed once in 15 minutes; validate and full-suite then fail as followers, so no PR or merge train lands. |
+| **Reproduce** | gh api --allow-escape-sequences repos/voidbrain/nerv/actions/jobs/156203074825/logs: every test passed (4137 tests, fail 0, cancelled 0) and the coverage report printed; the job was cancelled 1 s later, at the limit. |
+| **Check** | The Linux suite with coverage finishes well inside its limit on a full run, coverage still merged and checked against main's baseline, and validate stays the one required check under its name |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-486-t01"></a>B-486-T01 — Find where the tests job's time goes and shard the suite with merged coverage | — | 0 h | 2 h | Implemented; verification pending | ci-and-tests | [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded |
+| 🟢 Small | <a id="b-486-t02"></a>B-486-T02 — Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI | — | 0 h | 1 h | Planned | ci-and-tests | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-486.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-486-T01: [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
