@@ -227,6 +227,86 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
     );
     assert.equal(called, false);
   });
+
+  // B-489: the A1 machine preset takes its start and end gcode from `include` templates, not from its parents; a
+  // flattened copy without them slices the generic fdm_machine_common start gcode, and the A1 cancels the print.
+  const machineSlice = (dir: string): Record<string, unknown> => {
+    const inputPath = join(dir, 'foot.stl');
+    const outputPath = join(dir, 'foot.gcode.3mf');
+    writeFileSync(inputPath, 'solid foot\nendsolid foot\n', 'utf8');
+    profiles(dir, { 'material.json': {}, 'process.json': {} });
+    let machine: Record<string, unknown> = {};
+    sliceModelWithProfile(
+      { inputPath, outputPath, profileName: 'TPU' },
+      [
+        {
+          name: 'TPU',
+          machineProfile: join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+          processProfile: join(dir, 'process.json'),
+          materialProfile: join(dir, 'material.json'),
+        },
+      ],
+      (_bin, args) => {
+        const settings = args[args.indexOf('--load-settings') + 1]!;
+        machine = JSON.parse(readFileSync(settings.split(';')[0]!, 'utf8')) as Record<string, unknown>;
+        writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+        return '';
+      },
+    );
+    return machine;
+  };
+
+  it('B-489: the start and end gcode come from the include templates, over the parents, and include is dropped', () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'fdm_machine_common.json': {
+        machine_start_gcode: 'G0 Z20 F9000\nG28',
+        machine_end_gcode: 'M400',
+        gcode_flavor: 'marlin',
+      },
+      'fdm_bbl_3dp_001_common.json': { inherits: 'fdm_machine_common', machine_end_gcode: 'G1 X65 Y245' },
+      'Bambu Lab A1 0.4 nozzle template machine_start_gcode.json': {
+        name: 'Bambu Lab A1 0.4 nozzle template machine_start_gcode',
+        instantiation: 'false',
+        machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+      },
+      'Bambu Lab A1 0.4 nozzle template machine_end_gcode.json': {
+        name: 'Bambu Lab A1 0.4 nozzle template machine_end_gcode',
+        instantiation: 'false',
+        machine_end_gcode: ';===== A1 end =====',
+      },
+      'Bambu Lab A1 0.4 nozzle.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        instantiation: 'true',
+        inherits: 'fdm_bbl_3dp_001_common',
+        include: [
+          'Bambu Lab A1 0.4 nozzle template machine_start_gcode',
+          'Bambu Lab A1 0.4 nozzle template machine_end_gcode',
+        ],
+        printer_model: 'Bambu Lab A1',
+      },
+    });
+    assert.deepEqual(machineSlice(dir), {
+      machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+      machine_end_gcode: ';===== A1 end =====',
+      gcode_flavor: 'marlin',
+      name: 'Bambu Lab A1 0.4 nozzle',
+      instantiation: 'true',
+      printer_model: 'Bambu Lab A1',
+    });
+  });
+
+  it('B-489: a missing include template is an error naming it, and nothing is sliced', () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'Bambu Lab A1 0.4 nozzle.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        include: ['Bambu Lab A1 0.4 nozzle template machine_start_gcode'],
+        machine_start_gcode: 'G0 Z20 F9000\nG28',
+      },
+    });
+    assert.throws(() => machineSlice(dir), /Bambu Lab A1 0\.4 nozzle template machine_start_gcode\.json/);
+  });
 });
 
 describe('F-087-T03 hand off to Bambu Connect with the owner checklist', () => {
