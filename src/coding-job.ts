@@ -507,6 +507,12 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
+    // B-467-T04: the PR is open; naming it in the step's record is best effort and never undoes it.
+    try {
+      namePrInSteps({ worktreePath, repoPath, baseBranch, branch }, { remote, head }, prUrl, pushTimeoutMs);
+    } catch (e) {
+      console.error(`PR not named in its step's record: ${e instanceof Error ? e.message : String(e)}`);
+    }
     return { branch, remote, prUrl, head };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
@@ -524,6 +530,107 @@ export function pushBranchAndOpenPr(
     }
     throw e;
   }
+}
+
+/**
+ * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
+ * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
+ * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
+ * a branch that names no step falls back to the one task file the pushed head changes and marks `implemented` (none
+ * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
+ * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
+ * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
+ * checkout, so no job-written file is read or run. Returns the commit, or null when the step already names the PR,
+ * there is no step to name it in, or the URL holds no PR number.
+ */
+function namePrInSteps(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch' | 'branch'>,
+  pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
+  prUrl: string,
+  pushTimeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
+  if (!Number.isInteger(pr) || pr < 1) return null;
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
+  const { head, remote } = pushed;
+  const branch = request.branch.trim();
+  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const tasks = step
+    ? [`docs/work/tasks/${step}.json`]
+    : (pushedFiles(request, pushed) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const env = refWriteGitEnv(repoPath);
+  const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
+    execFileSync('git', args, {
+      cwd: repoPath,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: { ...env, ...extra },
+      timeout,
+      ...(input === undefined ? {} : { input }),
+    }).trim();
+  const named = new Map<string, string>();
+  for (const file of tasks) {
+    let task: { id?: unknown; status?: unknown; prs?: unknown };
+    try {
+      task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
+    } catch {
+      continue;
+    }
+    if (step ? task.id !== step : task.status !== 'implemented') continue;
+    const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
+    if (prs.some((p) => p?.pr === pr)) continue;
+    named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
+  }
+  if (named.size !== 1) return null;
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
+  let commit: string;
+  try {
+    const index = { GIT_INDEX_FILE: join(scratch, 'index') };
+    git(['read-tree', head], index);
+    for (const [file, text] of named) {
+      const blob = git(['hash-object', '-w', '--stdin'], index, text);
+      git(['update-index', '--cacheinfo', `100644,${blob},${file}`], index);
+    }
+    const tree = git(['write-tree'], index);
+    const email = 'nerv@users.noreply.invalid';
+    commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
+      GIT_AUTHOR_NAME: 'NERV',
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: 'NERV',
+      GIT_COMMITTER_EMAIL: email,
+    });
+    git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
+  // nothing moved, when a local change touches the step's file), then the branch moves.
+  let checkedOut = '';
+  try {
+    checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
+  } catch {
+    // A detached HEAD: no checkout of the branch here.
+  }
+  if (checkedOut === `refs/heads/${branch}`) git(['read-tree', '-m', '-u', head, commit]);
+  git(['update-ref', `refs/heads/${branch}`, commit, head]);
+  // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
+  const worktreePath = resolve(request.worktreePath);
+  if (worktreePath !== repoPath) {
+    try {
+      const jobEnv = jobWorktreeGitEnv(worktreePath);
+      const jobGit = (args: string[]) =>
+        execFileSync('git', args, { cwd: worktreePath, stdio: 'pipe', encoding: 'utf8', env: jobEnv }).trim();
+      if (jobGit(['rev-parse', '--verify', 'HEAD^{commit}']) === head) {
+        jobGit(['read-tree', '-m', '-u', head, commit]);
+        pointJobHead(worktreePath, commit);
+      }
+    } catch (e) {
+      console.error(
+        `PR #${pr} named in ${commit.slice(0, 8)}, but ${worktreePath} stays at ${head.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return commit;
 }
 
 /**
@@ -547,6 +654,34 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
   );
 }
 
+// B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
+// on POSIX, `taskkill /T` on Windows), exiting non-zero. Git's output passes through this runner, so only the runner
+// holds the caller's pipes: the caller waits for the runner alone, not for git's children (waiting on their inherited pipe
+// held the check to 2245 ms past a 500 ms limit on Windows CI). On Windows the runner waits for taskkill, since a
+// detached one ran after the runner left and git's children were already out of its reach.
+const TREE_RUNNER = `
+const { spawn, spawnSync } = require('node:child_process');
+const [limit, ...args] = JSON.parse(process.argv[1]);
+const win = process.platform === 'win32';
+const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
+let timedOut = false;
+const timer = setTimeout(() => {
+  timedOut = true;
+  if (win) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+  }
+  process.exit(124);
+}, limit);
+child.on('error', () => process.exit(127));
+child.on('close', (code) => {
+  clearTimeout(timer);
+  if (!timedOut) process.exitCode = code ?? 1;
+});
+`;
+
 /**
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
@@ -569,9 +704,19 @@ export function standingPushRefusal(
         env,
         timeout: timeoutMs,
       });
+    // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
+    // only git leaves its transport (ssh, upload-pack) running.
+    const remoteGit = (...args: string[]) =>
+      execFileSync(process.execPath, ['-e', TREE_RUNNER, JSON.stringify([timeoutMs, ...args])], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs + 10_000,
+      });
     const remote = request.remote?.trim() || 'origin';
     const ref = `refs/heads/${request.baseBranch.trim()}`;
-    const tip = git('ls-remote', '--', remote, ref)
+    const tip = remoteGit('ls-remote', '--', remote, ref)
       .split('\n')
       .map((l) => l.split('\t'))
       .find((p) => p[1] === ref)?.[0];
@@ -584,7 +729,7 @@ export function standingPushRefusal(
         return false;
       }
     };
-    if (!has()) git('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!has()) remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
     if (!has()) throw new Error('the base commit is missing');
     const files = git('diff', '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
       .split('\0')
