@@ -1,3 +1,4 @@
+import { knownActionFailure } from './action-failure.ts';
 import { dateTimeFormat } from './dates.ts';
 import { formatSortieTimings, type SortieTiming } from './timing.ts';
 /**
@@ -34,7 +35,12 @@ export function explainSortie(w: WhyInput): string {
     return w.replied ? 'Answered without taking any action.' : 'Closed without taking any action.';
   }
   const more = w.actions > 1 ? ` (${w.actions} actions)` : '';
-  if (l.ran === 'failed') return stop(clip(`${l.tool} failed: ${l.error ?? 'no reason recorded'}`));
+  if (l.ran === 'failed') {
+    // B-424: a known failure in plain words; its raw text stays in the sortie's events.
+    const known = l.error ? knownActionFailure(l.error) : null;
+    if (known) return `${l.tool} failed. ${known.en.reason} ${known.en.next}`;
+    return stop(clip(`${l.tool} failed: ${l.error ?? 'no reason recorded'}`));
+  }
   if (l.ran === 'done')
     return w.status === 'open'
       ? `${l.tool} ran; Misato is deciding the next step.`

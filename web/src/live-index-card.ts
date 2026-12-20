@@ -44,6 +44,7 @@ import {
 import {
   orderDepsFromGraph,
   reorderOutcome,
+  FOLLOW_SORTIE_MS,
   type OrderProposal,
   type SolutionOrderView,
 } from '../../src/solution-order.ts';
@@ -473,7 +474,7 @@ function readSideHidden(): boolean {
             [reapplyLabel]="t().liOrderReapply"
             [dropLabel]="t().liOrderDrop"
             [savingText]="t().liOrderSaving"
-            [waitingText]="t().liOrderWaiting"
+            [waitingText]="following() ? t().liOrderRunning : t().liOrderWaiting"
             [prUrls]="prUrl() ? [prUrl()!] : []"
             [prLabel]="t().liOrderPr"
             [errorText]="
@@ -953,12 +954,17 @@ export class LiveIndexCard implements OnInit {
   protected readonly saveStale = signal(false);
   protected readonly prUrl = signal('');
 
+  /** B-424: the gate's reply never came; the card follows the sortie for the outcome. */
+  protected readonly following = signal(false);
+
   private pending: {
     sortieId: string;
-    actionId: string;
-    approvalId: string;
+    actionId: string | null;
+    approvalId: string | null;
     refs: readonly string[];
     after: number;
+    /** B-424: when a follow without the gate's reply gives up. */
+    until?: number;
   } | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly filterLane = signal('');
@@ -1821,7 +1827,7 @@ export class LiveIndexCard implements OnInit {
       })) as {
         outcome: string;
         sortieId: string;
-        actionId: string;
+        actionId?: string;
         approvalId?: string;
         reason?: string;
         result?: { prUrl?: string };
@@ -1830,10 +1836,24 @@ export class LiveIndexCard implements OnInit {
         this.finishSave(act.result.prUrl, refs);
         return;
       }
-      if (act.outcome === 'approval' && act.approvalId) {
+      if (act.outcome === 'approval' && act.approvalId && act.actionId) {
         this.pending = { sortieId: act.sortieId, actionId: act.actionId, approvalId: act.approvalId, refs, after: 0 };
         this.saveState.set('waiting');
         this.startPolling();
+        return;
+      }
+      if (act.outcome === 'running') {
+        this.pending = {
+          sortieId: act.sortieId,
+          actionId: null,
+          approvalId: null,
+          refs,
+          after: 0,
+          until: Date.now() + FOLLOW_SORTIE_MS,
+        };
+        this.saveState.set('waiting');
+        this.startPolling();
+        this.following.set(true);
         return;
       }
       this.failSave(act.reason ?? 'the reorder was refused', false);
@@ -1883,6 +1903,7 @@ export class LiveIndexCard implements OnInit {
   private stopPolling(): void {
     if (this.pollTimer !== null) clearInterval(this.pollTimer);
     this.pollTimer = null;
+    this.following.set(false);
   }
 
   private async pollOutcome(): Promise<void> {
@@ -1904,7 +1925,9 @@ export class LiveIndexCard implements OnInit {
         this.pending = null;
         this.saveState.set('error');
         this.saveMessage.set(outcome.state === 'rejected' ? this.t().liOrderRejected : this.t().liOrderExpired);
-      }
+      } else if (outcome.state === 'stopped')
+        this.failSave(outcome.reason ? this.t().liOrderRefused + ' ' + outcome.reason : this.t().liOrderStopped, false);
+      else if (p.until !== undefined && Date.now() > p.until) this.failSave(this.t().liOrderLostTrack, false);
     } catch {
       /* A failed poll keeps the card waiting; the next one retries. */
     }

@@ -27,6 +27,14 @@ export class RpcFault extends Error {
     this.code = code;
   }
 }
+/** B-424: an owner action whose gate call outlived the bus timeout; it may still finish in its sortie, so follow that. */
+export class ActionStillRunning extends RpcFault {
+  readonly sortieId: string;
+  constructor(sortieId: string, message: string) {
+    super(-32001, message);
+    this.sortieId = sortieId;
+  }
+}
 /** F-089-T06: the nervous process refused an action before its gate (a browser click it cannot bind); the message is for Misato. */
 export const REFUSED_BEFORE_GATE = -32011;
 const ajv = new Ajv({ allErrors: false, strict: true });
