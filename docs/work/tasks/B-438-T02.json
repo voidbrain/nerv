@@ -4,7 +4,7 @@
   "parent": "B-438",
   "title": "NERV retries naming a queue job's PR after a failed push, and a PR still unnamed gets a state the PR poller retries",
   "goal": "A transient push error while NERV names a job's PR in its step's record never leaves the PR failing check:pr-record behind a log line",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a transient push error (SSL_ERROR_SYSCALL, reset, timeout) while naming the PR is retried with backoff and the step names the PR",
     "A naming that still fails leaves the PR a stored 'not named' state and an inbox notice; the PR poller retries it on its next tick (every 60 s while one waits), marks it named, and gives up visibly after its attempts",

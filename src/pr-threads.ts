@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import type { PrNaming } from './coding-job.ts';
 import { defaultGhAsync } from './coding-job-view.ts';
 import type { ReviewClass } from './review-class.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -28,7 +29,14 @@ CREATE TABLE IF NOT EXISTS thread_messages(
 CREATE TABLE IF NOT EXISTS pr_review_classes(
   subject TEXT PRIMARY KEY,
   class TEXT NOT NULL CHECK(class IN ('none','quick','design','security')),
-  set_at TEXT NOT NULL)`;
+  set_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS pr_namings(
+  subject TEXT PRIMARY KEY,
+  naming TEXT NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('not named','named','given up')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  error TEXT NOT NULL,
+  updated TEXT NOT NULL)`;
 
 export type PrLabel =
   | 'checks pending'
@@ -202,12 +210,53 @@ export class PrThreads {
   waiting(): boolean {
     return [...this.waiters.values()].some((w) => w.length > 0);
   }
+
+  /** B-438-T02: NERV opened the PR but could not name it in its step's record; kept as `not named` for the poller. */
+  notNamed(subject: string, naming: PrNaming, error: string): void {
+    this.db
+      .prepare(
+        "INSERT INTO pr_namings(subject, naming, state, error, updated) VALUES(?, ?, 'not named', ?, ?) ON CONFLICT(subject) DO UPDATE SET naming=excluded.naming, state='not named', attempts=0, error=excluded.error, updated=excluded.updated",
+      )
+      .run(subject, JSON.stringify(naming), error, new Date().toISOString());
+  }
+
+  /** B-438-T02: the open PRs still `not named`, oldest first. */
+  unnamed(): { subject: string; naming: PrNaming; attempts: number; error: string }[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT n.subject, n.naming, n.attempts, n.error FROM pr_namings n JOIN threads t ON t.subject=n.subject WHERE n.state='not named' AND COALESCE(json_extract(t.labels,'$.state'),'open')='open' ORDER BY n.updated, n.subject",
+        )
+        .all() as { subject: string; naming: string; attempts: number; error: string }[]
+    ).map((r) => ({ ...r, naming: JSON.parse(r.naming) as PrNaming }));
+  }
+
+  /** B-438-T02: a retry's outcome: `named`, or one more failed try (`given up` once `attempts` are spent). */
+  namingTried(subject: string, outcome: { error?: string; attempts: number }): 'named' | 'not named' | 'given up' {
+    const row = this.db.prepare('SELECT attempts FROM pr_namings WHERE subject=?').get(subject) as
+      { attempts: number } | undefined;
+    const attempts = (row?.attempts ?? 0) + 1;
+    const state = outcome.error === undefined ? 'named' : attempts >= outcome.attempts ? 'given up' : 'not named';
+    this.db
+      .prepare('UPDATE pr_namings SET state=?, attempts=?, error=COALESCE(?, error), updated=? WHERE subject=?')
+      .run(state, attempts, outcome.error ?? null, new Date().toISOString(), subject);
+    return state;
+  }
+}
+
+/** B-438-T02: how the poller tries again to name a PR in its step's record, and tells the owner how it went. */
+export interface PrNamingRetry {
+  name: (naming: PrNaming) => unknown;
+  notify: (message: string) => void;
+  /** Tries before it gives up; 5 by default. */
+  attempts?: number;
 }
 
 /** The one poller inside NERV: reads only open PRs that have a thread, with the owner's `gh` login. */
 export class PrPoller {
   private readonly threads: PrThreads;
   private readonly gh: (args: string[]) => string | Promise<string>;
+  private readonly naming?: PrNamingRetry;
   private timer?: ReturnType<typeof setTimeout>;
   /** B-436-T02: a tick still running; the next one is skipped. */
   private running = false;
@@ -216,14 +265,16 @@ export class PrPoller {
   constructor(
     threads: PrThreads,
     gh: (args: string[]) => string | Promise<string> = (args) => defaultGhAsync(args, process.cwd()),
+    naming?: PrNamingRetry,
   ) {
     this.threads = threads;
     this.gh = gh;
+    if (naming) this.naming = naming;
   }
 
-  /** Every 60 s while a wait is on a PR; every 10 minutes otherwise. */
+  /** Every 60 s while a wait is on a PR or a PR waits to be named (B-438-T02); every 10 minutes otherwise. */
   nextDelayMs(): number {
-    return this.threads.waiting() ? 60_000 : 600_000;
+    return this.threads.waiting() || (this.naming && this.threads.unnamed().length) ? 60_000 : 600_000;
   }
 
   /** B-436-T02: `gh` runs as an asynchronous child process, so a poll never holds the nervous event loop. */
@@ -238,6 +289,7 @@ export class PrPoller {
   }
 
   private async poll(): Promise<void> {
+    if (this.naming) this.retryNaming(this.naming);
     for (const subject of this.threads.open()) {
       const [repo, number] = subject.split('#') as [string, string];
       try {
@@ -254,6 +306,28 @@ export class PrPoller {
       } catch (e) {
         console.error(`PR poll of ${subject} failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
       }
+    }
+  }
+
+  // B-438-T02: one more try for each open PR NERV could not name in its step's record.
+  private retryNaming(retry: PrNamingRetry): void {
+    for (const { subject, naming } of this.threads.unnamed()) {
+      const pr = `PR #${subject.split('#')[1]}`;
+      let error: string | undefined;
+      try {
+        retry.name(naming);
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      }
+      const state = this.threads.namingTried(subject, {
+        attempts: retry.attempts ?? 5,
+        ...(error === undefined ? {} : { error }),
+      });
+      if (state === 'named') retry.notify(`${pr} is now named in its step's record.`);
+      else if (state === 'given up')
+        retry.notify(
+          `${pr} is still not named in its step's record, and NERV stopped trying: ${error}. Name it by hand.`,
+        );
     }
   }
 

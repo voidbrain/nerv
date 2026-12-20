@@ -22,6 +22,7 @@ import { factKey } from './memory.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
+import { nameOpenedPr } from './coding-job.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
@@ -78,7 +79,11 @@ try {
   console.error(`Queue grant pushes not resumed: ${e instanceof Error ? e.message : String(e)}`);
 }
 // F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
-const prPoller = new PrPoller(store.prThreads);
+// B-438-T02: it also tries again to name, in its step's record, a PR NERV opened but could not name.
+const prPoller = new PrPoller(store.prThreads, undefined, {
+  name: (naming) => nameOpenedPr(naming),
+  notify: (message) => store.addCodingJobNotice(message),
+});
 prPoller.start();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.

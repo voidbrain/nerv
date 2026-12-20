@@ -14,7 +14,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener } from './coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -371,6 +371,14 @@ export class Store {
   }
   watchPr(url: string, reviewClass?: ReviewClass): void {
     this.prThreads.watch(url, reviewClass);
+  }
+  /** B-438-T02: a PR NERV opened but could not name in its step's record: kept for the PR poller, and in the inbox. */
+  prNotNamed(naming: PrNaming, error: string): void {
+    this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
+    const pr = /\/pull\/(\d+)/.exec(naming.prUrl)?.[1];
+    this.addCodingJobNotice(
+      `PR #${pr} is not named in its step's record (${error.replace(/\s+/g, ' ').slice(0, 300)}); NERV tries again within a minute.`,
+    );
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {

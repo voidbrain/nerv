@@ -115,6 +115,19 @@ export interface CodingJobPushResult {
   prUrl: string;
   /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
   head: string;
+  /** B-438-T02: the PR is open but its step's record does not name it yet; NERV keeps it and tries again. */
+  unnamed?: { naming: PrNaming; error: string };
+}
+
+/** B-438-T02: what naming an opened PR in its step's record needs, kept so a failed naming can be tried again. */
+export interface PrNaming {
+  worktreePath: string;
+  repoPath: string;
+  baseBranch: string;
+  branch: string;
+  remote: string;
+  head: string;
+  prUrl: string;
 }
 
 /**
@@ -146,6 +159,12 @@ export const GH_MISSING =
 
 /** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
 const PUSH_TIMEOUT_MS = 120_000;
+/** B-438-T02: the waits before the second and third try of a naming push that failed on the network. */
+const NAMING_RETRY_MS = [2_000, 5_000];
+// B-438-T02: a push that failed on the way (TLS, DNS, a reset or a stop at its limit), not one the remote refused.
+const TRANSIENT_PUSH =
+  /SSL|TLS|unable to access|Could not resolve host|Failed to connect|Connection (?:reset|refused|timed out)|Operation timed out|timed out|early EOF|RPC failed|remote end hung up|Empty reply|did not finish within/i;
+const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const GH_TIMEOUT_MS = 60_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
@@ -563,6 +582,7 @@ export function pushBranchAndOpenPr(
   request: CodingJobPushRequest,
   opener: CodingJobPrOpener = defaultPrOpener,
   pushTimeoutMs = PUSH_TIMEOUT_MS,
+  namingRetryMs = NAMING_RETRY_MS,
 ): CodingJobPushResult {
   const worktreePath = resolve(request.worktreePath);
   const remote = request.remote?.trim() || 'origin';
@@ -609,11 +629,15 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
-    // B-467-T04: the PR is open; naming it in the step's record is best effort and never undoes it.
+    // B-467-T04: the PR is open; naming it in the step's record never undoes it. B-438-T02: a naming that still fails
+    // comes back with the PR, so NERV keeps it and tries again.
+    const naming: PrNaming = { worktreePath, repoPath, baseBranch, branch, remote, head, prUrl };
     try {
-      namePrInSteps({ worktreePath, repoPath, baseBranch, branch }, { remote, head }, prUrl, pushTimeoutMs);
+      nameOpenedPr(naming, namingRetryMs, pushTimeoutMs);
     } catch (e) {
-      console.error(`PR not named in its step's record: ${e instanceof Error ? e.message : String(e)}`);
+      const error = e instanceof Error ? e.message : String(e);
+      console.error(`PR not named in its step's record: ${error}`);
+      return { branch, remote, prUrl, head, unnamed: { naming, error } };
     }
     return { branch, remote, prUrl, head };
   } catch (e) {
@@ -635,6 +659,19 @@ export function pushBranchAndOpenPr(
 }
 
 /**
+ * B-438-T02: names an opened PR in its step's record (namePrInSteps), trying a push that failed on the network again
+ * after each wait in `retryMs`; the PR poller calls it again for a PR whose naming still failed.
+ */
+export function nameOpenedPr(
+  naming: PrNaming,
+  retryMs = NAMING_RETRY_MS,
+  pushTimeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const { worktreePath, repoPath, baseBranch, branch, remote, head, prUrl } = naming;
+  return namePrInSteps({ worktreePath, repoPath, baseBranch, branch }, { remote, head }, prUrl, pushTimeoutMs, retryMs);
+}
+
+/**
  * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
  * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
  * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
@@ -650,6 +687,7 @@ function namePrInSteps(
   pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
   prUrl: string,
   pushTimeoutMs = PUSH_TIMEOUT_MS,
+  retryMs = NAMING_RETRY_MS,
 ): string | null {
   const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
   if (!Number.isInteger(pr) || pr < 1) return null;
@@ -695,13 +733,29 @@ function namePrInSteps(
     }
     const tree = git(['write-tree'], index);
     const email = 'nerv@users.noreply.invalid';
+    // B-438-T02: dated as the approved commit, so a later try builds the same commit: a push that reached the remote
+    // before its connection failed is then up to date, not refused.
+    const date = `@${git(['show', '-s', '--format=%ct', head])} +0000`;
     commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
       GIT_AUTHOR_NAME: 'NERV',
       GIT_AUTHOR_EMAIL: email,
+      GIT_AUTHOR_DATE: date,
       GIT_COMMITTER_NAME: 'NERV',
       GIT_COMMITTER_EMAIL: email,
+      GIT_COMMITTER_DATE: date,
     });
-    git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
+        break;
+      } catch (e) {
+        const error = timedOut('git push', pushTimeoutMs, e);
+        const wait = retryMs[attempt];
+        if (wait === undefined || !TRANSIENT_PUSH.test(error instanceof Error ? error.message : String(error)))
+          throw error;
+        pause(wait);
+      }
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
