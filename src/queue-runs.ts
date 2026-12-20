@@ -353,7 +353,13 @@ export function changeQueueAgent<S extends RunSettings>(
   if (!RUNNERS.includes(runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   modelChoice(runner, [], model);
-  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, runner, model } : r)) };
+  // F-213-T06: a dollar cap belongs to a claude-sdk run; another runner drops it.
+  const changed = (r: QueueRun): QueueRun => {
+    if (runner === 'claude-sdk') return { ...r, runner, model };
+    const { capUsd: _cap, capSince: _since, ...rest } = r;
+    return { ...rest, runner, model };
+  };
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed(r) : r)) };
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
