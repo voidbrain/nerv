@@ -840,7 +840,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'physical',
     about:
       "Starts one print of a sliced .gcode.3mf on this base's LAN printer from the external spool, after the owner's approval card; refuses if the printer is busy or the spool's material differs. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string}',
+    args: '{"gcode3mfPath": string, "material": string, "parts"?: string, "drone"?: string, "sha256"?: string}',
   },
   {
     name: 'browser.click',
@@ -2000,7 +2000,11 @@ function executeRaw(
       );
     }
     case 'printer.start': {
-      only(args, ['gcode3mfPath', 'material']);
+      // B-497-T01: parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
+      only(args, ['gcode3mfPath', 'material', 'parts', 'drone', 'sha256']);
+      for (const key of ['parts', 'drone', 'sha256'])
+        if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
+          throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
       const home = backend.home;
       const printer = home ? readConfig(home).prints?.printer : undefined;
       if (!home || !printer)

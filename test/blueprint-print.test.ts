@@ -382,3 +382,26 @@ test('B-497-T01: the printer.start arguments name the plate parts, the drone and
     sha256: `${hash(FOOT_LEFT)}, ${hash(FOOT_RIGHT)}`,
   });
 });
+
+// B-497 (owner 2026-12-20): "retro", "culo" and "antenne" name the O4 antennas back bumper, "pinna" the GPS buzzer
+// fin; a two-part request with them is one plate with no question back. The camera bumper must not match "retro".
+const SMOKE_BACK: FixturePart[] = [
+  ...SMOKE,
+  { part: 'o4-antennas-back-bumper', name: 'O4 antennas, back bumper', side: 'none', qty: 1 },
+  { part: 'aos5-camera-bumper', name: 'AOS 5 camera bumper', side: 'none', qty: 1 },
+];
+for (const phrase of [
+  'stampa la pinna e il retro di smoke',
+  'stampa la pinna e il culo di Smoke',
+  'stampa la pinna e le antenne di Smoke',
+  'print the fin and the back of Smoke',
+]) {
+  test(`B-497: "${phrase}" puts the GPS buzzer fin and the back bumper on one plate`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    assert.deepEqual(request.part, smokeFile('gps-buzzer-fin'));
+    assert.deepEqual(request.others, [{ ...smokeFile('o4-antennas-back-bumper'), copies: 1 }]);
+    assert.equal(request.prints, 1);
+  });
+}

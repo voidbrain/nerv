@@ -107,8 +107,11 @@ export interface PrintPartReply {
   estimate?: SliceResult['estimate'];
   /** The `bambu.handoff` arguments to propose next (Blue: the owner's approval card). */
   handoff?: Record<string, string | number>;
-  /** F-087-T08: the `printer.start` arguments, when the slicing base has a LAN printer (Blue too); proposed instead. */
-  lanPrint?: { gcode3mfPath: string; material: string };
+  /**
+   * F-087-T08: the `printer.start` arguments, when the slicing base has a LAN printer (Blue too); proposed instead.
+   * B-497-T01: they name the parts on the file, the drone and each part file's SHA-256, for Casper and the owner's card.
+   */
+  lanPrint?: { gcode3mfPath: string; material: string; parts?: string; drone?: string; sha256: string };
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
   handoffBase?: string;
@@ -469,6 +472,8 @@ export interface PreparedPrint {
   externalSpool: boolean;
   /** F-087-T05: what the printability check found, in the owner's language. */
   check?: string;
+  /** B-497-T01: the parts on the plate ("AOS 5 foot (left) x1 and …") and the drone, as printer.start names them. */
+  label?: { parts: string; drone: string };
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -549,6 +554,7 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
       material: part.material,
       externalSpool: part.externalSpool,
       check: check.text,
+      label: { parts: `${part.name} x${per}`, drone: who },
     },
     content: read.content,
   };
@@ -607,7 +613,12 @@ export function finishPrintPart(
   // F-087-T08: the printer starts from the external spool only, one print per approval.
   const lanPrint =
     outcome.lanPrinter && prepared.externalSpool
-      ? { gcode3mfPath: outcome.outputPath, material: prepared.material }
+      ? {
+          gcode3mfPath: outcome.outputPath,
+          material: prepared.material,
+          ...prepared.label,
+          sha256: [request.part, ...(request.others ?? [])].map((part) => part.sha256).join(', '),
+        }
       : undefined;
   const card = lanPrint
     ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${prepared.material} on the external spool first.`

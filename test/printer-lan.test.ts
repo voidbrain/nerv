@@ -428,6 +428,24 @@ describe('F-087-T08: printer.start through the gate', () => {
     }
   });
 
+  it('B-497-T01: printer.start refuses a non-string or oversized parts, drone or sha256 and an unknown argument', () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-lan-args-'));
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    try {
+      const printer = fakePrinter();
+      store.printerConnect = printer.connect;
+      const args = { gcode3mfPath: join(home, 'prints-out', 'x.gcode.3mf'), material: 'TPU' };
+      for (const key of ['parts', 'drone', 'sha256'])
+        for (const bad of [4, 'x'.repeat(1001)])
+          assert.throws(() => execute(store, 'printer.start', { ...args, [key]: bad }), /up to 1000 characters/);
+      assert.throws(() => execute(store, 'printer.start', { ...args, copies: 2 }), /Arguments allowed/);
+      assert.deepEqual(printer.ports, []);
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it('a base without prints.printer or without the access code refuses and sends nothing', () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-lan-none-'));
     const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
