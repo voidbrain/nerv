@@ -4,7 +4,7 @@
   "parent": "F-241",
   "title": "Verdicts posted on the PR: a marked comment with APPROVE or CHANGES, findings, reviewed head and reviewer kind",
   "goal": "Verdicts posted on the PR: a marked comment with APPROVE or CHANGES, findings, reviewed head and reviewer kind",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A tool or helper in tools/ posts each review as a PR comment with a fixed marker: the verdict APPROVE or CHANGES, the findings, the reviewed head commit and the reviewer kind (quick, design, security/design); a test covers the comment it writes and rejects a missing verdict or head",
     "The coordinator's reviewer agents and NERV's own reviews both post through it"
@@ -37,6 +37,10 @@
     {
       "pr": 1958,
       "note": "records PR"
+    },
+    {
+      "pr": 2154,
+      "note": "tools/post-review.mjs"
     }
   ],
   "areas": [
