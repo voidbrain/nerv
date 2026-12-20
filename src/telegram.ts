@@ -240,9 +240,11 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${c.args.oldText}” → “${c.args.text}”`
-      : githubCardText(c.tool, c.args, 'en') !== null
-        ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
-        : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
+      : c.tool === 'coding.install_package'
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${String(c.args.why)}`
+        : githubCardText(c.tool, c.args, 'en') !== null
+          ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
+          : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
     detail,
