@@ -4,7 +4,7 @@
   "parent": "B-447",
   "title": "Failing test first: a standing approval with no end time gets a default 12-hour end time",
   "goal": "Failing test first: a standing approval with no end time gets a default 12-hour end time",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision B-447-T04 (1 B): a standing queue approval proposed without an end time gets one 12 hours after approval; the card shows the end time and the owner can raise it; the step limit stays optional with no default; a test fails before the change"
   ],
@@ -36,6 +36,10 @@
     {
       "pr": 1968,
       "note": "owner answer recorded"
+    },
+    {
+      "pr": 2180,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
