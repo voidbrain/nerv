@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-454-T05",
+  "parent": "B-454",
+  "title": "A test proves inbox-only stall notices are written at once, not held by the 30-minute window",
+  "goal": "A test proves inbox-only stall notices are written at once, not held by the 30-minute window",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: after the first check, another repository's overdue notice is already in the inbox (Beta's brief_inbox exists after run(['alpha'], at(0))); moving the write after the window return fails it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

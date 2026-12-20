@@ -240,6 +240,7 @@
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/workshop-river-landing.browser.mjs",
+        "test/workshop-river-batch-menu.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
         "test/workshop-scrollbars.browser.mjs",
         "test/workshop-backlog.browser.mjs",
@@ -318,10 +319,12 @@
         "test/comms-trace.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",
+        "test/paste-blocks-phone.browser.mjs",
         "test/dashboard-dates.browser.mjs",
         "test/gauntlet-page.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
-        "test/forecast-one-source.browser.mjs"
+        "test/forecast-one-source.browser.mjs",
+        "test/forecast-saves-order.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
@@ -371,6 +374,7 @@
         "test/push-opened.browser.mjs",
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
+        "test/surface-join.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/reminders-inbox.browser.mjs",
         "test/workshop-river-panels.browser.mjs",
@@ -395,7 +399,8 @@
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-queue-menu.browser.mjs",
         "test/workshop-river-past.browser.mjs",
-        "test/workshop-river-carried.browser.mjs"
+        "test/workshop-river-carried.browser.mjs",
+        "test/workshop-river-carried-card.browser.mjs"
       ],
       "families": [
         "workshop-river",
@@ -443,7 +448,8 @@
         "test/mobile-viewport.browser.mjs",
         "test/updater-status.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
-        "test/queue-pr-wait.browser.mjs"
+        "test/queue-pr-wait.browser.mjs",
+        "test/river-queue-health.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -470,7 +476,8 @@
         "test/workshop-runner.browser.mjs",
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
-        "test/workshop-project-chip.browser.mjs"
+        "test/workshop-project-chip.browser.mjs",
+        "test/reorder-follow.browser.mjs"
       ],
       "families": [
         "workshop-graph",

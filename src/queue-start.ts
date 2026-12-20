@@ -210,7 +210,7 @@ export function parseAllowCard(value: unknown): AllowCard {
 export function allowRequest(
   card: AllowCard,
   language: 'en' | 'it',
-  options: { now: Date; timeZone?: string },
+  options: { now: Date; timeZone?: string; repos?: readonly string[] },
 ): string {
   const on = `${card.runner}${card.model === 'default' ? '' : ` ${card.model}`}`;
   const letter = queueName(card.queue);
@@ -230,10 +230,14 @@ export function allowRequest(
     : n
       ? `for ${n} ${n === 1 ? 'step' : 'steps'} or until you stop it`
       : 'until you stop it';
+  // B-447-T02: the card names the repositories the approval covers (codingRepos, or the fewer the queue is limited to).
+  const repos = options.repos?.length ? options.repos.join(', ') : null;
+  const inIt = repos ? ` (repository: ${repos})` : '';
+  const inEn = repos ? ` (${options.repos!.length === 1 ? 'repository' : 'repositories'}: ${repos})` : '';
   // Review of #1888: the card says the grant outlives a service restart.
   return language === 'it'
-    ? `${letter} gira su ${on} ${it}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
-    : `${letter} runs on ${on} ${en}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
+    ? `${letter} gira su ${on} ${it}${inIt}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
+    : `${letter} runs on ${on} ${en}${inEn}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
 }
 
 /**
@@ -248,7 +252,9 @@ export function approveQueueAllow(
 ): { queue: number; approved: true; until: string | null } {
   const card = parseAllowCard(args);
   const s = stores.grants.standing(card.queue);
-  if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId)
+  // B-444-T04: the card is visible to the owner as soon as the Ledger writes it, before the supervisor writes its id on the
+  // grant (`approval` null). An approval in that gap is for this grant when every check below holds, and binds the card.
+  if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId))
     throw new Error(
       `This card is not the card ${queueName(card.queue)} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
     );
@@ -264,6 +270,7 @@ export function approveQueueAllow(
   )
     throw new Error("The card's runner, model or end differ from the ones proposed for this queue: nothing runs.");
   if (s.until !== null && s.until <= now.toISOString()) throw new Error("The card's end has passed: nothing runs.");
+  if (s.approval === null) stores.grants.setStandingApproval(s.id, approvalId);
   if (!stores.grants.approveStanding(s.id, approvalId, now)) throw new Error('This card was already decided.');
   return { queue: card.queue, approved: true, until: s.until };
 }
@@ -351,10 +358,13 @@ export function approveQueueNight(
   const approved: number[] = [];
   for (const q of card.queues) {
     const s = stores.grants.standing(q.queue);
-    if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId) continue;
+    // B-444-T06: as queue.allow (B-444-T04), a grant whose card id the supervisor has not written yet (`approval` null) is
+    // this card's when every check below holds, and binds it; a different card id still refuses.
+    if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId)) continue;
     if (q.queue > stores.count || stores.queues.control(q.queue)) continue;
     if (s.runner !== q.runner || s.model !== q.model || s.until !== q.until || s.steps !== null) continue;
     if (s.until! <= now.toISOString()) continue;
+    if (s.approval === null) stores.grants.setStandingApproval(s.id, approvalId);
     if (stores.grants.approveStanding(s.id, approvalId, now)) approved.push(q.queue);
   }
   if (!approved.length) throw new Error('This card is not the card any queue waits for: nothing runs.');

@@ -8,7 +8,8 @@ import type { ToolDoc } from './misato.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener } from './coding-job.ts';
+import { prReviewClass, type ReviewClass } from './review-class.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -111,7 +112,7 @@ export interface ReminderBackend {
   desktop?: DesktopControl;
   codingPrOpener?: CodingJobPrOpener;
   /** F-173-T03: opens the thread of a PR NERV opened, which the PR poller then follows. */
-  watchPr?: (url: string) => void;
+  watchPr?: (url: string, reviewClass?: ReviewClass) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -197,6 +198,10 @@ export const builtinTools: Tool[] = [
   { name: 'memory.remember', effect: 'write-local', inverse: 'memory.forget', owner: true },
   { name: 'memory.edit', effect: 'write-local', owner: true },
   { name: 'memory.forget', effect: 'write-local', removes: true },
+  // B-443-T02: a recalled episode stops coming back only after the owner approves its card; restoring it is the undo.
+  // Not offered to Misato yet (UNLISTED_DESCRIPTORS): her tool docs have no room until B-420-T02 (B-443-T03).
+  { name: 'memory.forget_episode', effect: 'write-local', inverse: 'memory.restore_episode', owner: true },
+  { name: 'memory.restore_episode', effect: 'write-local', inverse: 'memory.forget_episode', owner: true },
   { name: 'docs.list', effect: 'read' },
   { name: 'docs.show', effect: 'read' },
   { name: 'docs.compute', effect: 'read' },
@@ -259,8 +264,12 @@ export const builtinTools: Tool[] = [
   // F-084-T03: pushing a coding-job branch and opening a PR is Orange behind owner approval; F-224: every call waits
   // for the owner's card, so NERV's own proposal of it can never be granted by a Casper verdict.
   { name: 'coding.push_pr', effect: 'write-external', card: true },
+  // F-228-T05: an unknown npm package a coding job asked for: NERV's own card, so no verdict or lane ever installs it.
+  // Not offered to Misato (UNLISTED_DESCRIPTORS): only the coding job's package request proposes it.
+  { name: 'coding.install_package', effect: 'write-external', card: true },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
-  { name: 'solution.reorder_pr', effect: 'write-external' },
+  // B-424: every call waits for the owner's card (docs/decisions/workshop-v2.md), so a Casper approval never grants it.
+  { name: 'solution.reorder_pr', effect: 'write-external', card: true },
   // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
   { name: 'solution.positions_pr', effect: 'write-external' },
   // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
@@ -350,6 +359,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'memory.remember': 'memory',
   'memory.edit': 'memory',
   'memory.forget': 'memory',
+  'memory.forget_episode': 'memory',
+  'memory.restore_episode': 'memory',
   'lists.add_items': 'lists',
   'lists.show': 'lists',
   'lists.set_done': 'lists',
@@ -393,6 +404,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'desktop.record': 'agency',
   'desktop.replay': 'agency',
   'coding.push_pr': 'agency',
+  'coding.install_package': 'agency',
   'solution.reorder_pr': 'agency',
   'solution.positions_pr': 'agency',
   'solution.area_edit_pr': 'agency',
@@ -947,9 +959,16 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 });
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
- * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise).
+ * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
+ * and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
+  'coding.install_package': {
+    about:
+      "NERV's own card for an npm package a coding job asked for that no repository of the owner uses; installs it with scripts off only after the owner's approval.",
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string}',
+  },
   'lane.approve': {
     about:
       'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
@@ -970,6 +989,11 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
       "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
     args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time}]}',
   },
+  'memory.forget_episode': {
+    about: 'Stops recalling an episode; it stays in history. Owner card.',
+    args: '{"id": episode id}',
+  },
+  'memory.restore_episode': { about: 'Recalls a forgotten episode again. Owner card.', args: '{"id": episode id}' },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
     args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',
@@ -1417,6 +1441,15 @@ function executeRaw(
     case 'memory.forget':
       only(args, ['id']);
       return { forgotten: backend.memory.forget(text(args, 'id'), 'misato') };
+    case 'memory.forget_episode':
+    case 'memory.restore_episode': {
+      only(args, ['id']);
+      const id = text(args, 'id');
+      const forget = tool === 'memory.forget_episode';
+      const changed = forget ? backend.memory.forgetEpisode(id, 'misato') : backend.memory.restoreEpisode(id, 'misato');
+      if (!changed) throw new Error(`No ${forget ? 'recallable' : 'forgotten'} episode with id ${id}.`);
+      return { id, forgotten: forget };
+    }
     case 'batteries.list':
       only(args, []);
       if (!backend.batteries) throw new Error('Battery registry is not available here.');
@@ -1738,25 +1771,34 @@ function executeRaw(
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
-      const pushed = pushBranchAndOpenPr(
-        {
-          worktreePath: text(args, 'worktreePath'),
-          branch: text(args, 'branch'),
-          baseBranch: text(args, 'baseBranch'),
-          title: text(args, 'title'),
-          head: text(args, 'head'),
-          ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
-          ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
-        },
-        backend.codingPrOpener,
-      );
-      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing.
+      const request = {
+        worktreePath: text(args, 'worktreePath'),
+        branch: text(args, 'branch'),
+        baseBranch: text(args, 'baseBranch'),
+        title: text(args, 'title'),
+        head: text(args, 'head'),
+        ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
+        ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
+      };
+      const pushed = pushBranchAndOpenPr(request, backend.codingPrOpener);
+      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
+      // review class is set now, from the files the pushed head changes, and stored with the thread.
       try {
-        backend.watchPr?.(pushed.prUrl);
+        backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
       }
       return pushed;
+    }
+    case 'coding.install_package': {
+      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
+      if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
+      if (!context.sortieId) throw new Error('coding.install_package needs a sortie.');
+      if (!context.ownerApproved) throw new Error('coding.install_package runs only from the owner’s approved card.');
+      return backend.codingJobs.approvePackage(
+        { runId: text(args, 'runId'), name: text(args, 'name'), version: text(args, 'version') },
+        context.sortieId,
+      );
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);

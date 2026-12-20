@@ -97,6 +97,7 @@ import {
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
+import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -296,7 +297,8 @@ function storedFlag(key: string): boolean {
         [milestones]="milestones()"
         [parked]="pool().parked"
         [labels]="labels()"
-        [stacked]="shownNames()"
+        [stacked]="stackedBatches()"
+        [stackedNote]="true"
         [openGroups]="openGroups()"
         [(zoom)]="zoom"
         [tools]="false"
@@ -307,7 +309,7 @@ function storedFlag(key: string): boolean {
         (apply)="applyWhatIf()"
         (discard)="discardWhatIf()"
         [(selected)]="selected"
-        (stackToggle)="stackToggle($event)"
+        (stackToggle)="bandStackToggle($event)"
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
@@ -410,6 +412,10 @@ function storedFlag(key: string): boolean {
       }
     </div>
   `,
+  // B-458-T01: Bricks cuts a stacked card's second line with an ellipsis, so a carried step's reason pushed its hours
+  // and finish out of view; the styles let that line wrap, so it always ends with them and the reason stays readable.
+  // An override of Bricks' internal classes (.bx-sc-two .bx-sc-meta-text) until 🧱 Bricks:B-077-T02 adds a wrap option
+  // (docs/design/ui-families.md).
   styles: `
     .rv-wrap {
       display: grid;
@@ -493,9 +499,7 @@ function storedFlag(key: string): boolean {
       flex: none;
       margin-block-end: var(--bx-space-3);
     }
-    /* The column's four Bricks cards on the workspace tokens. Interim until the Bricks step named in
-       plan-column.ts: a quiet card head (the title in sentence case with no rule under the head, as the mock draws
-       Run, Planned, Unplanned) and a slot card without the step card's 88 px minimum. */
+    /* The column's four Bricks cards on the workspace tokens; Run, Planned and Unplanned are quiet cards. */
     .rv-plan {
       --bx-card-bg: var(--panel);
       --bx-card-border: var(--border);
@@ -504,18 +508,10 @@ function storedFlag(key: string): boolean {
       --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
     }
-    .rv-plan ::ng-deep bx-card .head {
-      border-block-end: 0;
-      letter-spacing: normal;
-    }
-    /* A slot card holds one line and its chips: not the step card's 88 px (the same Bricks step). */
-    .rv-plan ::ng-deep [data-testid='rv-slot'] .bx-sc[data-size='full'] {
-      min-block-size: 0;
-    }
-    .rv-plan ::ng-deep bx-card .title {
-      font-size: 0.95rem;
-      letter-spacing: normal;
-      text-transform: none;
+    /* Bricks' quiet card keeps its 12 px title; the mock draws Run, Planned and Unplanned a step larger. Interim
+       until Bricks gives the card title a size token (docs/design/ui-families.md section 7). */
+    .rv-plan ::ng-deep bx-card.bx-card-quiet .bx-card-title {
+      font-size: var(--bx-font-size-md);
     }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;
@@ -546,6 +542,12 @@ function storedFlag(key: string): boolean {
     .rv-river ::ng-deep .bx-rv-flow-label {
       white-space: normal;
       text-wrap: balance;
+      text-align: end;
+    }
+    /* A stacked card's second line wraps, not cut (see the comment above the styles). */
+    .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-meta-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
       text-align: end;
     }
     /* The arrow is drawn, not read: the button's name stays its word. */
@@ -735,6 +737,8 @@ export class RiverView {
   private readonly briefs = signal<ReadonlyMap<string, string>>(new Map());
   /** F-185-T12: each queue's open PR wait before its next step, from the same read. */
   private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
+  /** B-441-T06: each queue's health from GET /api/queues/health, by queue; empty until read or when it cannot be. */
+  private readonly health = signal<ReadonlyMap<number, QueueHealth>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
   private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
 
@@ -915,6 +919,11 @@ export class RiverView {
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
       });
+    // B-441-T06: each queue's health for its head and its running batch's line.
+    void this.session
+      .request('queues/health')
+      .then((r) => this.health.set(new Map(((r as { queues?: QueueHealth[] }).queues ?? []).map((h) => [h.queue, h]))))
+      .catch(() => this.health.set(new Map()));
     // F-238-T02: where each done step's PR stands, for the finished batches' landing lines.
     void this.session
       .request('live-index/step-landings')
@@ -1290,10 +1299,16 @@ export class RiverView {
   protected readonly riverQueues = computed(() => this.riverQueuesFor(this.queueNames()));
   private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
     const runners = this.runners();
+    const health = this.health();
     return [
       ...names.map((name, i) => {
-        const runner = runners.get(i + 1);
-        return runner ? { name, meta: runner } : name;
+        // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
+        const h = health.get(i + 1);
+        const meta = [
+          ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
+          ...(h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
+        ].join(' · ');
+        return meta ? { name, meta } : name;
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
         name: this.queueName(names.length + i + 1),
@@ -1362,15 +1377,19 @@ export class RiverView {
         paused: this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused'),
         prWait: this.prWaits().has(b.queue),
       });
+      // B-441-T06: the supervisor's own wait and what NERV does about it, in place of the River's guesses.
+      const health = this.health().get(b.queue);
+      const wait = health ? queueHealthWait(health) : null;
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
       const parts = [
         // F-185-T12: the queue takes no new step while merging catches up, or while the count cannot be read.
-        ...(this.prWaits().has(b.queue) ? [this.prWaitWords(this.prWaits().get(b.queue)!)] : []),
+        ...(wait ? [wait] : []),
+        ...(!wait && this.prWaits().has(b.queue) ? [this.prWaitWords(this.prWaits().get(b.queue)!)] : []),
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
-        ...(why ? [why] : []),
+        ...(!wait && why ? [why] : []),
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
@@ -1578,10 +1597,11 @@ export class RiverView {
                         : [
                             active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
                             ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                            // F-185-T07: the step's brief from the freeze, on the running batch's card; B-458-T01:
+                            // before the hours and finish, which end every card's line.
+                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                             ...(s.hours === null ? [] : [s.hours + ' h']),
                             ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                            // F-185-T07: the step's brief from the freeze, on the running batch's card.
-                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                           ]),
                   ].join(' · '),
                 },
@@ -1599,6 +1619,16 @@ export class RiverView {
    */
   private readonly folded = signal<readonly number[]>(storedFolds());
   protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
+  /**
+   * F-181-T51: 🧱 Bricks 0.37.0 stacks bands by batch id (F-033-T31): the bands of the queues shown as cards, so a queue
+   * still stacks as a whole until F-181-T45 redoes the per-band toggle.
+   */
+  protected readonly stackedBatches = computed(() => {
+    const shown = new Set(this.shownNames());
+    return this.batches()
+      .filter((b) => shown.has(b.queue))
+      .map((b) => b.id);
+  });
   protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
@@ -1633,6 +1663,11 @@ export class RiverView {
     if (!q) return;
     const now = this.folded();
     this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+  }
+  /** F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) stacks or folds its whole queue, as the queue head's did. */
+  protected bandStackToggle(batch: string): void {
+    const queue = this.batches().find((b) => b.id === batch)?.queue;
+    if (queue) this.stackToggle(queue);
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);

@@ -198,7 +198,7 @@ test(
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/#code=' + again.code });
-        await until(`!!document.querySelector('nerv-nodo nerv-surface-renderer')`, 30000);
+        await until(`!!document.querySelector('nerv-nodo bx-surface')`, 30000);
         await new Promise((done) => setTimeout(done, 1000));
         assert.equal(await evaluate(`!!document.querySelector('nerv-battery-cards')`), false, 'cards hidden while off');
         await fetch(origin + '/api/modules/fpvbuddy', {

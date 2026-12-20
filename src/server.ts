@@ -36,7 +36,7 @@ import { validCodingJobId } from './coding-job-view.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
-import { RpcFault } from './rpc.ts';
+import { ActionStillRunning, RpcFault } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
 import type { ModelChange } from './model-setup.ts';
 import { MODEL_TIMEOUT_MS, validKeepAlive } from './model.ts';
@@ -912,7 +912,8 @@ export function makeServer(
           reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
           return;
         }
-        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.()));
+        const credit = store.apiCreditGrants?.();
+        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince));
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');
@@ -1906,6 +1907,11 @@ export function makeServer(
         } catch (e) {
           if (e instanceof RpcFault && e.code === -32602)
             throw new Error('Invalid action: request up to 4000 characters, tool up to 100, at most 50 arguments.');
+          // B-424: still deciding or running; the caller follows the sortie's events for the outcome.
+          if (e instanceof ActionStillRunning) {
+            reply(202, { outcome: 'running', sortieId: e.sortieId });
+            return;
+          }
           throw e;
         }
       } else if (req.method === 'GET' && path === '/api/reminders/pending') reply(200, await store.pendingReminders());

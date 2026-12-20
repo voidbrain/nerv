@@ -44,13 +44,19 @@ const OUTSIDE_READS = new Set(['browser.click', 'desktop.replay', 'gmail.search'
 /** B-163-T04: a tool the registry marks as an outside reader; its result taints its sortie. Read at call time (the
  * modules import each other, so the registry is not there yet when this one loads). */
 const outsideReader = (tool: string): boolean => builtinTools.some((t) => t.name === tool && t.outside);
+/**
+ * F-223-T09, B-462: the owner's tap in Telegram, on this base or relayed by the main base (`peer:<base id>`): the Kaji
+ * line takes /kaji/decide only from the main base, and its only caller there is Aoba's remote.decide, the owner's tap
+ * on a relayed card. The admin API, the dashboard and the CLI decide with their own fixed sources.
+ */
+const ownerTap = (source: string): boolean => source === 'telegram' || /^peer:[A-Za-z0-9._-]{1,64}$/.test(source);
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
  * extracted from Store (F-095-T04).
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
-const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job']);
+const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
 
 export class StoreSorties {
   private readonly host: StoreSortiesHost;
@@ -299,7 +305,7 @@ export class StoreSorties {
         "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool='lane.approve'",
       )
       .get(id) as { args: string } | undefined;
-    if (laneCard && decision !== 'reject' && source !== 'telegram')
+    if (laneCard && decision !== 'reject' && !ownerTap(source))
       throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
     // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
     // turns on only by a tap in Telegram.
@@ -308,7 +314,7 @@ export class StoreSorties {
         "SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool IN ('queue.allow','queue.allow_night')",
       )
       .get(id);
-    if (queueCard && decision !== 'reject' && source !== 'telegram')
+    if (queueCard && decision !== 'reject' && !ownerTap(source))
       throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
     const applied = this.host.ledger.decide(id, decision, source);
     if (laneCard && applied.decision === 'reject')

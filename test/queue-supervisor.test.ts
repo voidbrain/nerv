@@ -57,6 +57,8 @@ function harness(
     local?: boolean;
     /** B-441-T11: the PR numbers opened from each branch (absent: none). */
     branchPrs?: Record<string, number[]>;
+    /** B-441-T17: the first this many branchPrs calls reject, as a gh outage does. */
+    branchPrsFailures?: number;
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -117,7 +119,13 @@ function harness(
     },
     notify: (message) => notes.push(message),
     allowances: () => options.allowances ?? [],
-    branchPrs: async (_repo, branch) => options.branchPrs?.[branch] ?? [],
+    branchPrs: async (_repo, branch) => {
+      if (options.branchPrsFailures) {
+        options.branchPrsFailures -= 1;
+        throw new Error('gh is offline');
+      }
+      return options.branchPrs?.[branch] ?? [];
+    },
     now: () => clock,
   };
   const supervisor = new QueueSupervisor(deps);
@@ -373,6 +381,27 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(said[0]!, /ended without reporting its step: it is still open/);
   });
 
+  it("B-441-T17: a gh outage on the ended job's PR check does not mark the job: the next pass checks again", async () => {
+    const prs = [{ number: 12, state: 'open', ci: null }];
+    const h = harness({
+      queues: 1,
+      nodes: [node(A1, { prs }), node(A2)],
+      branchPrs: { 'coding/job-1': [12] },
+      branchPrsFailures: 1,
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    assert.equal(h.notes.filter((n) => n.includes(A1)).length, 0, 'gh did not answer: nothing is said or marked');
+    await h.supervisor.tick();
+    const step = h.queues.current(1)!.steps.find((s) => s.step === A1)!;
+    assert.equal(step.state, 'done');
+    assert.equal(step.pr, 12);
+  });
+
   it('a failed start is not retried and is said', async () => {
     const h = harness({ queues: 1 });
     h.queues.freeze(1, [A1]);
@@ -408,6 +437,15 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
       h.starts.map((s) => s.step),
       [B1, B2],
     );
+  });
+
+  // B-441-T15: a queue above the count that never had an approved grant said nothing: its health read a bare 'waiting'.
+  it('a queue above the count without a grant names why it starts nothing', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [B1]);
+    await h.supervisor.tick();
+    assert.match(h.status(2).wait!, /above the queue count/);
   });
 
   it('a busy repository takes the next free step', async () => {
@@ -769,6 +807,25 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
   });
 
+  // F-221-T06: the switch card left unanswered until it expires switches nothing and the queue says it is held.
+  it('a switch card that expires unanswered leaves the queue held, switches nothing and says so', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    assert.equal(h.cards.length, 2);
+    h.advance(2 * 3_600_000); // the offer's hour passes, still before the reset
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'nothing started on the other runner');
+    assert.equal(h.cards.length, 2, 'no second offer for the same limit');
+    assert.equal(
+      h.queues.grants.jobs(1, 1).some((j) => j.runner === 'codex'),
+      false,
+    );
+    assert.notEqual(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset), 'it says it waits for the provider’s reset');
+  });
+
   // Review of #1993: past the reset, a declined or expired card for the queue's own runner is asked again only by a save.
   it('declining or letting expire the own-runner card after the reset makes no new card; a save asks again', async () => {
     const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
@@ -1100,6 +1157,96 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
     );
     assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
     assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
+  });
+});
+
+// B-449-T04 (review of #1951, 2026-12-18): a batch mixing the two waits, the refreeze loop, and the seen marks.
+describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  const C1 = 'gamma:F-003-T01';
+  const merged = { number: 5, state: 'merged' } as unknown as WorkGraphNode['prs'][number];
+  const mixed = () => [
+    node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>),
+    node(A2, { dependsOn: [C1], agentReady: true } as Partial<WorkGraphNode>),
+    node(B1, { status: 'implemented', remainingHours: 0, prs: [merged] } as Partial<WorkGraphNode>),
+    node(C1),
+  ];
+
+  // Decision: the hold wins. One step waits on another repository's planned work, which can still finish, so the batch
+  // is paused by NERV (read again each pass) rather than ended with that step skipped; B-449-T01 ends a batch only
+  // when every open step awaits verification.
+  it('a planned cross-repository wait and an awaiting-verification wait hold the batch whole, nothing skipped', async () => {
+    const h = harness({ queues: 1, nodes: mixed() });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    const st = h.status(1);
+    assert.equal(st.held, st.wait);
+    assert.match(st.held!, /^paused by NERV: waits on /);
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.deepEqual(
+      h.queues.current(1)!.steps.map((s) => s.state),
+      ['open', 'open'],
+    );
+  });
+
+  it('a batch ended on an unverified prerequisite freezes nothing again while the graph is unchanged', async () => {
+    const h = harness({ queues: 1, nodes: mixed().filter((n) => n.id !== A2 && n.id !== C1) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1)!.steps[0]!.state, 'skipped');
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const graph = mixed().filter((n) => n.id !== A2 && n.id !== C1);
+    for (let i = 0; i < 3; i++) {
+      const r = h.queues.next(1, graph);
+      assert.equal(r.frozen, false, r.note);
+    }
+    assert.equal(h.queues.current(1)!.batch, 1);
+  });
+
+  it('the seen marks of steps no longer open are pruned', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    const marks = () =>
+      (h.db.prepare('SELECT step FROM queue_seen_marks ORDER BY step').all() as { step: string }[]).map((r) => r.step);
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(marks(), [A1, A2]);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.queues.seeOpen(graph);
+    assert.deepEqual(marks(), [A2]);
+    h.queues.progress(1, A2, { state: 'done', pr: 8 });
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    h.queues.seeOpen(graph);
+    assert.deepEqual(marks(), []);
+  });
+
+  it('an open step whose node a graph read lacks keeps its seen mark', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    const marks = () =>
+      (h.db.prepare('SELECT step FROM queue_seen_marks ORDER BY step').all() as { step: string }[]).map((r) => r.step);
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(marks(), [A1, A2]);
+    h.queues.seeOpen(graph.filter((n) => n.id !== A2));
+    assert.deepEqual(marks(), [A1, A2]);
   });
 });
 

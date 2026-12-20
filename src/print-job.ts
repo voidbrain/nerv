@@ -151,6 +151,10 @@ const ARTICLE = /^(?:(?:il|lo|la|i|gli|le|un|una|uno|the|a|an)\s+|l['’]\s*)/iu
 
 const stripArticle = (text: string) => text.trim().replace(ARTICLE, '').trim();
 
+/** The language of a print phrase: "stampa …" is Italian (B-455-T02, F-087-T05). */
+export const phraseLanguage = (phrase: string): 'it' | 'en' =>
+  /^\s*(?:per\s+favore\s+)?stampa/iu.test(phrase) ? 'it' : 'en';
+
 /** Parse a print request; undefined when the phrase is not one. */
 export function parsePrintPartPhrase(phrase: string): PrintPartPhrase | undefined {
   const verb = VERB.exec(phrase.trim());
@@ -523,11 +527,7 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
   if (read.status !== 'ok')
     return { reply: { handled: true, sliced: false, reply: `${plan}. Not sliced: ${read.reason}` } };
   // F-087-T05: measured for the A1 before any slicer runs; a part that will fail stops here.
-  const check = checkPrintability(
-    read.content,
-    part.file.slice(part.file.lastIndexOf('.')),
-    /^\s*(?:per\s+favore\s+)?stampa/iu.test(phrase) ? 'it' : 'en',
-  );
+  const check = checkPrintability(read.content, part.file.slice(part.file.lastIndexOf('.')), phraseLanguage(phrase));
   if (!check.ok) return { reply: { handled: true, sliced: false, reply: `${plan}. ${check.text}` } };
   const rotation = check.best?.orientation;
   const orientation =

@@ -240,9 +240,11 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
       ? `${c.tool}: “${c.args.oldText}” → “${c.args.text}”`
-      : githubCardText(c.tool, c.args, 'en') !== null
-        ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
-        : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
+      : c.tool === 'coding.install_package'
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${String(c.args.why)}`
+        : githubCardText(c.tool, c.args, 'en') !== null
+          ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
+          : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
     detail,
@@ -1057,7 +1059,8 @@ export class TelegramChannel {
         // Checkpoint after every message: a stop or crash resends at most the one in flight.
         for (const item of page.items) {
           // F-004-T09, F-133, F-122-T04: a reminder, brief or alert queued for the phone first is Telegram's only as the
-          // fallback, below. An alert_inbox item (a clear the owner caused, F-122-T06) stays in the inbox.
+          // fallback, below. An alert_inbox item (a clear the owner caused, F-122-T06) and a brief_inbox item (B-454-T03)
+          // stay in the inbox.
           const pushFirst =
             (item.kind === 'reminder' || item.kind === 'brief' || item.kind === 'alert') &&
             !!this.store.pushFallback &&
@@ -1068,7 +1071,12 @@ export class TelegramChannel {
               ...(this.state.heldJobs ?? []),
               { id: item.id, message: item.message, ...(item.notice ? { notice: item.notice } : {}) },
             ];
-          } else if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
+          } else if (
+            item.kind !== 'approval' &&
+            item.kind !== 'alert_inbox' &&
+            item.kind !== 'brief_inbox' &&
+            !pushFirst
+          ) {
             try {
               // B-450: a coding job's notice by its outcome, in HTML; ⏰ is for reminders only.
               if (item.kind === 'coding_job' && item.notice) {

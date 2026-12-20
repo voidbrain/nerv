@@ -30,7 +30,7 @@ describe('F-080-T01: peer handlers module', () => {
     assert.equal(calls[1]?.name, 'UNKNOWN-BASE');
   });
 
-  it('onDecide formats approve and reject outcomes via telegram source', async () => {
+  it('onDecide formats approve and reject outcomes', async () => {
     const seen: { id: string; decision: string; source: string }[] = [];
     const handlers = createPeerHandlers({
       base: { id: 'BASE-01', name: 'Main' },
@@ -45,14 +45,33 @@ describe('F-080-T01: peer handlers module', () => {
       events: async () => [],
     });
 
-    const ok = await handlers.onDecide('ap-1', 'approve');
-    const rej = await handlers.onDecide('ap-2', 'reject');
+    const ok = await handlers.onDecide('ap-1', 'approve', 'NERV-02');
+    const rej = await handlers.onDecide('ap-2', 'reject', 'NERV-02');
     assert.match(ok, /Approved/);
     assert.match(rej, /Rejected/);
     assert.deepEqual(seen, [
-      { id: 'ap-1', decision: 'approve', source: 'telegram' },
-      { id: 'ap-2', decision: 'reject', source: 'telegram' },
+      { id: 'ap-1', decision: 'approve', source: 'peer:NERV-02' },
+      { id: 'ap-2', decision: 'reject', source: 'peer:NERV-02' },
     ]);
+  });
+
+  it('B-462-T01: onDecide records the deciding peer base as the channel, never telegram', async () => {
+    const seen: string[] = [];
+    const handlers = createPeerHandlers({
+      base: { id: 'BASE-01', name: 'Main' },
+      getAoba: () => undefined,
+      bases: async () => [],
+      decide: async (_id, decision, source) => {
+        seen.push(source);
+        return { decision };
+      },
+      chat: async () => ({ reply: 'ok' }),
+      sortie: async () => null,
+      events: async () => [],
+    });
+
+    await handlers.onDecide('ap-1', 'approve', 'NERV-02');
+    assert.deepEqual(seen, ['peer:NERV-02']);
   });
 
   it('onChat scopes conversation to peer base and attaches base identity', async () => {

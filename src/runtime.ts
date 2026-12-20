@@ -38,6 +38,7 @@ import {
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
+import { ApiCreditSpend } from './claude-sdk-runner.ts';
 import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
@@ -186,7 +187,7 @@ import {
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore } from './usage-allowance.ts';
+import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import type { LandGreenResult } from './queue-land.ts';
@@ -469,7 +470,7 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' = 'api',
+    source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
     const pending = await this.approvals(50).catch(() => []);
@@ -1361,9 +1362,14 @@ export class Runtime implements StoreApi {
       return false;
     }
   }
-  async notice(message: string, options: { beforeStop?: boolean } = {}): Promise<void> {
+  async notice(message: string, options: { beforeStop?: boolean; inboxOnly?: boolean } = {}): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
-    await this.nervous.call('inbox.brief', { message, ...(options.beforeStop ? { beforeStop: true } : {}) });
+    // B-454-T03: an inbox-only notice is never pushed nor sent to Telegram.
+    await this.nervous.call('inbox.brief', {
+      message,
+      ...(options.beforeStop ? { beforeStop: true } : {}),
+      ...(options.inboxOnly ? { inboxOnly: true } : {}),
+    });
   }
   channelState(): ChannelState {
     return this.basesController.channelState();
@@ -1876,6 +1882,15 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return runnerLastStarts(this.healthDb!);
   }
+  /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
+  apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
+    this.orderDrafts();
+    const spend = new ApiCreditSpend(this.healthDb!);
+    return {
+      grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
+      spentSince: (asOf) => spend.spentSince(asOf),
+    };
+  }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
@@ -2047,6 +2062,7 @@ export class Runtime implements StoreApi {
       ledger: (this.stallLedger ??= new StallLedger(db)),
       scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
       notify: (message) => this.notice(message),
+      record: (message) => this.notice(message, { inboxOnly: true }),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
       // B-441-T02: a night queue with a confirmed batch, in its night now, is the owner's allow to hear it at night.
@@ -2055,6 +2071,13 @@ export class Runtime implements StoreApi {
           .nightPlans()
           .some((n) => !!n.batch?.steps.length && nightAt(n, at.getTime()) <= at.getTime()),
       stuckCard: () => this.queues().anyStuck(),
+      // B-454-T03: the repositories of the open steps of the queues' batches.
+      queueRepos: () =>
+        new Set(
+          this.queueBatches().flatMap((b) =>
+            b.steps.filter((s) => s.state === 'open').map((s) => s.step.slice(0, s.step.indexOf(':'))),
+          ),
+        ),
       language: ownerLanguage(this.home),
       timeZone,
       now,

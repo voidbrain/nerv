@@ -41,7 +41,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Folded, it draws a tick per step, done ones included, whatever Show done says (owner 2026-12-14: "no, here
           // done ticks should be visible", the approved mock).
-          await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
+          await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
           await until(`${ticks}.length === 10`, 5000);
           assert.deepEqual((await evaluate(`${ticks}.map((l) => l.dataset.state)`)).slice(0, 4), [
             'done',
@@ -63,8 +63,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'done',
             'running',
           ]);
-          // Stacked again, the done steps are cards that say they are done.
-          await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
+          // Stacked again (Stack all: a folded band has no toggle since 🧱 Bricks 0.37.0, F-181-T51), the done steps are
+          // cards that say they are done.
+          await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').click()`);
           await until(`${cards}.length === 10`, 5000);
           const metas = await evaluate(
             `${cards}.map((c) => c.querySelector('.bx-sc-meta-text')?.textContent.trim() ?? '')`,
