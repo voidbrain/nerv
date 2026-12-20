@@ -351,3 +351,13 @@ test('B-483: a print request sent to the raw FPVBuddy or Blueprints reads become
   );
   assert.equal(printRequestRoute(`stampa la pinna di ${'x'.repeat(500)}`, 'fpvbuddy.get_drone', ready), undefined);
 });
+
+test('B-483 review: a print request in the listing sense keeps the raw reads the planner chose', () => {
+  for (const phrase of ['stampa la lista dei droni di Marco', 'print the parts list of Smoke', 'print my drones list'])
+    for (const tool of ['fpvbuddy.get_drone', 'fpvbuddy.list_drones', 'blueprints.blueprint_lookup'])
+      assert.equal(
+        printRequestRoute(phrase, tool, () => true),
+        undefined,
+        `${phrase} / ${tool}`,
+      );
+});

@@ -1847,6 +1847,58 @@ test(
   },
 );
 
+test('B-483 review: a routed print request leaves a misato.print-route note naming the read the planner proposed; a listing request is not routed', async () => {
+  const fpv = await fakeMcp('fpvbuddy', ['get_drone', 'list_drones'], (tool) => {
+    if (tool === 'list_drones') return { drones: [{ name: 'Smoke' }] };
+    throw new Error('Drone not found');
+  });
+  const bp = await fakeMcp('blueprints', ['blueprint_lookup', 'part_file'], () => {
+    throw new Error('not asked in this test');
+  });
+  const setup = (home: string) => {
+    const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+    config.tools = {
+      mcp: [
+        { id: 'fpvbuddy', url: fpv.url },
+        { id: 'blueprints', url: bp.url },
+      ],
+      grants: [...fpv.grants, ...bp.grants],
+    };
+    writeFileSync(join(home, 'config.json'), JSON.stringify(config));
+  };
+  try {
+    await agent(
+      [
+        '{"action":{"tool":"fpvbuddy.get_drone","args":{"drone":"Smoke"}}}',
+        '{"reply":"Quale drone?"}',
+        '{"action":{"tool":"fpvbuddy.list_drones","args":{}}}',
+        '{"reply":"Smoke."}',
+      ],
+      async (runtime) => {
+        const routed = await runtime.chat('stampa la pinna di smoke');
+        assert.equal(routed.steps[0]!.tool, 'fleet.print');
+        const notes = (await runtime.events(routed.sortieId)).filter((e) => e.kind === 'misato.print-route');
+        assert.deepEqual(
+          notes.map((e) => e.payload),
+          [{ proposed: 'fpvbuddy.get_drone' }],
+        );
+        const listing = await runtime.chat('print my drones list');
+        assert.deepEqual(
+          listing.steps.map((step) => [step.tool, step.outcome]),
+          [['fpvbuddy.list_drones', 'grant']],
+        );
+        assert.equal((await runtime.events(listing.sortieId)).filter((e) => e.kind === 'misato.print-route').length, 0);
+      },
+      undefined,
+      undefined,
+      setup,
+    );
+  } finally {
+    await fpv.close();
+    await bp.close();
+  }
+});
+
 test('B-138: after a granted fleet.chat spares step, chat answers with the spare outcome instead of a generic greeting', async () => {
   const setup = (home: string) => {
     const store = new Store(join(home, 'nerv.sqlite'));
