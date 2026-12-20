@@ -4,7 +4,7 @@
   "parent": "B-409",
   "title": "Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir",
   "goal": "Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test plants commondir in the common Git folder and shows the ref writes from repositoryGitEnv paths stay in the real common dir (or refuse), and docs/decisions/coding-jobs.md says how"
   ],
@@ -30,7 +30,11 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2132
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

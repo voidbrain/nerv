@@ -4,9 +4,10 @@
   "parent": "B-445",
   "title": "Failing test first: a freeze leaves out a step any queue skipped while its skip reason holds, not only the queue's own last batch",
   "goal": "Failing test first: a freeze leaves out a step any queue skipped while its skip reason holds, not only the queue's own last batch",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Evidence 2026-12-18 22:05 CET, live service on #1951 (B-445-T01): the freezes of Q1 b50, Q2 b28 and Q3 b6 took B-199-T02 (skipped in Q2 b22, b23, b27: needs the live service), B-208-T02 (skipped in Q2 b18, Q1 b23, b24: needs the live index; frozen into Q3) and B-441-T03 (skipped in Q1 b32, b33, Q3 b3, b4: too big for one job; frozen into Q3 b6). B-445-T01 only remembers a skip from the same queue's last batch. A freeze leaves out a step skipped in any queue's batch while its skip depends-on string (B-445-T01's) is unchanged, and names the earlier skip in the freeze note; a step skipped three times for 'too big' is listed for splitting in the batch report instead. Tests: skipped in another queue's batch; skipped two batches ago in the same queue; record changed since the skip (taken again)"
+    "Evidence 2026-12-18 22:05 CET, live service on #1951 (B-445-T01): the freezes of Q1 b50, Q2 b28 and Q3 b6 took B-199-T02 (skipped in Q2 b22, b23, b27: needs the live service), B-208-T02 (skipped in Q2 b18, Q1 b23, b24: needs the live index; frozen into Q3) and B-441-T03 (skipped in Q1 b32, b33, Q3 b3, b4: too big for one job; frozen into Q3 b6). B-445-T01 only remembers a skip from the same queue's last batch. A freeze leaves out a step skipped in any queue's batch while its skip depends-on string (B-445-T01's) is unchanged, and names the earlier skip in the freeze note; a step skipped three times for 'too big' is listed for splitting in the batch report instead. Tests: skipped in another queue's batch; skipped two batches ago in the same queue; record changed since the skip (taken again)",
+    "2026-12-20, closed (derived closing, F-034-T02): #1997 merged 2026-12-18 and #2051 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -38,6 +39,10 @@
     {
       "pr": 2051,
       "note": "implemented with B-445-T05: a job's skip is marked, held in every queue"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

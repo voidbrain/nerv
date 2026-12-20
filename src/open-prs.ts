@@ -44,18 +44,33 @@ export function countOpenPrs(repo: string, run: (args: string[]) => string = ghL
   return parsed(out);
 }
 
-/** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, in any state; none when gh fails. */
+let badJsonLogged = false;
+
+/**
+ * B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, in any state. A gh failure rejects, so a caller
+ * can tell "no PR" from "no answer" (B-441-T17); an answer that is not a JSON list reads as none and is logged once.
+ */
 export function branchPrs(
   repo: string,
   branch: string,
   run: (args: string[]) => Promise<string> = ghLater,
 ): Promise<number[]> {
   const args = ['pr', 'list', '--repo', `voidbrain/${repo}`, '--head', branch, '--state', 'all', '--json', 'number'];
-  return run(args).then(
-    (out) =>
-      (JSON.parse(out) as { number?: unknown }[]).flatMap((p) => (typeof p.number === 'number' ? [p.number] : [])),
-    () => [],
-  );
+  return run(args).then((out) => {
+    try {
+      const list: unknown = JSON.parse(out);
+      if (Array.isArray(list)) {
+        return (list as { number?: unknown }[]).flatMap((p) => (typeof p?.number === 'number' ? [p.number] : []));
+      }
+    } catch {
+      // Falls through to the single log line.
+    }
+    if (!badJsonLogged) {
+      badJsonLogged = true;
+      console.error('gh answered something that is not a list of PRs for a branch check.');
+    }
+    return [];
+  });
 }
 
 const ghLater = (args: string[]): Promise<string> =>
