@@ -35,6 +35,10 @@
     {
       "pr": 1893,
       "note": "record"
+    },
+    {
+      "pr": 2225,
+      "note": "closed as superseded by B-467-T04"
     }
   ],
   "areas": [
