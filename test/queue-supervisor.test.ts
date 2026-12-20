@@ -1160,6 +1160,33 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
   });
 });
 
+// B-449-T04 (review of #1951, 2026-12-18): the seen marks.
+describe('B-449-T04 the seen marks', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  it('the seen marks of steps no longer open are pruned', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    const marks = () =>
+      (h.db.prepare('SELECT step FROM queue_seen_marks ORDER BY step').all() as { step: string }[]).map((r) => r.step);
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(marks(), [A1, A2]);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.queues.seeOpen(graph);
+    assert.deepEqual(marks(), [A2]);
+    h.queues.progress(1, A2, { state: 'done', pr: 8 });
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    h.queues.seeOpen(graph);
+    assert.deepEqual(marks(), []);
+  });
+});
+
 // Review of #1951: a skip is marked when it is made, from the graph the supervisor last read, so a prerequisite
 // verified before the next freeze frees the step; and a skip made outside the supervisor (the CLI, a queue job) holds.
 describe('B-445-T01 the skip mark is taken at skip time', () => {
