@@ -256,6 +256,21 @@ function flattenProfile(path: string, workDir: string, kind: string): string {
   return copy;
 }
 
+/**
+ * B-489: an A1 machine profile must carry the A1's own start gcode. One that lost its include templates (a hand-flattened
+ * copy) carries fdm_machine_common's, and the A1 cancels the print. Only the A1 is checked: NERV prints on no other model.
+ */
+function refuseForeignStartGcode(machinePath: string): void {
+  if (!existsSync(machinePath)) return;
+  const machine = JSON.parse(readFileSync(machinePath, 'utf8')) as Record<string, unknown>;
+  if (machine.printer_model !== 'Bambu Lab A1') return;
+  const start = machine.machine_start_gcode;
+  if (typeof start === 'string' && start.includes(';===== machine: A1')) return;
+  throw new Error(
+    `Slicer profile ${basename(machinePath)}: its start gcode is not the A1's own start gcode (no ";===== machine: A1"): point slicer-profiles.json at Bambu Studio's profile folder, not at a flattened copy. Nothing was sliced.`,
+  );
+}
+
 function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): SlicePlan {
   const profile = resolveAllowedSlicerProfile(request.profileName, allowlist);
   const plate = request.plate && request.plate.length > 1 ? request.plate : undefined;
@@ -282,6 +297,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
       flattenProfile(profile.processProfile, workDir, 'process'),
       flattenProfile(profile.materialProfile, workDir, 'filament'),
     ];
+    refuseForeignStartGcode(flat[0]!);
   } catch (error) {
     rmSync(workDir, { recursive: true, force: true });
     throw error;
