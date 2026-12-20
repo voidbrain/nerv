@@ -1,6 +1,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
+import { remoteGit, remoteGitAsync } from './remote-git.ts';
 import {
   existsSync,
   lstatSync,
@@ -144,6 +145,8 @@ export const GH_MISSING =
 
 /** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
 const PUSH_TIMEOUT_MS = 120_000;
+/** B-474-T01: the tree runner needs a limit; a fetch given none by its caller stops after ten minutes. */
+const FRESH_FETCH_TIMEOUT_MS = 600_000;
 const GH_TIMEOUT_MS = 60_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
@@ -492,12 +495,10 @@ export function pushBranchAndOpenPr(
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
   try {
-    execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
+    remoteGit(['push', remote, `${head}:refs/heads/${branch}`], {
       cwd: repoPath,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
       env: refWriteGitEnv(repoPath),
-      timeout: pushTimeoutMs,
+      timeoutMs: pushTimeoutMs,
     });
   } catch (e) {
     throw timedOut('git push', pushTimeoutMs, e);
@@ -512,12 +513,10 @@ export function pushBranchAndOpenPr(
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
     // the repository's own checkout, like the push.
     try {
-      execFileSync('git', ['push', remote, '--delete', branch], {
+      remoteGit(['push', remote, '--delete', branch], {
         cwd: repoPath,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
         env: refWriteGitEnv(repoPath),
-        timeout: pushTimeoutMs,
+        timeoutMs: pushTimeoutMs,
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
@@ -708,9 +707,9 @@ export async function freshDefaultRef(repoPath: string, defaultBranch: string, t
     '\n',
   );
   if (!remotes.includes('origin')) return defaultBranch;
-  await execFileAsync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
+  await remoteGitAsync(['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
     env: gitCommandEnv(),
-    ...bound,
+    timeoutMs: timeoutMs || FRESH_FETCH_TIMEOUT_MS,
   });
   return `origin/${defaultBranch}`;
 }

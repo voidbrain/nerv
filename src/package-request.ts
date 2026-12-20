@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { gitCommandEnv } from './coding-job.ts';
+import { remoteGit } from './remote-git.ts';
 
 /**
  * F-228-T03: a coding job that needs an npm package stops with a structured request instead of installing it (a job
@@ -141,13 +142,22 @@ function verifiedObject(repo: string, type: 'commit' | 'tree' | 'blob', name: st
  * A root file as it landed: the commit `origin` names for the branch (not the local ref, which a job can move), read
  * through objects that each hash to their name. Undefined when it cannot be read that way.
  */
-export function landedFile(repoPath: string, branch: string, file: string): string | undefined {
+export function landedFile(
+  repoPath: string,
+  branch: string,
+  file: string,
+  timeoutMs = FETCH_TIMEOUT_MS,
+): string | undefined {
   const repo = resolve(repoPath);
   try {
+    // B-474-T01: the call that reaches the remote stops its whole process tree at the limit.
     const head =
-      gitOut(repo, ['ls-remote', 'origin', `refs/heads/${branch}`])
-        .toString()
-        .split(/\s/)[0] ?? '';
+      remoteGit([...GIT_GUARD, '-C', repo, 'ls-remote', 'origin', `refs/heads/${branch}`], {
+        env: gitCommandEnv(),
+        stderr: 'ignore',
+        maxBuffer: MAX,
+        timeoutMs,
+      }).split(/\s/)[0] ?? '';
     if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head)) return undefined;
     const tree = /^tree ([0-9a-f]+)$/m.exec(verifiedObject(repo, 'commit', head).toString('utf8'))?.[1];
     if (!tree) return undefined;
@@ -178,21 +188,22 @@ const FETCH_TIMEOUT_MS = 30_000;
 export function readKnownPackages(
   repos: readonly { id: string; localPath: string; defaultBranch: string }[],
   exceptId: string,
+  timeoutMs = FETCH_TIMEOUT_MS,
 ): KnownPackages {
   const texts: string[] = [];
   for (const r of repos) {
     if (r.id === exceptId) continue;
     // Owner 2026-12-14: "fetch first". A fetch that fails or times out counts nothing: the owner decides.
     try {
-      execFileSync('git', [...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
-        stdio: 'ignore',
+      remoteGit([...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
+        stderr: 'ignore',
         env: gitCommandEnv(),
-        timeout: FETCH_TIMEOUT_MS,
+        timeoutMs,
       });
     } catch {
       continue;
     }
-    const text = landedFile(r.localPath, r.defaultBranch, 'package-lock.json');
+    const text = landedFile(r.localPath, r.defaultBranch, 'package-lock.json', timeoutMs);
     if (text !== undefined) texts.push(text);
   }
   return knownPackages(texts);

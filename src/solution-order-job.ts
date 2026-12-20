@@ -7,6 +7,7 @@
  * checkout's working tree.
  */
 import { execFileSync } from 'node:child_process';
+import { remoteGit } from './remote-git.ts';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -113,10 +114,10 @@ function orderFileOf(manifestText: string): string {
  * served before a newer merge is refused as stale, and the card reloads (the existing conflict re-apply).
  */
 export function proposeFromOrigin(
-  options: { checkout: string; run?: ReorderJobRun; baseBranch?: string } & ReorderRequest,
+  options: { checkout: string; run?: ReorderJobRun; baseBranch?: string; timeoutMs?: number } & ReorderRequest,
 ): OrderProposal {
   const baseBranch = options.baseBranch ?? 'main';
-  git(['-C', options.checkout, 'fetch', '-q', 'origin', baseBranch]);
+  git(['-C', options.checkout, 'fetch', '-q', 'origin', baseBranch], options.timeoutMs);
   const dir = mkdtempSync(join(tmpdir(), 'nerv-order-origin-'));
   try {
     const manifestText = git(['-C', options.checkout, 'show', `origin/${baseBranch}:.solution.json`]);
@@ -137,13 +138,16 @@ export interface ReorderPrResult {
   base: string;
 }
 
-const git = (args: string[]) =>
-  execFileSync('git', args, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 60_000,
-    env: gitCommandEnv(),
-  });
+// B-474-T01: a fetch reaches the remote, so it runs in a process tree stopped whole at the limit.
+const git = (args: string[], timeoutMs = 60_000) =>
+  args[2] === 'fetch'
+    ? remoteGit(args, { timeoutMs, env: gitCommandEnv() })
+    : execFileSync('git', args, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: timeoutMs,
+        env: gitCommandEnv(),
+      });
 
 /**
  * Opens the reorder PR: re-validates the proposal at run time (the base may have changed since the card loaded it),

@@ -4,9 +4,10 @@
   "parent": "B-474",
   "title": "Other git calls that reach the remote leave their transport processes running when they time out",
   "goal": "Other git calls that reach the remote leave their transport processes running when they time out",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled."
+    "A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled.",
+    "2026-12-20, implemented (queue Q-01 batch 134): failing test committed first (test/remote-git-tree.test.ts: the runner sync and async, the job push, freshDefaultRef, the package request's ls-remote and fetch, the solution order's fetch, a taskkill that cannot start). Fix: src/remote-git.ts holds the tree runner (moved from #2114's coding-job.ts text) and every call named in B-474 uses it; the taskkill spawn has an error listener. Not run here: the job sandbox refuses git init, so the new tests run in CI only. Not done: #2114 was not on this branch's base, so the push check's own copy of the runner in coding-job.ts is not yet pointed at remote-git.ts (do it when #2114 lands); the detached group outliving a dead service is not handled (the sync runner holds no stdin channel to learn of the parent's death)."
   ],
   "dependsOn": [],
   "resources": [
