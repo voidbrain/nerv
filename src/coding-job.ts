@@ -534,11 +534,14 @@ export function pushBranchAndOpenPr(
 
 /**
  * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
- * knows its number once it opens it. For each task file (`docs/work/tasks/<ID>.json`) the pushed head changes whose
- * step is `implemented` and does not list the PR, NERV adds `{ pr, note }` to its `prs` in one more commit on top of
- * the approved one, pushes it (a fast-forward) and moves the local branch to it. The commit is built from the pushed
- * tree with a temporary index, in the repository's own checkout, so no job-written file or worktree is read or run.
- * Returns the commit, or null when no step needed the PR named or the URL holds no PR number.
+ * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
+ * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
+ * a branch that names no step falls back to the one task file the pushed head changes and marks `implemented` (none
+ * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
+ * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
+ * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
+ * checkout, so no job-written file is read or run. Returns the commit, or null when the step already names the PR,
+ * there is no step to name it in, or the URL holds no PR number.
  */
 function namePrInSteps(
   request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch' | 'branch'>,
@@ -551,7 +554,10 @@ function namePrInSteps(
   const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
   const { head, remote } = pushed;
   const branch = request.branch.trim();
-  const tasks = (pushedFiles(request, pushed) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const tasks = step
+    ? [`docs/work/tasks/${step}.json`]
+    : (pushedFiles(request, pushed) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   const env = refWriteGitEnv(repoPath);
   const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
     execFileSync('git', args, {
@@ -564,18 +570,20 @@ function namePrInSteps(
     }).trim();
   const named = new Map<string, string>();
   for (const file of tasks) {
-    let task: { status?: unknown; prs?: unknown };
+    let task: { id?: unknown; status?: unknown; prs?: unknown };
     try {
       task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
     } catch {
       continue;
     }
+    if (step ? task.id !== step : task.status !== 'implemented') continue;
     const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
-    if (task.status !== 'implemented' || prs.some((p) => p?.pr === pr)) continue;
+    if (prs.some((p) => p?.pr === pr)) continue;
     named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
   }
-  if (!named.size) return null;
+  if (named.size !== 1) return null;
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
+  let commit: string;
   try {
     const index = { GIT_INDEX_FILE: join(scratch, 'index') };
     git(['read-tree', head], index);
@@ -585,18 +593,44 @@ function namePrInSteps(
     }
     const tree = git(['write-tree'], index);
     const email = 'nerv@users.noreply.invalid';
-    const commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
+    commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
       GIT_AUTHOR_NAME: 'NERV',
       GIT_AUTHOR_EMAIL: email,
       GIT_COMMITTER_NAME: 'NERV',
       GIT_COMMITTER_EMAIL: email,
     });
     git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
-    git(['update-ref', `refs/heads/${branch}`, commit, head]);
-    return commit;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+  // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
+  // nothing moved, when a local change touches the step's file), then the branch moves.
+  let checkedOut = '';
+  try {
+    checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
+  } catch {
+    // A detached HEAD: no checkout of the branch here.
+  }
+  if (checkedOut === `refs/heads/${branch}`) git(['read-tree', '-m', '-u', head, commit]);
+  git(['update-ref', `refs/heads/${branch}`, commit, head]);
+  // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
+  const worktreePath = resolve(request.worktreePath);
+  if (worktreePath !== repoPath) {
+    try {
+      const jobEnv = jobWorktreeGitEnv(worktreePath);
+      const jobGit = (args: string[]) =>
+        execFileSync('git', args, { cwd: worktreePath, stdio: 'pipe', encoding: 'utf8', env: jobEnv }).trim();
+      if (jobGit(['rev-parse', '--verify', 'HEAD^{commit}']) === head) {
+        jobGit(['read-tree', '-m', '-u', head, commit]);
+        pointJobHead(worktreePath, commit);
+      }
+    } catch (e) {
+      console.error(
+        `PR #${pr} named in ${commit.slice(0, 8)}, but ${worktreePath} stays at ${head.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return commit;
 }
 
 /**

@@ -1585,6 +1585,52 @@ describe('B-467-T04 NERV names the PR it opens in the implemented step it carrie
   });
 });
 
+// B-467-T04 review: the PR is named in the job's own step (from its branch) even when the job left the step alone, and
+// the job worktree, detached at the approved commit, moves to NERV's commit with its files.
+describe("B-467-T04 NERV names the PR in the job's own step and moves the job worktree", () => {
+  it('names the PR in a planned step the job did not change, and leaves the job worktree clean at the new tip', async () => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    const other = { id: 'B-900-T02', status: 'implemented' };
+    writeFileSync(
+      join(repoPath, 'docs/work/tasks/B-900-T01.json'),
+      JSON.stringify({ id: 'B-900-T01', status: 'planned' }),
+    );
+    writeFileSync(join(repoPath, 'docs/work/tasks/B-900-T02.json'), JSON.stringify(other));
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'steps');
+    git('-C', repoPath, 'push', '-q', 'origin', 'main');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b-900-t01-0123abcd', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (wt) => {
+        writeFileSync(join(wt, 'index.ts'), 'export const value = 2;\n');
+        writeFileSync(join(wt, 'docs/work/tasks/B-900-T02.json'), JSON.stringify({ ...other, title: 'x' }));
+        git('-C', wt, 'add', '.');
+        git('-C', wt, 'commit', '-q', '-m', 'change');
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    const head = headOf(job.worktreePath);
+    const request = { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Job', head };
+    pushBranchAndOpenPr(request, () => 'https://github.com/voidbrain/nerv/pull/58');
+    const at = (file: string) =>
+      JSON.parse(git('-C', remotePath, 'show', `refs/heads/${job.branch}:docs/work/tasks/${file}`)) as {
+        prs?: { pr: number }[];
+      };
+    assert.deepEqual(
+      at('B-900-T01.json').prs?.map((p) => p.pr),
+      [58],
+    );
+    assert.equal(at('B-900-T02.json').prs, undefined, 'another implemented step is not named');
+    const tip = git('-C', remotePath, 'rev-parse', `refs/heads/${job.branch}`);
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+    assert.equal(headOf(job.worktreePath), tip);
+    assert.equal(git('-C', job.worktreePath, 'status', '--porcelain'), '');
+  });
+});
+
 // B-412-T04: a coding.push_pr card made before F-191-T19 carries no head; approving it failed with
 // "Argument head must be a string." instead of saying what to do.
 describe('B-412-T04 a push card from before commit binding says so in plain words', () => {

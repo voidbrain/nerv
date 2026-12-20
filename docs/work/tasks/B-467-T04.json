@@ -35,6 +35,10 @@
     {
       "pr": 2057,
       "note": "step recorded"
+    },
+    {
+      "pr": 2155,
+      "note": "NERV names its PR in the job's step"
     }
   ],
   "areas": [
