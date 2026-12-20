@@ -4,7 +4,7 @@ Status: accepted 2026-12-14 (owner, chat, F-228-T02: "yes" to pre-approving pack
 
 ## Problem
 
-A job's command list allows `npm ci --offline` only: no `npm install`, no network (`src/job-commands.ts`, B-375, [coding-jobs](coding-jobs.md)), so an agent never pulls code the owner has not seen. A step whose acceptance adds a package therefore stopped and waited for the owner by hand (FPVBuddy F-008-T02, Bricks F-037-T01, Grover F-027-T01 on 2026-12-14). The fix must keep that rule for the job and add one controlled path outside it.
+A job's command list allows `npm ci --offline --ignore-scripts` only: no `npm install`, no network (`src/job-commands.ts`, B-375, [coding-jobs](coding-jobs.md)), so an agent never pulls code the owner has not seen. A step whose acceptance adds a package therefore stopped and waited for the owner by hand (FPVBuddy F-008-T02, Bricks F-037-T01, Grover F-027-T01 on 2026-12-14). The fix must keep that rule for the job and add one controlled path outside it.
 
 ## Flow
 
