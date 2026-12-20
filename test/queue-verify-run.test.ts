@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { batchBrief } from '../src/batch-brief.ts';
 import { databasePath } from '../src/config.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { fingerprint } from '../src/mcp.ts';
@@ -154,5 +155,21 @@ describe('F-252-T01 a verify queue run', () => {
     } finally {
       store.close();
     }
+  });
+});
+
+describe('F-252-T01 review of #2170: the batch brief on owner checks', () => {
+  const steps = (brief?: string) => [
+    { step: T(1), state: 'open' as const, pr: null, note: null, updated: null, brief },
+  ];
+  it('a batch with a verify step says an owner check leaves the step implemented, named, never closed or reopened', () => {
+    const text = batchBrief({ queue: 5, batch: 1, steps: steps(`${VERIFY_BRIEF} PR #11 merged; confirm it`) });
+    assert.match(
+      text,
+      /needs a look, the phone, a device or the owner leaves the step implemented; name that item .* never close or reopen the step for it/,
+    );
+  });
+  it('a batch with no verify step is told nothing new', () => {
+    assert.doesNotMatch(batchBrief({ queue: 5, batch: 1, steps: steps() }), /verify and close/);
   });
 });

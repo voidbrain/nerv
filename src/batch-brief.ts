@@ -28,6 +28,12 @@ export function batchBrief(b: Pick<QueueBatch, 'queue' | 'batch' | 'steps'>): st
     '- A bug fix commits its failing test first and never edits that test to pass.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
+    // F-252-T01 (review of #2170): a verify step never closes or reopens on an owner check its acceptance names.
+    ...(b.steps.some((s) => s.brief?.startsWith('verify and close'))
+      ? [
+          '- A "verify and close" step: an acceptance item that needs a look, the phone, a device or the owner leaves the step implemented; name that item in the step and the report, and never close or reopen the step for it.',
+        ]
+      : []),
     '',
     'Checks before a PR: the touched tests and npm run check:fast; the full suite is CI’s.',
     'Record IDs: after git fetch, take the next ID no remote branch already holds (git ls-tree -r --name-only origin/<branch> -- docs/work).',
