@@ -84,8 +84,8 @@ jobs:
           test "$CHECKS" = success
           test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
   # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
-  # 20 minutes with every test passed). It runs as three parallel shards (tools/test-shard.mjs, the slowest files dealt
-  # one per shard, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
+  # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: gauntlet-ledger alone, the
+  # other slowest files dealt one per shard, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
   # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
   tests-shard:
     needs: plan
@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3]' || '[1]') }}
+        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3, 4]' || '[1]') }}
     runs-on: ubuntu-latest
     # A hang fails in minutes instead of holding the PR for hours (the Windows test hang of 2026-11-05).
     timeout-minutes: 20
@@ -111,10 +111,12 @@ jobs:
       # subprocess scrub requires on Linux (F-213-T02, test/api-credit-proxy.test.ts).
       - name: Install Linux sandboxes (bubblewrap, socat)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
-      # A third of the suite, with coverage (the test:coverage script's node --test command).
-      - name: npm run test:coverage, shard ${{ matrix.shard }} of 3
+      # Part of the suite, with coverage (the test:coverage script's node --test command). test/gauntlet-ledger.test.mjs
+      # runs alone on shard 1: next to process-spawning files, B-165's child Gauntlet run passed its 280 s bound (CI run
+      # 50635926019, shard file time 1390 s against 776 and 969 s); the other files are dealt over shards 2 to 4.
+      - name: npm run test:coverage, shard ${{ matrix.shard }} of 4
         if: needs.plan.outputs.full == 'true'
-        run: node tools/test-shard.mjs ${{ matrix.shard }} 3 test:coverage
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 4 test:coverage --alone=test/gauntlet-ledger.test.mjs
       - name: Test file timings
         if: always() && needs.plan.outputs.full == 'true'
         run: node tools/test-timing-reporter.mjs
