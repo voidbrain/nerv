@@ -370,8 +370,12 @@ export class QueueSupervisor {
   private readonly sweeping = new Map<string, Promise<void>>();
   /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
   private diskSpell = 0;
+  /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
+  private readonly started: string;
+
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
+    this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db);
     new EvaJobs(deps.db);
   }
@@ -830,6 +834,7 @@ export class QueueSupervisor {
       const last = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
       const stuck = last?.state === 'failed' && last.notified !== null;
       if (ctx.resaved || (ctx.resumed && stuck)) return propose();
+      if (this.oldCoverTimeout(g)) return propose();
       if (stuck) ctx.health.stuck = this.failure(last);
       // F-221-T02: a switch card the owner declined (or let expire) while a limit held the queue: back to waiting for
       // the reset, then a card for the queue's own runner again, once. Review of #1993: only the round marked as the
@@ -1023,6 +1028,22 @@ export class QueueSupervisor {
     const g = this.store.grants.get(queue, b.batch);
     st.grant = g?.state ?? null;
     if (g?.state === 'approved') return this.advance(queue, b, g, ctx);
+  }
+
+  /**
+   * B-490-T02: a batch grant refused, before this supervisor started, by a coverBatch that timed out or that a full
+   * process queue never sent: the code before B-490-T01 refused it until a save. It is covered again; once re-proposed
+   * it no longer carries that refusal, and this code never writes one, so it is tried again once.
+   */
+  private oldCoverTimeout(g: QueueGrant): boolean {
+    return (
+      Boolean(this.deps.coverBatch) &&
+      g.decided !== null &&
+      g.decided < this.started &&
+      /^(no card|nessuna carta): (nervous queue\.coverBatch timed out after \d+ ms; outcome may be unknown\.|Process queue is full\.)$/.test(
+        g.reason ?? '',
+      )
+    );
   }
 
   /** Review of #1888: every step the grant may start has started. */
