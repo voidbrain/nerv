@@ -867,11 +867,33 @@ export async function runCodingJobInWorktree(
     'config',
   );
   const savedConfig = readFileSync(sharedConfig);
+  // B-432: branch tracking sections (`[branch "x"]`: remote, merge, …) are written by any other process using the
+  // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
+  const splitBranchSections = (config: Buffer) => {
+    const rest: string[] = [];
+    const branch: string[] = [];
+    let inBranch = false;
+    for (const line of config.toString('utf8').split('\n')) {
+      if (/^\s*\[/.test(line)) inBranch = /^\s*\[\s*branch\s+"/i.test(line);
+      (inBranch ? branch : rest).push(line);
+    }
+    return { rest: rest.join('\n'), branch: branch.join('\n') };
+  };
+  const savedRest = splitBranchSections(savedConfig).rest;
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
   const configChanged = () => {
-    if (lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() && readFileSync(sharedConfig).equals(savedConfig))
-      return false;
-    replaceAdminFile(dirname(sharedConfig), 'config', savedConfig);
+    const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
+    const now = isFile ? readFileSync(sharedConfig) : undefined;
+    if (now?.equals(savedConfig)) return false;
+    const current = now && splitBranchSections(now);
+    if (current?.rest === savedRest) return false;
+    // Put back the saved config, with the branch sections other processes wrote meanwhile.
+    const kept = current?.branch.trim();
+    replaceAdminFile(
+      dirname(sharedConfig),
+      'config',
+      kept ? Buffer.from(`${savedRest.replace(/\n*$/, '\n')}${kept}\n`) : savedConfig,
+    );
     return true;
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";

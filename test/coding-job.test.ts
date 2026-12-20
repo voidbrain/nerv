@@ -707,7 +707,11 @@ describe('B-389 a job cannot leave a change in the shared Git config for NERV to
     );
     assert.equal(job.status, 'completed');
     assert.equal(job.testResult.passed, true);
-    assert.match(readFileSync(config, 'utf8'), /\[branch "other"\][^[]*remote = origin/, 'the other process keeps its entry');
+    assert.match(
+      readFileSync(config, 'utf8'),
+      /\[branch "other"\][^[]*remote = origin/,
+      'the other process keeps its entry',
+    );
   });
 
   it('a planted key next to a concurrent branch write still fails the job and is put back', async () => {
