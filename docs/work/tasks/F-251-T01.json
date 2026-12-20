@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-251-T01",
+  "parent": "F-251",
+  "title": "Failing test across supervisor and store, then Stop releases the unstarted batch steps",
+  "goal": "A Stop frees the batch steps no job started, so other queues can take them",
+  "status": "planned",
+  "acceptance": [
+    "After a Stop, the steps of the stopped queue's batch that never started go back to the order and another queue's freeze can take them; the stopped job's step (the one running, with work on its branch) stays with the queue and Resume continues it; done and skipped steps stay as they are; Pause keeps everything as today. A test across the supervisor and the store, failing first.",
+    "Design to settle in the step (record the choice): mark the released steps in the stopped batch (a state or note the river and the closing sweep read, so a Resume never runs a step another queue took meanwhile and the batch can close once the kept step ends), rather than only relaxing the hold in QueueStore.plan and the freeze's 'already in' check; the river and the stuck card stop naming released steps as held by the stopped queue; en and it for any new words"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2158,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
