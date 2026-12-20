@@ -4,7 +4,7 @@
   "parent": "B-454",
   "title": "Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced",
   "goal": "Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "In the day, stalls that fall due within STALL_BATCH_MINUTES (30) of the first are held and said together in one message; a stall that cleared and came back within the window is not said again; night keeps today's behaviour; tests for both"
   ],

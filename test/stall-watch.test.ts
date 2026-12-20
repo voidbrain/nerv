@@ -266,6 +266,93 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
   });
 });
 
+// B-454-T02 (owner 2026-12-18, 'aoba is spamming'): in the day, stalls falling due within STALL_BATCH_MINUTES (30) of
+// the first are held and said together in one message; one that cleared and came back inside the window is not said
+// again; a night queue's cover keeps today's behaviour. The window is 30 minutes here, written out on purpose.
+describe('stalls falling due close together are said in one message (B-454-T02)', () => {
+  const overdue = (kind: string): StallScan['stalls'][number] => ({
+    key: `overdue:alpha:${kind}`,
+    kind: 'overdue',
+    repo: 'alpha',
+    since: '2026-12-01',
+    what: [kind],
+  });
+  const check = (store: Store, ledger: StallLedger, scan: StallScan, now: Date, extra = {}) =>
+    checkStalls({
+      ledger,
+      scan: async () => scan,
+      notify: async (m) => void store.addBrief(m, now),
+      language: 'en',
+      timeZone: 'UTC',
+      now,
+      ...extra,
+    });
+
+  it('in the day the first due stall waits 30 minutes for the others, then all go out together', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const audit = overdue('audit');
+      const review = overdue('rule-review');
+      assert.deepEqual(await check(store, ledger, { stalls: [audit], unread: [] }, at(0)), [], 'held for the window');
+      assert.deepEqual(await check(store, ledger, { stalls: [audit, review], unread: [] }, at(10)), []);
+      assert.deepEqual(await check(store, ledger, { stalls: [audit, review], unread: [] }, at(29)), []);
+      assert.deepEqual(briefs(store), []);
+      assert.deepEqual(await check(store, ledger, { stalls: [audit, review], unread: [] }, at(30)), [
+        'overdue:alpha:audit',
+        'overdue:alpha:rule-review',
+      ]);
+      assert.deepEqual(briefs(store), [
+        'Nothing is moving:\n• Alpha: audit overdue since 1 Dec.\n• Alpha: rule-review overdue since 1 Dec.',
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a stall that was said, cleared and came back inside the window is not said again', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const audit = { stalls: [overdue('audit')], unread: [] };
+      await check(store, ledger, audit, at(0));
+      assert.deepEqual(await check(store, ledger, audit, at(30)), ['overdue:alpha:audit']);
+      await check(store, ledger, { stalls: [], unread: [] }, at(35));
+      await check(store, ledger, audit, at(40));
+      assert.deepEqual(await check(store, ledger, audit, at(70)), [], 'back within 30 minutes of being said');
+      assert.equal(briefs(store).length, 1);
+    } finally {
+      store.close();
+    }
+  });
+
+  it("a night queue's cover keeps today's behaviour: said at the first check it is due, one by one", async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const night = { quiet: () => true, nightCovers: () => true };
+      const queue = (since: Date): StallScan['stalls'][number] => ({
+        key: 'queue:1',
+        kind: 'queue',
+        since: since.toISOString(),
+        what: [],
+      });
+      const idleQueue = (since: Date): StallScan['stalls'][number] => ({
+        key: 'idle:queue:2',
+        kind: 'idle',
+        since: since.toISOString(),
+        what: ['no batch', 'waits'],
+      });
+      assert.deepEqual(await check(store, ledger, { stalls: [queue(at(-60))], unread: [] }, at(0), night), ['queue:1']);
+      const both = { stalls: [queue(at(-60)), idleQueue(at(-70))], unread: [] };
+      assert.deepEqual(await check(store, ledger, both, at(5), night), ['idle:queue:2']);
+      assert.equal(briefs(store).length, 2);
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('StallLedger.sync (F-191-T01)', () => {
   it('an unread key keeps only that key; an unread prefix keeps the keys under it', () => {
     const store = new Store(':memory:');
