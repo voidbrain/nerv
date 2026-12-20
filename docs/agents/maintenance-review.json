@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-20T17:27:32.507Z",
+  "reviewed": "2026-12-20T17:39:49.195Z",
   "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
     "AGENTS.md": "eaf8bc0a8dbbfc184b1bc74ff4fd18e56ec115bb647d0c680d15fe1c8ddd694f",
@@ -49,7 +49,7 @@
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
-    "samples": 1,
+    "samples": 28,
     "latestAt": "2026-12-20T17:27:30.464Z",
     "operations": {
       "adoption": {
@@ -76,25 +76,25 @@
         }
       },
       "reconciliation": {
-        "samples": 1,
+        "samples": 28,
         "durationMs": {
-          "observed": 1,
+          "observed": 28,
           "missing": 0,
-          "median": 1500000
+          "median": 275179
         },
         "conflicts": {
-          "observed": 1,
-          "missing": 0,
-          "median": 1
+          "observed": 15,
+          "missing": 13,
+          "median": 0
         },
         "unnecessaryPrompts": {
-          "observed": 1,
-          "missing": 0,
+          "observed": 9,
+          "missing": 19,
           "median": 0
         },
         "repeatedContextLoads": {
-          "observed": 1,
-          "missing": 0,
+          "observed": 9,
+          "missing": 19,
           "median": 0
         }
       }
@@ -104,7 +104,7 @@
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "Harness 14.9.0 reconcile (2026-12-20): the inputs changed only by template copies and carried template wording (F-159-T01 records-only trains, B-199-T01 fork PRs never join, B-197-T01, F-154-T01 closing-rule wording, F-153-T01 audit text moved behind pointers, F-158-T01 moved-duty review row, 14.8.2's worktree sweep exception and later-checks paragraph); NERV adds no rule of its own. tools/check-conventions.mjs stays at v14.8.1 until F-245-T01 completes the registry."
+      "evidence": "Harness 14.9.0 reconcile (2026-12-20, #2208): the inputs changed only by template copies and carried template wording (F-159-T01 records-only trains, B-199-T01 fork PRs never join, B-197-T01, F-154-T01 closing-rule wording, F-153-T01 audit text moved behind pointers, F-158-T01 moved-duty review row, 14.8.2's worktree sweep exception and later-checks paragraph); NERV adds no rule of its own. tools/check-conventions.mjs and docs/agents/angular.md are forked at base 14.8.1 until F-245-T01 completes the registry. Measurements rebuilt from the primary checkout's 27-sample friction log plus this reconcile's sample."
     }
   ]
 }
