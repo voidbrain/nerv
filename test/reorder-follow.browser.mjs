@@ -58,7 +58,7 @@ async function slowGate(casper, work) {
       await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]')`, 30000);
       await evaluate(`document.querySelector('nerv-live-index-card [data-testid="li-tab-order"]').click()`);
       await until(`document.querySelectorAll('bx-sortable-list li[data-item-id]').length === 3`, 30000);
-      const handle = 'bx-sortable-list li[data-item-id="alpha:F-001"] .handle';
+      const handle = 'bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-handle';
       for (const k of [' ', 'ArrowDown', ' '])
         await evaluate(
           `document.querySelector('${handle}').dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true }))`,

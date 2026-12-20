@@ -160,8 +160,13 @@ describe('B-424 the join: Order tab POST /api/actions -> nervous actions.act slo
     const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
     // The nervous process answers actions.act after the bus gave up, as on the slow host of 2026-12-15.
     const real = runtime.nervous.call.bind(runtime.nervous);
-    runtime.nervous.call = (method, params, timeoutMs) =>
-      real(method, params, method === 'actions.act' ? 1 : timeoutMs);
+    // The bus gives up at once, raised as process-client does: a real 1 ms timer lost the race on Windows (windows-1
+    // got the action's own reply first); the call itself goes on, as the action does in its sortie.
+    runtime.nervous.call = (method, params, timeoutMs) => {
+      if (method !== 'actions.act') return real(method, params, timeoutMs);
+      real(method, params, timeoutMs).catch(() => undefined);
+      return Promise.reject(new RpcFault(-32001, 'nervous actions.act timed out after 1 ms; outcome may be unknown.'));
+    };
     const token = 'r'.repeat(32);
     const server = makeServer(runtime, token);
     try {
