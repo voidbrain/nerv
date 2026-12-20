@@ -156,10 +156,10 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     assert.throws(() => retry(A1), /alpha:F-001-T01 was already tried under this card/);
   });
 
-  // F-232-T01: every runner has a headless adapter now (antigravity runs agy), so only a closed step is refused here.
-  it('refuses a step no longer open', () => {
+  it('refuses a step with no headless adapter and a step no longer open', () => {
     const { q, approve, start } = setup();
     approve();
+    assert.throws(() => start(A3), /antigravity has no headless job adapter/);
     q.progress(1, A2, { state: 'done', pr: 3 });
     assert.throws(() => start(A2), /alpha:F-001-T02 is not open/);
   });

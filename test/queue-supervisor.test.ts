@@ -504,28 +504,21 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(h.status(1).wait!, /repository alpha busy/);
   });
 
-  it('a step not in codingRepos waits with its reason', async () => {
-    const h = harness({ queues: 1, repos: ['alpha'], nodes: [node(B1)] });
-    h.queues.freeze(1, [B1]);
-    await h.supervisor.tick();
-    h.approve(0);
-    await h.supervisor.tick();
-    assert.equal(h.starts.length, 0);
-    assert.match(h.status(1).wait!, /beta:F-002-T01: beta is not in codingRepos/);
-  });
-
-  // F-232-T01: an antigravity step starts on agy now; it waited with "no headless job adapter" before.
-  it('an antigravity step starts', async () => {
-    const h = harness({ queues: 1, repos: ['alpha'], nodes: [node(A1, { runner: 'antigravity' })] });
-    h.queues.freeze(1, [A1]);
+  it('a step not in codingRepos and an antigravity step wait with their reasons', async () => {
+    const h = harness({
+      queues: 1,
+      repos: ['alpha'],
+      nodes: [node(A1, { runner: 'antigravity' }), node(B1)],
+    });
+    h.queues.freeze(1, [A1, B1]);
     await h.supervisor.tick();
     assert.equal(h.cards[0]!.args.steps[0]!.runner, 'antigravity');
     h.approve(0);
     await h.supervisor.tick();
-    assert.deepEqual(
-      h.starts.map((s) => s.step),
-      [A1],
-    );
+    assert.equal(h.starts.length, 0);
+    const wait = h.status(1).wait!;
+    assert.match(wait, /alpha:F-001-T01: antigravity has no headless job adapter/);
+    assert.match(wait, /beta:F-002-T01: beta is not in codingRepos/);
   });
 
   it('a step waiting on another queue’s step is listed with that queue', async () => {
