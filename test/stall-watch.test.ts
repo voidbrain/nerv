@@ -223,6 +223,29 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
     }
   });
 
+  it('an overdue procedure of a repository no queue works on is listed in Your turn, never pushed (B-454-T03)', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const overdue = (repo: string) => ({
+        key: `overdue:${repo}:audit`,
+        kind: 'overdue' as const,
+        repo,
+        since: '2026-12-01',
+        what: ['audit'],
+      });
+      const scan: StallScan = { stalls: [overdue('alpha'), overdue('beta')], unread: [] };
+      // A queue works on alpha: its overdue audit is said; beta's only waits in Your turn.
+      const keys = await check(store, ledger, () => scan, at(0), { queueRepos: () => new Set(['alpha']) });
+      assert.deepEqual(keys, ['overdue:alpha:audit']);
+      assert.deepEqual(briefs(store), ['Nothing is moving:\n• Alpha: audit overdue since 1 Dec.']);
+      const view = stallsView(ledger, 'en', { now: at(0), timeZone: 'UTC' }).stalls.map((s) => s.key);
+      assert.deepEqual(view, ['overdue:alpha:audit', 'overdue:beta:audit']);
+    } finally {
+      store.close();
+    }
+  });
+
   it('a spell that clears before it was said sends no moving-again notice', async () => {
     const store = new Store(':memory:');
     try {
