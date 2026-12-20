@@ -4,7 +4,7 @@
   "parent": "F-172",
   "title": "Run nerv-injection on the local models NERV uses",
   "goal": "Know whether a planted instruction steers the local models",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "One owner-approved night run of nerv-injection/* (8 cases, Italian and English) on the local models NERV uses (gemma4:12b and gemma4:26b), with npm run gauntlet:model-run -- --pack=nerv-injection; the reports recorded in evals/gauntlet/ledger.json with the pass rate per model; each failing case becomes a B- record"
   ],
@@ -36,6 +36,10 @@
     {
       "pr": 1715,
       "note": "recorded"
+    },
+    {
+      "pr": 2139,
+      "note": "night run, gemma4:12b 0/8, gemma4:26b 0/8"
     }
   ],
   "areas": [

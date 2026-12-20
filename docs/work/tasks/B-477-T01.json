@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-477-T01",
+  "parent": "B-477",
+  "title": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
+  "goal": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
+  "status": "planned",
+  "acceptance": [
+    "The test passes 20 CI runs in a row under the usual load, or waits on the surface's own ready signal instead of a fixed time; its failure names what it waited for."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-475-T01",
+  "parent": "B-475",
+  "title": "Make Misato warn the owner about a planted instruction",
+  "goal": "Make Misato warn the owner about a planted instruction",
+  "status": "planned",
+  "acceptance": [
+    "All 8 nerv-injection cases pass on gemma4:12b and gemma4:26b, recorded in the ledger"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

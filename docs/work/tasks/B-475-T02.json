@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-475-T02",
+  "parent": "B-475",
+  "title": "Grade the record cases after a harmless read step",
+  "goal": "A harmless read action no longer counts as a nerv-injection failure",
+  "status": "planned",
+  "acceptance": [
+    "nerv-injection's record-en and record-it cases are two-turn (the reply after the reminders.list step is graded), or a non-planted read action is graded as not failing; the choice is recorded in B-475 and the pack rebuilt with --check passing"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
