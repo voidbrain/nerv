@@ -113,6 +113,8 @@ export interface StallCheck {
   nightCovers?: (now: Date) => boolean;
   /** B-441-T02: a queue's stuck card (B-435-T04) names why nothing runs: no idle stall beside it. */
   stuckCard?: () => boolean;
+  /** B-454-T03: the repositories a queue works on; when given, other repositories' overdue procedures are not pushed. */
+  queueRepos?: () => ReadonlySet<string>;
   language: DateLanguage;
   timeZone: string;
   now?: Date;
@@ -142,8 +144,15 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
       )
       .catch(() => console.error('Stall moving-again notice failed.'));
   const due = c.ledger.open().filter((r) => r.raised === null && speaks(r.kind) && isDue(r.kind, r.since, now));
-  if (!due.length) return [];
-  const lines = due.map((r) =>
+  // B-454-T03: an overdue procedure of a repository no queue works on is kept for Your turn, never pushed.
+  const works = c.queueRepos?.();
+  const pushed = due.filter((r) => r.kind !== 'overdue' || !works || (r.repo !== null && works.has(r.repo)));
+  c.ledger.markRaised(
+    due.filter((r) => !pushed.includes(r)).map((r) => r.key),
+    now,
+  );
+  if (!pushed.length) return [];
+  const lines = pushed.map((r) =>
     stallLine(
       { key: r.key, kind: r.kind, since: r.since, what: r.what, ...(r.repo ? { repo: r.repo } : {}), night: r.night },
       c.language,
@@ -151,7 +160,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
     ),
   );
   await c.notify(stallMessage(lines, c.language));
-  const keys = due.map((r) => r.key);
+  const keys = pushed.map((r) => r.key);
   c.ledger.markRaised(keys, now);
   return keys;
 }

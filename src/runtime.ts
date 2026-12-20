@@ -2065,6 +2065,13 @@ export class Runtime implements StoreApi {
           .nightPlans()
           .some((n) => !!n.batch?.steps.length && nightAt(n, at.getTime()) <= at.getTime()),
       stuckCard: () => this.queues().anyStuck(),
+      // B-454-T03: the repositories of the open steps of the queues' batches.
+      queueRepos: () =>
+        new Set(
+          this.queueBatches().flatMap((b) =>
+            b.steps.filter((s) => s.state === 'open').map((s) => s.step.slice(0, s.step.indexOf(':'))),
+          ),
+        ),
       language: ownerLanguage(this.home),
       timeZone,
       now,
