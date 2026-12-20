@@ -1872,7 +1872,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-449-t02"></a>B-449-T02 — POST /api/queues/N/next answers within the server's 15 s timeout | — | 0 h | 2 h | Planned | coding-agents | — |
-| 🟡 Medium | <a id="b-449-t03"></a>B-449-T03 — An outside-agent claim with no live process ends after a timeout | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-449-t03"></a>B-449-T03 — An outside-agent claim with no live process ends after a timeout | — | 0 h | 2 h | Implemented; verification pending | coding-agents | [PR #2145](https://github.com/voidbrain/nerv/pull/2145) |
 | 🟡 Medium | <a id="b-449-t04"></a>B-449-T04 — Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue&#95;seen&#95;marks pruned | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2147](https://github.com/voidbrain/nerv/pull/2147) |
 | 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.5 h | 1 of 4 completed | | |
 
@@ -1891,7 +1891,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-449-T01: [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-449-T04: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2147](https://github.com/voidbrain/nerv/pull/2147). — |
+| PR / evidence | Steps: B-449-T01: [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-449-T03: [PR #2145](https://github.com/voidbrain/nerv/pull/2145) · B-449-T04: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2147](https://github.com/voidbrain/nerv/pull/2147). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
