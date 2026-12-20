@@ -179,6 +179,14 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
   return items;
 }
 
+/**
+ * B-482: a kept step only the owner can check: its category (owner check, hardware, purchase, night run) or an
+ * acceptance line naming a live, visual, device or owner check. A merge never closes it.
+ */
+export function ownerOnly(item: SweepItem): boolean {
+  return item.verdict === 'keep' && (item.reason.startsWith('category ') || item.reason.startsWith('its acceptance'));
+}
+
 const gh = (args: string[]): string =>
   execFileSync('gh', args, {
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -46,7 +46,7 @@ import {
 } from './queue-start.ts';
 import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
-import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
@@ -122,6 +122,11 @@ export interface QueueSupervisorDeps {
 
 /** B-441-T12: a held repository's lander is asked for at most this often. */
 export const LAND_EVERY_MS = 10 * 60_000;
+
+/** B-482: a done step of a closed batch is swept again at most this often, until its verdict settles. */
+export const LATE_SWEEP_EVERY_MS = 30 * 60_000;
+/** B-482: at most this many steps per pass (each reads gh three times, synchronously). */
+const LATE_SWEEP_STEPS = 3;
 
 /** B-440-T01: below this much free space (GB) the queues start nothing new. */
 export const DISK_MIN_FREE_GB = 20;
@@ -199,6 +204,10 @@ const WORDS = {
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
     stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
+    lateHead: 'Closing sweep: PRs that merged after their batch closed.',
+    lateClose:
+      'Can close (PR merged, CI on main green on the first attempt; the records-only PR is F-185-T39, a verify queue closes them meanwhile):',
+    lateOwner: 'Steps only you can check (kept implemented):',
     held: (letter: string, on: string) =>
       `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
     log: 'Last lines of the log:',
@@ -277,6 +286,10 @@ const WORDS = {
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
+    lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
+    lateClose:
+      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; la PR dei soli record è F-185-T39, intanto le chiude una coda di verifica):',
+    lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
     held: (letter: string, on: string) =>
       `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
     log: 'Ultime righe del log:',
@@ -537,6 +550,7 @@ export class QueueSupervisor {
       }
       await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
+    await this.lateSweep(now, graph);
     this.trackHolds(out, now);
     for (const [st, h] of healths) {
       st.state = queueState({
@@ -625,6 +639,85 @@ export class QueueSupervisor {
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
+  }
+
+  /**
+   * B-482: a batch's closing sweep runs when its jobs end, before trains land their PRs. Each done step of a closed batch
+   * whose PR was not settled is swept again, at most every LATE_SWEEP_EVERY_MS: close once its PR merged with CI green
+   * on main, owner when only the owner can check it, wait otherwise. A step closed in the graph is not read. The owner
+   * hears each close and owner verdict once, by repository, held while NERV is quiet.
+   */
+  private async lateSweep(now: Date, graph: () => Promise<readonly WorkGraphNode[] | null>): Promise<void> {
+    if (!this.deps.sweepEvidence) return;
+    const due = this.store.lateSweepDue(now, LATE_SWEEP_EVERY_MS, LATE_SWEEP_STEPS);
+    if (due.length) {
+      const nodes = await graph();
+      if (!nodes) return;
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const open = due.filter((d) => byId.has(d.step) && byId.get(d.step)!.state !== 'done');
+      // A step closed or gone from the graph has nothing left to sweep: settled with no word to the owner.
+      const settled = due.filter((d) => !open.includes(d));
+      this.store.recordLate(
+        settled.map((d) => ({ step: d.step, pr: d.pr, verdict: 'close', reason: 'closed in the work graph' })),
+        now,
+      );
+      this.store.markLateSaid(
+        settled.map((d) => d.step),
+        now,
+      );
+      if (open.length) {
+        const batch: QueueBatch = {
+          queue: 0,
+          batch: 0,
+          frozen: now.toISOString(),
+          steps: open.map((d) => ({ step: d.step, state: 'done', pr: d.pr, note: null, updated: null })),
+        };
+        try {
+          const items = sweepProposal(batch, this.deps.sweepEvidence(batch));
+          this.store.recordLate(
+            items.map((i) => ({
+              step: i.step,
+              pr: i.pr,
+              verdict: i.verdict === 'close' ? 'close' : ownerOnly(i) ? 'owner' : 'wait',
+              reason: i.reason,
+            })),
+            now,
+          );
+        } catch (e) {
+          console.error(`Late closing sweep failed: ${e instanceof Error ? e.message : String(e)}; tried again later.`);
+        }
+      }
+    }
+    if (!this.deps.notify || this.deps.quiet?.(now)) return;
+    const unsaid = this.store.lateSweeps().filter((l) => l.verdict !== 'wait' && l.said === null);
+    if (!unsaid.length) return;
+    const w = this.words;
+    const pr = (l: { pr: number | null }) => (l.pr ? ` · #${l.pr}` : '');
+    const close = unsaid.filter((l) => l.verdict === 'close');
+    const repos = [...new Set(close.map((l) => l.step.slice(0, l.step.indexOf(':'))))].sort();
+    const owner = unsaid.filter((l) => l.verdict === 'owner');
+    this.deps.notify(
+      [
+        w.lateHead,
+        ...(close.length
+          ? [
+              w.lateClose,
+              ...repos.map(
+                (r) =>
+                  `- ${r}: ${close
+                    .filter((l) => l.step.startsWith(`${r}:`))
+                    .map((l) => `${l.step}${pr(l)}`)
+                    .join(', ')}`,
+              ),
+            ]
+          : []),
+        ...(owner.length ? [w.lateOwner, ...owner.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
+      ].join('\n'),
+    );
+    this.store.markLateSaid(
+      unsaid.map((l) => l.step),
+      now,
+    );
   }
 
   /**
