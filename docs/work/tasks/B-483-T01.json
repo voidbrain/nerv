@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-483-T01",
+  "parent": "B-483",
+  "title": "A print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print with the owner's words",
+  "goal": "A print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print with the owner's words",
+  "status": "planned",
+  "acceptance": [
+    "A chat print request that parses as a print phrase reaches fleet.print and the Blue hand-off card even when the planner proposes the raw FPVBuddy or Blueprints reads; no outside read takes arguments from a tool result in a tainted sortie; failing test first with the 2026-12-20 shape."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

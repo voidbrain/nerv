@@ -1723,6 +1723,130 @@ test(
   },
 );
 
+test(
+  'B-483: "stampa una coppia di piedini di smoke" reaches fleet.print and the Blue hand-off card when the planner proposes fpvbuddy.get_drone; no outside read runs in the tainted sortie',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+  async () => {
+    const foot = Buffer.from('solid foot\nendsolid foot\n');
+    const sha = `sha256:${createHash('sha256').update(foot).digest('hex')}`;
+    const fpv = await fakeMcp('fpvbuddy', ['get_drone', 'list_drones'], (tool, args) => {
+      if (tool === 'list_drones') return { drones: [{ name: 'Smoke', blueprint: { id: 'toy-quad', version: '5.1' } }] };
+      if (String(args.drone).toLowerCase() !== 'smoke') throw new Error(`Drone not found: ${String(args.drone)}`);
+      return { drone: { id: 'd1', name: 'Smoke', blueprint: { id: 'toy-quad', version: '5.1' } }, parts: [] };
+    });
+    const part = (id: string, side: string) => ({
+      part: id,
+      name: 'foot',
+      revision: 1,
+      qty: 2,
+      positions: side === 'left' ? ['m3', 'm4'] : ['m1', 'm2'],
+      material: 'TPU',
+      side,
+      printProfile: 'Test TPU 0.4',
+      files: [{ name: `${id}.stl`, sha256: sha, path: '/hidden' }],
+    });
+    const parts = [part('foot-left', 'left'), part('foot-right', 'right')];
+    const bp = await fakeMcp('blueprints', ['blueprint_lookup', 'part_file'], (tool, args) => {
+      if (tool === 'blueprint_lookup')
+        return {
+          blueprint: 'toy-quad',
+          version: '5.1',
+          printed: parts.map(({ side: _s, printProfile: _p, files: _f, ...p }) => p),
+          bought: [],
+        };
+      const p = parts.find((x) => x.part === args.part);
+      if (!p) throw new Error('no printed part matches');
+      return {
+        ...p,
+        files: p.files.map((f) => (f.name === args.bytesOf ? { ...f, base64: foot.toString('base64') } : f)),
+      };
+    });
+    const bin = mkdtempSync(join(tmpdir(), 'nerv-fake-slicer-'));
+    writeFileSync(
+      join(bin, 'bambu-studio'),
+      [
+        `#!${process.execPath}`,
+        "const { writeFileSync } = require('node:fs');",
+        'const args = process.argv.slice(2);',
+        "writeFileSync(args[args.indexOf('--export-3mf') + 1], 'PK-sliced');",
+        "console.log('estimated printing time: 30m');",
+        "console.log('total filament used [g] = 6.0');",
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
+    const setup = (home: string) => {
+      writeFileSync(
+        join(home, 'slicer-profiles.json'),
+        JSON.stringify([
+          {
+            name: 'Test TPU 0.4',
+            machineProfile: 'test-machine.json',
+            materialProfile: 'test-tpu.json',
+            processProfile: 'test-process.json',
+          },
+        ]),
+      );
+      const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+      config.tools = {
+        mcp: [
+          { id: 'fpvbuddy', url: fpv.url },
+          { id: 'blueprints', url: bp.url },
+        ],
+        grants: [...fpv.grants, ...bp.grants],
+      };
+      writeFileSync(join(home, 'config.json'), JSON.stringify(config));
+    };
+    const phrase = 'stampa una coppia di piedini di smoke';
+    try {
+      await agent(
+        [
+          // The 2026-12-20 shape (S-4251): the planner goes to FPVBuddy itself, not to fleet.print.
+          '{"action":{"tool":"fpvbuddy.get_drone","args":{"drone":"Smoke"}}}',
+          (prompt) => JSON.stringify({ action: { tool: 'bambu.handoff', args: handoffIn(prompt) } }),
+        ],
+        async (runtime) => {
+          const chat = await runtime.chat(phrase);
+          assert.deepEqual(
+            chat.steps.map((step) => [step.tool, step.outcome]),
+            [
+              ['fleet.print', 'grant'],
+              ['bambu.handoff', 'approval'],
+            ],
+          );
+          // The print phrase is the owner's own words, never text the planner or a tool wrote.
+          assert.deepEqual(chat.steps[0]!.args, { phrase });
+          const sliced = chat.steps[0]!.result as { reply: string; handoff: Record<string, unknown> };
+          assert.ok(sliced.reply.includes('foot (left) x1 and foot (right) x1'), sliced.reply);
+          assert.deepEqual(
+            fpv.calls.map((c) => c.tool),
+            ['get_drone'],
+            'FPVBuddy is read once, by the print path',
+          );
+          assert.deepEqual(
+            bp.calls.map((c) => c.tool).slice(0, 1),
+            ['blueprint_lookup'],
+            'Blueprints is read by the print path',
+          );
+          const cards = await runtime.approvals();
+          assert.equal(cards.length, 1);
+          assert.equal(cards[0]!.card.tool, 'bambu.handoff');
+          assert.deepEqual(cards[0]!.card.args, sliced.handoff);
+        },
+        undefined,
+        undefined,
+        setup,
+      );
+    } finally {
+      process.env.PATH = path;
+      rmSync(bin, { recursive: true, force: true });
+      await fpv.close();
+      await bp.close();
+    }
+  },
+);
+
 test('B-138: after a granted fleet.chat spares step, chat answers with the spare outcome instead of a generic greeting', async () => {
   const setup = (home: string) => {
     const store = new Store(join(home, 'nerv.sqlite'));
