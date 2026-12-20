@@ -5096,9 +5096,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-471-T01 — A queue you paused shows 'waiting' on its head, not 'paused' (Planned).
+💻 **→** Next: B-471-T01 — A queue you paused shows 'waiting' on its head, not 'paused' (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5110,7 +5110,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-471-t01"></a>B-471-T01 — A queue you paused shows 'waiting' on its head, not 'paused' | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #2105](https://github.com/voidbrain/nerv/pull/2105) record |
+| 🟢 Small | <a id="b-471-t01"></a>B-471-T01 — A queue you paused shows 'waiting' on its head, not 'paused' | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2105](https://github.com/voidbrain/nerv/pull/2105) record; [PR #2117](https://github.com/voidbrain/nerv/pull/2117) paused and stopped queue states |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -5120,7 +5120,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-471-T01: [PR #2105](https://github.com/voidbrain/nerv/pull/2105) record. — |
+| PR / evidence | Steps: B-471-T01: [PR #2105](https://github.com/voidbrain/nerv/pull/2105) record; [PR #2117](https://github.com/voidbrain/nerv/pull/2117) paused and stopped queue states. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
