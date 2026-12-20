@@ -195,12 +195,14 @@ export class RuntimePlanning {
           lang(),
         ).slice(0, 4000);
       // B-495: a failed turn always answers the owner with its reason in words; the reason also goes on sortie.failed.
+      // A blank error gets the fixed reason, so the reply never ends in ": ".
       const said = status === 'failed' && !reply && !proactive;
+      const why = error?.trim();
       if (said)
         reply = (
           lang() === 'it'
-            ? `Non ho potuto completare la richiesta: ${error ?? 'motivo sconosciuto.'}`
-            : `I could not complete this request: ${error ?? 'reason unknown.'}`
+            ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
+            : `I could not complete this request: ${why || 'reason unknown.'}`
         ).slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
@@ -222,7 +224,7 @@ export class RuntimePlanning {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(status === 'failed' && error ? { reason: error.slice(0, 500) } : {}),
+          ...(status === 'failed' && why ? { reason: why.slice(0, 500) } : {}),
           // A reply the service wrote is no model round.
           ...(durationMs !== undefined && !said
             ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
