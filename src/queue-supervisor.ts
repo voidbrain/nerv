@@ -1028,6 +1028,13 @@ export class QueueSupervisor {
   ): Promise<void> {
     const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
     if (!end) return;
+    // B-463-T01: one night card per night. A night card made since half a day before these quiet hours end belongs to
+    // tonight, answered or not (read from the ledger, so a restart keeps it): a pass that finds it makes none.
+    const since = new Date(end.getTime() - 12 * 3_600_000).toISOString();
+    const made = this.deps.db
+      .prepare("SELECT 1 FROM actions WHERE tool = 'queue.allow_night' AND created >= ? LIMIT 1")
+      .get(since);
+    if (made) return;
     const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
     // Review of #1991, owner B-447 "2 B": an opencode-local queue (unsandboxed) gets no night grant; the card names it.
     const own: number[] = [];
