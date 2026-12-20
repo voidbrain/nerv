@@ -429,6 +429,7 @@ export function startQueueStep(
         throw new Error(`${queueName(queue)}'s queue grant has started its ${s.steps} steps: nothing starts.`);
     }
     const agent = runnerAgent(entry.runner);
+    if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
     const running = deps.grants.running(queue);
     if (running) throw new Error(`${queueName(queue)} already runs ${running.step}.`);
     // F-221-T01: a retry may start a step whose every earlier job under this card failed; nothing else starts twice.

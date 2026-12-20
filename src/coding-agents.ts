@@ -11,10 +11,11 @@ import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
  */
 export type CodingAgentKind = 'claude' | 'codex' | 'opencode' | 'antigravity';
 /**
- * F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. F-232-T01:
- * `antigravity` runs the agy CLI on the owner's own Antigravity sign-in.
+ * F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. F-232-T01: the
+ * agy adapter (`antigravity`) is not one yet: agy's sandbox lets job code write ~/.cache and ~/Library/Caches, where
+ * the owner runs code from (B-493), so no job starts on it.
  */
-export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode', 'antigravity'] as const;
+export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as const;
 export type CodingJobAgent = (typeof CODING_AGENTS)[number];
 export const isCodingAgent = (name: string): name is CodingJobAgent =>
   (CODING_AGENTS as readonly string[]).includes(name);

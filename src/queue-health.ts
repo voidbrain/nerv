@@ -3,7 +3,7 @@
  * (English and Italian), with what the queue does next: stop and tell the owner once, wait for a provider's reset,
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
-import { RUNNERS, type Runner } from './queue-runs.ts';
+import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
 import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
@@ -208,7 +208,7 @@ export function runnersWithRoom(
   localModel: boolean,
 ): Runner[] {
   return RUNNERS.filter((r) => {
-    if (r === held) return false;
+    if (r === held || !runnerAgent(r)) return false;
     const provider = PROVIDER[r];
     if (provider === undefined || provider === PROVIDER[held]) return false;
     if (provider === null) return localModel;

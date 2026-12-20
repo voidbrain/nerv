@@ -400,11 +400,24 @@ export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBa
     given = true;
     const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
     try {
+      // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
+      // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
+      const plain = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) plain(path);
+          else if (!entry.isFile())
+            throw new Error(
+              `${path} is ${entry.isSymbolicLink() ? 'a link' : 'not a plain file'}; NERV takes nothing from the job's Git folder.`,
+            );
+        }
+      };
+      plain(gitDir);
       let head = file(join(gitDir, 'HEAD')).trim();
       const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
       if (ref && !ref.split('/').includes('..')) head = file(join(gitDir, ref)).trim();
       const objects = join(gitDir, 'objects');
-      for (const dir of existsSync(objects) ? readdirSync(objects) : []) {
+      for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
         mkdirSync(join(admin, 'objects', dir), { recursive: true });
         for (const name of readdirSync(join(objects, dir))) {

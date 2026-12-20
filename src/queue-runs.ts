@@ -30,15 +30,15 @@ export function runnerModels(runner: Runner): readonly string[] {
   return MODELS[runner];
 }
 
-/** F-185-T04: the coding job agent a runner starts (F-232-T01: antigravity on agy). */
-export function runnerAgent(runner: Runner): 'claude' | 'claude-sdk' | 'codex' | 'opencode' | 'antigravity' {
+/** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
+export function runnerAgent(runner: Runner): 'claude' | 'claude-sdk' | 'codex' | 'opencode' | null {
   return (
     {
       claude: 'claude',
       'claude-sdk': 'claude-sdk',
       codex: 'codex',
       'opencode-local': 'opencode',
-      antigravity: 'antigravity',
+      antigravity: null,
     } as const
   )[runner];
 }
