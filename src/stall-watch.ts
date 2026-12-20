@@ -45,8 +45,23 @@ export interface StallRow {
   raised: string | null;
 }
 
+/**
+ * B-454-T02 (owner 2026-12-18, 'aoba is spamming'): in the day, the first due stall waits this long for others to fall
+ * due, and all go out in one message; a said stall that clears and comes back inside it is not said again. An idle,
+ * queue or update stall (MOVES_AGAIN: "stuck when supposed to work is inacceptable", B-441-T02) is said at once and
+ * takes the held ones with it.
+ */
+export const STALL_BATCH_MINUTES = 30;
+const BATCH_MS = STALL_BATCH_MINUTES * 60_000;
+
 export class StallLedger {
   private readonly db: DatabaseSync;
+  /** B-454-T02: when the first held due stall was seen; in memory, as the window is short. */
+  heldSince: number | null = null;
+  /** B-454-T02: a check ran in quiet hours since stalls were last said; the first day check after them says at once. */
+  quietSeen = false;
+  /** B-454-T02: said stalls that cleared, with when they were said, kept for the window. */
+  private readonly saidGone = new Map<string, number>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(STALL_NOTICES_SCHEMA);
@@ -61,7 +76,10 @@ export class StallLedger {
     const gone = this.open().filter(
       ({ key }) => !found.has(key) && !scan.unread.some((p) => key === p || (p.endsWith(':') && key.startsWith(p))),
     );
-    for (const { key } of gone) this.db.prepare('DELETE FROM stall_notices WHERE key=?').run(key);
+    for (const { key, raised } of gone) {
+      this.db.prepare('DELETE FROM stall_notices WHERE key=?').run(key);
+      if (raised !== null) this.saidGone.set(key, Date.parse(raised));
+    }
     for (const s of scan.stalls)
       this.db
         .prepare(
@@ -77,6 +95,14 @@ export class StallLedger {
           s.since ?? now.toISOString(),
           s.since ?? null,
         );
+    for (const [key, raised] of this.saidGone) {
+      if (now.getTime() - raised >= BATCH_MS) this.saidGone.delete(key);
+      else if (found.has(key)) {
+        // Back inside the window: kept as said, not said again.
+        this.markRaised([key], new Date(raised));
+        this.saidGone.delete(key);
+      }
+    }
     return gone.filter((r) => r.raised !== null);
   }
 
@@ -137,6 +163,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const quiet = c.quiet?.(now) ?? false;
   const covered = quiet && (c.nightCovers?.(now) ?? false);
   const speaks = (kind: StallKind) => !quiet || (covered && MOVES_AGAIN.has(kind));
+  if (quiet) c.ledger.quietSeen = true;
   // A stall cleared by the stuck card is not moving: the card says why.
   const moved = gone.filter((r) => MOVES_AGAIN.has(r.kind) && speaks(r.kind) && !(stuck && r.kind === 'idle'));
   if (moved.length)
@@ -178,10 +205,23 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
       now,
     );
   }
-  if (!pushed.length) return [];
+  if (!pushed.length) {
+    c.ledger.heldSince = null;
+    if (!quiet) c.ledger.quietSeen = false;
+    return [];
+  }
+  // B-454-T02: only in the day; in quiet hours the night cover lets through MOVES_AGAIN stalls only, said at once. The
+  // first check after quiet hours says what they held at once. Inbox-only notices (B-454-T03) are not held: they push
+  // nothing.
+  if (!(c.ledger.quietSeen && !quiet) && !pushed.some((r) => MOVES_AGAIN.has(r.kind))) {
+    c.ledger.heldSince ??= now.getTime();
+    if (now.getTime() - c.ledger.heldSince < BATCH_MS) return [];
+  }
   await c.notify(say(pushed));
   const keys = pushed.map((r) => r.key);
   c.ledger.markRaised(keys, now);
+  c.ledger.heldSince = null;
+  if (!quiet) c.ledger.quietSeen = false;
   return keys;
 }
 
