@@ -22,6 +22,6 @@ export function agentAlive(runner: string, ps: () => string = readPs): boolean {
     return true;
   }
   const word = WORD[runner] ?? runner;
-  const own = new RegExp(`(^|[/\\s])${word.replace(/[^\\w-]/g, '')}(\\s|$)`);
+  const own = new RegExp(`(^|[/\\s])${word.replace(/[^\w-]/g, '')}(\\s|$)`);
   return table.split('\n').some((line) => own.test(line));
 }
