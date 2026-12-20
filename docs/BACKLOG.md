@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 34 | 17 | 112 | 81 |
+| **This week** | 34 | 17 | 113 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 123 | 157 |
+| **Open** | 123 | 158 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 955.5 h agent + 30 h owner across 631 open steps of 120 features and 122 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 957.5 h agent + 30 h owner across 633 open steps of 120 features and 123 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1397,6 +1397,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-486-T01: [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-489"></a>[🐞 B-489](#top)
+
+**A LAN print starts and the A1 cancels it at once: the sliced plate has the generic fdm_machine_common start gcode, not the A1's**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-489-T01 — Failing test first: the slicer applies a profile's include templates, so an A1 slice carries the A1's own start and end gcode (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20 14:29Z, Tabgha sortie cba1110f (printer.start, AOS 5 feet in Generic TPU, external spool): NERV uploaded nerv-c8b1ae41f8a18d78.gcode.3mf, sent `project_file` once and the printer reported RUNNING; about 2 s later the A1 showed "stampa annullata" without heating. A pushall afterwards reads gcode_state FAILED, print_error 0, no new HMS (the only one dates from 2026-12-17), mc_print_line_number 0. The plate's start gcode is not the A1's: `G0 Z20 F9000`, `G28`, `G29`, a purge line at X10 Y20-200, which is fdm_machine_common's default; the end gcode is fdm_bbl_3dp_001_common's (X65 Y245, X1 positions). Since Bambu Studio 02.05–02.07 the A1 preset takes machine_start_gcode, machine_end_gcode, time_lapse_gcode, change_filament_gcode and layer_change_gcode from `include` templates ("Bambu Lab A1 0.4 nozzle template machine_start_gcode.json" in the same folder). src/slicer.ts flattenProfile (F-121-T08) merged only `inherits`, and Tabgha's hand-flattened copies in ~/.nerv/slicer-flat (2026-12-17) lack the templates the same way. Not yet shown on the printer that the A1 start gcode alone makes the print run. Also checked, not the cause on this evidence: the plate's Metadata/plate_1.gcode.md5 matches its gcode (D7D20387…); NERV sends the md5 of the whole .gcode.3mf, which a community write-up gives as the right value, while ha-bambulab, bambulabs_api and Bambuddy send none; ams_mapping goes as '' where Bambu Studio sends [-1] for the external spool (an AMS lite is attached, tray 3 PLA). Record these only if the A1 gcode does not cure it. 2026-12-20 14:47Z, Tabgha sortie 2eb914d1 (the owner's retry, nerv-f73293441b7b97b3.gcode.3mf, sliced with the same generic start gcode): the printer reported RUNNING and the A1 then shook violently. The owner stopped it and restarted the printer; homing works again (it stops mid-plate a few mm above the bed). The wrong start gcode does not only cancel prints: it drives the machine hard and can damage it. P1 kept; nothing prints on Tabgha until B-489-T02. |
+| **Reproduce** | Slice with a machine profile that inherits and includes the A1 templates (or with Tabgha's slicer-flat copy): Metadata/project_settings.config machine_start_gcode starts with `G0 Z20 F9000` instead of `;===== machine: A1`. |
+| **Check** | The flattened machine profile carries the include templates' keys over its parents and under its own keys, include is dropped, a missing template is refused naming it (B-489-T01, test/slicer.test.ts); Tabgha's slicer-profiles.json points at the system profile folder so the CLI flattening runs, and a slice there starts with `;===== machine: A1`; one owner-approved TPU print then runs past homing. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-489-t01"></a>B-489-T01 — Failing test first: the slicer applies a profile's include templates, so an A1 slice carries the A1's own start and end gcode | — | 0 h | 1 h | Implemented; verification pending | — | [B-489-T02](#b-489-t02) | fpv | [PR #2193](https://github.com/voidbrain/nerv/pull/2193) failing test first, then fix |
+| 🟢 Small | <a id="b-489-t02"></a>B-489-T02 — Tabgha slices from the system profiles: slicer-profiles.json points at Bambu Studio's BBL folder, and a slice starts with the A1 start gcode | — | 0 h | 1 h | Planned | [B-489-T01](#b-489-t01) | — | fpv | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-489.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-489-T01: [PR #2193](https://github.com/voidbrain/nerv/pull/2193) failing test first, then fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
