@@ -5,7 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { ForecastSettings } from './forecast.ts';
-import { parseQueueRuns, stampRuns } from './queue-runs.ts';
+import { parseQueueRuns, stampRuns, type QueueRun } from './queue-runs.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -123,8 +123,18 @@ export class ForecastSettingsStore {
   /** Replaces the saved settings with checked ones. */
   save(input: unknown): Partial<ForecastSettings> {
     const next = parseForecastSettings(input);
-    // B-479: runs without a queue are bound under the count they were saved with, so a count change moves none.
-    if (next.runs) next.runs = stampRuns(next, this.get().queues ?? next.queues ?? 1);
+    // B-479: an unstamped run already saved is bound under the count it was saved with, so a count change moves none;
+    // a new one is bound under the count saved now.
+    if (next.runs) {
+      const before = this.get();
+      const key = ({ queue: _, ...r }: QueueRun) => JSON.stringify(r);
+      const saved = new Set((before.runs ?? []).map(key));
+      const bindOld = (r: QueueRun) => r.queue !== undefined || saved.has(key(r));
+      const old = stampRuns({ runs: next.runs.filter(bindOld) }, before.queues ?? 1);
+      let i = 0;
+      const kept = next.runs.map((r) => (bindOld(r) ? old[i++]! : r));
+      next.runs = stampRuns({ runs: kept }, next.queues ?? before.queues ?? 1);
+    }
     this.db
       .prepare(
         'INSERT INTO forecast_settings(id, settings) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings',
