@@ -342,6 +342,19 @@ export class QueueGrants {
       .run(reason.slice(0, 500), now.toISOString(), queue, batch);
   }
 
+  /**
+   * B-490-T01: a queue.coverBatch call that timed out (its outcome unknown) or that a full process queue never sent: the
+   * claim is let go as interrupted, so the next pass covers the batch again with no save. One the nervous process did
+   * cover is approved already and stays so.
+   */
+  retry(queue: number, batch: number, reason: string, now = new Date()): void {
+    this.db
+      .prepare(
+        "UPDATE queue_grants SET state = 'interrupted', reason = ?, decided = ? WHERE queue = ? AND batch = ? AND state = 'proposed'",
+      )
+      .run(reason.slice(0, 500), now.toISOString(), queue, batch);
+  }
+
   /** The owner approved the card: only the proposed grant waiting for that very card. */
   approve(queue: number, batch: number, approval: string, now = new Date()): boolean {
     return (

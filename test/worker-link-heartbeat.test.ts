@@ -234,6 +234,35 @@ test(
     }
   },
 );
+// B-444-T05 (Windows CI, 2026-12-18, #1941 windows-1): the B-066-T02 test's worker.run got no answer within 2 s on a
+// healthy session ("Worker result unknown after timeout", elapsed 2011 ms, a frame 37 ms ago). The nervous process
+// serves one call at a time, and the worker's every ping answer recorded presence there (kaji.seen), a write of
+// 0.6-2.6 s on those runners, so the run's own calls (claim, open, preview, act, finish) each waited behind one.
+// Here the worker's nervous process is serial and each presence write holds it 700 ms, with pings every 500 ms.
+test(
+  'B-444-T05: presence writes do not queue ahead of a worker.run in the worker nervous process',
+  { timeout: 30000 },
+  async () => {
+    const f = await fixture(500, 500);
+    try {
+      await f.start();
+      const call = f.rb.nervous.call.bind(f.rb.nervous);
+      let line: Promise<unknown> = Promise.resolve();
+      f.rb.nervous.call = (method, params = {}, timeout) => {
+        const result = line.then(() => call(method, params, timeout));
+        line = result.then(
+          () => (method === 'kaji.seen' ? wait(700) : undefined),
+          () => undefined,
+        );
+        return result;
+      };
+      await wait(1100);
+      assert.equal(((await f.main.run('NERV-02', item(201), 2000)) as { outcome: string }).outcome, 'grant');
+    } finally {
+      await f.close();
+    }
+  },
+);
 test('F-014: concurrent replay and overload execute the same durable request once', { timeout: 30000 }, async () => {
   // Keep heartbeat traffic out of this deliberate four-slot saturation; heartbeat expiry has its own case.
   const f = await fixture(10000);

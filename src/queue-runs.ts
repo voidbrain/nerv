@@ -112,6 +112,11 @@ export interface QueueRun {
   until?: RunUntil;
   /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
   steps?: string[];
+  /**
+   * F-252-T01: a verify queue: it freezes only implemented steps whose PR or main commit merged, in Workshop order,
+   * each to verify and close. It names no steps.
+   */
+  verify?: true;
   /** B-479: the queue a "now" run belongs to, stamped when saved; older runs have none and bind by position. */
   queue?: number;
 }
@@ -166,12 +171,12 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'queue']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'verify', 'queue']);
 
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until and steps.');
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
   if (!RUNNERS.includes(v.runner as Runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
@@ -212,6 +217,11 @@ function parseRun(value: unknown): QueueRun {
         n: String(MAX_NAMED_STEPS),
       });
     run.steps = steps as string[];
+  }
+  if (v.verify !== undefined) {
+    if (v.verify !== true || run.steps)
+      throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
+    run.verify = true;
   }
   if (v.queue !== undefined) {
     if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > MAX_QUEUES)
