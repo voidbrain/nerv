@@ -28,7 +28,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"] button').click()`);
         await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
         const panel = `document.querySelector('[data-testid="rv-panel"]')`;
-        await until(`${panel}.querySelectorAll('.bx-gp-item-menu').length > 0`, 5000);
+        await until(`${panel}.querySelectorAll('.bx-gp-item-menu').length === 7`, 5000);
         // Steps 1–3 are done in the fixture: seven open steps have a menu, the three done ones none.
         assert.equal(await evaluate(`${panel}.querySelectorAll('.bx-gp-item-menu').length`), 7);
         await evaluate(`${panel}.querySelector('.bx-gp-item-menu button, button.bx-gp-item-menu').click()`);
