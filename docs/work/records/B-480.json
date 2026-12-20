@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-480",
+  "kind": "bug",
+  "title": "NERV's own job-end commits need a git identity the machine may not have",
+  "priority": "P2",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}
