@@ -579,7 +579,12 @@ describe(
       const card = h.pending().find((r) => r.tool === 'queue.allow')!;
       h.store.ledger.decide(card.approvalId, 'approve', 'telegram');
       await h.supervisor.tick();
-      assert.deepEqual(h.store.queueAllow(card.args, card.approvalId), { queue: 1, approved: true, until: null });
+      // B-447-T05: on main a queue card with no end gets a default end; the executor returns the card's.
+      assert.deepEqual(h.store.queueAllow(card.args, card.approvalId), {
+        queue: 1,
+        approved: true,
+        until: (card.args.until as string | undefined) ?? null,
+      });
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.agents.length, 1, 'the batch started under the approved queue card');
