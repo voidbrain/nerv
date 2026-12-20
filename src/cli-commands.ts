@@ -409,6 +409,34 @@ export async function tryRunCliCommand(
     } finally {
       store.close();
     }
+  } else if (command === 'agent') {
+    // B-368-T04: any agent outside NERV registers itself, so the coding jobs list shows it read-only until it ends.
+    const usage =
+      'Usage: agent start --step REPO:ID --what WORDS [--pr N] | agent beat --step REPO:ID | agent end --step REPO:ID';
+    const [sub, ...rest] = args;
+    const flag = (name: string) => {
+      const i = rest.indexOf('--' + name);
+      if (i < 0) return null;
+      const v = rest[i + 1];
+      if (v === undefined) throw new Error(usage);
+      rest.splice(i, 2);
+      return v;
+    };
+    const step = flag('step');
+    const what = flag('what');
+    const pr = flag('pr');
+    if (!step || rest.length || (sub !== 'start' && (what !== null || pr !== null))) throw new Error(usage);
+    if (sub === 'start' ? what === null : sub !== 'beat' && sub !== 'end') throw new Error(usage);
+    const store = new Store(databasePath(home));
+    try {
+      const agents = store.outsideAgents();
+      if (sub === 'start') agents.start(step, what!, pr === null ? null : Number(pr));
+      else if (sub === 'beat') agents.beat(step);
+      else agents.end(step);
+      console.log(`${step}: ${sub === 'end' ? 'ended' : 'running'}.`);
+    } finally {
+      store.close();
+    }
   } else if (command === 'mcp-queue') {
     // F-185-T08: the same batch and progress as `queue N`, over MCP on stdio, for an agent with no shell.
     const usage = 'Usage: mcp-queue --queue N [--step REPO:ID] [--home PATH]';

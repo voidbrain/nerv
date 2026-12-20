@@ -1493,6 +1493,8 @@ export function makeServer(
           jobs: [
             ...(store.codingJobList ? await store.codingJobList() : []),
             ...externalAgentJobs(store.queueBatches?.() ?? []),
+            // B-368-T04: and any agent that registered itself with `nerv agent start`, until it ends or goes silent.
+            ...(store.outsideAgentJobs?.() ?? []),
           ],
         });
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
