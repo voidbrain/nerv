@@ -4,9 +4,10 @@
   "parent": "F-049",
   "title": "Action classes and base plan for running actions in EVA instances",
   "goal": "Action classes and base plan for running actions in EVA instances",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A note maps every action and tool to its admitted EVA class, receipt, events and limits, and plans the macOS, Linux (bwrap) and Windows bases; any change to which bases can run actions goes to the owner first"
+    "A note maps every action and tool to its admitted EVA class, receipt, events and limits, and plans the macOS, Linux (bwrap) and Windows bases; any change to which bases can run actions goes to the owner first",
+    "2026-12-20 (Queue 1, batch 154, branch queue/q1-b154): docs/decisions/eva-action-classes.md written: class rule and map of every built-in action group, receipt, events and limits per class, base plan (macOS T16, Linux T17, Windows stays refused until the owner chooses a mechanism). The PR is named here when NERV opens it."
   ],
   "dependsOn": [
     "F-049-T07",
