@@ -208,7 +208,7 @@ const WORDS = {
     stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
     lateHead: 'Closing sweep: PRs that merged after their batch closed.',
     lateClose:
-      'Can close (PR merged, CI on main green on the first attempt; the records-only PR is F-185-T39, a verify queue closes them meanwhile):',
+      'Can close (PR merged, CI on main green on the first attempt; NERV does not open the records-only PR yet, a verify queue closes them meanwhile):',
     lateOwner: 'Steps only you can check (kept implemented):',
     held: (letter: string, on: string) =>
       `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
@@ -290,7 +290,7 @@ const WORDS = {
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
-      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; la PR dei soli record è F-185-T39, intanto le chiude una coda di verifica):',
+      'Si possono chiudere (PR unita, CI su main verde al primo tentativo; NERV non apre ancora la PR dei soli record, intanto le chiude una coda di verifica):',
     lateOwner: 'Passi che solo tu puoi controllare (restano implementati):',
     held: (letter: string, on: string) =>
       `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
