@@ -45,7 +45,7 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
+import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
 import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
@@ -629,17 +629,20 @@ export class QueueSupervisor {
       if (r.frozen && r.batch) {
         this.freezeWait.delete(queue);
         this.again = true;
-        next = `${r.note} Steps: ${r.batch.steps.map((s) => s.step).join(', ')}.`;
+        next = nextBatchText(
+          r.note,
+          r.batch.steps.map((s) => s.step),
+        );
       } else {
         backOff();
-        next = r.note;
+        next = nextBatchText(r.note, []);
       }
     } catch (e) {
       const ms = backOff();
       console.error(
         `${queueName(queue)} closed batch ${b.batch} but could not start the next batch: ${message(e)}; tried again in ${ms / 60_000} min.`,
       );
-      next = `could not start the next batch: ${message(e)}`;
+      next = nextBatchText(`could not start the next batch: ${message(e)}`, []);
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));

@@ -91,6 +91,8 @@ function setup(
     baseGoneFromRemote?: boolean;
     /** B-490-T01: the queue.coverBatch RPC as the service would answer it (default: the store, in-process). */
     coverBatch?: (store: Store, p: Parameters<Store['queueCoverBatch']>[0]) => Promise<{ approvalId: string }>;
+    /** B-476-T01: the fake agent makes these commits, in order, each writing its files (path -> content). */
+    agentCommits?: Record<string, string>[];
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
@@ -121,6 +123,17 @@ function setup(
     runnerFor: () => async (worktree, prompt) => {
       agents.push(prompt);
       if (hold) await hold;
+      if (options.agentCommits) {
+        for (const files of options.agentCommits) {
+          for (const [file, content] of Object.entries(files)) {
+            mkdirSync(dirname(join(worktree, file)), { recursive: true });
+            writeFileSync(join(worktree, file), content);
+          }
+          git(worktree, 'add', '.');
+          git(worktree, 'commit', '-qm', `step ${agents.length}: ${Object.keys(files).join(', ')}`);
+        }
+        return ok;
+      }
       if (options.agentMove) git(worktree, 'mv', ...options.agentMove);
       else {
         const file = options.agentFile ?? `b-${agents.length}.txt`;
@@ -1304,6 +1317,113 @@ describe(
       h.setQuietEnd(new Date(until));
       await h.supervisor.tick();
       assert.equal(h.of('queue.allow_night').length, 0);
+    });
+  },
+);
+
+// B-476-T01: a queue job on a 'Failing test first' step must commit its failing test before the fix. Across the join:
+// the job runner reads the job's commits at its end, and the supervisor acts on the end it records.
+describe(
+  'B-476-T01 a Failing test first step: the test is committed before the fix',
+  { skip: process.platform === 'win32' },
+  () => {
+    const B1 = 'alpha:B-001-T01';
+    const task = { 'docs/work/tasks/B-001-T01.json': JSON.stringify({ title: 'Failing test first: invented bug' }) };
+    const together = [{ 'test/invented.test.ts': 'fails\n', 'src/invented.ts': 'fix\n' }];
+
+    it('test and source in one commit: no PR, the job is sent back once in a fresh session, then the queue is Stuck', async () => {
+      const h = setup({ nodes: [node(B1)], baseFiles: task, agentCommits: together });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the step started');
+      assert.equal(h.of('coding.push_pr').length, 0, 'no Open PR card and no push');
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const first = h.queues.grants.jobs(1, 1)[0]!;
+      assert.equal(first.state, 'failed');
+      assert.equal(first.cause, 'test-first');
+      assert.match(first.reason ?? '', /failing test/);
+      const told = h.notices().find((n) => n.jobId === first.jobId);
+      assert.equal(told?.outcome, 'failed', "the job's own line says it was sent back");
+
+      // Sent back: the supervisor starts the step again in a fresh session.
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'the step ran again');
+      assert.equal(h.opened.length, 0);
+      // The second run commits them together again: the queue stops as Stuck, no loop.
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'nothing retries in a loop');
+      const st = h.supervisor.status().find((s) => s.queue === 1)!;
+      assert.equal(st.state, 'stuck');
+      assert.match(st.wait ?? '', /failing test/);
+      assert.equal(h.opened.length, 0, 'still no PR');
+    });
+
+    it('the fix committed before its test is sent back too', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [{ 'src/invented.ts': 'fix\n' }, { 'test/invented.test.ts': 'fails\n' }],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.cause, 'test-first');
+    });
+
+    it('the failing test in its own commit, then the fix: the PR opens as before', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [
+          { 'test/invented.test.ts': 'fails\n' },
+          { 'src/invented.ts': 'fix\n', 'docs/work/records/B-001.md': 'n\n' },
+        ],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the PR opened');
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.state, 'ended');
+    });
+
+    it('a test file with a non-ASCII name committed first counts as a test: the PR opens', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [{ 'test/caffè.test.ts': 'fails\n' }, { 'src/invented.ts': 'fix\n' }],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.cause, null, 'not sent back');
+      assert.equal(h.opened.length, 1, 'the PR opened');
+    });
+
+    it('a step with another title is not checked: test and source in one commit still open their PR', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: { 'docs/work/tasks/B-001-T01.json': JSON.stringify({ title: 'Invented feature step' }) },
+        agentCommits: together,
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the PR opened');
     });
   },
 );
