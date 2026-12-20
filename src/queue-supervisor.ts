@@ -103,6 +103,8 @@ export interface QueueSupervisorDeps {
   quiet?(now: Date): boolean;
   /** F-185-T35: when the quiet hours running now end; null outside them (absent: no night card). */
   quietEnd?(now: Date): Date | null;
+  /** B-463-T01: when the quiet hours running now began; null outside them (absent: no night card). */
+  quietStart?(now: Date): Date | null;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
@@ -1027,7 +1029,14 @@ export class QueueSupervisor {
     count: number,
   ): Promise<void> {
     const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
-    if (!end) return;
+    const start = this.deps.quietStart?.(now);
+    if (!end || !start) return;
+    // B-463-T01: one night card per night. A night card made since tonight's quiet hours began belongs to tonight,
+    // answered or not (read from the ledger, so a restart keeps it): a pass that finds it makes none.
+    const made = this.deps.db
+      .prepare("SELECT 1 FROM actions WHERE tool = 'queue.allow_night' AND created >= ? LIMIT 1")
+      .get(start.toISOString());
+    if (made) return;
     const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
     // Review of #1991, owner B-447 "2 B": an opencode-local queue (unsandboxed) gets no night grant; the card names it.
     const own: number[] = [];
