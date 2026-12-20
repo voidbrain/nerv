@@ -6030,9 +6030,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-128-T03 — Run a split coding job on a scratch repository and record it (Planned).
+💻 **→** Next: F-128-T03 — Run a split coding job on a scratch repository and record it (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6044,7 +6044,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-128-t03"></a>F-128-T03 — Run a split coding job on a scratch repository and record it | 1 h | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="f-128-t03"></a>F-128-T03 — Run a split coding job on a scratch repository and record it | 1 h | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2197](https://github.com/voidbrain/nerv/pull/2197) opened by NERV |
 | 🟢 Small | **Total** | 7.5 h | 0 h (0 of 4 steps recorded) | 1 h | 3 of 4 completed | | |
 
 <details><summary>Done steps (3)</summary>
@@ -6060,11 +6060,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-128.md)
+[Full notes & evidence](work/records/F-128.md) · [Notes](work/notes/F-128/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-128-T01: [PR #1329](https://github.com/voidbrain/nerv/pull/1329) implemented · F-128-T02: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1770](https://github.com/voidbrain/nerv/pull/1770) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-128-T04: [PR #1329](https://github.com/voidbrain/nerv/pull/1329) recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1803](https://github.com/voidbrain/nerv/pull/1803) owner answer 2026-12-15. — |
+| PR / evidence | Steps: F-128-T01: [PR #1329](https://github.com/voidbrain/nerv/pull/1329) implemented · F-128-T02: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1770](https://github.com/voidbrain/nerv/pull/1770) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-128-T03: [PR #2197](https://github.com/voidbrain/nerv/pull/2197) opened by NERV · F-128-T04: [PR #1329](https://github.com/voidbrain/nerv/pull/1329) recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1803](https://github.com/voidbrain/nerv/pull/1803) owner answer 2026-12-15. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-25 |
