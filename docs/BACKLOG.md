@@ -14,7 +14,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | Status | Features | Bugs |
 |---|---:|---:|
 | **Open** | 125 | 166 |
-| **Require Human 🧑** | 24 | 16 |
+| **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
 
@@ -24,25 +24,25 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-062](#f-062) | [F-137](#f-137) | [B-175](#b-175) | — |
 | [F-006](#f-006) | [F-090](#f-090) | [B-170](#b-170) |  |
 | [F-011](#f-011) | [F-120](#f-120) | [B-172](#b-172) |  |
-| [F-012](#f-012) | [F-140](#f-140) | [B-182](#b-182) |  |
-| [F-135](#f-135) | [F-156](#f-156) | [B-057](#b-057) |  |
-| [F-083](#f-083) | [F-110](#f-110) | [B-068](#b-068) |  |
-| [F-090](#f-090) | [F-177](#f-177) | [B-128](#b-128) |  |
-| [F-087](#f-087) |  | [B-149](#b-149) |  |
-| [F-082](#f-082) |  | [B-180](#b-180) |  |
-| [F-086](#f-086) |  | [B-190](#b-190) |  |
-| [F-088](#f-088) |  | [B-099](#b-099) |  |
-| [F-092](#f-092) |  | [B-056](#b-056) |  |
-| [F-117](#f-117) |  | [B-192](#b-192) |  |
-| [F-133](#f-133) |  | [B-193](#b-193) |  |
-| [F-139](#f-139) |  | [B-194](#b-194) |  |
-| [F-159](#f-159) |  | [B-196](#b-196) |  |
-| [F-007](#f-007) |  |  |  |
+| [F-012](#f-012) | [F-140](#f-140) | [B-493](#b-493) |  |
+| [F-135](#f-135) | [F-156](#f-156) | [B-182](#b-182) |  |
+| [F-083](#f-083) | [F-110](#f-110) | [B-057](#b-057) |  |
+| [F-090](#f-090) | [F-177](#f-177) | [B-068](#b-068) |  |
+| [F-087](#f-087) |  | [B-128](#b-128) |  |
+| [F-082](#f-082) |  | [B-149](#b-149) |  |
+| [F-086](#f-086) |  | [B-180](#b-180) |  |
+| [F-088](#f-088) |  | [B-190](#b-190) |  |
+| [F-092](#f-092) |  | [B-099](#b-099) |  |
+| [F-117](#f-117) |  | [B-056](#b-056) |  |
+| [F-133](#f-133) |  | [B-192](#b-192) |  |
+| [F-139](#f-139) |  | [B-193](#b-193) |  |
+| [F-159](#f-159) |  | [B-194](#b-194) |  |
+| [F-007](#f-007) |  | [B-196](#b-196) |  |
 | [F-129](#f-129) |  |  |  |
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 978 h agent + 30 h owner across 643 open steps of 122 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 994 h agent + 30.5 h owner across 650 open steps of 122 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3092,9 +3092,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | [F-232-T01](#f-232-t01) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 18 h agent + 0.5 h owner | — | [F-232-T01](#f-232-t01) | 🤖 | 🧑‍🔧 | — |
 
-💻 **→** Next: B-493-T01 — Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job (Planned).
+💻 **→** Next: B-493-T03 — agy container image and design: non-root user, worktree-only mounts, sign-in volume, limits (Planned).
 
 | | |
 |---|---|
@@ -3104,10 +3104,17 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-493-t01"></a>B-493-T01 — Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job | — | 0 h | 2 h | Planned | — | [F-232-T01](#f-232-t01) | coding-agents |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-493-t02"></a>B-493-T02 — 🧑 Owner: install Apple's container CLI and start its service | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | [B-493-T04](#b-493-t04) | coding-agents | [🧑‍🔧](acceptance/b493-t02-install-container.md) | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🔴 Large | <a id="b-493-t03"></a>B-493-T03 — agy container image and design: non-root user, worktree-only mounts, sign-in volume, limits | — | 0 h | 5 h | Planned | — | [B-493-T04](#b-493-t04), [B-493-T06](#b-493-t06) | coding-agents | 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟡 Medium | <a id="b-493-t05"></a>B-493-T05 — Close giveBack's check-then-read race (TOCTOU) in lendJobGitFolder | — | 0 h | 2 h | Planned | — | [B-493-T07](#b-493-t07) | coding-agents | 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟢 Small | <a id="b-493-t04"></a>B-493-T04 — 🧑 Owner: sign agy in once inside the container (paste-code flow) | — | 0 h | 0 h agent + 0.25 h owner | Planned | [B-493-T02](#b-493-t02), [B-493-T03](#b-493-t03) | [B-493-T07](#b-493-t07) | coding-agents | ⏳ 🧑‍🔧 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🔴 Large | <a id="b-493-t06"></a>B-493-T06 — agy coding jobs run in the container | — | 0 h | 6 h | Planned | [B-493-T03](#b-493-t03) | [B-493-T07](#b-493-t07) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟡 Medium | <a id="b-493-t07"></a>B-493-T07 — Switch agy jobs on behind the container only | — | 0 h | 2 h | Planned | [B-493-T04](#b-493-t04), [B-493-T05](#b-493-t05), [B-493-T06](#b-493-t06) | [B-493-T08](#b-493-t08) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟢 Small | <a id="b-493-t08"></a>B-493-T08 — Agent check: one small agy job end to end in the container | — | 0 h | 1 h | Planned | [B-493-T07](#b-493-t07) | [B-493-T01](#b-493-t01) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟡 Medium | <a id="b-493-t01"></a>B-493-T01 — Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job | — | 0 h | 2 h | Planned | [B-493-T08](#b-493-t08) | [F-232-T01](#f-232-t01) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
+| 🟣 Very large | **Total** | — | 0 h (0 of 8 steps recorded) | 18 h agent + 0.5 h owner | 0 of 8 completed | | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3116,7 +3123,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-493-T01: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T02: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T03: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T04: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T05: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T06: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T07: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T08: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -13597,7 +13604,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-232-t02"></a>F-232-T02 — Qwen Code (qwen CLI) as a headless coding-job runner, local or cloud model | — | 0 h | 4 h | Planned | — | — | coding-agents | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
-| 🟡 Medium | <a id="f-232-t01"></a>F-232-T01 — agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test | — | 0 h | 4 h | Planned | [B-493-T01](#b-493-t01) | — | coding-agents | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented |
+| 🟡 Medium | <a id="f-232-t01"></a>F-232-T01 — agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test | — | 0 h | 4 h | Planned | [B-493-T01](#b-493-t01) | — | coding-agents | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented; [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR |
 | 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 8 h | 0 of 2 completed | | | | |
 
 <details>
@@ -13607,7 +13614,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-232-T01: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented · F-232-T02: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded. — |
+| PR / evidence | Steps: F-232-T01: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded; [PR #2195](https://github.com/voidbrain/nerv/pull/2195) implemented; [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · F-232-T02: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
