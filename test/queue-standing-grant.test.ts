@@ -262,6 +262,30 @@ const askWithCard = (h: ReturnType<typeof setup>, card: StartBatchCard) => {
   assert.equal(row.source, null, 'no grant approved it');
 };
 
+// B-447-T05 (owner B-447-T04 "1 B"): a standing approval proposed without an end time gets one 12 hours on; the card
+// shows it; the step limit stays optional with no default.
+describe('B-447-T05 a standing approval with no end time ends 12 hours on', { skip: process.platform === 'win32' }, () => {
+  it('the card carries an end 12 hours after the proposal and says so; the grant holds it; no step limit is added', async () => {
+    const h = setup();
+    const now = new Date('2026-12-20T10:00:00.000Z');
+    h.setClock(now);
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    const end = new Date(now.getTime() + 12 * 3_600_000).toISOString();
+    const card = h.pending().find((r) => r.tool === 'queue.allow');
+    assert.ok(card, 'a queue card waits');
+    assert.deepEqual(card.args, { queue: 1, runner: 'claude', model: 'default', until: end });
+    assert.match(h.requests[0]!.request, /until .*22:00/, 'the card text shows the end time');
+    assert.doesNotMatch(h.requests[0]!.request, /until you stop it/);
+    const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
+    assert.equal(out.error, undefined, 'the card with its default end approves');
+    const grant = h.store.db.prepare("SELECT until, steps FROM queue_standing WHERE state = 'approved'").get() as
+      | { until: string | null; steps: number | null }
+      | undefined;
+    assert.deepEqual({ ...grant }, { until: end, steps: null });
+  });
+});
+
 describe(
   'F-185-T34 one queue approval: batches start and PRs open with no card each',
   { skip: process.platform === 'win32' },
