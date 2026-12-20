@@ -489,6 +489,39 @@ describe(
       assert.equal(h.agents.length, 0);
     });
 
+    // B-444-T08 (CI of #2176, 2026-12-20): the nervous process writes the owner's approval to the Ledger, then runs the
+    // queue.allow executor; a supervisor pass in between read 'approve' on a still-proposed grant as a re-check refusal
+    // and refused the grant, so the executor then refused the owner's tap ('This card is not the card Q-01 waits for').
+    // The pass is forced in between here: the Ledger's approval, a pass, then the executor.
+    it('B-444-T08: a pass between the Ledger approval and the queue.allow executor leaves the grant to the executor', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
+      h.store.ledger.decide(card.approvalId, 'approve', 'telegram');
+      await h.supervisor.tick();
+      assert.deepEqual(h.store.queueAllow(card.args, card.approvalId), { queue: 1, approved: true, until: null });
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the batch started under the approved queue card');
+    });
+
+    it("B-444-T08: a re-check refusal is the executor's: the grant is refused with its reason", async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(2, [A1]);
+      await h.supervisor.tick();
+      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
+      // The count drops before the owner taps and before the supervisor's next pass.
+      h.store.forecastSettings().save({ queues: 1 });
+      const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
+      assert.match(out.error ?? '', /Q-02 is above the 1 that run: nothing runs\./);
+      assert.deepEqual(
+        { ...(h.store.db.prepare('SELECT state, reason FROM queue_standing').get() as object) },
+        { state: 'refused', reason: 'Q-02 is above the 1 that run: nothing runs.' },
+      );
+    });
+
     it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
