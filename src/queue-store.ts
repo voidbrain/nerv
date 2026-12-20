@@ -26,6 +26,7 @@ import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueu
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { toVerify } from './step-state.ts';
 import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
@@ -158,6 +159,8 @@ export interface QueueStuck {
 
 /** B-445-T05: the taken steps a freeze note names, the first in Workshop order. */
 const TAKEN_SAID = 5;
+/** F-252-T01: how a verify queue's brief begins; a step once frozen with it is not frozen to verify again. */
+export const VERIFY_BRIEF = 'verify and close (implemented):';
 
 /** B-435-T04: the reasons kept for a stuck queue, the first in Workshop order. */
 const STUCK_REASONS = 10;
@@ -725,11 +728,29 @@ export class QueueStore {
     shipped: ReadonlyMap<string, string> = new Map(),
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
+    verify = false,
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
     const last = this.current(queue);
     this.refuseUnclosed(queue, last);
+    if (verify) {
+      const steps = this.verifyPlan(nodes, shipped, openPrs);
+      if (!steps.length)
+        return {
+          frozen: false,
+          batch: last,
+          note: 'no implemented step with merged work is left to verify: nothing frozen.',
+        };
+      const briefs = Object.fromEntries(
+        steps.map((s) => [
+          s,
+          `${VERIFY_BRIEF} ${shipped.get(s)} merged; confirm each acceptance item on main (file:line or a test), close it in a records-only PR, or reopen it with what is missing`,
+        ]),
+      );
+      const batch = this.freeze(queue, steps, now, { briefs });
+      return { frozen: true, batch, note: `batch ${batch.batch} frozen: ${steps.length} steps to verify and close.` };
+    }
     const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
@@ -752,6 +773,44 @@ export class QueueStore {
       batch,
       note: `batch ${batch.batch} frozen: ${steps.length} steps${carry.length ? `, ${carry.length} carried from batch ${last!.batch}` : ''}.${said}`,
     };
+  }
+
+  /**
+   * F-252-T01: a verify queue's next steps: implemented steps whose work merged (`shipped`), in Workshop order, up to a
+   * batch; none a queue holds open, none a verify queue froze before (its records-only PR may still be open, or its job
+   * left it for the owner), none an open PR names, no night draft, and none only the owner can check (an owner step or a
+   * night run).
+   */
+  private verifyPlan(
+    nodes: readonly WorkGraphNode[],
+    shipped: ReadonlyMap<string, string>,
+    openPrs: ReadonlyMap<string, number>,
+  ): string[] {
+    const taken = new Set(
+      (
+        this.db
+          .prepare(
+            "SELECT step FROM queue_steps WHERE state = 'open' UNION SELECT step FROM queue_drafts " +
+              'UNION SELECT step FROM queue_step_briefs WHERE brief LIKE ?',
+          )
+          .all(`${VERIFY_BRIEF}%`) as { step: string }[]
+      ).map((r) => r.step),
+    );
+    return nodes
+      .filter(
+        (n) =>
+          n.kind === 'step' &&
+          toVerify(n) &&
+          shipped.has(n.id) &&
+          !taken.has(n.id) &&
+          !openPrs.has(n.id) &&
+          !n.prs.some((p) => p.state?.toLowerCase() === 'open') &&
+          !isOwnersStep(n) &&
+          n.category !== 'night-run',
+      )
+      .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
+      .slice(0, BATCH_SIZE)
+      .map((n) => n.id);
   }
 
   /**

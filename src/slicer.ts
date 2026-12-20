@@ -38,9 +38,15 @@ export interface SliceResult {
   command: string[];
 }
 
-export type SlicerExecFn = (bin: string, args: string[], timeoutMs: number) => string;
+/** B-494: `cwd` is the slice's temp folder; Bambu Studio writes result.json there, never into the service's checkout. */
+export type SlicerExecFn = (bin: string, args: string[], timeoutMs: number, cwd: string) => string;
 /** F-121-T04: the slicer runner on a slicing base that serves other bases; it must not block the event loop. */
-export type SlicerExecAsyncFn = (bin: string, args: string[], timeoutMs: number) => string | Promise<string>;
+export type SlicerExecAsyncFn = (
+  bin: string,
+  args: string[],
+  timeoutMs: number,
+  cwd: string,
+) => string | Promise<string>;
 
 const ALLOWED_INPUT_EXTENSIONS = new Set(['.stl', '.3mf', '.obj', '.step']);
 const DEFAULT_SLICER_BIN = 'bambu-studio';
@@ -143,12 +149,19 @@ export function parseSlicerEstimate(output: string): SliceEstimate {
  * F-121-T04: runs the slicer as a child process without blocking; at `timeoutMs` the slicer is killed (SIGKILL; on
  * Windows TerminateProcess) and the promise rejects. No shell: arguments are passed as they are.
  */
-export function execSlicerAsync(bin: string, args: string[], timeoutMs: number): Promise<string> {
+export function execSlicerAsync(bin: string, args: string[], timeoutMs: number, cwd?: string): Promise<string> {
   return new Promise((done, fail) => {
     execFile(
       bin,
       args,
-      { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+      {
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        killSignal: 'SIGKILL',
+        windowsHide: true,
+        maxBuffer: 16 * 1024 * 1024,
+        cwd,
+      },
       (error, stdout) => {
         if (!error) return done(stdout);
         const timedOut = (error as { killed?: boolean }).killed || (error as { signal?: string }).signal === 'SIGKILL';
@@ -164,8 +177,9 @@ export function execSlicerAsync(bin: string, args: string[], timeoutMs: number):
   });
 }
 
-function defaultExecSlicer(bin: string, args: string[], timeoutMs: number): string {
+function defaultExecSlicer(bin: string, args: string[], timeoutMs: number, cwd: string): string {
   return execFileSync(bin, args, {
+    cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     timeout: timeoutMs,
@@ -182,7 +196,7 @@ export function sliceModelWithProfile(
 ): SliceResult {
   const plan = planSlice(request, allowlist);
   try {
-    return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs));
+    return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs, plan.workDir));
   } finally {
     rmSync(plan.workDir, { recursive: true, force: true });
   }
@@ -196,7 +210,7 @@ export async function sliceModelWithProfileAsync(
 ): Promise<SliceResult> {
   const plan = planSlice(request, allowlist);
   try {
-    return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs));
+    return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs, plan.workDir));
   } finally {
     rmSync(plan.workDir, { recursive: true, force: true });
   }
@@ -207,7 +221,7 @@ interface SlicePlan {
   bin: string;
   args: string[];
   timeoutMs: number;
-  /** F-121-T08: the flattened profile copies, removed after the slice. */
+  /** F-121-T08: the flattened profile copies, removed after the slice. B-494: also the slicer's cwd, for its result.json. */
   workDir: string;
 }
 
@@ -223,7 +237,8 @@ function flattenProfile(path: string, workDir: string, kind: string): string {
   const read = (file: string): Record<string, unknown> =>
     JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   const first = read(path);
-  if (typeof first.inherits !== 'string' && first.include === undefined) return path;
+  // B-494: the slicer runs in workDir, so a relative path is resolved here.
+  if (typeof first.inherits !== 'string' && first.include === undefined) return resolve(path);
   const sibling = (name: unknown, relation: string, of: string): string => {
     if (typeof name !== 'string' || /[/\\]|\.\./.test(name))
       throw new Error(
@@ -293,7 +308,9 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
       `Slicer profile "${profile.name}" has no processProfile (a process preset such as "0.20mm Standard @BBL A1.json"); add it to its entry in slicer-profiles.json. Nothing was sliced.`,
     );
   }
-  const bin = resolveSlicerBin(request.slicerBin);
+  const configuredBin = resolveSlicerBin(request.slicerBin);
+  // B-494: the slicer runs in workDir, so relative paths are resolved against this process's cwd first.
+  const bin = /[/\\]/.test(configuredBin) ? resolve(configuredBin) : configuredBin;
   const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
   let flat: string[];
   try {
@@ -315,10 +332,10 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     '--load-filaments',
     flat[2]!,
     '--export-3mf',
-    request.outputPath,
+    resolve(request.outputPath),
     // F-121-T06: several models are oriented and arranged on the plate by Bambu Studio itself.
     ...(plate
-      ? ['--orient', '1', '--arrange', '1', ...plate]
+      ? ['--orient', '1', '--arrange', '1', ...plate.map((model) => resolve(model))]
       : [
           ...(request.rotation && 'rotateX' in request.rotation
             ? ['--rotate-x', String(request.rotation.rotateX)]
@@ -326,7 +343,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
           ...(request.rotation && 'rotateY' in request.rotation
             ? ['--rotate-y', String(request.rotation.rotateY)]
             : []),
-          request.inputPath,
+          resolve(request.inputPath),
         ]),
   ];
   return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
