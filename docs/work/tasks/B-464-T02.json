@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-464-T02",
+  "parent": "B-464",
+  "title": "The owner-check step a job added names the job's PR once NERV opens it",
+  "goal": "The owner-check step a job added names the job's PR once NERV opens it",
+  "status": "planned",
+  "acceptance": [
+    "After NERV opens the PR for a job that left an owner-check step (B-464-T01), that step's prs lists the PR, by the same commit that names it in the job's own step (B-467-T04, namePrInSteps); failing test first across the push and the task files"
+  ],
+  "dependsOn": [
+    "B-464-T01",
+    "B-467-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
