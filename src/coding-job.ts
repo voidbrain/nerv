@@ -2,8 +2,13 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
 import {
+  closeSync,
+  constants,
+  createReadStream,
   existsSync,
+  fstatSync,
   lstatSync,
+  openSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -395,12 +400,24 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
   const ids: string[] = [];
+  const packs: string[] = [];
   const top = lstatSync(own, { throwIfNoEntry: false });
   if (top && !top.isDirectory()) refuse('no folder');
   for (const dir of top ? readdirSync(own) : []) {
     // B-433: git makes empty pack and info folders of its own; anything in them (a pack, alternates) is still refused.
     if ((dir === 'pack' || dir === 'info') && lstatSync(join(own, dir)).isDirectory()) {
-      if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
+      if (dir === 'pack') {
+        // B-452-T02: a pack git wrote of the job's own objects is read through `index-pack` (below), which names each
+        // object by its content; only regular pack files with git's own names are accepted, anything else is refused.
+        for (const file of readdirSync(join(own, dir))) {
+          if (
+            !/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.(pack|idx|rev)$/.test(file) ||
+            !lstatSync(join(own, dir, file)).isFile()
+          )
+            refuse(`"${dir}/${file}", not a regular git pack file`);
+          if (file.endsWith('.pack')) packs.push(join(own, dir, file));
+        }
+      } else if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
       continue;
     }
     if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(own, dir)).isDirectory()) refuse(`"${dir}"`);
@@ -432,6 +449,26 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
     if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+  }
+  for (const file of packs) {
+    // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
+    // file the job wrote; opened without following a link or blocking on a FIFO, and read only if still a regular file.
+    const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!fstatSync(fd).isFile()) refuse(`"${file}", not a regular file`);
+      const index = spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'ignore'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+      createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
+      index.stdin.on('error', () => undefined);
+      const code = await new Promise<number | null>((r) => index.on('close', r));
+      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+    } finally {
+      closeSync(fd);
+    }
   }
   rmSync(own, { recursive: true, force: true });
   mkdirSync(own);
