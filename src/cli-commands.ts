@@ -357,7 +357,7 @@ export async function tryRunCliCommand(
       if (sub === 'sweep' && !steps.length && pr === null && note === null && file === null) {
         const b = q.current(queue);
         if (!b) throw new Error(`${queueName(queue)} has no batch.`);
-        const items = sweepProposal(b, readSweepEvidence(b));
+        const items = sweepProposal(b, await readSweepEvidence(b));
         console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
         return true;
       }
