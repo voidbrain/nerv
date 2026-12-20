@@ -4,9 +4,10 @@
   "parent": "F-232",
   "title": "agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test",
   "goal": "agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "An antigravity step starts a coding job in its own worktree with agy in print mode and stream-json output, the model from the queue (the Gemini tiers agy models prints), the same sandbox and file limits as claude (B-377, B-389), its output and usage in the job view; a join test across the queue supervisor, the coding job runner and a fake agy; a refused or missing agy says so in the job."
+    "An antigravity step starts a coding job in its own worktree with agy in print mode and stream-json output, the model from the queue (the Gemini tiers agy models prints), the same sandbox and file limits as claude (B-377, B-389), its output and usage in the job view; a join test across the queue supervisor, the coding job runner and a fake agy; a refused or missing agy says so in the job.",
+    "2026-12-20: implemented. src/coding-agents.ts runs agy as `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings {allowNonWorkspaceAccess:false, the job commands} [--model M]` in the job's worktree, its git objects in the job's own folder (B-392); usage (input, output, cache reads) and the conversation from the stream's result event, cost unknown (subscription); a refused action (headless agy cannot ask) or a non-SUCCESS status fails the run and names it; a missing agy is a named setup error. runnerAgent('antigravity') is 'antigravity', so the no-adapter wait and refusal are gone. Join test test/f232-antigravity-queue-join.test.ts (queue.startStep, the store's coding job runner, a fake agy committing and printing stream-json). Probed with the installed agy 2026-12-20: --sandbox blocks the network and home-folder reads and writes outside the workspace and temp; commits in a worktree work. Not like Claude: agy has no per-path deny list (the Git folder is not narrowed as B-390), merges the owner's saved allow rules and matches rules by command start, and takes no per-session MCP server (the queue's MCP is not passed). Not verified: a real queue run on agy (owner check). PR: named below"
   ],
   "dependsOn": [],
   "resources": [
