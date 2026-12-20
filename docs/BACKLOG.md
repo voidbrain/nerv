@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 34 | 17 | 113 | 81 |
+| **This week** | 34 | 17 | 114 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 123 | 158 |
+| **Open** | 123 | 159 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 957.5 h agent + 30 h owner across 633 open steps of 120 features and 123 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 958.5 h agent + 30 h owner across 634 open steps of 120 features and 124 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -820,6 +820,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-19 |
 | Verification | Pending |
 | Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="b-490"></a>[🐞 B-490](#top)
+
+**A queue.coverBatch timeout refuses the batch for good: queues 4 and 5 stuck with 'no card' after a service start**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-490-T01 — Failing test, then fix: a coverBatch timeout leaves the batch to be covered again on the next pass (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20, live service (revision 5ae58fc): queues 4 and 5 wait with 'no card: nervous queue.coverBatch timed out after 5000 ms; outcome may be unknown.' since the service start at 13:13:33 UTC. The supervisor's first pass covered queues 1 to 3 (approved 13:13:34.35, 34.81, 35.54) and the calls for 4 and 5 ran past the 5 s client timeout. QueueSupervisor.underGrant (src/queue-supervisor.ts ~1003) refuses the batch grant on any coverBatch error, and a refused batch grant is proposed again only by a queue count save, so a transient timeout whose outcome is unknown parks the queue until the owner acts. |
+| **Reproduce** | Wire a QueueSupervisor whose coverBatch rejects once with RpcFault -32001 ('timed out after 5000 ms; outcome may be unknown'); approve the queue card and tick twice: the batch stays refused and nothing starts. |
+| **Check** | A coverBatch that times out or is refused by a full process queue leaves the batch to be covered again on the next pass with no save; when the timed-out call did run, the batch starts once; other coverBatch refusals still refuse |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-490-t01"></a>B-490-T01 — Failing test, then fix: a coverBatch timeout leaves the batch to be covered again on the next pass | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2196](https://github.com/voidbrain/nerv/pull/2196) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-490.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-490-T01: [PR #2196](https://github.com/voidbrain/nerv/pull/2196) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
 
 </details>
 
