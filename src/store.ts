@@ -1718,10 +1718,11 @@ export class Store {
     const card = parseStartBatchCard(params.card);
     const grants = this.queues().grants;
     return transaction(this.db, () => {
+      // B-447-T03: a Pause or Stop also ends the grant (QueueStore.setControl); the control is named first, as the reason.
+      if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
       const s = grants.standingById(params.grant);
       if (!grants.standingLive(s) || s.queue !== card.queue)
         throw new Error(`${queueName(card.queue)} has no queue grant that holds: its batch asks for a card.`);
-      if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
       if (card.queue > this.queueCount()) throw new Error(`${queueName(card.queue)} is above the queue count.`);
       if (!onGrantRunner(s, card.steps))
         throw new Error(`a step of ${queueName(card.queue)}'s batch runs on another runner or model than its grant.`);
