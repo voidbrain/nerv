@@ -25,7 +25,7 @@ export class OutsideAgents {
 
   /** Registers the claim on a step (or restarts it: `since` and the heartbeat move to now). */
   start(step: string, what: string, pr: number | null, now = new Date(), runner = 'external'): void {
-    if (!STEP.test(step)) throw new Error('--step is REPO:ID, as nerv:B-368-T04.');
+    if (!STEP.test(step)) throw new Error('--step is REPO:ID: the repository, a colon, then the step.');
     if (pr !== null && !(Number.isInteger(pr) && pr > 0)) throw new Error('--pr is a PR number.');
     // A newline would forge lines in what the list shows.
     const words = what.replace(/\s+/g, ' ').trim().slice(0, 200);
