@@ -228,13 +228,14 @@ describe('B-368: the runner that ran a batch', () => {
 });
 
 describe('F-185-T04: the runner a queue job uses', () => {
-  it('runnerAgent: each runner to its coding job agent; antigravity has none', () => {
+  // F-232-T01: antigravity has its agy adapter now (it had none before).
+  it('runnerAgent: each runner to its coding job agent', () => {
     assert.deepEqual(
       RUNNERS.map((r) => [r, runnerAgent(r)]),
       [
         ['claude', 'claude'],
         ['claude-sdk', 'claude-sdk'],
-        ['antigravity', null],
+        ['antigravity', 'antigravity'],
         ['codex', 'codex'],
         ['opencode-local', 'opencode'],
       ],
