@@ -25,12 +25,16 @@
   "effort": {
     "size": "medium",
     "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Implemented 2026-12-20 on job branch (queue q1-b136): the supervisor ends an outside claim older than 2 h whose runner has no process in ps (src/agent-process.ts, OUTSIDE_AGENT_TIMEOUT_MS); the test is in test/queue-supervisor.test.ts. The PR number is named once NERV opens it.",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2145
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
