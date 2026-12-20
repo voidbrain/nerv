@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-497-T01",
+  "parent": "B-497",
+  "title": "Failing test first: printer.start arguments name the parts, drone and part SHA-256; back bumper aliases",
+  "goal": "Failing test first: printer.start arguments name the parts, drone and part SHA-256; back bumper aliases",
+  "status": "implemented",
+  "acceptance": [
+    "printer.start's arguments (the lanPrint in fleet.print's result, which the owner's approval card shows and Casper reads) name the parts on the file, the drone and each part file's SHA-256, taken from the slice; printer.start accepts them, bounded, and never prints from them; failing test first (test/blueprint-print.test.ts, test/printer-lan.test.ts, test/print-transfer.test.ts).",
+    "The interim ALIASES in src/blueprint-print.ts map the owner's 'retro', 'culo' and 'antenne' to the O4 antennas back bumper (never 'gps': the GPS is in the fin), so 'stampa la pinna e il retro di smoke' is one plate with both parts and no question (test/blueprint-print.test.ts)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
