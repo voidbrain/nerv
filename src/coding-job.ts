@@ -867,32 +867,56 @@ export async function runCodingJobInWorktree(
     'config',
   );
   const savedConfig = readFileSync(sharedConfig);
-  // B-432: branch tracking sections (`[branch "x"]`: remote, merge, …) are written by any other process using the
+  // B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
   // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
-  const splitBranchSections = (config: Buffer) => {
-    const rest: string[] = [];
-    const branch: string[] = [];
-    let inBranch = false;
-    for (const line of config.toString('utf8').split('\n')) {
-      if (/^\s*\[/.test(line)) inBranch = /^\s*\[\s*branch\s+"/i.test(line);
-      (inBranch ? branch : rest).push(line);
-    }
-    return { rest: rest.join('\n'), branch: branch.join('\n') };
+  // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
+  type ConfigEntry = { key: string; value: string | undefined };
+  const configScratch = mkdtempSync(join(tmpdir(), 'nerv-config-'));
+  const inScratch = (config: Buffer, git: (file: string) => void) => {
+    const file = join(configScratch, 'config');
+    writeFileSync(file, config);
+    git(file);
+    return readFileSync(file);
   };
-  const savedRest = splitBranchSections(savedConfig).rest;
+  const configEntries = (config: Buffer): ConfigEntry[] | undefined => {
+    let out = '';
+    try {
+      inScratch(config, (file) => {
+        out = execFileSync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8', stdio: 'pipe' });
+      });
+    } catch {
+      return undefined; // a config git cannot read is a change
+    }
+    return out
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => {
+        const at = entry.indexOf('\n');
+        return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
+      });
+  };
+  const isBranchKey = (e: ConfigEntry) => e.key.toLowerCase().startsWith('branch.');
+  const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
+  const savedEntries = configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
   const configChanged = () => {
     const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
     const now = isFile ? readFileSync(sharedConfig) : undefined;
     if (now?.equals(savedConfig)) return false;
-    const current = now && splitBranchSections(now);
-    if (current?.rest === savedRest) return false;
-    // Put back the saved config, with the branch sections other processes wrote meanwhile.
-    const kept = current?.branch.trim();
+    const current = now && configEntries(now);
+    if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
+    // Put back the saved config, with the branch keys other processes added meanwhile.
+    const had = new Set(savedEntries?.filter(isBranchKey).map((e) => JSON.stringify(e)));
+    const added = (current ?? []).filter((e) => isBranchKey(e) && !had.has(JSON.stringify(e)));
     replaceAdminFile(
       dirname(sharedConfig),
       'config',
-      kept ? Buffer.from(`${savedRest.replace(/\n*$/, '\n')}${kept}\n`) : savedConfig,
+      added.length
+        ? inScratch(savedConfig, (file) => {
+            for (const e of added)
+              execFileSync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true'], { stdio: 'pipe' });
+          })
+        : savedConfig,
     );
     return true;
   };
@@ -991,6 +1015,7 @@ export async function runCodingJobInWorktree(
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
+    rmSync(configScratch, { recursive: true, force: true });
   }
 }
 
