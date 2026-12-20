@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { prepareBlueprintPrint, printRequestRoute, type GrantedRead } from '../src/blueprint-print.ts';
+import { finishPrintPart } from '../src/print-job.ts';
 import { RpcFault } from '../src/rpc.ts';
 
 // F-121-T05: a part file past the tools reply bound reaches NERV as a bound error (or a reply with no readable
@@ -360,4 +361,24 @@ test('B-483 review: a print request in the listing sense keeps the raw reads the
         undefined,
         `${phrase} / ${tool}`,
       );
+});
+
+// B-497-T01 (owner sortie S-D9F4, 2026-12-20): printer.start's arguments carried only a hashed path, so Casper and the
+// owner's card could not tell which parts or drone the file holds. The lanPrint arguments name them from the slice.
+test('B-497-T01: the printer.start arguments name the plate parts, the drone and each part file SHA-256', async () => {
+  const out = await prepareBlueprintPrint('stampa un piedino sx e uno dx per Smoke', aos5);
+  assert.ok('prepared' in out, JSON.stringify(out));
+  const reply = finishPrintPart(out.prepared, {
+    outputPath: 'prints-out/x.gcode.3mf',
+    profileName: 'Test TPU 0.4',
+    estimate: { printTimeText: '42m' },
+    lanPrinter: true,
+  });
+  assert.deepEqual(reply.lanPrint, {
+    gcode3mfPath: 'prints-out/x.gcode.3mf',
+    material: 'TPU, black',
+    parts: 'AOS 5 foot (left) x1 and AOS 5 foot (right) x1',
+    drone: 'Smoke (aos5 1.0)',
+    sha256: `${hash(FOOT_LEFT)}, ${hash(FOOT_RIGHT)}`,
+  });
 });

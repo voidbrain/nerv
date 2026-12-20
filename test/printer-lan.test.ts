@@ -401,7 +401,14 @@ describe('F-087-T08: printer.start through the gate', () => {
 
       const reply = execute(store, 'fleet.print', { phrase: 'stampa i piedini di Wisp' }) as PrintPartReply;
       assert.equal(reply.sliced, true, reply.reply);
-      assert.deepEqual(reply.lanPrint, { gcode3mfPath: reply.handoff!.gcode3mfPath, material: 'TPU' });
+      // B-497-T01: the arguments (and so the owner's card) name the part, the drone and the part file.
+      assert.deepEqual(reply.lanPrint, {
+        gcode3mfPath: reply.handoff!.gcode3mfPath,
+        material: 'TPU',
+        parts: 'motor foot x1',
+        drone: 'Wisp (Kite 5.1)',
+        sha256: reply.request!.part.sha256,
+      });
       assert.match(reply.reply, /printer\.start/);
 
       const sortie = store.ledger.openSortie(MISATO_SOURCE, 'stampa i piedini di Wisp', 'trusted');

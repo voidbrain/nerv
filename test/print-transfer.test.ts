@@ -249,7 +249,14 @@ test('F-087-T08: a slicing base with a LAN printer says so, and the reply propos
       assert.equal(reply.sliced, true, reply.reply);
       assert.equal(reply.handoffBase, 'NERV-02');
       if (lanPrinter) {
-        assert.deepEqual(reply.lanPrint, { gcode3mfPath: reply.handoff!.gcode3mfPath, material: 'TPU' });
+        // B-497-T01: the part on the file and the drone, for Casper and the owner's card.
+        assert.deepEqual(reply.lanPrint, {
+          gcode3mfPath: reply.handoff!.gcode3mfPath,
+          material: 'TPU',
+          parts: 'motor foot x1',
+          drone: 'Wisp (Kite 5.1)',
+          sha256: reply.request!.part.sha256,
+        });
         assert.match(reply.reply, /kaji\.run on NERV-02 with tool printer\.start/);
       } else {
         assert.equal(reply.lanPrint, undefined);
