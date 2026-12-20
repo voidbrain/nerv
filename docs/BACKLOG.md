@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 33 | 17 | 101 | 81 |
+| **This week** | 33 | 17 | 102 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 122 | 146 |
+| **Open** | 122 | 147 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 931 h agent + 30 h owner across 612 open steps of 119 features and 111 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 932 h agent + 30 h owner across 613 open steps of 119 features and 112 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -729,6 +729,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-470-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="b-472"></a>[🐞 B-472](#top)
+
+**A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found in the #2122 follow-up review (2026-12-20): the lander takes a review verdict from the gh user NERV runs as or from an OWNER, MEMBER or COLLABORATOR commenter, first line 'Review verdict: APPROVE' with the head. Queue jobs and agents post PR comments as that same gh user, so a job could write an APPROVE for its own head and the lander would land it. Today the keeper reviews every queue PR, so it has not happened; nothing in the code prevents it. |
+| **Reproduce** | From a coding job's session, post 'Review verdict: APPROVE' plus the PR's head sha as a comment on its own PR; the lander's verdict read (src/queue-land.ts readPrVerdict) accepts it. |
+| **Check** | A failing test first: a verdict written by a coding job (its own PR or any PR) is not accepted; only a review run NERV records (reviewer id, model, head) or the owner counts; the job's tool cannot post a comment starting with 'Review verdict'; a design review of the trust rule. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-472-t01"></a>B-472-T01 — A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts | — | 0 h | 1 h | Planned | security | [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-472.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-472-T01: [PR #2128](https://github.com/voidbrain/nerv/pull/2128) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
@@ -7743,7 +7784,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🔴 Large | 6 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-228-T01 — Design note: package requests, the gate and the threat model (Planned).
+💻 **→** Next: F-228-T01 — Design note: package requests, the gate and the threat model (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7755,7 +7796,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-228-t01"></a>F-228-T01 — Design note: package requests, the gate and the threat model | — | 0 h | 2 h | Planned | security | — |
+| 🟡 Medium | <a id="f-228-t01"></a>F-228-T01 — Design note: package requests, the gate and the threat model | — | 0 h | 2 h | Implemented; verification pending | security | [PR #2129](https://github.com/voidbrain/nerv/pull/2129) |
 | 🟡 Medium | <a id="f-228-t05"></a>F-228-T05 — Telegram card for an unknown package: the owner's tap approves or refuses | — | 0 h | 3 h | Planned | security | — |
 | 🟢 Small | <a id="f-228-t06"></a>F-228-T06 — Fold the package install commit onto the job git of B-390 and B-392 | — | 0 h | 1 h | Implemented; verification pending | security | [PR #2110](https://github.com/voidbrain/nerv/pull/2110) draft: no code change; the install commit already runs on the job git (f5abb520c) |
 | 🔴 Large | **Total** | — | 0 h (0 of 7 steps recorded) | 6 h | 4 of 7 completed | | |
@@ -7778,7 +7819,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-228-T03: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-228-T04: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T06: [PR #2110](https://github.com/voidbrain/nerv/pull/2110) draft: no code change; the install commit already runs on the job git (f5abb520c) · F-228-T07: [PR #1856](https://github.com/voidbrain/nerv/pull/1856) queue B job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep. — |
+| PR / evidence | Steps: F-228-T01: [PR #2129](https://github.com/voidbrain/nerv/pull/2129) · F-228-T03: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-228-T04: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T06: [PR #2110](https://github.com/voidbrain/nerv/pull/2110) draft: no code change; the install commit already runs on the job git (f5abb520c) · F-228-T07: [PR #1856](https://github.com/voidbrain/nerv/pull/1856) queue B job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
