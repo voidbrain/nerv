@@ -689,6 +689,43 @@ describe('B-389 a job cannot leave a change in the shared Git config for NERV to
       assert.match(job.testResult.summary, /Git config/);
     },
   );
+
+  // B-432-T01: another process using the repository writes branch tracking keys there; that is not the job's change.
+  it('a concurrent branch tracking write neither fails the job nor is reverted', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        // What `git worktree add -b x <path> origin/main` or `git push -u` in another session writes.
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.remote', 'origin'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.merge', 'refs/heads/other'], { stdio: 'pipe' });
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 9;\n', 'utf8');
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'completed');
+    assert.equal(job.testResult.passed, true);
+    assert.match(readFileSync(config, 'utf8'), /\[branch "other"\][^[]*remote = origin/, 'the other process keeps its entry');
+  });
+
+  it('a planted key next to a concurrent branch write still fails the job and is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432b', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.remote', 'origin'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', repoPath, 'config', 'core.fsmonitor', '/nowhere/planted'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
+  });
 });
 
 describe('F-091-T01 harness job template', () => {
