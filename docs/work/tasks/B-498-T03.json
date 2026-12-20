@@ -42,5 +42,11 @@
   "category": "hardware",
   "areas": [
     "security"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
   ]
 }

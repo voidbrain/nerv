@@ -40,5 +40,11 @@
   "category": "docs",
   "areas": [
     "security"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
   ]
 }

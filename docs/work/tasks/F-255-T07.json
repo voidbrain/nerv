@@ -48,5 +48,11 @@
       "kind": "distinct",
       "why": "F-255-T02 is the owner's decision on the design before any build; F-255-T07 is the owner's use of the built group on the phone at the end"
     }
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
   ]
 }

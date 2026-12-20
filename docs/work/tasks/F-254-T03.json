@@ -48,5 +48,11 @@
   "category": "code",
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
   ]
 }

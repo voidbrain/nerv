@@ -46,6 +46,11 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "owner answers recorded"
+    }
+  ],
   "ownerLink": "docs/decisions/base-addresses.md"
 }
