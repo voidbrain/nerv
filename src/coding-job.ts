@@ -1191,7 +1191,7 @@ export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): strin
     .filter(Boolean);
   let testSeen = false;
   for (const sha of commits) {
-    const files = run(['diff-tree', '-r', '--name-only', '--no-commit-id', sha]).split('\n').filter(Boolean);
+    const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
     const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
     if (source && !testSeen)
       return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
