@@ -1033,7 +1033,10 @@ export class QueueSupervisor {
   /** F-185-T34: a proposed queue grant's card: null while it waits; else why it ended, and the grant is refused. */
   private allowDecided(s: StandingGrant, now: Date): string | null {
     const a = s.approval ? this.deps.approval(s.approval) : null;
-    if (a && a.decision === null && a.expires > now.toISOString()) return null;
+    // B-444-T08: an approved card on a still-proposed grant is the executor's to finish: the Ledger records the owner's
+    // approval before the queue.allow executor runs, and that executor refuses the grant itself when its re-check fails.
+    // Only a card past its expiry with the grant still proposed (the executor never ran) is refused here.
+    if (a && (a.decision === null || a.decision === 'approve') && a.expires > now.toISOString()) return null;
     const reason = !s.approval
       ? this.words.noCard('the card was not made')
       : a?.decision === 'approve'
