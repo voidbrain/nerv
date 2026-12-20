@@ -489,6 +489,52 @@ describe(
       assert.equal(h.agents.length, 0);
     });
 
+    // B-490-T02 (live 2026-12-20): a batch grant refused by a coverBatch timeout before B-490-T01 was installed keeps
+    // that refusal ('no card: … timed out …') and waited for a save; queue 5 stayed so after a count change that ended
+    // its queue grant, since the save was spent on the new queue card. The service started after the refusal tries such
+    // a grant again, once; a refusal written by this service is not tried again.
+    const refusedByOldTimeout = async (failAgain: boolean) => {
+      let calls = 0;
+      const h = setup({
+        coverBatch: async (store, p) => {
+          calls += 1;
+          // As the code before B-490-T01 stored it: any coverBatch error refused the batch with its text.
+          if (calls === 1 || failAgain)
+            throw new Error('nervous queue.coverBatch timed out after 5000 ms; outcome may be unknown.');
+          return store.queueCoverBatch(p);
+        },
+      });
+      const t0 = new Date();
+      h.setClock(t0);
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      assert.equal(h.queues.grants.get(1, 1)?.state, 'refused');
+      assert.match(h.queues.grants.get(1, 1)!.reason!, /^no card: nervous queue\.coverBatch timed out/);
+      h.setClock(new Date(t0.getTime() + 60_000));
+      h.restart();
+      return { h, calls: () => calls };
+    };
+
+    it('B-490-T02: a batch refused by a coverBatch timeout before this service started is covered again', async () => {
+      const { h, calls } = await refusedByOldTimeout(false);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(calls(), 2, 'covered again with no save');
+      assert.equal(h.agents.length, 1, 'the step started');
+    });
+
+    it('B-490-T02: it is tried again once: the same refusal written by this service waits for a save', async () => {
+      const { h, calls } = await refusedByOldTimeout(true);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(calls(), 2, 'one more cover, then no more');
+      assert.equal(h.queues.grants.get(1, 1)?.state, 'refused');
+      assert.equal(h.agents.length, 0);
+    });
+
     // B-444-T08 (CI of #2176, 2026-12-20): the nervous process writes the owner's approval to the Ledger, then runs the
     // queue.allow executor; a supervisor pass in between read 'approve' on a still-proposed grant as a re-check refusal
     // and refused the grant, so the executor then refused the owner's tap ('This card is not the card Q-01 waits for').
