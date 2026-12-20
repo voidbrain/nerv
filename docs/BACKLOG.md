@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 36 | 17 | 120 | 81 |
+| **This week** | 36 | 17 | 121 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 125 | 165 |
+| **Open** | 125 | 166 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 977.5 h agent + 30 h owner across 642 open steps of 122 features and 130 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 978 h agent + 30 h owner across 643 open steps of 122 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5699,6 +5699,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-485-T01: [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-496"></a>[🐞 B-496](#top)
+
+**The calendar paste browser test fails every Sunday evening: it reads the machine's clock, and after the 19:00 session the next one is next week**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-496-T01 — Pin the calendar paste browser test's clock (B-347 fixture) and name the two misnamed tests (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20: test/workshop-calendar-paste.browser.mjs (browser group D, browser-extended-1) failed on unrelated PRs (#2161 at 19:14Z, #2210 at 19:32Z) and passed earlier that day. It waits for a session on the Calendar, which shows the current week, and plans from the machine's clock: on a Sunday after the 19:00 (Rome) owner session the next session is Monday, in the next week, so the week has none. The product is right (a week view of Monday to Sunday); the test was the only one of its kind not on the B-347 fixed clock. Its title (and workshop-chat.browser.mjs's) was also copied from workshop-keep-time and named a 09:00 Keep it does not test. |
+| **Reproduce** | Pin the test's process and page clock (as test/fixtures/clock.mjs does) to 2026-12-20T18:10Z or 19:30Z, a Sunday evening: it times out waiting for nerv-timeline [data-cal-session]. At 16:30Z, 23:30Z, 2026-12-21T00:30Z (Monday in Rome), 2026-12-21T19:30Z and 2026-12-19T19:30Z it passes. |
+| **Check** | test/workshop-calendar-paste.browser.mjs runs on the B-347 fixed clock (pinClock, page and server), so it passes on any day and hour; its assertions are unchanged. Its title, and workshop-chat.browser.mjs's, say what they test. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-496-t01"></a>B-496-T01 — Pin the calendar paste browser test's clock (B-347 fixture) and name the two misnamed tests | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #2221](https://github.com/voidbrain/nerv/pull/2221) pinClock in the calendar paste browser test; two test titles |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-496.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-496-T01: [PR #2221](https://github.com/voidbrain/nerv/pull/2221) pinClock in the calendar paste browser test; two test titles. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
