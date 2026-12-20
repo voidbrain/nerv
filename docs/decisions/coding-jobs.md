@@ -206,7 +206,7 @@ config (no owner token) and the registry named: `install <name>@<version> --pack
 it: package.json differs only by the named dependency at the exact version; every entry already locked, and the root
 but that dependency, is unchanged; the new entries pass the same checks, so a pre-approved package with an unknown
 dependency goes to the owner. Then `ci` puts the tarballs in npm's cache (checked against the lockfile integrity) so
-the job's `npm ci --offline` finds them. A repository with npm workspaces is refused for now (F-228-T07). NERV writes
+the job's `npm ci --offline --ignore-scripts` finds them. A repository with npm workspaces is refused for now (F-228-T07). NERV writes
 the two files into the worktree (refused when either is not a plain file) and commits only them, with git given the
 job's Git folder (the `worktrees/` entry whose `gitdir` names the worktree) and the common one by name, hooks,
 fsmonitor, signing and automatic maintenance off (B-390; F-228-T06 moves it onto the B-390 and B-392 job git once
