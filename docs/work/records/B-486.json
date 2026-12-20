@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-486",
+  "kind": "bug",
+  "title": "Linux CI tests job cancelled at its 20-minute limit: test:coverage outgrew one runner",
+  "priority": "P1",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}
