@@ -127,6 +127,8 @@ export interface StallCheck {
   scan: () => Promise<StallScan>;
   /** Writes one owner notice into the inbox; every channel delivers it from there. */
   notify: (message: string) => Promise<unknown>;
+  /** B-454-T03: writes one notice into the inbox only: never pushed, never sent to Telegram. */
+  record?: (message: string) => Promise<unknown>;
   /**
    * NERV's quiet hours (the watch's `quietHours`, as watch notices use them): a due stall is held, not dropped, and
    * said at the first check after they end if it still holds.
@@ -139,6 +141,11 @@ export interface StallCheck {
   nightCovers?: (now: Date) => boolean;
   /** B-441-T02: a queue's stuck card (B-435-T04) names why nothing runs: no idle stall beside it. */
   stuckCard?: () => boolean;
+  /**
+   * B-454-T03: the repositories a queue works on; other repositories' overdue procedures go to Your turn and the inbox
+   * (`record`), never pushed. An empty set (no queue has open steps) filters nothing, as when it is not given.
+   */
+  queueRepos?: () => ReadonlySet<string>;
   language: DateLanguage;
   timeZone: string;
   now?: Date;
@@ -169,26 +176,49 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
       )
       .catch(() => console.error('Stall moving-again notice failed.'));
   const due = c.ledger.open().filter((r) => r.raised === null && speaks(r.kind) && isDue(r.kind, r.since, now));
-  if (!due.length) {
+  // B-454-T03: an overdue procedure of a repository no queue works on goes to Your turn and the inbox, never pushed.
+  const works = c.queueRepos?.();
+  const pushed = due.filter((r) => r.kind !== 'overdue' || !works?.size || (r.repo !== null && works.has(r.repo)));
+  const kept = due.filter((r) => !pushed.includes(r));
+  const say = (rows: typeof due) =>
+    stallMessage(
+      rows.map((r) =>
+        stallLine(
+          {
+            key: r.key,
+            kind: r.kind,
+            since: r.since,
+            what: r.what,
+            ...(r.repo ? { repo: r.repo } : {}),
+            night: r.night,
+          },
+          c.language,
+          { now, timeZone: c.timeZone },
+        ),
+      ),
+      c.language,
+    );
+  if (kept.length) {
+    await c.record?.(say(kept));
+    c.ledger.markRaised(
+      kept.map((r) => r.key),
+      now,
+    );
+  }
+  if (!pushed.length) {
     c.ledger.heldSince = null;
     if (!quiet) c.ledger.quietSeen = false;
     return [];
   }
   // B-454-T02: only in the day; in quiet hours the night cover lets through MOVES_AGAIN stalls only, said at once. The
-  // first check after quiet hours says what they held at once.
-  if (!(c.ledger.quietSeen && !quiet) && !due.some((r) => MOVES_AGAIN.has(r.kind))) {
+  // first check after quiet hours says what they held at once. Inbox-only notices (B-454-T03) are not held: they push
+  // nothing.
+  if (!(c.ledger.quietSeen && !quiet) && !pushed.some((r) => MOVES_AGAIN.has(r.kind))) {
     c.ledger.heldSince ??= now.getTime();
     if (now.getTime() - c.ledger.heldSince < BATCH_MS) return [];
   }
-  const lines = due.map((r) =>
-    stallLine(
-      { key: r.key, kind: r.kind, since: r.since, what: r.what, ...(r.repo ? { repo: r.repo } : {}), night: r.night },
-      c.language,
-      { now, timeZone: c.timeZone },
-    ),
-  );
-  await c.notify(stallMessage(lines, c.language));
-  const keys = due.map((r) => r.key);
+  await c.notify(say(pushed));
+  const keys = pushed.map((r) => r.key);
   c.ledger.markRaised(keys, now);
   c.ledger.heldSince = null;
   if (!quiet) c.ledger.quietSeen = false;
