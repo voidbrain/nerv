@@ -74,8 +74,9 @@ describe('F-185-T03 the gate', () => {
     const policy = { ...defaultPolicy, syncThreshold: 0 };
     const out = ballot(act, tool, policy, 0, casper);
     assert.deepEqual([out.pattern, out.outcome], ['orange', 'approval']);
-    // The notes PR, registered without card: true, is granted in the same case: the card is what holds this one.
-    const notes = builtinTools.find((t) => t.name === 'solution.notes_pr');
-    assert.equal(ballot({ ...act, tool: 'solution.notes_pr' }, notes, policy, 0, casper).outcome, 'grant');
+    // A write-external tool registered without card: true is granted in the same case: the card is what holds this one.
+    // (B-424-T02 deliberately put solution.notes_pr behind the card too, so the control is gmail.draft.)
+    const draft = builtinTools.find((t) => t.name === 'gmail.draft');
+    assert.equal(ballot({ ...act, tool: 'gmail.draft' }, draft, policy, 0, casper).outcome, 'grant');
   });
 });
