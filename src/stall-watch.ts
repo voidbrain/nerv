@@ -58,6 +58,8 @@ export class StallLedger {
   private readonly db: DatabaseSync;
   /** B-454-T02: when the first held due stall was seen; in memory, as the window is short. */
   heldSince: number | null = null;
+  /** B-454-T02: a check ran in quiet hours since stalls were last said; the first day check after them says at once. */
+  quietSeen = false;
   /** B-454-T02: said stalls that cleared, with when they were said, kept for the window. */
   private readonly saidGone = new Map<string, number>();
   constructor(db: DatabaseSync) {
@@ -154,6 +156,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const quiet = c.quiet?.(now) ?? false;
   const covered = quiet && (c.nightCovers?.(now) ?? false);
   const speaks = (kind: StallKind) => !quiet || (covered && MOVES_AGAIN.has(kind));
+  if (quiet) c.ledger.quietSeen = true;
   // A stall cleared by the stuck card is not moving: the card says why.
   const moved = gone.filter((r) => MOVES_AGAIN.has(r.kind) && speaks(r.kind) && !(stuck && r.kind === 'idle'));
   if (moved.length)
@@ -168,10 +171,12 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const due = c.ledger.open().filter((r) => r.raised === null && speaks(r.kind) && isDue(r.kind, r.since, now));
   if (!due.length) {
     c.ledger.heldSince = null;
+    if (!quiet) c.ledger.quietSeen = false;
     return [];
   }
-  // B-454-T02: only in the day; in quiet hours the night cover lets through MOVES_AGAIN stalls only, said at once.
-  if (!due.some((r) => MOVES_AGAIN.has(r.kind))) {
+  // B-454-T02: only in the day; in quiet hours the night cover lets through MOVES_AGAIN stalls only, said at once. The
+  // first check after quiet hours says what they held at once.
+  if (!(c.ledger.quietSeen && !quiet) && !due.some((r) => MOVES_AGAIN.has(r.kind))) {
     c.ledger.heldSince ??= now.getTime();
     if (now.getTime() - c.ledger.heldSince < BATCH_MS) return [];
   }
@@ -186,6 +191,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   const keys = due.map((r) => r.key);
   c.ledger.markRaised(keys, now);
   c.ledger.heldSince = null;
+  if (!quiet) c.ledger.quietSeen = false;
   return keys;
 }
 
