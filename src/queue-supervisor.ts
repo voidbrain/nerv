@@ -52,7 +52,7 @@ import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type Runnin
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
-/** B-447-T05: a standing queue approval proposed without an end time ends this long after its proposal. */
+/** B-447-T05: a standing queue approval proposed with no end time and no step limit ends this long after its proposal. */
 const STANDING_DEFAULT_MS = 12 * 3_600_000;
 
 export interface QueueSupervisorDeps {
@@ -1101,12 +1101,12 @@ export class QueueSupervisor {
     const { st } = ctx;
     const chosen = this.queueChoice(queue, ctx.settings, ctx.now);
     if (chosen.until !== null && chosen.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
-    // B-447-T05 (owner B-447-T04 "1 B"): no end time chosen: the approval ends 12 hours on; the card shows it and the
-    // owner can raise it in the queue's run. The step limit stays optional, with no default.
-    const choice =
-      chosen.until === null
-        ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
-        : chosen;
+    // B-447-T05 (owner B-447-T04 "1 B"): a run with neither an end time nor a step limit ends 12 hours after the
+    // card is made; the card shows it and the owner can raise it in the queue's run. A step limit gets no default end.
+    const defaultEnd = chosen.until === null && chosen.steps === null;
+    const choice = defaultEnd
+      ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
+      : chosen;
     const s = this.store.grants.proposeStanding(queue, choice, ctx.now);
     if (!s) return void (st.wait = this.words.queueCard);
     const args: AllowCard = {
@@ -1123,6 +1123,7 @@ export class QueueSupervisor {
           now: ctx.now,
           repos: this.deps.repos(),
           ...(timeZone ? { timeZone } : {}),
+          defaultEnd,
         }),
         tool: 'queue.allow',
         args: { ...args },

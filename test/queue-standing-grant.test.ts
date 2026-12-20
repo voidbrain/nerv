@@ -311,7 +311,7 @@ describe(
       assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default' });
       assert.match(
         h.requests[0]!.request,
-        /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it \(repository: alpha\): each next batch starts and each job's PR opens without a card\. It holds across a service restart; Pause or Stop ends it; the lander still merges\.$/,
+        /^Q-01 runs on claude until \S+ \d\d:\d\d \(repository: alpha\): each next batch starts and each job's PR opens without a card\. It holds across a service restart; Pause or Stop ends it; the lander still merges\.$/,
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -588,7 +588,7 @@ describe(
       await h.supervisor.tick();
       assert.match(
         h.requests[0]!.request,
-        /^Q-01 gira su claude fino a \S+ \d\d:\d\d o finché non la fermi \(repository: alpha\): ogni lotto successivo parte e la PR di ogni job si apre senza carta\. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander\.$/,
+        /^Q-01 gira su claude fino a \S+ \d\d:\d\d \(repository: alpha\): ogni lotto successivo parte e la PR di ogni job si apre senza carta\. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander\.$/,
       );
     });
 
