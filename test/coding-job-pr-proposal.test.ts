@@ -118,27 +118,34 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     assert.equal(existsSync(marker), false, 'the remote was never asked');
   });
 
-  it('B-447-T07 the push check fails closed when git does not answer in time', { timeout: 10_000 }, () => {
-    const { repo } = setup([]);
-    // A reachable remote whose upload-pack never answers: ls-remote hangs until the timeout stops it. The hang reads
-    // its stdin to the end, so it ends when the killed git closes the pipe: on Windows a `sleep` outlived git and held
-    // the temporary folder, and the cleanup failed with EPERM.
-    const origin = join(dirs[0]!, 'origin.git');
-    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
-    git(repo, 'remote', 'add', 'origin', origin);
-    git(repo, 'config', 'remote.origin.uploadpack', 'cat >/dev/null;:');
-    const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
-    mkdirSync(dirname(worktree), { recursive: true });
-    git(repo, 'worktree', 'add', '-q', '--detach', worktree);
-    const head = git(worktree, 'rev-parse', 'HEAD').trim();
-    const request = { worktreePath: worktree, baseBranch: 'main', head, remote: 'origin' };
-    const started = Date.now();
-    const refusal = standingPushRefusal(request, 500);
-    const elapsed = Date.now() - started;
-    assert.match(refusal ?? '', /could not be checked/);
-    assert.ok(elapsed >= 500, `git waited for the remote until the timeout (${elapsed} ms)`);
-    assert.ok(elapsed < 5_000, `the timeout stopped the wait (${elapsed} ms)`);
-  });
+  it(
+    'B-447-T07 the push check fails closed when git does not answer in time, and leaves no process',
+    { timeout: 10_000 },
+    async () => {
+      const { repo } = setup([]);
+      // A reachable remote whose upload-pack answers only after the limit: ls-remote hangs until the timeout stops it. A
+      // timeout that killed only git left the transport's processes running (on POSIX git stops its own child, not that
+      // child's children; on Windows not even the child, which held the temporary folder): this one would write its marker.
+      const origin = join(dirs[0]!, 'origin.git');
+      const marker = join(dirs[0]!, 'outlived-git').replace(/\\/g, '/');
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+      git(repo, 'remote', 'add', 'origin', origin);
+      git(repo, 'config', 'remote.origin.uploadpack', `sh -c 'sleep 2; touch "${marker}"'; :`);
+      const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
+      mkdirSync(dirname(worktree), { recursive: true });
+      git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+      const head = git(worktree, 'rev-parse', 'HEAD').trim();
+      const request = { worktreePath: worktree, baseBranch: 'main', head, remote: 'origin' };
+      const started = Date.now();
+      const refusal = standingPushRefusal(request, 500);
+      const elapsed = Date.now() - started;
+      assert.match(refusal ?? '', /could not be checked/);
+      assert.ok(elapsed >= 500, `git waited for the remote until the timeout (${elapsed} ms)`);
+      assert.ok(elapsed < 2_000, `the timeout stopped the wait (${elapsed} ms)`);
+      await new Promise((r) => setTimeout(r, 3_000));
+      assert.equal(existsSync(marker), false, 'the remote side was stopped with git');
+    },
+  );
 
   it('a job with no commits proposes nothing', async () => {
     const { cards, run } = setup([() => ok]);
