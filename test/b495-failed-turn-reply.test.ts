@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
+import { RuntimePlanning } from '../src/runtime-planning.ts';
 
 test('B-495: a turn refused by the brain replies with the reason and records it on sortie.failed', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-b495-'));
@@ -36,4 +37,37 @@ test('B-495: a turn refused by the brain replies with the reason and records it 
     await rt.close();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('B-495: a blank brain error still gives a reply with a fixed reason, never ending in ": "', async () => {
+  const finished: Record<string, unknown>[] = [];
+  const host = {
+    reminderPage: async () => ({ items: [] }),
+    baseNames: async () => [],
+    pilots: () => [],
+    externalTools: async () => ({ docs: [], byName: new Map(), suspended: [] }),
+    getRemoteConsultant: () => undefined,
+    remoteOffers: async () => [],
+    // Blank, not empty: an empty error is no error to the loop, which goes on planning.
+    modelCall: async () => ({ error: '  ' }),
+    record: async () => {},
+    note: async () => {},
+    nervous: {
+      call: async (method: string, params: Record<string, unknown>) => {
+        if (method === 'sorties.finish') finished.push(params);
+        return method === 'memory.recall' ? [] : {};
+      },
+    },
+  };
+  const out = await new RuntimePlanning(host as unknown as ConstructorParameters<typeof RuntimePlanning>[0]).loop(
+    'S-B495',
+    'What is due today?',
+    [],
+    [],
+    { consult: false },
+  );
+  assert.equal(out.reply, 'I could not complete this request: reason unknown.');
+  assert.equal(finished.at(-1)?.reply, out.reply);
+  assert.equal(finished.at(-1)?.status, 'failed');
+  assert.equal('reason' in finished.at(-1)!, false);
 });
