@@ -6,9 +6,12 @@
   "goal": "Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job",
   "status": "planned",
   "acceptance": [
-    "Either agy jobs run with those folders denied (a sandbox setting agy offers, or a HOME of the job's own, probed with the owner's sign-in intact), or the owner accepts the gap in F-232-T01's question; a probe recorded with the date."
+    "Either agy jobs run with those folders denied (a sandbox setting agy offers, or a HOME of the job's own, probed with the owner's sign-in intact), or the owner accepts the gap in F-232-T01's question; a probe recorded with the date.",
+    "2026-12-20: probes found no agy setting that denies those folders and no working per-job HOME (B-493's notes); the owner chose the container route in chat (Apple's container CLI preferred, Docker Desktop the fallback). Met when B-493-T08 shows an agy job in the container leaving the host's ~/.cache untouched."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-493-T08"
+  ],
   "resources": [
     "AGENTS.md"
   ],

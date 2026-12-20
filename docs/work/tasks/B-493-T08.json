@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-493-T08",
+  "parent": "B-493",
+  "title": "Agent check: one small agy job end to end in the container",
+  "goal": "Agent check: one small agy job end to end in the container",
+  "status": "planned",
+  "acceptance": [
+    "One small Antigravity queue step on the live service: the runtime's list or log shows the job's container; its commit is adopted on the job branch; its usage shows in the job view; a write to ~/.cache by the job left no file in the host's ~/.cache; the container is gone afterwards. Job ID, date and outputs recorded here."
+  ],
+  "dependsOn": [
+    "B-493-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
