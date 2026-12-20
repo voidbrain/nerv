@@ -112,3 +112,79 @@ describe('F-173-T03 PR threads with state events', () => {
     assert.equal(threads.reviewClass('example/sample#11'), undefined);
   });
 });
+
+// B-438-T02: a PR NERV opened but could not name in its step's record is kept, and the one PR poller tries the naming
+// again on its next tick (every 60 s while one waits) until it is named or the tries run out, which it says.
+describe('B-438-T02 the PR poller retries naming a PR NERV could not name', () => {
+  const naming = {
+    worktreePath: '/invalid/job',
+    repoPath: '/invalid/repo',
+    baseBranch: 'main',
+    branch: 'coding/b-900-t01-0123abcd',
+    remote: 'origin',
+    head: 'a'.repeat(40),
+    prUrl: 'https://github.com/example/sample/pull/61',
+  };
+  const gh = () => JSON.stringify(snap());
+
+  it('retries on the next tick and stops once the PR is named', async () => {
+    const threads = new PrThreads(openStore().db);
+    const subject = threads.watch(naming.prUrl);
+    threads.notNamed(subject, naming, 'SSL_ERROR_SYSCALL');
+    assert.deepEqual(
+      threads.unnamed().map((n) => [n.subject, n.naming, n.error]),
+      [[subject, naming, 'SSL_ERROR_SYSCALL']],
+    );
+    let tries = 0;
+    const notes: string[] = [];
+    const poller = new PrPoller(threads, gh, {
+      name: () => {
+        tries++;
+        if (tries === 1) throw new Error('Connection reset by peer');
+      },
+      notify: (m) => notes.push(m),
+      attempts: 3,
+    });
+    assert.equal(poller.nextDelayMs(), 60_000, 'a waiting naming polls every minute');
+    await poller.tick();
+    assert.equal(threads.unnamed()[0]?.error, 'Connection reset by peer');
+    await poller.tick();
+    assert.equal(tries, 2);
+    assert.deepEqual(threads.unnamed(), []);
+    assert.equal(poller.nextDelayMs(), 600_000);
+    assert.ok(
+      notes.some((m) => /#61/.test(m) && /named/.test(m)),
+      notes.join('\n'),
+    );
+  });
+
+  it('gives up after its tries and says so; a closed PR is not retried', async () => {
+    const threads = new PrThreads(openStore().db);
+    const subject = threads.watch(naming.prUrl);
+    threads.notNamed(subject, naming, 'SSL_ERROR_SYSCALL');
+    const notes: string[] = [];
+    let tries = 0;
+    const poller = new PrPoller(threads, gh, {
+      name: () => {
+        tries++;
+        throw new Error('still down');
+      },
+      notify: (m) => notes.push(m),
+      attempts: 2,
+    });
+    await poller.tick();
+    await poller.tick();
+    await poller.tick();
+    assert.equal(tries, 2);
+    assert.deepEqual(threads.unnamed(), []);
+    assert.ok(
+      notes.some((m) => /#61/.test(m) && /still down/.test(m) && /by hand/.test(m)),
+      notes.join('\n'),
+    );
+
+    const closed = threads.watch('https://github.com/example/sample/pull/62');
+    threads.notNamed(closed, { ...naming, prUrl: 'https://github.com/example/sample/pull/62' }, 'x');
+    threads.record(closed, snap({ state: 'CLOSED' }));
+    assert.deepEqual(threads.unnamed(), []);
+  });
+});

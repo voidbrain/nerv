@@ -22,6 +22,7 @@ import {
   defaultPrOpener,
   jobBranchCommits,
   jobRepoPath,
+  nameOpenedPr,
   pushBranchAndOpenPr,
   repositoryGitEnv,
   runCodingJobInWorktree,
@@ -1690,6 +1691,127 @@ describe("B-467-T04 NERV names the PR in the job's own step and moves the job wo
     assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
     assert.equal(headOf(job.worktreePath), tip);
     assert.equal(git('-C', job.worktreePath, 'status', '--porcelain'), '');
+  });
+});
+
+// B-438-T02: #2215's naming push failed once ('LibreSSL SSL_connect: SSL_ERROR_SYSCALL'), was logged and never tried
+// again, so check:pr-record failed until a hand edit. A transient push error is retried with backoff; a naming that
+// still fails comes back with the PR, so NERV can keep it and try again.
+describe('B-438-T02 NERV retries naming the PR after a failed push', () => {
+  const SSL = "fatal: unable to access 'https://example.invalid/': LibreSSL SSL_connect: SSL_ERROR_SYSCALL";
+  // The remote refuses the pushes numbered in `fail` (1 is the approved head's push) with `message`.
+  const remoteFails = (remotePath: string, fail: number[], message: string) => {
+    writeFileSync(
+      join(remotePath, 'hooks', 'pre-receive'),
+      `#!/bin/sh\nn=$(cat pushes 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > pushes\n` +
+        `case " ${fail.join(' ')} " in *" $n "*) echo "${message}" >&2; exit 1;; esac\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    return () => Number(readFileSync(join(remotePath, 'pushes'), 'utf8').trim());
+  };
+  const setup = (fail: number[], message: string) => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('-C', repoPath, 'checkout', '-q', '-b', 'coding/b-900-t01-0123abcd');
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(
+      join(repoPath, 'docs/work/tasks/B-900-T01.json'),
+      JSON.stringify({ id: 'B-900-T01', status: 'implemented' }),
+    );
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'implement B-900-T01');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const branch = 'coding/b-900-t01-0123abcd';
+    const pushes = remoteFails(remotePath, fail, message);
+    const named = () =>
+      (
+        JSON.parse(git('-C', remotePath, 'show', `refs/heads/${branch}:docs/work/tasks/B-900-T01.json`)) as {
+          prs?: { pr: number }[];
+        }
+      ).prs?.map((p) => p.pr);
+    const request = { worktreePath: repoPath, repoPath, branch, baseBranch: 'main', title: 'Job', head };
+    return { root, git, repoPath, remotePath, head, branch, request, pushes, named };
+  };
+  const url = 'https://github.com/example/sample/pull/61';
+
+  it('names the PR when the naming push fails once with a TLS error', () => {
+    const { request, named, pushes } = setup([2], SSL);
+    const pushed = pushBranchAndOpenPr(request, () => url, undefined, [0, 0]);
+    assert.deepEqual(named(), [61]);
+    assert.equal(pushes(), 3);
+    assert.equal(pushed.unnamed, undefined);
+  });
+
+  it('returns the PR unnamed, with the error, when every try fails; a later try names it', () => {
+    const { request, remotePath, git, head, branch, named, pushes } = setup([2, 3, 4], SSL);
+    const pushed = pushBranchAndOpenPr(request, () => url, undefined, [0, 0]);
+    assert.equal(pushed.prUrl, url, 'the PR stays open');
+    assert.equal(git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`), head);
+    assert.match(pushed.unnamed?.error ?? '', /SSL_ERROR_SYSCALL/);
+    assert.equal(pushed.unnamed?.naming.prUrl, url);
+    assert.equal(pushed.unnamed?.naming.head, head);
+    assert.equal(pushes(), 4);
+    nameOpenedPr(pushed.unnamed!.naming, []);
+    assert.deepEqual(named(), [61]);
+  });
+
+  it('does not retry a push the remote refused, and still returns the PR unnamed', () => {
+    const { request, pushes } = setup([2], 'refused by policy');
+    const pushed = pushBranchAndOpenPr(request, () => url, undefined, [0, 0]);
+    assert.equal(pushes(), 2);
+    assert.match(pushed.unnamed?.error ?? '', /refused by policy/);
+  });
+
+  it('through the approved card: an unnamed PR is kept for the PR poller and told in the inbox', async () => {
+    const { root, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b-900-t01-0123abcd', prompt: 'Change' },
+      [{ id: 'sample', localPath: join(root, 'sample-repo'), defaultBranch: 'main' }],
+      async (wt) => {
+        mkdirSync(join(wt, 'docs/work/tasks'), { recursive: true });
+        writeFileSync(
+          join(wt, 'docs/work/tasks/B-900-T01.json'),
+          JSON.stringify({ id: 'B-900-T01', status: 'implemented' }),
+        );
+        git('-C', wt, 'add', '.');
+        git('-C', wt, 'commit', '-q', '-m', 'change');
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    remoteFails(remotePath, [2], 'refused by policy');
+    const store = new Store(join(root, 'nerv.db'));
+    try {
+      store.codingPrOpener = () => url;
+      const sortie = store.ledger.openSortie('owner', 'Push', 'trusted');
+      const proposal = store.runAction(sortie, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: {
+          worktreePath: job.worktreePath,
+          branch: job.branch,
+          baseBranch: 'main',
+          title: 'Change',
+          diffSummary: job.diffSummary,
+          head: headOf(job.worktreePath),
+        },
+      });
+      const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
+      assert.equal(decided.decision, 'approve');
+      assert.deepEqual(
+        store.prThreads.unnamed().map((n) => [n.subject, n.naming.branch]),
+        [['example/sample#61', job.branch]],
+      );
+      const notices = store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job'").all() as {
+        message: string;
+      }[];
+      assert.ok(
+        notices.some((n) => /#61/.test(n.message) && /not named/.test(n.message)),
+        JSON.stringify(notices),
+      );
+    } finally {
+      store.close();
+    }
   });
 });
 

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-438-T02",
+  "parent": "B-438",
+  "title": "NERV retries naming a queue job's PR after a failed push, and a PR still unnamed gets a state the PR poller retries",
+  "goal": "A transient push error while NERV names a job's PR in its step's record never leaves the PR failing check:pr-record behind a log line",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: a transient push error (SSL_ERROR_SYSCALL, reset, timeout) while naming the PR is retried with backoff and the step names the PR",
+    "A naming that still fails leaves the PR a stored 'not named' state and an inbox notice; the PR poller retries it on its next tick (every 60 s while one waits), marks it named, and gives up visibly after its attempts",
+    "Evidence 2026-12-20: #2215 (B-487-T01) not named after one 'LibreSSL SSL_connect: SSL_ERROR_SYSCALL' push error (service-error.log); 14 of the 15 job PRs since B-467-T04 was installed were named by NERV"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
