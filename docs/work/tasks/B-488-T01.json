@@ -4,7 +4,7 @@
   "parent": "B-488",
   "title": "Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix",
   "goal": "Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-488-T01: a failing test first, across the CLI and the lifecycle: the real cli.ts entry with a held uncertain stop whose handler and planned pids are gone runs update --release-stop FENCE to the release (receipt released, resource free) and plain update prints the release-stop line instead of the startup refusal; every other command stays fenced."
   ],
