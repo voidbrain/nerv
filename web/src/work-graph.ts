@@ -160,6 +160,7 @@ import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
+import { parkedPrerequisite } from '../../src/queues.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
 import { forecast, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
 
@@ -1558,6 +1559,10 @@ function readRiverLines(): boolean {
                     {{ blockWords(b) }}
                   }
                 </dd>
+              }
+              @if (parkedWait(sel); as w) {
+                <dt>{{ t().wgBlockedBy }}</dt>
+                <dd data-testid="wg-waits-parked">{{ w }}</dd>
               }
               @if (ownerLink(); as link) {
                 <dt>{{ t().wgProcedure }}</dt>
@@ -5283,6 +5288,13 @@ export class WorkGraphView {
   /** F-185-T06: a queue's name, "Q-01". */
   protected queueWord(q: number): string {
     return this.t().rvQueue.replace('{n}', queueName(q));
+  }
+
+  /** F-185-T18: "waits on X, parked" when an open prerequisite of the step is parked, else ''. */
+  protected parkedWait(n: WorkGraphNode): string {
+    if (n.state === 'done') return '';
+    const on = parkedPrerequisite(n, this.nodeById(), new Set(this.positionsDraft.positions().parked ?? []));
+    return on ? this.t().wgWaitsOnParked.replace('{on}', this.refLabel(on)) : '';
   }
 
   /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */

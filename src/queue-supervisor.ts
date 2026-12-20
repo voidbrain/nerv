@@ -22,6 +22,7 @@ import {
   type RunFailure,
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
+import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
@@ -44,7 +45,7 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
+import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
@@ -117,8 +118,13 @@ export interface QueueSupervisorDeps {
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
+  /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
+  agentAlive?(runner: string): boolean;
   now?(): Date;
 }
+
+/** B-449-T03: an outside agent's claim with no live process ends once it is this old. */
+export const OUTSIDE_AGENT_TIMEOUT_MS = 2 * 60 * 60_000;
 
 /** B-441-T12: a held repository's lander is asked for at most this often. */
 export const LAND_EVERY_MS = 10 * 60_000;
@@ -177,6 +183,7 @@ const WORDS = {
     expired: 'expired: save the queue count to ask again',
     notApproved: 'refused when approved: save the queue count to ask again',
     noCard: (why: string) => `no card: ${why}`,
+    coverLate: (why: string) => `no card yet: ${why} Tried again on the next pass.`,
     reconcile: 'waits for you to reconcile (nerv eva reconcile)',
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
@@ -259,6 +266,7 @@ const WORDS = {
     expired: 'scaduta: salva il numero di code per chiedere di nuovo',
     notApproved: "rifiutata all'approvazione: salva il numero di code per chiedere di nuovo",
     noCard: (why: string) => `nessuna carta: ${why}`,
+    coverLate: (why: string) => `ancora nessuna carta: ${why} Riprovo al prossimo giro.`,
     reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
@@ -541,7 +549,17 @@ export class QueueSupervisor {
         st.wait = running ? this.words.drains : this.words.above;
         continue;
       }
-      const outside = this.store.agent(queue, b.batch);
+      let outside = this.store.agent(queue, b.batch);
+      // B-449-T03: a claim older than the timeout whose runner has no live process ends by itself.
+      if (
+        outside &&
+        !outside.ended &&
+        !running &&
+        this.deps.agentAlive &&
+        now.getTime() - Date.parse(outside.since) > OUTSIDE_AGENT_TIMEOUT_MS &&
+        !this.deps.agentAlive(outside.runner)
+      )
+        outside = this.store.end(queue, now);
       if (outside && !outside.ended && !running) {
         st.wait = this.words.outside(outside.runner);
         continue;
@@ -629,17 +647,20 @@ export class QueueSupervisor {
       if (r.frozen && r.batch) {
         this.freezeWait.delete(queue);
         this.again = true;
-        next = `${r.note} Steps: ${r.batch.steps.map((s) => s.step).join(', ')}.`;
+        next = nextBatchText(
+          r.note,
+          r.batch.steps.map((s) => s.step),
+        );
       } else {
         backOff();
-        next = r.note;
+        next = nextBatchText(r.note, []);
       }
     } catch (e) {
       const ms = backOff();
       console.error(
         `${queueName(queue)} closed batch ${b.batch} but could not start the next batch: ${message(e)}; tried again in ${ms / 60_000} min.`,
       );
-      next = `could not start the next batch: ${message(e)}`;
+      next = nextBatchText(`could not start the next batch: ${message(e)}`, []);
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
@@ -1109,6 +1130,13 @@ export class QueueSupervisor {
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
+      // B-490-T01: a timeout (outcome unknown) or a full process queue (nothing sent) is no refusal: the next pass
+      // covers the batch again; the nervous side refuses a second cover of a batch it already started.
+      if (e instanceof RpcFault && (e.code === -32001 || e.code === -32004)) {
+        this.store.grants.retry(queue, b.batch, e.message, ctx.now);
+        st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';

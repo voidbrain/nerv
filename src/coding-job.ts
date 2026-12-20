@@ -1,7 +1,9 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -338,6 +340,106 @@ export function detachJobHead(worktreePath: string): void {
     env: repositoryGitEnv(repoPath),
   }).trim();
   pointJobHead(worktreePath, tip);
+}
+
+/**
+ * F-232-T01, review of #2195: an agy job's Git folder of its own for one run. agy's sandbox lets a command write only
+ * its workspace (never the `.git` in it) and the folders it is given with `--add-dir`, so the job gets a fresh folder
+ * next to its worktree, `job-<id>.git`, with a shallow copy of its start commit, and the worktree's `.git` file names
+ * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
+ * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
+ * loose objects as files, puts them in the job's admin folder for `adoptJobCommits` (B-392), with its index, then
+ * deletes the folder and points the worktree's `.git` file at its admin folder again.
+ */
+export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBack: () => void } {
+  const worktree = realpathSync.native(worktreePath);
+  const { repoPath, admin } = jobGitDirs(worktree);
+  const start = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
+    cwd: worktree,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: jobWorktreeGitEnv(worktree),
+  }).trim();
+  const gitDir = `${worktree}.git`;
+  rmSync(gitDir, { recursive: true, force: true });
+  const { PATH, HOME } = gitCommandEnv();
+  const own = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: worktree,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { PATH, HOME, GIT_DIR: gitDir, GIT_WORK_TREE: worktree, GIT_CONFIG_NOSYSTEM: '1' },
+    }).trim();
+  execFileSync('git', ['init', '-q', '--bare', '--template=', gitDir], { stdio: 'pipe', env: { PATH, HOME } });
+  // Objects stay loose (adoptJobCommits takes no pack); the author is the repository's.
+  const settings: Record<string, string> = { 'core.bare': 'false', 'gc.auto': '0', 'maintenance.auto': 'false' };
+  for (const key of ['user.name', 'user.email']) {
+    try {
+      settings[key] = execFileSync('git', ['config', key], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: repositoryGitEnv(repoPath),
+      }).trim();
+    } catch {
+      /* not set: the job's commit names its own author or fails */
+    }
+  }
+  for (const [key, value] of Object.entries(settings)) own('config', key, value);
+  own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
+  own('update-ref', '--no-deref', 'HEAD', start);
+  own('read-tree', start);
+  const point = (to: string) => {
+    const tmp = join(worktree, `.git.nerv-${randomBytes(8).toString('hex')}`);
+    writeFileSync(tmp, `gitdir: ${to}\n`, { flag: 'wx' });
+    renameSync(tmp, join(worktree, '.git')); // replaces a link the job left, never follows it
+  };
+  point(gitDir);
+  let given = false;
+  const giveBack = () => {
+    if (given) return;
+    given = true;
+    const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
+    try {
+      // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
+      // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
+      const plain = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) plain(path);
+          else if (!entry.isFile())
+            throw new Error(
+              `${path} is ${entry.isSymbolicLink() ? 'a link' : 'not a plain file'}; NERV takes nothing from the job's Git folder.`,
+            );
+        }
+      };
+      plain(gitDir);
+      let head = file(join(gitDir, 'HEAD')).trim();
+      const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
+      if (ref && !ref.split('/').includes('..')) head = file(join(gitDir, ref)).trim();
+      const objects = join(gitDir, 'objects');
+      for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
+        if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
+        mkdirSync(join(admin, 'objects', dir), { recursive: true });
+        for (const name of readdirSync(join(objects, dir))) {
+          const to = join(admin, 'objects', dir, name);
+          if (
+            /^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name) &&
+            lstatSync(join(objects, dir, name)).isFile() &&
+            !existsSync(to)
+          )
+            copyFileSync(join(objects, dir, name), to);
+        }
+      }
+      point(admin);
+      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) pointJobHead(worktree, head);
+      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile())
+        replaceAdminFile(admin, 'index', readFileSync(join(gitDir, 'index')));
+    } finally {
+      if (file(join(worktree, '.git')) !== `gitdir: ${admin}\n`) point(admin);
+      rmSync(gitDir, { recursive: true, force: true });
+    }
+  };
+  return { gitDir, giveBack };
 }
 
 const execFileAsync = promisify(execFile);
@@ -1012,11 +1114,57 @@ export async function runCodingJobInWorktree(
     'config',
   );
   const savedConfig = readFileSync(sharedConfig);
+  // B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
+  // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
+  // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
+  type ConfigEntry = { key: string; value: string | undefined };
+  const configScratch = mkdtempSync(join(tmpdir(), 'nerv-config-'));
+  const inScratch = (config: Buffer, git: (file: string) => void) => {
+    const file = join(configScratch, 'config');
+    writeFileSync(file, config);
+    git(file);
+    return readFileSync(file);
+  };
+  const configEntries = (config: Buffer): ConfigEntry[] | undefined => {
+    let out = '';
+    try {
+      inScratch(config, (file) => {
+        out = execFileSync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8', stdio: 'pipe' });
+      });
+    } catch {
+      return undefined; // a config git cannot read is a change
+    }
+    return out
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => {
+        const at = entry.indexOf('\n');
+        return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
+      });
+  };
+  const isBranchKey = (e: ConfigEntry) => e.key.toLowerCase().startsWith('branch.');
+  const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
+  const savedEntries = configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
   const configChanged = () => {
-    if (lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() && readFileSync(sharedConfig).equals(savedConfig))
-      return false;
-    replaceAdminFile(dirname(sharedConfig), 'config', savedConfig);
+    const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
+    const now = isFile ? readFileSync(sharedConfig) : undefined;
+    if (now?.equals(savedConfig)) return false;
+    const current = now && configEntries(now);
+    if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
+    // Put back the saved config, with the branch keys other processes added meanwhile.
+    const had = new Set(savedEntries?.filter(isBranchKey).map((e) => JSON.stringify(e)));
+    const added = (current ?? []).filter((e) => isBranchKey(e) && !had.has(JSON.stringify(e)));
+    replaceAdminFile(
+      dirname(sharedConfig),
+      'config',
+      added.length
+        ? inScratch(savedConfig, (file) => {
+            for (const e of added)
+              execFileSync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true'], { stdio: 'pipe' });
+          })
+        : savedConfig,
+    );
     return true;
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
@@ -1114,6 +1262,7 @@ export async function runCodingJobInWorktree(
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
+    rmSync(configScratch, { recursive: true, force: true });
   }
 }
 
@@ -1272,4 +1421,37 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
     stat: run(['diff', '--stat', `${base}...${head}`]),
     head,
   };
+}
+
+/** B-476-T01: a test file: under a test folder, or named `*.test.*` / `*.spec.*`. */
+const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+/** B-476-T01: records and prose, which may go in either commit. */
+const NOT_SOURCE = /^docs\/|\.md$/;
+
+/**
+ * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
+ * before the first one that changes source must change a test (that commit changes no source, being before it). A
+ * branch with no source change is not refused. Git runs in the repository's own checkout, as jobBranchCommits does.
+ */
+export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): string | null {
+  const { base, head } = jobBranchCommits(repo, branch);
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = (args: string[]) =>
+    execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env,
+    }).trim();
+  const commits = run(['rev-list', '--reverse', `${base}..${head}`])
+    .split('\n')
+    .filter(Boolean);
+  let testSeen = false;
+  for (const sha of commits) {
+    const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
+    const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
+    if (source && !testSeen)
+      return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
+    if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
+  }
+  return null;
 }

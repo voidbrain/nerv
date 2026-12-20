@@ -10,6 +10,9 @@ export interface RunningAgent {
   project: string;
   step: string;
   agent: string;
+  /** B-368-T04: what an outside agent says it is doing, and its PR, when it named them. */
+  what?: string;
+  pr?: number;
 }
 
 /** The solution's project names where they are not the repository id capitalised. */
@@ -58,5 +61,18 @@ export function runningAgents(jobs: readonly CodingJobSummary[]): RunningAgent[]
   return jobs
     .filter((j) => j.state === 'running')
     .sort((a, b) => a.started.localeCompare(b.started))
-    .map((j) => ({ jobId: j.jobId, project: projectName(j.repoId), step: j.stepId ?? '', agent: j.agent }));
+    .map((j) => ({
+      jobId: j.jobId,
+      project: projectName(j.repoId),
+      step: j.stepId ?? '',
+      agent: j.agent,
+      ...(j.what ? { what: j.what } : {}),
+      ...(j.pr ? { pr: j.pr } : {}),
+    }));
+}
+
+/** One agent as the header strip names it: project and step, then what an outside agent is doing and its PR. */
+export function agentLabel(a: RunningAgent): string {
+  const name = a.step ? `${a.project} ${a.step}` : a.project;
+  return name + (a.what ? `: ${a.what}` : '') + (a.pr ? ` (#${a.pr})` : '');
 }

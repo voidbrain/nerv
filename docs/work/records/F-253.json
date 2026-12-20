@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-253",
+  "kind": "feature",
+  "title": "Queue MCP server for agy jobs",
+  "priority": "P3",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}

@@ -1,6 +1,8 @@
 import { queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
+import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
@@ -74,7 +76,14 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { ghViewer, landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
+import {
+  ghViewer,
+  landGreenPrs,
+  outsideLander,
+  readOpenPrList,
+  readPrVerdict,
+  type LandGreenResult,
+} from './queue-land.ts';
 import {
   CODING_JOB_TIMEOUT_MS,
   CodingJobs,
@@ -389,6 +398,11 @@ export class Store {
   laneJobEnded(end: CodingJobEnd): void {
     if (!end.laneId || !end.stepId) return;
     const res = end.result;
+    if (res?.status === 'not_started') {
+      this.lanes.refused(end.laneId, end.repoId, end.stepId);
+      this.deliverLaneNotices();
+      return;
+    }
     let ok = !!res && res.status === 'completed' && res.testResult.passed;
     let why = end.error ?? res?.testResult.summary ?? 'no result';
     if (ok && res && end.startRef) {
@@ -705,6 +719,7 @@ export class Store {
       db: this.db,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message) => this.addBrief(message),
+      readVerdict: readPrVerdict,
     });
     return this.landerValue;
   }
@@ -1725,6 +1740,12 @@ export class Store {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
   }
+  private outsideAgentStore?: OutsideAgents;
+  /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
+  outsideAgents(): OutsideAgents {
+    this.outsideAgentStore ??= new OutsideAgents(this.db);
+    return this.outsideAgentStore;
+  }
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
@@ -1861,6 +1882,10 @@ export class Store {
   /** F-181-T07: each queue's latest batch, for the batch river; F-185-T14 with its closing and the report before. */
   queueBatches(): ServedQueueBatch[] {
     return this.queues().served();
+  }
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs(): CodingJobSummary[] {
+    return this.outsideAgents().running();
   }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {

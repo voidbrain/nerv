@@ -4,7 +4,7 @@
   "parent": "B-454",
   "title": "A test proves inbox-only stall notices are written at once, not held by the 30-minute window",
   "goal": "A test proves inbox-only stall notices are written at once, not held by the 30-minute window",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: after the first check, another repository's overdue notice is already in the inbox (Beta's brief_inbox exists after run(['alpha'], at(0))); moving the write after the window return fails it."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2160,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
