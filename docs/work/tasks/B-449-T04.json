@@ -4,9 +4,10 @@
   "parent": "B-449",
   "title": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
   "goal": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "From the review of #1951 (2026-12-18): a batch whose open steps mix a prerequisite awaiting verification and a planned prerequisite in another repository is held whole (src/queue-supervisor.ts:1051-1059), and no test covers it; decide and test which wins. The reviewer's refreeze-loop probe (after the batch ends, next() on the same graph freezes nothing) becomes a regression test. queue_seen_marks (src/queue-store.ts:219) is never pruned: prune marks of closed batches, with a test"
+    "From the review of #1951 (2026-12-18): a batch whose open steps mix a prerequisite awaiting verification and a planned prerequisite in another repository is held whole (src/queue-supervisor.ts:1051-1059), and no test covers it; decide and test which wins. The reviewer's refreeze-loop probe (after the batch ends, next() on the same graph freezes nothing) becomes a regression test. queue_seen_marks (src/queue-store.ts:219) is never pruned: prune marks of closed batches, with a test",
+    "Done on queue/q2-b98: decision, the NERV hold wins for a batch mixing the two waits (the planned cross-repository step can still finish, so nothing is skipped; B-449-T01 ends a batch only when every open step awaits verification); the refreeze probe and the seen-marks pruning (QueueStore.seeOpen drops marks of steps no longer open) are tested in test/queue-supervisor.test.ts. The mixed-wait and refreeze tests pass on the unchanged code: they pin existing behaviour."
   ],
   "dependsOn": [],
   "resources": [

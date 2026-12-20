@@ -863,11 +863,19 @@ export class QueueStore {
   seeOpen(nodes: readonly WorkGraphNode[]): void {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const keep = this.db.prepare('INSERT OR REPLACE INTO queue_seen_marks(step, mark) VALUES(?, ?)');
+    const seen = new Set<string>();
     for (const queue of this.batches().keys())
       for (const s of this.current(queue)!.steps) {
         const n = s.state === 'open' && byId.get(s.step);
-        if (n) keep.run(s.step, skipMark(n, byId));
+        if (n) {
+          keep.run(s.step, skipMark(n, byId));
+          seen.add(s.step);
+        }
       }
+    // B-449-T04: a mark is read only for a step still open in a batch; the rest (closed batches) are pruned.
+    const drop = this.db.prepare('DELETE FROM queue_seen_marks WHERE step = ?');
+    for (const r of this.db.prepare('SELECT step FROM queue_seen_marks').all() as { step: string }[])
+      if (!seen.has(r.step)) drop.run(r.step);
   }
 
   /**
