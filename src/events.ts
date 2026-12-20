@@ -61,6 +61,8 @@ export interface EventPayloads {
   'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;
   'misato.waiting': { approvalIds: string[] };
+  /** B-483: the planner proposed this print-path outside read for a print request; NERV proposed fleet.print instead. */
+  'misato.print-route': { proposed: string };
   /** F-025: a consultant's advice before Misato planned (no vote); kept with the sortie for the trace. */
   'misato.consult': {
     advice: string;
@@ -146,6 +148,7 @@ export const EVENT_KINDS = [
   'misato.unanswered',
   'misato.step',
   'misato.waiting',
+  'misato.print-route',
   'misato.consult',
   'kaji.forwarded',
   'kaji.answered',
