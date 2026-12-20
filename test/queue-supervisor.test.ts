@@ -57,6 +57,8 @@ function harness(
     local?: boolean;
     /** B-441-T11: the PR numbers opened from each branch (absent: none). */
     branchPrs?: Record<string, number[]>;
+    /** B-441-T17: the first this many branchPrs calls reject, as a gh outage does. */
+    branchPrsFailures?: number;
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -117,7 +119,13 @@ function harness(
     },
     notify: (message) => notes.push(message),
     allowances: () => options.allowances ?? [],
-    branchPrs: async (_repo, branch) => options.branchPrs?.[branch] ?? [],
+    branchPrs: async (_repo, branch) => {
+      if (options.branchPrsFailures) {
+        options.branchPrsFailures -= 1;
+        throw new Error('gh is offline');
+      }
+      return options.branchPrs?.[branch] ?? [];
+    },
     now: () => clock,
   };
   const supervisor = new QueueSupervisor(deps);
@@ -371,6 +379,27 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     const said = h.notes.filter((n) => n.includes(A1));
     assert.equal(said.length, 1);
     assert.match(said[0]!, /ended without reporting its step: it is still open/);
+  });
+
+  it("B-441-T17: a gh outage on the ended job's PR check does not mark the job: the next pass checks again", async () => {
+    const prs = [{ number: 12, state: 'open', ci: null }];
+    const h = harness({
+      queues: 1,
+      nodes: [node(A1, { prs }), node(A2)],
+      branchPrs: { 'coding/job-1': [12] },
+      branchPrsFailures: 1,
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    assert.equal(h.notes.filter((n) => n.includes(A1)).length, 0, 'gh did not answer: nothing is said or marked');
+    await h.supervisor.tick();
+    const step = h.queues.current(1)!.steps.find((s) => s.step === A1)!;
+    assert.equal(step.state, 'done');
+    assert.equal(step.pr, 12);
   });
 
   it('a failed start is not retried and is said', async () => {

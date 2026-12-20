@@ -4,10 +4,11 @@
   "parent": "F-215",
   "title": "Bases send their host usage over the Kaji line",
   "goal": "The main base knows each base's CPU, GPU, memory and disk usage, first-hand and signed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each base adds a compact usage summary (the F-215-T01 sample, validated and bounded like health and offers) to its 30 s Kaji heartbeat, so the main base always has a value under 30 s old; while a usage panel is open the main base asks the bases on demand through a signed Kaji call (e.g. POST /kaji/usage) at most every 5 s per base, and stops asking when no panel has asked for 15 s",
-    "First-hand only: a base reports only itself, never relayed; an invalid summary is dropped and logged once; an unreachable base shows its last sample with its age. A test across two Kaji links (base and main) with invented hosts"
+    "First-hand only: a base reports only itself, never relayed; an invalid summary is dropped and logged once; an unreachable base shows its last sample with its age. A test across two Kaji links (base and main) with invented hosts",
+    "2026-12-20, closed (derived closing, F-034-T02): #1599 merged 2026-12-14 and #2071 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-215-T01"
@@ -30,7 +31,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-13 at agent speed: one more validated field in the heartbeat plus one signed on-demand call, modelled on health and offers in src/kaji-link.ts. Not a measurement.",
     "reviewed": "2026-12-13",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -41,6 +42,10 @@
     {
       "pr": 2071,
       "note": "usage in the Kaji heartbeat; signed POST /kaji/usage"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [
