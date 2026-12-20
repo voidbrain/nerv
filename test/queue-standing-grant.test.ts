@@ -552,6 +552,24 @@ describe(
       assert.equal(h.agents.length, 1, 'the batch started under the approved queue card');
     });
 
+    it('B-444-T08: an approved card past its expiry whose executor never ran refuses the grant', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
+      h.store.ledger.decide(card.approvalId, 'approve', 'telegram');
+      const { expires } = h.store.db.prepare('SELECT expires FROM approvals WHERE id = ?').get(card.approvalId) as {
+        expires: string;
+      };
+      h.setClock(new Date(Date.parse(expires) + 1_000));
+      await h.supervisor.tick();
+      assert.deepEqual(
+        { ...(h.store.db.prepare('SELECT state, reason FROM queue_standing').get() as object) },
+        { state: 'refused', reason: 'refused when approved: save the queue count to ask again' },
+      );
+      assert.equal(h.agents.length, 0);
+    });
+
     it("B-444-T08: a re-check refusal is the executor's: the grant is refused with its reason", async () => {
       const h = setup();
       h.store.forecastSettings().save({ queues: 2 });
