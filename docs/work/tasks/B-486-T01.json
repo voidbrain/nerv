@@ -4,7 +4,7 @@
   "parent": "B-486",
   "title": "Find where the tests job's time goes and shard the suite with merged coverage",
   "goal": "Find where the tests job's time goes and shard the suite with merged coverage",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The Linux suite with coverage finishes well inside its limit on a full run, coverage still merged and checked against main's baseline, and validate stays the one required check under its name"
   ],

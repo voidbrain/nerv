@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-486-T02",
+  "parent": "B-486",
+  "title": "Coverage baselines and the merged branch figure: CI's merged LCOV reads branches about 2.3 points below an unsharded run",
+  "goal": "Decide how coverage baselines are written now that CI merges shard LCOV, so a baseline written from an unsharded local run does not fail CI's branch check",
+  "status": "planned",
+  "acceptance": [
+    "A baseline refresh and CI's check measure branches the same way (merged in both, or an exact merge), with the measured gap recorded"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

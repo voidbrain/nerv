@@ -52,6 +52,8 @@ test('B-486-T01: test-shard deals every test:coverage file to exactly one shard 
     assert.ok(args.includes('--test-reporter-destination=coverage/lcov.info'));
     assert.ok(!args.some((arg) => /lcov-summary|mkdirSync|&&/.test(arg)));
   }
-  const files = shards.flatMap((args) => args.filter((arg) => arg.startsWith('test/') && !arg.startsWith('test/fixtures/')));
+  const files = shards.flatMap((args) =>
+    args.filter((arg) => arg.startsWith('test/') && !arg.startsWith('test/fixtures/')),
+  );
   assert.deepEqual([...files].sort(), [...all].sort(), 'every file runs once');
 });

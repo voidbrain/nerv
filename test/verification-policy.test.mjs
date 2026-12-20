@@ -263,35 +263,34 @@ test('B-486-T01: the Linux suite runs in parallel shards and the tests job merge
     tests = job('tests');
   assert.match(shard, /needs: plan\n/);
   assert.match(shard, /name: tests-\$\{\{ matrix\.shard \}\}/);
-  assert.match(shard, /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3\]' \|\| '\[1\]'\) \}\}/);
+  assert.match(
+    shard,
+    /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3\]' \|\| '\[1\]'\) \}\}/,
+  );
   assert.match(shard, /name: coverage-lcov-\$\{\{ matrix\.shard \}\}\n {10}path: coverage\/lcov\.info/);
   assert.match(shard, /run: node tools\/selected-tests\.mjs/);
   assert.doesNotMatch(shard, /coverage-table/);
   assert.match(tests, /needs: \[plan, tests-shard\]/);
-  assert.match(tests, /if: always\(\) && \(needs\.plan\.outputs\.full == 'true' \|\| needs\.plan\.outputs\.unit == 'true'\)/);
+  assert.match(
+    tests,
+    /if: always\(\) && \(needs\.plan\.outputs\.full == 'true' \|\| needs\.plan\.outputs\.unit == 'true'\)/,
+  );
   assert.match(tests, /pattern: coverage-lcov-\*/);
   assert.match(tests, /node tools\/lcov-merge\.mjs coverage\/lcov\.info .* && node tools\/lcov-summary\.mjs/);
   assert.doesNotMatch(tests, /npm |test-shard/, 'the merging job runs no tests');
   const script = /run: (test "\$SHARDS" = success)\n/.exec(tests);
   assert.ok(script, 'tests checks the shards first');
-  for (const [result, ok] of [
-    ['success', true],
-    ['failure', false],
-    ['cancelled', false],
-    ['skipped', false],
-  ])
-    assert.equal(
-      (() => {
-        try {
-          execFileSync('bash', ['-e', '-c', script[1]], { env: { ...process.env, SHARDS: result }, stdio: 'ignore' });
-          return true;
-        } catch {
-          return false;
-        }
-      })(),
-      ok,
-      result,
-    );
+  /** @param {string} result */
+  const passes = (result) => {
+    try {
+      execFileSync('bash', ['-e', '-c', script[1]], { env: { ...process.env, SHARDS: result }, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.equal(passes('success'), true);
+  for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(passes(result), false, result);
 });
 
 test('B-403-T03: browser groups A-D and E-H run in two parallel jobs and the required browser-extended check passes only when both did', () => {
