@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "The batch report caps its Next batch text",
   "goal": "The batch report caps its Next batch text",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Note on #2027: the report's Next batch text has no length cap; it is capped like the other report sections (a fixed number of steps, then '+N more'); test with a long next batch"
   ],
