@@ -4,7 +4,7 @@
   "parent": "B-449",
   "title": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
   "goal": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the review of #1951 (2026-12-18): a batch whose open steps mix a prerequisite awaiting verification and a planned prerequisite in another repository is held whole (src/queue-supervisor.ts:1051-1059), and no test covers it; decide and test which wins. The reviewer's refreeze-loop probe (after the batch ends, next() on the same graph freezes nothing) becomes a regression test. queue_seen_marks (src/queue-store.ts:219) is never pruned: prune marks of closed batches, with a test"
   ],
@@ -34,6 +34,9 @@
     {
       "pr": 1992,
       "note": "recorded"
+    },
+    {
+      "pr": 2147
     }
   ],
   "areas": [

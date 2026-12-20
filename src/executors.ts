@@ -264,21 +264,26 @@ export const builtinTools: Tool[] = [
   // F-084-T03: pushing a coding-job branch and opening a PR is Orange behind owner approval; F-224: every call waits
   // for the owner's card, so NERV's own proposal of it can never be granted by a Casper verdict.
   { name: 'coding.push_pr', effect: 'write-external', card: true },
+  // F-228-T05: an unknown npm package a coding job asked for: NERV's own card, so no verdict or lane ever installs it.
+  // Not offered to Misato (UNLISTED_DESCRIPTORS): only the coding job's package request proposes it.
+  { name: 'coding.install_package', effect: 'write-external', card: true },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
-  { name: 'solution.reorder_pr', effect: 'write-external' },
+  // B-424: every call waits for the owner's card (docs/decisions/workshop-v2.md), so a Casper approval never grants it.
+  { name: 'solution.reorder_pr', effect: 'write-external', card: true },
   // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
-  { name: 'solution.positions_pr', effect: 'write-external' },
+  // B-424-T02: like every solution PR tool, each call waits for the owner's card (workshop-v2 design), whatever the Sync Ratio.
+  { name: 'solution.positions_pr', effect: 'write-external', card: true },
   // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
-  { name: 'solution.area_edit_pr', effect: 'write-external' },
+  { name: 'solution.area_edit_pr', effect: 'write-external', card: true },
   // F-169-T04: owner notes into their steps' records, one PR per repository, Orange like the reorder PR; never merges.
-  { name: 'solution.notes_pr', effect: 'write-external' },
+  { name: 'solution.notes_pr', effect: 'write-external', card: true },
   // F-185-T03: a step's runner into its task file, one PR per repository; always the owner's card, whatever the Sync
   // Ratio (a runner hands work to an agent); never merges.
   { name: 'solution.runner_pr', effect: 'write-external', card: true },
   // F-185-T27: the runner the Gauntlet coding pack proposes, as the Workshop's Suggest runner; it writes nothing.
   { name: 'solution.runner_suggest', effect: 'read' },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
-  { name: 'solution.new_record_pr', effect: 'write-external' },
+  { name: 'solution.new_record_pr', effect: 'write-external', card: true },
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
   // only the service's queue supervisor proposes it.
   { name: 'queue.start_batch', effect: 'write-local', owner: true },
@@ -400,6 +405,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'desktop.record': 'agency',
   'desktop.replay': 'agency',
   'coding.push_pr': 'agency',
+  'coding.install_package': 'agency',
   'solution.reorder_pr': 'agency',
   'solution.positions_pr': 'agency',
   'solution.area_edit_pr': 'agency',
@@ -958,6 +964,12 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
  * and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
+  'coding.install_package': {
+    about:
+      "NERV's own card for an npm package a coding job asked for that no repository of the owner uses; installs it with scripts off only after the owner's approval.",
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string}',
+  },
   'lane.approve': {
     about:
       'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
@@ -1778,6 +1790,16 @@ function executeRaw(
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
       }
       return pushed;
+    }
+    case 'coding.install_package': {
+      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
+      if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
+      if (!context.sortieId) throw new Error('coding.install_package needs a sortie.');
+      if (!context.ownerApproved) throw new Error('coding.install_package runs only from the owner’s approved card.');
+      return backend.codingJobs.approvePackage(
+        { runId: text(args, 'runId'), name: text(args, 'name'), version: text(args, 'version') },
+        context.sortieId,
+      );
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);

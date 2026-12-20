@@ -223,6 +223,19 @@ describe('scanStalls (F-191-T01)', () => {
     ]);
     assert.ok(scanStalls(input({ nodes: [], health: null })).unread.includes('overdue:'));
   });
+
+  it('CI overdue while a train or lander of that repository runs is not a stall; elsewhere it is (B-454-T03)', () => {
+    const ci = (repo: string) => ({
+      repo,
+      harnessVersion: null,
+      lastAudit: null,
+      reviews: [],
+      activities: [{ kind: 'ci', last: null, next: '2026-12-10', state: 'overdue' as const, evidence: null }],
+    });
+    const health = [ci('alpha'), ci('beta')];
+    assert.deepEqual(keys(input({ nodes: [], health, landers: new Set(['alpha']) })), ['overdue:beta:ci']);
+    assert.deepEqual(keys(input({ nodes: [], health })), ['overdue:alpha:ci', 'overdue:beta:ci']);
+  });
 });
 
 describe('isDue (F-191-T01)', () => {

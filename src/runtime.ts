@@ -1,7 +1,7 @@
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -1362,9 +1362,14 @@ export class Runtime implements StoreApi {
       return false;
     }
   }
-  async notice(message: string, options: { beforeStop?: boolean } = {}): Promise<void> {
+  async notice(message: string, options: { beforeStop?: boolean; inboxOnly?: boolean } = {}): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
-    await this.nervous.call('inbox.brief', { message, ...(options.beforeStop ? { beforeStop: true } : {}) });
+    // B-454-T03: an inbox-only notice is never pushed nor sent to Telegram.
+    await this.nervous.call('inbox.brief', {
+      message,
+      ...(options.beforeStop ? { beforeStop: true } : {}),
+      ...(options.inboxOnly ? { inboxOnly: true } : {}),
+    });
   }
   channelState(): ChannelState {
     return this.basesController.channelState();
@@ -1982,6 +1987,8 @@ export class Runtime implements StoreApi {
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       // F-185-T35: the end of quiet hours, for the one night card.
       quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
+      // B-463-T01: when tonight's quiet hours began, for one night card per night.
+      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());
@@ -2057,6 +2064,7 @@ export class Runtime implements StoreApi {
       ledger: (this.stallLedger ??= new StallLedger(db)),
       scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
       notify: (message) => this.notice(message),
+      record: (message) => this.notice(message, { inboxOnly: true }),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
       // B-441-T02: a night queue with a confirmed batch, in its night now, is the owner's allow to hear it at night.
@@ -2065,6 +2073,13 @@ export class Runtime implements StoreApi {
           .nightPlans()
           .some((n) => !!n.batch?.steps.length && nightAt(n, at.getTime()) <= at.getTime()),
       stuckCard: () => this.queues().anyStuck(),
+      // B-454-T03: the repositories of the open steps of the queues' batches.
+      queueRepos: () =>
+        new Set(
+          this.queueBatches().flatMap((b) =>
+            b.steps.filter((s) => s.state === 'open').map((s) => s.step.slice(0, s.step.indexOf(':'))),
+          ),
+        ),
       language: ownerLanguage(this.home),
       timeZone,
       now,

@@ -693,6 +693,12 @@ export const messages = {
     liOrderFailed: 'Impossibile leggere l’ordine:',
     liOrderSaving: 'Preparazione dell’ordine…',
     liOrderWaiting: 'Il nuovo ordine attende la tua scheda di approvazione.',
+    liOrderRefused: 'I MAGI hanno rifiutato il nuovo ordine:',
+    liOrderStopped: 'Il riordino si è fermato prima dell’invio: Sortite dice perché.',
+    liOrderLostTrack:
+      'NERV ha smesso di seguire questo ordine dopo 10 minuti: la scheda, se c’è, è in Serve a te, e l’esito in Sortite.',
+    liOrderRunning:
+      'NERV sta ancora decidendo sul nuovo ordine: l’esito comparirà qui. Se serve il tuo sì, la scheda è in Serve a te.',
     liOrderPr: 'Apri la PR di riordino',
     liOrderStale: 'L’ordine è cambiato da quando l’hai caricato: l’elenco è stato ricaricato, riprova.',
     liOrderSendFailed: 'Approvato, ma l’invio dell’ordine non è riuscito.',
@@ -987,6 +993,8 @@ export const messages = {
     rvHealthWaiting: 'in attesa',
     rvHealthWaitingSince: 'in attesa dalle {time}',
     rvHealthIdle: 'ferma dalle {time}',
+    rvHealthPaused: 'in pausa',
+    rvHealthStopped: 'fermata',
     rvToNow: 'Adesso',
     rvLineFrom: 'Linea da',
     rvLineTo: 'a',
@@ -2263,6 +2271,12 @@ export const messages = {
     liOrderFailed: 'The order could not be read:',
     liOrderSaving: 'Preparing the order…',
     liOrderWaiting: 'The new order waits for your approval card.',
+    liOrderRefused: 'The MAGI refused the new order:',
+    liOrderStopped: 'The reorder stopped before it was sent; Sorties says why.',
+    liOrderLostTrack:
+      'NERV stopped following this order after 10 minutes; its card, if any, is in Needs you, and the result in Sorties.',
+    liOrderRunning:
+      'NERV is still deciding on the new order; the outcome appears here. If it needs your yes, the card is in Needs you.',
     liOrderPr: 'Open the reorder PR',
     liOrderStale: 'The order changed since you loaded it: the list was reloaded, try again.',
     liOrderSendFailed: 'Approved, but sending the order failed.',
@@ -2554,6 +2568,8 @@ export const messages = {
     rvHealthWaiting: 'waiting',
     rvHealthWaitingSince: 'waiting since {time}',
     rvHealthIdle: 'stuck since {time}',
+    rvHealthPaused: 'paused',
+    rvHealthStopped: 'stopped',
     rvToNow: 'Now',
     rvLineFrom: 'Line from',
     rvLineTo: 'to',
