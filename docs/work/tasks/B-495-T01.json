@@ -33,5 +33,10 @@
   "areas": [
     "core"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2218,
+      "note": "failing test first, then fix"
+    }
+  ]
 }
