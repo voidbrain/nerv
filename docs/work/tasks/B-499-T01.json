@@ -32,7 +32,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2230,
+      "note": "Store.queueNow feeds the queue.allow and queue.allow_night executors; the harness pins it"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
