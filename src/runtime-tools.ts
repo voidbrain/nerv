@@ -7,6 +7,7 @@ import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { agentCanStart, pasteTexts } from './live-index.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
+import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -531,9 +532,16 @@ const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
  * (`queue N close` and `queue N next` race), and an answer within the deadline while it still runs. B-445-T07: a step a
  * merged PR names goes in as verify-and-close; when a repository's merged work cannot be read, its steps go in as
  * normal jobs and the note says so. B-445-T05: a step an open PR names (title or head branch) is left out as taken.
+ * B-467: a step whose task file on its repository's origin default branch says a job cannot finish it is left out.
  */
 export async function readQueueNext(
-  options: { home?: string; toolsProcess: () => ProcessClient; deadlineMs?: number; shipped?: ShippedReader },
+  options: {
+    home?: string;
+    toolsProcess: () => ProcessClient;
+    deadlineMs?: number;
+    shipped?: ShippedReader;
+    tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
+  },
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
@@ -556,7 +564,16 @@ export async function readQueueNext(
       const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
       const reader = options.shipped ?? shippedWork;
       // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
-      const [{ sources, unread }, open] = await Promise.all([reader.read(repos), reader.readOpen(repos)]);
+      // B-467: and the ready steps' task files, from each configured repository's checkout.
+      const tasks =
+        options.tasks ??
+        ((steps: readonly string[]) =>
+          readTaskTexts(options.home ? (readConfig(options.home).codingRepos ?? []) : [], steps));
+      const [{ sources, unread }, open, texts] = await Promise.all([
+        reader.read(repos),
+        reader.readOpen(repos),
+        tasks(ready),
+      ]);
       const openPrs = new Map(
         [...shippedSteps(ready, open.sources)].map(([step, ref]) => [step, Number(ref.slice('PR #'.length))]),
       );
@@ -570,6 +587,7 @@ export async function readQueueNext(
         named,
         shippedSteps(ready, sources),
         openPrs,
+        undoableSteps(ready, texts),
       );
       const said = [
         ...unread.map(
@@ -584,10 +602,15 @@ export async function readQueueNext(
     running.set(queue, freeze);
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, fail) => {
+  // B-441-T16: a freeze still running is not an error: a note, nothing frozen yet, so the route answers 200.
+  const late = new Promise<QueueNext>((done) => {
     timer = setTimeout(
       () =>
-        fail(new Error(`Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`)),
+        done({
+          frozen: false,
+          batch: null,
+          note: `Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`,
+        }),
       options.deadlineMs ?? QUEUE_NEXT_DEADLINE_MS,
     );
   });

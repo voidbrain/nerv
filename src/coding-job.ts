@@ -211,12 +211,37 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
     throw new Error(
       `${repoPath} sets extensions.refStorage (reftable): a coding job could write the ref tables git reads, so NERV runs no coding job in it.`,
     );
+  // B-409: git's ref store follows a `commondir` file in GIT_DIR even when GIT_COMMON_DIR is set, and only a job could
+  // have planted one in a checkout's own Git folder. With one there, every ref write through this environment is
+  // refused by git itself (GIT_QUARANTINE_PATH: "ref updates forbidden inside quarantine environment"); reads go on.
+  const planted = !!lstatSync(join(gitDir, 'commondir'), { throwIfNoEntry: false });
   // No fsmonitor, and no recursion into a submodule the job's index names (git would run it with that submodule's own
   // Git folder and config).
   return withGitConfig(
-    { ...base, GIT_DIR: gitDir, GIT_COMMON_DIR: gitDir, GIT_WORK_TREE: resolve(repoPath) },
+    {
+      ...base,
+      GIT_DIR: gitDir,
+      GIT_COMMON_DIR: gitDir,
+      GIT_WORK_TREE: resolve(repoPath),
+      ...(planted ? { GIT_QUARANTINE_PATH: join(gitDir, 'objects') } : {}),
+    },
     { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' },
   );
+}
+
+/**
+ * B-409: the environment for git commands that write refs (the push's remote-tracking refs, the job branch's move).
+ * Git's ref store follows a `commondir` file inside GIT_DIR even when GIT_COMMON_DIR is set, so a repository's own Git
+ * folder holding one, which only a job could have written, is refused before git starts: the push reaches no remote.
+ * `repositoryGitEnv` itself makes git refuse any other ref write there.
+ */
+export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = repositoryGitEnv(repoPath, base);
+  if (lstatSync(join(env.GIT_DIR!, 'commondir'), { throwIfNoEntry: false }))
+    throw new Error(
+      `${env.GIT_DIR} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
+    );
+  return env;
 }
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
@@ -365,7 +390,7 @@ function restoreJobHead(worktreePath: string): string {
 async function takeJobCommits(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const own = join(admin, 'objects');
-  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = repositoryGitEnv(repoPath);
+  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = refWriteGitEnv(repoPath);
   const refuse = (what: string) => {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
@@ -471,7 +496,7 @@ export function pushBranchAndOpenPr(
       cwd: repoPath,
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
-      env: repositoryGitEnv(repoPath),
+      env: refWriteGitEnv(repoPath),
       timeout: pushTimeoutMs,
     });
   } catch (e) {
@@ -491,13 +516,91 @@ export function pushBranchAndOpenPr(
         cwd: repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: repositoryGitEnv(repoPath),
+        env: refWriteGitEnv(repoPath),
         timeout: pushTimeoutMs,
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
     }
     throw e;
+  }
+}
+
+/**
+ * B-447-T01: the guard and harness files a push may not change under a queue's standing approval: anything in
+ * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired) and every file the
+ * base's `.harness.json` lists as copied, forked or adapted (the guard among them). `harness` is that file's text, or
+ * null when the base has none.
+ */
+export function protectedPushFiles(files: readonly string[], harness: string | null): string[] {
+  const listed = new Set<string>();
+  if (harness !== null) {
+    const parsed = JSON.parse(harness) as Record<string, unknown>;
+    for (const key of ['copied', 'forked', 'adapted']) {
+      const v = parsed[key];
+      const paths = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v) : [];
+      for (const p of paths) if (typeof p === 'string') listed.add(p);
+    }
+  }
+  return files.filter(
+    (f) => f.startsWith('.github/') || f === '.harness.json' || f === '.claude/settings.json' || listed.has(f),
+  );
+}
+
+/**
+ * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
+ * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
+ * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
+ * and the approved head, renames split into both paths, replace refs ignored. Any failure to read them asks too.
+ */
+export function standingPushRefusal(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'baseBranch' | 'head' | 'remote'>,
+  timeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const prefix = 'Not covered by the standing approval:';
+  try {
+    const repoPath = jobRepoPath(resolve(request.worktreePath));
+    const env = { ...repositoryGitEnv(repoPath), GIT_NO_REPLACE_OBJECTS: '1' };
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs,
+      });
+    const remote = request.remote?.trim() || 'origin';
+    const ref = `refs/heads/${request.baseBranch.trim()}`;
+    const tip = git('ls-remote', '--', remote, ref)
+      .split('\n')
+      .map((l) => l.split('\t'))
+      .find((p) => p[1] === ref)?.[0];
+    if (!tip || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(tip)) throw new Error('no base branch on the remote');
+    const has = () => {
+      try {
+        git('cat-file', '-e', `${tip}^{commit}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (!has()) git('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!has()) throw new Error('the base commit is missing');
+    const files = git('diff', '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
+      .split('\0')
+      .filter(Boolean);
+    let harness: string | null;
+    try {
+      harness = git('show', `${tip}:.harness.json`);
+    } catch {
+      harness = null; // the base keeps no .harness.json
+    }
+    const hit = protectedPushFiles(files, harness);
+    if (!hit.length) return null;
+    const shown = hit.slice(0, 5).join(', ') + (hit.length > 5 ? ` and ${hit.length - 5} more` : '');
+    return `${prefix} it changes guard or harness files (${shown}).`;
+  } catch {
+    return `${prefix} the files it changes could not be checked.`;
   }
 }
 

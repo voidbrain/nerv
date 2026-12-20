@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { BxRingMeter } from '@voidbrain/bricks/components';
-import type { UsageView, UsageWindow } from '../../src/usage-allowance.ts';
+import type { ApiGrantView, UsageView, UsageWindow } from '../../src/usage-allowance.ts';
 import { formatDate, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -19,8 +19,14 @@ const EVERY_MS = 60_000;
   imports: [BxRingMeter],
   template: `
     @if (view(); as v) {
-      @if (v.state === 'ready' && (v.providers.length || v.noLimit.length)) {
+      @if (v.state === 'ready' && (v.providers.length || v.noLimit.length || v.apiCredit?.length)) {
         <ul class="usage" data-testid="usage-rings" [attr.aria-label]="t().usTitle">
+          @for (g of v.apiCredit ?? []; track g.name) {
+            <li data-testid="usage-api-grant" [attr.data-grant]="g.name">
+              <span class="name">Claude API</span>
+              <span class="age">{{ grantText(g) }}</span>
+            </li>
+          }
           @for (n of v.noLimit; track n.provider) {
             <li data-testid="usage-no-limit" [attr.data-provider]="n.provider">
               <span class="name">{{ providerName(n.provider) }}</span>
@@ -117,6 +123,15 @@ export class UsageRings {
     } catch (e) {
       this.view.set({ state: 'unavailable', reason: e instanceof Error ? e.message : '' });
     }
+  }
+
+  /** "API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". */
+  protected grantText(g: ApiGrantView): string {
+    return this.t()
+      .usGrant.replace('{name}', g.name)
+      .replace('{spent}', g.spentUsd.toFixed(2))
+      .replace('{left}', g.leftUsd.toFixed(2))
+      .replace('{d}', formatDate(`${g.expires}T00:00:00.000Z`, this.language.lang()).short);
   }
 
   protected providerName(id: string): string {

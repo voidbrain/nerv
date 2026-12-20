@@ -96,7 +96,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('[data-testid="li-tab-summary"]')`, 30000);
           await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
           await until(
-            `document.querySelectorAll('[data-testid="li-gap-table"] tbody tr:not(.panel-row)').length === 2`,
+            `document.querySelectorAll('[data-testid="li-gap-table"] tbody tr:not(.bx-data-table-panel-row)').length === 2`,
             10000,
           );
 
@@ -105,7 +105,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const th = table.querySelector('thead th:first-child');
           const thRange = document.createRange();
           thRange.selectNodeContents(th);
-          const rows = [...table.querySelectorAll('tbody tr:not(.panel-row)')].map((tr) => {
+          const rows = [...table.querySelectorAll('tbody tr:not(.bx-data-table-panel-row)')].map((tr) => {
             const td = tr.querySelector('td:first-child');
             return {
               text: td.textContent.replace(/\\s+/g, ' ').trim(),

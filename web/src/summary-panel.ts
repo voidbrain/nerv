@@ -889,7 +889,7 @@ export const underDialog = (html: string): string =>
       --bx-control-fg: var(--text);
     }
     /* A project's icon under a column: the chart gives it no colour, so the page text colour (emoji keep their own). */
-    .charts ::ng-deep svg text.icon {
+    .charts ::ng-deep svg text.bx-chart-icon {
       fill: var(--text);
     }
     .chart-prs h3 {
@@ -991,7 +991,7 @@ export const underDialog = (html: string): string =>
       grid-template-columns: repeat(2, minmax(0, 12rem));
       gap: var(--bx-space-3);
     }
-    .sm-area-bar bx-form-field ::ng-deep :is(.field, .label) {
+    .sm-area-bar bx-form-field ::ng-deep :is(.bx-form-field-field, .bx-form-field-label) {
       block-size: 100%;
       justify-content: space-between;
     }
@@ -1224,7 +1224,7 @@ export const underDialog = (html: string): string =>
        buttons; Missing is the row's title, Evidence its muted body. */
     bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:first-child,
     bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(4),
-    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(5) .action {
+    bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(5) .bx-data-table-action {
       white-space: nowrap;
     }
     bx-data-table[data-testid='li-gap-table'] ::ng-deep tbody td:nth-child(2) {

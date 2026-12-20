@@ -12,7 +12,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import type { CodingJobAgentRunner, CodingJobPrOpener } from './coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -75,7 +75,13 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } f
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { ghViewer, landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
-import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
+import {
+  CODING_JOB_TIMEOUT_MS,
+  CodingJobs,
+  type CodingJobEnd,
+  type CodingPrProposal,
+  type PackageCard,
+} from './coding-job-runner.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
@@ -130,7 +136,7 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, silentSources, workUsageStore } from './usage-allowance.ts';
+import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -168,7 +174,7 @@ export interface InboxEntry {
   created: string;
   /** B-149: when the owner first saw it in the app; null until then. */
   read_at?: string | null;
-  kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox' | 'coding_job';
+  kind: 'reminder' | 'brief' | 'brief_inbox' | 'approval' | 'alert' | 'alert_inbox' | 'coding_job';
   approval?: { id: string; expires: string; pending: boolean };
   /** F-173-T04: who acted, for a line a coding job wrote. */
   actor?: Actor;
@@ -345,6 +351,7 @@ export class Store {
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
+      requestPackageApproval: (card) => this.proposePackageCard(card),
     });
     return this.codingJobsValue;
   }
@@ -497,6 +504,10 @@ export class Store {
     }
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
+    // B-447-T01: a push that changes guard or harness files, or whose files cannot be checked, is never approved by a
+    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network).
+    const refusal = standingPushRefusal(args);
+    let askReason: string | undefined;
     // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
     // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
     // either lands before the check (no cover) or waits until the approval is written.
@@ -508,6 +519,10 @@ export class Store {
         this.queueCount(),
       );
       if (!cover) return undefined;
+      if (refusal) {
+        askReason = refusal;
+        return undefined;
+      }
       // B-450 review: the job's line is kept until its push answers, so a restart or a rejection still writes it.
       if (proposal.line)
         this.db
@@ -531,6 +546,7 @@ export class Store {
         stage: 'production',
         args: { ...args },
         approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+        ...(askReason ? { askReason } : {}),
       });
       if (result.outcome !== 'approval' || !result.approvalId)
         throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
@@ -539,6 +555,27 @@ export class Store {
     }
     this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
     return covered.approvalId;
+  }
+  /**
+   * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
+   * grant or a lane). The approval shows in the approvals view and, once approved, installs and restarts the job.
+   */
+  proposePackageCard(card: PackageCard): string {
+    this.assertActiveCoordinator();
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `NERV asks: install ${card.name}@${card.version} for coding job ${card.runId}`,
+      'trusted',
+    );
+    const result = this.runAction(sortieId, {
+      tool: 'coding.install_package',
+      stage: 'production',
+      args: { ...card },
+      approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+    });
+    if (result.outcome !== 'approval' || !result.approvalId)
+      throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+    return result.approvalId;
   }
   /**
    * F-185-T34: an action approved by a queue grant: its card is made through the gate (ballot, ledger action, approval)
@@ -1317,7 +1354,21 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    return this.sortiesController.decide(id, decision, source, options);
+    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts.
+    const packageCard =
+      decision === 'reject'
+        ? (this.db
+            .prepare(
+              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND x.tool='coding.install_package'",
+            )
+            .get(id) as { args: string } | undefined)
+        : undefined;
+    const out = this.sortiesController.decide(id, decision, source, options);
+    if (packageCard) {
+      const card = JSON.parse(packageCard.args) as PackageCard;
+      this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });
+    }
+    return out;
   }
   authorizeApproved(sortieId: string, actionId: string): { tool: string; args: Record<string, unknown> } {
     return this.sortiesController.authorizeApproved(sortieId, actionId);
@@ -1709,10 +1760,11 @@ export class Store {
     const card = parseStartBatchCard(params.card);
     const grants = this.queues().grants;
     return transaction(this.db, () => {
+      // B-447-T03: a Pause or Stop also ends the grant (QueueStore.setControl); the control is named first, as the reason.
+      if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
       const s = grants.standingById(params.grant);
       if (!grants.standingLive(s) || s.queue !== card.queue)
         throw new Error(`${queueName(card.queue)} has no queue grant that holds: its batch asks for a card.`);
-      if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
       if (card.queue > this.queueCount()) throw new Error(`${queueName(card.queue)} is above the queue count.`);
       if (!onGrantRunner(s, card.steps))
         throw new Error(`a step of ${queueName(card.queue)}'s batch runs on another runner or model than its grant.`);
@@ -1784,6 +1836,14 @@ export class Store {
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
     return runnerLastStarts(this.db);
+  }
+  /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
+  apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
+    const spend = new ApiCreditSpend(this.db);
+    return {
+      grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
+      spentSince: (asOf) => spend.spentSince(asOf),
+    };
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {

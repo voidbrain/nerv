@@ -4,9 +4,10 @@
   "parent": "F-221",
   "title": "Tests: queue_grants migration and an expiring switch card",
   "goal": "Tests: queue_grants migration and an expiring switch card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Follow-up to #1993: a migration test opens a database without queue_grants and finds the table after start; a switch card that expires unanswered leaves the queue held, switches nothing and says so; both tests run in CI"
+    "Follow-up to #1993: a migration test opens a database without queue_grants and finds the table after start; a switch card that expires unanswered leaves the queue held, switches nothing and says so; both tests run in CI",
+    "2026-12-20, closed (derived closing, F-034-T02): #2033 merged 2026-12-19 and #2063 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2063,
       "note": "recorded"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-468-T01",
+  "parent": "B-468",
+  "title": "Recipe-card photos never load in the browser",
+  "goal": "Recipe-card photos never load in the browser",
+  "status": "planned",
+  "acceptance": [
+    "A browser test opens a recipe card with a photo and the image loads (naturalWidth > 0) without putting the long-lived token in the address"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2098,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

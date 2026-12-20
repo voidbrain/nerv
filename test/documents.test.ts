@@ -3,7 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { validateSurfaceResult } from '@voidbrain/bricks/contract';
 import { readScrolls } from '../src/config.ts';
+import { toRecipeSurface } from '../src/documents.ts';
 import { OWNER_SOURCE, Store } from '../src/store.ts';
 
 const dirs: string[] = [];
@@ -15,6 +17,29 @@ const makeStore = () => {
 
 afterEach(() => {
   while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+
+describe('F-130-T19: the recipe producer emits what bricks validates', () => {
+  it('toRecipeSurface with working notes and a photo validates against the bricks contract', () => {
+    const surface = toRecipeSurface(
+      {
+        id: 'doc_1',
+        title: 'Oat cake',
+        category: 'recipes',
+        body: '200 g oats',
+        status: 'active',
+        source: 'owner',
+        sortieId: null,
+        tainted: false,
+        shareable: false,
+        created: '2031-01-01T00:00:00Z',
+        updated: '2031-01-01T00:00:00Z',
+      },
+      '100 g oats -> 50 ml water',
+      [{ id: 'ph-1', url: '/api/photos/ph-1', caption: 'Batter', stepIndex: 1 }],
+    );
+    assert.equal(validateSurfaceResult(surface).ok, true);
+  });
 });
 
 describe('F-083-T01 saved documents with categories', () => {
