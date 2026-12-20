@@ -473,7 +473,7 @@ export class Runtime implements StoreApi {
     source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
-    const pending = await this.approvals(50).catch(() => []);
+    const pending = await this.approvals(20).catch(() => []);
     const match = pending.find((a) => a.id === id);
     const keys = match ? itemKeysForTool(match.card.tool, match.card.args) : [];
     try {
