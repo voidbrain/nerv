@@ -38,6 +38,8 @@ export function blueprintPrintReady(tools: ToolsConfig | undefined): boolean {
 
 /** B-483: the outside reads fleet.print makes itself (F-121-T05), the planner's to skip for a print request. */
 const PRINT_READS = new Set(NEEDED.map(([server, tool]) => `${server}.${tool}`).concat('fpvbuddy.list_drones'));
+/** B-483 review: "stampa la lista dei droni", "print the parts list": the display sense of the verb, not a part. */
+const LISTING = /(?:^|\s)(?:list[ae]?|lists|elenc[oh]i?|inventari[oa]|inventory|droni|drones?)(?=\s|$)/iu;
 
 /**
  * B-483: the planner proposing one of the print path's outside reads for an owner request that reads as a print phrase
@@ -50,7 +52,9 @@ export function printRequestRoute(
   tool: string,
   ready: () => boolean,
 ): { tool: string; args: Record<string, unknown> } | undefined {
-  if (!PRINT_READS.has(tool) || request.length > 500 || !parsePrintPartPhrase(request)) return;
+  if (!PRINT_READS.has(tool) || request.length > 500) return;
+  const parsed = parsePrintPartPhrase(request);
+  if (!parsed || LISTING.test(parsed.part ?? parsed.words ?? '')) return;
   return ready() ? { tool: 'fleet.print', args: { phrase: request } } : undefined;
 }
 

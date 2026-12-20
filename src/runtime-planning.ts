@@ -716,12 +716,13 @@ export class RuntimePlanning {
       }
       // B-483: a print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print.
       const home = this.host.home;
-      const action =
-        printRequestRoute(
-          message,
-          out.plan.action.tool,
-          () => home !== undefined && blueprintPrintReady(readConfig(home).tools),
-        ) ?? out.plan.action;
+      const routed = printRequestRoute(
+        message,
+        out.plan.action.tool,
+        () => home !== undefined && blueprintPrintReady(readConfig(home).tools),
+      );
+      if (routed) await this.host.note(sortieId, 'misato.print-route', { proposed: out.plan.action.tool });
+      const action = routed ?? out.plan.action;
       const { tool } = action;
       const shouldReconcile =
         tool === 'reminders.add' || (tool === 'reminders.update' && typeof action.args.due === 'string');
