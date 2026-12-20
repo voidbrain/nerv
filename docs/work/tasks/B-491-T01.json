@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-491-T01",
+  "parent": "B-491",
+  "title": "Contain an opencode job's Git writes to a folder of its own, with a test",
+  "goal": "Contain an opencode job's Git writes to a folder of its own, with a test",
+  "status": "planned",
+  "acceptance": [
+    "An opencode job cannot write the repository's shared Git folder (a sandbox, or a Git folder of its own like F-232-T01), with a test that a planted hook and ref do not reach it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
