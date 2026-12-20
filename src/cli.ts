@@ -229,7 +229,10 @@ try {
   if (
     !['nodes', 'help', 'backup'].includes(command ?? 'help') &&
     !(command === 'root-migration' && args[0] !== 'apply') &&
-    !(command === 'service' && args[0] === 'status')
+    !(command === 'service' && args[0] === 'status') &&
+    // B-488: a held unresolved stop is exactly what `nerv update` names and `--release-stop FENCE` releases (B-270);
+    // the update does its own lifecycle checks, so only these two forms skip the startup guard. Everything else stays fenced.
+    !(command === 'update' && (args.length === 0 || args[0] === '--release-stop'))
   )
     await guardLocalService(home, command === 'serve' || command === 'launch', command === 'service');
   if (command === 'root-migration') {
