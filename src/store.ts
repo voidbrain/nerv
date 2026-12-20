@@ -505,8 +505,15 @@ export class Store {
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
     // B-447-T01: a push that changes guard or harness files, or whose files cannot be checked, is never approved by a
-    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network).
-    const refusal = standingPushRefusal(args);
+    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network),
+    // and only when a grant might cover the push at all (B-447-T07: any other proposal makes no git call, no fetch).
+    const mayBeCovered = this.queues().grants.pushCover(
+      proposal.jobId,
+      args,
+      (repo) => this.codingJobs?.repoPath(repo),
+      this.queueCount(),
+    );
+    const refusal = mayBeCovered ? standingPushRefusal(args) : null;
     let askReason: string | undefined;
     // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
     // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
@@ -519,6 +526,8 @@ export class Store {
         this.queueCount(),
       );
       if (!cover) return undefined;
+      // A grant that began covering after the read above was never checked: the owner's card decides.
+      if (!mayBeCovered) return undefined;
       if (refusal) {
         askReason = refusal;
         return undefined;
