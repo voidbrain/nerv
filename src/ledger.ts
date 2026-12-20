@@ -926,7 +926,7 @@ export class Ledger {
   spear(sortieId: string, reason: string, now = new Date()) {
     return this.approvals.spear(sortieId, reason, now);
   }
-  close(sortieId: string, status: 'done' | 'failed', now = new Date()): boolean {
+  close(sortieId: string, status: 'done' | 'failed', now = new Date(), reason?: string): boolean {
     return this.tx(() => {
       const changed =
         Number(
@@ -934,7 +934,8 @@ export class Ledger {
             .prepare("UPDATE sorties SET status=?,closed=? WHERE id=? AND status='open'")
             .run(status, iso(now), sortieId).changes,
         ) > 0;
-      if (changed) this.event(sortieId, null, `sortie.${status}`, {}, now);
+      if (changed && status === 'failed') this.event(sortieId, null, 'sortie.failed', reason ? { reason } : {}, now);
+      else if (changed) this.event(sortieId, null, 'sortie.done', {}, now);
       return changed;
     });
   }
