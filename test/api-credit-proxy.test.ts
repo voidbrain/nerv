@@ -782,7 +782,7 @@ describe('B-387: the runner and the proxy settle a job that ends without a resul
 
 describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but its worktree and toolchain', () => {
   it(
-    "its code cannot read the owner's other files; npm ci --offline, npm test and git commit still run",
+    "its code cannot read the owner's other files; npm ci --offline --ignore-scripts, npm test and git commit still run",
     { skip: REAL_SANDBOX_SKIP, timeout: 150_000 },
     async () => {
       // A real path: the sandbox follows no links, and macOS's temporary folder is one (/var -> /private/var).
