@@ -38,6 +38,10 @@
     {
       "pr": 2002,
       "note": "verification sweep 2026-12-19"
+    },
+    {
+      "pr": 2199,
+      "note": "2026-12-20 flake evidence"
     }
   ],
   "areas": [
