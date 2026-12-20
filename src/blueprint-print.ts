@@ -36,6 +36,24 @@ export function blueprintPrintReady(tools: ToolsConfig | undefined): boolean {
   );
 }
 
+/** B-483: the outside reads fleet.print makes itself (F-121-T05), the planner's to skip for a print request. */
+const PRINT_READS = new Set(NEEDED.map(([server, tool]) => `${server}.${tool}`).concat('fpvbuddy.list_drones'));
+
+/**
+ * B-483: the planner proposing one of the print path's outside reads for an owner request that reads as a print phrase
+ * gets fleet.print with the request's own words instead: the first read's result would taint the sortie and refuse the
+ * second. Every time, so the raw read never reaches the gate in a print request (a repeat is the already-ran fleet.print).
+ * Nothing here takes text from a tool result or from the planner, and fleet.print still passes the gate.
+ */
+export function printRequestRoute(
+  request: string,
+  tool: string,
+  ready: () => boolean,
+): { tool: string; args: Record<string, unknown> } | undefined {
+  if (!PRINT_READS.has(tool) || request.length > 500 || !parsePrintPartPhrase(request)) return;
+  return ready() ? { tool: 'fleet.print', args: { phrase: request } } : undefined;
+}
+
 /** One granted read: the structured answer, or the parsed text; a tool error or no answer throws. */
 export type GrantedRead = (server: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
 

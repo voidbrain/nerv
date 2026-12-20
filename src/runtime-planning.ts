@@ -38,6 +38,7 @@ import { callGrantedMcp } from './runtime-tools.ts';
 import type { OperatorResolution } from './operator-directory.ts';
 import { canRunRemotePilot, chooseAdvisers, rankPilots, type Chosen, type Pilot, type PilotOffer } from './pilots.ts';
 import { TAINTED_ISOLATION, defaultPolicy, isolationRefusalReply } from './policy.ts';
+import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
@@ -713,17 +714,25 @@ export class RuntimePlanning {
         }
         continue;
       }
-      const { tool } = out.plan.action;
+      // B-483: a print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print.
+      const home = this.host.home;
+      const action =
+        printRequestRoute(
+          message,
+          out.plan.action.tool,
+          () => home !== undefined && blueprintPrintReady(readConfig(home).tools),
+        ) ?? out.plan.action;
+      const { tool } = action;
       const shouldReconcile =
-        tool === 'reminders.add' || (tool === 'reminders.update' && typeof out.plan.action.args.due === 'string');
+        tool === 'reminders.add' || (tool === 'reminders.update' && typeof action.args.due === 'string');
       const cfg = shouldReconcile && this.host.home ? readConfig(this.host.home) : undefined;
       let args = shouldReconcile
-        ? reconcileReminderArgs(message, out.plan.action.args, {
+        ? reconcileReminderArgs(message, action.args, {
             now: new Date(requestedAt),
             timeZone: cfg?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
             briefAt: cfg?.brief?.at ?? '08:00',
           })
-        : out.plan.action.args;
+        : action.args;
       // F-146-T03: a tool outside the applied skill's list goes back to Misato, before the gate sees it.
       if (skill && !skill.tools.includes(tool)) {
         await record(
