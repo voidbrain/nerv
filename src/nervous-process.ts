@@ -314,6 +314,7 @@ process.on('message', (value: unknown) => {
       case 'inbox.brief':
         return store.addBrief(params.message as string, new Date(), params.day as string | undefined, {
           beforeStop: params.beforeStop === true,
+          inboxOnly: params.inboxOnly === true,
         });
       case 'inbox.lastBrief':
         return store.lastBrief();
