@@ -47,6 +47,10 @@
     {
       "pr": 2224,
       "note": "2026-12-20 owner answer: cloud plan, sandbox acceptance"
+    },
+    {
+      "pr": 2226,
+      "note": "2026-12-20 order: after the Coding page steps"
     }
   ],
   "areas": [
