@@ -12,7 +12,7 @@ import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
-import { QueueStore } from '../src/queue-store.ts';
+import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
 import {
   OUTSIDE_AGENT_TIMEOUT_MS,
   QueueSupervisor,
@@ -1331,5 +1331,39 @@ describe('B-445-T01 the skip mark is taken at skip time', () => {
     const r = h.queues.next(1, graph);
     assert.equal(r.frozen, false, r.note);
     assert.match(r.note, /alpha:F-001-T02 not carried: skipped \(too big\), unchanged since/);
+  });
+});
+
+describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
+  const implemented = (id: string) => node(id, { status: 'implemented', remainingHours: 0, agentReady: false });
+
+  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief is held', async () => {
+    const h = harness({ nodes: [implemented(A1), implemented(B1)] });
+    h.queues.freeze(1, [A1], undefined, { briefs: { [A1]: `${VERIFY_BRIEF} PR #11 merged; confirm it` } });
+    h.queues.freeze(2, [B1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    h.approve(1);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A1],
+    );
+  });
+
+  it('a B-445-T02 "verify and close:" step of a normal queue that became implemented after its freeze now starts', async () => {
+    const h = harness({ nodes: [implemented(A1)] });
+    h.queues.freeze(1, [A1], undefined, {
+      briefs: {
+        [A1]: 'verify and close: PR #8 names it; confirm every acceptance item is on main; do whatever is not',
+      },
+    });
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A1],
+    );
   });
 });

@@ -185,6 +185,7 @@ import {
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
+import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
@@ -1897,6 +1898,11 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
   }
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs(): import('./coding-job-output.ts').CodingJobSummary[] {
+    this.orderDrafts();
+    return new OutsideAgents(this.healthDb!).running();
+  }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {
     this.orderDrafts();
@@ -1917,9 +1923,15 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     // F-185-T26: the steps the owner named on the queue's + Queue run go first.
-    const named =
-      runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
-    return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue, named);
+    const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
+    // F-252-T01: a verify queue freezes only implemented steps whose work merged.
+    return readQueueNext(
+      { home: this.home, toolsProcess: () => this.toolsProcess() },
+      q,
+      queue,
+      run?.steps ?? [],
+      run?.verify === true,
+    );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
   queues(): QueueStore {

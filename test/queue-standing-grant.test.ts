@@ -24,6 +24,7 @@ import {
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
@@ -88,6 +89,10 @@ function setup(
     agentForgeBase?: boolean;
     /** B-447-T07: the base branch is gone from the remote when the job's push is checked. */
     baseGoneFromRemote?: boolean;
+    /** B-490-T01: the queue.coverBatch RPC as the service would answer it (default: the store, in-process). */
+    coverBatch?: (store: Store, p: Parameters<Store['queueCoverBatch']>[0]) => Promise<{ approvalId: string }>;
+    /** B-476-T01: the fake agent makes these commits, in order, each writing its files (path -> content). */
+    agentCommits?: Record<string, string>[];
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
@@ -118,6 +123,17 @@ function setup(
     runnerFor: () => async (worktree, prompt) => {
       agents.push(prompt);
       if (hold) await hold;
+      if (options.agentCommits) {
+        for (const files of options.agentCommits) {
+          for (const [file, content] of Object.entries(files)) {
+            mkdirSync(dirname(join(worktree, file)), { recursive: true });
+            writeFileSync(join(worktree, file), content);
+          }
+          git(worktree, 'add', '.');
+          git(worktree, 'commit', '-qm', `step ${agents.length}: ${Object.keys(files).join(', ')}`);
+        }
+        return ok;
+      }
       if (options.agentMove) git(worktree, 'mv', ...options.agentMove);
       else {
         const file = options.agentFile ?? `b-${agents.length}.txt`;
@@ -175,7 +191,7 @@ function setup(
       // The nervous RPCs, called in-process here.
       startStep: async (p) => store.queueStartStep(p),
       stopJob: async (q) => store.queueStopJob(q),
-      coverBatch: async (p) => store.queueCoverBatch(p),
+      coverBatch: options.coverBatch ? (p) => options.coverBatch!(store, p) : async (p) => store.queueCoverBatch(p),
       now: () => clock ?? new Date(),
       quietEnd: () => quietEnd,
       quietStart: () => quietStart,
@@ -262,6 +278,39 @@ const askWithCard = (h: ReturnType<typeof setup>, card: StartBatchCard) => {
   assert.equal(row.source, null, 'no grant approved it');
 };
 
+// B-447-T05: a card made without an end carries the default one, about 12 hours on; the rest of its arguments are as given.
+const withoutDefaultEnd = (args: Record<string, unknown>) => {
+  const { until, ...rest } = args;
+  const ahead = Date.parse(String(until)) - Date.now();
+  assert.ok(Math.abs(ahead - 12 * 3_600_000) < 60_000, `the card's default end is 12 hours on (${String(until)})`);
+  return rest;
+};
+
+// B-447-T05 (owner B-447-T04 "1 B"): a standing approval proposed without an end time gets one 12 hours on; the card
+// shows it; the step limit stays optional with no default.
+// prettier-ignore
+describe('B-447-T05 a standing approval with no end time ends 12 hours on', { skip: process.platform === 'win32' }, () => {
+  it('the card carries an end 12 hours after the proposal and says so; the grant holds it; no step limit is added', async () => {
+    const h = setup();
+    const now = new Date('2026-12-20T10:00:00.000Z');
+    h.setClock(now);
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    const end = new Date(now.getTime() + 12 * 3_600_000).toISOString();
+    const card = h.pending().find((r) => r.tool === 'queue.allow');
+    assert.ok(card, 'a queue card waits');
+    assert.deepEqual(card.args, { queue: 1, runner: 'claude', model: 'default', until: end });
+    assert.match(h.requests[0]!.request, /until .*22:00/, 'the card text shows the end time');
+    assert.doesNotMatch(h.requests[0]!.request, /until you stop it/);
+    const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
+    assert.equal(out.error, undefined, 'the card with its default end approves');
+    const grant = h.store.db.prepare("SELECT until, steps FROM queue_standing WHERE state = 'approved'").get() as
+      | { until: string | null; steps: number | null }
+      | undefined;
+    assert.deepEqual({ ...grant }, { until: end, steps: null });
+  });
+});
+
 describe(
   'F-185-T34 one queue approval: batches start and PRs open with no card each',
   { skip: process.platform === 'win32' },
@@ -275,10 +324,10 @@ describe(
         h.pending().map((r) => r.tool),
         ['queue.allow'],
       );
-      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
-      assert.equal(
+      assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default' });
+      assert.match(
         h.requests[0]!.request,
-        "Q-01 runs on claude until you stop it (repository: alpha): each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
+        /^Q-01 runs on claude until \S+ \d\d:\d\d \(repository: alpha\): each next batch starts and each job's PR opens without a card\. It holds across a service restart; Pause or Stop ends it; the lander still merges\.$/,
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -388,6 +437,91 @@ describe(
       askWithCard(h, { ...card, batch: card.batch + 1 });
     });
 
+    // B-490-T01 (live 2026-12-20): at a service start the nervous process answered queue.coverBatch for queues 4 and 5
+    // after the client's 5 s timeout; the batch grants were refused and the queues waited for a save. A timeout's
+    // outcome is unknown and a full process queue sent nothing: the next pass covers the batch again, with no save.
+    const late = () =>
+      new RpcFault(-32001, 'nervous queue.coverBatch timed out after 5000 ms; outcome may be unknown.');
+    it('B-490-T01: a coverBatch timeout leaves the batch to be covered again on the next pass, with no save', async () => {
+      let calls = 0;
+      const h = setup({
+        coverBatch: async (store, p) => {
+          calls += 1;
+          if (calls === 1) throw late();
+          return store.queueCoverBatch(p);
+        },
+      });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const grant = h.grantId()!;
+      await h.supervisor.tick();
+      assert.equal(calls, 1, 'the first cover timed out');
+      assert.equal(h.agents.length, 0);
+      assert.notEqual(h.queues.grants.get(1, 1)?.state, 'refused', 'a timeout does not refuse the batch');
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(calls, 2, 'the next pass covered the batch again');
+      assert.equal(h.agents.length, 1, 'the step started with no save');
+      const starts = h.of('queue.start_batch');
+      assert.equal(starts.length, 1);
+      assert.equal(starts[0]!.source, `grant:${grant}`, 'still under the queue grant, no card');
+      assert.equal(h.pending().length, 0);
+    });
+
+    it('B-490-T01: a coverBatch refused by a full process queue is covered again on the next pass', async () => {
+      let calls = 0;
+      const h = setup({
+        coverBatch: async (store, p) => {
+          calls += 1;
+          if (calls === 1) throw new RpcFault(-32004, 'Process queue is full.');
+          return store.queueCoverBatch(p);
+        },
+      });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the step started with no save');
+    });
+
+    it('B-490-T01: a timed-out coverBatch that did run starts its batch once', async () => {
+      let calls = 0;
+      const h = setup({
+        coverBatch: async (store, p) => {
+          calls += 1;
+          const out = store.queueCoverBatch(p);
+          if (calls === 1) throw late();
+          return out;
+        },
+      });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.of('queue.start_batch').length, 1, 'one start card, approved by the grant');
+      assert.equal(h.agents.length, 1, 'the step started once');
+    });
+
+    it('B-490-T01: any other coverBatch error still refuses the batch until a save', async () => {
+      const h = setup({
+        coverBatch: async () => {
+          throw new Error('Q-01 is paused or stopped.');
+        },
+      });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.queues.grants.get(1, 1)?.state, 'refused');
+      assert.equal(h.agents.length, 0);
+    });
+
     it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
@@ -421,7 +555,7 @@ describe(
         state: string;
       };
       assert.equal(ended.state, 'ended');
-      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'codex', model: 'default' });
+      assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'codex', model: 'default' });
     });
 
     it('F-185-T33: Change agent… on the queue’s run ends its grant; the running job goes on; the next start card names the new runner', async () => {
@@ -429,7 +563,7 @@ describe(
       h.store.forecastSettings().save({ queues: 1, runs: [{ runner: 'claude', model: 'default', start: 'now' }] });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
+      assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default' });
       approveAllow(h);
       const first = h.grantId();
       const release = h.hold();
@@ -453,7 +587,7 @@ describe(
         'the running job was not stopped',
       );
       assert.deepEqual(
-        h.pending()[0]!.args,
+        withoutDefaultEnd(h.pending()[0]!.args),
         { queue: 1, runner: 'codex', model: 'default' },
         'the queue asks for codex',
       );
@@ -553,9 +687,9 @@ describe(
       const h = setup({ language: 'it' });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      assert.equal(
+      assert.match(
         h.requests[0]!.request,
-        'Q-01 gira su claude finché non la fermi (repository: alpha): ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
+        /^Q-01 gira su claude fino a \S+ \d\d:\d\d \(repository: alpha\): ogni lotto successivo parte e la PR di ogni job si apre senza carta\. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander\.$/,
       );
     });
 
@@ -1258,5 +1392,112 @@ describe(
         assert.ok(request.includes(until), `the text names ${until}: ${request}`);
       });
     }
+  },
+);
+
+// B-476-T01: a queue job on a 'Failing test first' step must commit its failing test before the fix. Across the join:
+// the job runner reads the job's commits at its end, and the supervisor acts on the end it records.
+describe(
+  'B-476-T01 a Failing test first step: the test is committed before the fix',
+  { skip: process.platform === 'win32' },
+  () => {
+    const B1 = 'alpha:B-001-T01';
+    const task = { 'docs/work/tasks/B-001-T01.json': JSON.stringify({ title: 'Failing test first: invented bug' }) };
+    const together = [{ 'test/invented.test.ts': 'fails\n', 'src/invented.ts': 'fix\n' }];
+
+    it('test and source in one commit: no PR, the job is sent back once in a fresh session, then the queue is Stuck', async () => {
+      const h = setup({ nodes: [node(B1)], baseFiles: task, agentCommits: together });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the step started');
+      assert.equal(h.of('coding.push_pr').length, 0, 'no Open PR card and no push');
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const first = h.queues.grants.jobs(1, 1)[0]!;
+      assert.equal(first.state, 'failed');
+      assert.equal(first.cause, 'test-first');
+      assert.match(first.reason ?? '', /failing test/);
+      const told = h.notices().find((n) => n.jobId === first.jobId);
+      assert.equal(told?.outcome, 'failed', "the job's own line says it was sent back");
+
+      // Sent back: the supervisor starts the step again in a fresh session.
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'the step ran again');
+      assert.equal(h.opened.length, 0);
+      // The second run commits them together again: the queue stops as Stuck, no loop.
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'nothing retries in a loop');
+      const st = h.supervisor.status().find((s) => s.queue === 1)!;
+      assert.equal(st.state, 'stuck');
+      assert.match(st.wait ?? '', /failing test/);
+      assert.equal(h.opened.length, 0, 'still no PR');
+    });
+
+    it('the fix committed before its test is sent back too', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [{ 'src/invented.ts': 'fix\n' }, { 'test/invented.test.ts': 'fails\n' }],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.cause, 'test-first');
+    });
+
+    it('the failing test in its own commit, then the fix: the PR opens as before', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [
+          { 'test/invented.test.ts': 'fails\n' },
+          { 'src/invented.ts': 'fix\n', 'docs/work/records/B-001.md': 'n\n' },
+        ],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the PR opened');
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.state, 'ended');
+    });
+
+    it('a test file with a non-ASCII name committed first counts as a test: the PR opens', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: task,
+        agentCommits: [{ 'test/caffè.test.ts': 'fails\n' }, { 'src/invented.ts': 'fix\n' }],
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.queues.grants.jobs(1, 1)[0]!.cause, null, 'not sent back');
+      assert.equal(h.opened.length, 1, 'the PR opened');
+    });
+
+    it('a step with another title is not checked: test and source in one commit still open their PR', async () => {
+      const h = setup({
+        nodes: [node(B1)],
+        baseFiles: { 'docs/work/tasks/B-001-T01.json': JSON.stringify({ title: 'Invented feature step' }) },
+        agentCommits: together,
+      });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the PR opened');
+    });
   },
 );

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-252",
+  "kind": "feature",
+  "title": "A verify queue: a queue run that freezes only implemented steps whose work merged, each to verify and close",
+  "priority": "P2",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}
