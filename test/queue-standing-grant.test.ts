@@ -1148,3 +1148,44 @@ describe(
     });
   },
 );
+
+// B-478 (2026-12-20, live): Casper refused queue 4's night card because its text said "until today 08:00" (the
+// configured zone) while its action carried until 2026-12-20T07:00:00.000Z; the seat has no clock and no zone. Every
+// queue card with an end names the exact until its action carries, in English and Italian.
+describe(
+  'B-478 a queue card with an end names the until its action carries',
+  { skip: process.platform === 'win32' },
+  () => {
+    for (const language of ['en', 'it'] as const) {
+      it(`the night card (${language})`, async () => {
+        const h = setup({ language });
+        h.queues.freeze(1, [A1]);
+        const end = new Date(Math.floor((Date.now() + 2 * 3_600_000) / 60_000) * 60_000);
+        h.setQuietEnd(end);
+        await h.supervisor.tick();
+        const card = h.of('queue.allow_night')[0];
+        assert.ok(card, 'a night card was made');
+        const until = (card.args.queues as { until: string }[])[0]!.until;
+        const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
+        assert.ok(request.includes(until), `the text names ${until}: ${request}`);
+      });
+
+      it(`the queue card of a run with an end time (${language})`, async () => {
+        const h = setup({ language });
+        const at = Date.now() + 3_600_000;
+        h.store.forecastSettings().save({
+          queues: 1,
+          runs: [{ runner: 'claude', model: 'default', start: 'now', until: { at } }],
+        });
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        const card = h.of('queue.allow')[0];
+        assert.ok(card, 'a queue card was made');
+        const until = card.args.until as string;
+        assert.equal(until, new Date(at).toISOString());
+        const request = h.requests.find((r) => r.tool === 'queue.allow')!.request;
+        assert.ok(request.includes(until), `the text names ${until}: ${request}`);
+      });
+    }
+  },
+);
