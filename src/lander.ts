@@ -209,19 +209,31 @@ export class Lander {
   private kick(repo: string): void {
     if (this.stopped || this.children.has(repo) || this.checks.has(repo)) return;
     if (!this.deps.readVerdict) return this.start(repo);
-    const check = this.dropSentBack(repo).finally(() => {
-      this.checks.delete(repo);
-      this.start(repo);
-    });
+    let passed = new Set<number>();
+    const check = this.dropSentBack(repo)
+      .then((ids) => (passed = ids))
+      .finally(() => {
+        this.checks.delete(repo);
+        this.start(repo, passed);
+      });
     this.checks.set(repo, check);
   }
 
-  /** B-441-T18: a waiting PR lands only when its newest verdict is APPROVE naming its head; the rest are left out, and said. */
-  private async dropSentBack(repo: string): Promise<void> {
-    const waiting = this.deps.db
-      .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
-      .all(repo) as unknown as LandingRow[];
-    for (const r of waiting) {
+  /**
+   * B-441-T18: a waiting PR lands only when its newest verdict is APPROVE naming its head; the rest are left out, and said.
+   * Rows requested while it reads are read too; it returns the ids that passed, the only rows start() may run.
+   */
+  private async dropSentBack(repo: string): Promise<Set<number>> {
+    const passed = new Set<number>();
+    const read = new Set<number>();
+    for (;;) {
+      const r = (
+        this.deps.db
+          .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
+          .all(repo) as unknown as LandingRow[]
+      ).find((w) => !read.has(w.id));
+      if (!r) return passed;
+      read.add(r.id);
       let reason: string | null;
       try {
         const v = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
@@ -238,7 +250,11 @@ export class Lander {
       } catch {
         reason = 'the review verdict could not be read';
       }
-      if (reason === null || this.stopped) continue;
+      if (this.stopped) continue;
+      if (reason === null) {
+        passed.add(r.id);
+        continue;
+      }
       this.deps.db
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
         .run(reason, new Date().toISOString(), r.id);
@@ -246,13 +262,16 @@ export class Lander {
     }
   }
 
-  private start(repo: string): void {
+  /** `passed`: when verdicts are read, only the rows whose verdict was read and matched in that check. */
+  private start(repo: string, passed?: Set<number>): void {
     if (this.stopped || this.children.has(repo)) return;
     const waiting = (
       this.deps.db
         .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
         .all(repo) as unknown as LandingRow[]
-    ).filter((r, _, all) => (all[0]!.mode === 'one' ? r === all[0] : r.mode === 'train'));
+    )
+      .filter((r) => !passed || passed.has(r.id))
+      .filter((r, _, all) => (all[0]!.mode === 'one' ? r === all[0] : r.mode === 'train'));
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
     const ids = waiting.map((r) => r.id);
