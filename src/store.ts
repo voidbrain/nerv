@@ -1,6 +1,8 @@
 import { queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
+import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
@@ -1738,6 +1740,12 @@ export class Store {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
   }
+  private outsideAgentStore?: OutsideAgents;
+  /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
+  outsideAgents(): OutsideAgents {
+    this.outsideAgentStore ??= new OutsideAgents(this.db);
+    return this.outsideAgentStore;
+  }
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
@@ -1874,6 +1882,10 @@ export class Store {
   /** F-181-T07: each queue's latest batch, for the batch river; F-185-T14 with its closing and the report before. */
   queueBatches(): ServedQueueBatch[] {
     return this.queues().served();
+  }
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs(): CodingJobSummary[] {
+    return this.outsideAgents().running();
   }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {
