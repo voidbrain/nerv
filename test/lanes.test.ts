@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { Store } from '../src/store.ts';
-import { Lanes, LANE_MAX_MS } from '../src/lanes.ts';
+import { Lanes, LANE_MAX_MS, laneNotice } from '../src/lanes.ts';
 import { LaneStarter } from '../src/lane-starter.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, SDK_MODELS, type SdkQuery } from '../src/claude-sdk-runner.ts';
@@ -643,6 +643,72 @@ describe('F-223-T03: design review fixes', { skip: posix }, () => {
       assert.equal(lane.refs[0]!.state, 'pending');
       assert.equal(lane.failures, 0);
       assert.equal(lane.state, 'active');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('B-387-T03: a job the runner refuses (not_started) stops the lane for its cap, not as a failed job', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02']);
+      const lane = t.store.lanes.get(laneId)!;
+      lane.refs[0]!.state = 'started';
+      (t.store.lanes as unknown as { save(x: unknown): void }).save(lane);
+      t.store.laneJobEnded({
+        runId: 'r1',
+        repoId: 'alpha',
+        stepId: 'F-001-T01',
+        laneId,
+        result: {
+          status: 'not_started',
+          repoId: 'alpha',
+          worktreePath: '/nowhere',
+          branch: 'coding/r1',
+          diffSummary: '',
+          testResult: { passed: false, summary: 'the day cap is reached' },
+          spend: { tokens: 0, costUsd: 0 },
+        },
+      });
+      const after = t.store.lanes.get(laneId)!;
+      assert.equal(after.failures, 0);
+      assert.equal(after.refs[0]!.state, 'pending');
+      assert.equal(after.state, 'stopped');
+      assert.match(after.stopReason!, /^its cap is reached/);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('B-387-T03 review: the cap stop reads in Italian and English, said once, whatever the runner wrote', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01']);
+      const lane = t.store.lanes.get(laneId)!;
+      lane.refs[0]!.state = 'started';
+      (t.store.lanes as unknown as { save(x: unknown): void }).save(lane);
+      t.store.laneJobEnded({
+        runId: 'r1',
+        repoId: 'alpha',
+        stepId: 'F-001-T01',
+        laneId,
+        result: {
+          status: 'not_started',
+          repoId: 'alpha',
+          worktreePath: '/nowhere',
+          branch: 'coding/r1',
+          diffSummary: '',
+          testResult: { passed: false, summary: `Not started: lane ${laneId} reached its cap of $5.00 ($4.90 used).` },
+          spend: { tokens: 0, costUsd: 0 },
+        },
+      });
+      const after = t.store.lanes.get(laneId)!;
+      assert.equal(after.stopReason, 'its cap is reached (the runner refused the job)');
+      const italian = laneNotice(after, 'it');
+      assert.match(italian, /si è fermata: ha raggiunto il tetto \(il runner ha rifiutato il job\)\./);
+      assert.doesNotMatch(italian, /cap|reached|refused|Not started/);
+      const en = laneNotice(after, 'en');
+      assert.equal(en.match(/cap/g)?.length, 1, en);
     } finally {
       t.close();
     }

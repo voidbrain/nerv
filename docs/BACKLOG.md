@@ -1088,9 +1088,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-368-T04 — Any agent working outside NERV registers itself and shows in the coding jobs list, not only queue agents. (Planned).
+💻 **→** Next: B-368-T04 — Any agent working outside NERV registers itself and shows in the coding jobs list, not only queue agents. (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1102,7 +1102,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-368-t04"></a>B-368-T04 — Any agent working outside NERV registers itself and shows in the coding jobs list, not only queue agents. | — | 0 h | 4 h | Planned | coding-agents | [PR #1954](https://github.com/voidbrain/nerv/pull/1954) recorded |
+| 🟡 Medium | <a id="b-368-t04"></a>B-368-T04 — Any agent working outside NERV registers itself and shows in the coding jobs list, not only queue agents. | — | 0 h | 4 h | Implemented; verification pending | coding-agents | [PR #1954](https://github.com/voidbrain/nerv/pull/1954) recorded; [PR #2178](https://github.com/voidbrain/nerv/pull/2178) opened by NERV |
 | 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 4 h | 3 of 4 completed | | |
 
 <details><summary>Done steps (3)</summary>
@@ -1122,7 +1122,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-368-T01: [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded; [PR #1589](https://github.com/voidbrain/nerv/pull/1589) fix; [PR #1590](https://github.com/voidbrain/nerv/pull/1590) reopened #1589 against main; [PR #1769](https://github.com/voidbrain/nerv/pull/1769) recorded · B-368-T02: [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded; [PR #1589](https://github.com/voidbrain/nerv/pull/1589) fix; [PR #1590](https://github.com/voidbrain/nerv/pull/1590) reopened #1589 against main; [PR #1892](https://github.com/voidbrain/nerv/pull/1892) coding job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-368-T03: [PR #1944](https://github.com/voidbrain/nerv/pull/1944) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-368-T04: [PR #1954](https://github.com/voidbrain/nerv/pull/1954) recorded. — |
+| PR / evidence | Steps: B-368-T01: [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded; [PR #1589](https://github.com/voidbrain/nerv/pull/1589) fix; [PR #1590](https://github.com/voidbrain/nerv/pull/1590) reopened #1589 against main; [PR #1769](https://github.com/voidbrain/nerv/pull/1769) recorded · B-368-T02: [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded; [PR #1589](https://github.com/voidbrain/nerv/pull/1589) fix; [PR #1590](https://github.com/voidbrain/nerv/pull/1590) reopened #1589 against main; [PR #1892](https://github.com/voidbrain/nerv/pull/1892) coding job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-368-T03: [PR #1944](https://github.com/voidbrain/nerv/pull/1944) implemented; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-368-T04: [PR #1954](https://github.com/voidbrain/nerv/pull/1954) recorded; [PR #2178](https://github.com/voidbrain/nerv/pull/2178) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -4272,9 +4272,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-387-T03 — A lane job the cap refuses does not count as a failed job (Planned).
+💻 **→** Next: B-387-T03 — A lane job the cap refuses does not count as a failed job (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4286,7 +4286,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-387-t03"></a>B-387-T03 — A lane job the cap refuses does not count as a failed job | — | 0 h | 1 h | Planned | coding-agents | [PR #1689](https://github.com/voidbrain/nerv/pull/1689) recorded from the F-223-T10 design review |
+| 🟢 Small | <a id="b-387-t03"></a>B-387-T03 — A lane job the cap refuses does not count as a failed job | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1689](https://github.com/voidbrain/nerv/pull/1689) recorded from the F-223-T10 design review; [PR #2177](https://github.com/voidbrain/nerv/pull/2177) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 1 h | 2 of 3 completed | | |
 
 <details><summary>Done steps (2)</summary>
@@ -4305,7 +4305,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-387-T01: [PR #1655](https://github.com/voidbrain/nerv/pull/1655) record; [PR #1668](https://github.com/voidbrain/nerv/pull/1668) fix · B-387-T02: [PR #1668](https://github.com/voidbrain/nerv/pull/1668) recorded; [PR #1689](https://github.com/voidbrain/nerv/pull/1689) implemented · B-387-T03: [PR #1689](https://github.com/voidbrain/nerv/pull/1689) recorded from the F-223-T10 design review. — |
+| PR / evidence | Steps: B-387-T01: [PR #1655](https://github.com/voidbrain/nerv/pull/1655) record; [PR #1668](https://github.com/voidbrain/nerv/pull/1668) fix · B-387-T02: [PR #1668](https://github.com/voidbrain/nerv/pull/1668) recorded; [PR #1689](https://github.com/voidbrain/nerv/pull/1689) implemented · B-387-T03: [PR #1689](https://github.com/voidbrain/nerv/pull/1689) recorded from the F-223-T10 design review; [PR #2177](https://github.com/voidbrain/nerv/pull/2177) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
