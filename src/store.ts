@@ -401,6 +401,11 @@ export class Store {
   laneJobEnded(end: CodingJobEnd): void {
     if (!end.laneId || !end.stepId) return;
     const res = end.result;
+    if (res?.status === 'not_started') {
+      this.lanes.refused(end.laneId, end.repoId, end.stepId);
+      this.deliverLaneNotices();
+      return;
+    }
     let ok = !!res && res.status === 'completed' && res.testResult.passed;
     let why = end.error ?? res?.testResult.summary ?? 'no result';
     if (ok && res && end.startRef) {
