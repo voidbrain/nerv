@@ -115,8 +115,13 @@ export interface QueueSupervisorDeps {
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
+  /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
+  agentAlive?(runner: string): boolean;
   now?(): Date;
 }
+
+/** B-449-T03: an outside agent's claim with no live process ends once it is this old. */
+export const OUTSIDE_AGENT_TIMEOUT_MS = 2 * 60 * 60_000;
 
 /** B-441-T12: a held repository's lander is asked for at most this often. */
 export const LAND_EVERY_MS = 10 * 60_000;
@@ -522,7 +527,17 @@ export class QueueSupervisor {
         st.wait = running ? this.words.drains : this.words.above;
         continue;
       }
-      const outside = this.store.agent(queue, b.batch);
+      let outside = this.store.agent(queue, b.batch);
+      // B-449-T03: a claim older than the timeout whose runner has no live process ends by itself.
+      if (
+        outside &&
+        !outside.ended &&
+        !running &&
+        this.deps.agentAlive &&
+        now.getTime() - Date.parse(outside.since) > OUTSIDE_AGENT_TIMEOUT_MS &&
+        !this.deps.agentAlive(outside.runner)
+      )
+        outside = this.store.end(queue, now);
       if (outside && !outside.ended && !running) {
         st.wait = this.words.outside(outside.runner);
         continue;
