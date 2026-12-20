@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 33 | 17 | 105 | 81 |
+| **This week** | 33 | 17 | 106 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 122 | 150 |
+| **Open** | 122 | 151 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 938 h agent + 30 h owner across 619 open steps of 119 features and 115 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 939.5 h agent + 30 h owner across 620 open steps of 119 features and 116 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6589,6 +6589,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-481"></a>[🐞 B-481](#top)
+
+**'stampa due piedini e la pinna di smoke' prints two fins and two pairs of feet instead of two feet and one fin**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. Reproduced 2026-12-20 on main with the pure functions parsePrintPartPhrase (src/print-job.ts, which strips the verb 'stampa' itself, so the verb is not the cause) and wantedParts (src/blueprint-print.ts): the part text 'due piedini e la pinna' gives [{words:[piedini],count:2},{words:[pinna],count:2}]. (1) The count carries from one piece to the next (the 'item.count === undefined && i > 0' line copies the previous piece's count), so 'la pinna' gets 2; a singular article (la, il, una, un, lo) means one. (2) 'due piedini' is a count of 2 on a plural word with no side: B-455-T01 reads a plural word as the left and right pair, a count there must mean single parts, not pairs. Related: F-121-T06 (the carry-over rule), B-455-T01 (plural word is a pair). |
+| **Reproduce** | Call wantedParts('due piedini e la pinna', false) in src/blueprint-print.ts, or ask Misato 'stampa due piedini e la pinna di smoke': the plate holds two of the fin and two pairs of feet (two feet, assumed one left, one right). 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' work today and must keep working. |
+| **Check** | A failing test first, in test/blueprint-print.test.ts: (a) 'due piedini e la pinna di smoke' prepares one left foot, one right foot and one fin; (b) 'quattro piedini' prepares two of each side (owner-confirmed 2026-12-20); (c) a singular article ('la pinna', 'il piedino', 'una pinna') after a counted piece means count 1, and the previous count carries only into a piece with no article ('due piedini sx e dx' keeps its count) (owner-confirmed 2026-12-20); (d) 'due coppie di piedini e la pinna di smoke' prepares two pairs (two left, two right) and one fin; (e) 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' still give one pair and one fin / one left, one right and one fin. Then the fix in wantedParts: a count on a plural word with no side counts single parts, split left and right (an odd count asks which side: owner-confirmed 2026-12-20); the PAIR pattern also takes coppie (owner) and paia (owner-confirmed 2026-12-20). Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-481-t01"></a>B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts | — | 0 h | 1.5 h | Planned | fpv | [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-481.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-481-T01: [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
