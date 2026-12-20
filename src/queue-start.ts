@@ -210,7 +210,7 @@ export function parseAllowCard(value: unknown): AllowCard {
 export function allowRequest(
   card: AllowCard,
   language: 'en' | 'it',
-  options: { now: Date; timeZone?: string; repos?: readonly string[] },
+  options: { now: Date; timeZone?: string; repos?: readonly string[]; defaultEnd?: boolean },
 ): string {
   const on = `${card.runner}${card.model === 'default' ? '' : ` ${card.model}`}`;
   const letter = queueName(card.queue);
@@ -220,13 +220,18 @@ export function allowRequest(
       })
     : null;
   const n = card.steps;
+  // B-447-T05: the default end is the card's only limit, so it names that end alone.
   const it = when
-    ? `fino a ${when} o finché non la fermi`
+    ? options.defaultEnd
+      ? `fino a ${when}`
+      : `fino a ${when} o finché non la fermi`
     : n
       ? `per ${n} ${n === 1 ? 'passo' : 'passi'} o finché non la fermi`
       : 'finché non la fermi';
   const en = when
-    ? `until ${when} or until you stop it`
+    ? options.defaultEnd
+      ? `until ${when}`
+      : `until ${when} or until you stop it`
     : n
       ? `for ${n} ${n === 1 ? 'step' : 'steps'} or until you stop it`
       : 'until you stop it';
