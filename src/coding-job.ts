@@ -1166,3 +1166,36 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
     head,
   };
 }
+
+/** B-476-T01: a test file: under a test folder, or named `*.test.*` / `*.spec.*`. */
+const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+/** B-476-T01: records and prose, which may go in either commit. */
+const NOT_SOURCE = /^docs\/|\.md$/;
+
+/**
+ * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
+ * before the first one that changes source must change a test (that commit changes no source, being before it). A
+ * branch with no source change is not refused. Git runs in the repository's own checkout, as jobBranchCommits does.
+ */
+export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): string | null {
+  const { base, head } = jobBranchCommits(repo, branch);
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = (args: string[]) =>
+    execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env,
+    }).trim();
+  const commits = run(['rev-list', '--reverse', `${base}..${head}`])
+    .split('\n')
+    .filter(Boolean);
+  let testSeen = false;
+  for (const sha of commits) {
+    const files = run(['diff-tree', '-r', '--name-only', '--no-commit-id', sha]).split('\n').filter(Boolean);
+    const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
+    if (source && !testSeen)
+      return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
+    if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
+  }
+  return null;
+}
