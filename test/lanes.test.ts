@@ -648,6 +648,38 @@ describe('F-223-T03: design review fixes', { skip: posix }, () => {
     }
   });
 
+  it('B-387-T03: a job the runner refuses (not_started) stops the lane for its cap, not as a failed job', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02']);
+      const lane = t.store.lanes.get(laneId)!;
+      lane.refs[0]!.state = 'started';
+      (t.store.lanes as unknown as { save(x: unknown): void }).save(lane);
+      t.store.laneJobEnded({
+        runId: 'r1',
+        repoId: 'alpha',
+        stepId: 'F-001-T01',
+        laneId,
+        result: {
+          status: 'not_started',
+          repoId: 'alpha',
+          worktreePath: '/nowhere',
+          branch: 'coding/r1',
+          diffSummary: '',
+          testResult: { passed: false, summary: 'the day cap is reached' },
+          spend: { tokens: 0, costUsd: 0 },
+        },
+      });
+      const after = t.store.lanes.get(laneId)!;
+      assert.equal(after.failures, 0);
+      assert.equal(after.refs[0]!.state, 'pending');
+      assert.equal(after.state, 'stopped');
+      assert.match(after.stopReason!, /^its cap is reached/);
+    } finally {
+      t.close();
+    }
+  });
+
   it('a Telegram tap on a lane card after the lane was revoked turns nothing on', async () => {
     const t = setup();
     try {
