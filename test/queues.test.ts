@@ -1,7 +1,14 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, awaitsVerification, freezeBatch, generateQueue, nextInQueue } from '../src/queues.ts';
+import {
+  BATCH_SIZE,
+  awaitsVerification,
+  freezeBatch,
+  generateQueue,
+  nextInQueue,
+  parkedPrerequisite,
+} from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -48,6 +55,17 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 });
 
 const ids = (xs: readonly string[]) => xs.map((x) => x.split(':')[1]);
+
+test('F-185-T18: a step names its open parked prerequisite, not a done or unparked one', () => {
+  const a = node('A');
+  const b = node('B', { state: 'done' });
+  const c = node('C');
+  const s = node('S', { dependsOn: [b.id, c.id, a.id] });
+  const byId = new Map([a, b, c, s].map((n) => [n.id, n]));
+  assert.equal(parkedPrerequisite(s, byId, new Set([a.id, b.id])), a.id);
+  assert.equal(parkedPrerequisite(s, byId, new Set([b.id])), undefined);
+  assert.equal(parkedPrerequisite(s, byId, new Set()), undefined);
+});
 
 test('F-164-T12: a batch freezes the next ten ready agent steps in the committed order', () => {
   const nodes = [
