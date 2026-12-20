@@ -4,9 +4,10 @@
   "parent": "F-181",
   "title": "List the five NERV style rules that reach into Bricks parts in the UI families table, or replace them with Bricks inputs",
   "goal": "List the five NERV style rules that reach into Bricks parts in the UI families table, or replace them with Bricks inputs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "docs/design/ui-families.md names each NERV rule that styles a Bricks part's internals (River plan card head and title, Summary chart icons, area-bar form fields, gap-table action buttons, the stacked batch card) with its reason and the Bricks step that would replace it; found in the #2075 review"
+    "docs/design/ui-families.md names each NERV rule that styles a Bricks part's internals (River plan card head and title, Summary chart icons, area-bar form fields, gap-table action buttons, the stacked batch card) with its reason and the Bricks step that would replace it; found in the #2075 review",
+    "2026-12-20, closed (derived closing, F-034-T02): #2080 merged 2026-12-19 and #2090 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2090,
       "note": "implementation"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [
