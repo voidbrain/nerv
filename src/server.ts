@@ -921,7 +921,7 @@ export function makeServer(
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        if (req.method === 'GET') reply(200, { controls: store.queueControls() });
+        if (req.method === 'GET') reply(200, { controls: store.queueControls(), spend: store.queueSpend?.() ?? [] });
         else if (req.method === 'POST') {
           const b = await body(req, 200);
           const action = b.action;
