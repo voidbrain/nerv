@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-482-T01",
+  "parent": "B-482",
+  "title": "Failing test first, then the supervisor sweeps closed batches' done steps again once their PRs merge, and tells the owner the steps only they can check",
+  "goal": "Failing test first, then the supervisor sweeps closed batches' done steps again once their PRs merge, and tells the owner the steps only they can check",
+  "status": "planned",
+  "acceptance": [
+    "A late merge after the batch closed is swept on a later pass: closeable steps are recorded per repository for the records-only sweep PR; a step needing a look, the phone or a device goes to the owner once; test/queue-late-sweep.test.ts."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
