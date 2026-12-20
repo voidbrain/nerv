@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-049-T19",
+  "parent": "F-049",
+  "title": "Owner: review docs/decisions/eva-action-classes.md",
+  "goal": "Owner: review docs/decisions/eva-action-classes.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/eva-action-classes.md, written by F-049-T15 on branch coding/f-049-t15-e389a4ef, and answers ok, changes or no in chat; the answer and its date go in F-049's Notes.",
+    "🧑 Owner question: may F-049-T16 run the eva-00 groups on macOS before the dedicated job user _nervjob is set (containment best effort), or does it wait for _nervjob? The answer and its date go in F-049's Notes; F-049-T16 depends on it."
+  ],
+  "dependsOn": [
+    "F-049-T15"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/decisions/eva-action-classes.md",
+  "areas": [
+    "coding-agents"
+  ]
+}
