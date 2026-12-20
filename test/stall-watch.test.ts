@@ -817,10 +817,9 @@ describe('Your turn reads the stalls said (F-191-T16)', () => {
         });
       await run(at(0));
       // The idle notice is due after 1 h (B-454-T04), the lander one after 30 min: only what was said is listed.
+      // B-454-T02 (requirement changed): the due lander stall is held in the 30-minute batch window, so not listed yet.
       await run(at(30));
-      assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), {
-        stalls: [{ key: 'no-lander:beta', line: 'Beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
-      });
+      assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), { stalls: [] });
       await run(at(120));
       assert.deepEqual(stallsView(ledger, 'it', { now: at(120), timeZone: 'UTC' }), {
         stalls: [
