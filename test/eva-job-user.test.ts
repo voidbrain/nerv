@@ -126,7 +126,10 @@ describe('B-099-T02: EVA jobs as a dedicated job user', () => {
           jobId: 'proxy-env',
           evaClass: 'eva-01',
           command: process.execPath,
-          args: ['-e', 'const e=process.env;console.log(JSON.stringify([e.HTTP_PROXY,e.HTTPS_PROXY,e.https_proxy,e.SECRET]))'],
+          args: [
+            '-e',
+            'const e=process.env;console.log(JSON.stringify([e.HTTP_PROXY,e.HTTPS_PROXY,e.https_proxy,e.SECRET]))',
+          ],
           jobUser: { name: '_testjob', sharedRoot: shared, sudoPath: sudo, psPath: fake.ps },
           scrollsEgressAllow: ['example.com:443'],
         });
