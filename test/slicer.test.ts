@@ -119,7 +119,11 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
       'fdm_filament_common.json': { filament_type: ['PLA'], nozzle_temperature: ['200'], filament_density: ['1.24'] },
       'fdm_filament_tpu.json': { inherits: 'fdm_filament_common', filament_type: ['TPU'], nozzle_temperature: ['240'] },
       'Generic TPU @BBL A1.json': { inherits: 'fdm_filament_tpu', name: 'Generic TPU @BBL A1' },
-      'machine.json': { name: 'Bambu Lab A1 0.4 nozzle', printer_model: 'Bambu Lab A1' },
+      'machine.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        printer_model: 'Bambu Lab A1',
+        machine_start_gcode: ';===== machine: A1 =====',
+      },
       'process.json': { name: '0.20mm Standard @BBL A1' },
     });
     const inputPath = join(dir, 'foot.stl');
@@ -306,6 +310,52 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
       },
     });
     assert.throws(() => machineSlice(dir), /Bambu Lab A1 0\.4 nozzle template machine_start_gcode\.json/);
+  });
+
+  it('B-489: an include name that leaves the profile folder is refused, and nothing is sliced', () => {
+    const outer = makeDir();
+    const dir = join(outer, 'profiles');
+    mkdirSync(dir);
+    writeFileSync(join(outer, 'evil.json'), JSON.stringify({ nozzle_temperature: ['300'] }));
+    for (const include of ['../evil', 'sub/evil', 'sub\\evil', '..', ['../evil']])
+      refusedBeforeSlicing(dir, { include }, /includes .* is not a profile name/);
+  });
+
+  it("B-489: the profile's own key wins over an include template's", () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'A1 start.json': { name: 'A1 start', machine_start_gcode: ';===== machine: A1 =====\nG392 S0' },
+      'A1 end.json': { name: 'A1 end', machine_end_gcode: ';===== template end =====' },
+      'Bambu Lab A1 0.4 nozzle.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        include: ['A1 start', 'A1 end'],
+        machine_end_gcode: ';===== own end =====',
+        printer_model: 'Bambu Lab A1',
+      },
+    });
+    const machine = machineSlice(dir);
+    assert.equal(machine.machine_end_gcode, ';===== own end =====');
+    assert.equal(machine.machine_start_gcode, ';===== machine: A1 =====\nG392 S0');
+  });
+
+  it("B-489: an A1 machine profile without the A1's own start gcode is refused, naming the fix, and nothing is sliced", () => {
+    // Tabgha's hand-flattened copies (2026-12-17) have neither inherits nor include, and carry fdm_machine_common's.
+    for (const start of [{ machine_start_gcode: 'G0 Z20 F9000\nG92 E0; G1 E-10 F1200\nG28' }, {}]) {
+      const dir = makeDir();
+      profiles(dir, {
+        'Bambu Lab A1 0.4 nozzle.json': { name: 'Bambu Lab A1 0.4 nozzle', printer_model: 'Bambu Lab A1', ...start },
+      });
+      assert.throws(
+        () => machineSlice(dir),
+        /not the A1's own start gcode.*point slicer-profiles\.json at Bambu Studio's profile folder/s,
+      );
+    }
+    // Only the A1 is checked: NERV prints on no other model, and other start gcodes carry other markers.
+    const other = makeDir();
+    profiles(other, {
+      'Bambu Lab A1 0.4 nozzle.json': { printer_model: 'Bambu Lab X1 Carbon', machine_start_gcode: 'G28' },
+    });
+    assert.equal(machineSlice(other).machine_start_gcode, 'G28');
   });
 });
 
