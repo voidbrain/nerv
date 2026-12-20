@@ -32,7 +32,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2161,
+      "note": "failing test first, then the fix"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
