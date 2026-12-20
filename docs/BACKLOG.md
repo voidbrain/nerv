@@ -4933,9 +4933,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-463-T01 — Failing test first, then one night allow card per night across supervisor passes (Planned).
+💻 **→** Next: B-463-T01 — Failing test first, then one night allow card per night across supervisor passes (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4947,7 +4947,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-463-t01"></a>B-463-T01 — Failing test first, then one night allow card per night across supervisor passes | — | 0 h | 1 h | Planned | coding-agents | [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded |
+| 🟢 Small | <a id="b-463-t01"></a>B-463-T01 — Failing test first, then one night allow card per night across supervisor passes | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2150](https://github.com/voidbrain/nerv/pull/2150) fix |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -4957,7 +4957,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-463-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded. — |
+| PR / evidence | Steps: B-463-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2150](https://github.com/voidbrain/nerv/pull/2150) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
@@ -5138,9 +5138,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-473-T01 — An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on (Planned).
+💻 **→** Next: B-473-T01 — An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5152,7 +5152,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-473-t01"></a>B-473-T01 — An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on | — | 0 h | 1 h | Planned | security | [PR #2133](https://github.com/voidbrain/nerv/pull/2133) |
+| 🟢 Small | <a id="b-473-t01"></a>B-473-T01 — An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on | — | 0 h | 1 h | Implemented; verification pending | security | [PR #2133](https://github.com/voidbrain/nerv/pull/2133); [PR #2140](https://github.com/voidbrain/nerv/pull/2140) |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -5162,7 +5162,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-473-T01: [PR #2133](https://github.com/voidbrain/nerv/pull/2133). — |
+| PR / evidence | Steps: B-473-T01: [PR #2133](https://github.com/voidbrain/nerv/pull/2133); [PR #2140](https://github.com/voidbrain/nerv/pull/2140). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
