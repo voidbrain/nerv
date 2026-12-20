@@ -1368,6 +1368,8 @@ export class QueueSupervisor {
     const next = nextInQueue(queue, nodes, {
       batches,
       running,
+      // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
+      verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
       ...(openPrs ? { openPrs } : {}),
       ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
     });
