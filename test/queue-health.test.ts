@@ -1,7 +1,14 @@
 // F-164-T92: a queue's state and why its agent cannot run, in plain words. Invented runners, errors and times only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterRunFailure, classifyRunFailure, queueState, quotaResetAt, runnersWithRoom } from '../src/queue-health.ts';
+import {
+  afterRunFailure,
+  classifyRunFailure,
+  describeFailure,
+  queueState,
+  quotaResetAt,
+  runnersWithRoom,
+} from '../src/queue-health.ts';
 import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
@@ -140,4 +147,16 @@ test('queueState: Paused, Stuck, Running, Waiting or Idle, in that order, with t
     state: 'idle',
     reason: null,
   });
+});
+
+test('B-476-T01: a job sent back for committing its fix with its test is retried once, then Stuck, in both languages', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'test-first', resetAt: null }, 1, '', NOW), {
+    do: 'retry',
+    freshSession: true,
+  });
+  const second = afterRunFailure({ cause: 'test-first', resetAt: null }, 2, '', NOW);
+  assert.equal(second.do, 'stuck');
+  const words = describeFailure('test-first', 'claude', null);
+  assert.match(words.en.reason, /failing test/);
+  assert.match(words.it.reason, /test che fallisce/);
 });
