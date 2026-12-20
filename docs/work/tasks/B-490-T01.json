@@ -4,7 +4,7 @@
   "parent": "B-490",
   "title": "Failing test, then fix: a coverBatch timeout leaves the batch to be covered again on the next pass",
   "goal": "Failing test, then fix: a coverBatch timeout leaves the batch to be covered again on the next pass",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A coverBatch that times out or is refused by a full process queue leaves the batch to be covered again on the next pass with no save; when the timed-out call did run, the batch starts once; other coverBatch refusals still refuse"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2196,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
