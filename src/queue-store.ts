@@ -221,7 +221,10 @@ export class QueueStore {
         // B-445-T01: what a step's latest skip depended on when it was made (skipMark), and how many skips in a row had
         // that same mark; and the mark of each open batch step as the supervisor last read the graph.
         'CREATE TABLE IF NOT EXISTS queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);' +
-        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL)',
+        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);' +
+        // F-251-T01: a step a Stop released from its batch: skipped there, but held by no queue (not a skip that holds).
+        'CREATE TABLE IF NOT EXISTS queue_released(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, ' +
+        'PRIMARY KEY(queue, batch, step))',
     );
     this.grants = new QueueGrants(db);
   }
@@ -257,6 +260,28 @@ export class QueueStore {
         )
         .run(queue, control, now.toISOString());
     });
+  }
+
+  /**
+   * F-251-T01: a Stop frees the queue's open steps that `started` (a job ran on them) does not name: each is marked skipped
+   * with `note` and recorded as released, so no queue holds it (the freeze's "already in" check and `plan` read only open
+   * and held skips), Resume never runs it, and the batch closes once the kept steps end. Returns the released steps.
+   */
+  releaseUnstarted(queue: number, started: ReadonlySet<string>, note: string, now = new Date()): string[] {
+    const b = this.current(queue);
+    const free = b?.steps.filter((s) => s.state === 'open' && !started.has(s.step)).map((s) => s.step) ?? [];
+    if (!b || !free.length) return [];
+    transaction(this.db, () => {
+      for (const step of free) {
+        this.progress(queue, step, { state: 'skipped', note }, now);
+        // A mark from an earlier skip would make this one hold: it holds nothing.
+        this.db.prepare('DELETE FROM queue_skip_marks WHERE step = ?').run(step);
+        this.db
+          .prepare('INSERT OR IGNORE INTO queue_released(queue, batch, step) VALUES(?, ?, ?)')
+          .run(queue, b.batch, step);
+      }
+    });
+    return free;
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
@@ -711,11 +736,18 @@ export class QueueStore {
         taken.add(step);
         if (!held.has(step)) held.set(step, { kind: 'queue', step, queue: other });
       };
-      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) hold(s.step);
+      // F-251-T01: a step a Stop released is held by no queue, stopped or resumed.
+      const released = (batch: number, step: string) =>
+        this.db
+          .prepare('SELECT 1 FROM queue_released WHERE queue = ? AND batch = ? AND step = ?')
+          .get(other, batch, step);
+      for (const s of cur.steps)
+        if (s.state === 'open' || (s.state === 'skipped' && !stopped && !released(cur.batch, s.step))) hold(s.step);
       for (const s of cur.steps)
         if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
       if (cur.batch > 1 && !stopped)
-        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') hold(s.step);
+        for (const s of this.current(other, cur.batch - 1)?.steps ?? [])
+          if (s.state === 'skipped' && !released(cur.batch - 1, s.step)) hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a

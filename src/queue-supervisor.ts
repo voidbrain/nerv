@@ -210,6 +210,7 @@ const WORDS = {
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
     stopped: 'stopped: Resume starts its step again',
+    released: 'released by Stop: no job had started it, so another queue may take it',
     queueCard: 'waits for your queue card',
     grantEnd: "the queue grant's end passed",
     grantChanged: "the queue's runner or model changed",
@@ -288,6 +289,7 @@ const WORDS = {
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
     stopped: 'fermata: Riprendi riavvia il suo passo',
+    released: 'liberato dallo Stop: nessun job l’aveva avviato, così un’altra coda può prenderlo',
     queueCard: 'aspetta la tua carta della coda',
     grantEnd: 'il permesso della coda è scaduto',
     grantChanged: 'il runner o il modello della coda è cambiato',
@@ -429,8 +431,18 @@ export class QueueSupervisor {
       this.resumed.add(queue);
       this.freezeWait.delete(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
-    else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
-    else throw new Error('A queue takes pause, stop or resume.');
+    else if (action === 'stop') {
+      this.store.setControl(queue, 'stopped', now);
+      // F-251-T01: the steps no job started go back to the order; the stopped job's step stays for Resume.
+      const b = this.store.current(queue);
+      if (b)
+        this.store.releaseUnstarted(
+          queue,
+          new Set(this.store.grants.jobs(queue, b.batch).map((j) => j.step)),
+          this.words.released,
+          now,
+        );
+    } else throw new Error('A queue takes pause, stop or resume.');
     return this.tick();
   }
 

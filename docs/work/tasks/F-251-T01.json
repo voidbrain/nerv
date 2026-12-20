@@ -4,10 +4,11 @@
   "parent": "F-251",
   "title": "Failing test across supervisor and store, then Stop releases the unstarted batch steps",
   "goal": "A Stop frees the batch steps no job started, so other queues can take them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "After a Stop, the steps of the stopped queue's batch that never started go back to the order and another queue's freeze can take them; the stopped job's step (the one running, with work on its branch) stays with the queue and Resume continues it; done and skipped steps stay as they are; Pause keeps everything as today. A test across the supervisor and the store, failing first.",
-    "Design to settle in the step (record the choice): mark the released steps in the stopped batch (a state or note the river and the closing sweep read, so a Resume never runs a step another queue took meanwhile and the batch can close once the kept step ends), rather than only relaxing the hold in QueueStore.plan and the freeze's 'already in' check; the river and the stuck card stop naming released steps as held by the stopped queue; en and it for any new words"
+    "Design to settle in the step (record the choice): mark the released steps in the stopped batch (a state or note the river and the closing sweep read, so a Resume never runs a step another queue took meanwhile and the batch can close once the kept step ends), rather than only relaxing the hold in QueueStore.plan and the freeze's 'already in' check; the river and the stuck card stop naming released steps as held by the stopped queue; en and it for any new words",
+    "Design chosen (2026-12-20): QueueSupervisor.control('stop') calls QueueStore.releaseUnstarted: each open step of the batch with no job in queue_jobs is marked skipped (note in en or it) and written to a new queue_released table; QueueStore.plan skips released rows when it holds another queue's skips, and the old skip mark is dropped, so no queue holds them; Resume leaves them skipped and the batch closes when the kept step ends. The river and the closing sweep already read skipped steps with their note; test/queue-stop-release.test.ts, failing first"
   ],
   "dependsOn": [],
   "resources": [
