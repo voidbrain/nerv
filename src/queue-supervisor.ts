@@ -24,15 +24,7 @@ import {
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
-import {
-  queueName,
-  runnerAgent,
-  runRows,
-  stepRunner,
-  type QueueRun,
-  type Runner,
-  type RunnerChoice,
-} from './queue-runs.ts';
+import { queueName, runRows, stepRunner, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
 import {
   allowRequest,
   cardRequest,
@@ -181,7 +173,6 @@ const WORDS = {
     done: (batch: number) => `batch ${batch} done: next batch's card`,
     index: 'the live index cannot be read',
     busy: (repo: string) => `repository ${repo} busy`,
-    noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
     queue: (letter: string) => letter,
@@ -259,7 +250,6 @@ const WORDS = {
     done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
     index: "l'indice live non si legge",
     busy: (repo: string) => `repository ${repo} occupato`,
-    noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
     queue: (letter: string) => letter,
@@ -1337,8 +1327,7 @@ export class QueueSupervisor {
     for (const s of open) {
       const entry = g.steps.find((e) => e.step === s.step);
       if (!entry || tried.has(s.step)) continue;
-      if (!runnerAgent(entry.runner)) waits.push(this.words.noAdapter(s.step, entry.runner));
-      else if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
+      if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
       else candidates.push(s.step);
     }
     const running = this.locks();

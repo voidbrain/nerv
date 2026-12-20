@@ -10,8 +10,16 @@ import { CODING_AGENTS, type CodingJobAgent } from './coding-agents.ts';
  */
 export type CodingContextWindows = Partial<Record<CodingJobAgent, Record<string, number>>>;
 
-/** The input windows of the hosted agents' models: Claude's standard 200K, the Codex models' 272K input. */
-export const KNOWN_CODING_WINDOWS = { claude: 200_000, 'claude-sdk': 200_000, codex: 272_000 } as const;
+/**
+ * The input windows of the hosted agents' models: Claude's standard 200K, the Codex models' 272K input, and Gemini's 1M
+ * for agy (F-232-T01; codingContextWindows sets a smaller one).
+ */
+export const KNOWN_CODING_WINDOWS = {
+  claude: 200_000,
+  'claude-sdk': 200_000,
+  codex: 272_000,
+  antigravity: 1_000_000,
+} as const;
 
 export interface CodingWindowSources {
   configured?: CodingContextWindows;

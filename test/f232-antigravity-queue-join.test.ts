@@ -114,7 +114,11 @@ describe('F-232-T01 an Antigravity queue step runs on agy', { skip: process.plat
       [[STEP, 'antigravity', 'ended']],
     );
 
-    const ran = JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; cwd: string; env: Record<string, string> };
+    const ran = JSON.parse(readFileSync(record, 'utf8')) as {
+      argv: string[];
+      cwd: string;
+      env: Record<string, string>;
+    };
     assert.equal(realpathSync(ran.cwd), realpathSync(done!.worktreePath));
     assert.match(ran.cwd, /alpha\.worktrees/);
     assert.deepEqual(ran.argv.slice(2, 5), ['--output-format', 'stream-json', '--sandbox']);
