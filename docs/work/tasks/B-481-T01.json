@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-481-T01",
+  "parent": "B-481",
+  "title": "Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts",
+  "goal": "Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first, in test/blueprint-print.test.ts: (a) 'due piedini e la pinna di smoke' prepares one left foot, one right foot and one fin; (b) 'quattro piedini' prepares two of each side; (c) a singular article ('la pinna', 'il piedino', 'una pinna') after a counted piece means count 1, the previous count carries only into a piece with no article ('due piedini sx e dx' keeps its count); (d) 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' still give one pair and one fin / one left, one right and one fin. Then the fix in wantedParts: a count on a plural word with no side is that many pieces split left and right (an odd count asks which side). Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
