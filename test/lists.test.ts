@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { validateSurfaceResult } from '@voidbrain/bricks/contract';
 import { readScrolls } from '../src/config.ts';
 import { builtinTools } from '../src/executors.ts';
 import { toChecklistSurface } from '../src/lists.ts';
@@ -183,6 +184,7 @@ describe('F-082-T01: list store and list tools', () => {
       assert.equal(toggleBody.item.done, true);
       assert.equal(toggleBody.surface.component, 'nerv-checklist-card');
       assert.equal(toggleBody.surface.props.items[0]?.done, true);
+      assert.equal(validateSurfaceResult(toggleBody.surface).ok, true, 'the API surface validates against bricks');
 
       const toggledBack = await fetch(`${base}/api/lists/toggle`, {
         method: 'POST',

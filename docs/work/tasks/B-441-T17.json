@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Idle-PR check: mark notified only after gh answers, and bad gh JSON reads as nothing",
   "goal": "Idle-PR check: mark notified only after gh answers, and bad gh JSON reads as nothing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Review notes on #2022: markNotified runs before the gh call, so a gh outage marks the PR and it is never rechecked; mark it only after gh answered. Bad JSON from gh rejects instead of returning nothing; it returns an empty result and logs once. Failing tests first for both"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2116,
+      "note": "idle-PR check marks notified after gh answers"
     }
   ],
   "areas": [

@@ -1,7 +1,6 @@
 # The coordinator session in NERV (F-192)
 
-Status: **proposed** (F-192-T01, 2026-12-14). Every point below is a recommendation until the owner answers the
-questions at the end; the answers are recorded here, and F-192-T02 and T03 build on them.
+Status: **decided in part** (owner 2026-12-19): one agent, Misato, is the coordinator and keeper on a model chosen per job; there is no separate coordinator window or handoff, so questions 1 and 3 below are answered; 2 (cadence) and 4 (limits) are settled in F-192-T01.
 
 ## Problem
 

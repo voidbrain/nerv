@@ -134,6 +134,7 @@ import {
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import { StallAlerts } from './stall-alerts.ts';
 import {
+  BxCopyBlock,
   BxDialog,
   BxDraftBar,
   BxDisclosure,
@@ -159,6 +160,7 @@ import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
+import { parkedPrerequisite } from '../../src/queues.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
 import { forecast, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
 
@@ -313,6 +315,7 @@ function readRiverLines(): boolean {
   imports: [
     StepNote,
     MockCompare,
+    BxCopyBlock,
     BxDialog,
     PrButtons,
     BxDisclosure,
@@ -638,6 +641,15 @@ function readRiverLines(): boolean {
                       (change)="pickSession(n.id, $event)"
                     />
                   </span>
+                }
+                @if (turnPaste().get(n.id); as paste) {
+                  <!-- The step's text to paste stays on its row: one code block per text, with a copy button. -->
+                  <details class="wg-turn-paste" data-testid="wg-turn-paste">
+                    <summary>{{ t().agPaste }}<span class="bx-sr-only"> {{ n.stepId }}</span></summary>
+                    @for (c of paste; track c) {
+                      <bx-copy-block [text]="c" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
+                    }
+                  </details>
                 }
           </ng-template>
           <!-- A step its queue skipped twice in a row waits on the owner, with the latest skip's reason. -->
@@ -1448,14 +1460,13 @@ function readRiverLines(): boolean {
                 @if (sel.ownerKind !== 'decision') {
                   <p>
                     <span class="wg-recap-label">{{ t().wgBriefDo }}</span>
-                    @if (stepPaste().length) {
-                      @for (c of stepPaste(); track c) {
-                        <code>{{ c }}</code>
-                      }
-                    } @else {
+                    @if (!stepPaste().length) {
                       {{ sel.title }}
                     }
                   </p>
+                  @for (c of stepPaste(); track c) {
+                    <bx-copy-block [text]="c" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
+                  }
                 }
                 @if (sel.ownerKind !== 'procedure') {
                   <p>
@@ -1548,6 +1559,10 @@ function readRiverLines(): boolean {
                     {{ blockWords(b) }}
                   }
                 </dd>
+              }
+              @if (parkedWait(sel); as w) {
+                <dt>{{ t().wgBlockedBy }}</dt>
+                <dd data-testid="wg-waits-parked">{{ w }}</dd>
               }
               @if (ownerLink(); as link) {
                 <dt>{{ t().wgProcedure }}</dt>
@@ -1967,9 +1982,13 @@ function readRiverLines(): boolean {
       min-width: 0;
     }
     /* The step's session under its card: the words, the day and time, Keep and a day pick. */
-    .wg-turn-sess {
+    .wg-turn-sess,
+    .wg-turn-paste {
       font-size: 12px;
       color: var(--muted);
+    }
+    .wg-turn-paste {
+      min-width: 0;
     }
     /* A kept session that passed with the step open: an icon and the word, not colour alone. */
     .wg-turn-missed {
@@ -3951,6 +3970,16 @@ export class WorkGraphView {
       /* Not read: Your turn shows no skipped steps. */
     }
   }
+  /** F-207-T01: each owner step's text to paste (its acceptance's code spans), from the agenda's to-dos; only those with some. */
+  protected readonly turnPaste = signal(new Map<string, readonly string[]>());
+  private async readTurnPaste(): Promise<void> {
+    try {
+      const r = (await this.session.request('agenda')) as { agenda?: { todo?: { id: string; paste: string[] }[] } };
+      this.turnPaste.set(new Map((r.agenda?.todo ?? []).filter((s) => s.paste.length).map((s) => [s.id, s.paste])));
+    } catch {
+      /* Not read: the Your turn rows show no text to paste. */
+    }
+  }
   /**
    * F-164-T82: Waiting and Blocked drawn by bricks' bx-work-graph when their steps wait on unfinished steps: the steps
    * waited on outside the group first, dimmed, then the group's; a line per dependency. No lines: the grid stays.
@@ -4136,7 +4165,11 @@ export class WorkGraphView {
     void this.readNotes();
     // F-185-T19: Your turn reads the steps skipped twice when it shows.
     effect(() => {
-      if (this.todo()) untracked(() => void this.readSkippedTwice());
+      if (this.todo())
+        untracked(() => {
+          void this.readSkippedTwice();
+          void this.readTurnPaste();
+        });
     });
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
@@ -5255,6 +5288,13 @@ export class WorkGraphView {
   /** F-185-T06: a queue's name, "Q-01". */
   protected queueWord(q: number): string {
     return this.t().rvQueue.replace('{n}', queueName(q));
+  }
+
+  /** F-185-T18: "waits on X, parked" when an open prerequisite of the step is parked, else ''. */
+  protected parkedWait(n: WorkGraphNode): string {
+    if (n.state === 'done') return '';
+    const on = parkedPrerequisite(n, this.nodeById(), new Set(this.positionsDraft.positions().parked ?? []));
+    return on ? this.t().wgWaitsOnParked.replace('{on}', this.refLabel(on)) : '';
   }
 
   /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */

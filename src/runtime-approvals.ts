@@ -10,7 +10,7 @@ import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
 import type { RouteHealth } from './route-health.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   matchesExtraSeat,
   runExtraSeat,
@@ -427,28 +427,33 @@ export class RuntimeApprovals {
           }))
         : undefined;
     const itemKeys = itemKeysForTool(action.tool, action.args);
-    const acted = (await this.host.itemLocks.withLock(
-      itemKeys,
-      () =>
-        this.host.nervous.call(
-          'actions.act',
-          {
-            ...(worker ? { worker } : {}),
-            ...(worker && action.peerApproval ? { peerApproval: action.peerApproval } : {}),
-            sortieId,
-            tool: action.tool,
-            args: action.args,
-            stage: action.stage ?? 'production',
-            ...(casper ? { casper } : {}),
-            ...(extras.length ? { extras } : {}),
-            ...(agency ? { agency } : {}),
-            ...(agenda ? { agenda } : {}),
-            ...(action.lane && !worker ? { lane: action.lane } : {}),
-          },
-          gateCallTimeoutMs(action.tool),
-        ),
-      { owner: sortieId },
-    )) as ActResult;
+    const acted = (await this.host.itemLocks
+      .withLock(
+        itemKeys,
+        () =>
+          this.host.nervous.call(
+            'actions.act',
+            {
+              ...(worker ? { worker } : {}),
+              ...(worker && action.peerApproval ? { peerApproval: action.peerApproval } : {}),
+              sortieId,
+              tool: action.tool,
+              args: action.args,
+              stage: action.stage ?? 'production',
+              ...(casper ? { casper } : {}),
+              ...(extras.length ? { extras } : {}),
+              ...(agency ? { agency } : {}),
+              ...(agenda ? { agenda } : {}),
+              ...(action.lane && !worker ? { lane: action.lane } : {}),
+            },
+            gateCallTimeoutMs(action.tool),
+          ),
+        { owner: sortieId },
+      )
+      .catch((e: unknown) => {
+        // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
+        throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
+      })) as ActResult;
     const result = await this.completeRemotePrint(sortieId, action.tool, acted);
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();

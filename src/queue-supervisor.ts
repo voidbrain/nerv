@@ -47,6 +47,7 @@ import {
 import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
 import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
+import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
@@ -102,6 +103,8 @@ export interface QueueSupervisorDeps {
   quiet?(now: Date): boolean;
   /** F-185-T35: when the quiet hours running now end; null outside them (absent: no night card). */
   quietEnd?(now: Date): Date | null;
+  /** B-463-T01: when the quiet hours running now began; null outside them (absent: no night card). */
+  quietStart?(now: Date): Date | null;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
@@ -114,8 +117,13 @@ export interface QueueSupervisorDeps {
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
+  /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
+  agentAlive?(runner: string): boolean;
   now?(): Date;
 }
+
+/** B-449-T03: an outside agent's claim with no live process ends once it is this old. */
+export const OUTSIDE_AGENT_TIMEOUT_MS = 2 * 60 * 60_000;
 
 /** B-441-T12: a held repository's lander is asked for at most this often. */
 export const LAND_EVERY_MS = 10 * 60_000;
@@ -227,6 +235,8 @@ const WORDS = {
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
     skippedOnce: (step: string, note: string) =>
       `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its status, readiness, block or hours, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
+    undoable: (step: string, need: UndoableNeed) =>
+      `${step} ${{ owner: 'needs your decision or approval first', check: 'needs a browser, visual, live, device or printer check a job cannot make', package: 'needs a new package or a Bricks part first' }[need]}: it can start once its task file changes, or when you name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
@@ -303,6 +313,8 @@ const WORDS = {
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
     skippedOnce: (step: string, note: string) =>
       `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo stato, la prontezza, il blocco o le ore, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
+    undoable: (step: string, need: UndoableNeed) =>
+      `${step} ${{ owner: 'aspetta prima la tua decisione o approvazione', check: 'richiede un controllo nel browser, visivo, dal vivo, su un dispositivo o sulla stampante che un job non può fare', package: 'richiede prima un nuovo pacchetto o una parte di Bricks' }[need]}: può partire quando il suo file di task cambia, o quando lo indichi nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
@@ -514,10 +526,20 @@ export class QueueSupervisor {
         // Review of #1888: a queue above the count runs on no grant; its running job's push asks.
         if (this.deps.coverBatch) this.store.grants.endStanding(queue, this.words.aboveCount, now);
         // Draining: the running job finishes; nothing new starts until the count rises again.
-        st.wait = running ? this.words.drains : g?.state === 'approved' ? this.words.above : null;
+        st.wait = running ? this.words.drains : this.words.above;
         continue;
       }
-      const outside = this.store.agent(queue, b.batch);
+      let outside = this.store.agent(queue, b.batch);
+      // B-449-T03: a claim older than the timeout whose runner has no live process ends by itself.
+      if (
+        outside &&
+        !outside.ended &&
+        !running &&
+        this.deps.agentAlive &&
+        now.getTime() - Date.parse(outside.since) > OUTSIDE_AGENT_TIMEOUT_MS &&
+        !this.deps.agentAlive(outside.runner)
+      )
+        outside = this.store.end(queue, now);
       if (outside && !outside.ended && !running) {
         st.wait = this.words.outside(outside.runner);
         continue;
@@ -880,6 +902,7 @@ export class QueueSupervisor {
       else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
       else if (r.kind === 'skipped')
         lines.push(() => (r.once ? w.skippedOnce(r.step, r.note) : w.skippedTwice(r.step, r.note)));
+      else if (r.kind === 'undoable') lines.push(() => w.undoable(r.step, r.need));
       else lines.push(() => w.noneReady);
     return [w.stuckHead(queueName(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
@@ -1021,7 +1044,14 @@ export class QueueSupervisor {
     count: number,
   ): Promise<void> {
     const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
-    if (!end) return;
+    const start = this.deps.quietStart?.(now);
+    if (!end || !start) return;
+    // B-463-T01: one night card per night. A night card made since tonight's quiet hours began belongs to tonight,
+    // answered or not (read from the ledger, so a restart keeps it): a pass that finds it makes none.
+    const made = this.deps.db
+      .prepare("SELECT 1 FROM actions WHERE tool = 'queue.allow_night' AND created >= ? LIMIT 1")
+      .get(start.toISOString());
+    if (made) return;
     const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
     // Review of #1991, owner B-447 "2 B": an opencode-local queue (unsandboxed) gets no night grant; the card names it.
     const own: number[] = [];
@@ -1080,7 +1110,11 @@ export class QueueSupervisor {
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
-        request: allowRequest(args, this.deps.language(), { now: ctx.now, ...(timeZone ? { timeZone } : {}) }),
+        request: allowRequest(args, this.deps.language(), {
+          now: ctx.now,
+          repos: this.deps.repos(),
+          ...(timeZone ? { timeZone } : {}),
+        }),
         tool: 'queue.allow',
         args: { ...args },
       });
@@ -1221,12 +1255,19 @@ export class QueueSupervisor {
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
-      if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now)) {
+      if (last?.state === 'ended' && last.notified === null) {
         // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
         // with one line saying so. Only the job's branch counts: a reopened step's older merged PR never does.
         const nodes = await ctx.graph();
         const node = nodes?.find((n) => n.id === s.step);
-        const own = node ? ((await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? []) : [];
+        let own: readonly number[] = [];
+        try {
+          if (node) own = (await this.deps.branchPrs?.(node.repo, `coding/${last.jobId}`)) ?? [];
+        } catch {
+          // B-441-T17: gh did not answer: the job stays unmarked and the next pass checks again.
+          continue;
+        }
+        if (!this.store.grants.markNotified(last.jobId, ctx.now)) continue;
         const pr = node?.prs
           ?.filter((p) => (p.state === 'open' || p.state === 'merged') && own.includes(p.number))
           .sort((a, b) => Number(b.state === 'merged') - Number(a.state === 'merged'))[0];

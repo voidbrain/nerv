@@ -76,7 +76,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-      const arcs = `[...document.querySelectorAll('bx-sunburst-chart g.datum')].map((g) => g.getAttribute('aria-label').split(':')[0])`;
+      const arcs = `[...document.querySelectorAll('bx-sunburst-chart g.bx-chart-datum')].map((g) => g.getAttribute('aria-label').split(':')[0])`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (

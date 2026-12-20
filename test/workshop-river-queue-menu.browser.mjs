@@ -1,6 +1,6 @@
 // @ts-check
 // F-181-T39: each River queue head has its ⋯ (the approved mock, docs/design/river-v2/mock2-1440.png), a 🧱 Bricks
-// bx-menu at the button: a queue running now offers Stack or Unstack (what the head's Stack does) and Ask Misato (what
+// bx-menu at the button: a queue running now offers Stack or Unstack (what a band's Stack does) and Ask Misato (what
 // the Run block's link does); a queue set for later offers Remove, which takes its run out of the saved runs, so its
 // dashed head and its Run block row go. On the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs).
 // F-185-T24 (expectations changed on purpose, the menu grew): a queue + Queue added offers Change model… (a 🧱 Bricks
@@ -77,7 +77,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 3);
         assert.equal(await evaluate(`${more(0)}.getAttribute('aria-label').replace(/\\u00a0/g, ' ')`), w.more);
 
-        // A queue running now, stacked as cards: Unstack folds it to its ticks, as the head's Stack does.
+        // A queue running now, stacked as cards: Unstack folds it to its ticks, as a band's Stack does.
         await evaluate(`${more(0)}.click()`);
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
         assert.deepEqual(await evaluate(items), w.running);
@@ -88,10 +88,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await evaluate(choose(w.running[0]));
         await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
-        assert.equal(
-          await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].getAttribute('aria-pressed')`),
-          'false',
-        );
+        assert.equal(await evaluate(`!${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle')`), true);
         // Folded, the same menu offers Stack again.
         await evaluate(`${more(0)}.click()`);
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);

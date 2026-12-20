@@ -538,7 +538,18 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
             egress: effectiveEgress,
           });
           writeFileSync(profilePath, profile, 'utf8');
-          return ['-f', profilePath, spec.command, ...spec.args];
+          // B-418: sudo's env_reset drops what the owner's process sets, and its rule allows only sandbox-exec, so
+          // under the job user the proxy variables go in after it: `env` runs inside the sandbox, before the command.
+          return spec.jobUser && proxyEnv
+            ? [
+                '-f',
+                profilePath,
+                '/usr/bin/env',
+                ...Object.entries(proxyEnv).map(([k, v]) => `${k}=${v}`),
+                spec.command,
+                ...spec.args,
+              ]
+            : ['-f', profilePath, spec.command, ...spec.args];
         })()
       : buildEvaBwrapArgs(spec.evaClass, {
           workspaceDir,

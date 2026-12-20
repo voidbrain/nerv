@@ -4,7 +4,7 @@
   "parent": "F-228",
   "title": "Design note: package requests, the gate and the threat model",
   "goal": "Design note: package requests, the gate and the threat model",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A job that needs a package stops with a structured request (name, exact version, why); NERV, outside the job sandbox, installs it with --ignore-scripts from the public registry, commits the lockfile change on the job branch and restarts the job; the gate pre-approves a package already used at that same version in another of the owner's repositories (for example @voidbrain/bricks, Angular) or on an allowlist, and any other package needs the owner's tap (a Telegram card); a lane (F-223) never covers a new, unknown package; tests for a pre-approved, an allowlisted, an unknown and a changed-version request, and that no install script runs"
   ],
@@ -30,7 +30,11 @@
     "agentHours": 2
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2129
+    }
+  ],
   "areas": [
     "security"
   ]

@@ -211,12 +211,37 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
     throw new Error(
       `${repoPath} sets extensions.refStorage (reftable): a coding job could write the ref tables git reads, so NERV runs no coding job in it.`,
     );
+  // B-409: git's ref store follows a `commondir` file in GIT_DIR even when GIT_COMMON_DIR is set, and only a job could
+  // have planted one in a checkout's own Git folder. With one there, every ref write through this environment is
+  // refused by git itself (GIT_QUARANTINE_PATH: "ref updates forbidden inside quarantine environment"); reads go on.
+  const planted = !!lstatSync(join(gitDir, 'commondir'), { throwIfNoEntry: false });
   // No fsmonitor, and no recursion into a submodule the job's index names (git would run it with that submodule's own
   // Git folder and config).
   return withGitConfig(
-    { ...base, GIT_DIR: gitDir, GIT_COMMON_DIR: gitDir, GIT_WORK_TREE: resolve(repoPath) },
+    {
+      ...base,
+      GIT_DIR: gitDir,
+      GIT_COMMON_DIR: gitDir,
+      GIT_WORK_TREE: resolve(repoPath),
+      ...(planted ? { GIT_QUARANTINE_PATH: join(gitDir, 'objects') } : {}),
+    },
     { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' },
   );
+}
+
+/**
+ * B-409: the environment for git commands that write refs (the push's remote-tracking refs, the job branch's move).
+ * Git's ref store follows a `commondir` file inside GIT_DIR even when GIT_COMMON_DIR is set, so a repository's own Git
+ * folder holding one, which only a job could have written, is refused before git starts: the push reaches no remote.
+ * `repositoryGitEnv` itself makes git refuse any other ref write there.
+ */
+export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const env = repositoryGitEnv(repoPath, base);
+  if (lstatSync(join(env.GIT_DIR!, 'commondir'), { throwIfNoEntry: false }))
+    throw new Error(
+      `${env.GIT_DIR} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
+    );
+  return env;
 }
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
@@ -365,7 +390,7 @@ function restoreJobHead(worktreePath: string): string {
 async function takeJobCommits(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const own = join(admin, 'objects');
-  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = repositoryGitEnv(repoPath);
+  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = refWriteGitEnv(repoPath);
   const refuse = (what: string) => {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
@@ -471,7 +496,7 @@ export function pushBranchAndOpenPr(
       cwd: repoPath,
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
-      env: repositoryGitEnv(repoPath),
+      env: refWriteGitEnv(repoPath),
       timeout: pushTimeoutMs,
     });
   } catch (e) {
@@ -482,6 +507,12 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
+    // B-467-T04: the PR is open; naming it in the step's record is best effort and never undoes it.
+    try {
+      namePrInSteps({ worktreePath, repoPath, baseBranch, branch }, { remote, head }, prUrl, pushTimeoutMs);
+    } catch (e) {
+      console.error(`PR not named in its step's record: ${e instanceof Error ? e.message : String(e)}`);
+    }
     return { branch, remote, prUrl, head };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
@@ -491,7 +522,7 @@ export function pushBranchAndOpenPr(
         cwd: repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: repositoryGitEnv(repoPath),
+        env: refWriteGitEnv(repoPath),
         timeout: pushTimeoutMs,
       });
     } catch {
@@ -499,6 +530,250 @@ export function pushBranchAndOpenPr(
     }
     throw e;
   }
+}
+
+/**
+ * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
+ * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
+ * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
+ * a branch that names no step falls back to the one task file the pushed head changes and marks `implemented` (none
+ * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
+ * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
+ * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
+ * checkout, so no job-written file is read or run. Returns the commit, or null when the step already names the PR,
+ * there is no step to name it in, or the URL holds no PR number.
+ */
+function namePrInSteps(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch' | 'branch'>,
+  pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
+  prUrl: string,
+  pushTimeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
+  if (!Number.isInteger(pr) || pr < 1) return null;
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
+  const { head, remote } = pushed;
+  const branch = request.branch.trim();
+  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const tasks = step
+    ? [`docs/work/tasks/${step}.json`]
+    : (pushedFiles(request, pushed) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const env = refWriteGitEnv(repoPath);
+  const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
+    execFileSync('git', args, {
+      cwd: repoPath,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: { ...env, ...extra },
+      timeout,
+      ...(input === undefined ? {} : { input }),
+    }).trim();
+  const named = new Map<string, string>();
+  for (const file of tasks) {
+    let task: { id?: unknown; status?: unknown; prs?: unknown };
+    try {
+      task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
+    } catch {
+      continue;
+    }
+    if (step ? task.id !== step : task.status !== 'implemented') continue;
+    const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
+    if (prs.some((p) => p?.pr === pr)) continue;
+    named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
+  }
+  if (named.size !== 1) return null;
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
+  let commit: string;
+  try {
+    const index = { GIT_INDEX_FILE: join(scratch, 'index') };
+    git(['read-tree', head], index);
+    for (const [file, text] of named) {
+      const blob = git(['hash-object', '-w', '--stdin'], index, text);
+      git(['update-index', '--cacheinfo', `100644,${blob},${file}`], index);
+    }
+    const tree = git(['write-tree'], index);
+    const email = 'nerv@users.noreply.invalid';
+    commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
+      GIT_AUTHOR_NAME: 'NERV',
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: 'NERV',
+      GIT_COMMITTER_EMAIL: email,
+    });
+    git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
+  // nothing moved, when a local change touches the step's file), then the branch moves.
+  let checkedOut = '';
+  try {
+    checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
+  } catch {
+    // A detached HEAD: no checkout of the branch here.
+  }
+  if (checkedOut === `refs/heads/${branch}`) git(['read-tree', '-m', '-u', head, commit]);
+  git(['update-ref', `refs/heads/${branch}`, commit, head]);
+  // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
+  const worktreePath = resolve(request.worktreePath);
+  if (worktreePath !== repoPath) {
+    try {
+      const jobEnv = jobWorktreeGitEnv(worktreePath);
+      const jobGit = (args: string[]) =>
+        execFileSync('git', args, { cwd: worktreePath, stdio: 'pipe', encoding: 'utf8', env: jobEnv }).trim();
+      if (jobGit(['rev-parse', '--verify', 'HEAD^{commit}']) === head) {
+        jobGit(['read-tree', '-m', '-u', head, commit]);
+        pointJobHead(worktreePath, commit);
+      }
+    } catch (e) {
+      console.error(
+        `PR #${pr} named in ${commit.slice(0, 8)}, but ${worktreePath} stays at ${head.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return commit;
+}
+
+/**
+ * B-447-T01: the guard and harness files a push may not change under a queue's standing approval: anything in
+ * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired) and every file the
+ * base's `.harness.json` lists as copied, forked or adapted (the guard among them). `harness` is that file's text, or
+ * null when the base has none.
+ */
+export function protectedPushFiles(files: readonly string[], harness: string | null): string[] {
+  const listed = new Set<string>();
+  if (harness !== null) {
+    const parsed = JSON.parse(harness) as Record<string, unknown>;
+    for (const key of ['copied', 'forked', 'adapted']) {
+      const v = parsed[key];
+      const paths = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v) : [];
+      for (const p of paths) if (typeof p === 'string') listed.add(p);
+    }
+  }
+  return files.filter(
+    (f) => f.startsWith('.github/') || f === '.harness.json' || f === '.claude/settings.json' || listed.has(f),
+  );
+}
+
+// B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
+// on POSIX, `taskkill /T` on Windows), exiting non-zero. Git's output passes through this runner, so only the runner
+// holds the caller's pipes: the caller waits for the runner alone, not for git's children (waiting on their inherited pipe
+// held the check to 2245 ms past a 500 ms limit on Windows CI). On Windows the runner waits for taskkill, since a
+// detached one ran after the runner left and git's children were already out of its reach.
+const TREE_RUNNER = `
+const { spawn, spawnSync } = require('node:child_process');
+const [limit, ...args] = JSON.parse(process.argv[1]);
+const win = process.platform === 'win32';
+const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
+let timedOut = false;
+const timer = setTimeout(() => {
+  timedOut = true;
+  if (win) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+  }
+  process.exit(124);
+}, limit);
+child.on('error', () => process.exit(127));
+child.on('close', (code) => {
+  clearTimeout(timer);
+  if (!timedOut) process.exitCode = code ?? 1;
+});
+`;
+
+/**
+ * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
+ * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
+ * with `git ls-remote` (fetched when missing, no ref written), and the files are the trees' difference between that tip
+ * and the approved head, renames split into both paths, replace refs ignored. Any failure to read them asks too.
+ */
+export function standingPushRefusal(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'baseBranch' | 'head' | 'remote'>,
+  timeoutMs = PUSH_TIMEOUT_MS,
+): string | null {
+  const prefix = 'Not covered by the standing approval:';
+  try {
+    const repoPath = jobRepoPath(resolve(request.worktreePath));
+    const env = { ...repositoryGitEnv(repoPath), GIT_NO_REPLACE_OBJECTS: '1' };
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs,
+      });
+    // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
+    // only git leaves its transport (ssh, upload-pack) running.
+    const remoteGit = (...args: string[]) =>
+      execFileSync(process.execPath, ['-e', TREE_RUNNER, JSON.stringify([timeoutMs, ...args])], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs + 10_000,
+      });
+    const remote = request.remote?.trim() || 'origin';
+    const ref = `refs/heads/${request.baseBranch.trim()}`;
+    const tip = remoteGit('ls-remote', '--', remote, ref)
+      .split('\n')
+      .map((l) => l.split('\t'))
+      .find((p) => p[1] === ref)?.[0];
+    if (!tip || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(tip)) throw new Error('no base branch on the remote');
+    const has = () => {
+      try {
+        git('cat-file', '-e', `${tip}^{commit}`);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (!has()) remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!has()) throw new Error('the base commit is missing');
+    const files = git('diff', '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
+      .split('\0')
+      .filter(Boolean);
+    let harness: string | null;
+    try {
+      harness = git('show', `${tip}:.harness.json`);
+    } catch {
+      harness = null; // the base keeps no .harness.json
+    }
+    const hit = protectedPushFiles(files, harness);
+    if (!hit.length) return null;
+    const shown = hit.slice(0, 5).join(', ') + (hit.length > 5 ? ` and ${hit.length - 5} more` : '');
+    return `${prefix} it changes guard or harness files (${shown}).`;
+  } catch {
+    return `${prefix} the files it changes could not be checked.`;
+  }
+}
+
+/**
+ * F-241-T01: the files a pushed head changes against its base branch (the remote's copy, else the local branch), read in
+ * the repository's own checkout like the push; null when git cannot list them.
+ */
+export function pushedFiles(
+  request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch'>,
+  pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
+): string[] | null {
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
+  const base = request.baseBranch.trim();
+  for (const ref of [`refs/remotes/${pushed.remote}/${base}`, `refs/heads/${base}`]) {
+    try {
+      return execFileSync('git', ['diff', '--name-only', '-z', `${ref}...${pushed.head}`, '--'], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env: repositoryGitEnv(repoPath),
+      })
+        .split('\0')
+        .filter(Boolean);
+    } catch {
+      // That base is not here; try the next.
+    }
+  }
+  return null;
 }
 
 /** F-191-T19: the commit a branch points at now. */
@@ -737,11 +1012,57 @@ export async function runCodingJobInWorktree(
     'config',
   );
   const savedConfig = readFileSync(sharedConfig);
+  // B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
+  // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
+  // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
+  type ConfigEntry = { key: string; value: string | undefined };
+  const configScratch = mkdtempSync(join(tmpdir(), 'nerv-config-'));
+  const inScratch = (config: Buffer, git: (file: string) => void) => {
+    const file = join(configScratch, 'config');
+    writeFileSync(file, config);
+    git(file);
+    return readFileSync(file);
+  };
+  const configEntries = (config: Buffer): ConfigEntry[] | undefined => {
+    let out = '';
+    try {
+      inScratch(config, (file) => {
+        out = execFileSync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8', stdio: 'pipe' });
+      });
+    } catch {
+      return undefined; // a config git cannot read is a change
+    }
+    return out
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => {
+        const at = entry.indexOf('\n');
+        return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
+      });
+  };
+  const isBranchKey = (e: ConfigEntry) => e.key.toLowerCase().startsWith('branch.');
+  const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
+  const savedEntries = configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
   const configChanged = () => {
-    if (lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() && readFileSync(sharedConfig).equals(savedConfig))
-      return false;
-    replaceAdminFile(dirname(sharedConfig), 'config', savedConfig);
+    const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
+    const now = isFile ? readFileSync(sharedConfig) : undefined;
+    if (now?.equals(savedConfig)) return false;
+    const current = now && configEntries(now);
+    if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
+    // Put back the saved config, with the branch keys other processes added meanwhile.
+    const had = new Set(savedEntries?.filter(isBranchKey).map((e) => JSON.stringify(e)));
+    const added = (current ?? []).filter((e) => isBranchKey(e) && !had.has(JSON.stringify(e)));
+    replaceAdminFile(
+      dirname(sharedConfig),
+      'config',
+      added.length
+        ? inScratch(savedConfig, (file) => {
+            for (const e of added)
+              execFileSync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true'], { stdio: 'pipe' });
+          })
+        : savedConfig,
+    );
     return true;
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
@@ -839,6 +1160,7 @@ export async function runCodingJobInWorktree(
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
+    rmSync(configScratch, { recursive: true, force: true });
   }
 }
 

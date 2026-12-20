@@ -12,6 +12,7 @@ import {
   type CodingRoute,
 } from './coding-job.ts';
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
+import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -21,7 +22,13 @@ export type { CodingJobSummary } from './coding-job-output.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
 import type { JobEnd } from './queue-grants.ts';
-import { gatePackage, parsePackageRequest, readKnownPackages, type PackageRequest } from './package-request.ts';
+import {
+  gatePackage,
+  parsePackageRequest,
+  readKnownPackages,
+  type GateVerdict,
+  type PackageRequest,
+} from './package-request.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 
@@ -76,6 +83,18 @@ export interface CodingPrProposal {
   line?: CodingJobLine;
 }
 
+/** F-228-T05: the `coding.install_package` card: what the owner sees and what the install is bound to. */
+export interface PackageCard {
+  runId: string;
+  jobId: string;
+  repoId: string;
+  branch: string;
+  name: string;
+  version: string;
+  dev: boolean;
+  why: string;
+}
+
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
@@ -100,6 +119,8 @@ export interface CodingJobDeps {
   packageAllowlist?: () => readonly string[];
   /** F-228-T04: the install outside the sandbox (tests point it at a registry on loopback). */
   installPackage?: (input: InstallInput) => Promise<InstallOutcome>;
+  /** F-228-T05: makes the owner's card for an unknown package; absent, the owner is told in the inbox only. */
+  requestPackageApproval?: (card: PackageCard) => void;
   /** F-185-T04: hears each run's end (completed: ended; anything else: failed, with why), so a queue job's row ends. */
   onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string, end?: JobEnd) => void;
   /**
@@ -175,6 +196,18 @@ export class CodingJobs {
   private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput }>();
   private readonly deps: CodingJobDeps;
   private readonly packageRestarts = new Map<string, number>();
+  /** F-228-T05: finished runs whose unknown package waits for the owner's card, by run id (in memory). */
+  private readonly waitingPackages = new Map<
+    string,
+    {
+      input: CodingJobStart & { jobId: string; runId: string };
+      res: CodingJobResult;
+      pkg: PackageRequest;
+      sortieId: string;
+      /** The job's own line (B-450 notice), so a refusal tells the job, not only the inbox. */
+      tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice;
+    }
+  >();
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
@@ -404,8 +437,10 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
-    const end = (outcome: { result?: CodingJobResult; error?: string }) =>
-      this.deps.onEnded?.({
+    let reported = false;
+    const end = (outcome: { result?: CodingJobResult; error?: string }) => {
+      reported = true;
+      return this.deps.onEnded?.({
         runId,
         repoId: repo.id,
         stepId: input.stepId ?? null,
@@ -413,6 +448,7 @@ export class CodingJobs {
         ...(input.startRef ? { startRef: input.startRef } : {}),
         ...outcome,
       });
+    };
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
     // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
     const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
@@ -510,6 +546,13 @@ export class CodingJobs {
           }
           if (pkg && installed) {
             const id = `${pkg.name}@${pkg.version}`;
+            if (!installed.ok && installed.owner && this.askOwner(input, res, pkg, sortieId, notice)) {
+              // F-228-T05: the owner's card decides; nothing installs and nothing restarts until the tap.
+              const line = `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): ${installed.why}. Your approval card is waiting; nothing is installed until you approve it.`;
+              this.deps.notify(line, undefined, notice('waiting', line));
+              end({ result: res });
+              return res;
+            }
             if (!installed.ok) {
               const line = installed.owner
                 ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
@@ -518,28 +561,17 @@ export class CodingJobs {
               end({ result: res });
               return res;
             }
-            const basePrompt = input.basePrompt ?? input.prompt;
-            const restartId = `${jobId}-p${randomUUID().slice(0, 4)}`;
+            let restartId: string;
             try {
-              this.launch(
-                {
-                  ...input,
-                  basePrompt,
-                  prompt:
-                    `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on ` +
-                    'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
-                  runId: restartId,
-                  // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
-                  ...(input.startRef ? { startRef: installed.commit } : {}),
-                },
-                sortieId,
-              );
+              restartId = this.restartAfterInstall(input, pkg, installed.commit, sortieId);
             } catch (e) {
               const line = `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`;
               this.deps.notify(line, undefined, notice('failed', line));
               end({ result: res });
               return res;
             }
+            // B-410-T01: the restarted job now owns the lane's end, so a throw below reports no second one.
+            reported = true;
             const line = `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`;
             this.deps.notify(line, undefined, notice('started', line));
             // F-223-T03 with F-228: the restarted job carries the lane on; its own end is the one the lane counts.
@@ -558,6 +590,8 @@ export class CodingJobs {
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
               `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
             const done = res.status === 'completed' && res.testResult.passed;
+            // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
+            if (done && !res.limit && input.stepId) this.ownerCheck(repo, res, input.stepId);
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
             if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
@@ -584,7 +618,14 @@ export class CodingJobs {
           end({ error: why });
           return undefined;
         },
-      );
+      )
+      .catch((err: unknown) => {
+        // B-410-T01: a throw in the success handler (handOff, notify, proposePr) still reports the job's end to its lane.
+        const why = err instanceof Error ? err.message : String(err);
+        console.error(`Coding job ${runId}: its end handling threw: ${why}`);
+        if (!reported) end({ error: why });
+        return undefined;
+      });
     this.runs.set(runId, run);
   }
 
@@ -597,6 +638,7 @@ export class CodingJobs {
     res: CodingJobResult,
     pkg: PackageRequest,
     signal: AbortSignal,
+    ownerApproved = false,
   ): Promise<InstallOutcome> {
     const id = `${pkg.name}@${pkg.version}`;
     try {
@@ -604,7 +646,15 @@ export class CodingJobs {
       const repo = repos.find((r) => r.id === input.repoId)!;
       const known = readKnownPackages(repos, repo.id);
       const allow = this.deps.packageAllowlist?.() ?? [];
-      const first = gatePackage(pkg, known, allow);
+      // F-228-T05: the owner's tap covers exactly this package at this version; a refusal of the gate stands, and any
+      // other unknown package in the lockfile still needs its own approval.
+      const gate = (p: { name: string; version: string; integrity?: string }): GateVerdict => {
+        const verdict = gatePackage(p, known, allow);
+        return ownerApproved && verdict.decision === 'owner' && p.name === pkg.name && p.version === pkg.version
+          ? { decision: 'pre-approved', why: `${id} was approved by the owner` }
+          : verdict;
+      };
+      const first = gate(pkg);
       if (first.decision !== 'pre-approved') return { ok: false, why: first.why, owner: [id] };
       const restarts = this.packageRestarts.get(input.jobId) ?? 0;
       if (restarts >= MAX_PACKAGE_RESTARTS)
@@ -615,7 +665,7 @@ export class CodingJobs {
         branch: res.branch,
         baseBranch: repo.defaultBranch,
         request: pkg,
-        gate: (p) => gatePackage(p, known, allow),
+        gate,
         signal,
       });
       if (signal.aborted) return { ok: false, why: 'the job was stopped during the install' };
@@ -624,6 +674,96 @@ export class CodingJobs {
     } catch (e) {
       return { ok: false, why: e instanceof Error ? e.message : String(e) };
     }
+  }
+
+  /** The job restarts on the branch NERV installed the package on, with a prompt that says so. */
+  private restartAfterInstall(
+    input: CodingJobStart & { jobId: string; basePrompt?: string },
+    pkg: PackageRequest,
+    commit: string,
+    sortieId: string,
+  ): string {
+    const basePrompt = input.basePrompt ?? input.prompt;
+    const restartId = `${input.jobId}-p${randomUUID().slice(0, 4)}`;
+    this.launch(
+      {
+        ...input,
+        basePrompt,
+        prompt:
+          `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +
+          'this branch changes package.json and package-lock.json. Run npm ci --offline --ignore-scripts, then continue the step.',
+        runId: restartId,
+        // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
+        ...(input.startRef ? { startRef: commit } : {}),
+      },
+      sortieId,
+    );
+    return restartId;
+  }
+
+  /**
+   * F-228-T05: an unknown package becomes the owner's card (name, exact version, why, repository, job). The request is
+   * kept in memory with the finished run; a card that is never answered installs nothing, and one answered after a
+   * service restart finds nothing waiting. False when no card could be made: the owner is told in the inbox only.
+   */
+  private askOwner(
+    input: CodingJobStart & { jobId: string; runId: string },
+    res: CodingJobResult,
+    pkg: PackageRequest,
+    sortieId: string,
+    tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice,
+  ): boolean {
+    if (!this.deps.requestPackageApproval) return false;
+    try {
+      this.deps.requestPackageApproval({
+        runId: input.runId,
+        jobId: input.jobId,
+        repoId: input.repoId,
+        branch: res.branch,
+        name: pkg.name,
+        version: pkg.version,
+        dev: pkg.dev,
+        why: pkg.why,
+      });
+    } catch (e) {
+      console.error(`Coding job ${input.runId}: the package card was not made: ${e instanceof Error ? e.message : e}`);
+      return false;
+    }
+    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell });
+    return true;
+  }
+
+  /** F-228-T05: the owner approved the card: the install and the restart run now, for exactly that package. */
+  async approvePackage(
+    card: { runId: string; name: string; version: string },
+    sortieId: string,
+  ): Promise<{ jobId: string; package: string; restartId: string }> {
+    const waiting = this.waitingPackages.get(card.runId);
+    if (!waiting || waiting.pkg.name !== card.name || waiting.pkg.version !== card.version)
+      throw new Error(`Nothing is waiting for ${card.name}@${card.version} from job ${card.runId}: ask the job again.`);
+    this.waitingPackages.delete(card.runId);
+    const { input, res, pkg } = waiting;
+    const id = `${pkg.name}@${pkg.version}`;
+    const installed = await this.packageFor(input, res, pkg, new AbortController().signal, true);
+    if (!installed.ok) {
+      const line = `Coding job ${input.runId} (${input.repoId}): you approved ${id}, but the install stopped: ${installed.why}.`;
+      this.deps.notify(line);
+      throw new Error(installed.why);
+    }
+    const restartId = this.restartAfterInstall(input, pkg, installed.commit, sortieId);
+    this.deps.notify(
+      `Coding job ${input.runId} (${input.repoId}) asked for ${id} (${pkg.why}): you approved it; installed on ${res.branch} and restarted as ${restartId}.`,
+    );
+    return { jobId: input.jobId, package: id, restartId };
+  }
+
+  /** F-228-T05: the owner refused the card: the request ends, nothing is installed, and the job's line says so. */
+  refusePackage(card: { runId: string; name: string; version: string }): void {
+    const waiting = this.waitingPackages.get(card.runId);
+    this.waitingPackages.delete(card.runId);
+    const line = `Coding job ${card.runId}: you refused ${card.name}@${card.version}. Nothing was installed and the request ended; the job does not restart (its branch keeps its work).`;
+    // The run has ended, so the job is told on its own line (its notice), which the inbox also shows the owner.
+    this.deps.notify(line, undefined, waiting?.tell('stopped', line));
   }
 
   /** F-185-T04: a failing listener never changes the job's own outcome. */
@@ -673,6 +813,17 @@ export class CodingJobs {
         }),
       );
       return true;
+    }
+  }
+
+  /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
+  private ownerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): void {
+    try {
+      leaveOwnerCheck(repo, res, stepId);
+    } catch (e) {
+      this.deps.notify(
+        `Coding job ${stepId} (${repo.id}) wrote a design document but its owner-check step was not added: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+      );
     }
   }
 

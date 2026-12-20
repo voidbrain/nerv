@@ -6,6 +6,7 @@ import {
   MAX_PLATE_PARTS,
   NUMBER_WORDS,
   parsePrintPartPhrase,
+  phraseLanguage,
   type PreparedPrint,
   type PrintPartReply,
 } from './print-job.ts';
@@ -70,6 +71,8 @@ interface PrintedPart {
   qty: number;
   positions: string[];
   material?: string;
+  /** B-457-T01: the part's nicknames, as Blueprints lists them (blueprints:F-025). */
+  aliases?: string[];
 }
 interface PartFile extends PrintedPart {
   side: 'left' | 'right' | 'none';
@@ -93,9 +96,12 @@ const SIDES: Record<string, 'left' | 'right'> = {
 };
 /**
  * F-121-T06: the owner's words for a part whose Blueprints name differs ("feet / arm / piedino / braccetto, all the
- * same": the AOS 5 foot). Tried only when the words themselves match no printed part.
+ * same": the AOS 5 foot; "pinna": the GPS buzzer fin, owner 2026-12-19). Tried only when the words and the aliases
+ * Blueprints lists match no printed part. B-457-T01: it goes once Blueprints serves the aliases (blueprints:F-025-T01).
  */
 const ALIASES: Record<string, string> = {
+  pinna: 'fin',
+  pinne: 'fin',
   feet: 'foot',
   piede: 'foot',
   piedi: 'foot',
@@ -109,6 +115,10 @@ const ALIASES: Record<string, string> = {
 const ARM_GUARD = /\barm\s+guards?\b/gu;
 /** "entrambi", "tutti e due", "both": the left and the right part. */
 const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
+/** F-121-T06: "una coppia di", "un paio di", "a pair of": one left and one right part. */
+const PAIR = /(?:^|\s)(?:coppia|paio|pair)\s+(?:di|of)(?=\s|$)/gu;
+/** B-455-T01: a plural part word ("piedini", "braccetti", "feet"): with no side, the left and right pair. */
+const plural = (word: string) => word === 'feet' || (word.length > 3 && /[is]$/u.test(word));
 /** "sx e dx", "left and right", "un piedino sx, uno dx". */
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 const FILLER = new Set(['il', 'lo', 'la', 'i', 'gli', 'le', 'the', 'di', 'del', 'dei', 'of', 'copie', 'copies']);
@@ -126,6 +136,8 @@ interface Wanted {
   words: string[];
   side?: 'left' | 'right' | 'both';
   count?: number;
+  /** B-455-T01: a pair was asked ("i piedini", "una coppia di"): one of each side unless a count says more. */
+  pair?: boolean;
 }
 
 /**
@@ -134,6 +146,7 @@ interface Wanted {
  */
 export function wantedParts(text: string, one = false): Wanted[] {
   const pieces = fold(text)
+    .replace(PAIR, ' @pair ')
     .replace(BOTH, ' @both ')
     .split(AND)
     .map((piece) => piece.trim())
@@ -143,6 +156,7 @@ export function wantedParts(text: string, one = false): Wanted[] {
     for (const word of piece.split(/\s+/u)) {
       const count = /^\d{1,3}$/u.test(word) ? Number(word) : NUMBER_WORDS[word];
       if (word === '@both') item.side = 'both';
+      else if (word === '@pair') Object.assign(item, { side: 'both', pair: true });
       else if (SIDES[word]) item.side = SIDES[word];
       else if (count !== undefined && item.count === undefined && !item.words.length) item.count = count;
       else if (!FILLER.has(word)) item.words.push(word);
@@ -184,14 +198,19 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       if (/not found/i.test((e as Error).message)) continue;
       return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
     }
-    return preparePlate(drone, attempt.part, parsed.count, Boolean(parsed.one), read);
+    return preparePlate(drone, attempt.part, parsed.count, Boolean(parsed.one), read, phraseLanguage(phrase));
   }
-  return ask(`FPVBuddy has no drone named in "${parsed.target ?? parsed.words}". Which drone should I print for?`);
+  const named = parsed.target ?? parsed.words;
+  return ask(
+    phraseLanguage(phrase) === 'it'
+      ? `FPVBuddy non ha un drone in "${named}". Per quale drone stampo?`
+      : `FPVBuddy has no drone named in "${named}". Which drone should I print for?`,
+  );
 }
 
 const label = (part: PartFile) => `${part.name}${part.side !== 'none' ? ` (${part.side})` : ''}`;
-const listed = (items: string[]) =>
-  items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? '');
+const listed = (items: string[], and = 'and') =>
+  items.length > 1 ? `${items.slice(0, -1).join(', ')} ${and} ${items.at(-1)}` : (items[0] ?? '');
 
 async function preparePlate(
   drone: Drone,
@@ -199,7 +218,9 @@ async function preparePlate(
   count: number | undefined,
   one: boolean,
   read: GrantedRead,
+  lang: 'it' | 'en',
 ): Promise<Preparation> {
+  const it = lang === 'it';
   if (!drone.blueprint) return notSliced(`${drone.name} names no blueprint in FPVBuddy, so it has no part files yet.`);
   const { id: blueprint, version } = drone.blueprint;
   const who = `${drone.name} (${blueprint} ${version})`;
@@ -221,34 +242,54 @@ async function preparePlate(
         const names = printed.map((p) => p.name).join(', ');
         return ask(
           picked === 'none'
-            ? `${who} has no printed part "${said}" in Blueprints. Its printed parts: ${names || 'none'}. Which one?`
-            : `"${said}" matches several printed parts of ${who}: ${picked}. Which one?`,
+            ? it
+              ? `${who} non ha la parte stampata "${said}" in Blueprints. Le sue parti stampate: ${names || 'nessuna'}. Quale?`
+              : `${who} has no printed part "${said}" in Blueprints. Its printed parts: ${names || 'none'}. Which one?`
+            : it
+              ? `"${said}" corrisponde a più parti stampate di ${who}: ${picked}. Quale?`
+              : `"${said}" matches several printed parts of ${who}: ${picked}. Which one?`,
         );
       }
       for (const part of picked) {
-        const copies = item.count === undefined && count === undefined ? part.qty : (item.count ?? 1) * (count ?? 1);
+        const copies =
+          item.count === undefined && count === undefined
+            ? item.pair
+              ? 1
+              : part.qty
+            : (item.count ?? 1) * (count ?? 1);
         const same = plate.find((p) => p.part.part === part.part);
         if (same) same.copies += copies;
         else plate.push({ part, copies });
       }
     }
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
-    if (!plate.length || total < 1) return ask(`Which printed part of ${who} should I print?`);
+    if (!plate.length || total < 1)
+      return ask(it ? `Quale parte stampata di ${who} stampo?` : `Which printed part of ${who} should I print?`);
     if (total > MAX_PLATE_COPIES || plate.length > MAX_PLATE_PARTS)
       return notSliced(
-        `${total} pieces of ${plate.length} parts are too many for one plate of the A1 (at most ${MAX_PLATE_COPIES} pieces of ${MAX_PLATE_PARTS} parts); ask for fewer copies.`,
+        it
+          ? `${total} pezzi di ${plate.length} parti sono troppi per un piatto dell'A1 (al massimo ${MAX_PLATE_COPIES} pezzi di ${MAX_PLATE_PARTS} parti); chiedi meno copie.`
+          : `${total} pieces of ${plate.length} parts are too many for one plate of the A1 (at most ${MAX_PLATE_COPIES} pieces of ${MAX_PLATE_PARTS} parts); ask for fewer copies.`,
       );
     const what = listed(plate.map((p) => `${label(p.part)} x${p.copies}`));
     // F-121-T06: one plate, one profile and one material: else the owner picks.
     const profiles = new Set(plate.map((p) => `${p.part.printProfile ?? ''}\u0000${p.part.material ?? ''}`));
-    if (profiles.size > 1)
+    if (profiles.size > 1) {
+      const each = plate
+        .map(
+          (p) =>
+            `${label(p.part)}: ${p.part.printProfile ?? (it ? 'nessun profilo' : 'no profile')}, ${p.part.material ?? (it ? 'materiale non indicato' : 'material not set')}`,
+        )
+        .join('; ');
       return ask(
-        `${what} for ${who} need different print profiles or materials (${plate
-          .map(
-            (p) => `${label(p.part)}: ${p.part.printProfile ?? 'no profile'}, ${p.part.material ?? 'material not set'}`,
-          )
-          .join('; ')}), so they cannot share one plate. Which should I print first?`,
+        it
+          ? `${listed(
+              plate.map((p) => `${label(p.part)} x${p.copies}`),
+              'e',
+            )} per ${who} richiedono profili di stampa o materiali diversi (${each}), quindi non stanno su un solo piatto. Quale stampo per prima?`
+          : `${what} for ${who} need different print profiles or materials (${each}), so they cannot share one plate. Which should I print first?`,
       );
+    }
     const files: { path: string; sha256: string; content: Buffer; name: string }[] = [];
     for (const { part } of plate) {
       const file = await readPartFile(part, target, who, read);
@@ -298,7 +339,9 @@ async function pickParts(
   const words = item.words.filter((w) => w !== position);
   const matching = (named: string[]) =>
     printed.filter((p) => {
-      const have = fold(`${p.part.replace(/-/g, ' ')} ${p.name}`)
+      const have = fold(
+        `${p.part.replace(/-/g, ' ')} ${p.name} ${(Array.isArray(p.aliases) ? p.aliases.filter((a) => typeof a === 'string') : []).join(' ')}`,
+      )
         .split(/\s+/u)
         .map(stem);
       return named.every((w) => have.includes(w)) && (!position || p.positions.includes(position));
@@ -310,6 +353,14 @@ async function pickParts(
   }
   const details: PartFile[] = [];
   for (const c of candidates.slice(0, 8)) details.push(await detail(c.part));
+  // B-455-T01: "i piedini" with no side, for a part kept as a left and a right one: the pair.
+  if (
+    !item.side &&
+    words.some(plural) &&
+    details.some((d) => d.side === 'left') &&
+    details.some((d) => d.side === 'right')
+  )
+    Object.assign(item, { side: 'both', pair: true });
   const sides = item.side === 'both' ? (['left', 'right'] as const) : [item.side];
   const picked: PartFile[] = [];
   for (const side of sides) {

@@ -26,6 +26,7 @@ import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueu
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { UNDOABLE_WORDS, type UndoableNeed } from './queue-undoable.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -116,8 +117,8 @@ export interface QueueNext {
 /**
  * B-435-T04: why a step that could be work is not frozen: it waits on a prerequisite still open (`on`), is held by
  * another queue's batch, is done in a batch whose PR is still open, is drafted for a night, waits on a release of `on`,
- * or was skipped twice, or (B-445-T01, `once`) skipped with nothing changed for it since; `none` when no step in the
- * graph is ready for an agent at all.
+ * or was skipped twice, or (B-445-T01, `once`) skipped with nothing changed for it since, or (B-467) its task file says a
+ * job cannot finish it; `none` when no step in the graph is ready for an agent at all.
  */
 export type StuckReason =
   | { kind: 'prerequisite'; step: string; on: string }
@@ -126,6 +127,7 @@ export type StuckReason =
   | { kind: 'night'; step: string }
   | { kind: 'release'; step: string; on: string }
   | { kind: 'skipped'; step: string; note: string; once?: true }
+  | { kind: 'undoable'; step: string; need: UndoableNeed }
   | { kind: 'none' };
 
 /** B-435-T04: a stuck queue's reasons, kept until a batch is frozen; `said` is when its card went out. */
@@ -135,6 +137,9 @@ export interface QueueStuck {
   since: string;
   said: string | null;
 }
+
+/** B-445-T05: the taken steps a freeze note names, the first in Workshop order. */
+const TAKEN_SAID = 5;
 
 /** B-435-T04: the reasons kept for a stuck queue, the first in Workshop order. */
 const STUCK_REASONS = 10;
@@ -631,7 +636,12 @@ export class QueueStore {
    * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
    * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
    * run's `steps`) go first, in their order. B-445-T02: a step in `shipped` (step to the merged PR or main commit that
-   * names it) is frozen with a "verify and close" brief, not as a full coding job.
+   * names it) is frozen with a "verify and close" brief, not as a full coding job. B-445-T05: a step done in any
+   * queue's batch (its PR open or not known yet), open in another queue's batch, or named by an open PR (`openPrs`, step
+   * to PR number, or an open PR in its record) is left out and the note says where. B-445-T06: the frozen steps are
+   * marked as the graph is now, so a skip their job makes before the supervisor looks holds in every queue. B-467: a
+   * step in `undoable` (its task file says a job cannot finish it) is neither carried nor frozen, unless the owner names
+   * it, and the note says why.
    */
   next(
     queue: number,
@@ -640,12 +650,14 @@ export class QueueStore {
     unreleased: ReadonlyMap<string, string> = new Map(),
     named: readonly string[] = [],
     shipped: ReadonlyMap<string, string> = new Map(),
+    openPrs: ReadonlyMap<string, number> = new Map(),
+    undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
     const last = this.current(queue);
     this.refuseUnclosed(queue, last);
-    const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named);
+    const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
       this.stuck(queue, reasons(), now);
@@ -661,6 +673,7 @@ export class QueueStore {
         ]),
     );
     const batch = this.freeze(queue, steps, now, { briefs });
+    this.seeOpen(nodes);
     return {
       frozen: true,
       batch,
@@ -679,10 +692,14 @@ export class QueueStore {
     now: Date,
     unreleased: ReadonlyMap<string, string>,
     named: readonly string[],
+    openPrs: ReadonlyMap<string, number> = new Map(),
+    undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const taken = new Set<string>();
     // B-435-T04: why each held step is held, for the stuck card.
     const held = new Map<string, StuckReason>();
+    // B-445-T05: where a step done, running or in an open PR is, for the freeze note.
+    const takenBy = new Map<string, string>();
     // B-435: another queue's current batch holds its open and skipped steps, and a step it skipped in the batch before
     // waits as its note said (its done steps follow the rule below).
     for (const other of this.batches().keys()) {
@@ -695,21 +712,36 @@ export class QueueStore {
         if (!held.has(step)) held.set(step, { kind: 'queue', step, queue: other });
       };
       for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) hold(s.step);
+      for (const s of cur.steps)
+        if (s.state === 'open') takenBy.set(s.step, `taken by ${queueName(other)} batch ${cur.batch} (open)`);
       if (cur.batch > 1 && !stopped)
         for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
-    // queue job's PR yet, so the week bounds the wait; a step marked done with no PR is not held (review of #1872).
+    // queue job's PR yet, so the week bounds the wait. B-445-T05: in any queue, the same one included, and with no PR
+    // too: a queue job marks its step done before NERV opens its PR (2026-12-19: one step done ten times).
     const prOf = new Map(nodes.map((n) => [n.id, n.prs]));
     const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
-    for (const { step, pr } of this.db
-      .prepare("SELECT step, pr FROM queue_steps WHERE state = 'done' AND pr IS NOT NULL AND updated >= ?")
-      .all(since) as { step: string; pr: number }[])
-      if (!prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) {
-        taken.add(step);
-        if (!held.has(step)) held.set(step, { kind: 'pr', step, pr });
-      }
+    for (const { queue: q, batch, step, pr } of this.db
+      .prepare(
+        "SELECT queue, batch, step, pr FROM queue_steps WHERE state = 'done' AND updated >= ? ORDER BY updated DESC",
+      )
+      .all(since) as { queue: number; batch: number; step: string; pr: number | null }[]) {
+      if (pr !== null && prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) continue;
+      taken.add(step);
+      if (!held.has(step)) held.set(step, pr === null ? { kind: 'queue', step, queue: q } : { kind: 'pr', step, pr });
+      if (!takenBy.has(step))
+        takenBy.set(step, `taken by ${queueName(q)} batch ${batch}${pr === null ? ' (done)' : `, PR #${pr}`}`);
+    }
+    // B-445-T05: a step an open PR names, by its title or branch (`openPrs`) or in its record's PRs.
+    for (const n of nodes) {
+      const pr = openPrs.get(n.id) ?? (n.prs ?? []).find((p) => p.state?.toLowerCase() === 'open')?.number;
+      if (pr === undefined) continue;
+      taken.add(n.id);
+      if (!held.has(n.id)) held.set(n.id, { kind: 'pr', step: n.id, pr });
+      if (!takenBy.has(n.id)) takenBy.set(n.id, `taken: open PR #${pr} names it`);
+    }
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
     for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[]) {
       taken.add(step);
@@ -734,6 +766,9 @@ export class QueueStore {
       }
       unchanged.set(h.step, h.note);
       taken.add(h.step);
+      // B-445-T06: the queue's own last batch says it below ("not carried").
+      if (!takenBy.has(h.step) && !(h.queue === queue && h.batch === last?.batch))
+        takenBy.set(h.step, `skipped in ${queueName(h.queue)} batch ${h.batch} (${h.note}), unchanged since`);
       if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
     }
     const first = namedSteps(named, nodes, { taken, earlier });
@@ -753,15 +788,32 @@ export class QueueStore {
     }
     first.steps.forEach((s) => taken.add(s));
     first.steps = kept;
+    // B-467: a step its task file says a job cannot finish is neither carried nor frozen; the owner naming it overrides.
+    const left = [...undoable.keys()]
+      .filter((s) => !taken.has(s))
+      .sort(
+        (a, b) => (node.get(a)?.placement ?? Infinity) - (node.get(b)?.placement ?? Infinity) || a.localeCompare(b),
+      );
+    for (const s of left) {
+      taken.add(s);
+      held.set(s, { kind: 'undoable', step: s, need: undoable.get(s)! });
+    }
+    notes.push(...left.slice(0, TAKEN_SAID).map((s) => `${s} left out: ${UNDOABLE_WORDS[undoable.get(s)!]}`));
+    if (left.length > TAKEN_SAID) notes.push(`${left.length - TAKEN_SAID} more left out that a job cannot finish`);
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
+      const twice = before?.steps.some((b) => b.step === s.step && b.state === 'skipped');
       if (s.state === 'skipped' && unchanged.has(s.step))
-        notes.push(`${s.step} not carried: skipped (${s.note ?? 'no reason'}), unchanged since`);
+        notes.push(
+          twice
+            ? `${s.step} skipped twice: ${s.note ?? 'no reason'}`
+            : `${s.step} not carried: skipped (${s.note ?? 'no reason'}), unchanged since`,
+        );
       if (s.state !== 'skipped' || taken.has(s.step)) continue;
       const n = node.get(s.step);
-      if (before?.steps.some((b) => b.step === s.step && b.state === 'skipped')) {
+      if (twice) {
         notes.push(`${s.step} skipped twice: ${s.note ?? 'no reason'}`);
         taken.add(s.step);
         held.set(s.step, { kind: 'skipped', step: s.step, note: s.note ?? '' });
@@ -790,6 +842,13 @@ export class QueueStore {
             ratio,
             unreleased: new Set(unreleased.keys()),
           });
+    // B-445-T05: each step an agent could start but that is taken, with where, in Workshop order (at most TAKEN_SAID).
+    const said = open
+      .filter((n) => takenBy.has(n.id) && n.kind === 'step' && agentCanStart(n) && !waitsOnPrerequisite(n, node))
+      .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id))
+      .map((n) => `${n.id} ${takenBy.get(n.id)}`);
+    notes.push(...said.slice(0, TAKEN_SAID));
+    if (said.length > TAKEN_SAID) notes.push(`${said.length - TAKEN_SAID} more taken`);
     // F-185-T22: each step an agent could start but for an unreleased prerequisite, with the reason.
     for (const n of open)
       if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
@@ -804,11 +863,20 @@ export class QueueStore {
   seeOpen(nodes: readonly WorkGraphNode[]): void {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const keep = this.db.prepare('INSERT OR REPLACE INTO queue_seen_marks(step, mark) VALUES(?, ?)');
+    const open: string[] = [];
     for (const queue of this.batches().keys())
       for (const s of this.current(queue)!.steps) {
-        const n = s.state === 'open' && byId.get(s.step);
+        if (s.state !== 'open') continue;
+        open.push(s.step);
+        const n = byId.get(s.step);
         if (n) keep.run(s.step, skipMark(n, byId));
       }
+    // B-449-T04: a mark is read only for a step still open in a current batch. Every other mark is pruned: steps of
+    // closed batches and done or skipped steps of an open batch. An open step whose node this read lacks keeps its
+    // last mark, so a skip made next is still marked.
+    this.db
+      .prepare('DELETE FROM queue_seen_marks WHERE step NOT IN (SELECT value FROM json_each(?))')
+      .run(JSON.stringify(open));
   }
 
   /**
@@ -835,10 +903,14 @@ export class QueueStore {
    * B-445-T01: the skips that still hold, in any queue: the step's latest batch row is a skip, marked when it was made,
    * and the step's mark now is the same. The owner frees one by freezing it by hand, or (a first one) by naming it.
    */
-  private heldSkips(byId: ReadonlyMap<string, WorkGraphNode>): { step: string; note: string; skips: number }[] {
+  private heldSkips(
+    byId: ReadonlyMap<string, WorkGraphNode>,
+  ): { step: string; note: string; skips: number; queue: number; batch: number }[] {
     return this.latestSkips().flatMap((r) => {
       const n = byId.get(r.step);
-      return n && r.mark === skipMark(n, byId) ? [{ step: r.step, note: r.note ?? '', skips: r.skips }] : [];
+      return n && r.mark === skipMark(n, byId)
+        ? [{ step: r.step, note: r.note ?? '', skips: r.skips, queue: r.queue, batch: r.batch }]
+        : [];
     });
   }
 
@@ -850,14 +922,29 @@ export class QueueStore {
     return this.latestSkips().map((r) => ({ step: r.step, mark: r.mark }));
   }
 
-  private latestSkips(): { step: string; note: string | null; mark: string; skips: number }[] {
+  private latestSkips(): {
+    step: string;
+    note: string | null;
+    mark: string;
+    skips: number;
+    queue: number;
+    batch: number;
+  }[] {
     const rows = this.db
       .prepare(
-        'SELECT s.step, s.state, s.note, m.mark, m.skips FROM queue_steps s ' +
+        'SELECT s.step, s.state, s.note, m.mark, m.skips, s.queue, s.batch FROM queue_steps s ' +
           'JOIN queue_batches b ON b.queue = s.queue AND b.batch = s.batch ' +
           'JOIN queue_skip_marks m ON m.step = s.step ORDER BY b.frozen, s.queue, s.batch',
       )
-      .all() as { step: string; state: string; note: string | null; mark: string; skips: number }[];
+      .all() as {
+      step: string;
+      state: string;
+      note: string | null;
+      mark: string;
+      skips: number;
+      queue: number;
+      batch: number;
+    }[];
     const latest = new Map(rows.map((r) => [r.step, r]));
     return [...latest.values()].filter((r) => r.state === 'skipped');
   }
@@ -886,8 +973,8 @@ export class QueueStore {
   /**
    * B-435-T04 (review of #1884): the queue's kept stuck reasons as they stand now, so a card held through quiet hours
    * is true when said: null, and the row dropped, when the queue moved on, is a night queue, has an unclosed batch, or
-   * its next freeze would take a step now; else the reasons now, kept silently. An unreleased prerequisite cannot be
-   * read here: one kept still holds.
+   * its next freeze would take a step now; else the reasons now, kept silently. An unreleased prerequisite or an open
+   * PR cannot be read here: one kept still holds; so does (B-467) a step kept as one a job cannot finish.
    */
   stuckNow(
     queue: number,
@@ -914,7 +1001,22 @@ export class QueueStore {
         r.kind === 'release' ? [[r.on, `${r.on} unreleased`] as const] : [],
       ),
     );
-    const plan = this.plan(queue, last, nodes, now, unreleased, named);
+    // B-445-T05: nor the open PRs: one kept still holds, unless the graph shows it closed.
+    const closed = (step: string, pr: number) =>
+      nodes.some(
+        (n) => n.id === step && (n.prs ?? []).some((p) => p.number === pr && p.state?.toLowerCase() === 'closed'),
+      );
+    const openPrs = new Map(
+      (JSON.parse(row.reasons) as StuckReason[]).flatMap((r) =>
+        r.kind === 'pr' && !closed(r.step, r.pr) ? [[r.step, r.pr] as const] : [],
+      ),
+    );
+    const undoable = new Map(
+      (JSON.parse(row.reasons) as StuckReason[]).flatMap((r) =>
+        r.kind === 'undoable' ? [[r.step, r.need] as const] : [],
+      ),
+    );
+    const plan = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
     if (plan.steps.length) return drop();
     const reasons = plan.reasons();
     this.db
@@ -1201,8 +1303,8 @@ function stuckCauses(reasons: readonly StuckReason[]): string[] {
           ? `pr:${r.pr}`
           : r.kind === 'release'
             ? `release:${r.on}`
-            : r.kind === 'skipped'
-              ? `skipped:${r.step}`
+            : r.kind === 'skipped' || r.kind === 'undoable'
+              ? `${r.kind}:${r.step}`
               : r.kind;
   return [...new Set(reasons.map(key))].sort();
 }

@@ -6,15 +6,21 @@
 // opener. Invented steps and repositories only; nothing reaches GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { approveQueueAllow, nightRequest, parseNightCard, type StartBatchCard } from '../src/queue-start.ts';
+import {
+  allowRequest,
+  approveQueueAllow,
+  nightRequest,
+  parseNightCard,
+  type StartBatchCard,
+} from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -68,7 +74,22 @@ interface Row {
   approvalId: string;
 }
 
-function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runner?: RunnerChoice } = {}) {
+function setup(
+  options: {
+    nodes?: WorkGraphNode[];
+    language?: 'en' | 'it';
+    runner?: RunnerChoice;
+    agentFile?: string;
+    /** B-447-T01: files on main before the job starts (path -> content). */
+    baseFiles?: Record<string, string>;
+    /** B-447-T01: the fake agent moves this file (from -> to) instead of writing one. */
+    agentMove?: [string, string];
+    /** B-447-T01: the fake agent adds a second commit and points the shared refs/remotes/origin/main at its first. */
+    agentForgeBase?: boolean;
+    /** B-447-T07: the base branch is gone from the remote when the job's push is checked. */
+    baseGoneFromRemote?: boolean;
+  } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
   dirs.push(root);
   const origin = join(root, 'origin.git');
@@ -76,6 +97,10 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
   const repo = join(root, 'alpha');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   writeFileSync(join(repo, 'a.txt'), '1\n');
+  for (const [file, content] of Object.entries(options.baseFiles ?? {})) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
+    writeFileSync(join(repo, file), content);
+  }
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'a');
   git(repo, 'remote', 'add', 'origin', origin);
@@ -93,9 +118,22 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     runnerFor: () => async (worktree, prompt) => {
       agents.push(prompt);
       if (hold) await hold;
-      writeFileSync(join(worktree, `b-${agents.length}.txt`), 'b\n');
+      if (options.agentMove) git(worktree, 'mv', ...options.agentMove);
+      else {
+        const file = options.agentFile ?? `b-${agents.length}.txt`;
+        mkdirSync(dirname(join(worktree, file)), { recursive: true });
+        writeFileSync(join(worktree, file), 'b\n');
+      }
       git(worktree, 'add', '.');
       git(worktree, 'commit', '-qm', `step ${agents.length}`);
+      if (options.agentForgeBase) {
+        // A harmless second commit, and the shared copy of main moved onto the first: locally only it looks changed.
+        writeFileSync(join(worktree, 'c.txt'), 'c\n');
+        git(worktree, 'add', '.');
+        git(worktree, 'commit', '-qm', 'harmless');
+        git(worktree, 'update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+      }
+      if (options.baseGoneFromRemote) git(origin, 'update-ref', '-d', 'refs/heads/main');
       return ok;
     },
     notify: (line, actor, notice) => store.addCodingJobNotice(line, actor, notice),
@@ -110,34 +148,39 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
   const requests: { tool: string; request: string }[] = [];
   let clock: Date | null = null;
   let quietEnd: Date | null = null;
+  let quietStart: Date | null = null;
   let runner: RunnerChoice = options.runner ?? { runner: 'claude', model: 'default' };
-  const supervisor = new QueueSupervisor({
-    db: store.db,
-    settings: () => store.forecastSettings().get(),
-    nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
-    repos: () => ['alpha'],
-    queueRunner: () => runner,
-    localModel: () => undefined,
-    language: () => options.language ?? 'en',
-    timeZone: () => 'UTC',
-    note: () => undefined,
-    approval: (id) =>
-      (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
-        { decision: string | null; expires: string } | undefined) ?? null,
-    // As Runtime.act: one owner sortie and the gate; the card waits for the owner.
-    act: async (action) => {
-      requests.push({ tool: action.tool, request: action.request });
-      const sortie = store.ledger.openSortie('owner', action.request.slice(0, 200), 'trusted');
-      const r = store.runAction(sortie, { tool: action.tool, stage: 'production', args: action.args });
-      return { ...(r.approvalId ? { approvalId: r.approvalId } : {}), outcome: r.outcome, reason: r.reason };
-    },
-    // The nervous RPCs, called in-process here.
-    startStep: async (p) => store.queueStartStep(p),
-    stopJob: async (q) => store.queueStopJob(q),
-    coverBatch: async (p) => store.queueCoverBatch(p),
-    now: () => clock ?? new Date(),
-    quietEnd: () => quietEnd,
-  });
+  // B-463-T01: a restart is a new supervisor on the same database.
+  const newSupervisor = () =>
+    new QueueSupervisor({
+      db: store.db,
+      settings: () => store.forecastSettings().get(),
+      nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
+      repos: () => ['alpha'],
+      queueRunner: () => runner,
+      localModel: () => undefined,
+      language: () => options.language ?? 'en',
+      timeZone: () => 'UTC',
+      note: () => undefined,
+      approval: (id) =>
+        (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
+          { decision: string | null; expires: string } | undefined) ?? null,
+      // As Runtime.act: one owner sortie and the gate; the card waits for the owner.
+      act: async (action) => {
+        requests.push({ tool: action.tool, request: action.request });
+        const sortie = store.ledger.openSortie('owner', action.request.slice(0, 200), 'trusted');
+        const r = store.runAction(sortie, { tool: action.tool, stage: 'production', args: action.args });
+        return { ...(r.approvalId ? { approvalId: r.approvalId } : {}), outcome: r.outcome, reason: r.reason };
+      },
+      // The nervous RPCs, called in-process here.
+      startStep: async (p) => store.queueStartStep(p),
+      stopJob: async (q) => store.queueStopJob(q),
+      coverBatch: async (p) => store.queueCoverBatch(p),
+      now: () => clock ?? new Date(),
+      quietEnd: () => quietEnd,
+      quietStart: () => quietStart,
+    });
+  let supervisor = newSupervisor();
   const rows = (): Row[] =>
     (
       store.db
@@ -159,7 +202,10 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     dbPath: join(root, 'nerv.db'),
     repo,
     origin,
-    supervisor,
+    get supervisor() {
+      return supervisor;
+    },
+    restart: () => (supervisor = newSupervisor()),
     requests,
     opened,
     agents,
@@ -187,8 +233,11 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
       };
     },
     setClock: (d: Date) => (clock = d),
-    /** F-185-T35: quiet hours run until this time (null: they do not run). */
-    setQuietEnd: (d: Date | null) => (quietEnd = d),
+    /** F-185-T35: quiet hours run until this time (null: they do not run); B-463-T01: they began at `start`. */
+    setQuietEnd: (d: Date | null, start: Date | null = d && new Date(d.getTime() - 14 * 3_600_000)) => {
+      quietEnd = d;
+      quietStart = start;
+    },
     setRunner: (r: RunnerChoice) => (runner = r),
     queues: store.queues(),
   };
@@ -200,6 +249,17 @@ const approveAllow = (h: ReturnType<typeof setup>) => {
   const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
   assert.equal(out.error, undefined, 'the queue card approves its grant');
   return card;
+};
+
+// B-447-T03: after a coverBatch refusal the batch asks with the owner's card: made through the gate as the
+// supervisor's act makes it, it waits for the owner, neither approved nor covered by the grant.
+const askWithCard = (h: ReturnType<typeof setup>, card: StartBatchCard) => {
+  const sortie = h.store.ledger.openSortie('owner', `Q-0${card.queue} batch ${card.batch}`, 'trusted');
+  const r = h.store.runAction(sortie, { tool: 'queue.start_batch', stage: 'production', args: { ...card } });
+  assert.ok(r.approvalId, `the owner's card was made: ${r.reason ?? ''}`);
+  const row = h.rows().find((x) => x.approvalId === r.approvalId)!;
+  assert.equal(row.decision, null, 'the card waits for the owner');
+  assert.equal(row.source, null, 'no grant approved it');
 };
 
 describe(
@@ -218,7 +278,7 @@ describe(
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
       assert.equal(
         h.requests[0]!.request,
-        "Q-01 runs on claude until you stop it: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
+        "Q-01 runs on claude until you stop it (repository: alpha): each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -278,6 +338,54 @@ describe(
           .sort(),
         ['coding.push_pr', 'queue.allow'],
       );
+    });
+
+    // B-447-T03: Store.queueCoverBatch refuses what the grant may not cover; nothing is written, so the batch asks
+    // with the owner's card.
+    it('coverBatch refuses a batch of a paused queue and writes no card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const grant = h.grantId()!;
+      await h.supervisor.tick();
+      await h.settled();
+      const card = h.of('queue.start_batch')[0]!.args as unknown as StartBatchCard;
+      const before = h.rows().length;
+      // The Pause as the owner's button makes it: it also ends the grant, and the store names the Pause.
+      h.queues.setControl(1, 'paused');
+      const next = { ...card, batch: card.batch + 1 };
+      assert.throws(
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card: next }),
+        /Q-01 is paused or stopped\./,
+      );
+      assert.equal(h.rows().length, before, 'no card was made or approved');
+      assert.equal(h.queues.grants.get(1, card.batch + 1), null, 'no batch grant was claimed');
+      askWithCard(h, next);
+    });
+
+    it('coverBatch refuses a batch that is not waiting for its start and writes no second card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const grant = h.grantId()!;
+      await h.supervisor.tick();
+      await h.settled();
+      const card = h.of('queue.start_batch')[0]!.args as unknown as StartBatchCard;
+      assert.equal(h.queues.grants.get(1, card.batch)!.state, 'approved', 'the batch already started');
+      const before = h.rows().length;
+      assert.throws(
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card }),
+        /batch 1 of Q-01 is not waiting for its start\./,
+      );
+      // A batch that was never proposed is refused the same way.
+      assert.throws(
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card: { ...card, batch: card.batch + 1 } }),
+        /is not waiting for its start\./,
+      );
+      assert.equal(h.rows().length, before, 'no second card was made');
+      askWithCard(h, { ...card, batch: card.batch + 1 });
     });
 
     it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
@@ -401,7 +509,10 @@ describe(
       await h.supervisor.tick();
       const until = new Date(at).toISOString();
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', until });
-      assert.match(h.requests[0]!.request, /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it:/);
+      assert.match(
+        h.requests[0]!.request,
+        /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it \(repository: alpha\):/,
+      );
       approveAllow(h);
       h.hold();
       await h.supervisor.tick();
@@ -444,7 +555,7 @@ describe(
       await h.supervisor.tick();
       assert.equal(
         h.requests[0]!.request,
-        'Q-01 gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
+        'Q-01 gira su claude finché non la fermi (repository: alpha): ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
       );
     });
 
@@ -519,6 +630,16 @@ describe(
       assert.equal(h.grantId(), undefined, 'nothing approved');
       approveAllow(h);
       assert.ok(h.grantId());
+    });
+
+    it('B-462-T01: a Telegram tap relayed by the main base (peer:<id>) approves the queue card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
+      const out = h.store.decide(card.approvalId, 'approve', 'peer:NERV-01') as { error?: string };
+      assert.equal(out.error, undefined);
+      assert.ok(h.grantId(), 'the relayed tap approved the grant');
     });
 
     it('review 2: a Stop from another connection cannot land between the push check and its approval', async () => {
@@ -751,7 +872,10 @@ describe(
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', steps: 1 });
-      assert.match(h.requests[0]!.request, /^Q-01 runs on claude for 1 step or until you stop it:/);
+      assert.match(
+        h.requests[0]!.request,
+        /^Q-01 runs on claude for 1 step or until you stop it \(repository: alpha\):/,
+      );
       approveAllow(h);
       await h.supervisor.tick();
       await h.settled();
@@ -780,6 +904,105 @@ describe(
       assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the push asks');
       await h.supervisor.tick();
       assert.equal(h.grantId(), undefined, 'the grant ended');
+    });
+  },
+);
+
+describe(
+  'B-447-T01 a push under a standing approval whose diff touches .github/ asks with the reason',
+  { skip: process.platform === 'win32' },
+  () => {
+    it('a job that edits a workflow: its push falls back to a card naming the reason, and opens no PR', async () => {
+      const h = setup({ agentFile: '.github/workflows/ci.yml' });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, null, 'the push waits for the owner');
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const card = h.store.db.prepare('SELECT card FROM approvals WHERE id = ?').get(push.approvalId) as {
+        card: string;
+      };
+      assert.match(card.card, /standing approval/i, 'the card names why it asks');
+      assert.match(card.card, /\.github\//, 'and the path');
+    });
+
+    // The repository's guard and harness files: .harness.json itself, the files it lists as copied, forked or adapted
+    // (the guard among them), and .claude/settings.json, where the guard's agent adapter is wired.
+    const harness = JSON.stringify({
+      copied: { 'tools/guard.mjs': 'core/tools/guard.mjs' },
+      forked: { 'tools/forked-check.mjs': 'core/tools/forked-check.mjs' },
+      adapted: { 'AGENTS.md': 'core/AGENTS.md' },
+    });
+    const asks = async (h: ReturnType<typeof setup>, path: string) => {
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, null, `the push touching ${path} waits for the owner`);
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const card = h.store.db.prepare('SELECT card FROM approvals WHERE id = ?').get(push.approvalId) as {
+        card: string;
+      };
+      assert.match(card.card, /standing approval/i, 'the card names why it asks');
+      assert.ok(card.card.includes(path), `and the path ${path}`);
+    };
+    for (const path of [
+      '.github/dependabot.yml',
+      '.harness.json',
+      '.claude/settings.json',
+      'tools/guard.mjs',
+      'tools/forked-check.mjs',
+      'AGENTS.md',
+    ])
+      it(`a job that edits ${path}: its push asks the owner`, async () => {
+        await asks(setup({ agentFile: path, baseFiles: { '.harness.json': harness } }), path);
+      });
+    it('a job that edits a harness file with no .harness.json on main: .harness.json it adds asks', async () => {
+      await asks(setup({ agentFile: '.harness.json' }), '.harness.json');
+    });
+    it('a job that moves a workflow out of .github/: its push asks, naming the old path', async () => {
+      await asks(
+        setup({
+          baseFiles: { '.github/workflows/ci.yml': 'on: push\n' },
+          agentMove: ['.github/workflows/ci.yml', 'ci.yml'],
+        }),
+        '.github/workflows/ci.yml',
+      );
+    });
+    it('a job that moves its local copy of main past its workflow edit: the edit still asks', async () => {
+      await asks(setup({ agentFile: '.github/workflows/ci.yml', agentForgeBase: true }), '.github/workflows/ci.yml');
+    });
+    it('B-447-T07 a base branch missing on the remote: the push waits for the owner and the card names why', async () => {
+      const h = setup({ baseGoneFromRemote: true });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, null, 'the push waits for the owner');
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const card = h.store.db.prepare('SELECT card FROM approvals WHERE id = ?').get(push.approvalId) as {
+        card: string;
+      };
+      assert.match(card.card, /standing approval/i, 'the card names why it asks');
+      assert.match(card.card, /could not be checked/, 'and that the files could not be checked');
+    });
+    it('a file the harness does not list still pushes under the standing approval', async () => {
+      const h = setup({ baseFiles: { '.harness.json': harness } });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, 'approve', 'covered by the standing approval');
+      assert.equal(h.opened.length, 1, 'its PR opened');
     });
   },
 );
@@ -879,6 +1102,25 @@ describe(
       assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
     });
 
+    // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
+    // limited to fewer repositories names only those.
+    it('the standing queue card names the repositories it covers, in English and Italian', () => {
+      const card = { queue: 1, runner: 'claude' as const, model: 'default' };
+      const now = new Date();
+      assert.match(
+        allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }),
+        /until you stop it \(repositories: alpha, beta\):/,
+      );
+      assert.match(
+        allowRequest(card, 'it', { now, repos: ['alpha', 'beta'] }),
+        /finché non la fermi \(repository: alpha, beta\):/,
+      );
+      const one = allowRequest(card, 'en', { now, repos: ['beta'] });
+      assert.match(one, /\(repository: beta\)/);
+      assert.doesNotMatch(one, /alpha/);
+      assert.match(allowRequest(card, 'it', { now, repos: ['beta'] }), /\(repository: beta\)/);
+    });
+
     it('declined: the queue starts nothing and no second card is made', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
@@ -890,6 +1132,66 @@ describe(
       assert.equal(h.agents.length, 0);
       assert.deepEqual(h.pending(), []);
       assert.equal(h.of('queue.allow_night').length, 1, 'asked once');
+    });
+
+    // B-463-T01: one night card per night: a pass that finds tonight's card, answered or not, makes none.
+    for (const answer of ['approve', 'reject', null] as const) {
+      it(`a second pass in the same quiet hours makes no second night card (card ${answer ?? 'unanswered'})`, async () => {
+        const h = setup();
+        h.store.forecastSettings().save({ queues: 2 });
+        h.queues.freeze(1, [A1]);
+        h.setQuietEnd(new Date(until));
+        await h.supervisor.tick();
+        if (answer) h.store.decide(nightCard(h)!.approvalId, answer, 'telegram');
+        // Another queue starts working later the same night.
+        h.queues.freeze(2, [A2]);
+        await h.supervisor.tick();
+        await h.supervisor.tick();
+        assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
+      });
+    }
+
+    // B-463-T01, review of #2148: tonight starts when the quiet hours began, however long they are.
+    it('long quiet hours (19:00-09:00): a card made at 19:30 still blocks a second card at 21:00', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      // The card is made now, 19:30: quiet hours began 30 min ago and end 13 h 30 min from now.
+      const now = Date.now();
+      h.setQuietEnd(new Date(now + 13.5 * 3_600_000), new Date(now - 0.5 * 3_600_000));
+      await h.supervisor.tick();
+      h.queues.freeze(2, [A2]);
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
+    });
+
+    it('the next night a night card is proposed again', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      h.store.decide(nightCard(h)!.approvalId, 'reject', 'telegram');
+      // The next night's quiet hours begin after last night's card.
+      await new Promise((r) => setTimeout(r, 5));
+      const next = new Date();
+      h.setQuietEnd(new Date(next.getTime() + 14 * 3_600_000), next);
+      h.queues.freeze(2, [A2]);
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 2, 'one card each night');
+    });
+
+    it("after a restart the ledger keeps tonight's card: no second card the same night", async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      h.restart();
+      h.queues.freeze(2, [A2]);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
     });
 
     it('a Pause ends the night grant of that queue at once', async () => {

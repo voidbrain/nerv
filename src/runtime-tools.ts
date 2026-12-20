@@ -7,6 +7,7 @@ import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
 import { agentCanStart, pasteTexts } from './live-index.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
+import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
 import { nextActionOf } from './step-recap.ts';
 import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -530,10 +531,17 @@ const freezing = new WeakMap<QueueStore, Map<number, Promise<QueueNext>>>();
  * with the reason, nothing frozen, when the work graph cannot be read. B-441-T09: one freeze per queue at a time
  * (`queue N close` and `queue N next` race), and an answer within the deadline while it still runs. B-445-T07: a step a
  * merged PR names goes in as verify-and-close; when a repository's merged work cannot be read, its steps go in as
- * normal jobs and the note says so.
+ * normal jobs and the note says so. B-445-T05: a step an open PR names (title or head branch) is left out as taken.
+ * B-467: a step whose task file on its repository's origin default branch says a job cannot finish it is left out.
  */
 export async function readQueueNext(
-  options: { home?: string; toolsProcess: () => ProcessClient; deadlineMs?: number; shipped?: ShippedReader },
+  options: {
+    home?: string;
+    toolsProcess: () => ProcessClient;
+    deadlineMs?: number;
+    shipped?: ShippedReader;
+    tasks?: (steps: readonly string[]) => Promise<ReadonlyMap<string, TaskText>>;
+  },
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
@@ -554,7 +562,21 @@ export async function readQueueNext(
       const nodes = view.graph.nodes;
       const ready = nodes.filter((n) => n.kind === 'step' && agentCanStart(n)).map((n) => n.id);
       const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
-      const { sources, unread } = await (options.shipped ?? shippedWork).read(repos);
+      const reader = options.shipped ?? shippedWork;
+      // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
+      // B-467: and the ready steps' task files, from each configured repository's checkout.
+      const tasks =
+        options.tasks ??
+        ((steps: readonly string[]) =>
+          readTaskTexts(options.home ? (readConfig(options.home).codingRepos ?? []) : [], steps));
+      const [{ sources, unread }, open, texts] = await Promise.all([
+        reader.read(repos),
+        reader.readOpen(repos),
+        tasks(ready),
+      ]);
+      const openPrs = new Map(
+        [...shippedSteps(ready, open.sources)].map(([step, ref]) => [step, Number(ref.slice('PR #'.length))]),
+      );
       // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named
       // first.
       const r = queues.next(
@@ -564,19 +586,31 @@ export async function readQueueNext(
         await releases.unreleased(nodes),
         named,
         shippedSteps(ready, sources),
+        openPrs,
+        undoableSteps(ready, texts),
       );
-      const said = unread.map(
-        (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
-      );
+      const said = [
+        ...unread.map(
+          (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
+        ),
+        ...open.unread.map(
+          (u) => ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+        ),
+      ];
       return said.length ? { ...r, note: r.note + said.join('') } : r;
     })().finally(() => running.delete(queue));
     running.set(queue, freeze);
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, fail) => {
+  // B-441-T16: a freeze still running is not an error: a note, nothing frozen yet, so the route answers 200.
+  const late = new Promise<QueueNext>((done) => {
     timer = setTimeout(
       () =>
-        fail(new Error(`Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`)),
+        done({
+          frozen: false,
+          batch: null,
+          note: `Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`,
+        }),
       options.deadlineMs ?? QUEUE_NEXT_DEADLINE_MS,
     );
   });
