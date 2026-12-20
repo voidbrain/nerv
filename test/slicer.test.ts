@@ -357,6 +357,18 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
     });
     assert.equal(machineSlice(other).machine_start_gcode, 'G28');
   });
+
+  it('B-489: a machine profile with no printer_model is refused, so it cannot skip the A1 check, and nothing is sliced', () => {
+    // NERV sends prints only to the A1: a copy that lost printer_model is not trusted to be for another printer.
+    const dir = makeDir();
+    profiles(dir, {
+      'Bambu Lab A1 0.4 nozzle.json': { name: 'Bambu Lab A1 0.4 nozzle', machine_start_gcode: 'G0 Z20 F9000\nG28' },
+    });
+    assert.throws(
+      () => machineSlice(dir),
+      /names no printer_model.*point slicer-profiles\.json at Bambu Studio's profile folder/s,
+    );
+  });
 });
 
 describe('F-087-T03 hand off to Bambu Connect with the owner checklist', () => {
