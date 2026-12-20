@@ -117,6 +117,11 @@ export interface QueueRun {
   capUsd?: number;
   /** F-213-T06: when the cap was set (epoch ms): only the spend since then counts, so a reused queue number starts at $0. */
   capSince?: number;
+  /**
+   * F-252-T01: a verify queue: it freezes only implemented steps whose PR or main commit merged, in Workshop order,
+   * each to verify and close. It names no steps.
+   */
+  verify?: true;
 }
 
 /** F-185-T26: at most this many named steps on one queue. */
@@ -156,12 +161,12 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify']);
 
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until and steps.');
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
   if (!RUNNERS.includes(v.runner as Runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
@@ -217,6 +222,11 @@ function parseRun(value: unknown): QueueRun {
       );
     run.capUsd = Math.round(v.capUsd * 100) / 100;
     run.capSince = v.capSince;
+  }
+  if (v.verify !== undefined) {
+    if (v.verify !== true || run.steps)
+      throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
+    run.verify = true;
   }
   return run;
 }

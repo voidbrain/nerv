@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-489-T01",
+  "parent": "B-489",
+  "title": "Failing test first: the slicer applies a profile's include templates, so an A1 slice carries the A1's own start and end gcode",
+  "goal": "Failing test first: the slicer applies a profile's include templates, so an A1 slice carries the A1's own start and end gcode",
+  "status": "closed",
+  "acceptance": [
+    "A flattened machine profile carries its include templates' keys over its parents and under its own keys, include is dropped, and a missing template is refused naming it; failing test first (test/slicer.test.ts).",
+    "2026-12-21, closed (derived closing, F-034-T02): #2193 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "fpv"
+  ],
+  "prs": [
+    {
+      "pr": 2193,
+      "note": "failing test first, then fix"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ]
+}

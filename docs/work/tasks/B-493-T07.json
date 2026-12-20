@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-493-T07",
+  "parent": "B-493",
+  "title": "Switch agy jobs on behind the container only",
+  "goal": "Switch agy jobs on behind the container only",
+  "status": "planned",
+  "acceptance": [
+    "runnerAgent('antigravity') and antigravity as a coding job agent are on only through the container runner; with no runtime, image or signed-in volume an antigravity step fails with a named setup error and never runs agy on the host (tests). docs/decisions/coding-jobs.md's Antigravity row updated."
+  ],
+  "dependsOn": [
+    "B-493-T04",
+    "B-493-T05",
+    "B-493-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -24,6 +24,9 @@ export interface CodingJobSummary {
   actor?: Actor;
   /** B-368-T03: an agent outside NERV's runner (`nerv queue N start`): listed read-only, with no output, stop or follow-up. */
   external?: true;
+  /** B-368-T04: what an outside agent says it is doing, and its PR, when it named one. */
+  what?: string;
+  pr?: number;
 }
 
 /**

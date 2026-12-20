@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
 
 /**
@@ -7,8 +9,12 @@ import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
  * command line, runs it in the job's worktree with an allowlisted environment, a wall-clock limit and cancel, and
  * reads the result back. The agents use the owner's own command-line logins; no permission-bypass flag is ever built.
  */
-export type CodingAgentKind = 'claude' | 'codex' | 'opencode';
-/** F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. */
+export type CodingAgentKind = 'claude' | 'codex' | 'opencode' | 'antigravity';
+/**
+ * F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. F-232-T01: the
+ * agy adapter (`antigravity`) is not one yet: agy's sandbox lets job code write ~/.cache and ~/Library/Caches, where
+ * the owner runs code from (B-493), so no job starts on it.
+ */
 export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as const;
 export type CodingJobAgent = (typeof CODING_AGENTS)[number];
 export const isCodingAgent = (name: string): name is CodingJobAgent =>
@@ -19,6 +25,8 @@ export interface AgentCommandInput {
   worktree: string;
   model?: string;
   maxBudgetUsd?: number;
+  /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
+  gitDir?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
 }
@@ -35,7 +43,7 @@ export interface AgentResult {
   ok: boolean;
   text: string;
   tokens: number;
-  /** null when the agent does not report a cost (Codex). */
+  /** null when the agent does not report a cost (Codex, agy). */
   costUsd: number | null;
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
@@ -49,7 +57,28 @@ export function limitResetOf(text: string): number | undefined {
   return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
 }
 
-const DEFAULT_BIN: Record<CodingAgentKind, string> = { claude: 'claude', codex: 'codex', opencode: 'opencode' };
+const DEFAULT_BIN: Record<CodingAgentKind, string> = {
+  claude: 'claude',
+  codex: 'codex',
+  opencode: 'opencode',
+  antigravity: 'agy',
+};
+
+/**
+ * F-232-T01: the commands an agy job runs without asking, the ones the job rules name (B-375). Headless agy cannot ask:
+ * any other command is refused, and the run says so (`denied_actions`). agy also merges the owner's own allow rules,
+ * and matches a rule by the command's start only, so its `--sandbox` is the boundary: no network, writes only in the
+ * workspace (the worktree and its Git folder) and the temp folder, no reads in the home folder.
+ */
+const AGY_ALLOW = [
+  'npm test',
+  'npm run',
+  'npm ci --offline --ignore-scripts',
+  'node',
+  ...['status', 'diff', 'add', 'commit', 'log', 'show', 'restore', 'rm', 'mv', 'ls-files', 'rev-parse'].map(
+    (c) => `git ${c}`,
+  ),
+].map((c) => `command(${c})`);
 
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
@@ -90,6 +119,17 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       );
     if (input.model) args.push('-m', input.model);
     args.push(input.prompt);
+    return { file, args };
+  }
+  if (kind === 'antigravity') {
+    // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
+    // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
+    // MCP server is not passed: agy takes MCP servers only from its saved config.
+    const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
+    const args = ['-p', `${JOB_RULES}\n\n${input.prompt}`, '--output-format', 'stream-json', '--sandbox'];
+    args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
+    if (input.gitDir) args.push('--add-dir', input.gitDir);
+    if (input.model) args.push('--model', input.model);
     return { file, args };
   }
   if (!input.model) throw new Error('OpenCode needs a local model, for example qwen3-coder:30b.');
@@ -138,7 +178,46 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
     }
     return { ok: true, text, tokens, costUsd: null, sessionId: null };
   }
+  if (kind === 'antigravity') return parseAgyStream(stdout);
   return { ok: true, text: stdout.trim(), tokens: 0, costUsd: 0, sessionId: null };
+}
+
+/**
+ * F-232-T01: agy's stream-json ends with one `result` event: its status, the final response, the run's summed usage
+ * and its conversation. Tokens count input, output and cache reads, as a Claude job's do. A run where agy refused an
+ * action (headless agy cannot ask) is not passed, and its text names what was refused.
+ */
+function parseAgyStream(stdout: string): AgentResult {
+  let result: Record<string, unknown> | undefined;
+  for (const line of stdout.split('\n')) {
+    try {
+      const event = JSON.parse(line) as Record<string, unknown>;
+      if (event.event === 'result' && event.result && typeof event.result === 'object')
+        result = event.result as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+  }
+  if (!result) throw new Error('agy printed no result event');
+  const usage = (result.usage ?? {}) as Record<string, unknown>;
+  const denied = (Array.isArray(result.denied_actions) ? result.denied_actions : []) as Record<string, unknown>[];
+  const ok = result.status === 'SUCCESS' && denied.length === 0;
+  const notes = [
+    ...(result.status === 'SUCCESS' ? [] : [`agy ended ${String(result.status)}`]),
+    ...(denied.length
+      ? [
+          `agy refused: ${denied.map((d) => `${String(d.action)} (${String(d.display_name)})`).join(', ')}; headless agy cannot ask for permission`,
+        ]
+      : []),
+  ];
+  const response = typeof result.response === 'string' ? result.response.trim() : '';
+  return {
+    ok,
+    text: [response, ...notes].filter(Boolean).join('\n'),
+    tokens: num(usage.input_tokens) + num(usage.output_tokens) + num(usage.cache_read_tokens),
+    costUsd: null,
+    sessionId: typeof result.conversation_id === 'string' ? result.conversation_id : null,
+  };
 }
 
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL'];
@@ -173,9 +252,19 @@ export function createAgentRunner(
       // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
       if (platform === 'win32')
         return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
+      // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+      let lent: ReturnType<typeof lendJobGitFolder> | undefined;
+      try {
+        if (kind === 'antigravity' && existsSync(join(worktree, '.git'))) lent = lendJobGitFolder(worktree);
+      } catch (e) {
+        return reject(
+          new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`),
+        );
+      }
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
+        ...(lent ? { gitDir: lent.gitDir } : {}),
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
@@ -220,9 +309,18 @@ export function createAgentRunner(
       const done = () => {
         clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
+        try {
+          lent?.giveBack();
+          return undefined;
+        } catch (e) {
+          return new Error(
+            `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
+          );
+        }
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
-        done();
+        const back = done();
+        if (back) return reject(back);
         reject(
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
@@ -230,7 +328,8 @@ export function createAgentRunner(
         );
       });
       child.on('close', (code) => {
-        done();
+        const back = done();
+        if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {

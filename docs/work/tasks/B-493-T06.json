@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-493-T06",
+  "parent": "B-493",
+  "title": "agy coding jobs run in the container",
+  "goal": "agy coding jobs run in the container",
+  "status": "planned",
+  "acceptance": [
+    "A test committed first, failing on the host runner: an agy job (a fake agy in a test image) that writes ~/.cache/x and ~/Library/Caches/x leaves the host's ~/.cache and ~/Library/Caches untouched, and its worktree edit and commit are adopted.",
+    "src/coding-agents.ts starts agy jobs with the runtime's run command, its arguments built by a plain function in src/ with unit tests (mounts, volume, limits, network, removal, one name per job); stream-json from stdout feeds the job view; a cancelled or timed-out job stops its container; a missing runtime, image or sign-in is a named setup error."
+  ],
+  "dependsOn": [
+    "B-493-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
