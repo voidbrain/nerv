@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-10 in chat: the print agent does \"both, dev mode later\". Only after the owner turns on Developer Mode (F-087-T06): Tabgha reads the A1's state on the local network (progress, layer, time left, errors), and NERV sends one inbox item when the print ends or fails, with the time and grams against the slice's estimate; nothing starts or stops a print by itself; tests against a fake printer",
     "2026-12-16: the owner chose Developer Mode (F-087-T06). Builds on F-087-T08's LAN connection (src/printer-lan.ts: TLS MQTT to the configured printer, the report topic): after a printer.start, the same watch reads the reports until the print ends or fails",
-    "2026-12-18: the owner asked in chat for printer feedbacks, printer status and an AI camera stream, so this watch is wanted soon; F-087-T11 (status), F-087-T12 (live view) and F-087-T13 (AI watch) build on it, F-087-T14 is the owner check"
+    "2026-12-18: the owner asked in chat for printer feedbacks, printer status and an AI camera stream, so this watch is wanted soon; F-087-T11 (status), F-087-T12 (live view) and F-087-T13 (AI watch) build on it, F-087-T14 is the owner check",
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". The end notice (gcode_state FINISH or FAILED) goes as an important Telegram notice per F-249's levels, with a camera photo when F-087-T09 is done."
   ],
   "dependsOn": [
     "F-087-T08"
@@ -46,6 +47,10 @@
     {
       "pr": 1930,
       "note": "recorded"
+    },
+    {
+      "pr": 2220,
+      "note": "2026-12-20 owner request added"
     }
   ],
   "areas": [
