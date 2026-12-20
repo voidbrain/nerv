@@ -211,7 +211,9 @@ export class Lander {
     if (!this.deps.readVerdict) return this.start(repo);
     let passed = new Set<number>();
     const check = this.dropSentBack(repo)
-      .then((ids) => (passed = ids))
+      .then((ids) => {
+        passed = ids;
+      })
       .finally(() => {
         this.checks.delete(repo);
         this.start(repo, passed);
