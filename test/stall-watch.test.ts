@@ -351,6 +351,25 @@ describe('stalls falling due close together are said in one message (B-454-T02)'
       store.close();
     }
   });
+
+  it('stalls held through quiet hours are said at the first check after they end, not 30 minutes later', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      // Quiet hours end at at(240); the stall was already due overnight.
+      const quiet = { quiet: (now: Date) => now < at(240) };
+      const audit = { stalls: [overdue('audit')], unread: [] };
+      assert.deepEqual(await check(store, ledger, audit, at(0), quiet), [], 'quiet: held');
+      assert.deepEqual(await check(store, ledger, audit, at(230), quiet), [], 'still quiet');
+      assert.deepEqual(await check(store, ledger, audit, at(240), quiet), ['overdue:alpha:audit'], 'quiet over: said');
+      assert.equal(briefs(store).length, 1);
+      // Back in the day: a stall falling due later waits for the window again.
+      const both = { stalls: [overdue('audit'), overdue('rule-review')], unread: [] };
+      assert.deepEqual(await check(store, ledger, both, at(250), quiet), [], 'day: held for the window');
+    } finally {
+      store.close();
+    }
+  });
 });
 
 describe('StallLedger.sync (F-191-T01)', () => {
