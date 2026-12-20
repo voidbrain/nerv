@@ -7675,7 +7675,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-228-t01"></a>F-228-T01 — Design note: package requests, the gate and the threat model | — | 0 h | 2 h | Planned | security | — |
 | 🟡 Medium | <a id="f-228-t05"></a>F-228-T05 — Telegram card for an unknown package: the owner's tap approves or refuses | — | 0 h | 3 h | Planned | security | — |
-| 🟢 Small | <a id="f-228-t06"></a>F-228-T06 — Fold the package install commit onto the job git of B-390 and B-392 | — | 0 h | 1 h | Planned | security | — |
+| 🟢 Small | <a id="f-228-t06"></a>F-228-T06 — Fold the package install commit onto the job git of B-390 and B-392 | — | 0 h | 1 h | Implemented; verification pending | security | [PR #2110](https://github.com/voidbrain/nerv/pull/2110) draft: no code change; the install commit already runs on the job git (f5abb520c) |
 | 🔴 Large | **Total** | — | 0 h (0 of 7 steps recorded) | 6 h | 4 of 7 completed | | |
 
 <details><summary>Done steps (4)</summary>
@@ -7696,7 +7696,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-228-T03: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-228-T04: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T07: [PR #1856](https://github.com/voidbrain/nerv/pull/1856) queue B job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep. — |
+| PR / evidence | Steps: F-228-T03: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-228-T04: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T06: [PR #2110](https://github.com/voidbrain/nerv/pull/2110) draft: no code change; the install commit already runs on the job git (f5abb520c) · F-228-T07: [PR #1856](https://github.com/voidbrain/nerv/pull/1856) queue B job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
