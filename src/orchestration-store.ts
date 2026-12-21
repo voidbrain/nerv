@@ -4,11 +4,12 @@
  * in one transaction before the piece advances, and only the decision's state moves are allowed. Restart recovery
  * (§5) keeps terminal pieces, re-runs a review from the saved coder handoff, blocks a piece whose mutating call had
  * started (interrupted_during_mutation) and queues one stopped before any; it calls nothing, so no effect is replayed.
+ * F-193-T03: OrchestrationRunner (orchestration-runner.ts) drives the pieces through this store.
  * Additive tables: today's databases gain them at open, no other table or row changes.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { validatePlan, type PlanLimits } from './orchestration-plan.ts';
+import { validatePlan, type Plan, type PlanLimits } from './orchestration-plan.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 export type RunStatus = 'planned' | 'running' | 'completed' | 'failed' | 'blocked' | 'cancelled';
@@ -22,13 +23,18 @@ export type StopReason =
   | 'owner_decision_required'
   | 'uncertain_effect'
   | 'interrupted_during_mutation'
-  | 'upstream_failed';
+  | 'upstream_failed'
+  /** F-193-T03: a step threw, or ran past chunkWallTimeoutMs with no mutating call started. */
+  | 'step_failed'
+  | 'step_timeout';
 const STOP_REASONS: StopReason[] = [
   'review_budget_exhausted',
   'owner_decision_required',
   'uncertain_effect',
   'interrupted_during_mutation',
   'upstream_failed',
+  'step_failed',
+  'step_timeout',
 ];
 
 const CHUNK_STATUSES = "'pending','queued','coding','reviewing','refining','approved','failed','blocked','cancelled'";
@@ -37,6 +43,7 @@ export const ORCHESTRATION_SCHEMA = `
  CREATE TABLE IF NOT EXISTS orchestration_chunks(run_id TEXT NOT NULL REFERENCES orchestration_runs(id), chunk_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (${CHUNK_STATUSES})), depends_on_json TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 0, item_keys_json TEXT NOT NULL, reason TEXT CHECK(reason IS NULL OR reason IN (${STOP_REASONS.map((r) => `'${r}'`).join(',')})), mutation_started_at TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_handoffs(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, handoff_seq INTEGER NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, verdict TEXT, summary TEXT NOT NULL, artifact_refs_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id, handoff_seq), FOREIGN KEY(run_id, chunk_id) REFERENCES orchestration_chunks(run_id, chunk_id));
  CREATE INDEX IF NOT EXISTS orchestration_runs_open ON orchestration_runs(status) WHERE status IN ('planned','running','blocked');
+ CREATE INDEX IF NOT EXISTS orchestration_runs_sortie ON orchestration_runs(sortie_id);
  CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_update BEFORE UPDATE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;
  CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_delete BEFORE DELETE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;`;
 
@@ -55,7 +62,8 @@ const OPEN_CHUNKS = "'pending','queued','coding','reviewing','refining'";
 /** §4: a piece's moves. The moves back to queued after a restart are recovery's own (§5), not listed here. */
 const CHUNK_MOVES: Record<ChunkStatus, ChunkStatus[]> = {
   pending: ['queued', 'cancelled'],
-  queued: ['coding', 'cancelled'],
+  // A queued piece waits for its item locks and the model budget: a lock it cannot take stops it where it waits.
+  queued: ['coding', 'failed', 'blocked', 'cancelled'],
   coding: ['reviewing', 'failed', 'blocked', 'cancelled'],
   reviewing: ['refining', 'approved', 'failed', 'blocked', 'cancelled'],
   refining: ['reviewing', 'failed', 'blocked', 'cancelled'],
@@ -66,7 +74,7 @@ const CHUNK_MOVES: Record<ChunkStatus, ChunkStatus[]> = {
 };
 /** §1: the review-round limit; the plan's limits are validatePlan's. */
 const REVIEW_ROUNDS = { default: 3, ceiling: 5 };
-/** §1: `maxHandoffPayloadBytes`; summarising a longer one with a reference is F-193-T03. */
+/** §1: `maxHandoffPayloadBytes`; a longer summary is cut and refers to its full text (a store with a `spill`), else refused. */
 const MAX_SUMMARY_BYTES = 65_536;
 const ROLES: Role[] = ['coordinator', 'coder', 'reviewer', 'owner'];
 const VERDICTS: Verdict[] = ['approve', 'request_changes', 'escalate'];
@@ -101,6 +109,7 @@ export interface RunRecord {
   id: string;
   sortieId: string;
   status: RunStatus;
+  allowPartial: boolean;
   limits: RunLimits;
   chunks: ChunkRecord[];
 }
@@ -167,10 +176,43 @@ function checkHandoff(h: HandoffInput): void {
     throw new Error('artifactRefs is a list of strings.');
 }
 
+/**
+ * Databases made by F-193-T02 hold a reasons check without the T03 reasons. Nothing creates runs before T03, so the
+ * tables are empty: drop and let ORCHESTRATION_SCHEMA recreate them. A database that already holds runs is not touched.
+ */
+export function upgradeOrchestrationSchema(db: DatabaseSync): void {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='orchestration_chunks'").get() as
+    { sql: string } | undefined;
+  if (!table || table.sql.includes("'step_timeout'")) return;
+  const runs = db.prepare('SELECT count(*) AS n FROM orchestration_runs').get() as { n: number };
+  if (runs.n > 0) return;
+  db.exec('DROP TABLE orchestration_handoffs; DROP TABLE orchestration_chunks; DROP TABLE orchestration_runs;');
+}
+
+export interface OrchestrationStoreOptions {
+  /** Keeps the full text of an oversize handoff summary somewhere durable and returns its reference. */
+  spill?: (text: string) => string;
+}
+
 export class OrchestrationStore {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly spill?: (text: string) => string;
+  constructor(db: DatabaseSync, options: OrchestrationStoreOptions = {}) {
     this.db = db;
+    this.spill = options.spill;
+  }
+
+  /** §1: a summary over the limit is cut at a character boundary and refers to its full text (the spill's reference). */
+  private bounded(h: HandoffInput): HandoffInput {
+    if (!this.spill || typeof h.summary !== 'string' || Buffer.byteLength(h.summary) <= MAX_SUMMARY_BYTES) return h;
+    const ref = this.spill(h.summary);
+    const note = `\n[summarised: the full text is ${ref}]`;
+    const head = Buffer.from(h.summary)
+      .subarray(0, MAX_SUMMARY_BYTES - Buffer.byteLength(note))
+      .toString('utf8');
+    let end = head.length;
+    while (end > 0 && head.charCodeAt(end - 1) === 0xfffd) end--; // a character cut in half decodes to U+FFFD
+    return { ...h, summary: head.slice(0, end) + note, artifactRefs: [...(h.artifactRefs ?? []), ref] };
   }
 
   /** A run from a plan validated first (F-193-T01): an invalid plan creates nothing. Its pieces start pending. */
@@ -203,7 +245,7 @@ export class OrchestrationStore {
 
   run(runId: string): RunRecord | undefined {
     const r = this.db.prepare('SELECT * FROM orchestration_runs WHERE id=?').get(runId) as
-      { id: string; sortie_id: string; status: RunStatus; limits_json: string } | undefined;
+      { id: string; sortie_id: string; status: RunStatus; limits_json: string; plan_json: string } | undefined;
     if (!r) return undefined;
     const chunks = this.db
       .prepare('SELECT * FROM orchestration_chunks WHERE run_id=? ORDER BY rowid')
@@ -212,9 +254,18 @@ export class OrchestrationStore {
       id: r.id,
       sortieId: r.sortie_id,
       status: r.status,
+      allowPartial: (JSON.parse(r.plan_json) as { allowPartial?: boolean }).allowPartial === true,
       limits: JSON.parse(r.limits_json) as RunLimits,
       chunks: chunks.map(toChunk),
     };
+  }
+
+  /** The plan the run was created from. */
+  plan(runId: string): Plan {
+    const r = this.db.prepare('SELECT plan_json FROM orchestration_runs WHERE id=?').get(runId) as
+      { plan_json: string } | undefined;
+    if (!r) throw new Error(`No orchestration run ${runId}.`);
+    return JSON.parse(r.plan_json) as Plan;
   }
 
   handoffs(runId: string, chunkId: string): Handoff[] {
@@ -263,7 +314,7 @@ export class OrchestrationStore {
       if (run.status !== 'running') throw new Error(`${chunkId}: the run is ${run.status}, not running.`);
       if (!CHUNK_MOVES[chunk.status].includes(to))
         throw new Error(`${chunkId}: ${chunk.status} → ${to} is not an allowed move.`);
-      const h = options.handoff;
+      const h = options.handoff && this.bounded(options.handoff);
       if (h) checkHandoff(h);
       if (to === 'queued') {
         const waiting = chunk.dependsOn.filter((d) => run.chunks.find((c) => c.chunkId === d)?.status !== 'approved');
@@ -351,7 +402,12 @@ export class OrchestrationStore {
           .run(started ? 'blocked' : 'queued', started ? 'interrupted_during_mutation' : null, at, runId, chunkId);
         if (started) {
           out.blocked.push({ runId, chunkId });
-          this.cancelDependents(this.run(runId)!, chunkId, at);
+          const run = this.run(runId)!;
+          this.cancelDependents(run, chunkId, at);
+          // A piece blocked for the owner pauses the run (§4) unless the plan lets independent pieces finish; the
+          // owner's decision resumes it (blocked → running).
+          if (run.status === 'running' && !run.allowPartial)
+            this.db.prepare("UPDATE orchestration_runs SET status='blocked',updated_at=? WHERE id=?").run(at, runId);
         } else out.queued.push({ runId, chunkId });
       }
     });

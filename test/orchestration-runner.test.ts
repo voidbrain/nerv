@@ -7,11 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ItemLockManager } from '../src/item-locks.ts';
 import { ModelBudget } from '../src/model-budget.ts';
-import {
-  ORCHESTRATION_SCHEMA,
-  OrchestrationStore,
-  upgradeOrchestrationSchema,
-} from '../src/orchestration-store.ts';
+import { ORCHESTRATION_SCHEMA, OrchestrationStore, upgradeOrchestrationSchema } from '../src/orchestration-store.ts';
 import { OrchestrationRunner, type PieceExecutor } from '../src/orchestration-runner.ts';
 
 const piece = (id: string, dependsOn: string[] = [], items: string[] = []) => ({
@@ -27,7 +23,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const status = (store: OrchestrationStore, run: string) =>
   Object.fromEntries(store.run(run)!.chunks.map((c) => [c.chunkId, c.status]));
 
-function setup(plan: unknown, execute: PieceExecutor, options: { models?: number; max?: number; timeout?: number } = {}) {
+function setup(
+  plan: unknown,
+  execute: PieceExecutor,
+  options: { models?: number; max?: number; timeout?: number } = {},
+) {
   const db = new DatabaseSync(':memory:');
   db.exec(ORCHESTRATION_SCHEMA);
   const store = new OrchestrationStore(db);
@@ -204,7 +204,10 @@ test('F-193-T03: allowPartial is a boolean of the plan', () => {
   const db = new DatabaseSync(':memory:');
   db.exec(ORCHESTRATION_SCHEMA);
   const store = new OrchestrationStore(db);
-  assert.throws(() => store.createRun({ sortieId: 's', plan: { pieces: [piece('a')], allowPartial: 'yes' } }), /invalid_plan/);
+  assert.throws(
+    () => store.createRun({ sortieId: 's', plan: { pieces: [piece('a')], allowPartial: 'yes' } }),
+    /invalid_plan/,
+  );
 });
 
 test('F-193-T03: a handoff over 65536 bytes is summarised with a reference to the full text', () => {
@@ -270,7 +273,8 @@ test('F-193-T03: an empty database made before the new stop reasons is upgraded;
   store.move(run, 'a', 'coding');
   store.move(run, 'a', 'failed', { reason: 'step_failed' });
   assert.equal(store.run(run)!.chunks[0]!.reason, 'step_failed');
-  const sql = () => (db.prepare("SELECT sql FROM sqlite_master WHERE name='orchestration_chunks'").get() as { sql: string }).sql;
+  const sql = () =>
+    (db.prepare("SELECT sql FROM sqlite_master WHERE name='orchestration_chunks'").get() as { sql: string }).sql;
   const before = sql();
   upgradeOrchestrationSchema(db);
   assert.equal(sql(), before, 'a current schema is not touched');

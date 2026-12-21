@@ -4,12 +4,13 @@
   "parent": "F-193",
   "title": "Run the pieces through the request queue, the model budget and item locks",
   "goal": "Run the pieces through the request queue, the model budget and item locks",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A piece is queued only when all its dependencies are approved; at most 2 run at once (maxConcurrentChunks, bounded by ModelBudget); overlapping item keys take ItemLocks; a lock with an uncertain effect blocks the piece (uncertain_effect)",
     "chunkWallTimeoutMs 300000 (ceiling 900000) cancels a step and keeps its partial handoff; handoff payloads over 65536 bytes are summarised with a reference",
     "An upstream failure cancels the pieces that wait on it (upstream_failed) unless the plan allows partial results; tests failing first",
-    "From F-193-T02's review (#1761): after restart recovery blocks a piece (interrupted_during_mutation), decide the run's own state (it stays running today); recovery follows §5.3 (blocked or queued), not §4's 'interrupted' row; add an index on orchestration_runs(sortie_id) if runs are read by sortie"
+    "From F-193-T02's review (#1761): after restart recovery blocks a piece (interrupted_during_mutation), decide the run's own state (it stays running today); recovery follows §5.3 (blocked or queued), not §4's 'interrupted' row; add an index on orchestration_runs(sortie_id) if runs are read by sortie",
+    "2026-12-21, implemented on the job branch (tests first, then src/orchestration-runner.ts; test/orchestration-runner.test.ts; PR number added by NERV). Decisions: the run pauses (blocked) when recovery blocks a piece unless the plan sets allowPartial; a piece waiting on locks or the budget stays queued and may be blocked or failed from there; two new stop reasons, step_failed and step_timeout (a timeout after a mutating call is uncertain_effect); the runner bounds itself with maxConcurrentChunks and the ModelBudget FIFO, without RequestQueue, whose per-conversation chat ordering does not fit pieces; the coder and reviewer turns are F-193-T04's executor; the full text of an oversize handoff goes to the store's spill hook, whose durable file wiring comes with the executor"
   ],
   "dependsOn": [
     "F-193-T02"

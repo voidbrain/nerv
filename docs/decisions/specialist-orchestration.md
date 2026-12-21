@@ -61,7 +61,8 @@ Every orchestration plan is decomposed and validated **before** any chunk runs:
 | Reviewer returns `request_changes` at `round === maxReviewRounds` | `reviewing` → `blocked` (`review_budget_exhausted`) | Preserves last diff + review notes in handoff history; escalates to owner. |
 | Reviewer returns `escalate` or coder hits unapproved/denied action | `blocked` (`owner_decision_required`) | Pauses run cleanly; resumes only after owner decision or cancellation. |
 | `ItemLockUncertainError` or external effect uncertainty | `blocked` (`uncertain_effect`) | Never auto-retries external effects; surfaces `UncertainEffectRecord` to owner. |
-| Worker/process crash mid-chunk | `coding`/`reviewing`/`refining` → `interrupted` on restart | Startup recovery inspects last committed `handoffSeq` (see Section 5); never replays non-idempotent side effects automatically. |
+| Worker/process crash mid-chunk | `reviewing` stays; `coding`/`refining` → `blocked` (`interrupted_during_mutation`) or `queued` (Section 5, step 3) | Startup recovery inspects last committed `handoffSeq` (see Section 5); never replays non-idempotent side effects automatically. A recovery that blocks a piece also blocks the run (the owner's decision resumes it) unless the plan sets `allowPartial` (F-193-T03; there is no `interrupted` state). |
+| A step runs past `chunkWallTimeoutMs` | `failed` (`step_timeout`), or `blocked` (`uncertain_effect`) when a mutating call had started | The step is cancelled and the partial output kept in the handoff (F-193-T03). A step that throws is `failed` (`step_failed`). |
 
 ### 5. Resumable handoff history
 
