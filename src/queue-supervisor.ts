@@ -205,6 +205,12 @@ const WORDS = {
     parked: 'parked',
     verification: 'awaiting verification',
     verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
+    // B-516-T01: a batch step the queue will not start now, said on the River.
+    inPrWait: (step: string, pr: number) =>
+      `${step} is already in PR #${pr}: it does not start again until that PR merges or its fix lands`,
+    claimedWait: (step: string, by: string | undefined) =>
+      `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
+    notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
@@ -290,6 +296,12 @@ const WORDS = {
     parked: 'parcheggiato',
     verification: 'in attesa di verifica',
     verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
+    // B-516-T01: un passo del lotto che la coda non avvia ora, detto sulla River.
+    inPrWait: (step: string, pr: number) =>
+      `${step} è già nella PR #${pr}: non riparte finché quella PR non è unita o non arriva la sua correzione`,
+    claimedWait: (step: string, by: string | undefined) =>
+      `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
+    notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
@@ -1572,6 +1584,7 @@ export class QueueSupervisor {
       verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
       ...(openPrs ? { openPrs } : {}),
       ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
+      now: ctx.now,
     });
     st.waiting = next.waiting;
     if (next.step) {
@@ -1641,6 +1654,20 @@ export class QueueSupervisor {
     for (const r of busy) {
       waits.push(w.busy(r));
       causes.add('repo-held');
+    }
+    // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
+    // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".
+    for (const s of next.skipped) {
+      if (s.kind === 'pr') {
+        waits.push(w.inPrWait(s.step, s.pr!));
+        causes.add('in-pr');
+      } else if (s.kind === 'claim') {
+        waits.push(w.claimedWait(s.step, s.by));
+        causes.add('claimed');
+      } else {
+        waits.push(w.notReadyWait(s.step));
+        causes.add('not-ready');
+      }
     }
     if (open.some((s) => tried.has(s.step))) {
       waits.push(w.tried);
