@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1030.5 h agent + 32.75 h owner across 662 open steps of 123 features and 133 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1036.5 h agent + 32.75 h owner across 663 open steps of 123 features and 133 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2907,9 +2907,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 13 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 19 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps (Planned).
+💻 **→** Next: F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2921,10 +2921,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🔴 Large | <a id="f-240-t02"></a>F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps | — | 0 h | 6 h | Planned | — | [F-240-T03](#f-240-t03) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🔴 Large | <a id="f-240-t02"></a>F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps | — | 0 h | 6 h | Implemented; verification pending | — | [F-240-T03](#f-240-t03), [F-240-T05](#f-240-t05) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #2260](https://github.com/voidbrain/nerv/pull/2260) opened by NERV |
 | 🔴 Large | <a id="f-240-t03"></a>F-240-T03 — Nightly verify run over the backlog, up to about 30 steps a night | — | 0 h | 6 h | Planned | [F-240-T02](#f-240-t02) | [F-240-T04](#f-240-t04) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
 | 🟢 Small | <a id="f-240-t04"></a>F-240-T04 — Measure: awaiting-verification count falls, under 50 within 10 days | — | 0 h | 1 h | Planned | [F-240-T03](#f-240-t03) | — | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
-| 🟣 Very large | **Total** | — | 0 h (0 of 4 steps recorded) | 13 h | 1 of 4 completed | | | | |
+| 🔴 Large | <a id="f-240-t05"></a>F-240-T05 — Wire the verify trigger into the service and write the verify job's body | — | 0 h | 6 h | Planned | [F-240-T02](#f-240-t02) | — | coding-agents | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 19 h | 1 of 5 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -2941,7 +2942,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240. — |
+| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #2260](https://github.com/voidbrain/nerv/pull/2260) opened by NERV · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -12947,9 +12948,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-459-T01 — Failing test first: find what overlaps the River elements during axe in CI and settle it (Ready).
+💻 **→** Next: B-459-T01 — Failing test first: find what overlaps the River elements during axe in CI and settle it (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -12961,7 +12962,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-459-t01"></a>B-459-T01 — Failing test first: find what overlaps the River elements during axe in CI and settle it | — | 0 h | 1.5 h | Ready | ci-and-tests | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set |
+| 🟡 Medium | <a id="b-459-t01"></a>B-459-T01 — Failing test first: find what overlaps the River elements during axe in CI and settle it | — | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2273](https://github.com/voidbrain/nerv/pull/2273) axeRun matches accepted scopes by the element axe measured; the unbatched test waits for the River's lines |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -12971,7 +12972,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-459-T01: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set. — |
+| PR / evidence | Steps: B-459-T01: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded; [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2273](https://github.com/voidbrain/nerv/pull/2273) axeRun matches accepted scopes by the element axe measured; the unbatched test waits for the River's lines. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
