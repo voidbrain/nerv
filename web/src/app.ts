@@ -1,6 +1,8 @@
 import { Component, inject, InjectionToken, isDevMode, type ApplicationConfig } from '@angular/core';
 import { provideRouter, RouterOutlet, withInMemoryScrolling, type Routes } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
+import { BaseOffer } from './base-offer.ts';
+import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Nodo } from './nodo.ts';
@@ -46,8 +48,8 @@ export const routes: Routes = [
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet],
-  template: '<router-outlet />',
+  imports: [RouterOutlet, BaseOffer],
+  template: '<nerv-base-offer /><router-outlet />',
 })
 export class App {
   constructor() {
@@ -80,6 +82,17 @@ export function appConfig(code: string | null): ApplicationConfig {
             tabStorage: () => browserStorage('sessionStorage'),
             installed: isInstalled(window),
             userAgent: navigator.userAgent,
+          }),
+      },
+      {
+        // F-163-T01: the base switcher: the cached base list, the up check, the owner's tap.
+        provide: BaseSwitch,
+        useFactory: () =>
+          new BaseSwitch({
+            fetch: (input, init) => fetch(input, init),
+            storage: () => browserStorage('localStorage'),
+            navigate: (url) => window.location.assign(url),
+            protocol: window.location.protocol,
           }),
       },
       {

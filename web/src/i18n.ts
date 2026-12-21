@@ -72,6 +72,11 @@ export const messages = {
     updateBroken: 'La copia offline di questa pagina non è più valida. Ricarica per continuare.',
     updateReload: 'Ricarica',
     updateLater: 'Più tardi',
+    baseOfferTitle: 'Base spenta',
+    baseOfferText: '{off} è spenta, {up} è accesa.',
+    baseOfferOpen: 'Apri {up}',
+    baseOfferNote:
+      'Ogni base che vuoi come app si installa dal proprio indirizzo; un altro indirizzo può aprirsi in un browser interno.',
     healthy: 'Normale',
     warning: 'Avviso',
     critical: 'Critico',
@@ -1662,6 +1667,11 @@ export const messages = {
     updateBroken: 'The offline copy of this page is out of date. Reload to continue.',
     updateReload: 'Reload',
     updateLater: 'Later',
+    baseOfferTitle: 'Base off',
+    baseOfferText: '{off} is off, {up} is up.',
+    baseOfferOpen: 'Open {up}',
+    baseOfferNote:
+      'Each base you want as an app is installed from its own address; another address may open in an in-app browser.',
     healthy: 'Healthy',
     warning: 'Warning',
     critical: 'Critical',

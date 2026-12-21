@@ -304,9 +304,17 @@ export function makeServer(
           '.webmanifest': 'application/manifest+json',
         };
         res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream');
+        // F-163-T01: the page may ask the other known bases' /api/alive (their announced dashboard origins), nothing else.
+        let others: string[] = [];
+        try {
+          const list = (await store.bases?.()) as { self?: boolean; dashboard?: string }[] | undefined;
+          others = (list ?? []).filter((b) => !b.self && b.dashboard).map((b) => b.dashboard!);
+        } catch {
+          /* no list: the page may ask only its own base */
+        }
         res.setHeader(
           'Content-Security-Policy',
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
         );
         // B-310: read before the head, so a file that cannot be read still answers 404 once.
         const content = req.method === 'HEAD' ? undefined : await readFile(file);
