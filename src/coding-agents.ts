@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
+import type { AgentUsage } from './coding-usage.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -48,6 +49,8 @@ export interface AgentResult {
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
   limitResetAt?: number;
+  /** F-166-T27: what the agent reported as usage, one delta per report; absent when it reported none. */
+  usage?: AgentUsage[];
 }
 
 /** F-090-T14: a Claude usage or session limit in an agent's text, with its reset time when the text gives one. */
@@ -137,6 +140,13 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** F-166-T27: a reported count as the ledger takes it: a whole number, or null when the agent did not report one. */
+const count = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
+/** Claude's input as the ledger counts it: the cache reads and writes are part of it; unknown when one is missing. */
+const tokensIn = (u: Record<string, unknown>): number | null => {
+  const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
+  return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
+};
 
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
@@ -151,6 +161,20 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       ok: j.is_error !== true,
       text: typeof j.result === 'string' ? j.result : '',
       tokens,
+      // F-166-T27: the result's usage is this one run's (the ledger's input counts the cache reads and writes too).
+      ...(j.usage && typeof j.usage === 'object' && !Array.isArray(j.usage)
+        ? {
+            usage: [
+              {
+                inputTokens: count(usage.input_tokens) === null ? null : tokensIn(usage),
+                outputTokens: count(usage.output_tokens),
+                cacheReadTokens: count(usage.cache_read_input_tokens),
+                cacheWriteTokens: count(usage.cache_creation_input_tokens),
+                reasoningTokens: null,
+              },
+            ],
+          }
+        : {}),
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
@@ -161,6 +185,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
   if (kind === 'codex') {
     let text = '';
     let tokens = 0;
+    const turns: AgentUsage[] = [];
     for (const line of stdout.split('\n')) {
       let event: Record<string, unknown>;
       try {
@@ -174,9 +199,17 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       if (event.type === 'turn.completed') {
         const usage = (event.usage ?? {}) as Record<string, unknown>;
         tokens += num(usage.input_tokens) + num(usage.output_tokens);
+        // F-166-T27: each turn is its own delta.
+        turns.push({
+          inputTokens: count(usage.input_tokens),
+          outputTokens: count(usage.output_tokens),
+          cacheReadTokens: count(usage.cached_input_tokens),
+          cacheWriteTokens: null,
+          reasoningTokens: count(usage.reasoning_output_tokens),
+        });
       }
     }
-    return { ok: true, text, tokens, costUsd: null, sessionId: null };
+    return { ok: true, text, tokens, costUsd: null, sessionId: null, ...(turns.length ? { usage: turns } : {}) };
   }
   if (kind === 'antigravity') return parseAgyStream(stdout);
   return { ok: true, text: stdout.trim(), tokens: 0, costUsd: 0, sessionId: null };
@@ -341,6 +374,7 @@ export function createAgentRunner(
                 testSummary: tail(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
+                ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
               });
           } catch {
@@ -362,6 +396,7 @@ export function createAgentRunner(
             testSummary: tail(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            ...(result.usage ? { usage: result.usage } : {}),
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
               : {}),
