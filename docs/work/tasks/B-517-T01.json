@@ -47,6 +47,10 @@
     {
       "pr": 2320,
       "note": "step recorded"
+    },
+    {
+      "pr": 2322,
+      "note": "fix: strip a UTF-8 BOM before parsing slicer JSON"
     }
   ]
 }
