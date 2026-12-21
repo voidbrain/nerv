@@ -30,6 +30,7 @@ import {
   changeQueueModel,
   forecastQueues,
   queueControls,
+  queueCap,
   type RunSettings,
 } from '../src/queue-runs.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -73,7 +74,7 @@ describe('F-185-T10 queue runs', () => {
       ['shape', 'runner', 'model', 'model', 'start', 'until', 'runs', 'parallel'],
     );
     for (const language of ['en', 'it'] as const)
-      for (const p of ['shape', 'runner', 'model', 'start', 'until', 'runs', 'parallel'] as const)
+      for (const p of ['shape', 'runner', 'model', 'start', 'until', 'runs', 'parallel', 'cap'] as const)
         assert.ok(messages[language][QueueRunError.keys[p]], `${language} ${p}`);
   });
 
@@ -425,6 +426,64 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
 
   it('keeps no paused list in the forecast settings', () => {
     assert.throws(() => parseForecastSettings({ queues: 2, paused: [1] }), /Forecast settings take/);
+  });
+});
+
+describe('F-213-T06 a claude-sdk queue takes a total dollar cap', () => {
+  // Review of #2176 (requirement changed): a cap names when it was set (capSince), so a run counts only its own spend,
+  // and it is at least $1, as the form's minimum says.
+  it('keeps the cap in cents on a claude-sdk run and refuses it elsewhere or out of range', () => {
+    const run = { runner: 'claude-sdk', model: 'default', start: 'now', capUsd: 20.004, capSince: 1_766_000_000_000 };
+    assert.equal(parseQueueRuns([run])[0]!.capUsd, 20);
+    assert.equal(parseQueueRuns([run])[0]!.capSince, 1_766_000_000_000);
+    for (const bad of [
+      { ...run, capUsd: 0 },
+      { ...run, capUsd: 0.99 },
+      { ...run, capSince: undefined },
+      { ...run, capSince: 'now' },
+      { ...run, capUsd: 1001 },
+      { ...run, capUsd: '5' },
+      { ...run, runner: 'claude' },
+    ])
+      assert.throws(() => parseQueueRuns([bad]), /capUsd/);
+    assert.equal(parseQueueRuns([{ runner: 'claude-sdk', model: 'default', start: 'now' }])[0]!.capUsd, undefined);
+    assert.throws(
+      () => parseQueueRuns([{ runner: 'claude-sdk', model: 'default', start: 'now', capSince: 1 }]),
+      /capSince/,
+    );
+  });
+
+  it('finds the cap a queue shows in every Run row, a later run included', () => {
+    const now = 1_766_000_000_000;
+    const capped = { runner: 'claude-sdk' as const, model: 'default', capUsd: 5, capSince: now - 1000 };
+    const settings: RunSettings = {
+      queues: 2,
+      runs: [
+        { ...capped, start: 'now' },
+        { ...capped, start: now + 3_600_000, capUsd: 7 },
+      ],
+    };
+    assert.deepEqual(queueCap(settings, now, 2), { capUsd: 5, since: now - 1000 });
+    assert.deepEqual(queueCap(settings, now, 3), { capUsd: 7, since: now - 1000 });
+    assert.equal(queueCap(settings, now, 1), undefined);
+  });
+
+  it('a capped queue changed to another runner from its ⋯ menu drops the cap, and the result parses', () => {
+    const now = 1_766_000_000_000;
+    const settings: RunSettings = {
+      queues: 1,
+      runs: [{ runner: 'claude-sdk', model: 'default', start: 'now', capUsd: 5, capSince: now - 1000 }],
+    };
+    const changed = changeQueueAgent(settings, 1, 'claude', 'default', now);
+    const [run] = parseQueueRuns(changed.runs);
+    assert.equal(run!.runner, 'claude');
+    assert.equal(run!.capUsd, undefined);
+    assert.equal(run!.capSince, undefined);
+    // Back to claude-sdk keeps nothing: a new cap is set with the + Queue form.
+    assert.equal(parseQueueRuns(changeQueueAgent(changed, 1, 'claude-sdk', 'default', now).runs)[0]!.capUsd, undefined);
+    // Another claude-sdk model keeps the cap.
+    const sdk = changeQueueAgent(settings, 1, 'claude-sdk', 'default', now);
+    assert.deepEqual(queueCap(sdk, now, 1), { capUsd: 5, since: now - 1000 });
   });
 });
 
