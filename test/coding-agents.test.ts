@@ -374,7 +374,8 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     const settings = JSON.parse(agy.args[agy.args.indexOf('--settings') + 1]!);
     assert.deepEqual(agy.args, [
       '-p',
-      `${JOB_RULES}\n\ndo X`,
+      // B-523-T01 (review of #2344): agy is told to read AGENTS.md first, a deliberate change of this expectation.
+      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
       '--output-format',
       'stream-json',
       '--sandbox',

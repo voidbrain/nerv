@@ -64,6 +64,14 @@ function repo(
   return { root, path };
 }
 
+/** A plain folder (not a Git repository) holding `files`: what buildAgentCommand takes for a worktree in a test. */
+function folder(files: Record<string, string>): string {
+  const path = mkdtempSync(join(tmpdir(), 'nerv-b523-wt-'));
+  roots.push(path);
+  for (const [f, text] of Object.entries(files)) writeFileSync(join(path, f), text);
+  return path;
+}
+
 async function promptFor(
   steps: Record<string, string[]>,
   stepId: string | undefined,
@@ -96,7 +104,7 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
   });
 
   it("a Claude job's system prompt carries the worktree's AGENTS.md after the job rules, size-capped", () => {
-    const { path } = repo({}, { files: { 'AGENTS.md': '## Rules\nNever print a secret.\n' } });
+    const path = folder({ 'AGENTS.md': '## Rules\nNever print a secret.\n' });
     const rules = jobSystemRules(path);
     assert.equal(
       rules,
@@ -105,7 +113,7 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: path });
     assert.equal(claude.args[claude.args.indexOf('--append-system-prompt') + 1], rules);
 
-    const { path: long } = repo({}, { files: { 'AGENTS.md': 'x'.repeat(AGENTS_MD_MAX + 50) } });
+    const long = folder({ 'AGENTS.md': 'x'.repeat(AGENTS_MD_MAX + 50) });
     const cut = jobSystemRules(long);
     assert.ok(cut.endsWith(`[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`));
     assert.ok(cut.length < JOB_RULES.length + AGENTS_MD_MAX + 300);
