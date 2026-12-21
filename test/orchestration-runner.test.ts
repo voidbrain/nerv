@@ -158,6 +158,18 @@ test('F-193-T03: a timeout keeps the partial handoff even when the partial outpu
   assert.ok(Buffer.byteLength(kept.summary) <= 65_536);
 });
 
+test('F-193-T03: a step error over 65536 bytes is cut, so the piece still fails and the run ends', async () => {
+  const { store, runner, run } = setup({ pieces: [piece('a')] }, async () => {
+    throw new Error('y'.repeat(70_000));
+  });
+  assert.equal(await runner.run(run), 'failed');
+  const a = store.run(run)!.chunks[0]!;
+  assert.deepEqual([a.status, a.reason], ['failed', 'step_failed']);
+  const kept = store.handoffs(run, 'a').at(-1)!;
+  assert.match(kept.summary, /the step failed: yyyy.*\[cut: the first \d+ of 70000 bytes kept\]/s);
+  assert.ok(Buffer.byteLength(kept.summary) <= 65_536);
+});
+
 test('F-193-T03: a timeout after a mutating call started leaves the effect uncertain: blocked, not failed', async () => {
   const { store, runner, run } = setup(
     { pieces: [piece('a')] },
