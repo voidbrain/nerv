@@ -7,7 +7,7 @@
   "status": "ready",
   "acceptance": [
     "A screenshot of the header's S and W rings (B-439-T02: used %, '↻ 5d 14h', full date on hover) taken beside herdr's reading of the same window at the same time; the used % and the time left agree, or the difference is recorded as a defect. A unit or browser test does not replace it.",
-    "2026-12-21: ready (B-439-T02 closed); owner in chat: Q-05 (Codex) paused at its usage limit, its open steps go to a Claude agent."
+    "2026-12-21: ready (B-439-T02 closed); owner in chat: Q-05 (Codex) paused at its usage limit, its open steps go to a Claude agent. Records PR #2304."
   ],
   "dependsOn": [
     "B-439-T02"
