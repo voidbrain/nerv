@@ -43,5 +43,11 @@
     "basis": "One rules string, one prompt helper and its pass-through, one test file. Estimated 2026-12-21 at agent speed, not a measurement.",
     "reviewed": "2026-12-21",
     "agentHours": 1.5
-  }
+  },
+  "prs": [
+    {
+      "pr": 2344,
+      "note": "implemented"
+    }
+  ]
 }
