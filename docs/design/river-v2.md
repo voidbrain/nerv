@@ -240,3 +240,40 @@ Changed: each stacked card's second line says its kind, state, hours and expecte
 | Queue heads | ⋯ menu | F-181-T39 |
 | Milestones | Which are key points | F-181-T36 (owner) |
 | 390 px | As on 2026-12-13: the page header takes about 200 px above the panel | — |
+
+## Built against the mock (2026-12-21)
+
+The F-181 closing sweep ([#2343](https://github.com/voidbrain/nerv/pull/2343)): main 1b3c46a02 on 🧱 Bricks 0.39.0, the mock suite's fixture (`test/fixtures/river-mock.mjs`, invented data, clock pinned to Monday 7 Dec 11:00), dark theme, built on the left, the approved mock on the right.
+
+![1440 px, English](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png)
+
+![1440 px, Italian](river-v2/side-by-side-2026-12-21-sweep-it-dark-1440.png)
+
+![1440 px, scrolled to Not in a batch yet and Unplanned](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-pool.png)
+
+![1440 px, a past train opened](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png)
+
+![1440 px, a batch panel with the Run line on top](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-panel.png)
+
+![1440 px, What if: +1 agent now](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-whatif.png)
+
+![1440 px, a queue head's menu](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-menu.png)
+
+![390 px](river-v2/side-by-side-2026-12-21-sweep-en-dark-390.png)
+
+![390 px, Plan full screen](river-v2/side-by-side-2026-12-21-sweep-en-dark-390-plan.png)
+
+![Landing PR chips, 2×](river-v2/built-2026-12-21-landing-chips.png)
+
+Now matching: the head row (with the owner's B-381 view tabs), the past by train, Landing chips (state icon, project, plain link, " · state"), queue heads with ⋯, the stacked band's done fold and four cards, card times from NERV's batches, the pool's flow, Run, the calendar (night and session side by side, today picked), quiet cards. Differences left, mock → built:
+
+| Zone | What is left | Step |
+|---|---|---|
+| First screen | Q-02's next waiting band, the rail's day line and the pool's head are below the fold at 1440 × 1036; at 390 × 667 the app and Workshop heads fill the first screen | F-181-T56 |
+| Band and card heads | The running band's head is cut ("3/10 done · 7…"); cards are three lines, the mock's two | F-181-T45 |
+| Calendar (Italian) | "Week" and "Month" stay English | F-181-T13 after 🧱 Bricks:F-029-T15 |
+| Planned, picked day | Slot chips have no area colour or project icon; slot cards do not say the night's model or "1 check done" | F-181-T38 |
+| What if | Kept bands drawn at the same time read "starts 6 h earlier" and more; queue heads shift by one runner | B-520 |
+| Run, Planned, Unplanned titles | 14 px through an interim rule | F-181-T54 after 🧱 Bricks:F-033-T46 |
+| Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
+| Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |

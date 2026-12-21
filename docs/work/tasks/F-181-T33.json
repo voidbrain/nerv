@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River against the approved mock: side by side on live-shaped data, every difference fixed or recorded",
   "goal": "The live River looks like the mock the owner approved (docs/design/river-v2/mock2-1440.png, dark)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-13 in chat, after the main session showed a light catalogue picture instead: 'you already did a preview. it was approved. (it was dark theme) WHERE IS IT??'. The approved mock is docs/design/river-v2/mock2-1440.png (and mock2-390.png), second pass F-181-T20. Most River v2 steps are implemented and pass their tests, but the owner's live River (screenshots 2026-12-13: queues 'waiting', trains as bare #N chips, no step icons, no runner names, no time axis) does not look like it",
     "Render the River at 1440 px and 390 px, Simple dark orange, on a live-shaped index with real store batches (running steps, a landing train with PRs, a later queue, owner sessions, nights, unplanned steps), beside mock2-1440.png and mock2-390.png; list every difference zone by zone (toolbar, Past by train, Landing with PR cells, queue heads with runner and Stack, running batch with step icons and the running step, lands with the next train, the time axis, the future flow with milestones and folds, Run, calendar, Planned, Unplanned); each one fixed here, or a step recorded and cited (Bricks first for Bricks parts)",
@@ -13,7 +13,8 @@
     "2026-12-13 (Queue A batch 57, 🧱 Bricks 0.32.0): rendered again at 1440 and 390 px on the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs, Queue A folded and Queue B stacked as in the mock) and looked at beside mock2-1440.png and mock2-390.png, zone by zone, in docs/design/river-v2.md \"Built against the mock\" (built-2026-12-13-1440.png, -1440-flow.png, -390.png). Matches: the panel head's one row (F-181-T35), the past as one row per landed train, the queue heads under the now line with the runner muted, the time rail fed by batch starts and the forecast's step times, lands with the next train, the pool as a flow with Flow | List, the running band's one-line head and its note (step now and next with its forecast time). Differs, each with its step: the step ticks' look (🧱 Bricks:F-033-T24, bricks#311), the queue heads' ⋯ (F-181-T39), the right column's Run, calendar, Planned and Unplanned panels (F-181-T38, after 🧱 Bricks:F-033-T23, bricks#311), the Landing's expected merge (no source), milestones as key points (F-181-T36, owner), the 390 px toolbar on two rows (the panel's padding). test/workshop-river-mock.browser.mjs asserts zones 1 to 8 in English and Italian. Not verified on the owner's live River.",
     "2026-12-13 (Queue A batch 57, 🧱 Bricks 0.33.0): rendered again at 1440 and 390 px and looked at beside the mocks (docs/design/river-v2.md, the zone table). Now matches too: the step ticks (equal boxes: done ✓ in green, the step now a dot in a doubled accent ring, the owner's face in violet, empty circles to do, on one row; F-033-T24), the calendar's head row (Week | Month with Nights and Me at its far end, no title, no Day off or Holiday) and its legend line (F-033-T23), the 390 px toolbar on one row (Find, Zoom, Now, Plan, ⋯ with Stack all, the lines switch and + Queue; bx-toolbar-overflow, F-006-T22). The River budget test passes again (B-056 fixed in 0.33.0). Still differs: the planner's day cells stack the night and the session (🧱 Bricks:F-033-T25); no day picked on open; Run, Planned and Unplanned as the mock's panels (F-181-T38, not in this PR); the queue heads' ⋯ (F-181-T39); the Landing's expected merge (no source); milestones (F-181-T36, owner). test/workshop-river-mock.browser.mjs asserts zones 1 to 9 in English and Italian; test/workshop-river-phone-height.browser.mjs the 390 px row. Not verified on the owner's live River.",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): the comparison is done and every difference is fixed or has its step. Rendered again on 🧱 Bricks 0.39.0 on the mock suite's fixture at 1440 × 1036 and 390 × 667 and looked at zone by zone beside docs/design/river-v2/mock2-1440.png and docs/design/river-v2/mock2-390.png: docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-it-dark-1440.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390-plan.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-pool.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-panel.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-whatif.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-menu.png, linked from docs/design/river-v2.md \"Built against the mock (2026-12-21)\". Differences left, each with its step: first screen (F-181-T56), band and card heads (F-181-T45), Italian Week and Month (F-181-T13, 🧱 Bricks:F-029-T15), Planned chips without area colour and project icon and slot cards without the night's model or check count (F-181-T38), the what-if's labels and queue heads (B-520), the quiet card title rule (F-181-T54, 🧱 Bricks:F-033-T46), \"✓ 3 fatto\" in Italian (B-522). test/workshop-river-mock.browser.mjs asserts zones 1 to 12, en and it; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence. The owner's own comparison is F-181-T58"
   ],
   "dependsOn": [
     "F-181-T18"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): side-by-side pictures and difference table in docs/design/river-v2.md; every difference has a step.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -51,6 +52,10 @@
     {
       "pr": 1581,
       "note": "Queue A batch 57"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

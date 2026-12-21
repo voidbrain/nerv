@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-520-T01",
+  "parent": "B-520",
+  "title": "Compare the what-if with the River's drawn times and keep each queue head on its own runner",
+  "goal": "Compare the what-if with the River's drawn times and keep each queue head on its own runner",
+  "status": "ready",
+  "acceptance": [
+    "With a what-if drawn, a band carries a change label only when its drawn start moved by at least half an hour, and its words match the times drawn in the plan and the what-if; each queue head keeps the runner of the queue whose batches it draws, the added queue reads as new; test/workshop-river-what-if.browser.mjs asserts both on the mock fixture, failing first, en and it.",
+    "Bug fix starts with the failing browser test (BACKLOG-RULES, \"A bug fix starts with a failing test\"); F-181-T21 closes after this step"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/river-view.ts",
+    "src/river-what-if.ts",
+    "test/workshop-river-what-if.browser.mjs",
+    "test/river-what-if.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2343,
+      "note": "recorded in the F-181 closing sweep 2026-12-21"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
