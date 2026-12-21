@@ -1101,7 +1101,32 @@ export function commitOnJobTip(
     stage((...args) => git(jobEnv, 'add', ...args));
     const tree = git(jobEnv, 'write-tree');
     if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
-    const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
+    // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
+    // repository's configured one when it has one, else NERV's own.
+    const configured = (key: string): string => {
+      try {
+        return git(repoEnv, 'config', '--get', key);
+      } catch {
+        return '';
+      }
+    };
+    const name = configured('user.name') || 'NERV';
+    const email = configured('user.email') || 'nerv@users.noreply.invalid';
+    const commit = git(
+      {
+        ...repoEnv,
+        GIT_AUTHOR_NAME: name,
+        GIT_AUTHOR_EMAIL: email,
+        GIT_COMMITTER_NAME: name,
+        GIT_COMMITTER_EMAIL: email,
+      },
+      'commit-tree',
+      tree,
+      '-p',
+      tip,
+      '-m',
+      message,
+    );
     git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
     pointJobHead(worktreePath, commit);
     replaceAdminFile(admin, 'index', readFileSync(index));
