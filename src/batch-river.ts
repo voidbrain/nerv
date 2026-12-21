@@ -442,8 +442,8 @@ export interface RiverStepTime {
  * way, each starting where the one before ends. Within the queue's run: a step that would start at or after the run's
  * end (`ends`, by queue) gets no time, nor anything after it. A queue with no running batch is left to the forecast.
  * B-505-T01: `landing` (hours per repository, F-170-T24's measured median, as the forecast uses it) puts each batch's PR
- * landing after its steps, the longest of its repositories, before the queue's next batch (`landed`, by batch id, is
- * when it lands); `holds` (by queue) is when a wait the queue already knows (PR limit, repository lock, drain, Stuck) ends.
+ * landing after its steps, the longest of its repositories, before the queue's next batch; `ends` (by batch id) is the
+ * batch's own end, its landing included. `holds` (by queue, knownWaitEnds) is when a wait the queue knows ends.
  */
 export function riverTimes(
   plan: readonly RiverPlanBatch[],
@@ -454,10 +454,10 @@ export function riverTimes(
     landing = new Map(),
     holds = new Map(),
   }: { landing?: ReadonlyMap<string, number>; holds?: ReadonlyMap<number, number> } = {},
-): { steps: Map<string, RiverStepTime>; starts: Map<string, number>; landed: Map<string, number> } {
+): { steps: Map<string, RiverStepTime>; starts: Map<string, number>; ends: Map<string, number> } {
   const steps = new Map<string, RiverStepTime>();
   const starts = new Map<string, number>();
-  const landed = new Map<string, number>();
+  const batchEnds = new Map<string, number>();
   const timed = new Set(plan.filter((b) => b.zone === 'running').map((b) => b.queue));
   for (const queue of timed) {
     const end = ends.get(queue) ?? Infinity;
@@ -473,14 +473,52 @@ export function riverTimes(
         steps.set(s.id, { start: at, end: until });
         at = until;
       }
-      const hours = Math.max(0, ...open.map((s) => landing.get(s.id.slice(0, s.id.indexOf(':'))) ?? 0));
-      if (open.length && hours) {
-        at += hours * 3_600_000;
-        landed.set(b.id, at);
-      }
+      // A batch cut by the run's end has no end of its own.
+      if (!open.length || open.some((s) => !steps.has(s.id))) continue;
+      const repos = open.flatMap((s) => (s.id.includes(':') ? [s.id.slice(0, s.id.indexOf(':'))] : []));
+      at += Math.max(0, ...repos.map((r) => landing.get(r) ?? 0)) * 3_600_000;
+      batchEnds.set(b.id, at);
     }
   }
-  return { steps, starts, landed };
+  return { steps, starts, ends: batchEnds };
+}
+
+/**
+ * B-505-T01, F-170-T31: a repository's measured landing hours: its own median (`repos`), else the overall one
+ * (`overall`, F-170-T24); null while neither is read. The Landing zone's expected merge and the River's times share it.
+ */
+export function repoLanding(
+  repo: string,
+  repos: Readonly<Record<string, number | null>> | undefined,
+  overall: number | null | undefined,
+): number | null {
+  const h = repos?.[repo] ?? overall;
+  return typeof h === 'number' ? h : null;
+}
+
+/**
+ * B-505-T01: when each queue's known wait ends (ms, by queue), from GET /api/queues/health: a queue that waits or is
+ * idle on the PR limit or a repository lock starts again once a train in flight lands, the first expected merge (its
+ * start plus its repository's measured landing hours, as the Landing zone says it), never before now. A queue with
+ * neither cause, or no train in flight with a known time, is left out: its wait's end is not known.
+ */
+export function knownWaitEnds(
+  health: readonly { queue: number; state: string; causes: readonly string[] }[],
+  trains: readonly { repo: string; landed: boolean; startedAt: string | null }[],
+  hours: (repo: string) => number | null,
+  now: number,
+): Map<number, number> {
+  const merges = trains.flatMap((x) => {
+    const h = hours(x.repo);
+    return !x.landed && x.startedAt && h !== null ? [Date.parse(x.startedAt) + h * 3_600_000] : [];
+  });
+  const first = merges.length ? Math.max(now, Math.min(...merges)) : null;
+  const ends = new Map<number, number>();
+  if (first === null) return ends;
+  for (const q of health)
+    if ((q.state === 'waiting' || q.state === 'idle') && q.causes.some((c) => c === 'pr-limit' || c === 'repo-held'))
+      ends.set(q.queue, first);
+  return ends;
 }
 
 /** The distinct blocks open steps reach, in the Workshop order: the blockers on the river's road. */
