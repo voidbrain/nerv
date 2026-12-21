@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-255-T05",
+  "parent": "F-255",
+  "title": "Route notices to their topic by kind and level",
+  "goal": "The owner talks to every base in one Telegram group and mutes noisy topics",
+  "status": "planned",
+  "acceptance": [
+    "Each proactive notice goes to its topic (message_thread_id) by its kind and its F-249 level; with no group configured, delivery is unchanged",
+    "A committed failing test first (one notice per topic, invented thread ids)"
+  ],
+  "dependsOn": [
+    "F-255-T04",
+    "F-249-T01"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-255.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Uses the F-249 level list. Not a measurement. Target 2026-12-25.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}
