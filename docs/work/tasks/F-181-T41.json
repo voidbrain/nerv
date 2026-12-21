@@ -45,6 +45,10 @@
     {
       "pr": 2272,
       "note": "status set"
+    },
+    {
+      "pr": 2275,
+      "note": "externalMet or status"
     }
   ],
   "areas": [
