@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, realpathSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -17,13 +17,26 @@ afterEach(() => {
 });
 
 const scratch = () => {
-  const root = mkdtempSync(join(tmpdir(), 'nerv-coding-usage-'));
+  // The ledger refuses a path with a link in it (macOS /tmp is one), so the folder is made under the real temp path.
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-coding-usage-'));
   dirs.push(root);
   return root;
 };
 const names = (dir: string) => readdirSync(dir).sort();
-const rows = (dir: string) =>
-  names(dir).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Record<string, any>);
+interface Row {
+  id: string;
+  job: string;
+  repository: string;
+  item: string;
+  task: string;
+  agent: string;
+  model: string | null;
+  activity: string;
+  coverage?: string;
+  outcome?: string;
+  usage: { source: string; eventId: string; inputTokens: number; cacheReadTokens: number };
+}
+const rows = (dir: string) => names(dir).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as Row);
 const delta = (over: Record<string, number | null> = {}) => ({
   inputTokens: 5000,
   outputTokens: 300,
@@ -32,7 +45,13 @@ const delta = (over: Record<string, number | null> = {}) => ({
   reasoningTokens: null,
   ...over,
 });
-const meta = { runId: 'run-1', repository: 'sample', stepId: 'F-090-T07', agent: 'claude', activity: 'coding' } as const;
+const meta = {
+  runId: 'run-1',
+  repository: 'sample',
+  stepId: 'F-090-T07',
+  agent: 'claude',
+  activity: 'coding',
+} as const;
 
 describe('F-166-T27 the usage ledger of a coding job (an invented store in a throwaway folder)', () => {
   it('writes the job, one event per delta and a finished row, privately', async () => {
@@ -103,7 +122,10 @@ describe('F-166-T27 the usage ledger of a coding job (an invented store in a thr
     const codex = parseAgentOutput(
       'codex',
       [
-        JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 100, cached_input_tokens: 60, output_tokens: 7 } }),
+        JSON.stringify({
+          type: 'turn.completed',
+          usage: { input_tokens: 100, cached_input_tokens: 60, output_tokens: 7 },
+        }),
         JSON.stringify({
           type: 'turn.completed',
           usage: { input_tokens: 50, output_tokens: 2, reasoning_output_tokens: 1 },
@@ -133,7 +155,13 @@ describe('F-166-T27 CodingJobs write their usage when a job ends', () => {
       const jobs = new CodingJobs({
         db: db.db,
         allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-        runnerFor: () => async () => ({ testPassed: true, testSummary: 'ok', tokens: 9800, costUsd: 0, usage: [delta()] }),
+        runnerFor: () => async () => ({
+          testPassed: true,
+          testSummary: 'ok',
+          tokens: 9800,
+          costUsd: 0,
+          usage: [delta()],
+        }),
         usageStore: () => target,
         notify: () => {},
       } as never);
