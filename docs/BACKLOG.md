@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1017 h agent + 32.75 h owner across 654 open steps of 123 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1022.5 h agent + 32.75 h owner across 658 open steps of 123 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -13533,47 +13533,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-218"></a>[✨ F-218](#top)
-
-**Coding jobs read the coding repositories from the solution manifest instead of the hand-kept codingRepos**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-218-T01 — Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal) (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-14 in chat: "F-142 all", accepting the five proposed steps of project-harness:F-142 (evaluation docs/evaluations/2026-12-14-new-project-wiring.md in voidbrain/project-harness, step 3), ordered after NERV's API job fixes B-374-T01 and B-375-T01 (NERV#1620). A new ecosystem repository must be added by hand to codingRepos, or B-228's Launch fails with "Repository ... is not in codingRepos" (the B-200 gate). Coding jobs should read the coding repositories from the solution manifest, or offer "add this repository" where Launch now fails. |
-| **Reproduce** | Add a repository to the solution manifest but not to codingRepos, then press Launch on one of its steps in the Workshop summary: it is refused as not in codingRepos |
-| **Check** | A design note with a design review picks one (manifest as the source, or an add-this-repository offer at the refusal), keeping B-200's gate that refuses a repository outside the allowed set; then failing tests first and the change; Launch on a repository in the manifest starts or offers to add it |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-218-t01"></a>F-218-T01 — Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal) | — | 0 h | 4 h | Planned | coding-agents | [PR #1627](https://github.com/voidbrain/nerv/pull/1627) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-218.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-218-T01: [PR #1627](https://github.com/voidbrain/nerv/pull/1627) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-14 |
-| Verification | Pending |
-| Reviewed | 2026-12-14 |
-
-</details>
-
----
-
 ### <a id="f-233"></a>[✨ F-233](#top)
 
 **Later: charts and dashboards from database queries, Power BI style**
@@ -14424,7 +14383,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="f-173-t01"></a>F-173-T01 — Design: threads, waits, PR events and agent identity, local only | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-173-T02](#f-173-t02), [F-173-T05](#f-173-t05) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1332](https://github.com/voidbrain/nerv/pull/1332) implemented; [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers |
-| 🟡 Medium | <a id="f-173-t07"></a>F-173-T07 — merge-when-green waits on PR thread events instead of polling GitHub | — | 0 h | 1.5 h | Planned | — | — | coding-agents | — |
+| 🟡 Medium | <a id="f-173-t07"></a>F-173-T07 — merge-when-green waits on PR thread events instead of polling GitHub | — | 0 h | 1.5 h | Planned | — | — | coding-agents | [PR #2264](https://github.com/voidbrain/nerv/pull/2264) opened by NERV |
 | 🟡 Medium | <a id="f-173-t02"></a>F-173-T02 — An agent asks and waits: a question on its step, answered in the inbox | 3 h | 0 h | 3 h | Planned | [F-173-T01](#f-173-t01) | [F-173-T05](#f-173-t05), [F-173-T06](#f-173-t06) | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16 |
 | 🟡 Medium | <a id="f-173-t05"></a>F-173-T05 — Discussion thread on each record and step in the Workshop side panel | 1.5 h | 0 h | 1.5 h | Planned | [F-173-T01](#f-173-t01), [F-173-T02](#f-173-t02) | — | coding-agents | [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟡 Medium | <a id="f-173-t06"></a>F-173-T06 — Later: autorun, agents start queued work on their own, with pre-approved tool grants | 2 h | 0 h | 2 h | Planned | [F-173-T02](#f-173-t02) | — | coding-agents | [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
@@ -14446,7 +14405,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-173-T01: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1332](https://github.com/voidbrain/nerv/pull/1332) implemented; [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers · F-173-T02: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16 · F-173-T03: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1770](https://github.com/voidbrain/nerv/pull/1770) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-173-T04: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1770](https://github.com/voidbrain/nerv/pull/1770) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-173-T05: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-173-T06: [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10. — |
+| PR / evidence | Steps: F-173-T01: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1332](https://github.com/voidbrain/nerv/pull/1332) implemented; [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers · F-173-T02: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16 · F-173-T03: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1770](https://github.com/voidbrain/nerv/pull/1770) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-173-T04: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1770](https://github.com/voidbrain/nerv/pull/1770) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-173-T05: [PR #979](https://github.com/voidbrain/nerv/pull/979) Planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-173-T06: [PR #983](https://github.com/voidbrain/nerv/pull/983) Owner additions; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-173-T07: [PR #2264](https://github.com/voidbrain/nerv/pull/2264) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-03 |
@@ -14495,6 +14454,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="f-218"></a>[✨ F-218](#top)
+
+**Coding jobs read the coding repositories from the solution manifest instead of the hand-kept codingRepos**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 9.5 h | — | — | 🤖 | — | ⏳ 🤔 |
+
+💻 **→** Next: F-218-T01 — Design note: coding jobs read coding repositories from the solution manifest, or offer to add this repository at B-228's Launch refusal (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat: "F-142 all", accepting the five proposed steps of project-harness:F-142 (evaluation docs/evaluations/2026-12-14-new-project-wiring.md in voidbrain/project-harness, step 3), ordered after NERV's API job fixes B-374-T01 and B-375-T01 (NERV#1620). A new ecosystem repository must be added by hand to codingRepos, or B-228's Launch fails with "Repository ... is not in codingRepos" (the B-200 gate). Coding jobs should read the coding repositories from the solution manifest, or offer "add this repository" where Launch now fails. |
+| **Reproduce** | Add a repository to the solution manifest but not to codingRepos, then press Launch on one of its steps in the Workshop summary: it is refused as not in codingRepos |
+| **Check** | A design note with a design review picks one (manifest as the source, or an add-this-repository offer at the refusal), keeping B-200's gate that refuses a repository outside the allowed set; then failing tests first and the change; Launch on a repository in the manifest starts or offers to add it |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-218-t01"></a>F-218-T01 — Design note: coding jobs read coding repositories from the solution manifest, or offer to add this repository at B-228's Launch refusal | — | 0 h | 4 h | Implemented; verification pending | — | [F-218-T02](#f-218-t02), [F-218-T05](#f-218-t05) | coding-agents | 🤖 | [PR #1627](https://github.com/voidbrain/nerv/pull/1627) recorded; [PR #2258](https://github.com/voidbrain/nerv/pull/2258) opened by NERV |
+| 🟢 Small | <a id="f-218-t02"></a>F-218-T02 — Design review of docs/design/F-218-T01.md (offer at the refusal) | — | 0 h | 1 h | Planned | [F-218-T01](#f-218-t01) | [F-218-T03](#f-218-t03) | coding-agents | ⏳ 🤖 | — |
+| 🟢 Small | <a id="f-218-t05"></a>F-218-T05 — Owner: review docs/design/F-218-T01.md | — | 0 h | 0 h | Planned | [F-218-T01](#f-218-t01) | [F-218-T03](#f-218-t03) | — | ⏳ 🤔 | — |
+| 🟡 Medium | <a id="f-218-t03"></a>F-218-T03 — Failing tests first: Launch on a manifest-only repository offers to add it; B-200's gate stays | — | 0 h | 1.5 h | Planned | [F-218-T02](#f-218-t02), [F-218-T05](#f-218-t05) | [F-218-T04](#f-218-t04) | coding-agents | ⏳ 🤖 | — |
+| 🟡 Medium | <a id="f-218-t04"></a>F-218-T04 — The change: the refusal carries an add-this-repository offer, the owner's approval writes codingRepos | — | 0 h | 3 h | Planned | [F-218-T03](#f-218-t03) | — | coding-agents | ⏳ 🤖 | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 9.5 h | 0 of 5 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-218.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-218-T01: [PR #1627](https://github.com/voidbrain/nerv/pull/1627) recorded; [PR #2258](https://github.com/voidbrain/nerv/pull/2258) opened by NERV. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
