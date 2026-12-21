@@ -67,7 +67,7 @@ export interface CloudRoute {
 }
 export { CLOUD_MODELS, type CloudModel } from './cloud-models.ts';
 /** F-154-T05: the evidence-based default effort per cloud model (Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high).
-    F-258-T01: Opus 5.6 medium, its documented API default. */
+    F-259-T01: Opus 5.6 medium, its documented API default. */
 export const DEFAULT_EFFORT: Record<CloudModel, Effort> = {
   'claude-haiku-5-5': 'medium',
   'claude-sonnet-5-5': 'high',

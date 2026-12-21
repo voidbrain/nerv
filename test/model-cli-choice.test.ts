@@ -131,7 +131,7 @@ test('F-154-T03 join: the catalogue lists the cloud models with their price snap
     { fetch: fetchFn, prices, ledgerPath: '/nonexistent-ledger.json' },
   );
   const cloudModels = cat.models.filter((m) => m.route === 'cloud');
-  // F-258-T01: the requirement changed on purpose: Opus 5.6 joined the cloud models.
+  // F-259-T01: the requirement changed on purpose: Opus 5.6 joined the cloud models.
   assert.deepEqual(cloudModels.map((m) => m.name).sort(), [
     'claude-haiku-5-5',
     'claude-opus-5-5',
@@ -144,9 +144,9 @@ test('F-154-T03 join: the catalogue lists the cloud models with their price snap
   assert.equal(localModel.price, undefined, 'a local model has no price snapshot');
 });
 
-test('F-258-T01: claude-opus-5-6 is offered next to claude-opus-5-5; the defaults stay on Opus 5.5 until the owner decides', async () => {
+test('F-259-T01: claude-opus-5-6 is offered next to claude-opus-5-5; the defaults stay on Opus 5.5 until the owner decides', async () => {
   const cloud = { provider: 'anthropic' as const, model: 'claude-opus-5-5', enabled: true };
-  // A role takes Opus 5.6 by its full name; the short name opus still means Opus 5.5 (owner decision F-258-T02).
+  // A role takes Opus 5.6 by its full name; the short name opus still means Opus 5.5 (owner decision F-259-T02).
   const change = parseRoleSet('misato', ['cloud', 'claude-opus-5-6']);
   assert.deepEqual(change, { misato: { route: 'cloud', model: 'claude-opus-5-6' } });
   assert.equal(planModels({ cloud }, change).roles?.misato?.model, 'claude-opus-5-6');

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "F-258-T01",
-  "parent": "F-258",
+  "id": "F-259-T01",
+  "parent": "F-259",
   "title": "Offer claude-opus-5-6 next to claude-opus-5-5 (roles, picker, queue runner, effort map)",
   "goal": "Offer claude-opus-5-6 next to claude-opus-5-5 (roles, picker, queue runner, effort map)",
   "status": "implemented",
@@ -14,7 +14,7 @@
     "src/cloud-models.ts",
     "src/model.ts",
     "test/model-cli-choice.test.ts",
-    "docs/work/records/F-258.md",
+    "docs/work/records/F-259.md",
     "generated:backlog-views"
   ],
   "capabilities": [

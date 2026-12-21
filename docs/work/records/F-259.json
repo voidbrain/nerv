@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "F-258",
+  "id": "F-259",
   "kind": "feature",
   "title": "Claude Opus 5.6 in NERV's model options, Opus 5.5 kept",
   "priority": "P2",

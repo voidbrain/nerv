@@ -1,4 +1,4 @@
-/** F-154: the cloud models a role may pick by name (Haiku 5.5, Sonnet 5.5, Opus 5.5; F-258-T01: Opus 5.6 too). Plain
+/** F-154: the cloud models a role may pick by name (Haiku 5.5, Sonnet 5.5, Opus 5.5; F-259-T01: Opus 5.6 too). Plain
     data: the web app reads it too (F-185-T10). */
 export const CLOUD_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-opus-5-6'] as const;
 export type CloudModel = (typeof CLOUD_MODELS)[number];
