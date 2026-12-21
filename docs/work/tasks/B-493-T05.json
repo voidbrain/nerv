@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-493-T05",
+  "parent": "B-493",
+  "title": "Close giveBack's check-then-read race (TOCTOU) in lendJobGitFolder",
+  "goal": "Close giveBack's check-then-read race (TOCTOU) in lendJobGitFolder",
+  "status": "planned",
+  "acceptance": [
+    "A test committed first, failing without the fix: an entry of job-<id>.git swapped for a link between the check and the read is never followed.",
+    "Fix in src/coding-job.ts lendJobGitFolder: kill the job's process group before giveBack, or read entries with O_NOFOLLOW (review of #2195, 2026-12-20, in B-493's notes)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

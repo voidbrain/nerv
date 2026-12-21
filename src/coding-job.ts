@@ -3,9 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
+  closeSync,
+  constants,
   copyFileSync,
+  createReadStream,
   existsSync,
+  fstatSync,
   lstatSync,
+  openSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -115,6 +120,19 @@ export interface CodingJobPushResult {
   prUrl: string;
   /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
   head: string;
+  /** B-438-T02: the PR is open but its step's record does not name it yet; NERV keeps it and tries again. */
+  unnamed?: { naming: PrNaming; error: string };
+}
+
+/** B-438-T02: what naming an opened PR in its step's record needs, kept so a failed naming can be tried again. */
+export interface PrNaming {
+  worktreePath: string;
+  repoPath: string;
+  baseBranch: string;
+  branch: string;
+  remote: string;
+  head: string;
+  prUrl: string;
 }
 
 /**
@@ -497,12 +515,24 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
   const ids: string[] = [];
+  const packs: string[] = [];
   const top = lstatSync(own, { throwIfNoEntry: false });
   if (top && !top.isDirectory()) refuse('no folder');
   for (const dir of top ? readdirSync(own) : []) {
     // B-433: git makes empty pack and info folders of its own; anything in them (a pack, alternates) is still refused.
     if ((dir === 'pack' || dir === 'info') && lstatSync(join(own, dir)).isDirectory()) {
-      if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
+      if (dir === 'pack') {
+        // B-452-T02: a pack git wrote of the job's own objects is read through `index-pack` (below), which names each
+        // object by its content; only regular pack files with git's own names are accepted, anything else is refused.
+        for (const file of readdirSync(join(own, dir))) {
+          if (
+            !/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.(pack|idx|rev)$/.test(file) ||
+            !lstatSync(join(own, dir, file)).isFile()
+          )
+            refuse(`"${dir}/${file}", not a regular git pack file`);
+          if (file.endsWith('.pack')) packs.push(join(own, dir, file));
+        }
+      } else if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
       continue;
     }
     if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(own, dir)).isDirectory()) refuse(`"${dir}"`);
@@ -534,6 +564,26 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
     if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+  }
+  for (const file of packs) {
+    // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
+    // file the job wrote; opened without following a link or blocking on a FIFO, and read only if still a regular file.
+    const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!fstatSync(fd).isFile()) refuse(`"${file}", not a regular file`);
+      const index = spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'ignore'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+      createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
+      index.stdin.on('error', () => undefined);
+      const code = await new Promise<number | null>((r) => index.on('close', r));
+      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+    } finally {
+      closeSync(fd);
+    }
   }
   rmSync(own, { recursive: true, force: true });
   mkdirSync(own);
@@ -609,11 +659,29 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
-    // B-467-T04: the PR is open; naming it in the step's record is best effort and never undoes it.
+    // B-467-T04: the PR is open; naming it in the step's record never undoes it. B-438-T02: one try here, no waits; a
+    // naming that fails comes back with the PR, and the PR poller tries again (nameOpenedPrAsync).
+    const naming: PrNaming = { worktreePath, repoPath, baseBranch, branch, remote, head, prUrl };
     try {
-      namePrInSteps({ worktreePath, repoPath, baseBranch, branch }, { remote, head }, prUrl, pushTimeoutMs);
+      const prepared = preparePrNaming(naming);
+      if (prepared) {
+        try {
+          execFileSync('git', prepared.push, {
+            cwd: repoPath,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            encoding: 'utf8',
+            env: refWriteGitEnv(repoPath),
+            timeout: pushTimeoutMs,
+          });
+        } catch (e) {
+          throw timedOut('git push', pushTimeoutMs, e);
+        }
+        prepared.finish();
+      }
     } catch (e) {
-      console.error(`PR not named in its step's record: ${e instanceof Error ? e.message : String(e)}`);
+      const error = e instanceof Error ? e.message : String(e);
+      console.error(`PR not named in its step's record: ${error}`);
+      return { branch, remote, prUrl, head, unnamed: { naming, error } };
     }
     return { branch, remote, prUrl, head };
   } catch (e) {
@@ -635,6 +703,37 @@ export function pushBranchAndOpenPr(
 }
 
 /**
+ * B-438-T02: a naming push that failed on the network (TLS, DNS, a reset, a dropped connection), which a later try
+ * may get through. Not a refusal (401, 403, a rejected push) and not NERV's own time limit.
+ */
+export function transientPushError(message: string): boolean {
+  if (/returned error: 40[13]|Authentication failed|Permission denied|did not finish within/i.test(message))
+    return false;
+  return /SSL|TLS|Could not resolve host|Failed to connect|Connection (?:reset|refused|timed out)|early EOF|RPC failed|remote end hung up|Empty reply/i.test(
+    message,
+  );
+}
+
+/**
+ * B-438-T02: the PR poller's try at naming a PR NERV could not name when it opened it: the same commit as the first
+ * try (preparePrNaming), pushed as an asynchronous child process, so the nervous event loop is never held. Returns
+ * the commit, or null when there is nothing to name.
+ */
+export async function nameOpenedPrAsync(naming: PrNaming, pushTimeoutMs = PUSH_TIMEOUT_MS): Promise<string | null> {
+  const prepared = preparePrNaming(naming);
+  if (!prepared) return null;
+  const repoPath = resolve(naming.repoPath);
+  try {
+    await execFileAsync('git', prepared.push, { cwd: repoPath, env: refWriteGitEnv(repoPath), timeout: pushTimeoutMs });
+  } catch (e) {
+    throw (e as { killed?: boolean }).killed
+      ? new Error(`git push did not finish within ${pushTimeoutMs / 1000} s; NERV stopped it.`)
+      : e;
+  }
+  return prepared.finish();
+}
+
+/**
  * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
  * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
  * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
@@ -642,24 +741,22 @@ export function pushBranchAndOpenPr(
  * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
  * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
  * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
- * checkout, so no job-written file is read or run. Returns the commit, or null when the step already names the PR,
- * there is no step to name it in, or the URL holds no PR number.
+ * checkout, so no job-written file is read or run. Returns the push to run and `finish`, which moves the branch and
+ * worktree once the push succeeded and returns the commit; null when the step already names the PR, there is no step
+ * to name it in, or the URL holds no PR number. B-438-T02: the caller pushes, so the PR poller can push asynchronously.
  */
-function namePrInSteps(
-  request: Pick<CodingJobPushRequest, 'worktreePath' | 'repoPath' | 'baseBranch' | 'branch'>,
-  pushed: Pick<CodingJobPushResult, 'remote' | 'head'>,
-  prUrl: string,
-  pushTimeoutMs = PUSH_TIMEOUT_MS,
-): string | null {
+function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => string } | null {
+  const request = naming;
+  const prUrl = naming.prUrl;
   const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
   if (!Number.isInteger(pr) || pr < 1) return null;
   const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
-  const { head, remote } = pushed;
+  const { head, remote } = naming;
   const branch = request.branch.trim();
   const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
   const tasks = step
     ? [`docs/work/tasks/${step}.json`]
-    : (pushedFiles(request, pushed) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+    : (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   const env = refWriteGitEnv(repoPath);
   const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
     execFileSync('git', args, {
@@ -695,44 +792,51 @@ function namePrInSteps(
     }
     const tree = git(['write-tree'], index);
     const email = 'nerv@users.noreply.invalid';
+    // B-438-T02: dated as the approved commit, so a later try builds the same commit: a push that reached the remote
+    // before its connection failed is then up to date, not refused.
+    const date = `@${git(['show', '-s', '--format=%ct', head])} +0000`;
     commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
       GIT_AUTHOR_NAME: 'NERV',
       GIT_AUTHOR_EMAIL: email,
+      GIT_AUTHOR_DATE: date,
       GIT_COMMITTER_NAME: 'NERV',
       GIT_COMMITTER_EMAIL: email,
+      GIT_COMMITTER_DATE: date,
     });
-    git(['push', remote, `${commit}:refs/heads/${branch}`], {}, undefined, pushTimeoutMs);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
-  // nothing moved, when a local change touches the step's file), then the branch moves.
-  let checkedOut = '';
-  try {
-    checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
-  } catch {
-    // A detached HEAD: no checkout of the branch here.
-  }
-  if (checkedOut === `refs/heads/${branch}`) git(['read-tree', '-m', '-u', head, commit]);
-  git(['update-ref', `refs/heads/${branch}`, commit, head]);
-  // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
-  const worktreePath = resolve(request.worktreePath);
-  if (worktreePath !== repoPath) {
+  const finish = (): string => {
+    // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
+    // nothing moved, when a local change touches the step's file), then the branch moves.
+    let checkedOut = '';
     try {
-      const jobEnv = jobWorktreeGitEnv(worktreePath);
-      const jobGit = (args: string[]) =>
-        execFileSync('git', args, { cwd: worktreePath, stdio: 'pipe', encoding: 'utf8', env: jobEnv }).trim();
-      if (jobGit(['rev-parse', '--verify', 'HEAD^{commit}']) === head) {
-        jobGit(['read-tree', '-m', '-u', head, commit]);
-        pointJobHead(worktreePath, commit);
-      }
-    } catch (e) {
-      console.error(
-        `PR #${pr} named in ${commit.slice(0, 8)}, but ${worktreePath} stays at ${head.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`,
-      );
+      checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
+    } catch {
+      // A detached HEAD: no checkout of the branch here.
     }
-  }
-  return commit;
+    if (checkedOut === `refs/heads/${branch}`) git(['read-tree', '-m', '-u', head, commit]);
+    git(['update-ref', `refs/heads/${branch}`, commit, head]);
+    // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
+    const worktreePath = resolve(request.worktreePath);
+    if (worktreePath !== repoPath) {
+      try {
+        const jobEnv = jobWorktreeGitEnv(worktreePath);
+        const jobGit = (args: string[]) =>
+          execFileSync('git', args, { cwd: worktreePath, stdio: 'pipe', encoding: 'utf8', env: jobEnv }).trim();
+        if (jobGit(['rev-parse', '--verify', 'HEAD^{commit}']) === head) {
+          jobGit(['read-tree', '-m', '-u', head, commit]);
+          pointJobHead(worktreePath, commit);
+        }
+      } catch (e) {
+        console.error(
+          `PR #${pr} named in ${commit.slice(0, 8)}, but ${worktreePath} stays at ${head.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+    }
+    return commit;
+  };
+  return { push: ['push', remote, `${commit}:refs/heads/${branch}`], finish };
 }
 
 /**
@@ -1034,7 +1138,32 @@ export function commitOnJobTip(
     stage((...args) => git(jobEnv, 'add', ...args));
     const tree = git(jobEnv, 'write-tree');
     if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
-    const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
+    // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
+    // repository's configured one when it has one, else NERV's own.
+    const configured = (key: string): string => {
+      try {
+        return git(repoEnv, 'config', '--get', key);
+      } catch {
+        return '';
+      }
+    };
+    const name = configured('user.name') || 'NERV';
+    const email = configured('user.email') || 'nerv@users.noreply.invalid';
+    const commit = git(
+      {
+        ...repoEnv,
+        GIT_AUTHOR_NAME: name,
+        GIT_AUTHOR_EMAIL: email,
+        GIT_COMMITTER_NAME: name,
+        GIT_COMMITTER_EMAIL: email,
+      },
+      'commit-tree',
+      tree,
+      '-p',
+      tip,
+      '-m',
+      message,
+    );
     git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
     pointJobHead(worktreePath, commit);
     replaceAdminFile(admin, 'index', readFileSync(index));

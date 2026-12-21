@@ -77,6 +77,23 @@ describe('B-444-T06 a night approval that lands before the supervisor has writte
     assert.equal(stores.grants.standingById(standing.id)!.state, 'proposed');
   });
 
+  // B-444-T08: the supervisor no longer reads a still-proposed grant under an approved card as refused; the executor
+  // refuses the grant of this card that its re-check leaves out, with the reason.
+  it('B-444-T08: refuses the grant of this card that the re-check leaves out (above the count)', () => {
+    const queues = new QueueStore(new DatabaseSync(':memory:'));
+    const stores = { grants: queues.grants, queues, count: 1 };
+    const two = { queues: [night.queues[0]!, { ...night.queues[0]!, queue: 2 }] };
+    for (const q of [1, 2]) {
+      const s = queues.grants.proposeStanding(q, { runner: 'claude', model: 'default', until, steps: null })!;
+      queues.grants.setStandingApproval(s.id, 'card-1');
+    }
+    assert.deepEqual(approveQueueNight(stores, two, 'card-1'), { queues: [1], approved: true });
+    assert.equal(queues.grants.standing(1)!.state, 'approved');
+    const left = queues.grants.standing(2)!;
+    assert.equal(left.state, 'refused');
+    assert.equal(left.reason, 'Q-02 is above the 1 that run: nothing runs.');
+  });
+
   it('still refuses a claimed grant whose runner, model or end differ', () => {
     const { stores, standing } = nightSetup();
     const other = { queues: [{ ...night.queues[0]!, model: 'opus' }] };

@@ -6,7 +6,8 @@
   "goal": "The printer card shows the A1's LAN camera stream while a print runs",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-18 in chat: \"ai cam stream\". First check what the A1 exposes on the local network in Developer Mode (camera port, protocol, access code) on the real printer and record the finding in this step. The printer card shows the live view while a print runs and hides it otherwise. Local only: the stream is proxied from the configured printer address, never stored and nothing leaves the LAN. Uses F-087-T09's camera access. Tests against a fake camera"
+    "Owner 2026-12-18 in chat: \"ai cam stream\". First check what the A1 exposes on the local network in Developer Mode (camera port, protocol, access code) on the real printer and record the finding in this step. The printer card shows the live view while a print runs and hides it otherwise. Local only: the stream is proxied from the configured printer address, never stored and nothing leaves the LAN. Uses F-087-T09's camera access. Tests against a fake camera",
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". The live stream is an MJPEG proxy in the dashboard, after F-087-T09's frame access."
   ],
   "dependsOn": [
     "F-087-T09"
@@ -36,6 +37,10 @@
     {
       "pr": 1930,
       "note": "recorded"
+    },
+    {
+      "pr": 2220,
+      "note": "2026-12-20 owner request added"
     }
   ],
   "areas": [

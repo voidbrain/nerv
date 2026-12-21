@@ -390,8 +390,12 @@ export class QueueSupervisor {
   private diskSpell = 0;
   /** B-482 review of #2169: when the owner last got the late sweep's digest (this service run). */
   private lateDigest?: number;
+  /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
+  private readonly started: string;
+
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
+    this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db);
     new EvaJobs(deps.db);
   }
@@ -955,6 +959,7 @@ export class QueueSupervisor {
       const last = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
       const stuck = last?.state === 'failed' && last.notified !== null;
       if (ctx.resaved || (ctx.resumed && stuck)) return propose();
+      if (this.oldCoverTimeout(g)) return propose();
       if (stuck) ctx.health.stuck = this.failure(last);
       // F-221-T02: a switch card the owner declined (or let expire) while a limit held the queue: back to waiting for
       // the reset, then a card for the queue's own runner again, once. Review of #1993: only the round marked as the
@@ -1150,6 +1155,22 @@ export class QueueSupervisor {
     if (g?.state === 'approved') return this.advance(queue, b, g, ctx);
   }
 
+  /**
+   * B-490-T02: a batch grant refused, before this supervisor started, by a coverBatch that timed out or that a full
+   * process queue never sent: the code before B-490-T01 refused it until a save. It is covered again; once re-proposed
+   * it no longer carries that refusal, and this code never writes one, so it is tried again once.
+   */
+  private oldCoverTimeout(g: QueueGrant): boolean {
+    return (
+      Boolean(this.deps.coverBatch) &&
+      g.decided !== null &&
+      g.decided < this.started &&
+      /^(no card|nessuna carta): (nervous queue\.coverBatch timed out after \d+ ms; outcome may be unknown\.|Process queue is full\.)$/.test(
+        g.reason ?? '',
+      )
+    );
+  }
+
   /** Review of #1888: every step the grant may start has started. */
   private stepsDone(s: StandingGrant): boolean {
     return s.steps !== null && this.store.grants.stepsUsed(s.id).length >= s.steps;
@@ -1158,7 +1179,10 @@ export class QueueSupervisor {
   /** F-185-T34: a proposed queue grant's card: null while it waits; else why it ended, and the grant is refused. */
   private allowDecided(s: StandingGrant, now: Date): string | null {
     const a = s.approval ? this.deps.approval(s.approval) : null;
-    if (a && a.decision === null && a.expires > now.toISOString()) return null;
+    // B-444-T08: an approved card on a still-proposed grant is the executor's to finish: the Ledger records the owner's
+    // approval before the queue.allow executor runs, and that executor refuses the grant itself when its re-check fails.
+    // Only a card past its expiry with the grant still proposed (the executor never ran) is refused here.
+    if (a && (a.decision === null || a.decision === 'approve') && a.expires > now.toISOString()) return null;
     const reason = !s.approval
       ? this.words.noCard('the card was not made')
       : a?.decision === 'approve'
