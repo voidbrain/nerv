@@ -118,12 +118,17 @@ const SIDES: Record<string, 'left' | 'right'> = {
 };
 /**
  * F-121-T06: the owner's words for a part whose Blueprints name differs ("feet / arm / piedino / braccetto, all the
- * same": the AOS 5 foot; "pinna": the GPS buzzer fin, owner 2026-12-19). Tried only when the words and the aliases
+ * same": the AOS 5 foot; "pinna": the GPS buzzer fin, owner 2026-12-19; "retro", "culo", "antenne": the back bumper,
+ * owner 2026-12-20). Tried only when the words and the aliases
  * Blueprints lists match no printed part. B-457-T01: it goes once Blueprints serves the aliases (blueprints:F-025-T01).
  */
 const ALIASES: Record<string, string> = {
   pinna: 'fin',
   pinne: 'fin',
+  // B-497: the owner's words for the O4 antennas back bumper (owner 2026-12-20); it holds no GPS, the fin does.
+  retro: 'back',
+  culo: 'back',
+  antenne: 'back',
   feet: 'foot',
   piede: 'foot',
   piedi: 'foot',
@@ -343,6 +348,7 @@ async function preparePlate(
         },
         material: `${material}${colour}`,
         externalSpool,
+        label: { parts: what, drone: who },
       },
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };

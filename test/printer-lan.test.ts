@@ -401,7 +401,14 @@ describe('F-087-T08: printer.start through the gate', () => {
 
       const reply = execute(store, 'fleet.print', { phrase: 'stampa i piedini di Wisp' }) as PrintPartReply;
       assert.equal(reply.sliced, true, reply.reply);
-      assert.deepEqual(reply.lanPrint, { gcode3mfPath: reply.handoff!.gcode3mfPath, material: 'TPU' });
+      // B-497-T01: the arguments (and so the owner's card) name the part, the drone and the part file.
+      assert.deepEqual(reply.lanPrint, {
+        gcode3mfPath: reply.handoff!.gcode3mfPath,
+        material: 'TPU',
+        parts: 'motor foot x1',
+        drone: 'Wisp (Kite 5.1)',
+        sha256: reply.request!.part.sha256,
+      });
       assert.match(reply.reply, /printer\.start/);
 
       const sortie = store.ledger.openSortie(MISATO_SOURCE, 'stampa i piedini di Wisp', 'trusted');
@@ -415,6 +422,24 @@ describe('F-087-T08: printer.start through the gate', () => {
       const result = decided.result as LanPrintResult;
       assert.equal(result.printStarted, true);
       assert.equal(printer.starts.length, 1);
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('B-497-T01: printer.start refuses a non-string or oversized parts, drone or sha256 and an unknown argument', () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-lan-args-'));
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    try {
+      const printer = fakePrinter();
+      store.printerConnect = printer.connect;
+      const args = { gcode3mfPath: join(home, 'prints-out', 'x.gcode.3mf'), material: 'TPU' };
+      for (const key of ['parts', 'drone', 'sha256'])
+        for (const bad of [4, 'x'.repeat(1001)])
+          assert.throws(() => execute(store, 'printer.start', { ...args, [key]: bad }), /up to 1000 characters/);
+      assert.throws(() => execute(store, 'printer.start', { ...args, copies: 2 }), /Arguments allowed/);
+      assert.deepEqual(printer.ports, []);
     } finally {
       store.close();
       rmSync(home, { recursive: true, force: true });
