@@ -416,6 +416,25 @@ export function makeServer(
       }
       return;
     }
+    // F-163-T01 (docs/decisions/base-addresses.md §2): a phone whose own base is off asks another base whether it is up.
+    // No credential: the base id only, never cached, readable cross-origin only from the known bases' dashboard origins.
+    if (!options.native && req.method === 'GET' && path === '/api/alive') {
+      if (!store.bases) {
+        reply(503, { error: 'Kaji unavailable.' });
+        return;
+      }
+      const list = (await store.bases()) as { self?: boolean; baseId: string; dashboard?: string }[];
+      const own = list.find((b) => b.self)?.baseId;
+      if (!own) {
+        reply(503, { error: 'Kaji unavailable.' });
+        return;
+      }
+      res.setHeader('Vary', 'Origin');
+      const origin = req.headers.origin;
+      if (origin && list.some((b) => b.dashboard === origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+      reply(200, { ok: true, base: own });
+      return;
+    }
     const supplied = Buffer.from(req.headers.authorization ?? '');
     const expected = Buffer.from(`Bearer ${currentToken()}`);
     const root = supplied.length === expected.length && timingSafeEqual(supplied, expected);

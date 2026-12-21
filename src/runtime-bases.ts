@@ -3,7 +3,7 @@ import { channelIsFresh, sanitizeChannel, type ChannelState, type HeardChannel }
 import { readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { baseKey, type BaseEntry } from './kaji.ts';
-import { ONLINE_MS, type BaseHealth, type HeardHealth, type RegistryPort } from './kaji-link.ts';
+import { ONLINE_MS, sanitizeDashboard, type BaseHealth, type HeardHealth, type RegistryPort } from './kaji-link.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
 import {
   OperatorDirectory,
@@ -48,6 +48,8 @@ export class RuntimeBases {
   private readonly reachableHeard = new Map<string, { peers: string[]; at: string }>();
   private ownChannel: () => ChannelState = () => ({ mode: 'unknown', checkedAt: new Date().toISOString() });
   private remoteSortieLoader?: RemoteSortieLoader;
+  private readonly dashboardsHeard = new Map<string, string>();
+  private ownDashboard: () => string | undefined = () => undefined;
 
   constructor(host: RuntimeBasesHost) {
     this.host = host;
@@ -125,6 +127,26 @@ export class RuntimeBases {
     else this.channelsHeard.delete(baseId);
   }
 
+  /** F-163-T01: how this base reads its own dashboard origin (config phone.url, else its tailnet name). */
+  setDashboardOrigin(read: () => string | undefined): void {
+    this.ownDashboard = read;
+  }
+
+  /** This base's own dashboard origin, validated; undefined when none is known. */
+  dashboardOrigin(): string | undefined {
+    try {
+      return sanitizeDashboard(this.ownDashboard());
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** A peer's dashboard origin as it announced it (already validated); null clears it (an older base says none). */
+  notePeerDashboard(baseId: string, origin: string | null): void {
+    if (origin) this.dashboardsHeard.set(baseId, origin);
+    else this.dashboardsHeard.delete(baseId);
+  }
+
   notePeerHealth(baseId: string, health: HeardHealth): void {
     this.heard.set(baseId, health);
   }
@@ -187,8 +209,10 @@ export class RuntimeBases {
             : online && heardReach && now - Date.parse(heardReach.at) < ONLINE_MS
               ? heardReach.peers
               : null;
+      const dashboard = self ? this.dashboardOrigin() : this.dashboardsHeard.get(b.baseId);
       return {
         ...b,
+        ...(dashboard ? { dashboard } : {}),
         channel,
         channelFresh,
         reachable,

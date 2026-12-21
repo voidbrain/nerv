@@ -1379,6 +1379,15 @@ export class Runtime implements StoreApi {
   channelState(): ChannelState {
     return this.basesController.channelState();
   }
+  setDashboardOrigin(read: () => string | undefined) {
+    this.basesController.setDashboardOrigin(read);
+  }
+  dashboardOrigin(): string | undefined {
+    return this.basesController.dashboardOrigin();
+  }
+  notePeerDashboard(baseId: string, origin: string | null) {
+    this.basesController.notePeerDashboard(baseId, origin);
+  }
   notePeerChannel(baseId: string, channel: HeardChannel | null) {
     this.basesController.notePeerChannel(baseId, channel);
   }

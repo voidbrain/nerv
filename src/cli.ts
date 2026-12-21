@@ -857,6 +857,21 @@ try {
         const servers = native ? [server, native] : [server];
         let stopped = false;
         let aoba: TelegramChannel | undefined;
+        // F-163-T01: the dashboard origin this base announces to the others (the Kaji heartbeat reads it synchronously, so
+        // the resolver, cached for a minute, is asked in the background and its last answer is used).
+        const dashboardResolver = phoneBaseFor(home, config.port);
+        let dashboardOrigin: string | undefined;
+        const refreshDashboard = () =>
+          void dashboardResolver()
+            .then((v) => {
+              dashboardOrigin = v;
+            })
+            .catch(() => {});
+        refreshDashboard();
+        runtime.setDashboardOrigin(() => {
+          refreshDashboard();
+          return dashboardOrigin;
+        });
         runtime.setChannelState(() =>
           aoba ? aoba.channelState() : { mode: 'unavailable', checkedAt: new Date().toISOString() },
         );
@@ -1055,6 +1070,8 @@ try {
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),
             channel: () => runtime.channelState(),
             onChannel: (id, c) => runtime.notePeerChannel(id, c),
+            dashboard: () => runtime.dashboardOrigin(),
+            onDashboard: (id, origin) => runtime.notePeerDashboard(id, origin),
             onBackup: async (from, date, copy) => {
               try {
                 return storeReceived(home, live().backup, from, date, copy);

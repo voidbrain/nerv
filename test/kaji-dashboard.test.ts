@@ -56,7 +56,13 @@ test(
       JSON.stringify({ base: { id: 'NERV-02', name: 'Tabgha' }, kaji: { root: root.publicKey } }),
     );
     const records = [
-      rec({ kind: 'enrol', baseId: 'NERV-01', name: 'Neo Tokyo-3', publicKey: A.publicKey, address: `127.0.0.1:${pa}` }),
+      rec({
+        kind: 'enrol',
+        baseId: 'NERV-01',
+        name: 'Neo Tokyo-3',
+        publicKey: A.publicKey,
+        address: `127.0.0.1:${pa}`,
+      }),
       rec({ kind: 'enrol', baseId: 'NERV-02', name: 'Tabgha', publicKey: B.publicKey, address: `127.0.0.1:${pb}` }),
     ];
     const a = new Runtime(join(ha, 'nerv.sqlite'), undefined, ha),
