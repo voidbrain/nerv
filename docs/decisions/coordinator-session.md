@@ -80,6 +80,7 @@ Copy-paste answer: "F-192: 1 yes, 2 yes, 3 yes, 4 yes" (or the changes).
    each keeper job is its own fresh-context job, so no daily handoff note is needed.
 3. **Handoff:** answered 2026-12-19: no second agent; Misato does chat and the keeper work, which shows in the agents
    panel (F-174-T07).
-4. **Limits:** not answered. Assumption, cheap to undo: a keeper job does not start on a subscription past 80 % of its
-   five-hour window; the owner changes the share from the ⋯ menu. The daily keeper token budget is in
+4. **Limits:** answered 2026-12-21 (owner in chat, "is past 90%"): a keeper job does not start on a subscription past
+   90 % of its five-hour window; the owner changes the share from the ⋯ menu. The daily limit on paid API use is 5
+   dollars, approved the same day ("5$ day ok"). The daily keeper token budget is in
    [docs/design/F-248.md](../design/F-248.md), "Token budget per day".
