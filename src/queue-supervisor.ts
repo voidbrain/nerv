@@ -119,6 +119,10 @@ export interface QueueSupervisorDeps {
   sweep?(repo: string): Promise<void>;
   /** B-441-T12: starts the repository's lander for its green, reviewed PRs and names the failing ones (absent: none). */
   landGreen?(repo: string): Promise<LandGreenResult>;
+  /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
+  landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
+  /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
+  startVerify?(job: { repo: string; steps: string[] }): Promise<void>;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
   /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
@@ -580,6 +584,7 @@ export class QueueSupervisor {
       await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
     await this.lateSweep(now, graph);
+    await this.verifyLanded();
     this.trackHolds(out, now);
     for (const [st, h] of healths) {
       st.state = queueState({
@@ -671,6 +676,35 @@ export class QueueSupervisor {
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
+  }
+
+  /**
+   * F-240-T02: after a train landed, one verify job per repository starts for the queue steps whose PRs it merged
+   * (docs/decisions/verify-job.md). Each lander row is handled once, kept across restarts; a merged row whose PR belongs
+   * to no queue step is marked with the rest and starts nothing. A job that fails to start leaves its rows unmarked,
+   * so the next pass tries again.
+   */
+  private async verifyLanded(): Promise<void> {
+    const { landings, startVerify } = this.deps;
+    if (!landings || !startVerify) return;
+    const seen = this.store.verifiedLandings();
+    const byRepo = new Map<string, { id: number; pr: number }[]>();
+    for (const l of landings())
+      if (l.state === 'merged' && !seen.has(l.id)) byRepo.set(l.repo, [...(byRepo.get(l.repo) ?? []), l]);
+    for (const [repo, rows] of byRepo) {
+      const steps = this.store.doneStepsOfPrs(
+        repo,
+        rows.map((r) => r.pr),
+      );
+      try {
+        if (steps.length) await startVerify({ repo, steps });
+        this.store.markVerified(rows.map((r) => r.id));
+      } catch (e) {
+        console.error(
+          `Verify job for ${repo} did not start: ${e instanceof Error ? e.message : String(e)}; tried again.`,
+        );
+      }
+    }
   }
 
   /**
