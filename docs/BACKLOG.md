@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1010 h agent + 32.75 h owner across 651 open steps of 123 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1017 h agent + 32.75 h owner across 654 open steps of 123 features and 131 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7519,47 +7519,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-491"></a>[🐞 B-491](#top)
-
-**OpenCode jobs run unsandboxed and can write the repository's shared Git folder**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-491-T01 — Contain an opencode job's Git writes to a folder of its own, with a test (Planned).
-
-| | |
-|---|---|
-| **Issue** | Found in the review of NERV#2195 (2026-12-20): an opencode-local coding job runs with no sandbox, so its code can write <repo>/.git (hooks, refs, packed-refs, info, objects/info). A planted hook runs as the service on the coding.push_pr push and as the owner on their next commit. Codex (workspace-write) and agy (F-232-T01, own Git folder) cannot. |
-| **Reproduce** | Start an opencode job whose code writes <repo>/.git/hooks/pre-push; the file stays after the run. |
-| **Check** | An opencode job cannot write the repository's shared Git folder (a sandbox, or a Git folder of its own like F-232-T01), with a test that a planted hook and ref do not reach it. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-491-t01"></a>B-491-T01 — Contain an opencode job's Git writes to a folder of its own, with a test | — | 0 h | 4 h | Planned | coding-agents |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-491.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-20 |
-| Verification | Pending |
-| Reviewed | 2026-12-20 |
-
-</details>
-
----
-
 ### <a id="b-498"></a>[🐞 B-498](#top)
 
 **NERV-03 (Calvary) runs Debian 11 bullseye, end of life: no security fixes**
@@ -8317,6 +8276,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-252-T01: [PR #2170](https://github.com/voidbrain/nerv/pull/2170) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-491"></a>[🐞 B-491](#top)
+
+**OpenCode jobs run unsandboxed and can write the repository's shared Git folder**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 8 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-491-T01 — An opencode job's git writes go to a Git folder of its own, with a test (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found in the review of NERV#2195 (2026-12-20): an opencode-local coding job runs with no sandbox, so its code can write <repo>/.git (hooks, refs, packed-refs, info, objects/info). A planted hook runs as the service on the coding.push_pr push and as the owner on their next commit. Codex (workspace-write) and agy (F-232-T01, own Git folder) cannot. |
+| **Reproduce** | Start an opencode job whose code writes <repo>/.git/hooks/pre-push; the file stays after the run. |
+| **Check** | An opencode job cannot write the repository's shared Git folder (a sandbox, or a Git folder of its own like F-232-T01), with a test that a planted hook and ref do not reach it. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-491-t01"></a>B-491-T01 — An opencode job's git writes go to a Git folder of its own, with a test | — | 0 h | 4 h | Implemented; verification pending | coding-agents | [PR #2238](https://github.com/voidbrain/nerv/pull/2238) opened by NERV |
+| 🟡 Medium | <a id="b-491-t02"></a>B-491-T02 — Sandbox an opencode job so its code cannot write the repository's .git | — | 0 h | 4 h | Planned | coding-agents | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 8 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-491.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-491-T01: [PR #2238](https://github.com/voidbrain/nerv/pull/2238) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -9709,9 +9710,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 14.5 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 17.5 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | ⏳ 🤔 |
 
-💻 **→** Next: F-193-T03 — Run the pieces through the request queue, the model budget and item locks (Planned).
+💻 **→** Next: F-193-T03 — Run the pieces through the request queue, the model budget and item locks (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -9723,7 +9724,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-193-t03"></a>F-193-T03 — Run the pieces through the request queue, the model budget and item locks | 2 h | 0 h | 2 h | Planned | — | [F-193-T04](#f-193-t04), [F-193-T06](#f-193-t06), [F-193-T07](#f-193-t07) | coding-agents | 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) review notes from F-193-T02 |
+| 🟡 Medium | <a id="f-193-t03"></a>F-193-T03 — Run the pieces through the request queue, the model budget and item locks | 2 h | 0 h | 2 h | Implemented; verification pending | — | [F-193-T04](#f-193-t04), [F-193-T06](#f-193-t06), [F-193-T07](#f-193-t07), [F-193-T11](#f-193-t11), [F-193-T12](#f-193-t12) | coding-agents | 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) review notes from F-193-T02; [PR #2253](https://github.com/voidbrain/nerv/pull/2253) opened by NERV |
 | 🟡 Medium | <a id="f-193-t10"></a>F-193-T10 — Trial: split one code step between Claude and a local coder | — | 0 h | 3 h | Planned | — | — | models-and-pilots | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
 | 🟡 Medium | <a id="f-193-t04"></a>F-193-T04 — Each piece's pilot codes it; a separate fresh-context reviewer approves, asks for changes or escalates | 2 h | 0 h | 2 h | Planned | [F-193-T03](#f-193-t03) | [F-193-T05](#f-193-t05) | coding-agents | ⏳ 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟡 Medium | <a id="f-193-t05"></a>F-193-T05 — Misato proposes a plan of pieces for a large request; the owner approves it before it runs | 2 h | 0 h | 2 h | Planned | [F-193-T04](#f-193-t04) | [F-193-T08](#f-193-t08) | coding-agents | ⏳ 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
@@ -9731,7 +9732,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-193-t07"></a>F-193-T07 — The sortie detail shows the run: pieces, states, rounds and handoffs | 2 h | 0 h | 2 h | Planned | [F-193-T03](#f-193-t03) | [F-193-T08](#f-193-t08) | coding-agents | ⏳ 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟡 Medium | <a id="f-193-t08"></a>F-193-T08 — End-to-end: a three-piece request runs, survives a restart and is reviewed; a Gauntlet case | 1.5 h | 0 h | 1.5 h | Planned | [F-193-T05](#f-193-t05), [F-193-T06](#f-193-t06), [F-193-T07](#f-193-t07) | [F-193-T09](#f-193-t09) | coding-agents | ⏳ 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟢 Small | <a id="f-193-t09"></a>F-193-T09 — Owner: one real multi-piece request | — | 0 h | 0 h agent + 0.5 h owner | Planned | [F-193-T08](#f-193-t08) | — | coding-agents | ⏳ 🧑‍🔧 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
-| 🟣 Very large | **Total** | 15 h (8 of 10 steps) | 0 h (0 of 10 steps recorded) | 14.5 h agent + 0.5 h owner | 2 of 10 completed | | | | | |
+| 🟢 Small | <a id="f-193-t11"></a>F-193-T11 — Owner: review docs/decisions/specialist-orchestration.md | — | 0 h | 0 h | Planned | [F-193-T03](#f-193-t03) | — | — | ⏳ 🤔 | — |
+| 🟡 Medium | <a id="f-193-t12"></a>F-193-T12 — Stop a piece whose executor ignores its abort signal before its lock lease ends | — | 0 h | 3 h | Planned | [F-193-T03](#f-193-t03) | — | models-and-pilots | ⏳ 🤖 | — |
+| 🟣 Very large | **Total** | 15 h (8 of 12 steps) | 0 h (0 of 12 steps recorded) | 17.5 h agent + 0.5 h owner | 2 of 12 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -9749,7 +9752,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-193-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1722](https://github.com/voidbrain/nerv/pull/1722) recorded · F-193-T02: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) recorded · F-193-T03: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) review notes from F-193-T02 · F-193-T04: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T05: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T06: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T07: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T08: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T09: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T10: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded. — |
+| PR / evidence | Steps: F-193-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1722](https://github.com/voidbrain/nerv/pull/1722) recorded · F-193-T02: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) recorded · F-193-T03: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) review notes from F-193-T02; [PR #2253](https://github.com/voidbrain/nerv/pull/2253) opened by NERV · F-193-T04: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T05: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T06: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T07: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T08: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T09: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T10: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |

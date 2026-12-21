@@ -27,6 +27,8 @@ export interface PlanPiece {
 
 export interface Plan {
   pieces: PlanPiece[];
+  /** §4: independent pieces may finish when another stops; otherwise the run stops with it. */
+  allowPartial?: true;
 }
 
 export interface PlanLimits {
@@ -83,8 +85,15 @@ export function validatePlan(value: unknown, limits: PlanLimits = {}): Plan {
   const maxChunks = limit('maxChunksPerRun', limits.maxChunksPerRun);
   const maxDepth = limit('maxDependencyDepth', limits.maxDependencyDepth);
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'pieces'))
-    throw new PlanError('invalid_plan', 'A plan takes pieces.');
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    Object.keys(v).some((k) => k !== 'pieces' && k !== 'allowPartial')
+  )
+    throw new PlanError('invalid_plan', 'A plan takes pieces and allowPartial.');
+  if (v.allowPartial !== undefined && typeof v.allowPartial !== 'boolean')
+    throw new PlanError('invalid_plan', 'allowPartial is true or false.');
   if (!Array.isArray(v.pieces) || !v.pieces.length)
     throw new PlanError('invalid_plan', 'A plan holds at least one piece.');
   const pieces = v.pieces.map(piece);
@@ -120,5 +129,5 @@ export function validatePlan(value: unknown, limits: PlanLimits = {}): Plan {
         'plan_depth_limit_exceeded',
         `${p.id} is ${walk(p.id)} dependencies deep, at most ${maxDepth}.`,
       );
-  return { pieces };
+  return v.allowPartial ? { pieces, allowPartial: true } : { pieces };
 }

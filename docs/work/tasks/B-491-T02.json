@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-491-T02",
+  "parent": "B-491",
+  "title": "Sandbox an opencode job so its code cannot write the repository's .git",
+  "goal": "Sandbox an opencode job so its code cannot write the repository's .git",
+  "status": "planned",
+  "acceptance": [
+    "An opencode job runs under an OS sandbox that denies writes to <repo>/.git (hooks, refs, packed-refs, info, objects/info), with a test whose fake opencode plants ../../<repo>/.git/hooks/pre-push by path and the file does not appear"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
