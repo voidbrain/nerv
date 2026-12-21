@@ -4,7 +4,7 @@
   "parent": "B-470",
   "title": "NERV's own lander never lands: the service cannot find gh",
   "goal": "NERV's own lander never lands: the service cannot find gh",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test runs the lander with the service's environment (no shell PATH) and gh is found (absolute path from config or a PATH that includes Homebrew); a missing gh fails at once with one owner-facing line instead of retrying while it holds the lock"
   ],
@@ -34,6 +34,9 @@
     {
       "pr": 2098,
       "note": "recorded"
+    },
+    {
+      "pr": 2125
     }
   ],
   "areas": [
