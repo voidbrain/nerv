@@ -4,9 +4,10 @@
   "parent": "B-447",
   "title": "Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason",
   "goal": "Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A push under a standing approval whose diff touches .github/ falls back to a card with the reason; the standing card names the repositories it covers; coverBatch refusals are tested; the owner decided the default limit and the opencode-local question."
+    "A push under a standing approval whose diff touches .github/ falls back to a card with the reason; the standing card names the repositories it covers; coverBatch refusals are tested; the owner decided the default limit and the opencode-local question.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2099 merged on green CI (run 50526406093)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2099 merged on green CI (run 50526406093). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2099,
       "note": "failing tests, then the fix"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

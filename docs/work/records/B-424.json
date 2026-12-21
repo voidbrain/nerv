@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-424",
-  "kind": "bug",
-  "title": "Commit order says 'actions.act timed out after 5000 ms' and the failed reorder's reason never reaches the owner",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}
