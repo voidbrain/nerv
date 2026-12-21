@@ -8,7 +8,7 @@ import type { ToolDoc } from './misato.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener } from './coding-job.ts';
+import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
 import { prReviewClass, type ReviewClass } from './review-class.ts';
 import {
   openAreaEditPrs,
@@ -113,6 +113,8 @@ export interface ReminderBackend {
   codingPrOpener?: CodingJobPrOpener;
   /** F-173-T03: opens the thread of a PR NERV opened, which the PR poller then follows. */
   watchPr?: (url: string, reviewClass?: ReviewClass) => void;
+  /** B-438-T02: keeps a PR NERV opened but could not name in its step's record, and tells the owner. */
+  prNotNamed?: (naming: PrNaming, error: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -1788,6 +1790,12 @@ function executeRaw(
         backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
+      try {
+        if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
+      } catch (e) {
+        console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
       }
       return pushed;
     }
