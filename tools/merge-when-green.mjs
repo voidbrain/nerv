@@ -5,6 +5,7 @@
 //
 //   node tools/merge-when-green.mjs 12 13 [--every 60]            lands them in trains (below)
 //   node tools/merge-when-green.mjs --one 12 13 [--every 60]      lands them one at a time, for exceptions
+//   node tools/merge-when-green.mjs --no-join 12 13 [--every 60]  trains of the listed PRs only: no other PR joins (B-199)
 //
 // Trains are built in a worktree of the checkout the lander runs in: run it from a checkout of the repository. Outside
 // one (or in a checkout of another GitHub repository) it says so and lands the ready PRs one at a time (B-154).
@@ -87,7 +88,8 @@
 //
 // F-141-T02: a train of one lands alone only when no other PR of the repository is ready or running its checks: before
 // it lands, the lander lists the open PRs, and each ready or running one (not a draft, a train, conflicting, failing,
-// on another base or with no checks) joins the run, named, pinned to the head it joined with. Review of #471: a joined
+// on another base or with no checks) joins the run, named, pinned to the head it joined with. B-199: a PR from a fork
+// (cross-repository) never joins, and --no-join turns joining off. Review of #471: a joined
 // PR is left to its owner once pending for ten rounds, or once the listed PRs are settled (then the lander exits); one
 // whose own watch ends with exit 4, 5 or 6 (F-141-T04, F-141-T05), one closed, made a draft or given a new head while
 // its train runs in a checkout (the train is then built again without it, F-141-T05), or one
@@ -95,6 +97,11 @@
 // before any wait for checks; only a watch whose MERGE_WHEN_GREEN_PARENT names its parent process, which holds the
 // lock, skips the lock; when ps fails the lock is held; a lock folder that cannot be made, or a filesystem without hard
 // links, is said plainly (exit 10).
+//
+// F-159-T01: in a checkout, each round's ready PRs are split by kind before trains are built: records-only PRs (every
+// changed path matches RECORDS_ONLY below; a rename counts its old and new path) land as their own train first, then
+// the code PRs as theirs, so a records PR, whose CI can skip the tests, never waits for or fails with a code train.
+// The two kinds are never mixed; a PR whose changed files cannot be read counts as code. --one is unchanged.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -105,6 +112,7 @@ const args = process.argv.slice(2);
 const at = args.indexOf('--every'),
   every = at >= 0 && Number.isFinite(Number(args[at + 1])) ? Number(args[at + 1]) : 60;
 const one = args.includes('--one'),
+  noJoin = args.includes('--no-join'), // B-199
   trainAt = args.indexOf('--train'),
   trainSize = one ? 0 : trainAt >= 0 ? Number(args[trainAt + 1]) : 5;
 let prs = args.filter((a, i) => /^\d+$/.test(a) && !['--every', '--train'].includes(args[i - 1]));
@@ -117,7 +125,7 @@ if (
   expectArgs.some((e) => !/^\d+=[0-9a-f]{40}$/.test(e) || !prs.includes(e.split('=')[0]))
 ) {
   console.error(
-    'usage: node tools/merge-when-green.mjs [--train N | --one] <PR number>... [--expect <PR>=<sha>]... [--every seconds]',
+    'usage: node tools/merge-when-green.mjs [--train N | --one] [--no-join] <PR number>... [--expect <PR>=<sha>]... [--every seconds]',
   );
   process.exit(64);
 }
@@ -607,6 +615,29 @@ const tidy = (pr, head) => {
     console.log(`#${pr}: its worktree was not removed: ${String(e.stderr || e.message).trim()}`);
   }
 };
+// F-159-T01: the one definition of a records-only path (records, tasks, notes, views, guides and archives under docs/,
+// a Markdown file at the repository root, LICENSE). A project whose CI skips its tests for docs-only PRs uses the same
+// paths there; the template's own CI has no such rule, so this is the template's only copy.
+const RECORDS_ONLY = /^(docs\/.+|[^/]+\.md|LICENSE)$/;
+/** The ready PRs as trains: the records-only ones first, then the code ones; each keeps the queue order. */
+const byKind = async (ready) => {
+  const base = ready[0].baseRefName;
+  await patient('git fetch', () =>
+    run('.', 'git', 'fetch', '-q', 'origin', base, ...ready.map((m) => `pull/${m.n}/head`)),
+  );
+  const recordsOnly = (m) => {
+    try {
+      const files = run('.', 'git', 'diff', '--no-renames', '--name-only', `origin/${base}...${m.headRefOid}`)
+        .split('\n')
+        .filter(Boolean);
+      return files.length > 0 && files.every((f) => RECORDS_ONLY.test(f));
+    } catch {
+      return false; // files that cannot be read: code
+    }
+  };
+  const records = ready.filter(recordsOnly);
+  return [records, ready.filter((m) => !records.includes(m))].filter((t) => t.length);
+};
 const sleep = () => new Promise((r) => setTimeout(r, every * 1000));
 /** B-180: just after a push GitHub can still report the previous head's conflict for a short while, so a CONFLICTING
  *  answer is read again, twice at most and up to 20 s apart, before it counts. `view` reads the PR again. */
@@ -975,7 +1006,7 @@ if (trainSize) {
       }
       // F-141-T02: a train of one lands alone only when no other PR of the repository is ready or running its checks:
       // those join this run (drafts, conflicting or failing PRs, trains and other bases stay their owners')
-      if (ready.length === 1 && !running.length && !later.length) {
+      if (!noJoin && ready.length === 1 && !running.length && !later.length) {
         const open = JSON.parse(
           await patient('gh pr list', () =>
             gh(
@@ -986,7 +1017,7 @@ if (trainSize) {
               '--limit',
               '100',
               '--json',
-              'number,isDraft,mergeable,headRefName,headRefOid,baseRefName,statusCheckRollup',
+              'number,isDraft,isCrossRepository,mergeable,headRefName,headRefOid,baseRefName,statusCheckRollup',
             ),
           ),
         );
@@ -995,6 +1026,7 @@ if (trainSize) {
             !prs.includes(String(p.number)) &&
             !dropped.has(String(p.number)) &&
             !p.isDraft &&
+            p.isCrossRepository === false && // B-199: a fork's PR, or one whose field is missing, is never taken unattended
             (p.statusCheckRollup ?? []).length && // review of #471: a PR with no checks would be waited for forever
             p.mergeable !== 'CONFLICTING' &&
             !p.headRefName.startsWith('train/') &&
@@ -1036,7 +1068,7 @@ if (trainSize) {
       // is safer than closing it: it may be another lander's live train, and the run deletes only what it created.
       // B-154: outside a checkout of the repository the ready PRs land one at a time (a train of one each)
       if (!inCheckout) say(`not in a checkout of ${repoSlug ?? 'the repository'}: landing the ready PRs one at a time`);
-      const trains = inCheckout ? [ready] : ready.map((p) => [p]);
+      const trains = inCheckout ? await byKind(ready) : ready.map((p) => [p]);
       for (const [k, members] of trains.entries()) {
         // review of #458: in a checkout every train, one PR included, stops on a leftover train branch that shares a
         // member (it may be another lander's live train); outside one there is no checkout to look from, as with --one
