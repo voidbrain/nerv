@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-496-T01",
+  "parent": "B-496",
+  "title": "Pin the calendar paste browser test's clock (B-347 fixture) and name the two misnamed tests",
+  "goal": "Pin the calendar paste browser test's clock (B-347 fixture) and name the two misnamed tests",
+  "status": "implemented",
+  "acceptance": [
+    "test/workshop-calendar-paste.browser.mjs runs on the B-347 fixed clock (pinClock, page and server), so it passes on any day and hour; its assertions are unchanged. Its title, and workshop-chat.browser.mjs's, say what they test."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/workshop-calendar-paste.browser.mjs",
+    "test/workshop-chat.browser.mjs",
+    "test/fixtures/clock.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2221,
+      "note": "pinClock in the calendar paste browser test; two test titles"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
