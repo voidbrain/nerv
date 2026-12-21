@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
-import { JOB_RULES } from '../src/job-commands.ts';
+import { JOB_RULES, jobCommandVerdict } from '../src/job-commands.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -78,6 +78,15 @@ describe('B-520-T01 job rules and the procedures a step triggers', () => {
     assert.match(JOB_RULES, /AGENTS\.md is already in your context \(CLAUDE\.md loads it\): do not open it again/);
     assert.match(JOB_RULES, /read the procedure files the prompt names for your step/);
     assert.match(JOB_RULES, /NERV pushes the branch and opens the PR after the owner approves/);
+  });
+
+  it('JOB_RULES tells a job to map a long source and read line ranges, which its commands allow', () => {
+    assert.match(
+      JOB_RULES,
+      /For a source file over 400 lines run npm run code:map -- <path> and Read only the line ranges you need \(offset and limit\); Grep with files-only output first, then narrow\./,
+    );
+    const { path } = repo({});
+    assert.deepEqual(jobCommandVerdict('npm run code:map -- src/x.ts', path), { ok: true });
   });
 
   it('names the exact files: Angular rules and style guide for web/, backlog rules for a record, nothing else', async () => {
