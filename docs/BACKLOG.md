@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 3 | 3 | 17 | 23 |
+| **This week** | 3 | 3 | 18 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 125 | 164 |
+| **Open** | 125 | 165 |
 | **Require Human 🧑** | 26 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 952.25 h agent + 33 h owner across 620 open steps of 121 features and 120 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 955.25 h agent + 33 h owner across 621 open steps of 121 features and 121 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1726,6 +1726,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-516"></a>[🐞 B-516](#top)
+
+**A queue restarts a step whose job already pushed a PR, and starts a step another agent holds a claim on**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step (Ready).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-21 a queue started a second job on bricks:B-078-T01 while the first job's PR (Bricks #582) was open, repeating the same commit; the owner had it stopped. The same minute, queue 2 started project-harness:F-155-T02 while another agent held that step's task claim. B-078-T01 was also still planned in Bricks' records when the queue first ran it. |
+| **Reproduce** | A queue job ends with its step still open and its PR opened; on the next tick the queue starts the same step again. Or: an agent claims a ready step with tools/task-claims.mjs; the queue starts a job on it anyway. |
+| **Check** | Tests show a step with an open job PR or an active claim is not started, and a step not ready in its records is not started; the River names the reason. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Ready | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-516.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 
