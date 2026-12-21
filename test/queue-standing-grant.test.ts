@@ -327,7 +327,7 @@ describe(
       assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default' });
       assert.match(
         h.requests[0]!.request,
-        /^Q-01 runs on claude until \S+ \d\d:\d\d \(repository: alpha\): each next batch starts and each job's PR opens without a card\. It holds across a service restart; Pause or Stop ends it; the lander still merges\.$/,
+        /^Q-01 runs on claude until \S+ \d\d:\d\d \(repository: alpha\): each next batch starts and each job's PR opens without a card\. It holds across a service restart; Pause or Stop ends it; the lander still merges\. Exact end \(until, UTC\): \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\.$/,
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -791,7 +791,7 @@ describe(
       await h.supervisor.tick();
       assert.match(
         h.requests[0]!.request,
-        /^Q-01 gira su claude fino a \S+ \d\d:\d\d \(repository: alpha\): ogni lotto successivo parte e la PR di ogni job si apre senza carta\. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander\.$/,
+        /^Q-01 gira su claude fino a \S+ \d\d:\d\d \(repository: alpha\): ogni lotto successivo parte e la PR di ogni job si apre senza carta\. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander\. Fine esatta \(until, UTC\): \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\.$/,
       );
     });
 
@@ -1453,6 +1453,47 @@ describe(
       await h.supervisor.tick();
       assert.equal(h.of('queue.allow_night').length, 0);
     });
+  },
+);
+
+// B-478 (2026-12-20, live): Casper refused queue 4's night card because its text said "until today 08:00" (the
+// configured zone) while its action carried until 2026-12-20T07:00:00.000Z; the seat has no clock and no zone. Every
+// queue card with an end names the exact until its action carries, in English and Italian.
+describe(
+  'B-478 a queue card with an end names the until its action carries',
+  { skip: process.platform === 'win32' },
+  () => {
+    for (const language of ['en', 'it'] as const) {
+      it(`the night card (${language})`, async () => {
+        const h = setup({ language });
+        h.queues.freeze(1, [A1]);
+        const end = new Date(Math.floor((Date.now() + 2 * 3_600_000) / 60_000) * 60_000);
+        h.setQuietEnd(end);
+        await h.supervisor.tick();
+        const card = h.of('queue.allow_night')[0];
+        assert.ok(card, 'a night card was made');
+        const until = (card.args.queues as { until: string }[])[0]!.until;
+        const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
+        assert.ok(request.includes(until), `the text names ${until}: ${request}`);
+      });
+
+      it(`the queue card of a run with an end time (${language})`, async () => {
+        const h = setup({ language });
+        const at = Date.now() + 3_600_000;
+        h.store.forecastSettings().save({
+          queues: 1,
+          runs: [{ runner: 'claude', model: 'default', start: 'now', until: { at } }],
+        });
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        const card = h.of('queue.allow')[0];
+        assert.ok(card, 'a queue card was made');
+        const until = card.args.until as string;
+        assert.equal(until, new Date(at).toISOString());
+        const request = h.requests.find((r) => r.tool === 'queue.allow')!.request;
+        assert.ok(request.includes(until), `the text names ${until}: ${request}`);
+      });
+    }
   },
 );
 
