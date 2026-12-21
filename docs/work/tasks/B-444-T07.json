@@ -4,7 +4,7 @@
   "parent": "B-444",
   "title": "A queue card's id is bound before the card is shown, and orphaned pending queue cards are cancelled",
   "goal": "A queue card's id is bound before the card is shown, and orphaned pending queue cards are cancelled",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "For queue.allow and queue.allow_night the card id is bound to the grant before the card is shown, so an approval in the gap can only match its own card; a stale pending card with the same terms can no longer bind a new grant (the night 'until' shared within a night included); pending queue cards left without a grant (queue-supervisor.ts around the batch-end and night paths) are cancelled; failing tests first for each; from the #2036 and #2083 reviews"
   ],
