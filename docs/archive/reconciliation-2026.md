@@ -1370,6 +1370,9 @@ Closing sweep 2026-12-21 (branch records/closing-sweep-2026-12-21b, records-only
 
 Merge train #2279: #2273, #2260, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-21 — 🦺 Harness 14.9.1 reconcile (#2290)
+
+14.9.0 → 14.9.1 (Harness B-201-T01: a claim never holds the AGENTS.md placeholder resource `npm run new` writes, so two steps whose only resource is the placeholder can both be claimed; a real shared resource still conflicts). Copied from the tag byte for byte: tools/task-claims.mjs, tools/work-items.mjs, docs/agents/parallel-work-tasks.md (each was byte-equal to its v14.9.0 source before). No adapted file changed in the release; tools/check-conventions.mjs and docs/agents/angular.md stay forked at base 14.8.1 until F-245-T01, which also takes 14.9.1's F-157-T02 check-conventions fix (Harness #638, landed in the release's merge train; check-harness reports both merges clean). Maintenance review recorded (inputs changed by template copies only).
 ## 2026-12-21 — merge train #2295
 
 Merge train #2295: #2282, #2283, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
