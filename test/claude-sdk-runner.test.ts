@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it, mock } from 'node:test';
 import {
@@ -9,7 +12,7 @@ import {
   type SdkQuery,
 } from '../src/claude-sdk-runner.ts';
 import { validateApiCredit } from '../src/config.ts';
-import { JOB_RULES } from '../src/job-commands.ts';
+import { JOB_RULES, jobSystemRules } from '../src/job-commands.ts';
 
 /** An invented key: never a real one, never sent anywhere (the SDK below is a fake). */
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
@@ -162,6 +165,22 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal((await ask('mcp__nerv-queue__queue_progress'))?.behavior, 'allow');
     assert.equal((await ask('mcp__nerv-queue__queue_report'))?.behavior, 'allow');
     assert.equal((await ask('mcp__other__anything'))?.behavior, 'deny');
+  });
+
+  it("B-523-T01: the worktree's AGENTS.md follows the job rules in the system prompt (no setting source loads it)", async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'nerv-b523-sdk-'));
+    try {
+      writeFileSync(join(wt, 'AGENTS.md'), '## Rules\nNever print a secret.\n');
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup();
+      await createClaudeSdkRunner({ ...deps, query: sdk.query })(wt, 'p', new AbortController().signal);
+      const { options } = sdk.calls[0]!;
+      assert.deepEqual(options.settingSources, []);
+      assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: jobSystemRules(wt) });
+      assert.match(jobSystemRules(wt), /Never print a secret\./);
+    } finally {
+      rmSync(wt, { recursive: true, force: true });
+    }
   });
 
   it('B-437-T01: a job outside a queue gets no MCP server', async () => {

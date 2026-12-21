@@ -2,13 +2,14 @@
 // files its step triggers, from the step's task file in the job's worktree. Invented repository, step and text only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { buildAgentCommand } from '../src/coding-agents.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
-import { JOB_RULES, jobCommandVerdict } from '../src/job-commands.ts';
+import { AGENTS_MD_MAX, JOB_RULES, jobCommandVerdict, jobSystemRules } from '../src/job-commands.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -29,11 +30,18 @@ const AGENTS = [
 ].join('\n');
 
 /** A repository with the procedure files, AGENTS.md's table and one step per resource list. */
-function repo(steps: Record<string, string[]>) {
+function repo(
+  steps: Record<string, string[]>,
+  extra: { rows?: string[]; files?: Record<string, string>; links?: Record<string, string> } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-b523-'));
   roots.push(root);
   const path = join(root, 'alpha');
-  const files: Record<string, string> = { 'AGENTS.md': AGENTS, 'a.txt': '1\n' };
+  const files: Record<string, string> = {
+    'AGENTS.md': AGENTS + (extra.rows ?? []).join('\n'),
+    'a.txt': '1\n',
+    ...extra.files,
+  };
   for (const f of [
     'docs/agents/session-start.md',
     'docs/agents/angular.md',
@@ -50,13 +58,18 @@ function repo(steps: Record<string, string[]>) {
     mkdirSync(dirname(join(path, f)), { recursive: true });
     writeFileSync(join(path, f), text);
   }
+  for (const [link, target] of Object.entries(extra.links ?? {})) symlinkSync(target, join(path, link));
   execFileSync('git', ['-C', path, 'add', '.']);
   execFileSync('git', ['-C', path, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
   return { root, path };
 }
 
-async function promptFor(steps: Record<string, string[]>, stepId: string | undefined): Promise<string> {
-  const { path } = repo(steps);
+async function promptFor(
+  steps: Record<string, string[]>,
+  stepId: string | undefined,
+  extra: Parameters<typeof repo>[1] = {},
+): Promise<string> {
+  const { path } = repo(steps, extra);
   let seen = '';
   await runCodingJobInWorktree(
     { repoId: 'alpha', jobId: `j-${Math.random().toString(36).slice(2, 8)}`, prompt: 'Do the step.', stepId },
@@ -70,14 +83,49 @@ async function promptFor(steps: Record<string, string[]>, stepId: string | undef
 }
 
 describe('B-523-T01 job rules and the procedures a step triggers', () => {
-  it('JOB_RULES replaces AGENTS.md on push, PR and landing, and says AGENTS.md is already loaded', () => {
+  // Review of #2344: a job loads no CLAUDE.md (no setting sources), so "AGENTS.md is already loaded" was false and
+  // is dropped (a deliberate change of this PR's own first expectation); NERV now puts AGENTS.md in the system prompt.
+  it('JOB_RULES replaces AGENTS.md on push, PR and landing, and never tells a job to skip AGENTS.md', () => {
     assert.match(
       JOB_RULES,
       /These rules replace what AGENTS\.md and the prompt say about pushing, opening or updating a pull request and landing it: NERV does those/,
     );
-    assert.match(JOB_RULES, /AGENTS\.md is already in your context \(CLAUDE\.md loads it\): do not open it again/);
-    assert.match(JOB_RULES, /read the procedure files the prompt names for your step/);
+    assert.doesNotMatch(JOB_RULES, /do not open it|already in your context/);
+    assert.match(JOB_RULES, /read the procedure files the prompt names for your step/i);
     assert.match(JOB_RULES, /NERV pushes the branch and opens the PR after the owner approves/);
+  });
+
+  it("a Claude job's system prompt carries the worktree's AGENTS.md after the job rules, size-capped", () => {
+    const { path } = repo({}, { files: { 'AGENTS.md': '## Rules\nNever print a secret.\n' } });
+    const rules = jobSystemRules(path);
+    assert.equal(
+      rules,
+      `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n## Rules\nNever print a secret.\n`,
+    );
+    const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: path });
+    assert.equal(claude.args[claude.args.indexOf('--append-system-prompt') + 1], rules);
+
+    const { path: long } = repo({}, { files: { 'AGENTS.md': 'x'.repeat(AGENTS_MD_MAX + 50) } });
+    const cut = jobSystemRules(long);
+    assert.ok(cut.endsWith(`[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`));
+    assert.ok(cut.length < JOB_RULES.length + AGENTS_MD_MAX + 300);
+  });
+
+  it('no AGENTS.md, or one that is not a regular file, adds nothing', () => {
+    const { path } = repo({});
+    rmSync(join(path, 'AGENTS.md'));
+    assert.equal(jobSystemRules(path), JOB_RULES);
+    symlinkSync(join(path, 'a.txt'), join(path, 'AGENTS.md'));
+    assert.equal(jobSystemRules(path), JOB_RULES);
+  });
+
+  it('agy, whose loading of AGENTS.md is unverified (B-493-T08), is told to read it first', () => {
+    const { path } = repo({});
+    const agy = buildAgentCommand('antigravity', { prompt: 'do X', worktree: path, model: 'gemini-4-neon-medium' });
+    assert.equal(
+      agy.args[1],
+      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
+    );
   });
 
   it('JOB_RULES tells a job to map a long source and read line ranges, which its commands allow', () => {
@@ -116,6 +164,33 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     assert.equal(await promptFor({}, undefined), 'Do the step.');
     assert.equal(await promptFor({}, 'B-003-T01'), 'Do the step.');
     assert.equal(await promptFor({ 'B-004-T01': ['src/x.ts'] }, 'B-004-T01'), 'Do the step.');
+  });
+
+  it('names only regular files under docs/, relative and without .., and at most six', async () => {
+    const row = (folder: string, file: string) => `| change \`${folder}\` | [x](${file}) |`;
+    const bad = await promptFor({ 'B-006-T01': ['web/a.ts'] }, 'B-006-T01', {
+      rows: [
+        row('web/', '../../../../../../../../etc/hosts'),
+        row('web/', '/etc/hosts'),
+        row('web/', 'src/notes.md'),
+        row('web/', 'docs/../AGENTS.md'),
+        row('web/', 'docs/agents'),
+        row('web/', 'docs/agents/link.md'),
+      ],
+      files: { 'src/notes.md': '# not a procedure\n' },
+      links: { 'docs/agents/link.md': '../../a.txt' },
+    });
+    // Only the table's own Angular row (web/) and its style guide pass.
+    assert.match(bad, /: read docs\/agents\/angular\.md, docs\/STYLE-GUIDE\.md before you change files\.$/);
+    const many = Array.from({ length: 8 }, (_, i) => `docs/agents/p${i}.md`);
+    const capped = await promptFor({ 'B-007-T01': ['web/a.ts'] }, 'B-007-T01', {
+      rows: many.map((f) => row('web/', f)),
+      files: Object.fromEntries(many.map((f) => [f, '# procedure\n'])),
+    });
+    assert.match(
+      capped,
+      /: read docs\/agents\/angular\.md, docs\/STYLE-GUIDE\.md, docs\/agents\/p0\.md, docs\/agents\/p1\.md, docs\/agents\/p2\.md, docs\/agents\/p3\.md before you change files\.$/,
+    );
   });
 
   it('a job started for a step reaches its agent with the step procedures (CodingJobs to the worktree run)', async () => {
