@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-510-T01",
+  "parent": "B-510",
+  "title": "Say merge once in the train panel's expected merge line",
+  "goal": "Say merge once in the train panel's expected merge line",
+  "status": "planned",
+  "acceptance": [
+    "The panel's expected merge line says merge once, in Italian and English, on the River and the Timeline; the River's train head keeps its own wording; a failing browser test first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2288,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
