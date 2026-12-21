@@ -89,6 +89,10 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     assert.deepEqual(jobCommandVerdict('npm run code:map -- src/x.ts', path), { ok: true });
   });
 
+  it('JOB_RULES tells a job to format before its first check:fast', () => {
+    assert.match(JOB_RULES, /Run npm run format before your first npm run check:fast\./);
+  });
+
   it('names the exact files: Angular rules and style guide for web/, backlog rules for a record, nothing else', async () => {
     const prompt = await promptFor({ 'B-001-T01': ['web/src/app/x.ts', 'docs/work/records/B-001.md'] }, 'B-001-T01');
     assert.equal(
