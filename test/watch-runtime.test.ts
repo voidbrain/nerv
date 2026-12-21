@@ -348,32 +348,37 @@ test(
   },
 );
 
-test('F-026: stopping a watch while it waits for approval clears running capacity and never publishes its deferred card', async () => {
-  const t = await setup(['{"action":{"tool":"reminders.list","args":{}}}'], {
-    triggers: [trigger],
-    quietHours: quietNow(),
-  });
-  try {
-    // B-118: each step is named, so a run that cancels this test (Windows run 45314998906, 30 s) says where it waited.
-    t.step('first checkWatch()');
-    const run = await t.runtime.checkWatch();
-    assert.equal(run?.waiting.length, 1);
-    t.step('spear()');
-    await t.runtime.spear(run!.sortieId, 'Owner stopped watch fixture');
-    t.step('second checkWatch()');
-    assert.equal(await t.runtime.checkWatch(), null);
-    assert.equal(t.read<{ state: string }[]>('SELECT state FROM watch_runs')[0]?.state, 'cancelled');
-    delete t.config.watch!.quietHours;
-    t.save();
-    t.step('watch.poll after quiet hours');
-    await t.runtime.nervous.call('watch.poll');
-    t.step('approvals() and inboxPage()');
-    assert.equal((await t.runtime.approvals()).length, 0);
-    assert.equal((await t.runtime.inboxPage()).items.length, 0);
-  } finally {
-    await t.close();
-  }
-});
+test(
+  'F-026: stopping a watch while it waits for approval clears running capacity and never publishes its deferred card',
+  { timeout: 45000 },
+  async () => {
+    const t = await setup(['{"action":{"tool":"reminders.list","args":{}}}'], {
+      triggers: [trigger],
+      quietHours: quietNow(),
+    });
+    try {
+      // B-118: each step is named, so a run that cancels this test (Windows run 45314998906, 30 s) says where it waited.
+      t.step('first checkWatch()');
+      const run = await t.runtime.checkWatch();
+      assert.equal(run?.waiting.length, 1);
+      t.step('spear()');
+      await t.runtime.spear(run!.sortieId, 'Owner stopped watch fixture');
+      t.step('second checkWatch()');
+      assert.equal(await t.runtime.checkWatch(), null);
+      assert.equal(t.read<{ state: string }[]>('SELECT state FROM watch_runs')[0]?.state, 'cancelled');
+      delete t.config.watch!.quietHours;
+      t.save();
+      t.step('watch.poll after quiet hours');
+      // B-503: bound the poll by this test's 40 s allowance, not the 5000 ms RPC default (slow Windows shard).
+      await t.runtime.nervous.call('watch.poll', {}, 40000);
+      t.step('approvals() and inboxPage()');
+      assert.equal((await t.runtime.approvals()).length, 0);
+      assert.equal((await t.runtime.inboxPage()).items.length, 0);
+    } finally {
+      await t.close();
+    }
+  },
+);
 
 test('F-026: a long clarification closes the watch with bounded actionable copy instead of holding the owner chat', async () => {
   const t = await setup([JSON.stringify({ ask: 'Which fixture? ' + 'x'.repeat(4000) })]);
