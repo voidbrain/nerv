@@ -58,6 +58,8 @@ export type CodingJobAgentRunner = ((
   signal: AbortSignal,
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
+  /** F-216-T01: each message of the runner's own event stream (the Agent SDK's), for the job's typed actions. */
+  onMessage?: (message: unknown) => void,
 ) => Promise<CodingJobAgentOutput>) & {
   /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
   refusal?: () => string | undefined;
@@ -1276,7 +1278,13 @@ export async function runCodingJobInWorktree(
   request: CodingJobRequest,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void; route?: CodingRoute } = {},
+  options: {
+    signal?: AbortSignal;
+    startRef?: string;
+    onOutput?: (chunk: string) => void;
+    onMessage?: (message: unknown) => void;
+    route?: CodingRoute;
+  } = {},
 ): Promise<CodingJobResult> {
   const repo = allowlist.find((r) => r.id === request.repoId);
   if (!repo) {
@@ -1427,7 +1435,7 @@ export async function runCodingJobInWorktree(
     if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
     try {
-      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
       const first = (await configChanged()) ? new Error(CONFIG_CHANGED) : err;
       const why = await adopted();
