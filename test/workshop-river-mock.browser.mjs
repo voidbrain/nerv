@@ -313,20 +313,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: false,
           });
           await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
-          const running = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
+          const stackNow = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
           // Zone 5 folded Q-01; Stack all brings its cards back.
-          if (!(await evaluate(`!!${running}`)))
+          if (!(await evaluate(`!!${stackNow}`)))
             await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').click()`);
-          await until(`!!${running}`, 5000);
+          await until(`!!${stackNow}`, 5000);
           assert.match(
             await evaluate(
-              `${running}.querySelector(':scope > bx-disclosure').textContent.replace(/\\s+/g, ' ').trim()`,
+              `${stackNow}.querySelector(':scope > bx-disclosure').textContent.replace(/\\s+/g, ' ').trim()`,
             ),
             /^✓ 3 /,
             'the done steps fold first',
           );
           assert.ok(
-            (await evaluate(`${running}.querySelectorAll(':scope > bx-step-card').length`)) <= 4,
+            (await evaluate(`${stackNow}.querySelectorAll(':scope > bx-step-card').length`)) <= 4,
             'at most four open cards',
           );
           const inFirstScreen = (sel) =>

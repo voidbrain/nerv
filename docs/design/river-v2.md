@@ -228,9 +228,9 @@ Changed: each stacked card's second line says its kind, state, hours and expecte
 
 | Zone | What is left | Step |
 |---|---|---|
-| Stacked running batch | The mock folds the done steps into "✓ 6 done ▸" first and shows only the next four cards; built lists every open step, so B·1's ten cards fill the window | F-181-T41 after 🧱 Bricks:F-033-T26 |
-| Next waiting batch, day lines | Built draws each later batch at its time, the day line ("Tue 8 Dec") on the rail and "waits on A·1", but under B·1's cards, below the fold; the mock's waiting B·8 is one line "8 steps ▸ · 16 h" | F-181-T41 after 🧱 Bricks:F-033-T26 |
-| Not in a batch yet | Flow or List, ETA rows and milestones are built (zone 8, 2026-12-13) but start below the fold for the same reason | F-181-T41 |
+| Stacked running batch | Built 2026-12-21 (F-181-T41, 🧱 Bricks 0.38.0): the done steps fold into "✓ N done ▸" first, then at most four open cards; to see on CI's screenshot beside the mock | F-181-T41 |
+| Next waiting batch, day lines | Built 2026-12-21: a waiting batch is one folded line ("8 steps ▸ · 16 h"), so the next batch, its day line and the pool start in the first screen; to see on CI's screenshot | F-181-T41 |
+| Not in a batch yet | Flow or List, ETA rows and milestones start in the first screen at 1440 × 1036 (zone 12 of the mock suite) | F-181-T41 |
 | Cards | The mock's card is two lines (ID and title, then kind and state left, hours and ETA right); built is three lines (ID, title, one meta line) | 🧱 Bricks:F-033-T26 |
 | Card times | The finish comes from the Workshop forecast, which ignores NERV's batches: B·1's running step reads ~Tue 8 Dec 17:00 at Mon 11:00 | F-181-T43 |
 | Landing | The mock's compact box with "1 of 3 merged" at the zone head's right; built: a badge, a meter line, the chips on a third line; "about 22:40" has no source | F-181-T42 after 🧱 Bricks:F-033-T27 |

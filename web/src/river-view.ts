@@ -41,7 +41,6 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
-  shownSteps,
   heldSkipSteps,
   laneStatus,
   laneRuns,
@@ -1522,9 +1521,6 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
-      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
-      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
-      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
@@ -1552,8 +1548,10 @@ export class RiverView {
             }))
           : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
             // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line, and listed too with Show done on (F-166-T37).
-            steps.map((s) => {
+            // counted on the band's meter line. F-181-T41 (owner 2026-12-19, "folded line"): the done steps are cards
+            // too, state done, so 🧱 Bricks folds them first ("✓ 3 done ▸") and opens at most four others, whatever
+            // Show done says.
+            b.steps.map((s) => {
               const area = workGraphAreaStyle(s.area, this.areas());
               const repoId = s.id.slice(0, s.id.indexOf(':'));
               // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
@@ -1570,7 +1568,7 @@ export class RiverView {
                 category: area,
                 waiting: s.waiting,
                 // B-435-T02: a skipped step is counted skipped ("1 done, 3 skipped of 5"); no icon on a stacked band.
-                ...(s.skipped ? { state: 'skipped' as const } : {}),
+                ...(s.skipped ? { state: 'skipped' as const } : s.done ? { state: 'done' as const } : {}),
                 card: {
                   id: refName(repos, s.id),
                   title: s.title,
@@ -2023,6 +2021,9 @@ export class RiverView {
         skipped: t.rvBandSkipped,
         skippedCount: t.rvBandSkippedCount,
         of: t.rvBandOf,
+        // F-181-T41: the fold's words, "+ 5 more" and a waiting batch's "8 steps ▸" (🧱 Bricks:F-033-T26).
+        more: t.rvBandMore,
+        stepCount: t.rvBandStepCount,
         from: t.rvBandFrom,
         to: t.rvBandTo,
       },

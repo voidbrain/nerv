@@ -1,7 +1,7 @@
 // @ts-check
 // F-166-T37 (owner answers 2026-12-13 and 2026-12-14): the River's Show done switch reads and writes the Workshop's one
-// saved Show done; off, a running batch's done step cards leave its stacked band, on they come back in their order, a
-// done card saying so; the band's count still counts them, and a folded band's ticks always show its done steps. Italian and English, axe clean. In Chrome
+// saved Show done; a stacked band folds its done steps first whatever it says (F-181-T41, owner 2026-12-19), a done
+// card saying so; the band's count counts them, and a folded band's ticks always show its done steps. Italian and English, axe clean. In Chrome
 // (run `npm run build` first) on the river mock's invented data and one fixed clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
