@@ -4,7 +4,8 @@
  * caller (`readSweepEvidence`); `sweepProposal` is pure. Plain TypeScript.
  */
 import { queueName } from './queue-runs.ts';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import type { QueueBatch } from './queue-store.ts';
 
@@ -179,13 +180,25 @@ export function sweepProposal(batch: QueueBatch, evidence: ReadonlyMap<string, S
   return items;
 }
 
-const gh = (args: string[]): string =>
-  execFileSync('gh', args, {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-    env: gitCommandEnv(),
-    timeout: 20_000,
-  });
+/**
+ * B-482: a kept step only the owner can check: its category (owner check, hardware, purchase, night run) or an
+ * acceptance line naming a live, visual, device or owner check. A merge never closes it.
+ */
+export function ownerOnly(item: SweepItem): boolean {
+  return item.verdict === 'keep' && (item.reason.startsWith('category ') || item.reason.startsWith('its acceptance'));
+}
+
+const execFileAsync = promisify(execFile);
+
+/** B-482 review of #2169: gh read asynchronously, so a sweep never blocks the service's event loop. */
+const gh = async (args: string[]): Promise<string> =>
+  (
+    await execFileAsync('gh', args, {
+      encoding: 'utf8',
+      env: gitCommandEnv(),
+      timeout: 20_000,
+    })
+  ).stdout;
 
 /** Why a gh call failed, in one line. */
 function why(e: unknown): string {
@@ -197,9 +210,13 @@ function why(e: unknown): string {
 
 /**
  * The evidence for each step of the batch through gh: its task file on main (voidbrain/<repo>), its PR, and the CI
- * runs on the commit that reached main (a train's member PR carries the train's merge commit as its own).
+ * runs on the commit that reached main (a train's member PR carries the train's merge commit as its own). B-482 review
+ * of #2169: read asynchronously.
  */
-export function readSweepEvidence(batch: QueueBatch, run: (args: string[]) => string = gh): Map<string, StepEvidence> {
+export async function readSweepEvidence(
+  batch: QueueBatch,
+  run: (args: string[]) => string | Promise<string> = gh,
+): Promise<Map<string, StepEvidence>> {
   const out = new Map<string, StepEvidence>();
   for (const s of batch.steps) {
     if (s.state === 'open') continue;
@@ -208,7 +225,7 @@ export function readSweepEvidence(batch: QueueBatch, run: (args: string[]) => st
     let task: SweepTask | string;
     try {
       const raw = JSON.parse(
-        run([
+        await run([
           'api',
           '-H',
           'Accept: application/vnd.github.raw+json',
@@ -229,7 +246,9 @@ export function readSweepEvidence(batch: QueueBatch, run: (args: string[]) => st
     let runs: SweepRun[] | string | null = null;
     if (s.pr !== null) {
       try {
-        const v = JSON.parse(run(['pr', 'view', String(s.pr), '--repo', repo, '--json', 'state,mergeCommit'])) as {
+        const v = JSON.parse(
+          await run(['pr', 'view', String(s.pr), '--repo', repo, '--json', 'state,mergeCommit']),
+        ) as {
           state: string;
           mergeCommit: { oid: string } | null;
         };
@@ -240,7 +259,7 @@ export function readSweepEvidence(batch: QueueBatch, run: (args: string[]) => st
       if (typeof pr !== 'string' && pr.mergeCommit) {
         try {
           runs = JSON.parse(
-            run([
+            await run([
               'run',
               'list',
               '--repo',
