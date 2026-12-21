@@ -28,7 +28,7 @@
     "later-checks"
   ],
   "acceptance": [
-    "Rerun the 2026-12-21 measurements over the queue jobs started after B-523-T01 reached the live service, and record the counts and the window in the record: the share of job transcripts that open AGENTS.md, session-start.md, pull-requests.md, BACKLOG-RULES.md, angular.md and STYLE-GUIDE.md; and the heaviest 10% of jobs (baseline 51 of 508 jobs, 34% of all job tokens) with their biggest tool outputs (whole-file Reads of long sources, wide Greps, Read of AGENTS.md).",
+    "Rerun the 2026-12-21 measurements over the queue jobs started after B-523-T01 reached the live service, and record the counts and the window in the record: the share of job transcripts that open AGENTS.md, session-start.md, pull-requests.md, BACKLOG-RULES.md, angular.md and STYLE-GUIDE.md; and the heaviest 10% of jobs (baseline 51 of 508 jobs, 34% of all job tokens) with their biggest tool outputs (whole-file Reads of long sources, wide Greps, Read of AGENTS.md); and check:fast runs failing at format:check (baseline 118 of 625).",
     "Target: for jobs whose prompt named procedure files, those files are opened in most of them; AGENTS.md opens fall well below the 79% baseline; the top-10% share of tokens falls below 34% and whole-file Reads of sources over 400 lines give way to code:map plus line ranges. A miss opens a B- record that reopens the work."
   ],
   "effort": {

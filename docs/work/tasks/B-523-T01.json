@@ -36,6 +36,7 @@
     "JOB_RULES says it replaces what AGENTS.md and the prompt say about pushing, opening or updating a pull request and landing it (NERV does those), that AGENTS.md is already in the context and need not be opened, and that the job reads the procedure files its prompt names.",
     "A job started for a step (CodingJobs to runCodingJobInWorktree) gets a last prompt line naming the exact procedure files the step's task resources trigger, read from the job's worktree: docs/work/ gives docs/BACKLOG-RULES.md; a folder named in a row of AGENTS.md's procedure table gives that row's file (web/ gives docs/agents/angular.md, then docs/STYLE-GUIDE.md); test/ gives docs/agents/coverage-guide.md; only files that exist. No step, no task file or no triggered procedure leaves the prompt unchanged.",
     "JOB_RULES tells a job: for a source file over 400 lines run npm run code:map -- <path> and Read only the line ranges it needs (offset and limit); Grep with files-only output first, then narrow. The job's command check allows npm run code:map -- <path> (tested).",
+    "JOB_RULES tells a job to run npm run format before its first npm run check:fast (both already allowed); the format script itself is unchanged (package.json is an adapted harness file).",
     "AGENTS.md (a harness file) is not changed."
   ],
   "effort": {
