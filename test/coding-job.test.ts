@@ -733,6 +733,46 @@ describe('B-389 a job cannot leave a change in the shared Git config for NERV to
     assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
   });
 
+  // B-432-T02: a job's own write of where its branch pushes or pulls would steer a later plain git push or git pull.
+  it('a job setting branch.<its branch>.pushRemote to a local path fails and the key is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432d', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.coding/b432d.pushRemote', '/nowhere/elsewhere'], {
+          stdio: 'pipe',
+        });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /elsewhere/);
+  });
+
+  it('a job setting pushRemote on another branch, or remote/merge on its own branch, fails and is put back', async () => {
+    for (const [id, key] of [
+      ['b432e', 'branch.other.pushRemote'],
+      ['b432f', 'branch.coding/b432f.remote'],
+      ['b432g', 'branch.coding/b432g.merge'],
+    ] as const) {
+      const repoPath = makeRepo();
+      const config = join(repoPath, '.git', 'config');
+      const job = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: id, prompt: 'Bump value' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async () => {
+          execFileSync('git', ['-C', repoPath, 'config', key, '/nowhere/elsewhere'], { stdio: 'pipe' });
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        },
+      );
+      assert.equal(job.status, 'failed', key);
+      assert.doesNotMatch(readFileSync(config, 'utf8'), /elsewhere/, key);
+    }
+  });
+
   // B-432-T01 review: git reads a second header on the same line, so this key is core.fsmonitor, not a branch key.
   it('a key planted after a branch header on the same line still fails the job and is put back', async () => {
     const repoPath = makeRepo();

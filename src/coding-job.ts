@@ -1276,7 +1276,20 @@ export async function runCodingJobInWorktree(
         return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
       });
   };
-  const isBranchKey = (e: ConfigEntry) => e.key.toLowerCase().startsWith('branch.');
+  // B-432-T02: three branch keys steer a later plain `git push` or `git pull`, so the job's own write of them is its
+  // change: pushRemote on any branch (`git push -u` never writes it), remote and merge on the job's own branch (another
+  // process's `git push -u` writes them only for its own branch). Every other branch.* key stays ignored.
+  const isBranchKey = (e: ConfigEntry) => {
+    if (!e.key.toLowerCase().startsWith('branch.')) return false;
+    const rest = e.key.slice('branch.'.length);
+    const dot = rest.lastIndexOf('.');
+    if (dot < 0) return true;
+    const name = rest.slice(0, dot);
+    const variable = rest.slice(dot + 1).toLowerCase();
+    if (variable === 'pushremote') return false;
+    if ((variable === 'remote' || variable === 'merge') && name === branch) return false;
+    return true;
+  };
   const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
   const savedEntries = configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.

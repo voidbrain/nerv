@@ -1454,9 +1454,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-432-T02 — Failing test first, then a job's own writes to branch.&lt;name&gt;.remote, .pushRemote or .merge fail the job and are put back (Planned).
+💻 **→** Next: B-432-T02 — Failing test first, then a job's own writes to branch.&lt;name&gt;.remote, .pushRemote or .merge fail the job and are put back (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1468,7 +1468,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-432-t02"></a>B-432-T02 — Failing test first, then a job's own writes to branch.&lt;name&gt;.remote, .pushRemote or .merge fail the job and are put back | — | 0 h | 1.5 h | Planned | coding-agents | [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded |
+| 🟡 Medium | <a id="b-432-t02"></a>B-432-T02 — Failing test first, then a job's own writes to branch.&lt;name&gt;.remote, .pushRemote or .merge fail the job and are put back | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded; [PR #2251](https://github.com/voidbrain/nerv/pull/2251) implemented, branch coding/b-432-t02-806a078d |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -1486,7 +1486,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-432-T01: [PR #1851](https://github.com/voidbrain/nerv/pull/1851) recorded; [PR #2136](https://github.com/voidbrain/nerv/pull/2136); [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-432-T02: [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded. — |
+| PR / evidence | Steps: B-432-T01: [PR #1851](https://github.com/voidbrain/nerv/pull/1851) recorded; [PR #2136](https://github.com/voidbrain/nerv/pull/2136); [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-432-T02: [PR #2158](https://github.com/voidbrain/nerv/pull/2158) recorded; [PR #2251](https://github.com/voidbrain/nerv/pull/2251) implemented, branch coding/b-432-t02-806a078d. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -2477,7 +2477,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="b-447-t01"></a>B-447-T01 — Failing test first: a push under a standing approval whose diff touches .github/ (and the repo's guard/harness config files, if any are listed) falls back to a card with the reason | — | 0 h | 1.5 h | Implemented; verification pending | security | 🤖 | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix |
 | 🟡 Medium | <a id="b-447-t05"></a>B-447-T05 — Failing test first: a standing approval with no end time gets a default 12-hour end time | — | 0 h | 2 h | Implemented; verification pending | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded; [PR #2180](https://github.com/voidbrain/nerv/pull/2180) opened by NERV |
-| 🟡 Medium | <a id="b-447-t06"></a>B-447-T06 — Failing test first: a job on opencode-local under a standing approval asks with its own card | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded |
+| 🟡 Medium | <a id="b-447-t06"></a>B-447-T06 — Failing test first: a job on opencode-local under a standing approval asks with its own card | — | 0 h | 2 h | Planned | security | 🤖 | [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded; [PR #2252](https://github.com/voidbrain/nerv/pull/2252) opened by NERV |
 | 🟡 Medium | <a id="b-447-t07"></a>B-447-T07 — Standing-approval push check: test its error path and keep the base lookup off the blocking path | — | 0 h | 1.5 h | Implemented; verification pending | security | 🤖 | [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded; [PR #2114](https://github.com/voidbrain/nerv/pull/2114) implemented: proposal reads the remote only when a grant may cover it; fail-closed tests |
 | 🔴 Large | **Total** | — | 0 h (0 of 7 steps recorded) | 7 h | 3 of 7 completed | | | |
 
@@ -2498,7 +2498,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-447-T01: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix · B-447-T02: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2103](https://github.com/voidbrain/nerv/pull/2103) push gate: owner card names the repositories; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-447-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2102](https://github.com/voidbrain/nerv/pull/2102) coverBatch refusal tests; the store names a Pause before the ended grant; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-447-T04: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T05: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded; [PR #2180](https://github.com/voidbrain/nerv/pull/2180) opened by NERV · B-447-T06: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T07: [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded; [PR #2114](https://github.com/voidbrain/nerv/pull/2114) implemented: proposal reads the remote only when a grant may cover it; fail-closed tests. — |
+| PR / evidence | Steps: B-447-T01: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2099](https://github.com/voidbrain/nerv/pull/2099) failing tests, then the fix · B-447-T02: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2103](https://github.com/voidbrain/nerv/pull/2103) push gate: owner card names the repositories; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-447-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #2102](https://github.com/voidbrain/nerv/pull/2102) coverBatch refusal tests; the store names a Pause before the ended grant; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-447-T04: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded · B-447-T05: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded; [PR #2180](https://github.com/voidbrain/nerv/pull/2180) opened by NERV · B-447-T06: [PR #1968](https://github.com/voidbrain/nerv/pull/1968) owner answer recorded; [PR #2252](https://github.com/voidbrain/nerv/pull/2252) opened by NERV · B-447-T07: [PR #2099](https://github.com/voidbrain/nerv/pull/2099) recorded; [PR #2114](https://github.com/voidbrain/nerv/pull/2114) implemented: proposal reads the remote only when a grant may cover it; fail-closed tests. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
