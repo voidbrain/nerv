@@ -4,11 +4,11 @@
   "parent": "B-432",
   "title": "Failing test first, then a job's own writes to branch.<name>.remote, .pushRemote or .merge fail the job and are put back",
   "goal": "A job cannot point its branch's push or pull at another place for a later plain git push or git pull",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Review of #2136 (open): a job can set branch.<name>.remote, .pushRemote or .merge (for example to a local path), and a later plain git push or git pull would use it. Those three keys, written by the job itself, count as its change: the job fails with the shared-config reason and the keys are put back; every other branch.* key stays ignored, as #2136 (open) does, because concurrent tracking writes by other processes are why branch.* is ignored",
     "A failing-first test in test/coding-job.test.ts: a job that sets branch.<its branch>.pushRemote to a local path fails and the key is restored; a concurrent git push -u by another process (branch.<other>.remote/merge) still neither fails the job nor is reverted; the B-389 core.fsmonitor test kept",
-    "Assumption to settle in the step and record: remote and merge count for the job's own branch (another process's git push -u writes them for its branch), pushRemote for any branch (git push -u never writes it); cheap to undo"
+    "Assumption to settle in the step and record: remote and merge count for the job's own branch (another process's git push -u writes them for its branch), pushRemote for any branch (git push -u never writes it); cheap to undo. Settled in src/coding-job.ts (isBranchKey) as written here, on branch queue/q1-b182: not run in the job sandbox, where the suite's git init fails; CI runs it"
   ],
   "dependsOn": [
     "B-432-T01"
