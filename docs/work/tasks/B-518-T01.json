@@ -43,5 +43,11 @@
     "basis": "One dependency line plus a lockfile re-resolve and the standard checks. Estimated 2026-12-21 at agent speed, not a measurement.",
     "reviewed": "2026-12-21",
     "agentHours": 1
-  }
+  },
+  "prs": [
+    {
+      "pr": 2325,
+      "note": "done by this PR"
+    }
+  ]
 }
