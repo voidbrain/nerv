@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
+  "id": "F-256-T06",
+  "title": "Schedules on the dashboard: list, next run, pause and delete",
+  "goal": "Schedules on the dashboard: list, next run, pause and delete",
+  "status": "planned",
+  "acceptance": [
+    "Built from 🧱 Bricks parts (a new part starts in Bricks): each schedule with its job, next run, last result and Pause/Delete; en and it at 390 and 1440 px, axe clean; a browser test and a screenshot in the PR"
+  ],
+  "dependsOn": [
+    "F-256-T03"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "angular",
+    "typescript"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  }
+}
