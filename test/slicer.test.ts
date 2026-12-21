@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -9,6 +18,7 @@ import {
   readSlicerProfiles,
   resolveSlicerBin,
   sliceModelWithProfile,
+  sliceModelWithProfileAsync,
   type BambuHandoffResult,
   type SlicerProfile,
 } from '../src/slicer.ts';
@@ -542,4 +552,72 @@ describe('F-121-T06 several models on one plate', () => {
     assert.deepEqual(args.slice(-4), [a, a, b, b]);
     assert.equal(args.includes('--rotate-x'), false);
   });
+});
+
+describe('B-494: the slicer runs in the job folder, never in the service checkout', () => {
+  // Bambu Studio's CLI writes result.json into its working directory; run in the service's checkout it left an
+  // untracked file there and the next lifecycle update refused ("The source checkout must be clean").
+  const fakeSlicer = (dir: string): string => {
+    const bin = join(dir, 'fake-slicer.sh');
+    writeFileSync(
+      bin,
+      '#!/bin/sh\necho \'{"return_code":0}\' > result.json\nwhile [ "$1" != "--export-3mf" ]; do shift; done\npwd > "$2"\n',
+    );
+    chmodSync(bin, 0o755);
+    return bin;
+  };
+
+  for (const mode of ['sync', 'async'] as const) {
+    it(
+      `${mode}: result.json lands in a per-job folder that is removed afterwards`,
+      { skip: process.platform === 'win32' },
+      async () => {
+        const dir = makeDir();
+        const serviceCwd = makeDir();
+        const inputPath = join(dir, 'bracket.stl');
+        const outputPath = join(dir, 'bracket.gcode.3mf');
+        writeFileSync(inputPath, 'solid bracket\nendsolid bracket\n', 'utf8');
+        const request = { inputPath, outputPath, profileName: 'PLA-Basic', slicerBin: fakeSlicer(dir) };
+        const before = process.cwd();
+        process.chdir(serviceCwd);
+        try {
+          if (mode === 'sync') sliceModelWithProfile(request, ALLOWLIST);
+          else await sliceModelWithProfileAsync(request, ALLOWLIST);
+        } finally {
+          process.chdir(before);
+        }
+        assert.equal(existsSync(join(serviceCwd, 'result.json')), false, 'nothing written into the service cwd');
+        const jobCwd = readFileSync(outputPath, 'utf8').trim();
+        assert.ok(![serviceCwd, realpathSync.native(serviceCwd)].includes(jobCwd), `slicer ran in ${jobCwd}`);
+        assert.equal(existsSync(jobCwd), false, 'the job folder and its result.json are removed');
+      },
+    );
+  }
+
+  it(
+    "relative model, output and slicer paths still mean the caller's cwd",
+    { skip: process.platform === 'win32' },
+    () => {
+      const dir = makeDir();
+      fakeSlicer(dir);
+      writeFileSync(join(dir, 'bracket.stl'), 'solid bracket\nendsolid bracket\n', 'utf8');
+      const before = process.cwd();
+      process.chdir(dir);
+      try {
+        const result = sliceModelWithProfile(
+          {
+            inputPath: 'bracket.stl',
+            outputPath: 'bracket.gcode.3mf',
+            profileName: 'PLA-Basic',
+            slicerBin: './fake-slicer.sh',
+          },
+          ALLOWLIST,
+        );
+        assert.equal(result.command.at(-1), join(process.cwd(), 'bracket.stl'));
+      } finally {
+        process.chdir(before);
+      }
+      assert.equal(existsSync(join(dir, 'bracket.gcode.3mf')), true);
+    },
+  );
 });

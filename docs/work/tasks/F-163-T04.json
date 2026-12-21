@@ -6,7 +6,7 @@
   "goal": "The owner confirms the fallback and the switcher in real use",
   "status": "planned",
   "acceptance": [
-    "The owner powers the configured base off, watches the installed PWA fall back to the other base, switches explicitly and back, reads both bases' versions and updates the serving base; the result is recorded"
+    "The owner powers the configured base off and sees the installed PWA offer the switch to the reachable base (\"NERV-01 is off, NERV-02 is up\"), switches with one tap (nothing switches by itself), switches explicitly and back, reads both bases' versions and updates the serving base; the result is recorded"
   ],
   "dependsOn": [
     "F-163-T02",
@@ -40,5 +40,11 @@
   "category": "owner-check",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "offer-only wording"
+    }
   ]
 }
