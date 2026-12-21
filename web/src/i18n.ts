@@ -881,6 +881,8 @@ export const messages = {
     rvFrom: 'dal',
     rvSince: 'avviato',
     rvNow: 'adesso',
+    // B-451: the forecast batches' band under the current ones (🧱 Bricks:F-033-T41).
+    rvNextBand: 'Prossimi',
     rvPast: 'Passato: scorri su per i treni precedenti',
     rvPastBy: 'per treno',
     rvPr: 'PR',
@@ -2461,6 +2463,8 @@ export const messages = {
     rvFrom: 'from',
     rvSince: 'since',
     rvNow: 'now',
+    // B-451: the forecast batches' band under the current ones (🧱 Bricks:F-033-T41).
+    rvNextBand: 'Next',
     rvPast: 'Past: scroll up for earlier trains',
     rvPastBy: 'by train',
     rvPr: 'PR',
