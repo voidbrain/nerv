@@ -8,6 +8,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief } from './batch-brief.ts';
 import type { CodingJobStart } from './coding-job-runner.ts';
 import { nearWhen } from './dates.ts';
+import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
 import type { CardStep, QueueGrants, StandingGrant } from './queue-grants.ts';
 import { RUNNERS, queueName, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
 import { BATCH_SIZE } from './queues.ts';
@@ -480,6 +481,9 @@ export function startQueueStep(
     if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
     const running = deps.grants.running(queue);
     if (running) throw new Error(`${queueName(queue)} already runs ${running.step}.`);
+    // B-502-T01: a drain refuses here, before the claim, so the refusal spends no retry and never makes the queue Stuck.
+    const drain = activeDrain(deps.db);
+    if (drain) throw new EvaDrainingError(drain);
     // F-221-T01: a retry may start a step whose every earlier job under this card failed; nothing else starts twice.
     const earlier = deps.grants.jobs(queue, batch, grant.round).filter((j) => j.step === step);
     if (earlier.length && !(params.retry && earlier.every((j) => j.state === 'failed')))
