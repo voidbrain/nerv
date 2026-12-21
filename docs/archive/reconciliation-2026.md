@@ -1356,3 +1356,7 @@ Merge train #2266: #2253, #2238, merged together from main and tested by one CI 
 ## 2026-12-21 — merge train #2270
 
 Merge train #2270: #2258, #2264, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2274
+
+Merge train #2274: #2272, #2271, #2269, #2267, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
