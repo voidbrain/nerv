@@ -260,7 +260,7 @@ export class Store {
   readonly resumeIntents: ResumeIntentStore;
   readonly sessionLimits: SessionLimitResumes;
   readonly lists: ListStore;
-  /** F-193-T02: durable orchestration runs; F-193-T03 runs them and calls `recover()` at the service's start. */
+  /** F-193-T02: durable orchestration runs; F-193-T03's runner runs them. Nothing calls `recover()` at the service's start yet (F-193.md, 2026-12-21). */
   readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;

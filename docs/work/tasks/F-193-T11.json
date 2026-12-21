@@ -28,6 +28,7 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-21",
     "agentHours": 0,
     "ownerHours": 0,
     "ownerKind": "decision"
