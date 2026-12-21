@@ -2,8 +2,8 @@
   "version": 1,
   "parent": "B-518",
   "id": "B-518-T01",
-  "title": "Reconcile the @voidbrain/bricks pin from the pruned next-build tarball to the npm release ^0.38.0",
-  "goal": "Repair npm ci repo-wide by pinning @voidbrain/bricks to the published npm release range ^0.38.0 and re-resolving the lockfile from the npm registry",
+  "title": "Reconcile the @voidbrain/bricks pin from the pruned next-build tarball to the npm release ^0.39.0",
+  "goal": "Repair npm ci repo-wide by pinning @voidbrain/bricks to the published npm release range ^0.39.0 and re-resolving the lockfile from the npm registry",
   "status": "implemented",
   "category": "code",
   "capabilities": [
@@ -34,7 +34,7 @@
   "acceptance": [
     "main pinned @voidbrain/bricks to the Bricks next build https://github.com/voidbrain/bricks/releases/download/next-1d3ba61/voidbrain-bricks-0.38.0.tgz (commit 310cf2126, F-181-T50). That GitHub prerelease was pruned and now 404s, so npm ci failed on every CI runner (Windows shards and local installs). This blocked all NERV landing.",
     "npm view @voidbrain/bricks version returns 0.38.0 — the release is published on the public npm registry; the dead prebuild was also 0.38.0.",
-    "Fix (done by this PR): package.json pins @voidbrain/bricks to ^0.38.0; package-lock.json re-resolved so @voidbrain/bricks resolves from https://registry.npmjs.org/ (not the GitHub tarball). npm ci now succeeds, which proves the 404 is gone.",
+    "Fix (done by #2325): package.json pins @voidbrain/bricks to ^0.39.0; package-lock.json re-resolved so @voidbrain/bricks resolves from https://registry.npmjs.org/ (not the GitHub tarball). npm ci now succeeds, which proves the 404 is gone.",
     "Verified on the npm 0.38.0 release: npm run typecheck, npm run build (web build included, which consumes Bricks), npm run check:bricks-pin (a release range is valid) and npm run check:fast all pass. NERV uses no Bricks API that lived only in the prebuild."
   ],
   "effort": {
@@ -47,7 +47,7 @@
   "prs": [
     {
       "pr": 2325,
-      "note": "done by this PR"
+      "note": "done by #2325"
     }
   ]
 }
