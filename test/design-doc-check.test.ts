@@ -40,6 +40,13 @@ describe('B-464 ownerCheckFor', () => {
     assert.ok(made.content.endsWith('\n'));
   });
 
+  it('B-485: the effort carries a reviewed date, the job end day, which the backlog check requires', () => {
+    const made = ownerCheckFor({ ...base, tasks: [] });
+    const t = JSON.parse(made!.content) as { effort: { reviewed?: string } };
+    assert.match(t.effort.reviewed ?? '', /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(t.effort.reviewed, new Date().toISOString().slice(0, 10));
+  });
+
   it('adds nothing when an owner-check already holds the document', () => {
     assert.equal(
       ownerCheckFor({ ...base, tasks: [{ id: 'B-900-T02', category: 'owner-check', ownerLink: 'docs/design/x.md' }] }),
