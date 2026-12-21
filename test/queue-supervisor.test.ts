@@ -379,16 +379,18 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it('B-441-T11: a job that ended without progress, its step having an open or merged PR, marks the step done from it', async () => {
-    const prs = [
-      { number: 11, state: 'closed', ci: null },
-      { number: 12, state: 'open', ci: null },
-      { number: 13, state: 'merged', ci: null },
-    ];
-    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)], branchPrs: { 'coding/job-1': [12, 13] } });
+    // B-516-T01: the PRs appear after the job ran (a step with an open PR before its first job never starts now).
+    const a1 = node(A1);
+    const h = harness({ queues: 1, nodes: [a1, node(A2)], branchPrs: { 'coding/job-1': [12, 13] } });
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
+    a1.prs = [
+      { number: 11, state: 'closed', ci: null },
+      { number: 12, state: 'open', ci: null },
+      { number: 13, state: 'merged', ci: null },
+    ];
     h.endJob('job-1');
     await h.supervisor.tick();
     await h.supervisor.tick();
@@ -421,10 +423,11 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it("B-441-T17: a gh outage on the ended job's PR check does not mark the job: the next pass checks again", async () => {
-    const prs = [{ number: 12, state: 'open', ci: null }];
+    // B-516-T01: the open PR appears after the job ran (a step with an open PR before its first job never starts now).
+    const a1 = node(A1);
     const h = harness({
       queues: 1,
-      nodes: [node(A1, { prs }), node(A2)],
+      nodes: [a1, node(A2)],
       branchPrs: { 'coding/job-1': [12] },
       branchPrsFailures: 1,
     });
@@ -432,6 +435,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
+    a1.prs = [{ number: 12, state: 'open', ci: null }];
     h.endJob('job-1');
     await h.supervisor.tick();
     assert.equal(h.notes.filter((n) => n.includes(A1)).length, 0, 'gh did not answer: nothing is said or marked');

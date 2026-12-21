@@ -36,6 +36,7 @@ test('F-185-T11: above the limit the queue waits and takes nothing; at the limit
     waiting: [],
     done: false,
     prWait: { repo: 'alpha', open: 11, limit: 10 },
+    skipped: [],
   });
   const caught = nextInQueue(1, nodes, { batches, running: new Map(), openPrs: new Map([['alpha', { open: 10 }]]) });
   assert.equal(caught.step, 'alpha:A1');

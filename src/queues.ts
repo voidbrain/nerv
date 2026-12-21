@@ -2,7 +2,7 @@
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
 import { queueName } from './queue-runs.ts';
-import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
@@ -67,6 +67,21 @@ export function prWaitText(
   return text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
 }
 
+/**
+ * B-516-T01: why the queue will not start an open batch step although it is its turn: it already has an open PR from an
+ * earlier job (the queue waits on that PR or its fix), another agent holds its task claim, or its record is no longer
+ * ready for the queue. The step stays open in the batch; the queue takes the next startable step, or waits with this
+ * reason on the River when none can run.
+ */
+export interface QueueSkip {
+  step: string;
+  kind: 'pr' | 'claim' | 'not-ready';
+  /** The open PR's number (kind 'pr'). */
+  pr?: number;
+  /** The claim's owner (kind 'claim'), when known. */
+  by?: string;
+}
+
 export interface NextInQueue {
   /** The step the queue starts next, or null. */
   step: string | null;
@@ -75,6 +90,8 @@ export interface NextInQueue {
   done: boolean;
   /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
   prWait?: PrWait;
+  /** B-516-T01: the batch steps it did not start although it was their turn, each with why. */
+  skipped: QueueSkip[];
 }
 
 /** B-294: a merged (Implemented) step, or one with 0 h left, waits for verification: it is never work to run. */
@@ -338,6 +355,7 @@ export function nextInQueue(
     openPrs,
     prLimit = OPEN_PR_LIMIT,
     verify = new Set(),
+    now = new Date(),
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
@@ -347,6 +365,8 @@ export function nextInQueue(
     prLimit?: number;
     /** F-252-T01: the batch's verify-and-close steps: one awaiting verification starts, past prerequisites that await it too. */
     verify?: ReadonlySet<string>;
+    /** B-516-T01: for the claim's lease (live-index liveClaim). */
+    now?: Date;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -354,6 +374,7 @@ export function nextInQueue(
   const queueOf = (id: string) => [...batches].find(([, steps]) => steps.includes(id))?.[0];
   const batch = batches.get(queue) ?? [];
   const waiting: QueueWait[] = [];
+  const skipped: QueueSkip[] = [];
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
@@ -371,11 +392,31 @@ export function nextInQueue(
     }
     const busy = running.get(n.repo);
     if (busy && busy.step !== id && !(busy.docsOnly && n.category === 'docs')) continue;
+    // B-516-T01: a step frozen into the batch may since have gained an open PR (an earlier job ended open and NERV
+    // opened its PR), a task claim from another agent, or lost its readiness. Starting a job on it would repeat work
+    // (Q3 ran bricks:B-078-T01 twice) or step on a claim (queue 2 ran project-harness:F-155-T02 under a Claude claim),
+    // so the queue does not start it; it takes the next startable step, and waits with the reason when none can. A
+    // verify-and-close start (checks) is exempt: it runs an implemented step on its merged PR by design.
+    if (!checks) {
+      if (!agentCanStart(n)) {
+        skipped.push({ step: id, kind: 'not-ready' });
+        continue;
+      }
+      const openPr = (n.prs ?? []).find((p) => p.state === 'open');
+      if (openPr) {
+        skipped.push({ step: id, kind: 'pr', pr: openPr.number });
+        continue;
+      }
+      if (liveClaim(n.claim, now)) {
+        skipped.push({ step: id, kind: 'claim', ...(n.claim?.owner ? { by: n.claim.owner } : {}) });
+        continue;
+      }
+    }
     const wait = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
-    if (wait) return { step: null, waiting, done: false, prWait: wait };
-    return { step: id, waiting, done: false };
+    if (wait) return { step: null, waiting, done: false, prWait: wait, skipped };
+    return { step: id, waiting, done: false, skipped };
   }
-  return { step: null, waiting, done: open.length === 0 };
+  return { step: null, waiting, done: open.length === 0, skipped };
 }
 
 /** F-164-T63: why Generate queue N took a step, or skipped one in its way. */
