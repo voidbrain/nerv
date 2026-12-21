@@ -839,8 +839,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'printer.start',
     effect: 'physical',
     about:
-      "Starts one print of a sliced .gcode.3mf on this base's LAN printer from the external spool, after the owner's approval card; refuses if the printer is busy or the spool's material differs. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string, "parts"?: string, "drone"?: string, "sha256"?: string}',
+      "Starts one print of a sliced .gcode.3mf on this base's LAN printer (external spool), after owner approval; refuses if it is busy or the material differs. Never retried.",
+    args: '{"gcode3mfPath": string, "material": string, "parts"?, "drone"?, "sha256"?: label strings}',
   },
   {
     name: 'browser.click',
