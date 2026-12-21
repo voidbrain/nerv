@@ -4,7 +4,7 @@
   "parent": "B-503",
   "title": "Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard",
   "goal": "Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The test passes on 20 consecutive Windows CI runs, or the poll's wait is bounded by the test's own timeout, not the 5000 ms RPC default; no production timeout is raised for a test's sake."
   ],
