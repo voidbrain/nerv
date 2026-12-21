@@ -1,6 +1,6 @@
 # How the phone learns each base's dashboard address and checks it is up (F-163-T05)
 
-Status: **proposed, the owner decides** (2026-12-06). Reviewed in a fresh context (design reviewer, 2026-12-06): no blocker; its fixes are written in (the existing `/api/bases`, first-hand heartbeat field, the existing address resolver, https only, `/api/alive` placement and headers, installed-PWA limits, accepted risks). Unblocks F-163-T01 (PWA base fallback and base switcher). Nothing here is built yet.
+Status: **accepted** (owner, chat, 2026-12-21; F-163-T06): option A, and the switch is only offered, never automatic; see "Owner answers". Proposed 2026-12-06. Reviewed in a fresh context (design reviewer, 2026-12-06): no blocker; its fixes are written in (the existing `/api/bases`, first-hand heartbeat field, the existing address resolver, https only, `/api/alive` placement and headers, installed-PWA limits, accepted risks). Unblocks F-163-T01 (PWA base fallback and base switcher). Nothing here is built yet (F-163-T01 builds it).
 
 ## Problem
 
@@ -24,7 +24,7 @@ Alternative considered: an image or `no-cors` probe (no server change) — rejec
 
 ## 3. A switch is a navigation, never a credential hand-off
 
-Choosing another base in the switcher navigates the page to that base's own origin (`location.assign(origin + '/')`). That origin has its own session; if the phone is not paired there, it shows that base's normal pairing (a login code from that base's own admin, F-039). No token, session or pairing ticket from the current base is sent to the other one, in the URL or otherwise. The remembered choice (per device) is only the chosen base id; the fallback on start ("my base is off, the first reachable one is X") offers the switch with the reason, and switches by itself only when the owner turned that on.
+Choosing another base in the switcher navigates the page to that base's own origin (`location.assign(origin + '/')`). That origin has its own session; if the phone is not paired there, it shows that base's normal pairing (a login code from that base's own admin, F-039). No token, session or pairing ticket from the current base is sent to the other one, in the URL or otherwise. The remembered choice (per device) is only the chosen base id; the fallback on start ("my base is off, the first reachable one is X") offers the switch with the reason and never switches by itself (owner, 2026-12-21).
 
 Limits of an installed PWA: on iOS and Android, opening another origin from an installed app usually shows it in an in-app browser, not in the app; each base the owner wants as an app is installed separately from its own origin. When the home base is off, the fallback screen can only come from the service worker's cached shell and the cached base list. F-163-T01's acceptance names both.
 
@@ -34,7 +34,7 @@ Limits of an installed PWA: on iOS and Android, opening another origin from an i
 - Up check: unauthenticated `GET /api/alive` with CORS limited to known base origins, no credentials, the base id only.
 - Switch: a navigation to the other base's origin and its own pairing.
 
-## Open questions for the owner
+## Owner answers (2026-12-21, chat; F-163-T06)
 
-1. Approve option A (each base announces its dashboard address over the Kaji line)?
-2. When the phone's base is off, switch to the first reachable base by itself, or only offer the switch?
+1. Approve option A (each base announces its dashboard address over the Kaji line)? **Yes.** Each base announces its dashboard origin in its signed Kaji heartbeat; `GET /api/bases` gains the optional `dashboard` field; the phone caches the list it last read (option C as the cache).
+2. When the phone's base is off, switch to the first reachable base by itself, or only offer the switch? **Offer the switch** ("NERV-01 is off, NERV-02 is up" and a button); the PWA never switches by itself.
