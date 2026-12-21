@@ -24,6 +24,8 @@ export interface LandGreenResult {
   /** Review of #2023: a merge-when-green outside NERV holds the repository's lock: nothing was requested. */
   outside?: { pid: number; prs: number[] };
   failing: { pr: number; why: string }[];
+  /** B-441-T13: PRs whose known-flaky failed check NERV re-ran, once (with the record that lists the flake). */
+  reran?: { pr: number; record: string }[];
 }
 
 const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -67,9 +69,16 @@ export function partitionPrs(
   repo: string,
   list: unknown,
   viewer: string | null = null,
-): { green: { pr: number; head: string }[]; failing: { pr: number; why: string }[] } {
+  flakes: readonly KnownFlake[] = [],
+): {
+  green: { pr: number; head: string }[];
+  failing: { pr: number; why: string }[];
+  /** B-441-T13: failing PRs whose every failed check is a known flake (also in `failing` until re-run). */
+  flaky: { pr: number; head: string; record: string }[];
+} {
   const green: { pr: number; head: string }[] = [];
   const failing: { pr: number; why: string }[] = [];
+  const flaky: { pr: number; head: string; record: string }[] = [];
   for (const raw of Array.isArray(list) ? (list as Record<string, unknown>[]) : []) {
     const number = raw?.number;
     if (typeof number !== 'number') continue;
@@ -81,14 +90,35 @@ export function partitionPrs(
     }
     if (state.state !== 'open') continue;
     const review = latestVerdict(raw.comments, viewer);
-    if (state.status === 'failed') failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
-    else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
+    if (state.status === 'failed') {
+      failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
+      const known = state.failed.map((name) => flakes.find((f) => f.check === name));
+      if (known.length && known.every(Boolean)) flaky.push({ pr: number, head: state.head, record: known[0]!.record });
+    } else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
     else if (state.status === 'green' && review?.verdict === 'CHANGES')
       failing.push({ pr: number, why: 'changes requested' });
     else if (state.status === 'green' && review?.verdict === 'APPROVE' && review.head === state.head)
       green.push({ pr: number, head: state.head });
   }
-  return { green, failing };
+  return { green, failing, flaky };
+}
+
+/** B-441-T13: a check that fails on a known flake: the record that lists it and the check's name (docs/work/known-flakes.json). */
+export interface KnownFlake {
+  record: string;
+  check: string;
+}
+
+/** The known flakes the records list; a missing or malformed file lists none (nothing is then re-run). */
+export function readKnownFlakes(file: string): KnownFlake[] {
+  try {
+    const list = (JSON.parse(readFileSync(file, 'utf8')) as { flakes?: unknown }).flakes;
+    return (Array.isArray(list) ? list : []).filter(
+      (f): f is KnownFlake => typeof f?.record === 'string' && typeof f?.check === 'string',
+    );
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -157,13 +187,27 @@ export async function landGreenPrs(
     outside?(repo: string): { pid: number; prs: number[] } | null;
     /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
     viewer?(): Promise<string | null>;
+    /** B-441-T13: the known flakes (from the records) and the one re-run: true when it ran, false when refused. */
+    flakes?: readonly KnownFlake[];
+    rerun?(target: { repo: string; pr: number; head: string }): Promise<boolean>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
-  const { green, failing } = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null);
-  if (held) return { started: [], running: true, failing };
+  const part = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null, deps.flakes);
+  const { green } = part;
+  // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; a refusal (already re-run) leaves it failing.
+  const reran: { pr: number; record: string }[] = [];
+  for (const f of deps.rerun ? part.flaky : []) {
+    try {
+      if (await deps.rerun!({ repo, pr: f.pr, head: f.head })) reran.push({ pr: f.pr, record: f.record });
+    } catch {
+      // gone, or a new head: the next pass reads it again
+    }
+  }
+  const failing = part.failing.filter((f) => !reran.some((r) => r.pr === f.pr));
+  if (held) return { started: [], running: true, failing, ...(reran.length ? { reran } : {}) };
   const outside = deps.outside?.(repo);
-  if (outside) return { started: [], running: true, outside, failing };
+  if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
     try {
@@ -173,7 +217,7 @@ export async function landGreenPrs(
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
     }
   }
-  return { started, running: false, failing };
+  return { started, running: false, failing, ...(reran.length ? { reran } : {}) };
 }
 
 const run = promisify(execFile);
@@ -288,5 +332,8 @@ export function landGreenText(queue: number, repo: string, open: number, limit: 
         ? 'a lander already holds the repository; NERV starts no second one.'
         : 'no PR is green and approved on its head yet, so no lander started.';
   const fail = r.failing.length ? ` Failing: ${r.failing.map((f) => `#${f.pr} (${f.why})`).join(', ')}.` : '';
-  return head + did + fail;
+  const again = r.reran?.length
+    ? ` NERV re-ran ${r.reran.map((x) => `${list([x.pr])} once (known flake ${x.record})`).join(', ')}.`
+    : '';
+  return head + did + again + fail;
 }

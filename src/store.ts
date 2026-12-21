@@ -76,10 +76,12 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
+import { rerunFailed } from './github-actions.ts';
 import {
   ghViewer,
   landGreenPrs,
   outsideLander,
+  readKnownFlakes,
   readOpenPrList,
   readPrVerdict,
   type LandGreenResult,
@@ -1844,7 +1846,22 @@ export class Store {
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
-    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander, viewer: ghViewer });
+    return landGreenPrs(repo, {
+      lander,
+      list: readOpenPrList,
+      outside: outsideLander,
+      viewer: ghViewer,
+      // B-441-T13: a known flake (docs/work/known-flakes.json) is re-run once, no card: only a run on its first attempt
+      flakes: readKnownFlakes(fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url))),
+      rerun: async (target) => {
+        try {
+          rerunFailed(target, 'main', true);
+          return true;
+        } catch {
+          return false; // no failed first-attempt run left: it was re-run already
+        }
+      },
+    });
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),

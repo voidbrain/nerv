@@ -1,0 +1,9 @@
+{
+  "note": "B-441-T13: checks whose failure is a known flake, by the check's name on the PR and the record that lists it. NERV re-runs such a failed check once, by itself (owner 2026-12-19); a second failure goes back to its owner.",
+  "flakes": [
+    { "record": "B-444", "check": "windows-1" },
+    { "record": "B-444", "check": "windows-2" },
+    { "record": "B-444", "check": "windows-3" },
+    { "record": "B-459", "check": "checks" }
+  ]
+}
