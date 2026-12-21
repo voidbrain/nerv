@@ -9,7 +9,8 @@
     "A commit holding only the failing tests listed in docs/design/F-218-T01.md, \"Tests\"; they are run and seen to fail, and the next commit (F-218-T04) never edits them"
   ],
   "dependsOn": [
-    "F-218-T02"
+    "F-218-T02",
+    "F-218-T05"
   ],
   "resources": [
     "AGENTS.md"
