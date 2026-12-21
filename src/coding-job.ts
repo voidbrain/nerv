@@ -35,6 +35,8 @@ export interface CodingJobRequest {
   repoId: string;
   jobId: string;
   prompt: string;
+  /** B-520-T01: the backlog step the job works on; its agent is told the procedure files the step triggers. */
+  stepId?: string;
 }
 
 export interface CodingJobAgentOutput {
@@ -1119,6 +1121,42 @@ export const CODING_INSTRUCTION_FILES = [
   'docs/agents/claims.md',
 ] as const;
 
+/**
+ * B-520-T01: the procedure files a backlog step triggers, from its task file's resources in the job's worktree: the
+ * backlog rules for a record (`docs/work/`), each row of AGENTS.md's procedure table whose trigger names a folder the
+ * resources reach (the style guide with the Angular rules), and the coverage guide for `test/`. Only files that exist;
+ * the prompt is unchanged when the step has no task file or triggers none.
+ */
+function withStepProcedures(prompt: string, worktreePath: string, stepId: string | undefined): string {
+  if (!stepId || !/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return prompt;
+  const read = (file: string) => {
+    try {
+      return readFileSync(join(worktreePath, file), 'utf8');
+    } catch {
+      return '';
+    }
+  };
+  let resources: unknown;
+  try {
+    resources = (JSON.parse(read(`docs/work/tasks/${stepId}.json`)) as { resources?: unknown }).resources;
+  } catch {
+    return prompt;
+  }
+  if (!Array.isArray(resources)) return prompt;
+  const reaches = (folder: string) => resources.some((r) => typeof r === 'string' && r.startsWith(folder));
+  const files = reaches('docs/work/') ? ['docs/BACKLOG-RULES.md'] : [];
+  for (const [, trigger, file] of read('AGENTS.md').matchAll(/^\|([^|]+)\|\s*\[[^\]]+\]\(([^)\s]+)\)/gm))
+    if ([...trigger!.matchAll(/`([^`]+\/)`/g)].some(([, folder]) => reaches(folder!))) {
+      files.push(file!);
+      if (file === 'docs/agents/angular.md') files.push('docs/STYLE-GUIDE.md');
+    }
+  if (reaches('test/')) files.push('docs/agents/coverage-guide.md');
+  const found = [...new Set(files)].filter((f) => existsSync(join(worktreePath, f)));
+  return found.length
+    ? `${prompt}\n\nProcedures this step triggers (from its task file's resources; AGENTS.md, "Procedures: read before the task"): read ${found.join(', ')} before you change files.`
+    : prompt;
+}
+
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 /**
@@ -1427,7 +1465,12 @@ export async function runCodingJobInWorktree(
     if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
     try {
-      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+      out = await runner(
+        worktreePath,
+        withStepProcedures(request.prompt, worktreePath, request.stepId),
+        controller.signal,
+        options.onOutput,
+      );
     } catch (err) {
       const first = (await configChanged()) ? new Error(CONFIG_CHANGED) : err;
       const why = await adopted();

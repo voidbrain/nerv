@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "parent": "B-520",
+  "id": "B-520-T02",
+  "title": "Re-measure procedure reads in queue jobs a week after B-520-T01",
+  "goal": "Queue jobs read the procedure files their steps trigger and stop reopening AGENTS.md",
+  "status": "planned",
+  "category": "evaluation",
+  "capabilities": [
+    "evidence-review"
+  ],
+  "dependsOn": [
+    "B-520-T01"
+  ],
+  "notBefore": "2026-12-28",
+  "resources": [
+    "docs/work/records/B-520.md",
+    "generated:backlog-views"
+  ],
+  "privacy": "Counts only: no transcript text, prompts or paths from the owner's machine in Git.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "later-checks"
+  ],
+  "acceptance": [
+    "Rerun the 2026-12-21 measurement (share of queue-job transcripts that open AGENTS.md, session-start.md, pull-requests.md, BACKLOG-RULES.md, angular.md, STYLE-GUIDE.md) over the jobs started after B-520-T01 reached the live service, and record the counts and the window in the record.",
+    "Target: for jobs whose prompt named procedure files, those files are opened in most of them; AGENTS.md opens fall well below the 79% baseline. A miss opens a B- record that reopens the work."
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Rerun one counting script and record the counts. Estimated 2026-12-21 at agent speed, not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.5
+  }
+}

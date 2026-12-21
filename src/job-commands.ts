@@ -10,7 +10,10 @@ export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
 
 /** The rules a Claude job gets with its system prompt: who commits, who pushes, which commands run. */
 export const JOB_RULES =
-  'NERV job rules: work only in this worktree, the working directory. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
+  'NERV job rules: work only in this worktree, the working directory. These rules replace what AGENTS.md and the ' +
+  'prompt say about pushing, opening or updating a pull request and landing it: NERV does those. AGENTS.md is already ' +
+  'in your context (CLAUDE.md loads it): do not open it again; read the procedure files the prompt names for your ' +
+  'step, not a general list. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. Bash runs one simple command at a time, no &&, ;, |, ' +
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
