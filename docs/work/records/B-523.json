@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-520",
+  "id": "B-523",
   "kind": "bug",
   "title": "Queue jobs open AGENTS.md again but skip the procedures their step triggers, and see two rules on who pushes and opens the PR",
   "priority": "P2",

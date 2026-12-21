@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "parent": "B-520",
-  "id": "B-520-T01",
+  "parent": "B-523",
+  "id": "B-523-T01",
   "title": "Job rules override AGENTS.md on push, PR and landing, and a step job's prompt names the procedure files its step triggers",
   "goal": "A coding job sees one rule on who pushes and opens the PR, does not reopen AGENTS.md, and is told the exact procedure files its step triggers",
   "status": "implemented",
@@ -16,13 +16,13 @@
     "src/job-commands.ts",
     "src/coding-job.ts",
     "src/coding-job-runner.ts",
-    "test/b520-job-procedures.test.ts",
-    "docs/work/records/B-520.md",
+    "test/b523-job-procedures.test.ts",
+    "docs/work/records/B-523.md",
     "generated:backlog-views"
   ],
   "privacy": "Neutral invented repository, steps and text only.",
   "validation": [
-    "node --test test/b520-job-procedures.test.ts",
+    "node --test test/b523-job-procedures.test.ts",
     "npm run check:fast"
   ],
   "escalation": [
@@ -32,9 +32,10 @@
     "coding-agents"
   ],
   "acceptance": [
-    "Failing test first: test/b520-job-procedures.test.ts is committed before the fix and fails without it.",
+    "Failing test first: test/b523-job-procedures.test.ts is committed before the fix and fails without it.",
     "JOB_RULES says it replaces what AGENTS.md and the prompt say about pushing, opening or updating a pull request and landing it (NERV does those), that AGENTS.md is already in the context and need not be opened, and that the job reads the procedure files its prompt names.",
     "A job started for a step (CodingJobs to runCodingJobInWorktree) gets a last prompt line naming the exact procedure files the step's task resources trigger, read from the job's worktree: docs/work/ gives docs/BACKLOG-RULES.md; a folder named in a row of AGENTS.md's procedure table gives that row's file (web/ gives docs/agents/angular.md, then docs/STYLE-GUIDE.md); test/ gives docs/agents/coverage-guide.md; only files that exist. No step, no task file or no triggered procedure leaves the prompt unchanged.",
+    "JOB_RULES tells a job: for a source file over 400 lines run npm run code:map -- <path> and Read only the line ranges it needs (offset and limit); Grep with files-only output first, then narrow. The job's command check allows npm run code:map -- <path> (tested).",
     "AGENTS.md (a harness file) is not changed."
   ],
   "effort": {

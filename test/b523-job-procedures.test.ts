@@ -1,4 +1,4 @@
-// B-520-T01: a coding job sees one rule for push and PR (NERV's, over AGENTS.md's) and is told the exact procedure
+// B-523-T01: a coding job sees one rule for push and PR (NERV's, over AGENTS.md's) and is told the exact procedure
 // files its step triggers, from the step's task file in the job's worktree. Invented repository, step and text only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -30,7 +30,7 @@ const AGENTS = [
 
 /** A repository with the procedure files, AGENTS.md's table and one step per resource list. */
 function repo(steps: Record<string, string[]>) {
-  const root = mkdtempSync(join(tmpdir(), 'nerv-b520-'));
+  const root = mkdtempSync(join(tmpdir(), 'nerv-b523-'));
   roots.push(root);
   const path = join(root, 'alpha');
   const files: Record<string, string> = { 'AGENTS.md': AGENTS, 'a.txt': '1\n' };
@@ -69,7 +69,7 @@ async function promptFor(steps: Record<string, string[]>, stepId: string | undef
   return seen;
 }
 
-describe('B-520-T01 job rules and the procedures a step triggers', () => {
+describe('B-523-T01 job rules and the procedures a step triggers', () => {
   it('JOB_RULES replaces AGENTS.md on push, PR and landing, and says AGENTS.md is already loaded', () => {
     assert.match(
       JOB_RULES,

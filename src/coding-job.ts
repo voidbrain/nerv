@@ -35,7 +35,7 @@ export interface CodingJobRequest {
   repoId: string;
   jobId: string;
   prompt: string;
-  /** B-520-T01: the backlog step the job works on; its agent is told the procedure files the step triggers. */
+  /** B-523-T01: the backlog step the job works on; its agent is told the procedure files the step triggers. */
   stepId?: string;
 }
 
@@ -1122,7 +1122,7 @@ export const CODING_INSTRUCTION_FILES = [
 ] as const;
 
 /**
- * B-520-T01: the procedure files a backlog step triggers, from its task file's resources in the job's worktree: the
+ * B-523-T01: the procedure files a backlog step triggers, from its task file's resources in the job's worktree: the
  * backlog rules for a record (`docs/work/`), each row of AGENTS.md's procedure table whose trigger names a folder the
  * resources reach (the style guide with the Angular rules), and the coverage guide for `test/`. Only files that exist;
  * the prompt is unchanged when the step has no task file or triggers none.
