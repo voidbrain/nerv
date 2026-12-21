@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 3 | 12 | 23 |
+| **This week** | 2 | 3 | 17 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 124 | 159 |
+| **Open** | 124 | 164 |
 | **Require Human 🧑** | 26 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 927.75 h agent + 32.75 h owner across 607 open steps of 120 features and 116 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 934.75 h agent + 32.75 h owner across 612 open steps of 120 features and 121 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -229,7 +229,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🔴 Large | 4.5 h agent + 0.25 h owner | — | [F-255-T05](#f-255-t05) | 🤖 | — | — |
 
-💻 **→** Next: F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important (Planned).
+💻 **→** Next: F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important (Ready).
 
 | | |
 |---|---|
@@ -241,14 +241,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | 1.5 h agent + 0.25 h owner | Planned | — | [F-249-T02](#f-249-t02), [F-255-T05](#f-255-t05) | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🟡 Medium | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | 1.5 h agent + 0.25 h owner | Ready | — | [F-249-T02](#f-249-t02), [F-255-T05](#f-255-t05) | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
 | 🟡 Medium | <a id="f-249-t02"></a>F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard | — | 0 h | 3 h | Planned | [F-249-T01](#f-249-t01) | — | companion-and-phone | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h agent + 0.25 h owner | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-249.md)
+[Full notes & evidence](work/records/F-249.md) · [Notes](work/notes/F-249/)
 
 | Field | Value |
 |---|---|
@@ -829,7 +829,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-486.md)
+[Full notes & evidence](work/records/B-486.md) · [Notes](work/notes/B-486/)
 
 | Field | Value |
 |---|---|
@@ -1360,7 +1360,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-420.md)
+[Full notes & evidence](work/records/B-420.md) · [Notes](work/notes/B-420/)
 
 | Field | Value |
 |---|---|
@@ -5407,6 +5407,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-504"></a>[🐞 B-504](#top)
+
+**Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-504-T01 — Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota (Planned).
+
+| | |
+|---|---|
+| **Issue** | src/usage-allowance.ts NO_LIMIT_RUNNERS gives provider 'qwen' reason 'local' (B-439-T04), shown as 'local, no quota' (web/src/i18n.ts usNoQuota). The owner uses the Qwen cloud Essential plan (F-232-T02: Qwen Code with the owner's Qwen cloud plan first), which has limits; the bar says there is none. |
+| **Reproduce** | Open the header usage bar: the Qwen segment reads 'local, no quota'. |
+| **Check** | The Qwen segment names the cloud plan and its limit kind ('unknown' until F-232-T02 reads its usage), never 'local, no quota' while the runner is the cloud plan; a failing test first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-504-t01"></a>B-504-T01 — Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota | — | 0 h | 1 h | Planned | coding-agents | [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-504.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-504-T01: [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="b-506"></a>[🐞 B-506](#top)
 
 **Misato's local prompt passes its 8,192-token num_ctx: the prompt is cut, or the setting is not in effect**
@@ -5479,6 +5520,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-511-T01: [PR #2294](https://github.com/voidbrain/nerv/pull/2294) fix, test first. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-515"></a>[🐞 B-515](#top)
+
+**The header's week ring does not show its used share: 64% used draws an almost full ring**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-515-T01 — A browser test that fails first: a 64%-used ring fills about two thirds, then the fix (Ready).
+
+| | |
+|---|---|
+| **Issue** | The header's usage ring for the Claude week is drawn nearly full and white while its tooltip reads "64% used, 80% expected by now" (owner screenshot, 2026-12-21: "64% is fine but ring is not"). |
+| **Reproduce** | Open the dashboard header with a week window at 64% used and 80% expected; the W ring shows an almost full arc. |
+| **Check** | The ring's filled arc matches the used share and its tick the expected share; a browser test and a live screenshot show it. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-515-t01"></a>B-515-T01 — A browser test that fails first: a 64%-used ring fills about two thirds, then the fix | — | 0 h | 1 h | Ready | workshop-and-planning | [PR #2307](https://github.com/voidbrain/nerv/pull/2307) step recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-515.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-515-T01: [PR #2307](https://github.com/voidbrain/nerv/pull/2307) step recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -6397,7 +6479,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-369.md)
+[Full notes & evidence](work/records/B-369.md) · [Notes](work/notes/B-369/)
 
 | Field | Value |
 |---|---|
@@ -6951,6 +7033,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <summary>Next action, estimates and evidence</summary>
 
 [Full notes & evidence](work/records/B-512.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-514"></a>[🐞 B-514](#top)
+
+**Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-514-T01 — Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off (Ready).
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-21: with the Workshop header narrow, the ⋯ button sits on the left and its panel opens leftwards, so the language select ("English") is cut off at the left edge of the screen. |
+| **Reproduce** | Open /workshop at a narrow width and open the header ⋯ menu. |
+| **Check** | The panel and its controls are fully visible at narrow and wide widths. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-514-t01"></a>B-514-T01 — Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off | — | 0 h | 2 h | Ready | workshop-and-planning |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-514.md)
 
 | Field | Value |
 |---|---|
@@ -11446,6 +11569,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-503"></a>[🐞 B-503](#top)
+
+**Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-503-T01 — Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-21 06:48 UTC, merge train #2254, windows-1 (shard 1 of 3): 'F-026: quiet hours defer new watch briefs…' (test/watch-runtime.test.ts:48) failed with 'nervous watch.poll timed out after 5000 ms; outcome may be unknown' (src/process-client.ts:209); the rebuilt trains #2256/#2257 passed with the same code. Not time-of-day: the poll runs after quiet hours are removed from the config; the 5000 ms RPC bound is too tight for that runner (gauntlet-ledger 304 s in the same shard). |
+| **Reproduce** | Run test/watch-runtime.test.ts on a loaded Windows runner (windows-1 shard); the watch.poll call that releases deferred briefs can exceed 5000 ms. |
+| **Check** | The test passes on 20 consecutive Windows CI runs, or the poll's wait is bounded by the test's own timeout, not the 5000 ms RPC default; no production timeout is raised for a test's sake. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-503-t01"></a>B-503-T01 — Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-503.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-503-T01: [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="b-507"></a>[🐞 B-507](#top)
 
 **docs/periodic-procedures.md names wrong paths and a review that exists nowhere**
@@ -12119,6 +12283,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-508-T01: [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-513"></a>[🐞 B-513](#top)
+
+**River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-513-T01 — River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to (Ready).
+
+| | |
+|---|---|
+| **Issue** | web/src/i18n.ts rvBandFrom is "skipped in" (en) / "saltato in" (it) where the band means carried from; rvBandTo (it) is "portato in" where it means "portato a". Found by the F-238-T03 agent, 2026-12-21. |
+| **Reproduce** | Open the River with a batch carried from an earlier batch: its band says skipped in. |
+| **Check** | The carried words read carried from / portato da and carried to / portato a. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-513-t01"></a>B-513-T01 — River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to | — | 0 h | 2 h | Ready | workshop-and-planning |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-513.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -13555,7 +13760,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-166.md)
+[Full notes & evidence](work/records/F-166.md) · [Notes](work/notes/F-166/)
 
 | Field | Value |
 |---|---|
