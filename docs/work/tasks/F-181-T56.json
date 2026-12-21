@@ -41,5 +41,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T41",
+      "kind": "distinct",
+      "why": "Split from F-181-T41 (#2287 review): F-181-T41 builds the stacked band (done steps folded first, four open cards, a waiting batch folded); F-181-T56 fits the first screen to the mock at 1440 × 1036 and 390 × 667, after it (dependsOn)."
+    }
   ]
 }
