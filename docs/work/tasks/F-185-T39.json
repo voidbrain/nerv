@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "When NERV closes a batch by itself (F-185-T37) and the sweep proposal names steps to close, NERV opens the records-only sweep PR through the existing record-PR path, with or without an approval card as F-185-T38's answer says, and records the sweep 'done' naming that PR (or 'sweep: nothing to close'). Tests: a closed batch with closeable steps opens one records-only PR and the sweep names it; with nothing to close no PR opens; the card follows the owner's answer.",
-    "Owner 2026-12-19 (F-185-T38, answer a): no approval card. NERV opens the PR and lands it through the landing queue once every check on it has passed; a red or conflicting sweep PR goes into the batch report, never merged; the PR changes only docs/work"
+    "Owner 2026-12-19 (F-185-T38, answer a): no approval card. NERV opens the PR and lands it through the landing queue once every check on it has passed; a red or conflicting sweep PR goes into the batch report, never merged; the PR changes only docs/work",
+    "2026-12-20 (B-482): the late sweep records closeable steps of already-closed batches (QueueStore.lateSweeps, verdict close, PRs that merged after the batch closed); the records-only PR takes those too, batched per repository, at most one open sweep PR per repository; owner verdicts are never closed by it."
   ],
   "dependsOn": [
     "F-185-T37",

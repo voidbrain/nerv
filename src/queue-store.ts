@@ -59,6 +59,24 @@ export interface FreezeNotes {
 }
 
 export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
+
+/**
+ * B-482: a late sweep's verdict on a done step whose batch had closed: close (its evidence is complete), owner (only the
+ * owner can check it: a look, the phone, a device), wait (its PR is open or its CI unfinished: asked again later).
+ */
+export const LATE_VERDICTS = ['close', 'owner', 'wait'] as const;
+export type LateVerdict = (typeof LATE_VERDICTS)[number];
+export interface LateSweep {
+  step: string;
+  pr: number | null;
+  verdict: LateVerdict;
+  reason: string;
+  checked: string;
+  /** When the owner was told (close and owner verdicts); null until then. */
+  said: string | null;
+}
+/** B-482: a done step is swept again for this many days after it was done. */
+const LATE_SWEEP_DAYS = 14;
 export type SweepState = (typeof SWEEP_STATES)[number];
 
 /** F-185-T05: a batch's closing: its sweep after the steps, then its report. Kept beside the steps, never among them. */
@@ -224,7 +242,10 @@ export class QueueStore {
         // B-445-T01: what a step's latest skip depended on when it was made (skipMark), and how many skips in a row had
         // that same mark; and the mark of each open batch step as the supervisor last read the graph.
         'CREATE TABLE IF NOT EXISTS queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);' +
-        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL)',
+        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);' +
+        // B-482: each late sweep's latest verdict on a done step of a closed batch.
+        'CREATE TABLE IF NOT EXISTS queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, ' +
+        'reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT)',
     );
     this.grants = new QueueGrants(db);
   }
@@ -442,6 +463,58 @@ export class QueueStore {
       .prepare('UPDATE queue_closings SET sweep = ?, sweep_note = ?, sweep_updated = ? WHERE queue = ? AND batch = ?')
       .run(state, note?.trim() || null, now.toISOString(), queue, b.batch);
     return this.closing(queue)!;
+  }
+
+  /**
+   * B-482: the done steps with a PR, of closed batches of the last LATE_SWEEP_DAYS, to sweep again: none settled (close
+   * or owner), each last swept (by its batch's closing or a late sweep) at least `waitMs` ago; the longest waiting first.
+   */
+  lateSweepDue(now: Date, waitMs: number, limit: number): { step: string; pr: number }[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT s.step, s.pr, MAX(COALESCE(l.checked, c.sweep_updated)) AS last FROM queue_steps s ' +
+            'JOIN queue_closings c ON c.queue = s.queue AND c.batch = s.batch ' +
+            'LEFT JOIN queue_late_sweeps l ON l.step = s.step ' +
+            "WHERE s.state = 'done' AND s.pr IS NOT NULL AND s.updated >= ? AND c.sweep != 'open' " +
+            "AND (l.step IS NULL OR l.verdict = 'wait') GROUP BY s.step HAVING last <= ? ORDER BY last, s.step LIMIT ?",
+        )
+        .all(
+          new Date(now.getTime() - LATE_SWEEP_DAYS * DAY).toISOString(),
+          new Date(now.getTime() - waitMs).toISOString(),
+          limit,
+        ) as { step: string; pr: number }[]
+    ).map(({ step, pr }) => ({ step, pr }));
+  }
+
+  /** B-482: a late sweep's verdicts, each replacing the step's last; whether the owner was told is kept. */
+  recordLate(items: readonly Pick<LateSweep, 'step' | 'pr' | 'verdict' | 'reason'>[], now: Date): void {
+    const put = this.db.prepare(
+      'INSERT INTO queue_late_sweeps(step, pr, verdict, reason, checked) VALUES(?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(step) DO UPDATE SET pr = excluded.pr, verdict = excluded.verdict, reason = excluded.reason, ' +
+        'checked = excluded.checked',
+    );
+    transaction(this.db, () => {
+      for (const i of items) {
+        if (!LATE_VERDICTS.includes(i.verdict)) throw new Error('a late verdict is close, owner or wait.');
+        put.run(i.step, i.pr, i.verdict, i.reason.slice(0, 500), now.toISOString());
+      }
+    });
+  }
+
+  /** B-482: every late sweep verdict, by step. */
+  lateSweeps(): LateSweep[] {
+    return (
+      this.db
+        .prepare('SELECT step, pr, verdict, reason, checked, said FROM queue_late_sweeps ORDER BY step')
+        .all() as unknown as LateSweep[]
+    ).map((r) => ({ ...r }));
+  }
+
+  /** B-482: the owner was told about these steps' verdicts. */
+  markLateSaid(steps: readonly string[], now: Date): void {
+    const mark = this.db.prepare('UPDATE queue_late_sweeps SET said = ? WHERE step = ?');
+    transaction(this.db, () => steps.forEach((s) => mark.run(now.toISOString(), s)));
   }
 
   /**
