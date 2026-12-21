@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-490",
-  "kind": "bug",
-  "title": "A queue.coverBatch timeout refuses the batch for good: queues 4 and 5 stuck with 'no card' after a service start",
-  "priority": "P1",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}
