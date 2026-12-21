@@ -348,12 +348,13 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       assert.match(r.note, /alpha:F-001-T09 skipped: taken by another queue or a night draft/);
       assert.match(r.note, /F-001-T05 skipped: more than one repository has it, name it repo:ID/);
       assert.match(r.note, /F-001-T08 skipped: not a step in the work graph/);
-      // Already frozen in an earlier batch of this queue: named again, it is left out without a word.
+      // B-445-T09: a step this same queue already did, named again, is refused with that reason (not "another queue").
       for (const s of q.current(1)!.steps) q.progress(1, s.step, { state: 'done' });
       q.sweep(1, 'done', 'invented');
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
       const again = q.next(1, nodes as never, new Date('2030-01-08T10:00:00.000Z'), new Map(), ['F-001-T02']);
-      assert.doesNotMatch(again.note, /F-001-T02/);
+      assert.match(again.note, /alpha:F-001-T02 skipped: taken by Q-01 batch 1 \(done\)/);
+      assert.doesNotMatch(again.note, /another queue/);
     } finally {
       store.close();
     }
