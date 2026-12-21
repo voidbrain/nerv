@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "For a request with several parts Misato drafts a plan (pieces, dependencies, the pilot of each) and shows it as one approval card in chat and the app; nothing runs before the owner approves; a small request keeps today's path (one pilot advises, Misato acts)",
-    "Italian and English; tests failing first, including a request that must stay single-step"
+    "Italian and English; tests failing first, including a request that must stay single-step",
+    "The service calls OrchestrationStore.recover() at its start and starts the runner for approved plans (owner 2026-12-21 in chat: T05 wires recover() at service start; F-193-T08's restart test proves it)"
   ],
   "dependsOn": [
     "F-193-T04"

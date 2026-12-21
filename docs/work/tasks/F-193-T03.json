@@ -4,7 +4,7 @@
   "parent": "F-193",
   "title": "Run the pieces through the request queue, the model budget and item locks",
   "goal": "Run the pieces through the request queue, the model budget and item locks",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A piece is queued only when all its dependencies are approved; at most 2 run at once (maxConcurrentChunks, bounded by ModelBudget); overlapping item keys take ItemLocks; a lock with an uncertain effect blocks the piece (uncertain_effect)",
     "chunkWallTimeoutMs 300000 (ceiling 900000) cancels a step and keeps its partial handoff; handoff payloads over 65536 bytes are summarised with a reference",
@@ -49,6 +49,10 @@
     {
       "pr": 1761,
       "note": "review notes from F-193-T02"
+    },
+    {
+      "pr": 2253,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
