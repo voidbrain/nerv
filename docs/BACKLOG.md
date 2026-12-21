@@ -8043,9 +8043,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-229-T01 — Bearer token for a url MCP server, kept out of config.json (Planned).
+💻 **→** Next: F-229-T01 — Bearer token for a url MCP server, kept out of config.json (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8057,7 +8057,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-229-t01"></a>F-229-T01 — Bearer token for a url MCP server, kept out of config.json | — | 0 h | 3 h | Planned | grover-alerts | [PR #1696](https://github.com/voidbrain/nerv/pull/1696) record; [PR #1700](https://github.com/voidbrain/nerv/pull/1700) implementation |
+| 🟡 Medium | <a id="f-229-t01"></a>F-229-T01 — Bearer token for a url MCP server, kept out of config.json | — | 0 h | 3 h | Implemented; verification pending | grover-alerts | [PR #1696](https://github.com/voidbrain/nerv/pull/1696) record; [PR #1700](https://github.com/voidbrain/nerv/pull/1700) implementation; [PR #2246](https://github.com/voidbrain/nerv/pull/2246) opened by NERV |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
 
 <details>
@@ -8067,7 +8067,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-229-T01: [PR #1696](https://github.com/voidbrain/nerv/pull/1696) record; [PR #1700](https://github.com/voidbrain/nerv/pull/1700) implementation. — |
+| PR / evidence | Steps: F-229-T01: [PR #1696](https://github.com/voidbrain/nerv/pull/1696) record; [PR #1700](https://github.com/voidbrain/nerv/pull/1700) implementation; [PR #2246](https://github.com/voidbrain/nerv/pull/2246) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
