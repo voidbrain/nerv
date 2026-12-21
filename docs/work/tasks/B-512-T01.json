@@ -33,5 +33,11 @@
   "category": "code",
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2328,
+      "note": "opened by NERV"
+    }
   ]
 }
