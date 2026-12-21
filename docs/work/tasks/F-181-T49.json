@@ -49,6 +49,10 @@
     {
       "pr": 2275,
       "note": "externalMet or status"
+    },
+    {
+      "pr": 2293,
+      "note": "records: implemented by F-181-T51 (#2075)"
     }
   ],
   "areas": [
