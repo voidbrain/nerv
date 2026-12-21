@@ -84,7 +84,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const river = `document.querySelector('[data-testid="wg-river"]')`;
       try {
         await browser(async (b) => {
-          const { evaluate, until } = b;
+          const { evaluate, until, page } = b;
           await fixture.open(b);
           await until(`${river}.querySelectorAll('.bx-rv-pr').length === 3`, 10000);
 
@@ -303,6 +303,40 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             Math.max(...calHead.middles) - Math.min(...calHead.middles) <= 8,
             `one head row ${JSON.stringify(calHead)}`,
           );
+
+          // Zone 12 (F-181-T41, 🧱 Bricks:F-033-T26): at 1440 × 1036 the first screen holds the running batch's done fold
+          // and at most four open cards, each queue's next waiting batch and the pool's head, as the mock does.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1036,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
+          const running = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
+          // Zone 5 folded Q-01; Stack all brings its cards back.
+          if (!(await evaluate(`!!${running}`)))
+            await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').click()`);
+          await until(`!!${running}`, 5000);
+          assert.match(
+            await evaluate(
+              `${running}.querySelector(':scope > bx-disclosure').textContent.replace(/\\s+/g, ' ').trim()`,
+            ),
+            /^✓ 3 /,
+            'the done steps fold first',
+          );
+          assert.ok(
+            (await evaluate(`${running}.querySelectorAll(':scope > bx-step-card').length`)) <= 4,
+            'at most four open cards',
+          );
+          const inFirstScreen = (sel) =>
+            `(() => { const e = ${sel}; return !!e && e.getBoundingClientRect().top < window.innerHeight; })()`;
+          for (const queue of ['q1', 'q2'])
+            assert.ok(
+              await evaluate(inFirstScreen(`[...${river}.querySelectorAll('[data-batch-id^="${queue}-"]')][1]`)),
+              `${queue}'s next waiting batch is in the first screen`,
+            );
+          assert.ok(await evaluate(inFirstScreen(`${river}.querySelector('.bx-rv-flow-row')`)), "the pool's head");
 
           await evaluate(AXE_SOURCE);
           assert.deepEqual(

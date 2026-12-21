@@ -33,8 +33,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${sw}.getAttribute('aria-label')`), w.showDone);
           assert.equal(await evaluate(`${sw}.getAttribute('aria-checked')`), 'false', 'off by default');
 
-          // Off: the stacked batch lists its 7 open steps; its count still says 3 of 10 done.
-          await until(`${cards}.length === 7`, 10000);
+          // F-181-T41 (owner 2026-12-19, "folded line"): off, the stacked batch still folds its 3 done steps first
+          // ("✓ 3 done ▸", the approved mock), then shows at most four of its 7 open steps as cards; its count still
+          // says 3 of 10 done. Every card stays in the band, folded or open.
+          await until(`${cards}.length === 10`, 10000);
+          assert.match(
+            await evaluate(
+              `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure').textContent.replace(/\\s+/g, ' ').trim()`,
+            ),
+            new RegExp(`^✓ 3 ${w.done}\\b`),
+          );
+          assert.equal(
+            await evaluate(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length`),
+            4,
+            'four open cards, the rest folded',
+          );
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-head').textContent`),
             /3\/10/,
