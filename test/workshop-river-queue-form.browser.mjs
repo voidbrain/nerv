@@ -197,7 +197,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(type('qf-first', 'F-001-T02, alpha:F-001-T03'));
         await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
+        // The second save also lands after the form closes: wait for both runs.
         s = await saved();
+        for (let i = 0; i < 50 && s.runs?.length !== 2; i++) {
+          s = await new Promise((r) => setTimeout(r, 100)).then(saved);
+        }
         assert.equal(s.runs.length, 2);
         assert.equal(s.runs[1].runner, 'antigravity');
         assert.equal(s.runs[1].start, new Date(`${dayFrom(1)}T01:00`).getTime());

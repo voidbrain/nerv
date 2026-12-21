@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 127 | 171 |
+| **Open** | 127 | 172 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1000.5 h agent + 32.75 h owner across 646 open steps of 123 features and 128 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1001.5 h agent + 32.75 h owner across 647 open steps of 123 features and 129 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1007,6 +1007,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-494-T01: [PR #2212](https://github.com/voidbrain/nerv/pull/2212) failing test first, then fix; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-495"></a>[🐞 B-495](#top)
+
+**A Misato turn that fails before any action closes the sortie with no reply and no reason (S-BD2F: cloud route with no API key)**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-495-T01 — Failing test first, then fix: a failed Misato turn replies with its reason and records it on sortie.failed (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20T19:14:24Z, S-BD2F ('stampa una coppia di piedini di smoke', dashboard): the sortie failed 45 ms after it opened with no misato.reply, an empty sortie.failed payload, and nothing to the owner. Cause: models.roles.misato.route was cloud and models.cloud.enabled true, but `~/.nerv/anthropic-key` did not exist yet (created 19:31:29, written in place by `nerv models key`, so its birth time is its first save). The brain's misato.step refused before any call ("Cloud route (Umbilical) has no API key.", src/model.ts selectInferenceTarget; model_usage records misato.step 'not-called' at 19:14:24.623Z); RuntimePlanning.loop then ran finish('failed', undefined, error), which sent sorties.finish with status failed and no reply, and Ledger.close wrote sortie.failed with `{}`. The reason lived only in the returned ChatReply.error, which the dashboard conversation (read from the ledger) never shows. Not the cause: the two tainted memory intakes (cloudStepInput drops tainted memories, it does not refuse; B-443 owns memory taint, owner decision 2026-12-17 in B-443-T01), and the 18:36 restart's "Process queue is full." and nervous 5 s timeouts (the consultant round, state unknown, gives no advice by design; the step itself was answered by the brain). |
+| **Reproduce** | Set models.roles.misato.route cloud with models.cloud.enabled true and no anthropic-key, ask anything in chat: events end sortie.failed `{}` with no misato.reply. |
+| **Check** | A failed Misato turn always records a misato.reply with the reason in words (Italian or English, as the request) and sortie.failed carries `{ reason }`; the dashboard and Telegram show it (B-495-T01, test/b495-failed-turn-reply.test.ts on a real Runtime). Owner check after the update: ask a question with the cloud route on and no key; the conversation shows "Non ho potuto completare la richiesta: Cloud route (Umbilical) has no API key." |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-495-t01"></a>B-495-T01 — Failing test first, then fix: a failed Misato turn replies with its reason and records it on sortie.failed | — | 0 h | 1 h | Implemented; verification pending | core | [PR #2218](https://github.com/voidbrain/nerv/pull/2218) failing test first, then fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-495.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-495-T01: [PR #2218](https://github.com/voidbrain/nerv/pull/2218) failing test first, then fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -5851,9 +5892,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-484-T01 — Poll the saved settings at line 200 like lines 150-151 (Planned).
+💻 **→** Next: B-484-T01 — Poll the saved settings at line 200 like lines 150-151 (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5865,7 +5906,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-484-t01"></a>B-484-T01 — Poll the saved settings at line 200 like lines 150-151 | — | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded |
+| 🟢 Small | <a id="b-484-t01"></a>B-484-T01 — Poll the saved settings at line 200 like lines 150-151 | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded; [PR #2206](https://github.com/voidbrain/nerv/pull/2206) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -5875,7 +5916,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-484-T01: [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded. — |
+| PR / evidence | Steps: B-484-T01: [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded; [PR #2206](https://github.com/voidbrain/nerv/pull/2206) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -8966,7 +9007,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train (Planned).
+💻 **→** Next: F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8978,7 +9019,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-239-t03"></a>F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train | — | 0 h | 2 h | Planned | — | [F-239-T02](#f-239-t02) | coding-agents | 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟡 Medium | <a id="f-239-t03"></a>F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train | — | 0 h | 2 h | Implemented; verification pending | — | [F-239-T02](#f-239-t02) | coding-agents | 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #2167](https://github.com/voidbrain/nerv/pull/2167) opened by NERV |
 | 🟡 Medium | <a id="f-239-t02"></a>F-239-T02 — Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause | — | 0 h | 4 h | Planned | [F-239-T03](#f-239-t03) | [F-239-T04](#f-239-t04) | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
 | 🟢 Small | <a id="f-239-t04"></a>F-239-T04 — Agent check: a day with 3 NERV jobs at once, then propose keeping 3 or going back to 2 | — | 0 h | 1 h | Planned | [F-239-T02](#f-239-t02) | — | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7 h | 2 of 5 completed | | | | | |
@@ -8999,7 +9040,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-239-T01: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1934](https://github.com/voidbrain/nerv/pull/1934) this change; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-239-T02: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T03: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T04: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T05: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1940](https://github.com/voidbrain/nerv/pull/1940). — |
+| PR / evidence | Steps: F-239-T01: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1934](https://github.com/voidbrain/nerv/pull/1934) this change; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · F-239-T02: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T03: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #2167](https://github.com/voidbrain/nerv/pull/2167) opened by NERV · F-239-T04: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T05: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1940](https://github.com/voidbrain/nerv/pull/1940). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |

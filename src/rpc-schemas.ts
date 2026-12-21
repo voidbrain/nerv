@@ -719,6 +719,7 @@ export const methodSchemas = {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       status: { enum: ['done', 'failed'] },
       reply: { type: 'string', minLength: 1, maxLength: 4000 },
+      reason: { type: 'string', minLength: 1, maxLength: 500 },
       durationMs: { type: 'number', minimum: 0 },
       model: { type: 'string', minLength: 1, maxLength: 200 },
       tokensIn: { type: 'integer', minimum: 0 },
