@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-240-T05",
+  "parent": "F-240",
+  "title": "Wire the verify trigger into the service and write the verify job's body",
+  "goal": "The running service starts the verify job after each landed train, and the job ends each step in one of the three outcomes.",
+  "status": "planned",
+  "acceptance": [
+    "The runtime gives the supervisor `landings` (the lander's rows, which live in the nervous process) and `startVerify`.",
+    "The verify job reads the steps' evidence with src/queue-sweep.ts (readSweepEvidence, sweepProposal), checks flake history and live wiring, and ends each step closed with evidence, owner step with copy-paste instructions, or open with a dated reason (docs/decisions/verify-job.md).",
+    "A test across the lander rows, supervisor and job shows one landed train leaving its steps closed, handed to the owner or kept with a reason.",
+    "Owner 2026-12-21 in chat: \"F-240-T05 ok\" (the 6 h scope growth from F-240-T02 confirmed, may be queued)",
+    "From #2260's review: the first pass after wiring must not treat every past merged lander row as new (one verify job per repository would take every historical done step, against the design's ~30 a night): start from the rows after the wiring, with a test; also test a retry after a failed start and the per-repository filter"
+  ],
+  "dependsOn": [
+    "F-240-T02"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "docs/decisions/verify-job.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed from the F-240-T02 job. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
