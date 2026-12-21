@@ -834,7 +834,8 @@ export async function nameOpenedPrAsync(naming: PrNaming, pushTimeoutMs = PUSH_T
  * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
  * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
  * a branch that names no step falls back to the one task file the pushed head changes and marks `implemented` (none
- * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
+ * when several). B-464-T02: the owner-check steps the branch adds or changes that wait on the job's step are named in
+ * the same commit. It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
  * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
  * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
  * checkout, so no job-written file is read or run. Returns the push to run and `finish`, which moves the branch and
@@ -850,9 +851,9 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const { head, remote } = naming;
   const branch = request.branch.trim();
   const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
-  const tasks = step
-    ? [`docs/work/tasks/${step}.json`]
-    : (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
+  const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;
   const env = refWriteGitEnv(repoPath);
   const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
     execFileSync('git', args, {
@@ -865,18 +866,23 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
     }).trim();
   const named = new Map<string, string>();
   for (const file of tasks) {
-    let task: { id?: unknown; status?: unknown; prs?: unknown };
+    let task: { id?: unknown; status?: unknown; prs?: unknown; category?: unknown; dependsOn?: unknown };
     try {
       task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
     } catch {
       continue;
     }
-    if (step ? task.id !== step : task.status !== 'implemented') continue;
+    const ownerCheck =
+      step !== undefined &&
+      task.category === 'owner-check' &&
+      Array.isArray(task.dependsOn) &&
+      task.dependsOn.includes(step);
+    if (step ? task.id !== step && !ownerCheck : task.status !== 'implemented') continue;
     const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
     if (prs.some((p) => p?.pr === pr)) continue;
     named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
   }
-  if (named.size !== 1) return null;
+  if (step ? named.size < 1 : named.size !== 1) return null;
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
   let commit: string;
   try {
