@@ -192,6 +192,11 @@ for (const [language, words] of /** @type {const} */ ([
             );
             const last = `[...${area(name)}.querySelectorAll('td, th')].at(-1)`;
             assert.equal(await evaluate(`${last}.querySelector('button')?.textContent.trim()`), words.open);
+            // F-166-T40: the accessible name says which area the button opens.
+            assert.equal(
+              await evaluate(`${last}.querySelector('button')?.getAttribute('aria-label')`),
+              `${words.open} ${name}`,
+            );
           }
           const colour = (name) =>
             `getComputedStyle(${area(name)}.querySelector('.bx-data-table-area-square')).backgroundColor`;

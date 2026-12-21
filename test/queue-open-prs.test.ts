@@ -71,7 +71,7 @@ test('F-185-T11: nerv queue names the wait and the count, and resumes', () => {
   assert.deepEqual(asked, ['alpha'], 'the repository of the first open step');
   assert.match(
     queueBatchText(b, 1, wait),
-    /Waiting: merging catches up\. alpha has 12 open PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,
+    /Waiting: merging catches up\. alpha has 12 ready PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,
   );
   assert.equal(
     batchPrWait(b, () => ({ open: 10 }), 10),

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-503-T01",
+  "parent": "B-503",
+  "title": "Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard",
+  "goal": "Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard",
+  "status": "implemented",
+  "acceptance": [
+    "The test passes on 20 consecutive Windows CI runs, or the poll's wait is bounded by the test's own timeout, not the 5000 ms RPC default; no production timeout is raised for a test's sake."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2263,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2315,
+      "note": "opened by NERV"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

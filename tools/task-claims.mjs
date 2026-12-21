@@ -4,7 +4,17 @@ import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { settings, taskCatalog, resource, overlaps, TASK, waitsOn, recordText, notBeforeOf } from './work-items.mjs';
+import {
+  settings,
+  taskCatalog,
+  resource,
+  overlaps,
+  TASK,
+  waitsOn,
+  recordText,
+  notBeforeOf,
+  PLACEHOLDER_RESOURCE,
+} from './work-items.mjs';
 const REF = 'refs/heads/harness/claims-v1';
 const HASH = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 function git(root, args, input) {
@@ -74,8 +84,9 @@ export function transition(input, operation, request, now = Date.now()) {
     )
       throw Error('Invalid acquisition');
     request.resources.forEach(resource);
+    const held = (list) => list.filter((r) => r !== PLACEHOLDER_RESOURCE);
     for (const c of state.claims.filter((c) => c.state === 'active'))
-      if (c.task === request.task || c.resources.some((a) => request.resources.some((b) => overlaps(a, b))))
+      if (c.task === request.task || held(c.resources).some((a) => held(request.resources).some((b) => overlaps(a, b))))
         throw Error(
           c.expires <= now
             ? 'Expired ownership needs confirmed-stopped reconciliation'
