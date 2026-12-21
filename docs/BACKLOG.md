@@ -424,9 +424,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-347-T03 — workshop-river-assign: wait for the second owner step's save too (Planned).
+💻 **→** Next: B-347-T03 — workshop-river-assign: wait for the second owner step's save too (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -438,7 +438,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-347-t03"></a>B-347-T03 — workshop-river-assign: wait for the second owner step's save too | — | 0 h | 0.5 h | Planned | ci-and-tests | — |
+| 🟢 Small | <a id="b-347-t03"></a>B-347-T03 — workshop-river-assign: wait for the second owner step's save too | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #2326](https://github.com/voidbrain/nerv/pull/2326) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 0.5 h | 2 of 3 completed | | |
 
 <details><summary>Done steps (2)</summary>
@@ -457,7 +457,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-347-T01: [PR #1558](https://github.com/voidbrain/nerv/pull/1558) fix; [PR #1665](https://github.com/voidbrain/nerv/pull/1665) recorded · B-347-T02: [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep. — |
+| PR / evidence | Steps: B-347-T01: [PR #1558](https://github.com/voidbrain/nerv/pull/1558) fix; [PR #1665](https://github.com/voidbrain/nerv/pull/1665) recorded · B-347-T02: [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep · B-347-T03: [PR #2326](https://github.com/voidbrain/nerv/pull/2326) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-12 |
@@ -1542,7 +1542,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-445-t03"></a>B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) | — | 0 h | 0.5 h | Planned | updates-and-reliability | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟡 Medium | <a id="b-445-t08"></a>B-445-T08 — A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step | — | 0 h | 1.5 h | Planned | coding-agents | [PR #2055](https://github.com/voidbrain/nerv/pull/2055) |
+| 🟡 Medium | <a id="b-445-t08"></a>B-445-T08 — A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #2055](https://github.com/voidbrain/nerv/pull/2055); [PR #2337](https://github.com/voidbrain/nerv/pull/2337) opened by NERV |
 | 🟢 Small | <a id="b-445-t09"></a>B-445-T09 — Freeze notes: an owner-named step done by the same queue says so; a failed open-PR read has a test | — | 0 h | 1 h | Planned | coding-agents | [PR #2055](https://github.com/voidbrain/nerv/pull/2055) |
 | 🟡 Medium | **Total** | — | 0 h (0 of 9 steps recorded) | 3 h | 6 of 9 completed | | |
 
@@ -1566,7 +1566,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #2011](https://github.com/voidbrain/nerv/pull/2011) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T04: [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented: done, running or open-PR steps held, freeze note names where; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-445-T06: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented with B-445-T05: a job's skip is marked, held in every queue; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-445-T07: [PR #2011](https://github.com/voidbrain/nerv/pull/2011) folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader); [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-445-T08: [PR #2055](https://github.com/voidbrain/nerv/pull/2055) · B-445-T09: [PR #2055](https://github.com/voidbrain/nerv/pull/2055). — |
+| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #2011](https://github.com/voidbrain/nerv/pull/2011) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T04: [PR #2018](https://github.com/voidbrain/nerv/pull/2018) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented: done, running or open-PR steps held, freeze note names where; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-445-T06: [PR #1997](https://github.com/voidbrain/nerv/pull/1997) recorded; [PR #2051](https://github.com/voidbrain/nerv/pull/2051) implemented with B-445-T05: a job's skip is marked, held in every queue; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-445-T07: [PR #2011](https://github.com/voidbrain/nerv/pull/2011) folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader); [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-445-T08: [PR #2055](https://github.com/voidbrain/nerv/pull/2055); [PR #2337](https://github.com/voidbrain/nerv/pull/2337) opened by NERV · B-445-T09: [PR #2055](https://github.com/voidbrain/nerv/pull/2055). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -1793,7 +1793,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Ready | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded |
+| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Ready | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
 
 <details>
@@ -1803,7 +1803,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded. — |
+| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -7137,9 +7137,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-512-T01 — A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit (Ready).
+💻 **→** Next: B-512-T01 — A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7149,10 +7149,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-512-t01"></a>B-512-T01 — A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit | — | 0 h | 2 h | Ready | workshop-and-planning |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-512-t01"></a>B-512-T01 — A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #2328](https://github.com/voidbrain/nerv/pull/2328) opened by NERV |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -7161,7 +7161,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-512-T01: [PR #2328](https://github.com/voidbrain/nerv/pull/2328) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
