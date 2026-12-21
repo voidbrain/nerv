@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 127 | 172 |
+| **Open** | 127 | 173 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1001.5 h agent + 32.75 h owner across 647 open steps of 123 features and 129 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1003.5 h agent + 32.75 h owner across 648 open steps of 123 features and 130 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -746,9 +746,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-470-T01 — NERV's own lander never lands: the service cannot find gh (Planned).
+💻 **→** Next: B-470-T01 — NERV's own lander never lands: the service cannot find gh (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -760,7 +760,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-470-t01"></a>B-470-T01 — NERV's own lander never lands: the service cannot find gh | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded |
+| 🟢 Small | <a id="b-470-t01"></a>B-470-T01 — NERV's own lander never lands: the service cannot find gh | — | 0 h | 1 h | Implemented; verification pending | updates-and-reliability | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2125](https://github.com/voidbrain/nerv/pull/2125) |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -770,7 +770,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-470-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded. — |
+| PR / evidence | Steps: B-470-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2125](https://github.com/voidbrain/nerv/pull/2125). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
@@ -7425,6 +7425,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-481-T01: [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-482"></a>[🐞 B-482](#top)
+
+**The batch closing sweep runs once, before its PRs merge, and never again: no implemented step is ever proposed for closing**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-482-T01 — Failing test first, then the supervisor sweeps closed batches' done steps again once their PRs merge, and tells the owner the steps only they can check (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | QueueSupervisor.closeFinished runs sweepProposal when a batch's jobs end; the PRs land hours later in trains, and nothing sweeps again. Live 2026-12-20: 152 closings since 2026-12-19 say 'sweep: nothing to close' (5 named steps); 325 implemented steps await verification (NERV 166, Bricks 121, others 38). |
+| **Reproduce** | Close a batch whose done step's PR is open; merge the PR with CI green; later passes never propose the step for closing. |
+| **Check** | A late merge after the batch closed is swept on a later pass: closeable steps are recorded per repository for the records-only sweep PR; a step needing a look, the phone or a device goes to the owner once; test/queue-late-sweep.test.ts. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-482-t01"></a>B-482-T01 — Failing test first, then the supervisor sweeps closed batches' done steps again once their PRs merge, and tells the owner the steps only they can check | — | 0 h | 2 h | Implemented; verification pending | coding-agents | [PR #2169](https://github.com/voidbrain/nerv/pull/2169) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-482.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-482-T01: [PR #2169](https://github.com/voidbrain/nerv/pull/2169) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
