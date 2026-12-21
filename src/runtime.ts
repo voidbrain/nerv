@@ -206,6 +206,7 @@ import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-d
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
+import { featureHeard } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
@@ -818,6 +819,10 @@ export class Runtime implements StoreApi {
   private readonly featuresHeard = new Map<string, { features: string[]; at: number }>();
   notePeerFeatures(baseId: string, features: string[]) {
     this.featuresHeard.set(baseId, { features, at: Date.now() });
+  }
+  /** B-497-T01: the base said `feature` in a recent heartbeat. */
+  peerHasFeature(baseId: string, feature: string): boolean {
+    return featureHeard(this.featuresHeard.get(baseId), feature);
   }
   private _pilotsController?: RuntimePilots;
   private get pilotsController(): RuntimePilots {

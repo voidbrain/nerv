@@ -105,8 +105,19 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
     return undefined;
   return [...new Set(value as string[])].filter((t) => t !== 'kaji.run');
 }
+/**
+ * B-497-T01: this base's printer.start takes the parts, drone and sha256 labels; a slicing base that does not say so
+ * gets only gcode3mfPath and material, which an older printer.start accepts.
+ */
+export const PRINT_LABELS_FEATURE = 'print-labels-v1';
 /** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
-export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE];
+export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE];
+/** B-497-T01: a base said `feature` in a heartbeat heard within the online window. */
+export const featureHeard = (
+  heard: { features: string[]; at: number } | undefined,
+  feature: string,
+  now = Date.now(),
+): boolean => !!heard && now - heard.at < ONLINE_MS && heard.features.includes(feature);
 /** A base's features as heard: short names only, at most 10; anything else is dropped. */
 export function sanitizeFeatures(value: unknown): string[] | undefined {
   if (
