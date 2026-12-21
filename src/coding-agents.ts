@@ -253,9 +253,11 @@ export function createAgentRunner(
       if (platform === 'win32')
         return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
       // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+      // B-491-T01: so does an opencode job, which has no sandbox of its own.
       let lent: ReturnType<typeof lendJobGitFolder> | undefined;
       try {
-        if (kind === 'antigravity' && existsSync(join(worktree, '.git'))) lent = lendJobGitFolder(worktree);
+        if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+          lent = lendJobGitFolder(worktree);
       } catch (e) {
         return reject(
           new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`),
