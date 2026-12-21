@@ -126,13 +126,15 @@ describe('B-464 a design-document job leaves an owner-check step', () => {
 
   // B-464-T01 review: a step file NERV could not commit stayed in the worktree, and the next run's `git add .` took it.
   it('a step NERV could not commit is reported and leaves no file behind; a later run adds it', async () => {
-    const committer = process.env.GIT_COMMITTER_NAME;
+    const committer = process.env.GIT_AUTHOR_DATE;
     let worktree = '';
     const { store, sortie, run, tree, notified } = setup([
       (path) => {
         worktree = path;
         const out = writes({ 'docs/design/e.md': '# e\n' })(path);
-        process.env.GIT_COMMITTER_NAME = ''; // NERV's commit after the run is refused: empty ident name
+        // NERV's commit after the run is refused: an invalid author date (B-480 always sets the identity, so an empty
+        // committer name no longer fails it)
+        process.env.GIT_AUTHOR_DATE = 'not a date';
         return out;
       },
       writes({ 'src/b.ts': 'export {};\n' }),
@@ -141,15 +143,15 @@ describe('B-464 a design-document job leaves an owner-check step', () => {
       const jobId = await run('B-900-T01');
       assert.match(notified.join('\n'), /owner-check step was not added/);
       assert.equal(git(worktree, 'status', '--porcelain', '--untracked-files=all'), '');
-      if (committer === undefined) delete process.env.GIT_COMMITTER_NAME;
-      else process.env.GIT_COMMITTER_NAME = committer;
+      if (committer === undefined) delete process.env.GIT_AUTHOR_DATE;
+      else process.env.GIT_AUTHOR_DATE = committer;
       const follow = store.codingJobs!.followUp({ jobId, prompt: 'more' }, sortie);
       await store.codingJobs!.settled(follow.runId);
       assert.match(tree(jobId), /B-900-T02\.json/);
       assert.match(git(worktree, 'log', '-1', '--format=%s', `coding/${jobId}`), /^B-900-T02: owner check/);
     } finally {
-      if (committer === undefined) delete process.env.GIT_COMMITTER_NAME;
-      else process.env.GIT_COMMITTER_NAME = committer;
+      if (committer === undefined) delete process.env.GIT_AUTHOR_DATE;
+      else process.env.GIT_AUTHOR_DATE = committer;
     }
   });
 });

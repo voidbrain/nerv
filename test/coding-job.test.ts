@@ -1245,7 +1245,7 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
       },
     ],
     ['a symbolic link in its object folder', (own) => symlinkSync('/etc', join(own, 'ab'))],
-    // B-433: an empty pack folder is git's own; a pack in it is still refused.
+    // B-433: an empty pack folder is git's own; a file in it that is no git pack is still refused (B-452-T02).
     [
       'a pack file in its object folder',
       (own) => {
@@ -1322,8 +1322,62 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
   });
 });
 
+describe("B-452-T02: NERV takes a job's commits out of a pack in its object folder", () => {
+  /** A job that commits, then has git pack its own objects as auto-gc did on 2026-12-18, then `plant` runs. */
+  const packedJob = async (jobId: string, plant: (own: string) => void = () => undefined) => {
+    const repoPath = makeRepo();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        plant(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!);
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    return { result, git };
+  };
+
+  it('moves the branch to the commit that sits in the pack, and the repository is fsck-clean', async () => {
+    const { result, git } = await packedJob('b452p');
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b452p'), 'Change');
+    assert.equal(git('show', 'coding/b452p:index.ts'), 'export const value = 2;');
+    git('fsck', '--no-dangling');
+  });
+
+  const plants: [string, (own: string) => void][] = [
+    [
+      'a pack file whose bytes are not a pack',
+      (own) => {
+        const pack = readdirSync(join(own, 'pack')).find((f) => f.endsWith('.pack'))!;
+        chmodSync(join(own, 'pack', pack), 0o644); // git writes its packs read-only
+        writeFileSync(join(own, 'pack', pack), 'not a pack');
+      },
+    ],
+    ['a link named like a pack', (own) => symlinkSync('/etc/hosts', join(own, 'pack', `pack-${'a'.repeat(40)}.pack`))],
+    ['a FIFO named like a pack', (own) => execFileSync('mkfifo', [join(own, 'pack', `pack-${'b'.repeat(40)}.pack`)])],
+    ['another file in the pack folder', (own) => writeFileSync(join(own, 'pack', 'note.txt'), 'x')],
+  ];
+  for (const [what, plant] of plants)
+    it(
+      `still refuses ${what}`,
+      { timeout: 30_000, skip: process.platform === 'win32' ? 'no FIFO or link rights on Windows' : false },
+      async () => {
+        const { result, git } = await packedJob('b452q', plant);
+        assert.equal(result.status, 'failed', result.testResult.summary);
+        assert.equal(git('log', '-1', '--format=%s', 'coding/b452q'), 'init', 'the branch did not move');
+      },
+    );
+});
+
 describe('B-452: a refused job leaves no worktree HEAD at an object the repository lacks', () => {
-  it('a job whose object folder holds a pack ends failed, its work uncommitted, and git fetch in the repository works', async () => {
+  it('a job whose object folder holds a refused file ends failed, its work uncommitted, and git fetch in the repository works', async () => {
     const { repoPath } = makeRepoWithBareRemote();
     const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
     const start = git('rev-parse', 'main');
@@ -1337,13 +1391,14 @@ describe('B-452: a refused job leaves no worktree HEAD at an object the reposito
         writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
         execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
         execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
-        // As auto-gc did on 2026-12-18: the job's own objects go into a pack in its object folder.
+        // The job's own objects in a pack, then a file git never writes there.
         execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        writeFileSync(join(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, 'pack', 'note.txt'), 'x');
         return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
       },
     );
     assert.equal(result.status, 'failed', result.testResult.summary);
-    assert.match(result.testResult.summary, /holds "pack" with files in it/);
+    assert.match(result.testResult.summary, /not a regular git pack file/);
     assert.match(result.testResult.summary, /HEAD back at its start commit/);
     git('fetch', '-q', 'origin');
     git('fsck', '--no-dangling');
