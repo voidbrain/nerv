@@ -4,10 +4,11 @@
   "parent": "F-235",
   "title": "Map each Workshop card mark and control to bx-work-graph or bx-step-card",
   "goal": "Map each Workshop card mark and control to bx-work-graph or bx-step-card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Every NERV card mark and control (search marks in titles, List row recap, start tooltips, working and queue marks, waiting stripes, Eva skin, move buttons, Select checkbox, card menu, category icon, lineage) is mapped to bx-work-graph or bx-step-card inputs; each gap is a 🧱 Bricks step",
-    "2026-12-16, implemented (queue 2 batch 17, PR #1858): the mapping is docs/design/graph-bricks-mapping.md, read against @voidbrain/bricks 0.34.0 types and source (no browser run). 2026-12-19, review CHANGES addressed: reread against 0.36.0 (the pinned version) and Bricks origin/main. Mapped with no gap: ID, title, rank, project mark, hours and slack, state and its glyph, critical, category icon, waiting stripes, area colour, lineage and dim, needs and waits, kept focus, Select checkbox, card menu, move buttons, queue mark, Kanban, fold, To verify and treemap options. Through the full card body slot, to confirm in F-235-T02: working, runner, macro, start and prerequisites, owner face, note mark, area place, search marks in card titles. Six gaps, each a Bricks step: (1) rows take no host body, move or menu (search marks and recap in rows): bricks:F-017-T22 after bricks:B-021-T01 (rows as bx-step-card, on Bricks main, unreleased); (2) a card tooltip: bricks:F-017-T31; (3) tree group rows that move and drag: bricks:F-017-T35; (4) pick order and per-card select and menu (Bricks already hides move on done cards): bricks:F-017-T32; (5) an outside-the-filters mark: bricks:F-017-T33; (6) bx-work-graph passes no ariaLabel to its cards: bricks:F-017-T34. F-017-T31 to T35 opened in Bricks#521. Dropped: the Eva state glyph (bx-step-card draws it since Bricks 0.15.0)."
+    "2026-12-16, implemented (queue 2 batch 17, PR #1858): the mapping is docs/design/graph-bricks-mapping.md, read against @voidbrain/bricks 0.34.0 types and source (no browser run). 2026-12-19, review CHANGES addressed: reread against 0.36.0 (the pinned version) and Bricks origin/main. Mapped with no gap: ID, title, rank, project mark, hours and slack, state and its glyph, critical, category icon, waiting stripes, area colour, lineage and dim, needs and waits, kept focus, Select checkbox, card menu, move buttons, queue mark, Kanban, fold, To verify and treemap options. Through the full card body slot, to confirm in F-235-T02: working, runner, macro, start and prerequisites, owner face, note mark, area place, search marks in card titles. Six gaps, each a Bricks step: (1) rows take no host body, move or menu (search marks and recap in rows): bricks:F-017-T22 after bricks:B-021-T01 (rows as bx-step-card, on Bricks main, unreleased); (2) a card tooltip: bricks:F-017-T31; (3) tree group rows that move and drag: bricks:F-017-T35; (4) pick order and per-card select and menu (Bricks already hides move on done cards): bricks:F-017-T32; (5) an outside-the-filters mark: bricks:F-017-T33; (6) bx-work-graph passes no ariaLabel to its cards: bricks:F-017-T34. F-017-T31 to T35 opened in Bricks#521. Dropped: the Eva state glyph (bx-step-card draws it since Bricks 0.15.0).",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #1858 merged on green CI (run 50407422718)."
   ],
   "dependsOn": [
     "F-164-T46",
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1858 merged on green CI (run 50407422718). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +43,10 @@
     {
       "pr": 1858,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

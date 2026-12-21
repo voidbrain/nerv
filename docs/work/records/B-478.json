@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-478",
-  "kind": "bug",
-  "title": "Casper refuses a queue card with an end: the card says a local time ('today 08:00'), its action a UTC ISO time",
-  "priority": "P2",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}

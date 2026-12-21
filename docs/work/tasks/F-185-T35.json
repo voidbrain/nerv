@@ -4,12 +4,13 @@
   "parent": "F-185",
   "title": "A global night allow card at the start of quiet hours lets the running queues work through the night",
   "goal": "A night allow card: one approval runs a queue's batches and opens their PRs until the morning; cards respect quiet hours",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-17: 'allow cards should respect silent hours. tonite i dont want to get a notif every 5 minutes. maybe a nite allow card for all the nite jobs'; 'if queues are running into nite or infinite queue is set, at silent start a global allow card will let the nite work continue without stops'. A failing test first: when the watch's quietHours start and a queue runs (or a run has no end), the supervisor sends one queue.allow_night card naming every running queue and the end of quiet hours; approved, it covers each of those queues' queue.start_batch until then: each batch's start is recorded as approved by that allowance (approvals.source 'allowance:<id>', no delivery), re-checked as today (count, frozen batch; a Pause or Stop ends the allowance for that queue at once); with F-185-T34 each job's PR opens without a push card; merging stays the lander's after CI and review; not approved, the queues finish their batch and wait for the morning; every other card proposed during quiet hours is held and delivered at their end, except failures and security alerts; en and it; design-reviewed (security) before merge",
     "2026-12-18: depends on F-185-T34 (its grant path; #1888 is a draft awaiting its security review); queue 1 refroze it in batches 34 and 35.",
     "2026-12-18 (queue 2, batch 26) implemented on queue/q2-b26: F-185-T34 had merged (#1888), so the dependency held. In quiet hours (watch quietHours) the supervisor makes ONE Blue queue.allow_night card for every working queue with no queue grant yet (a running job or an open step; not paused, stopped, declined or on a run of N steps), naming each queue and the end of quiet hours (en and it); it is approved only by a tap in Telegram, like queue.allow. Approved, it approves one T34 queue grant per queue ending with quiet hours, so each batch starts and each job's PR opens as under any queue grant: approvals.source 'grant:<id>' (the existing T34 path, not a new 'allowance:<id>' source), no delivery, re-checked as today; Pause or Stop ends that queue's grant at once; declined or expired, the queues finish their batch and ask nothing more that night. Tests: test/queue-standing-grant.test.ts (F-185-T35 block), written in a sandbox that could not run its git-based join; CI runs it. Security review before merge: still owed. Left to F-185-T36: holding every other card proposed in quiet hours until they end (failures and security alerts excepted): it changes Telegram delivery, which B-446-T01 (owner 2026-12-18) left as 'cards are never held', so the owner decides it.",
-    "Review of #1991 (2026-12-19): owner B-447 \"2 B\" (docs/decisions/standing-approval-limits.md; B-447-T06 planned) holds for the night card: an opencode-local queue (unsandboxed) gets no night grant, the card names it as asking with its own cards, and a night card naming opencode-local is refused. The card names each queue's runner and model and says it holds across a service restart, as queue.allow's does (en and it, tested). Quiet end is computed at local wall time (src/dates.ts localInstant), tested on both DST nights (2027-03-28, 2026-10-25). Not changed: one card per pass, not per night (a queue that starts working later gets its own night card)."
+    "Review of #1991 (2026-12-19): owner B-447 \"2 B\" (docs/decisions/standing-approval-limits.md; B-447-T06 planned) holds for the night card: an opencode-local queue (unsandboxed) gets no night grant, the card names it as asking with its own cards, and a night card naming opencode-local is refused. The card names each queue's runner and model and says it holds across a service restart, as queue.allow's does (en and it, tested). Quiet end is computed at local wall time (src/dates.ts localInstant), tested on both DST nights (2027-03-28, 2026-10-25). Not changed: one card per pass, not per night (a queue that starts working later gets its own night card).",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #1991 merged on green CI (run 50411801091)."
   ],
   "dependsOn": [
     "F-185-T34"
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1991 merged on green CI (run 50411801091). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -47,6 +48,10 @@
     {
       "pr": 1991,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

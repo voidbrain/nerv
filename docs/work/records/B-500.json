@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-500",
-  "kind": "bug",
-  "title": "The queue-jobs-join test times out on a machine with under 20 GB free: the real service's disk guard holds the queue card",
-  "priority": "P1",
-  "opened": "2026-12-21",
-  "reviewed": "2026-12-21"
-}

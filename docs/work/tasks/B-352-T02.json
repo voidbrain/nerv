@@ -4,11 +4,12 @@
   "parent": "B-352",
   "title": "Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule",
   "goal": "Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "After 🧱 Bricks:B-054 is released: the River passes tools off to bx-river and reads its now-line state instead of hiding .bx-rv-tools and measuring .bx-rv-now itself; test/workshop-river-fit.browser.mjs passes unchanged",
     "2026-12-16 (Queue QA, branch queue/qa-1216): skipped, still waits on a Bricks release: 🧱 Bricks:B-054-T01 (bx-river tools input and now-line state, Bricks#376) is implemented but only in Bricks' changelog/unreleased; the latest on npm is 0.34.1",
-    "2026-12-18 (queue 1, batch 48, branch queue/q1-b48): implemented with Bricks 0.36.0, which has B-054-T01: river-view.ts passes [tools]=false, drops the .bx-rv-tools ::ng-deep rule, and its Now button calls bx-river's toNow() instead of querying .bx-rv-now. test/workshop-river-fit.browser.mjs is unchanged and runs in CI only; nowAway is not bound, as the Now button is always shown (the mock)"
+    "2026-12-18 (queue 1, batch 48, branch queue/q1-b48): implemented with Bricks 0.36.0, which has B-054-T01: river-view.ts passes [tools]=false, drops the .bx-rv-tools ::ng-deep rule, and its Now button calls bx-river's toNow() instead of querying .bx-rv-now. test/workshop-river-fit.browser.mjs is unchanged and runs in CI only; nowAway is not bound, as the Now button is always shown (the mock)",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #1986 merged on green CI (run 50408882105)."
   ],
   "dependsOn": [
     "bricks:B-054-T01"
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1986 merged on green CI (run 50408882105). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +47,10 @@
     {
       "pr": 1986,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [
