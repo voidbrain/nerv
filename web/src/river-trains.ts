@@ -41,7 +41,8 @@ export function riverTrain(
   const hours = c.hours;
   const expected =
     !x.landed && x.startedAt && typeof hours === 'number'
-      ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, c.now, lang))
+      ? // B-510-T01: the time alone: the panel's Merge fact (rvTpMerge) says merge, once.
+        nearWhen(Date.parse(x.startedAt) + hours * 3600_000, c.now, lang)
       : null;
   // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
   const head =
