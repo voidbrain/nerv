@@ -50,6 +50,10 @@
     {
       "pr": 2275,
       "note": "externalMet or status"
+    },
+    {
+      "pr": 2291,
+      "note": "stacked-note browser test; implemented"
     }
   ],
   "areas": [
