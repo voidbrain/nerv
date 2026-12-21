@@ -4,9 +4,10 @@
   "parent": "F-223",
   "title": "nerv lane propose --next N --category code: the next steps in Workshop order",
   "goal": "A lane can be proposed as the next N steps of a category in Workshop order, resolved and printed at proposal",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "nerv lane propose --next N --category code [--repo R] resolves the next N steps from the live work graph rank (Workshop order), prints them and proposes them as frozen refs (never resolved again on approval); a test with an invented order. Split from F-223-T05, 2026-12-14"
+    "nerv lane propose --next N --category code [--repo R] resolves the next N steps from the live work graph rank (Workshop order), prints them and proposes them as frozen refs (never resolved again on approval); a test with an invented order. Split from F-223-T05, 2026-12-14",
+    "2026-12-21, implemented on the job branch (queue Q-03, batch 28; its PR is opened by NERV after the owner approves): src/lane-next.ts (nextLaneRefs, parseLaneNext), the service resolves --next in Runtime.proposeLane from the live work graph, the CLI prints the frozen steps; test/lane-next.test.ts with an invented order. Checks: that test and check:fast pass; test/lanes.test.ts needs git inside a sandbox and runs in CI."
   ],
   "dependsOn": [
     "F-223-T05"

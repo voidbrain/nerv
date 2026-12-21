@@ -1,6 +1,7 @@
 import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
+import { parseLaneNext } from './lane-next.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
   isLoopbackBase,
@@ -1852,10 +1853,10 @@ export function makeServer(
         }
         const b = await body(req);
         if (
-          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          Object.keys(b).some((k) => !['refs', 'next', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
           (b.runner !== undefined && typeof b.runner !== 'string') ||
-          !Array.isArray(b.refs) ||
-          b.refs.some((r) => typeof r !== 'string') ||
+          (b.next === undefined ? !Array.isArray(b.refs) : b.refs !== undefined) ||
+          (Array.isArray(b.refs) && b.refs.some((r) => typeof r !== 'string')) ||
           typeof b.model !== 'string' ||
           (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
           (b.jobs !== undefined && typeof b.jobs !== 'number') ||
@@ -1868,7 +1869,7 @@ export function makeServer(
         reply(
           200,
           await store.proposeLane({
-            refs: b.refs as string[],
+            ...(b.next !== undefined ? { next: parseLaneNext(b.next) } : { refs: b.refs as string[] }),
             ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
             model: b.model,
             ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),

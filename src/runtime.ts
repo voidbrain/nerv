@@ -220,6 +220,7 @@ import type { BaseLinkMetrics } from './link-load.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
 import type { LaneStart } from './lanes.ts';
+import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
@@ -575,14 +576,26 @@ export class Runtime implements StoreApi {
    * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
    */
   async proposeLane(input: {
-    refs: string[];
+    refs?: string[];
+    /** F-223-T08: the next steps of a category in Workshop order, resolved here and frozen as refs. */
+    next?: LaneNext;
     runner?: string;
     model: string;
     capUsd?: number;
     jobs?: number;
     until?: string;
   }): Promise<ActReply> {
-    const card = (await this.nervous.call('lanes.propose', input)) as {
+    const { next, ...rest } = input;
+    let refs = rest.refs ?? [];
+    if (next) {
+      if (refs.length) throw new Error('Give steps or --next, not both.');
+      const view = await this.liveIndexGraph();
+      if (view.state !== 'ready') throw new Error('The live work graph is not available: name the steps instead.');
+      refs = nextLaneRefs(view.graph.nodes, next);
+      if (!refs.length)
+        throw new Error(`No ${next.category} step is ready for an agent${next.repo ? ` in ${next.repo}` : ''}.`);
+    }
+    const card = (await this.nervous.call('lanes.propose', { ...rest, refs })) as {
       laneId: string;
       steps: string[];
       runner?: string;
@@ -593,13 +606,15 @@ export class Runtime implements StoreApi {
     };
     // F-223-T07: a local lane is capped by its job count, not dollars.
     const limit = card.jobs !== undefined ? `at most ${card.jobs} job(s)` : `up to $${card.capUsd!.toFixed(2)}`;
-    return this.act({
+    const reply = await this.act({
       request:
         `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
         `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
       tool: 'lane.approve',
       args: card,
     });
+    // The steps the lane froze, so a --next proposal prints what it resolved.
+    return Object.assign(reply, { steps: card.steps });
   }
   /** Veto-only extra seats attached by action class (F-025-T01); new seats start in shadow unless `shadow: false`. */
   private readonly startedAt = new Date();
