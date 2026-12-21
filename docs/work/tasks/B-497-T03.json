@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-497-T03",
+  "parent": "B-497",
+  "title": "printer.start labels checked against the slice record, so a mismatched label is refused",
+  "goal": "printer.start labels checked against the slice record, so a mismatched label is refused",
+  "status": "planned",
+  "acceptance": [
+    "The parts, drone and sha256 labels are bound to the slice record for that gcode3mfPath (printer.start checks them on the slicing base, or the coordinator fills them in from the fleet.print slice of the same path); a label that does not match the slice is refused before anything reaches the printer; the sha256 named is the part files' and the gcode file's own hash is checked too; failing test first."
+  ],
+  "dependsOn": [
+    "B-497-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

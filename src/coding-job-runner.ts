@@ -20,6 +20,7 @@ import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
+import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
 import type { JobEnd } from './queue-grants.ts';
@@ -135,6 +136,11 @@ export interface CodingJobDeps {
   ) => Promise<number | undefined>;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
+  /**
+   * F-166-T27: the private work-usage store (the reader's own path, `workUsageStore()`) a Claude or Codex job writes its
+   * token counts to when it ends. Absent, nothing is recorded (tests that do not exercise it use a throwaway store).
+   */
+  usageStore?: () => string;
 }
 
 /** F-228: how many times one job is restarted after a package install. */
@@ -466,6 +472,21 @@ export class CodingJobs {
         ...(prUrl ? { prUrl } : {}),
       };
     };
+    // F-166-T27: the job's token counts go to the private work-usage store, once, whichever way the job ends. A store
+    // failure is caught inside (one line, no contents) and never changes the job.
+    const ledger: Promise<UsageJob | undefined> =
+      this.deps.usageStore && (input.agent === 'claude' || input.agent === 'codex')
+        ? beginUsage(this.deps.usageStore(), {
+            runId,
+            repository: repo.id,
+            stepId: input.stepId,
+            agent: input.agent,
+            model: input.model,
+            activity: 'coding',
+          })
+        : Promise.resolve(undefined);
+    const closeUsage = async (usage: readonly AgentUsage[] | undefined, outcome: UsageOutcome) =>
+      finishUsage(await ledger, usage, outcome);
     let runner: CodingJobAgentRunner;
     try {
       runner = this.deps.runnerFor(input.agent, input.model, {
@@ -477,6 +498,7 @@ export class CodingJobs {
       // B-410: a launch that throws after jobs.begin ends its EVA row, its lease and its summary; the caller sees the throw.
       freeLease();
       ended('failed');
+      void closeUsage(undefined, 'failed');
       this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
       throw e;
     }
@@ -500,6 +522,11 @@ export class CodingJobs {
       .then(
         async (res) => {
           freeLease();
+          // A limit hand-off and a stop end the ledger job `interrupted`; a refused start, a failure `failed`.
+          await closeUsage(
+            res.spend.usage,
+            res.limit || res.status === 'cancelled' ? 'interrupted' : res.status === 'completed' ? 'done' : 'failed',
+          );
           // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
           const asked =
             res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
@@ -617,9 +644,10 @@ export class CodingJobs {
           end({ result: res });
           return res;
         },
-        (err: unknown) => {
+        async (err: unknown) => {
           freeLease();
           ended('failed');
+          await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
