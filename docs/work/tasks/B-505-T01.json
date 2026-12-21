@@ -4,11 +4,12 @@
   "parent": "B-505",
   "title": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
   "goal": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "The River's completion time for a batch includes, or shows separately, the landing time of its steps' PRs (measured from recent trains) and the waits it already knows (PR limit, repository lock, drain, Stuck); a failing test first in the batch-river tests.",
+    "The River's completion time for a batch includes the landing time of its steps' PRs (measured from recent trains) and the waits it already knows with a known end (PR limit, repository lock); drain and Stuck moved to B-505-T02 (2026-12-21, review of #2276); a failing test first in the batch-river tests.",
     "Reuse F-170-T24's measured landing time per repository (as the Landing zone's expected merge and F-170-T19's forecast do), never a new estimate; related open steps: F-191-T04 (Timeline), F-238-T05 (landing read covers every shown PR)",
-    "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)"
+    "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)",
+    "2026-12-21 implemented on #2276 (failing tests 7846b77aa, then the fix): riverTimes (src/batch-river.ts) returns each batch's own end, its PRs' landing included (repoLanding: the repository's F-170-T31 median, else F-170-T24's; the Landing zone's expected merge shares it), and the River band says it ('lands ~22:40'); knownWaitEnds holds a queue that GET /api/queues/health says waits on the PR limit or a repository lock until the first in-flight train's expected merge. Tests: test/batch-river.test.ts. Not verified on the live service."
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +41,10 @@
     {
       "pr": 2298,
       "note": "ready"
+    },
+    {
+      "pr": 2276,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
