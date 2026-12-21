@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T05",
   "title": "Gauntlet cases for schedule requests in Italian and English",
   "goal": "Gauntlet cases for schedule requests in Italian and English",

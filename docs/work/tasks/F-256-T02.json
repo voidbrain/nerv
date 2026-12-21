@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T02",
   "title": "Owner: approve the schedule design",
   "goal": "Owner: approve the schedule design",

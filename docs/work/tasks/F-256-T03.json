@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T03",
   "title": "Schedule store and runner with a fake clock, inside the job limits",
   "goal": "Schedule store and runner with a fake clock, inside the job limits",

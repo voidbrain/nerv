@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T07",
   "title": "First schedule: a morning keeper check of the River and open PRs",
   "goal": "First schedule: a morning keeper check of the River and open PRs",

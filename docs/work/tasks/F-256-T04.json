@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T04",
   "title": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",
   "goal": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",

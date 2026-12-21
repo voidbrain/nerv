@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T06",
   "title": "Schedules on the dashboard: list, next run, pause and delete",
   "goal": "Schedules on the dashboard: list, next run, pause and delete",

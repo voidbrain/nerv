@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
   "id": "F-256-T01",
   "title": "Design note: what a schedule is, which jobs it runs, its limits and missed runs",
   "goal": "Design note: what a schedule is, which jobs it runs, its limits and missed runs",
