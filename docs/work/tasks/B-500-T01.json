@@ -35,5 +35,11 @@
   "category": "code",
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 2231,
+      "note": "Runtime tests-only freeGB; queue-jobs-join passes 100 GB"
+    }
   ]
 }
