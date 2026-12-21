@@ -103,3 +103,13 @@ test('F-129-T01: sorties.finish takes a model name of 1 to 200 characters, nothi
   assert.throws(finish('m'.repeat(201)), /Invalid method parameters/);
   assert.throws(finish(7), /Invalid method parameters/);
 });
+
+test('B-495: sorties.finish takes a reason of 1 to 500 characters, nothing else', async () => {
+  const { validateParams } = await import('../src/rpc.ts');
+  const finish = (reason: unknown) => () =>
+    validateParams('sorties.finish', { sortieId: 's1', status: 'failed', reply: 'Failed.', reason });
+  assert.doesNotThrow(finish('Cloud route has no API key.'));
+  assert.throws(finish(''), /Invalid method parameters/);
+  assert.throws(finish('r'.repeat(501)), /Invalid method parameters/);
+  assert.throws(finish(7), /Invalid method parameters/);
+});
