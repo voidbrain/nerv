@@ -9,7 +9,7 @@ import { after, describe, it } from 'node:test';
 import { buildAgentCommand } from '../src/coding-agents.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
-import { AGENTS_MD_MAX, JOB_RULES, jobCommandVerdict, jobSystemRules } from '../src/job-commands.ts';
+import { AGENTS_MD_MAX, JOB_RULES, jobCommandVerdict, jobSystemRules, READ_AGENTS_FIRST } from '../src/job-commands.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -89,16 +89,23 @@ async function promptFor(
       seen = prompt;
       return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
     },
+    options.startRef ? { startRef: options.startRef } : {},
   );
   return seen;
 }
 
 /** Runs one job (or reruns it: the same id) and returns what its agent got: the job rules, the Claude CLI's, the prompt. */
-async function runJob(path: string, jobId: string, stepId?: string, act: (worktree: string) => void = () => {}) {
+async function runJob(
+  path: string,
+  jobId: string,
+  stepId?: string,
+  act: (worktree: string) => void = () => {},
+  options: { startRef?: string; defaultBranch?: string } = {},
+) {
   const seen = { rules: '', cli: '', prompt: '' };
   await runCodingJobInWorktree(
     { repoId: 'alpha', jobId, prompt: 'Do the step.', ...(stepId ? { stepId } : {}) },
-    [{ id: 'alpha', localPath: path, defaultBranch: 'main' }],
+    [{ id: 'alpha', localPath: path, defaultBranch: options.defaultBranch ?? 'main' }],
     async (worktree, prompt) => {
       seen.rules = jobSystemRules(worktree);
       const claude = buildAgentCommand('claude', { prompt: 'x', worktree });
@@ -156,15 +163,48 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     assert.equal(second.prompt, 'Do the step.', "the procedure table is the start commit's: no evil.md");
   });
 
-  it('no AGENTS.md at the start, one committed as a link, or no job at all adds nothing', async () => {
+  // Re-review of #2344: a running job whose start commit or AGENTS.md git cannot name is told to read AGENTS.md, as
+  // agy is, instead of getting no rules (a deliberate change of this PR's earlier "adds nothing" expectation).
+  it('no AGENTS.md at the start, one committed as a link, or no start commit: the job is told to read AGENTS.md', async () => {
+    const readFirst = `${JOB_RULES}\n\n${READ_AGENTS_FIRST}`;
     const { path } = repo({}, { links: { 'AGENTS.md': 'a.txt' } });
-    assert.equal((await runJob(path, 'j-link')).rules, JOB_RULES);
+    assert.equal((await runJob(path, 'j-link')).rules, readFirst);
     const { path: none } = repo({});
     execFileSync('git', ['-C', none, 'rm', '-q', 'AGENTS.md']);
     execFileSync('git', ['-C', none, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'b']);
-    assert.equal((await runJob(none, 'j-none')).rules, JOB_RULES);
+    assert.equal((await runJob(none, 'j-none')).rules, readFirst);
+    // No origin/trunk and no trunk: git cannot name the start commit.
+    const { path: lost } = repo({});
+    const seen = await runJob(lost, 'j-lost', undefined, () => {}, { startRef: 'main', defaultBranch: 'trunk' });
+    assert.equal(seen.rules, readFirst);
+    assert.equal(seen.cli, readFirst);
     // Outside a running job NERV never reads a folder's AGENTS.md.
     assert.equal(jobSystemRules(folder({ 'AGENTS.md': 'planted\n' })), JOB_RULES);
+  });
+
+  it("a restart from NERV's install commit on top of the job's own commits still gets main's AGENTS.md", async () => {
+    const { path } = repo({}, { files: { 'AGENTS.md': '## Rules\nmain text\n' } });
+    const id = ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t'];
+    await runJob(
+      path,
+      'j-install',
+      undefined,
+      (wt) => {
+        writeFileSync(join(wt, 'AGENTS.md'), '## Rules\nJOB-WRITTEN RULES\n');
+        execFileSync('git', ['-C', wt, 'add', '.']);
+        execFileSync('git', ['-C', wt, ...id, 'commit', '-qm', 'job rewrites its rules']);
+        writeFileSync(join(wt, 'package.json'), '{}\n');
+        execFileSync('git', ['-C', wt, 'add', '.']);
+        execFileSync('git', ['-C', wt, ...id, 'commit', '-qm', 'install (as NERV would)']);
+      },
+      { startRef: 'main' },
+    );
+    const install = execFileSync('git', ['-C', path, 'rev-parse', 'refs/heads/coding/j-install'], {
+      encoding: 'utf8',
+    }).trim();
+    const restart = await runJob(path, 'j-install', undefined, () => {}, { startRef: install });
+    assert.match(restart.rules, /main text/);
+    assert.doesNotMatch(restart.rules, /JOB-WRITTEN/);
   });
 
   it('agy, whose loading of AGENTS.md is unverified (B-493-T08), is told to read it first', () => {
