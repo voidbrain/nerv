@@ -1,8 +1,21 @@
-import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import {
   BxCalendar,
   BxDisclosure,
   BxGantt,
+  BxTrainPanel,
+  type CalendarLanding,
   type CalendarNightSlot,
   type CalendarSession,
   type CalendarView,
@@ -32,6 +45,9 @@ import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisLines, basisText, ForecastStore, perDayText, plannedText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
+import { calendarLandings } from '../../src/calendar-landings.ts';
+import type { LandingTrainView } from '../../src/landing-zone.ts';
+import { riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
@@ -75,7 +91,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
 
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar, BxDataTable, BxDisclosure, FastestOrderPanel, GroupPanel, QueueForm],
+  imports: [BxGantt, BxCalendar, BxTrainPanel, BxDataTable, BxDisclosure, FastestOrderPanel, GroupPanel, QueueForm],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar tl-settings">
@@ -315,13 +331,16 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
         [planner]="planner()"
         [sessions]="calSessions()"
         [nightSlots]="calNights()"
+        [landings]="calLandings()"
+        [landingLabels]="landingLabels()"
         [marks]="calMarks()"
         [markLabels]="markLabels()"
         [weekdayNames]="weekdayNames()"
         [moveHint]="t().tlMoveHint"
         (sessionMove)="move($event)"
-        (sessionSelect)="groupId.set($event.id)"
-        (nightSelect)="groupId.set($event.id)"
+        (sessionSelect)="landingId.set(null); groupId.set($event.id)"
+        (nightSelect)="landingId.set(null); groupId.set($event.id)"
+        (landingSelect)="groupId.set(null); landingId.set($event.id)"
         (itemSelect)="stepOpen.emit($event)"
         (dayToggle)="store.toggleDay($event.date, $event.kind)"
       />
@@ -334,6 +353,16 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           [paste]="pasteById()"
           (stepOpen)="stepOpen.emit($event)"
           (closed)="groupId.set(null)"
+        />
+      }
+      @if (trainPanel(); as tp) {
+        <bx-train-panel
+          class="tl-group"
+          data-testid="tl-landing"
+          [train]="tp.train"
+          [project]="tp.project"
+          [labels]="trainLabels()"
+          (closed)="closeLanding()"
         />
       }
       <p class="meta" data-testid="tl-cal-hint">{{ t().tlMoveHint }}</p>
@@ -808,6 +837,50 @@ export class TimelineView {
       free: Math.max(0, Math.round((n.length - n.hours) * 10) / 10),
     })),
   );
+  /** F-191-T04: the Landing zone's trains, from the same read as the river's. */
+  private readonly trains = signal<readonly LandingTrainView[]>([]);
+  /** F-191-T04: each train or single PR at its expected merge time (F-170-T24's measured landing time). */
+  protected readonly calLandings = computed<CalendarLanding[]>(() => {
+    const repos = this.store.landingRepos();
+    const hours = this.store.landingHours();
+    return calendarLandings(this.trains(), (repo) => repos?.[repo] ?? (typeof hours === 'number' ? hours : null));
+  });
+  protected readonly landingLabels = computed(() => {
+    const t = this.t();
+    return {
+      train: t.tlLandTrain,
+      pr: t.tlLandPr,
+      prs: t.tlLandPrs,
+      queued: t.tlLandQueued,
+      running: t.tlLandRunning,
+      merged: t.tlLandMerged,
+      failed: t.tlLandFailed,
+    };
+  });
+  /** F-191-T04: the landing picked on the calendar opens the river's train panel (🧱 Bricks bx-train-panel) under it. */
+  protected readonly landingId = signal<string | null>(null);
+  protected readonly trainPanel = computed(() => {
+    const x = this.trains().find((l) => trainId(l) === this.landingId());
+    if (!x) return null;
+    const { mark, name } = repoMark(this.repos(), x.repo);
+    const train = riverTrain(x, {
+      t: this.t(),
+      lang: this.lang.lang() === 'it' ? 'it' : 'en',
+      repos: this.repos(),
+      hours: this.store.landingRepos()?.[x.repo] ?? this.store.landingHours(),
+      now: this.now,
+      several: true,
+    });
+    return { train, project: mark === name ? name : `${mark} ${name}` };
+  });
+  protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** F-191-T04: Close and Escape hide the train panel and give the focus back to its landing on the calendar. */
+  protected closeLanding(): void {
+    const id = this.landingId();
+    this.landingId.set(null);
+    if (id) this.host.nativeElement.querySelector<HTMLElement>(`[data-cal-landing="${CSS.escape(id)}"]`)?.focus();
+  }
   /** F-181-T10: the session or night picked on the calendar, by the calendar's id; its group panel opens under it. */
   protected readonly groupId = signal<string | null>(null);
   protected readonly openGroup = computed<StepGroup | null>(() => {
@@ -1023,6 +1096,12 @@ export class TimelineView {
     });
     void this.readPaste();
     void this.readPrWaits();
+    void this.session
+      .request('landing-zone')
+      .then((r) => this.trains.set((r as { trains?: LandingTrainView[] }).trains ?? []))
+      .catch(() => {
+        /* not read: the calendar draws no landings */
+      });
     const timer = setInterval(() => void this.readPrWaits(), PR_WAIT_EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

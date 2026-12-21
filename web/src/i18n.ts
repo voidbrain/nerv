@@ -725,7 +725,15 @@ export const messages = {
     wgLayoutTreemap: 'Mappa ad albero',
     tlLabel: 'Previsione: quando arriva ogni passo',
     tlCalendar: 'Sessioni e notti',
-    tlCalendarLabel: 'Le tue sessioni e le corse notturne',
+    tlCalendarLabel: 'Le tue sessioni, le corse notturne e gli atterraggi',
+    // F-191-T04: a landing on the calendar (🧱 Bricks bx-calendar's landings lane) and the line a picked one opens.
+    tlLandTrain: 'Treno',
+    tlLandPr: 'PR',
+    tlLandPrs: 'PR',
+    tlLandQueued: 'in coda',
+    tlLandRunning: 'in corso',
+    tlLandMerged: 'unito',
+    tlLandFailed: 'fallito',
     tlMoveHint:
       'Trascina una sessione su un altro giorno, o spostala con le frecce; le notti e i singoli passi non si spostano ancora.',
     tlNight: 'Code notturne',
@@ -2308,7 +2316,15 @@ export const messages = {
     wgLayoutTreemap: 'Treemap',
     tlLabel: 'Forecast: when each step lands',
     tlCalendar: 'Sessions and nights',
-    tlCalendarLabel: 'Your sessions and the night runs',
+    tlCalendarLabel: 'Your sessions, the night runs and the landings',
+    // F-191-T04: a landing on the calendar (🧱 Bricks bx-calendar's landings lane) and the line a picked one opens.
+    tlLandTrain: 'Train',
+    tlLandPr: 'PR',
+    tlLandPrs: 'PRs',
+    tlLandQueued: 'queued',
+    tlLandRunning: 'running',
+    tlLandMerged: 'merged',
+    tlLandFailed: 'failed',
     tlMoveHint:
       'Drag a session to another day, or move it with the arrow keys; night runs and single steps do not move yet.',
     tlNight: 'Night queues',
