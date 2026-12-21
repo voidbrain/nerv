@@ -1834,7 +1834,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-517-t01"></a>B-517-T01 — Strip a leading UTF-8 BOM before parsing slicer JSON files | — | 0 h | 2 h | Ready | local-core | [PR #2320](https://github.com/voidbrain/nerv/pull/2320) step recorded |
+| 🟡 Medium | <a id="b-517-t01"></a>B-517-T01 — Strip a leading UTF-8 BOM before parsing slicer JSON files | — | 0 h | 2 h | Ready | local-core | [PR #2320](https://github.com/voidbrain/nerv/pull/2320) step recorded; [PR #2322](https://github.com/voidbrain/nerv/pull/2322) fix: strip a UTF-8 BOM before parsing slicer JSON |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
@@ -1844,7 +1844,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-517-T01: [PR #2320](https://github.com/voidbrain/nerv/pull/2320) step recorded. — |
+| PR / evidence | Steps: B-517-T01: [PR #2320](https://github.com/voidbrain/nerv/pull/2320) step recorded; [PR #2322](https://github.com/voidbrain/nerv/pull/2322) fix: strip a UTF-8 BOM before parsing slicer JSON. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
