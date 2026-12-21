@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-20T17:39:49.195Z",
+  "reviewed": "2026-12-21T11:26:04.008Z",
   "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
     "AGENTS.md": "eaf8bc0a8dbbfc184b1bc74ff4fd18e56ec115bb647d0c680d15fe1c8ddd694f",
@@ -17,7 +17,7 @@
     "docs/agents/parallel-work-landing.md": "a40913b754db2c5c35bbf4c53e902580be4bbf098c3a896bcbe2190e11aff4df",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
     "docs/agents/parallel-work-queues.md": "cbd4dce910164fdff4deb778f427eeb1932b034961f8f0974fa684ded840ebda",
-    "docs/agents/parallel-work-tasks.md": "66893af19593fc5b0c7d1e683fc5f1c7251c07e7b4004647de40be3d7a491618",
+    "docs/agents/parallel-work-tasks.md": "1348c2a750312090f359363941f44404533f875e3e02b176b02bde5ec75c7604",
     "docs/agents/parallel-work.md": "4b56a082615a95e2b3a0d175d18ae567748c883bf362ff54f104bb3b5ae6811d",
     "docs/agents/procedures.md": "01b236507a63e53a9419e8bfd9cd658f56f6020755a5c8f799ca8323b7cddf54",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
@@ -43,14 +43,14 @@
     "docs/backlog/review.md": "e6727f19b5872dfe3278e6e948433cc15100d5f2f3e72e7c9d335455465c8759",
     "docs/backlog/step-fields.md": "e69c66ee9246ae03a21228d0e2373ac626a41ba18782d4ab28a7dfe8ecc1755f",
     "docs/backlog/steps.md": "45b404e334b5bb761914d9376d76bcaa3dff3408af5254c34369c8ea111969d2",
-    "tools/task-claims.mjs": "38e261747c07a61846dc2a215ad3355f2c4556bca08317cf999a75728580953e",
+    "tools/task-claims.mjs": "b1e8ae8168e05a98bf82579d74315b376797cfa58549997925a52eaa0c1abd03",
     "tools/usage-launch.mjs": "f4e77eca2eedddad6d7297a73513cd7345ec262e6fc413935e51c6a494254ee6",
-    "tools/work-items.mjs": "f44834be5ab163177b8b987c948f7925257048e14ebca49af2e9d07b6e333404",
+    "tools/work-items.mjs": "9559daa4cb37bbe6f267b173d4e95c416071ebb21980d5dea92b7795ef94b18a",
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
     "samples": 28,
-    "latestAt": "2026-12-20T17:27:30.464Z",
+    "latestAt": "2026-12-21T11:26:01.862Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -88,14 +88,14 @@
           "median": 0
         },
         "unnecessaryPrompts": {
-          "observed": 9,
-          "missing": 19,
+          "observed": 8,
+          "missing": 20,
           "median": 0
         },
         "repeatedContextLoads": {
-          "observed": 9,
-          "missing": 19,
-          "median": 0
+          "observed": 8,
+          "missing": 20,
+          "median": 0.5
         }
       }
     }
@@ -104,7 +104,7 @@
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "Harness 14.9.0 reconcile (2026-12-20, #2208): the inputs changed only by template copies and carried template wording (F-159-T01 records-only trains, B-199-T01 fork PRs never join, B-197-T01, F-154-T01 closing-rule wording, F-153-T01 audit text moved behind pointers, F-158-T01 moved-duty review row, 14.8.2's worktree sweep exception and later-checks paragraph); NERV adds no rule of its own. tools/check-conventions.mjs and docs/agents/angular.md are forked at base 14.8.1 until F-245-T01 completes the registry. Measurements rebuilt from the primary checkout's 27-sample friction log plus this reconcile's sample."
+      "evidence": "Harness 14.9.1 reconcile (2026-12-21): the inputs changed only by template copies (tools/task-claims.mjs, tools/work-items.mjs, docs/agents/parallel-work-tasks.md: Harness B-201-T01, a claim never holds the AGENTS.md placeholder resource npm run new writes); NERV adds no rule of its own. tools/check-conventions.mjs and docs/agents/angular.md stay forked at base 14.8.1 until F-245-T01. Measurements rebuilt from the primary checkout's friction log."
     }
   ]
 }
