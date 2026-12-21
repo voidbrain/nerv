@@ -1,7 +1,8 @@
 // @ts-check
 // F-166-T37 (owner answers 2026-12-13 and 2026-12-14): the River's Show done switch reads and writes the Workshop's one
-// saved Show done; off, a running batch's done step cards leave its stacked band, on they come back in their order, a
-// done card saying so; the band's count still counts them, and a folded band's ticks always show its done steps. Italian and English, axe clean. In Chrome
+// saved Show done; the band's count counts the done steps, and a folded band's ticks always show them. F-181-T41 (owner
+// 2026-12-19, "folded line"): a stacked band folds its done cards first into "✓ 3 done" whatever Show done says, each
+// done card saying so; Show done off still hides done cards in the Workshop's other views. Italian and English, axe clean. In Chrome
 // (run `npm run build` first) on the river mock's invented data and one fixed clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,11 +12,14 @@ import { pinClock } from './fixtures/clock.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
-const WORDS = { en: { showDone: 'Show done', done: 'done' }, it: { showDone: 'Mostra fatti', done: 'fatto' } };
+const WORDS = {
+  en: { showDone: 'Show done', done: 'done', fold: '✓ 3 done' },
+  it: { showDone: 'Mostra fatti', done: 'fatto', fold: '✓ 3 fatto' },
+};
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `the River's Show done hides and shows a running batch's done steps (${language})`,
+    `the River's Show done is saved; a stacked band always folds its done steps first (${language})`,
     { timeout: 180000 },
     async () => {
       const w = WORDS[language];
@@ -33,8 +37,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${sw}.getAttribute('aria-label')`), w.showDone);
           assert.equal(await evaluate(`${sw}.getAttribute('aria-checked')`), 'false', 'off by default');
 
-          // Off: the stacked batch lists its 7 open steps; its count still says 3 of 10 done.
-          await until(`${cards}.length === 7`, 10000);
+          // Off: the stacked batch folds its 3 done steps first, then its open ones; its count says 3 of 10.
+          await until(`${cards}.length === 10`, 10000);
+          const fold = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')?.querySelector(':scope > bx-disclosure summary')?.textContent.replace(/\\s+/g, ' ').trim()`;
+          await until(`${fold} === ${JSON.stringify(w.fold)}`, 5000);
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-head').textContent`),
             /3\/10/,

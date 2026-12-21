@@ -41,7 +41,6 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
-  shownSteps,
   heldSkipSteps,
   laneStatus,
   laneRuns,
@@ -1522,9 +1521,6 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
-      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
-      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
-      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
@@ -1550,10 +1546,11 @@ export class RiverView {
                 ? { carriedFrom: { id: from(s.id)!.batch, label: this.carryLabel(from(s.id)!.batch) } }
                 : {}),
             }))
-          : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
-            // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line, and listed too with Show done on (F-166-T37).
-            steps.map((s) => {
+          : // B-338: each step as a full card (project, ID with its project's name, B-295, title), never a bare icon
+            // row: a stacked band with cards draws no icons. F-181-T41 (the mock, 🧱 Bricks:F-033-T26): the done ones
+            // too, which the band folds first into "✓ N done", also with Show done off (owner 2026-12-19, "folded
+            // line"); then at most four open cards, the rest in "+ N more".
+            b.steps.map((s) => {
               const area = workGraphAreaStyle(s.area, this.areas());
               const repoId = s.id.slice(0, s.id.indexOf(':'));
               // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
@@ -1569,8 +1566,9 @@ export class RiverView {
                 // bx-batch-band edges a card in its step's category style: the area's colour.
                 category: area,
                 waiting: s.waiting,
-                // B-435-T02: a skipped step is counted skipped ("1 done, 3 skipped of 5"); no icon on a stacked band.
-                ...(s.skipped ? { state: 'skipped' as const } : {}),
+                // F-181-T41: a done step folds into "✓ N done"; B-435-T02: a skipped step is counted skipped ("1 done,
+                // 3 skipped of 5").
+                ...(s.done ? { state: 'done' as const } : s.skipped ? { state: 'skipped' as const } : {}),
                 card: {
                   id: refName(repos, s.id),
                   title: s.title,
@@ -2025,6 +2023,10 @@ export class RiverView {
         of: t.rvBandOf,
         from: t.rvBandFrom,
         to: t.rvBandTo,
+        // F-181-T41 (🧱 Bricks:F-033-T26): the folds' words, "+ 3 more" and a waiting band's "10 steps · 10 h".
+        more: t.rvBandMore,
+        stepCount: t.rvPoolSteps,
+        hours: t.rvPoolHours,
       },
       // B-368: a store batch with every step done or skipped reads Finished until its sweep.
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
