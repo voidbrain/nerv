@@ -132,9 +132,23 @@ for (const [scheme, touch] of /** @type {const} */ ([
             const at = await evaluate(
               `(() => { const b = document.querySelector('[data-testid="${id}"] button').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
             );
-            // A touch screen has no hover: Bricks shows the tooltip on focus too.
-            if (touch) await evaluate(`document.querySelector('[data-testid="${id}"] button').focus()`);
-            else await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+            // A touch screen has no hover: Bricks shows the tooltip on keyboard focus too. Since Bricks 0.39.0
+            // (F-033-T39) focus by script shows nothing; a key-up on the focused button stands for keyboard focus.
+            if (touch) {
+              await evaluate(`document.querySelector('[data-testid="${id}"] button').focus()`);
+              await page('Input.dispatchKeyEvent', {
+                type: 'rawKeyDown',
+                key: 'Shift',
+                code: 'ShiftLeft',
+                windowsVirtualKeyCode: 16,
+              });
+              await page('Input.dispatchKeyEvent', {
+                type: 'keyUp',
+                key: 'Shift',
+                code: 'ShiftLeft',
+                windowsVirtualKeyCode: 16,
+              });
+            } else await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
             const tip = `[data-testid="${id}"] [role="tooltip"]:not([hidden])`;
             await until(`!!document.querySelector('${tip}')`, 5000);
             assert.deepEqual(await evaluate(axeRun(tip)), NO_FINDINGS, `B-398: axe on ${id}'s tooltip`);

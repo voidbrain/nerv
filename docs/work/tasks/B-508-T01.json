@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-508-T01",
+  "parent": "B-508",
+  "title": "Index every decision page and add the coding-job boundary to the target schema",
+  "goal": "Index every decision page and add the coding-job boundary to the target schema",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/README.md lists every page in docs/decisions/ with its status, and a check (an existing docs check extended, or a test) fails when a page is missing",
+    "docs/decisions/coding-jobs.md states its real status (accepted with the owner's words and date, or the open question)",
+    "docs/architecture/target-schema.md shows the coding-job path (job in its own worktree, NERV's push card, the lander) with I/Partial/P labels"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/README.md",
+    "docs/decisions/coding-jobs.md",
+    "docs/architecture/target-schema.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed: 25 index rows read from their pages, one diagram edit, one check. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2281,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}
