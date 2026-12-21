@@ -4,7 +4,7 @@
   "parent": "B-347",
   "title": "workshop-river-assign: wait for the second owner step's save too",
   "goal": "The Assign to… case waits for the page's save of alpha:F-001-T03 before reading the forecast settings, as T02 did for the first card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/workshop-river-assign.browser.mjs polls the forecast settings until alpha:F-001-T03 is saved (as it does for alpha:F-001-T02) before asserting it; the assertion is unchanged; both language cases pass"
   ],
