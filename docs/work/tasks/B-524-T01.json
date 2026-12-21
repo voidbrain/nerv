@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-524-T01",
+  "parent": "B-524",
+  "title": "Job command guard and rules: install before the first npm check",
+  "goal": "Job command guard and rules: install before the first npm check",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: in a worktree whose lockfile lists packages and that has no node_modules, the job command guard refuses npm test and npm run with one line that says to run npm ci --offline --ignore-scripts first, and allows them once node_modules exists; the job rules say the worktree starts without node_modules."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
