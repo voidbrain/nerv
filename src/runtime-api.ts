@@ -282,6 +282,8 @@ export interface StoreApi {
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
   queueControls?(): import('./queue-store.ts').QueueControlRow[];
+  /** F-213-T06: each queue's claude-sdk spend, for the queue card's cap line. */
+  queueSpend?(): { queue: number; usd: number }[];
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',

@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 999.5 h agent + 32.75 h owner across 645 open steps of 123 features and 128 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1000.5 h agent + 32.75 h owner across 646 open steps of 123 features and 128 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2070,7 +2070,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-213-T05 — Report the API credit's use by 2026-12-22: spent, what it bought (Planned).
 
@@ -2082,11 +2082,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-213-t05"></a>F-213-T05 — Report the API credit's use by 2026-12-22: spent, what it bought | — | 0 h | 0.5 h | Planned | coding-agents | [PR #1802](https://github.com/voidbrain/nerv/pull/1802) split from F-213-T01 |
-| 🟡 Medium | <a id="f-213-t06"></a>F-213-T06 — A total dollar cap per queue for claude-sdk runs | — | 0 h | 2 h | Planned | coding-agents | [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 6 steps recorded) | 2.5 h | 4 of 6 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-213-t05"></a>F-213-T05 — Report the API credit's use by 2026-12-22: spent, what it bought | — | 0 h | 0.5 h | Planned | — | — | coding-agents | [PR #1802](https://github.com/voidbrain/nerv/pull/1802) split from F-213-T01 |
+| 🟡 Medium | <a id="f-213-t06"></a>F-213-T06 — A total dollar cap per queue for claude-sdk runs | — | 0 h | 2 h | Implemented; verification pending | — | [F-213-T07](#f-213-t07) | coding-agents | [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded; [PR #2176](https://github.com/voidbrain/nerv/pull/2176) opened by NERV |
+| 🟢 Small | <a id="f-213-t07"></a>F-213-T07 — Browser check of a capped queue's cap and spend line, Italian and English, axe in every theme | — | 0 h | 1 h | Planned | [F-213-T06](#f-213-t06) | — | coding-agents | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 7 steps recorded) | 3.5 h | 4 of 7 completed | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -2106,7 +2107,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner part done 2026-12-15 · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) closed with the 2026-12-14 run evidence · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) dropped by the owner · F-213-T04: [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-213-T05: [PR #1802](https://github.com/voidbrain/nerv/pull/1802) split from F-213-T01 · F-213-T06: [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded. — |
+| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner part done 2026-12-15 · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) closed with the 2026-12-14 run evidence · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) dropped by the owner · F-213-T04: [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-213-T05: [PR #1802](https://github.com/voidbrain/nerv/pull/1802) split from F-213-T01 · F-213-T06: [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded; [PR #2176](https://github.com/voidbrain/nerv/pull/2176) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -5905,7 +5906,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-485-t01"></a>B-485-T01 — Failing test first, then the design-doc generator writes a reviewed date in the owner-check step's effort | — | 0 h | 0.5 h | Planned | coding-agents | [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded |
+| 🟢 Small | <a id="b-485-t01"></a>B-485-T01 — Failing test first, then the design-doc generator writes a reviewed date in the owner-check step's effort | — | 0 h | 0.5 h | Planned | coding-agents | [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded; [PR #2241](https://github.com/voidbrain/nerv/pull/2241) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -5915,7 +5916,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-485-T01: [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded. — |
+| PR / evidence | Steps: B-485-T01: [PR #2183](https://github.com/voidbrain/nerv/pull/2183) recorded; [PR #2241](https://github.com/voidbrain/nerv/pull/2241) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |

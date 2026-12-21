@@ -1896,6 +1896,18 @@ export class Runtime implements StoreApi {
       spentSince: (asOf) => spend.spentSince(asOf),
     };
   }
+  /** F-213-T06: what each capped queue's current claude-sdk run has spent against its cap (as the runner counts it). */
+  queueSpend(): { queue: number; usd: number }[] {
+    this.orderDrafts();
+    const spend = new ApiCreditSpend(this.healthDb!);
+    return runRows(this.forecastSettings().get(), Date.now())
+      .flatMap((row) => row.agents)
+      .flatMap(({ queue, run }) =>
+        run?.capSince === undefined
+          ? []
+          : [{ queue, usd: spend.queueUsed(queue, new Date(run.capSince).toISOString()) }],
+      );
+  }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
