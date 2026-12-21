@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [],
+  "id": "F-256-T02",
+  "title": "Owner: approve the schedule design",
+  "goal": "Owner: approve the schedule design",
+  "status": "planned",
+  "acceptance": [
+    "The owner answers the design note's open questions; the answers are recorded with their words, and steps change only as the answers require",
+    "The design page docs/design/F-256.md (written in F-256-T01) is what the owner reads; ownerLink moves to it once it exists"
+  ],
+  "dependsOn": [
+    "F-256-T01"
+  ],
+  "resources": [
+    "docs/work/records/F-256.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "category": "owner-check",
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "ownerLink": "docs/work/records/F-256.md#notes"
+}

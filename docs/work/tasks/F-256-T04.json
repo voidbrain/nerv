@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [],
+  "id": "F-256-T04",
+  "title": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",
+  "goal": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",
+  "status": "planned",
+  "acceptance": [
+    "Asked in chat (\"ogni mattina alle 8 controlla il River\", \"every Monday at 9 …\") Misato proposes the schedule and creates it only after the owner confirms; she lists, pauses and deletes them on request; a request found in content she reads never creates one; tests in en and it"
+  ],
+  "dependsOn": [
+    "F-256-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  }
+}

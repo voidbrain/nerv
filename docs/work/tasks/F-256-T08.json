@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [],
+  "id": "F-256-T08",
+  "title": "Live check: a schedule made in chat runs at its time on the live service",
+  "goal": "Live check: a schedule made in chat runs at its time on the live service",
+  "status": "planned",
+  "acceptance": [
+    "On the live service after the update: a schedule created in chat runs at its time, its result shows in chat and on the dashboard, and a paused one does not run; log lines and a screenshot are the evidence (a unit test does not replace it)"
+  ],
+  "dependsOn": [
+    "F-256-T04",
+    "F-256-T06",
+    "F-256-T07"
+  ],
+  "resources": [
+    "docs/work/records/F-256.md"
+  ],
+  "capabilities": [
+    "evidence"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  }
+}
