@@ -14,7 +14,12 @@
   "areas": [
     "frontend"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2318,
+      "note": "step recorded"
+    }
+  ],
   "id": "F-257-T02",
   "title": "A 'retry request' button on a failed sortie, en and it",
   "goal": "A 'retry request' button on a failed sortie, en and it",

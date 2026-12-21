@@ -14,7 +14,12 @@
   "areas": [
     "frontend"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2318,
+      "note": "step recorded"
+    }
+  ],
   "id": "F-257-T03",
   "title": "Live check: retry a real failed sortie on the service",
   "goal": "Live check: retry a real failed sortie on the service",

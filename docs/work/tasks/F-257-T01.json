@@ -14,7 +14,12 @@
   "areas": [
     "frontend"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2318,
+      "note": "step recorded"
+    }
+  ],
   "id": "F-257-T01",
   "title": "Backend: re-send a failed sortie by id, guarded against a double effect",
   "goal": "Backend: re-send a failed sortie by id, guarded against a double effect",
