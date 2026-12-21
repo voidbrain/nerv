@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 3 | 3 | 19 | 23 |
+| **This week** | 4 | 3 | 20 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 125 | 166 |
+| **Open** | 126 | 167 |
 | **Require Human 🧑** | 26 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 958.75 h agent + 33 h owner across 626 open steps of 121 features and 123 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 964.75 h agent + 33 h owner across 630 open steps of 122 features and 124 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1763,6 +1763,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-517"></a>[🐞 B-517](#top)
+
+**Slicer profiles with a UTF-8 BOM fail to parse, so NERV-02 refuses to slice and cannot print**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-517-T01 — Strip a leading UTF-8 BOM before parsing slicer JSON files (Ready).
+
+| | |
+|---|---|
+| **Issue** | A slicer profile JSON file that carries a UTF-8 BOM (byte-order mark, `\\uFEFF`) at its start makes NERV refuse to slice, so a requested print never happens. UTF-8 BOMs are common on Windows-authored files, including Bambu Studio's own preset JSONs. Owner, 2026-12-21: sortie **S-D7C9** ("stampa il GPS buzzer fin e il back bumper di Smoke") completed its actions but printed nothing. NERV-02 reported `C:\\Users\\il_bire\\.nerv\\slicer-profiles.json` was "not readable as JSON (unexpected BOM character)". `gps_buzzer_fin.3mf` (Generic TPU) and `o4_antennas_back_bumper.3mf` were ready but left unsliced. |
+| **Reproduce** | Write `<NERV home>/slicer-profiles.json` (or a referenced Bambu Studio machine/process preset) as UTF-8 **with a BOM**, then load profiles / slice: `JSON.parse` throws on the leading `\\uFEFF` and nothing is sliced. |
+| **Check** | `readSlicerProfiles` and the machine/process profile reads parse a BOM-prefixed file to the same result as the BOM-less file; genuinely invalid JSON still errors as before. A committed test fails without the fix. Then, on NERV-02 after the update, Smoke's fin and bumper slice and the print can be proposed. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-517-t01"></a>B-517-T01 — Strip a leading UTF-8 BOM before parsing slicer JSON files | — | 0 h | 2 h | Ready | local-core | [PR #2320](https://github.com/voidbrain/nerv/pull/2320) step recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-517.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-517-T01: [PR #2320](https://github.com/voidbrain/nerv/pull/2320) step recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -7788,6 +7829,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="f-257"></a>[✨ F-257](#top)
+
+**Retry a failed request: a button on a failed sortie re-sends it to its executor**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-257-T01 — Backend: re-send a failed sortie by id, guarded against a double effect (Ready).
+
+| | |
+|---|---|
+| **Issue** | Owner, 2026-12-21, looking at the failed sortie S-61FB: "add a 'retry request' button?". A sortie is one request sent to an executor; when it ends action.failed the sortie view shows the error (web/src/sortie-detail.ts:179) but offers no way to send it again, so the owner has to re-issue the whole request by hand. |
+| **Reproduce** | Open a sortie that ended action.failed: there is no control to retry it. |
+| **Check** | A failed sortie shows a "retry request" button that re-sends it to its executor as a new attempt linked to the first; the button is absent on a running or succeeded sortie; a retry whose first attempt may have taken effect is clearly marked a repeat. A live check on the service confirms it. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-257-t01"></a>F-257-T01 — Backend: re-send a failed sortie by id, guarded against a double effect | — | 0 h | 2 h | Ready | — | [F-257-T02](#f-257-t02) | frontend | [PR #2318](https://github.com/voidbrain/nerv/pull/2318) step recorded |
+| 🟡 Medium | <a id="f-257-t02"></a>F-257-T02 — A 'retry request' button on a failed sortie, en and it | — | 0 h | 1.5 h | Planned | [F-257-T01](#f-257-t01) | [F-257-T03](#f-257-t03) | frontend | [PR #2318](https://github.com/voidbrain/nerv/pull/2318) step recorded |
+| 🟢 Small | <a id="f-257-t03"></a>F-257-T03 — Live check: retry a real failed sortie on the service | — | 0 h | 0.5 h | Planned | [F-257-T02](#f-257-t02) | — | frontend | [PR #2318](https://github.com/voidbrain/nerv/pull/2318) step recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 4 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-257.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-257-T01: [PR #2318](https://github.com/voidbrain/nerv/pull/2318) step recorded · F-257-T02: [PR #2318](https://github.com/voidbrain/nerv/pull/2318) step recorded · F-257-T03: [PR #2318](https://github.com/voidbrain/nerv/pull/2318) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 
