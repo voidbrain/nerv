@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 127 | 170 |
+| **Open** | 127 | 171 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 996 h agent + 32.75 h owner across 642 open steps of 123 features and 126 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 997 h agent + 32.75 h owner across 643 open steps of 123 features and 127 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5791,6 +5791,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-477-T01: [PR #2187](https://github.com/voidbrain/nerv/pull/2187) cause: the page applied a late POST /api/lists/toggle answer over the surface shown since; it now refreshes only the list it ticked, and the test holds that answer to make the race deterministic; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-478"></a>[🐞 B-478](#top)
+
+**Casper refuses a queue card with an end: the card says a local time ('today 08:00'), its action a UTC ISO time**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-478-T01 — Failing test first, then the queue cards name the exact end their action carries (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20 06:26Z, live: queue 4's night card (queue.allow_night, until 2026-12-20T07:00:00.000Z, the end of quiet hours) was refused before reaching the owner: 'casper: The expiration time specified in the action (2026) does not match the requested expiration time (today 08:00).' Casper (src/casper.ts) sees only the request text and the action's args, with no clock and no time zone: nightRequest and allowRequest (src/queue-start.ts) write the end with nearWhen in the configured zone ('today 08:00', Europe/Rome) while args.until is UTC ISO, so the seat cannot tell they are the same instant. The queue then waited, its grant refused, until the owner saved the queue count. |
+| **Reproduce** | Quiet hours until 08:00 Europe/Rome (07:00Z) and a queue with an open step: the night card's request reads 'Night, until today 08:00, …' and its args carry until 2026-12-20T07:00:00.000Z; nothing in the text names that value. Same for a queue.allow card of a run with an end time. |
+| **Check** | Every queue card with an end (queue.allow_night, and queue.allow with until) names the exact until its action carries, in en and it, beside the local time; a test across the supervisor and the store reads the card's request and args, failing first. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-478-t01"></a>B-478-T01 — Failing test first, then the queue cards name the exact end their action carries | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2161](https://github.com/voidbrain/nerv/pull/2161) failing test first, then the fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-478.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-478-T01: [PR #2161](https://github.com/voidbrain/nerv/pull/2161) failing test first, then the fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
