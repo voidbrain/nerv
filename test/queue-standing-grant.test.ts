@@ -1340,6 +1340,33 @@ describe(
       assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
     });
 
+    // B-447-T06 (owner B-447-T04 "2 B"): a queue whose runner is opencode-local (unsandboxed) is not covered by a standing
+    // approval: its batch waits on its own start card, which names why; a queue on another runner keeps the queue card.
+    it('an opencode-local queue asks with its own start card that names why; no queue card is made', async () => {
+      const h = setup({ runner: { runner: 'opencode-local', model: 'default' } });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      assert.deepEqual(h.of('queue.allow'), [], 'no standing queue card for an unsandboxed runner');
+      const card = h.pending().find((r) => r.tool === 'queue.start_batch');
+      assert.ok(card, 'the batch waits on its own start card');
+      const request = h.requests.find((r) => r.tool === 'queue.start_batch')!.request;
+      assert.match(request, /opencode-local runs unsandboxed: it asks with its own cards\./);
+      h.store.decide(card.approvalId, 'approve', 'telegram');
+      assert.deepEqual(
+        h.store.db.prepare('SELECT queue FROM queue_standing').all(),
+        [],
+        'approving the own card makes no standing grant',
+      );
+    });
+
+    it('a claude queue still asks one queue card, not a start card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow').length, 1);
+      assert.deepEqual(h.of('queue.start_batch'), []);
+    });
+
     // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
     // limited to fewer repositories names only those.
     it('the standing queue card names the repositories it covers, in English and Italian', () => {

@@ -412,6 +412,13 @@ export function approveQueueNight(
   return { queues: approved, approved: true };
 }
 
+/** B-447-T06 (owner B-447-T04 "2 B"): said on the start card of a queue whose runner is opencode-local, never under a queue card. */
+export function ownCardNote(language: 'en' | 'it'): string {
+  return language === 'it'
+    ? 'opencode-local gira senza sandbox: chiede con le sue carte.'
+    : 'opencode-local runs unsandboxed: it asks with its own cards.';
+}
+
 /** F-185-T34: every step of the card runs on the queue grant's runner and model. */
 export function onGrantRunner(s: Pick<StandingGrant, 'runner' | 'model'>, steps: readonly CardStep[]): boolean {
   return steps.every((x) => x.runner === s.runner && x.model === s.model);
