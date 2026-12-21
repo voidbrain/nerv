@@ -59,7 +59,7 @@ export interface OrchestrationRunnerOptions {
 type Turn = PieceTurn & { stepSignal: AbortController; partial: () => string | undefined };
 const OPEN: ChunkStatus[] = ['queued', 'coding', 'reviewing', 'refining'];
 const text = (err: unknown) => (err instanceof Error ? err.message : String(err));
-/** §1 `maxHandoffPayloadBytes`: a partial output that would not fit the handoff is cut, and says how much was kept. */
+/** §1 `maxHandoffPayloadBytes`: a partial output or error that would not fit the handoff is cut, and says how much was kept. */
 function partialText(partial: string | undefined, bytes: number): string {
   if (partial === undefined) return 'none';
   const size = Buffer.byteLength(partial);
@@ -235,8 +235,10 @@ export class OrchestrationRunner {
         runSignal.aborted ||
         err instanceof ItemLockCancelledError ||
         err instanceof ModelBudgetCancelledError
-      ))
-        stop('failed', 'step_failed', `the step failed: ${text(err)}`);
+      )) {
+        const head = 'the step failed: ';
+        stop('failed', 'step_failed', head + partialText(text(err), MAX_SUMMARY_BYTES - Buffer.byteLength(head)));
+      }
     } finally {
       clearTimeout(timer);
       for (const release of releases.reverse()) release();
