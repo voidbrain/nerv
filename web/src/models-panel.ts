@@ -9,7 +9,8 @@ import {
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Combobox, Panel, type ComboboxOption, type ComboboxSort } from './ui.ts';
+import { BxCombobox, type ComboboxOption, type ComboboxSort } from '@voidbrain/bricks/components';
+import { Panel } from './ui.ts';
 
 interface PilotRow {
   readonly id: string;
@@ -40,7 +41,7 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
  */
 @Component({
   selector: 'nerv-models-panel',
-  imports: [Panel, Combobox],
+  imports: [Panel, BxCombobox],
   template: `
     @if (available()) {
       <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
@@ -64,54 +65,60 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
               <h3>{{ t().mdlRoles }}</h3>
               <div class="menus">
                 <div class="menu-row" data-role="misato">
-                  <nerv-combobox
-                    [label]="t().mdlMisato"
+                  <label class="field-label" for="mdl-misato">{{ t().mdlMisato }}</label>
+                  <bx-combobox
+                    inputId="mdl-misato"
+                    [listboxLabel]="t().mdlMisato"
                     [options]="misatoOptions()"
-                    [(value)]="misatoSelected"
+                    [value]="misatoSelected()"
                     [(sort)]="sort"
                     [disabled]="busy() !== ''"
                     [placeholder]="t().mdlFilterPlaceholder"
                     [emptyText]="t().mdlEmpty"
                     [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
                     [sortAlphaLabel]="t().mdlSortAlpha"
                     [sortRankLabel]="t().mdlSortStrongest"
-                    [clearLabel]="t().mdlClearFilter"
-                    (chosen)="setMisato($event)"
+                    (valueChange)="misatoSelected.set($event); setMisato($event)"
                   />
                   @if (misatoParamsText(); as params) {
                     <p class="meta role-params">{{ params }}</p>
                   }
                 </div>
                 <div class="menu-row" data-role="casper">
-                  <nerv-combobox
-                    [label]="t().mdlCasper"
+                  <label class="field-label" for="mdl-casper">{{ t().mdlCasper }}</label>
+                  <bx-combobox
+                    inputId="mdl-casper"
+                    [listboxLabel]="t().mdlCasper"
                     [options]="casperOptions()"
-                    [(value)]="casperSelected"
+                    [value]="casperSelected()"
                     [(sort)]="sort"
                     [disabled]="busy() !== ''"
                     [placeholder]="t().mdlFilterPlaceholder"
                     [emptyText]="t().mdlEmpty"
                     [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
                     [sortAlphaLabel]="t().mdlSortAlpha"
                     [sortRankLabel]="t().mdlSortStrongest"
-                    [clearLabel]="t().mdlClearFilter"
-                    (chosen)="setCasper($event)"
+                    (valueChange)="casperSelected.set($event); setCasper($event)"
                   />
                 </div>
                 <div class="menu-row" data-role="consultant">
-                  <nerv-combobox
-                    [label]="t().mdlConsultant"
+                  <label class="field-label" for="mdl-consultant">{{ t().mdlConsultant }}</label>
+                  <bx-combobox
+                    inputId="mdl-consultant"
+                    [listboxLabel]="t().mdlConsultant"
                     [options]="consultantOptions()"
-                    [(value)]="consultantSelected"
+                    [value]="consultantSelected()"
                     [(sort)]="sort"
                     [disabled]="busy() !== ''"
                     [placeholder]="t().mdlFilterPlaceholder"
                     [emptyText]="t().mdlEmpty"
                     [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
                     [sortAlphaLabel]="t().mdlSortAlpha"
                     [sortRankLabel]="t().mdlSortStrongest"
-                    [clearLabel]="t().mdlClearFilter"
-                    (chosen)="setConsultant($event)"
+                    (valueChange)="consultantSelected.set($event); setConsultant($event)"
                   />
                   @if (consultantParamsText(); as params) {
                     <p class="meta role-params">{{ params }}</p>
@@ -125,20 +132,21 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
                 <div class="menus">
                   @for (p of pilots(); track p.id) {
                     <div class="menu-row" [attr.data-pilot]="p.id">
-                      <nerv-combobox
-                        [label]="pilotLabel(p)"
+                      <label class="field-label" [attr.for]="'mdl-pilot-' + p.id">{{ pilotLabel(p) }}</label>
+                      <bx-combobox
+                        [inputId]="'mdl-pilot-' + p.id"
+                        [listboxLabel]="pilotLabel(p)"
                         [options]="pilotOptionsFor(p.model)"
                         [value]="pilotSelected()[p.id] ?? p.model"
-                        (valueChange)="onPilotLocalValue(p.id, $event)"
                         [(sort)]="sort"
                         [disabled]="busy() !== ''"
                         [placeholder]="t().mdlFilterPlaceholder"
                         [emptyText]="t().mdlEmpty"
                         [sortLabel]="t().mdlSortLabel"
+                        [sortGivenLabel]="t().mdlSortGiven"
                         [sortAlphaLabel]="t().mdlSortAlpha"
                         [sortRankLabel]="t().mdlSortStrongest"
-                        [clearLabel]="t().mdlClearFilter"
-                        (chosen)="setPilotModel(p.id, $event)"
+                        (valueChange)="onPilotLocalValue(p.id, $event); setPilotModel(p.id, $event)"
                       />
                     </div>
                   }
@@ -197,6 +205,30 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
     }
     .menu-row {
       min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+    }
+    .field-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    /* bx-combobox reads the Bricks tokens: map them to the workspace's so Simple and Eva look as before. */
+    nerv-panel {
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-control-bg: var(--bg);
+      --bx-control-fg: var(--text);
+      --bx-control-border: var(--border);
+      --bx-border: var(--border);
+      --bx-surface-raised: var(--panel2);
+      --bx-listbox-bg: var(--panel);
+      --bx-listbox-border: var(--border);
+      --bx-listbox-active: var(--accent);
     }
     .role-params {
       margin: 4px 0 0;
