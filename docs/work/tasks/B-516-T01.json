@@ -45,5 +45,10 @@
       "why": "found during F-181-T31's live check: its past needs each step's PR, which this step writes back for queue jobs"
     }
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2316,
+      "note": "step recorded"
+    }
+  ]
 }
