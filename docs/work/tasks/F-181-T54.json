@@ -4,9 +4,10 @@
   "parent": "F-181",
   "title": "The River's plan cards use Bricks' quiet card and fitted slot card; the interim CSS goes",
   "goal": "The River's plan cards use Bricks' quiet card and fitted slot card; the interim CSS goes",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
-    "After NERV adopts Bricks 0.37.0 (F-181-T51, #2075): the River's Run, Planned and Unplanned cards use bx-card quiet and their slot cards bx-step-card fit (🧱 Bricks:F-033-T29, shipped in 0.37.0); the rules .rv-plan ::ng-deep bx-card head and title and [data-testid='rv-slot'] .bx-sc[data-size='full'] in web/src/river-view.ts, and their row in docs/design/ui-families.md section 7, are removed; test/workshop-river-panels.browser.mjs passes (en, it, axe) and a screenshot matches mock2-1440.png side by side"
+    "After NERV adopts Bricks 0.37.0 (F-181-T51, #2075): the River's Run, Planned and Unplanned cards use bx-card quiet and their slot cards bx-step-card fit (🧱 Bricks:F-033-T29, shipped in 0.37.0); the rules .rv-plan ::ng-deep bx-card head and title and [data-testid='rv-slot'] .bx-sc[data-size='full'] in web/src/river-view.ts, and their row in docs/design/ui-families.md section 7, are removed; test/workshop-river-panels.browser.mjs passes (en, it, axe) and a screenshot matches mock2-1440.png side by side",
+    "2026-12-21: ready (owner: close the River first; River agents claim it)"
   ],
   "dependsOn": [
     "F-181-T51"
@@ -40,6 +41,10 @@
     {
       "pr": 2109,
       "note": "draft: quiet and fit cards, interim CSS removed; title size kept with a scoped rule"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
     }
   ],
   "areas": [
