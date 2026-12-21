@@ -2,23 +2,24 @@
   "version": 1,
   "id": "B-441-T05",
   "parent": "B-441",
-  "title": "A day of queues with no idle spell left untold, read from queue health and the stall notices",
-  "goal": "Every idle spell of one day of queues was told with its cause and what NERV did",
+  "title": "Owner check: a day of queues with no idle spell left untold",
+  "goal": "Owner check: a day of queues with no idle spell left untold",
   "status": "planned",
   "acceptance": [
-    "The agent reads GET /api/queues/health and the stall_notices ledger (read-only) at least hourly from 08:00 to 23:00 on one day with queues working, and lists every idle spell over 1 h with its cause, its action and the time its notice was raised (Telegram and the inbox); the step closes when none lacks a raised notice, else each gap becomes a B- record. Results in the B-441 record.",
-    "2026-12-21 (owner-step triage): relabelled as agent work: the agent reads the same data the River and Telegram show. Snapshot 2026-12-21 11:12Z: GET /api/queues/health named a cause and an action for every waiting or idle queue (queues 3 and 4: bricks over its open-PR limit; queue 1 and 5: a prerequisite awaiting verification, repository busy); their idle notices were not yet due (1 h rule, idle since 10:40Z). Not met yet: a cleared stall leaves stall_notices, so a day cannot be read back afterwards; what is missing is a day sampled as it runs."
+    "Owner: after one day of queues, the River and Telegram showed every idle spell with its cause and what NERV did; none found by asking.",
+    "2026-12-18: category owner-check: a job cannot do it (a day of live queues read by the owner); queues refroze it in batches 32, 33 and queue 3 batch 3.",
+    "2026-12-21, owner decision (chat, #2284 triage): stays the owner's check. Real delivery to the owner's phone and Telegram is something only the owner sees; NERV's own queue health and stall_notices ledger prove only that a notice was raised. An agent may sample those hourly to support the owner's day, but that does not close this step."
   ],
   "dependsOn": [],
   "resources": [
-    "docs/work/records/B-441.md"
+    "AGENTS.md"
   ],
   "capabilities": [
-    "evidence-review"
+    "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "Agent-run read-only sampling, recorded in B-441"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
@@ -26,12 +27,11 @@
   "effort": {
     "size": "small",
     "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. 2026-12-21: relabelled as agent work, 1 h agent (owner-step triage). Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 1,
-    "ownerHours": 0
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1
   },
-  "category": "evaluation",
+  "category": "owner-check",
   "prs": [
     {
       "pr": 1924,
@@ -39,7 +39,7 @@
     },
     {
       "pr": 2284,
-      "note": "owner-step triage"
+      "note": "owner-step triage: kept as owner check"
     }
   ],
   "areas": [
