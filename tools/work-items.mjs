@@ -1587,6 +1587,8 @@ export function resource(value) {
   if (value.split('/').some((part) => part === '..' || part === '.')) throw Error('Invalid resource');
   return value;
 }
+// new.mjs writes it on every new step; it is only read, says nothing about the work and is never claimed (B-201)
+export const PLACEHOLDER_RESOURCE = 'AGENTS.md';
 export function overlaps(a, b) {
   resource(a);
   resource(b);
@@ -2353,8 +2355,7 @@ export function proposeCategories(tasks) {
         /\b(evaluate|evaluation|campaign)\b/i.exec(t.title)?.[0];
       if (evaluation) fits.push(['evaluation', `evaluation: ${evaluation}`]);
       if (!fits.length) {
-        // AGENTS.md, new.mjs's placeholder resource, says nothing about the work
-        const res = (t.resources ?? []).filter((r) => r !== 'AGENTS.md');
+        const res = (t.resources ?? []).filter((r) => r !== PLACEHOLDER_RESOURCE);
         const links = res.filter((r) => /^https?:\/\//.test(r)),
           docs = res.filter((r) => !links.includes(r) && DOC_PATH.test(r)),
           code = res.filter((r) => !links.includes(r) && !DOC_PATH.test(r));
