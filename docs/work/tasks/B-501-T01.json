@@ -4,7 +4,7 @@
   "parent": "B-501",
   "title": "Remove a job's worktree after merge; sweep removes merged idle worktrees",
   "goal": "Remove a job's worktree after merge; sweep removes merged idle worktrees",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. The failing test is committed first and kept unchanged."
   ],

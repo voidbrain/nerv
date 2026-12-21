@@ -7,8 +7,10 @@
 // process uses (its working folder or a file it holds open is inside); a worktree whose branch is merged is removed
 // instead: the branch is on origin, its reflog shows a commit the lane made (a fast-forward, reset or pull alone never
 // counts), and its head is on the default branch. A detached worktree is never removed, except (B-501-T01) a coding
-// job's (a folder named job-*) whose head is already on the default branch. A dry run (the default) only says what it
-// would do. It never touches the primary checkout, a locked worktree, a dirty or unpushed one, or one a process uses
+// job's (`<repo>.worktrees/job-<id>`, detached, its branch coding/<id>) whose branch has commits of its own, made after
+// the branch was created, all on the default branch, and which NERV's database (NERV_HOME or ~/.nerv, nerv.sqlite, read
+// only) does not show running, interrupted or pending; a job with no commits of its own may still resume, so it stays.
+// A dry run (the default) only says what it would do. It never touches the primary checkout, a locked worktree, a dirty or unpushed one, or one a process uses
 // (lsof, else /proc; when neither answers, none is touched), and checks the processes again just before it acts.
 // F-147-T03: `--check-disk` (and diskCheck, which deps:install runs first) refuses heavy work below disk.minFreeGB of
 // free space (.harness.json, default 10; 0 turns it off): exit 1 below it, 2 on an invalid setting.
@@ -23,7 +25,9 @@ import {
   statSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { basename, join, sep } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, sep } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 const INSTALLS = ['node_modules', 'dist', join('.angular', 'cache')];
@@ -104,7 +108,7 @@ export function list(cwd, { sizes = true } = {}) {
 
 /** Every process's working folder and open files ({ pid, path }): lsof (-n -P: no name lookups, so it is quick), else
  * /proc; null when neither answers. */
-function processFiles() {
+export function processFiles() {
   const r = spawnSync('lsof', ['-w', '-n', '-P', '-Fpn'], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
   if (r.stdout) {
     const out = [];
@@ -136,18 +140,71 @@ function user(files, dir) {
   return files.find((f) => f.path === dir || f.path.startsWith(dir + sep));
 }
 
+const ancestor = (root, commit, tip) =>
+  spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', commit, tip]).status === 0;
+
+/** B-501-T01: NERV's coding jobs as its database sees them: a job id gives 'active' (a queue job running or interrupted,
+ * or its last run not completed, failed or cancelled), 'finished' or undefined (not in the database). Null when the
+ * database is missing or cannot be read; nothing is ever written. */
+export function nervJobs(path) {
+  if (!path || !existsSync(path)) return null;
+  let db;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+    const queue = db.prepare('SELECT state FROM queue_jobs WHERE job_id = ?');
+    const runs = db.prepare("SELECT id, state FROM eva_jobs WHERE id LIKE 'coding-%' ORDER BY started").all();
+    return {
+      state(id) {
+        const queued = queue.all(id).map((r) => r.state);
+        // A job's runs are coding-<id>, then coding-<id>-c<4 hex> (a continuation) and -r<4 hex> (a resume).
+        const run = `coding-${id}`;
+        const own = runs.filter((r) => r.id === run || (r.id.startsWith(run) && /^-[cr][0-9a-f]{4}$/.test(r.id.slice(run.length))));
+        if (!queued.length && !own.length) return undefined;
+        if (queued.some((s) => s === 'running' || s === 'interrupted')) return 'active';
+        if (own.length && !['completed', 'failed', 'cancelled'].includes(own.at(-1).state)) return 'active';
+        return 'finished';
+      },
+      close: () => db.close(),
+    };
+  } catch {
+    db?.close();
+    return null;
+  }
+}
+
+// B-501-T01: a coding job's worktree, `<repo>.worktrees/job-<id>` as NERV makes it (jobRepoPath in src/coding-job.ts),
+// detached: its id; null for any other worktree.
+function jobId(root, w) {
+  const name = basename(w.path);
+  if (!w.detached || !name.startsWith('job-') || name.length === 4) return null;
+  return dirname(w.path) === join(dirname(root), `${basename(root)}.worktrees`) ? name.slice(4) : null;
+}
+
+// B-501-T01, review of #2255: NERV points a job's HEAD at its branch tip before every run, so a job that never
+// committed has its head on the default branch too, and may still resume (`worktree add -b` again). Merged only when
+// the branch has commits after the one it was created from, its tip and the worktree's head are on the default branch,
+// and NERV's database (when it can be read) does not show the job running, interrupted or pending.
+function jobMerged(root, w, tip, id, jobs) {
+  const ref = `refs/heads/coding/${id}`;
+  const head = git(root, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
+  if (!head) return false;
+  const created = (git(root, 'reflog', 'show', '--format=%H %gs', ref) ?? '').split('\n').at(-1);
+  const start = /^([0-9a-f]+) branch: Created from /.exec(created ?? '')?.[1];
+  if (!start || start === head) return false;
+  if (!ancestor(root, head, tip) || !ancestor(root, w.head, tip)) return false;
+  return jobs?.state(id) !== 'active';
+}
+
 // Merged: on origin, the lane authored a commit (its reflog has a commit, commit (amend) or commit (merge) entry; a
 // fast-forward, reset or pull alone never counts, re-check of #551), and its head is on the default branch.
-function merged(root, w, main, tip) {
-  // B-501-T01: a coding job's worktree is detached (NERV moves the job branch); once its head is on the default
-  // branch the work is merged and the folder only holds disk. Only a folder named job-* counts, never another detached one.
-  if (tip && w.detached && basename(w.path).startsWith('job-'))
-    return spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', w.head, tip]).status === 0;
+function merged(root, w, main, tip, jobs) {
+  const id = jobId(root, w);
+  if (tip && id) return jobMerged(root, w, tip, id, jobs);
   if (!tip || w.detached || !w.branch || w.branch === main) return false;
   if (!git(root, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${w.branch}`)) return false;
   const log = git(root, 'reflog', 'show', '--format=%gs', `refs/heads/${w.branch}`) ?? '';
   if (!log.split('\n').some((entry) => /^commit(?: \((?:amend|merge)\))?:/.test(entry))) return false;
-  return spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', w.head, tip]).status === 0;
+  return ancestor(root, w.head, tip);
 }
 
 function defaultBranch(root) {
@@ -167,13 +224,23 @@ function lastTouched(w) {
   return Math.max(...times);
 }
 
-/** Judge each worktree and, with apply, act: { path, branch, installs, kb, state, action }. */
-export function sweep(cwd, { apply = false, idle = 30, now = Date.now() } = {}) {
+/** Judge each worktree and, with apply, act: { path, branch, installs, kb, state, action }. db: NERV's database, read
+ * only, for its coding jobs' state (none: a job's commits alone decide); probe: the process list (processFiles). */
+export function sweep(cwd, { apply = false, idle = 30, now = Date.now(), db, probe = processFiles } = {}) {
   const all = list(cwd);
   const root = all.find((w) => w.primary)?.path ?? real(cwd);
   const main = defaultBranch(root);
   const tip = git(root, 'rev-parse', '--verify', '--quiet', `origin/${main}`);
-  const files = processFiles();
+  const jobs = nervJobs(db);
+  try {
+    return judge(all, { root, main, tip, jobs, apply, idle, now, probe });
+  } finally {
+    jobs?.close();
+  }
+}
+
+function judge(all, { root, main, tip, jobs, apply, idle, now, probe }) {
+  const files = probe();
   return all.map((w) => {
     const keep = (state) => ({ ...w, state, action: 'kept' });
     if (w.primary) return keep('primary checkout');
@@ -182,12 +249,12 @@ export function sweep(cwd, { apply = false, idle = 30, now = Date.now() } = {}) 
     if (inside === null) return keep('processes cannot be checked (no lsof or /proc)');
     if (inside) return keep(`process ${inside.pid} uses it`);
     // Review of #551: the first scan can be minutes old by the time this worktree's turn comes; look again.
-    const stillFree = () => user(processFiles(), w.path) === undefined;
+    const stillFree = () => user(probe(), w.path) === undefined;
     if (git(w.path, 'status', '--porcelain') !== '') return keep('uncommitted changes');
     if (!git(w.path, 'branch', '-r', '--contains', 'HEAD')) return keep('commits not pushed');
     const minutes = Math.floor((now - lastTouched(w)) / 60000);
     if (minutes < idle) return keep(`active ${minutes} min ago`);
-    if (merged(root, w, main, tip)) {
+    if (merged(root, w, main, tip, jobs)) {
       if (!apply) return { ...w, state: 'merged', action: 'would remove' };
       if (!stillFree()) return keep('a process started using it');
       const r = spawnSync('git', ['-C', root, 'worktree', 'remove', w.path], { encoding: 'utf8' });
@@ -254,7 +321,8 @@ if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.
     console.error(`worktree-sweep: ${e.message}`);
     process.exit(2);
   }
-  const rows = sweep(process.cwd(), { apply, idle });
+  const home = process.env.NERV_HOME || process.env.NODO_HOME || join(homedir(), '.nerv');
+  const rows = sweep(process.cwd(), { apply, idle, db: join(home, 'nerv.sqlite') });
   let total = 0;
   for (const w of rows) {
     total += w.kb ?? 0;
