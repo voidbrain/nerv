@@ -208,7 +208,9 @@ const WORDS = {
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
-        : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
+        : w.draftCap !== undefined
+          ? `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some`
+          : `${w.repo} has ${w.open} ready PRs (limit ${w.limit})`,
     tried: 'job ended, step still open: waits for you',
     unreported: (letter: string, step: string) =>
       `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
@@ -291,7 +293,9 @@ const WORDS = {
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
-        : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
+        : w.draftCap !== undefined
+          ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine`
+          : `${w.repo} ha ${w.open} PR pronte (limite ${w.limit})`,
     tried: 'job finito, passo ancora aperto: aspetta te',
     unreported: (letter: string, step: string) =>
       `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
@@ -912,7 +916,7 @@ export class QueueSupervisor {
    */
   private landOverLimit(queue: number, wait: PrWait, now: Date): void {
     const land = this.deps.landGreen;
-    if (!land || wait.open === null) return;
+    if (!land || wait.open === null || wait.draftCap !== undefined) return;
     const last = this.landAsked.get(wait.repo);
     if (last !== undefined && now.getTime() - last < LAND_EVERY_MS) return;
     this.landAsked.set(wait.repo, now.getTime());

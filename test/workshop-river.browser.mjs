@@ -333,8 +333,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // cards and folds the rest into "+ N more"; every step card stays in the band, folded or open.
           const cards = (b) =>
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
+          // F-181-T41: the done steps fold first, then four open cards.
+          const open = (b) =>
+            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
           await until(
-            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack bx-step-card').length === 9`,
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 4`,
             5000,
           );
           assert.equal(
@@ -344,12 +347,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(
             await evaluate(
-              `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure').textContent.replace(/\\s+/g, ' ')`,
+              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure')].at(-1).textContent.replace(/\\s+/g, ' ')`,
             ),
             /\+ 5 /,
           );
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
-          const q1 = await evaluate(cards('q1-b1'));
+          const q1 = await evaluate(open('q1-b1'));
           assert.match(q1[0], /Alpha:F-001-T02/);
           assert.match(q1[0], /Invented step 2\b/);
           assert.ok(

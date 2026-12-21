@@ -41,7 +41,8 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
-  shownSteps,
+  knownWaitEnds,
+  repoLanding,
   heldSkipSteps,
   laneStatus,
   laneRuns,
@@ -98,6 +99,7 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
+import { riverTrain, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -997,55 +999,18 @@ export class RiverView {
   protected readonly trains = computed((): RiverTrain[] => {
     const t = this.t();
     const lang = this.language();
-    const time = (at: string | null) => (at ? formatDate(at, lang).time : '');
     // A train names its project only when trains of more than one project are drawn; each PR cell always does.
     const several = new Set(this.landing().map((x) => x.repo)).size > 1;
-    return this.landing().map((x) => {
-      const { mark, name } = repoMark(this.repos(), x.repo);
-      // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
-      const run = x.failed.find((c) => c.url)?.url;
-      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet; F-191-T13: NERV's own landing too.
-      const train = (
-        x.nerv ? t.rvNervLanding : x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number))
-      )
-        .replace('{project}', several ? name : '')
-        .trim();
-      // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
-      const hours = this.store.landingRepos()?.[x.repo] ?? this.store.landingHours();
-      const expected =
-        !x.landed && x.startedAt && typeof hours === 'number'
-          ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, this.now, lang))
-          : null;
-      // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
-      const head =
-        x.landed && x.mergedAt ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt)) : train;
-      return {
-        id: `${x.repo}#${x.number ?? 'lander'}`,
-        label: x.failed.length ? `${head} · ${x.failed.map((c) => c.name).join(', ')}` : head,
-        state: x.checks,
-        // The mock's cells: project icon, "NERV#1473", the PR's title and its own checks in words (🧱 Bricks 0.31.0).
-        prs: x.prs.map((p) => ({
-          label: `${name}#${p.number}`,
-          state: p.checks ?? x.checks,
-          href: run ?? `https://github.com/voidbrain/${x.repo}/pull/${p.number}`,
-          merged: p.merged,
-          ...(mark === name ? {} : { projectMark: mark }),
-          ...(p.title ? { title: p.title } : {}),
-          // F-181-T46: a running PR says its checks done of total (the train's jobs, when the store has them).
-          ...(x.jobs?.length && (p.checks ?? x.checks) === 'running'
-            ? { checksDone: x.jobs.filter((j) => j.state === 'passed').length, checksTotal: x.jobs.length }
-            : {}),
-        })),
-        ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
-        // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
-        ...(x.jobs?.length
-          ? { jobs: x.jobs.map((j) => ({ name: j.name, state: j.state, ...(j.url ? { href: j.url } : {}) })) }
-          : {}),
-        ...(x.reruns ? { reruns: x.reruns } : {}),
-        ...(expected ? { expectedMerge: expected } : {}),
-        ...(!x.landed && x.startedAt ? { started: time(x.startedAt) } : {}),
-      };
-    });
+    return this.landing().map((x) =>
+      riverTrain(x, {
+        t,
+        lang,
+        repos: this.repos(),
+        hours: this.repoHours(x.repo),
+        now: this.now,
+        several,
+      }),
+    );
   });
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
@@ -1062,25 +1027,7 @@ export class RiverView {
       batches: this.batches().filter((b) => b.train === train.id),
     };
   });
-  protected readonly trainLabels = computed(() => {
-    const t = this.t();
-    return {
-      close: t.rvTpClose,
-      checks: t.rvTpChecks,
-      started: t.rvTpStarted,
-      merge: t.rvTpMerge,
-      prs: t.rvTpPrs,
-      batches: t.rvTpBatches,
-      newTab: t.rvNewTab,
-      checksOf: t.rvChecksOf,
-      states: {
-        passed: t.rvCheckPassed,
-        running: t.rvCheckRunning,
-        failed: t.rvCheckFailed,
-        waiting: t.rvCheckWaiting,
-      },
-    };
-  });
+  protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   /**
    * B-356-T01: a train's head opens its panel in the column (the batch panel makes way) and takes the focus. Review of
    * #1925: on its heading (tabindex -1), not its close button, whose tooltip then covered the facts below it, until
@@ -1352,6 +1299,10 @@ export class RiverView {
     const word = ownerKindWord(kind, this.t());
     return word && `${ownerFace(kind)} ${word}`;
   }
+  /** B-505-T01: a repository's measured landing hours (F-170-T24/T31), for the trains' expected merge and the times. */
+  private repoHours(repo: string): number | null {
+    return repoLanding(repo, this.store.landingRepos(), this.store.landingHours());
+  }
   private eta(at: number): string {
     const day = isoDay(at);
     return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
@@ -1507,7 +1458,19 @@ export class RiverView {
   );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
-    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds());
+    // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
+    // queue held by the PR limit or a repository lock starts once the first train in flight lands.
+    const repoIds = new Set(
+      plan.flatMap((b) => b.steps.flatMap((s) => (s.id.includes(':') ? [s.id.split(':')[0]!] : []))),
+    );
+    const landingHours = new Map(
+      [...repoIds].flatMap((r) => {
+        const h = this.repoHours(r);
+        return h === null ? [] : [[r, h] as const];
+      }),
+    );
+    const holds = knownWaitEnds([...this.health().values()], this.landing(), (r) => this.repoHours(r), this.now);
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), { landing: landingHours, holds });
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
@@ -1523,9 +1486,6 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
-      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
-      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
-      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
@@ -1551,10 +1511,11 @@ export class RiverView {
                 ? { carriedFrom: { id: from(s.id)!.batch, label: this.carryLabel(from(s.id)!.batch) } }
                 : {}),
             }))
-          : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
-            // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line, and listed too with Show done on (F-166-T37).
-            steps.map((s) => {
+          : // B-338: each step as a full card (project, ID with its project's name, B-295, title), never a bare icon
+            // row: a stacked band with cards draws no icons. F-181-T41 (the mock, 🧱 Bricks:F-033-T26): the done ones
+            // too, which the band folds first into "✓ N done", also with Show done off (owner 2026-12-19, "folded
+            // line"); then at most four open cards, the rest in "+ N more".
+            b.steps.map((s) => {
               const area = workGraphAreaStyle(s.area, this.areas());
               const repoId = s.id.slice(0, s.id.indexOf(':'));
               // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
@@ -1570,8 +1531,9 @@ export class RiverView {
                 // bx-batch-band edges a card in its step's category style: the area's colour.
                 category: area,
                 waiting: s.waiting,
-                // B-435-T02: a skipped step is counted skipped ("1 done, 3 skipped of 5"); no icon on a stacked band.
-                ...(s.skipped ? { state: 'skipped' as const } : {}),
+                // F-181-T41: a done step folds into "✓ N done"; B-435-T02: a skipped step is counted skipped ("1 done,
+                // 3 skipped of 5").
+                ...(s.done ? { state: 'done' as const } : s.skipped ? { state: 'skipped' as const } : {}),
                 card: {
                   id: refName(repos, s.id),
                   title: s.title,
@@ -1610,7 +1572,12 @@ export class RiverView {
             }),
         dependsOn: this.dependencyLines() ? b.dependsOn : [],
         // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
-        ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),
+        // B-505-T01: else the batch's own end, its PRs' landing included.
+        ...(b.zone === 'running' && landing
+          ? { lands: t.rvLands }
+          : times.ends.has(b.id)
+            ? { lands: t.rvLandsAt.replace('{time}', this.eta(times.ends.get(b.id)!)) }
+            : {}),
       };
     });
   }
@@ -2026,6 +1993,10 @@ export class RiverView {
         of: t.rvBandOf,
         from: t.rvBandFrom,
         to: t.rvBandTo,
+        // F-181-T41 (🧱 Bricks:F-033-T26): the folds' words, "+ 3 more" and a waiting band's "10 steps · 10 h".
+        more: t.rvBandMore,
+        stepCount: t.rvPoolSteps,
+        hours: t.rvPoolHours,
       },
       // B-368: a store batch with every step done or skipped reads Finished until its sweep.
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
@@ -2049,6 +2020,10 @@ export class RiverView {
         waiting: t.rvPrWaiting,
       },
       checksOf: t.rvChecksOf,
+      // F-181-T50: the train head's CI jobs meter, beside the merged one (🧱 Bricks F-033-T40).
+      jobsDone: t.rvJobsDone,
+      jobsRunning: t.rvJobsRunning,
+      jobsFailed: t.rvJobsFailed,
       // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
       jobs: {
         queued: t.rvJobQueued,

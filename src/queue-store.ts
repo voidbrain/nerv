@@ -1280,6 +1280,19 @@ export class QueueStore {
   }
 
   /**
+   * B-511-T01: a queue job's PR, opened by NERV after the job marked its step, names that step; a step that already
+   * names a PR keeps it, and a job id no queue job has changes nothing.
+   */
+  jobPr(jobId: string, pr: number): void {
+    this.db
+      .prepare(
+        'UPDATE queue_steps SET pr = ? WHERE pr IS NULL AND (queue, batch, step) IN ' +
+          '(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ?)',
+      )
+      .run(pr, jobId);
+  }
+
+  /**
    * F-181-T31: the batches before each queue's latest that ended in the last `days` days, oldest first: the River draws
    * them in its past, each under the train that carried its PRs.
    */
@@ -1385,9 +1398,13 @@ export function queueBatchText(
       ? [
           `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,
         ]
-      : [
-          `Waiting: merging catches up. ${wait.repo} has ${wait.open} open PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
-        ];
+      : wait.draftCap !== undefined
+        ? [
+            `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open.`,
+          ]
+        : [
+            `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
+          ];
   return [
     `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
     // F-185-T07: the freeze's batch note and each step's brief.

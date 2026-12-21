@@ -4,11 +4,13 @@
   "parent": "F-185",
   "title": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
   "goal": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-21 in chat: \"only ready PRs count, drafts get their own cap of 10 ok\". A repository's open-PR limit (prLimit, 20; F-185-T11, src/open-prs.ts countOpenPrs) counts only ready (non-draft) PRs; open drafts count separately, and a queue takes no new step in a repository with 10 or more open drafts",
     "The wait says which cap holds (e.g. 'nerv has 21 ready PRs (limit 20)' or 'nerv has 10 draft PRs (cap 10): fix or close some'), on the River, the queue health and the stuck card",
-    "Tests failing first: 19 ready + 15 drafts starts a step; 20 ready waits on the PR limit; 5 ready + 10 drafts waits on the draft cap; a gh failure still waits as today"
+    "Tests failing first: 19 ready + 15 drafts starts a step; 20 ready waits on the PR limit; 5 ready + 10 drafts waits on the draft cap; a gh failure still waits as today",
+    "2026-12-21 (queue 1, batch 209): implemented in test/queue-draft-cap.test.ts (failing first, own commit) and src/queues.ts (DRAFT_PR_CAP, prWait), src/open-prs.ts (gh isDraft), queue text, supervisor stuck card and river/Timeline words. Assumptions, cheap to undo: the third test line's '19 ready + 15 drafts starts' contradicts the cap of 10 drafts, so the test uses 9 drafts; '20 ready waits' contradicts the T11 rule (waits above the limit, as the 21-ready example says), so 21 ready waits and 20 still starts. Draft wait does not trigger the lander. Owner may correct either reading",
+    "2026-12-21: ready. Every NERV queue sat idle from 12:05-13:15 on the PR cap while drafts were counted (NERV 22 open: 16 ready, 6 drafts; Bricks 24: 18 ready, 6 drafts); #2280 builds it. Records PR #2304."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +38,14 @@
     {
       "pr": 2269,
       "note": "step recorded"
+    },
+    {
+      "pr": 2280,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2304,
+      "note": "set ready"
     }
   ],
   "areas": [

@@ -22,7 +22,7 @@ const listArgs = (repo: string) => [
   '--state',
   'open',
   '--json',
-  'number',
+  'number,isDraft',
   '--limit',
   '1000',
 ];
@@ -128,7 +128,10 @@ export class OpenPrCounts {
 function parsed(out: string): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
-    if (Array.isArray(list)) return { open: list.length };
+    if (Array.isArray(list)) {
+      const drafts = list.filter((p) => (p as { isDraft?: unknown } | null)?.isDraft === true).length;
+      return drafts ? { open: list.length - drafts, drafts } : { open: list.length };
+    }
   } catch {
     // An answer that is not JSON falls through to the plain reason.
   }
