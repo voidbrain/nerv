@@ -4,10 +4,11 @@
   "parent": "B-505",
   "title": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
   "goal": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "The River's completion time for a batch includes, or shows separately, the landing time of its steps' PRs (measured from recent trains) and the waits it already knows (PR limit, repository lock, drain, Stuck); a failing test first in the batch-river tests.",
-    "Reuse F-170-T24's measured landing time per repository (as the Landing zone's expected merge and F-170-T19's forecast do), never a new estimate; related open steps: F-191-T04 (Timeline), F-238-T05 (landing read covers every shown PR)"
+    "Reuse F-170-T24's measured landing time per repository (as the Landing zone's expected merge and F-170-T19's forecast do), never a new estimate; related open steps: F-191-T04 (Timeline), F-238-T05 (landing read covers every shown PR)",
+    "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)"
   ],
   "dependsOn": [],
   "resources": [
