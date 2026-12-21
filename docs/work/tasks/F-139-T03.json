@@ -9,7 +9,8 @@
     "docs/acceptance/ page linked from F-139 Verification"
   ],
   "dependsOn": [
-    "F-139-T02"
+    "F-139-T02",
+    "F-139-T04"
   ],
   "resources": [
     "docs/work/records/F-139.md",

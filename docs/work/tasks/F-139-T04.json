@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-139-T04",
+  "parent": "F-139",
+  "title": "Owner: the runbooks that need the root key, the backup key, a second base or a provider console",
+  "goal": "The owner-only runbooks are tried once",
+  "status": "planned",
+  "acceptance": [
+    "Owner, on a test profile or spare base: follow docs/guides/incidents.md for the main Mac is down (root key), restore from an off-host copy (USB backup key), two bases both act as main (a second base) and a credential leaked (provider consoles, BotFather); paste per runbook the expected results seen, or where a step failed"
+  ],
+  "dependsOn": [
+    "F-139-T01"
+  ],
+  "resources": [
+    "docs/guides/incidents.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "Owner results recorded for F-139-T03"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h owner",
+    "basis": "Split 2026-12-21 (owner-step triage): the runbooks that need the owner's keys, machines or accounts; the rest of the 1.5 h moved to the agent. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.75,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ],
+  "ownerLink": "docs/guides/incidents.md"
+}

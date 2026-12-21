@@ -9,7 +9,8 @@
     "Evidence of F-012-T05 recorded in the record; failures become B- records"
   ],
   "dependsOn": [
-    "F-012-T05"
+    "F-012-T05",
+    "F-012-T07"
   ],
   "resources": [
     "docs/**",
