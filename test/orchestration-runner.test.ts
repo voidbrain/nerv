@@ -141,6 +141,23 @@ test('F-193-T03: the wall-clock timeout cancels the step and keeps its partial h
   assert.match(store.handoffs(run, 'a').at(-1)!.summary, /timed out after 30 ms.*half of the edit/s);
 });
 
+test('F-193-T03: a timeout keeps the partial handoff even when the partial output is over 65536 bytes', async () => {
+  const { store, runner, run } = setup(
+    { pieces: [piece('a')] },
+    async (turn) => {
+      turn.notePartial('x'.repeat(70_000));
+      await new Promise((resolve) => turn.signal.addEventListener('abort', resolve));
+    },
+    { timeout: 30 },
+  );
+  assert.equal(await runner.run(run), 'failed');
+  const a = store.run(run)!.chunks[0]!;
+  assert.deepEqual([a.status, a.reason], ['failed', 'step_timeout']);
+  const kept = store.handoffs(run, 'a').at(-1)!;
+  assert.match(kept.summary, /timed out after 30 ms.*xxxx/s);
+  assert.ok(Buffer.byteLength(kept.summary) <= 65_536);
+});
+
 test('F-193-T03: a timeout after a mutating call started leaves the effect uncertain: blocked, not failed', async () => {
   const { store, runner, run } = setup(
     { pieces: [piece('a')] },
