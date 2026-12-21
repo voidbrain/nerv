@@ -115,6 +115,8 @@ export interface ReminderBackend {
   watchPr?: (url: string, reviewClass?: ReviewClass) => void;
   /** B-438-T02: keeps a PR NERV opened but could not name in its step's record, and tells the owner. */
   prNotNamed?: (naming: PrNaming, error: string) => void;
+  /** B-509-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
+  jobPrOpened?: (branch: string, prUrl: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -1790,6 +1792,12 @@ function executeRaw(
         backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      // B-509-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+      try {
+        backend.jobPrOpened?.(request.branch, pushed.prUrl);
+      } catch (e) {
+        console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
       }
       // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
       try {
