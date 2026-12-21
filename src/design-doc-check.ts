@@ -59,6 +59,7 @@ export function ownerCheckFor(input: {
       size: 'small',
       estimate: '0.25 h owner',
       basis: 'Added by NERV when the job ended. Not a measurement.',
+      reviewed: new Date().toISOString().slice(0, 10),
       agentHours: 0,
       ownerHours: 0,
       ownerKind: 'decision',

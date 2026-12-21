@@ -4,7 +4,7 @@
   "parent": "B-452",
   "title": "Take a job's objects out of a pack in its object folder safely, instead of refusing it",
   "goal": "A job whose git still packs its private objects keeps its commits: NERV reads the objects out of the pack through a checked path, each named by its content, and the refusal of B-392 stays for every other planted file",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test where a job's commit sits in a pack in its object folder ends with the branch at that commit and the repository fsck-clean; a pack holding an object named after other content, a link or a FIFO is still refused"
   ],
@@ -32,7 +32,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2202,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
