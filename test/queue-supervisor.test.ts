@@ -1367,3 +1367,77 @@ describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
     );
   });
 });
+
+// B-516-T01: the queue skips a step with an open PR from an earlier job, one another agent has claimed, or one no
+// longer ready in its records (Q3 ran bricks:B-078-T01 twice, two jobs, same fix, PR #582 open; queue 2 ran
+// project-harness:F-155-T02 while a Claude agent held its task claim). The guard is the join between queue state (the
+// approved batch and its jobs in the store) and PR/claim state (the work graph nodes), so these drive the supervisor
+// over a real queue store with injected graph nodes. Invented steps.
+describe('B-516-T01 QueueSupervisor: no second job for a step with an open PR, a claim, or not ready', () => {
+  const claim = (owner: string, extra: Record<string, unknown> = {}) => ({
+    owner,
+    branch: null,
+    since: '2030-01-08T08:00:00.000Z',
+    expires: null,
+    ...extra,
+  });
+
+  it('a step with an open PR from an earlier job is not started again; the queue waits on the PR and says so', async () => {
+    const prs = [{ number: 582, state: 'open', ci: null }];
+    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0, 'no second job while the step is in an open PR');
+    assert.match(h.status(1).wait ?? '', /PR #582/);
+    assert.ok(h.status(1).causes.includes('in-pr'), 'the River names the open-PR cause');
+  });
+
+  it('a claimed step is not started; the queue takes the next step in the batch', async () => {
+    const h = harness({ queues: 1, nodes: [node(A1, { claim: claim('claude') }), node(A2)] });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A2],
+      'the claimed step is skipped and the next startable step runs',
+    );
+  });
+
+  it('a claim on the only open step starts nothing and names the claim on the River', async () => {
+    const h = harness({ queues: 1, nodes: [node(A1, { claim: claim('claude') }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0, 'a claimed step never starts');
+    assert.match(h.status(1).wait ?? '', /claimed/i);
+    assert.ok(h.status(1).causes.includes('claimed'), 'the River names the claim cause');
+  });
+
+  it('a step no longer ready in its records is not started', async () => {
+    const h = harness({ queues: 1, nodes: [node(A1, { agentReady: false }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0, 'a step the records no longer make ready never starts');
+    assert.match(h.status(1).wait ?? '', /ready/i);
+    assert.ok(h.status(1).causes.includes('not-ready'), 'the River names the not-ready cause');
+  });
+
+  it('the skip reason is on the River in Italian too', async () => {
+    const prs = [{ number: 582, state: 'open', ci: null }];
+    const h = harness({ queues: 1, language: 'it', nodes: [node(A1, { prs }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.match(h.status(1).wait ?? '', /PR #582/);
+    assert.ok(h.status(1).causes.includes('in-pr'));
+  });
+});
