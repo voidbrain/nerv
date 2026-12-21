@@ -4,14 +4,17 @@
   "parent": "F-238",
   "title": "A tick's hover names the step's PR and its state",
   "goal": "A tick's hover names the step's PR and its state",
-  "status": "ready",
+  "status": "planned",
   "acceptance": [
     "After F-238-T01. A failing browser test first: hovering a tick shows the step's PR and its state, from F-238-T01's data; en and it",
     "Adopting 🧱 Bricks with B-075-T01 (bricks#469, a breaking minor): web/src/river-view.ts binds (stepOpen) instead of the removed (itemSelect) — Angular gives no compile error for the old binding, so a browser test clicks a carried tick and sees the step open with the batch it moved to; the band words rvBandFrom/rvBandTo (web/src/i18n.ts) become 'carried from'/'carried to' and 'portato da'/'portato a'; compare the River with the approved mock, as Bricks widened --bx-river-column to 16.5rem",
     "2026-12-18: #1916 (F-181-T48, Bricks 0.36.0) already made a tick click open the step panel and gave each tick a hover title with the step name. What remains is the hover naming the step's PR and its state; title and acceptance narrowed to that part.",
-    "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)"
+    "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)",
+    "2026-12-21 (river-f238): back to planned, Bricks first. 🧱 Bricks 0.38.0's BatchBandStep still has no field for the host's words on a tick (the band builds the name from id, state, reason, owner word and carry), so the PR and its state cannot reach the hover without misusing `reason`. Recorded 🧱 Bricks:F-033-T47 (bricks#575): an optional `detail` appended to the tick's name and title; NERV fills it from stepLandings once released."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-033-T47"
+  ],
   "resources": [
     "AGENTS.md"
   ],
