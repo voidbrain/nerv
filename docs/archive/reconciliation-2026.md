@@ -1396,3 +1396,7 @@ Merge train #2308: #2303, #2307, #2263, merged together from main and tested by 
 ## 2026-12-21 — merge train #2314
 
 Merge train #2314: #2309, #2310, #2311, #2313, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2317
+
+Merge train #2317: #2315, #2312, #2287, #2280, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

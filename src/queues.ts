@@ -28,28 +28,43 @@ export interface QueueWait {
 /** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
 export const OPEN_PR_LIMIT = 10;
 
-/** A repository's open PR count, or why it cannot be read. */
-export type OpenPrCount = { open: number } | { open: null; why: string };
+/** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
+export const DRAFT_PR_CAP = 10;
 
-/** F-185-T11: the queue waits for merging to catch up (`open` above `limit`), or for a count it cannot read. */
+/** A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts (none when absent); or why it cannot be read. */
+export type OpenPrCount = { open: number; drafts?: number } | { open: null; why: string };
+
+/**
+ * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
+ * (F-185-T41) for the draft cap (`drafts` at `draftCap` or more).
+ */
 export interface PrWait {
   repo: string;
   open: number | null;
   limit: number;
   why?: string;
+  drafts?: number;
+  draftCap?: number;
 }
 
 /** The wait the count asks for, or null when the queue may take the step. */
 export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
   if (count.open === null) return { repo, open: null, limit, why: count.why };
-  return count.open > limit ? { repo, open: count.open, limit } : null;
+  if (count.open > limit) return { repo, open: count.open, limit };
+  const drafts = count.drafts ?? 0;
+  return drafts >= DRAFT_PR_CAP ? { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP } : null;
 }
 
 /** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
-export function prWaitText(w: PrWait, name: string, words: { rvPrWait: string; rvPrWaitUnknown: string }): string {
-  return w.open === null
-    ? words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '')
-    : words.rvPrWait.replace('{repo}', name).replace('{n}', String(w.open)).replace('{limit}', String(w.limit));
+export function prWaitText(
+  w: PrWait,
+  name: string,
+  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
+): string {
+  if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
+  const [text, n, limit] =
+    w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];
+  return text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
 }
 
 export interface NextInQueue {
