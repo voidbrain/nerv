@@ -102,8 +102,7 @@ test('stored events are bounded: the oldest fold into an "N earlier actions" mar
   assert.equal(view.events.length, 3);
   assert.equal(view.marker, '2 earlier actions');
   const bytes = new JobEvents({ maxCount: 100, maxBytes: 300 });
-  for (let i = 0; i < 10; i++)
-    bytes.add({ kind: 'command', title: 'x'.repeat(60), start: 't', foldKey: `k${i}` });
+  for (let i = 0; i < 10; i++) bytes.add({ kind: 'command', title: 'x'.repeat(60), start: 't', foldKey: `k${i}` });
   assert.ok(bytes.read().earlier > 0);
 });
 
