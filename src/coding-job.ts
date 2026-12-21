@@ -3,9 +3,14 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
+  closeSync,
+  constants,
   copyFileSync,
+  createReadStream,
   existsSync,
+  fstatSync,
   lstatSync,
+  openSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -510,12 +515,24 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
   const ids: string[] = [];
+  const packs: string[] = [];
   const top = lstatSync(own, { throwIfNoEntry: false });
   if (top && !top.isDirectory()) refuse('no folder');
   for (const dir of top ? readdirSync(own) : []) {
     // B-433: git makes empty pack and info folders of its own; anything in them (a pack, alternates) is still refused.
     if ((dir === 'pack' || dir === 'info') && lstatSync(join(own, dir)).isDirectory()) {
-      if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
+      if (dir === 'pack') {
+        // B-452-T02: a pack git wrote of the job's own objects is read through `index-pack` (below), which names each
+        // object by its content; only regular pack files with git's own names are accepted, anything else is refused.
+        for (const file of readdirSync(join(own, dir))) {
+          if (
+            !/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.(pack|idx|rev)$/.test(file) ||
+            !lstatSync(join(own, dir, file)).isFile()
+          )
+            refuse(`"${dir}/${file}", not a regular git pack file`);
+          if (file.endsWith('.pack')) packs.push(join(own, dir, file));
+        }
+      } else if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
       continue;
     }
     if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(own, dir)).isDirectory()) refuse(`"${dir}"`);
@@ -547,6 +564,26 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
     if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+  }
+  for (const file of packs) {
+    // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
+    // file the job wrote; opened without following a link or blocking on a FIFO, and read only if still a regular file.
+    const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!fstatSync(fd).isFile()) refuse(`"${file}", not a regular file`);
+      const index = spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'ignore'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+      createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
+      index.stdin.on('error', () => undefined);
+      const code = await new Promise<number | null>((r) => index.on('close', r));
+      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+    } finally {
+      closeSync(fd);
+    }
   }
   rmSync(own, { recursive: true, force: true });
   mkdirSync(own);
@@ -1101,7 +1138,32 @@ export function commitOnJobTip(
     stage((...args) => git(jobEnv, 'add', ...args));
     const tree = git(jobEnv, 'write-tree');
     if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
-    const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
+    // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
+    // repository's configured one when it has one, else NERV's own.
+    const configured = (key: string): string => {
+      try {
+        return git(repoEnv, 'config', '--get', key);
+      } catch {
+        return '';
+      }
+    };
+    const name = configured('user.name') || 'NERV';
+    const email = configured('user.email') || 'nerv@users.noreply.invalid';
+    const commit = git(
+      {
+        ...repoEnv,
+        GIT_AUTHOR_NAME: name,
+        GIT_AUTHOR_EMAIL: email,
+        GIT_COMMITTER_NAME: name,
+        GIT_COMMITTER_EMAIL: email,
+      },
+      'commit-tree',
+      tree,
+      '-p',
+      tip,
+      '-m',
+      message,
+    );
     git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
     pointJobHead(worktreePath, commit);
     replaceAdminFile(admin, 'index', readFileSync(index));

@@ -4,7 +4,7 @@
   "parent": "B-480",
   "title": "Failing test first, then NERV's job-end commits carry their own git identity",
   "goal": "Failing test first, then NERV's job-end commits carry their own git identity",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "NERV's own commits always have an identity: GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL set in the commit's env (a NERV identity, or the repository's configured one when present), or the job fails early with a clear message naming what to set; a test with user.useConfigOnly=true and no identity, failing first."
   ],
@@ -35,6 +35,10 @@
     {
       "pr": 2158,
       "note": "recorded"
+    },
+    {
+      "pr": 2207,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
