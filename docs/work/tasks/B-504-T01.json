@@ -4,7 +4,7 @@
   "parent": "B-504",
   "title": "Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota",
   "goal": "Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The Qwen segment names the cloud plan and its limit kind ('unknown' until F-232-T02 reads its usage), never 'local, no quota' while the runner is the cloud plan; a failing test first."
   ],
