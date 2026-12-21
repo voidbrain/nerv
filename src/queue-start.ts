@@ -263,18 +263,24 @@ export function approveQueueAllow(
     throw new Error(
       `This card is not the card ${queueName(card.queue)} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
     );
-  if (card.queue > stores.count)
-    throw new Error(`${queueName(card.queue)} is above the ${stores.count} that run: nothing runs.`);
-  if (stores.queues.control(card.queue))
-    throw new Error(`${queueName(card.queue)} is paused or stopped: nothing runs.`);
+  // B-444-T08: a re-check that fails refuses this card's grant here, with its reason: the supervisor no longer reads an
+  // approved card on a still-proposed grant as refused, since the executor may simply not have run yet.
+  const refuse = (reason: string): never => {
+    stores.grants.refuseStanding(s.id, reason, now);
+    throw new Error(reason);
+  };
   if (
     s.runner !== card.runner ||
     s.model !== card.model ||
     (s.until ?? undefined) !== card.until ||
     (s.steps ?? undefined) !== card.steps
   )
+    // Other terms than the grant's: not a re-check of this grant but another card's terms; the grant is left as it is.
     throw new Error("The card's runner, model or end differ from the ones proposed for this queue: nothing runs.");
-  if (s.until !== null && s.until <= now.toISOString()) throw new Error("The card's end has passed: nothing runs.");
+  if (card.queue > stores.count)
+    refuse(`${queueName(card.queue)} is above the ${stores.count} that run: nothing runs.`);
+  if (stores.queues.control(card.queue)) refuse(`${queueName(card.queue)} is paused or stopped: nothing runs.`);
+  if (s.until !== null && s.until <= now.toISOString()) refuse("The card's end has passed: nothing runs.");
   if (s.approval === null) stores.grants.setStandingApproval(s.id, approvalId);
   if (!stores.grants.approveStanding(s.id, approvalId, now)) throw new Error('This card was already decided.');
   return { queue: card.queue, approved: true, until: s.until };
@@ -366,9 +372,22 @@ export function approveQueueNight(
     // B-444-T06: as queue.allow (B-444-T04), a grant whose card id the supervisor has not written yet (`approval` null) is
     // this card's when every check below holds, and binds it; a different card id still refuses.
     if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId)) continue;
-    if (q.queue > stores.count || stores.queues.control(q.queue)) continue;
-    if (s.runner !== q.runner || s.model !== q.model || s.until !== q.until || s.steps !== null) continue;
-    if (s.until! <= now.toISOString()) continue;
+    const terms = s.runner === q.runner && s.model === q.model && s.until === q.until && s.steps === null;
+    // As queue.allow: other terms than the grant's leave it as it is.
+    if (!terms) continue;
+    // B-444-T08: as queue.allow, a grant of this card that the re-check leaves out is refused here, with the reason.
+    const left =
+      q.queue > stores.count
+        ? `${queueName(q.queue)} is above the ${stores.count} that run: nothing runs.`
+        : stores.queues.control(q.queue)
+          ? `${queueName(q.queue)} is paused or stopped: nothing runs.`
+          : s.until! <= now.toISOString()
+            ? "The card's end has passed: nothing runs."
+            : null;
+    if (left !== null) {
+      stores.grants.refuseStanding(s.id, left, now);
+      continue;
+    }
     if (s.approval === null) stores.grants.setStandingApproval(s.id, approvalId);
     if (stores.grants.approveStanding(s.id, approvalId, now)) approved.push(q.queue);
   }
