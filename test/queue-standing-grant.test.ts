@@ -197,6 +197,8 @@ function setup(
       quietStart: () => quietStart,
     });
   let supervisor = newSupervisor();
+  // B-499: the owner's queue.allow decision checks the card's end on the supervisor's clock, as in the service.
+  store.queueNow = () => clock ?? new Date();
   const rows = (): Row[] =>
     (
       store.db
