@@ -4,7 +4,7 @@
   "parent": "B-487",
   "title": "Failing test first: the Windows stop plans and ends the whole wscript -> cmd -> node serve tree; then the fix",
   "goal": "Failing test first: the Windows stop plans and ends the whole wscript -> cmd -> node serve tree; then the fix",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-487-T01: a failing test first: a Windows process table with wscript -> cmd.exe -> node.exe ('\"C:\\\\...\\\\src\\\\cli.ts\" serve', the launcher's exact command line) plans and stops all three; the stop ends completed with no NERV process left; the fix keeps foreign node and cmd processes out of the plan."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2215,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
