@@ -37,7 +37,12 @@
     "estimateAgentHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
   "areas": [
     "security"
   ]

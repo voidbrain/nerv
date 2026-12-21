@@ -32,7 +32,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
   "areas": [
     "security"
   ],

@@ -41,5 +41,11 @@
   "category": "code",
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

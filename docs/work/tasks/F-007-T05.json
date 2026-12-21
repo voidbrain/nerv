@@ -50,5 +50,11 @@
   "ownerLink": "docs/acceptance/f007-t05-voice-corpus-procedure.md",
   "areas": [
     "voice"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

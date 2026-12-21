@@ -37,7 +37,12 @@
     "ownerHours": 0
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
   "areas": [
     "security"
   ]

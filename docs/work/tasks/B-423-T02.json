@@ -36,6 +36,10 @@
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
     }
   ],
   "areas": [

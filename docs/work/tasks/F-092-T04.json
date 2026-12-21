@@ -40,5 +40,11 @@
   "category": "owner-check",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }
