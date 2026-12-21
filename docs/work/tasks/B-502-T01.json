@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-502-T01",
+  "parent": "B-502",
+  "title": "A coding job start the update drain refuses counts as a crash: two make the queue Stuck",
+  "goal": "A coding job start the update drain refuses counts as a crash: two make the queue Stuck",
+  "status": "implemented",
+  "acceptance": [
+    "A start refused because NERV is draining is no run failure: no retry is spent, no Stuck message, the grant stays approved, and the step starts after the update ends; a failing test first in the queue supervisor tests.",
+    "2026-12-21, implemented on fix/b-502-drain-refusal (test failing first, test/queue-start-step.test.ts B-502): startQueueStep refuses with EvaDrainingError inside its claim transaction, before the job row, so a drain refusal writes nothing, spends no retry and never makes the queue Stuck; the supervisor shows the refusal as its wait and starts the step on a pass after the drain. Limit: a drain that begins between that check and EvaJobs.begin (milliseconds) still leaves one failed row."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2265,
+      "note": "fix"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

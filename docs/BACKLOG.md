@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 0 | 5 | 0 |
+| **This week** | 2 | 0 | 6 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 127 | 175 |
+| **Open** | 127 | 176 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1029.5 h agent + 32.75 h owner across 661 open steps of 123 features and 132 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1030.5 h agent + 32.75 h owner across 662 open steps of 123 features and 133 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1130,6 +1130,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-500-T01: [PR #2231](https://github.com/voidbrain/nerv/pull/2231) Runtime tests-only freeGB; queue-jobs-join passes 100 GB. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-502"></a>[🐞 B-502](#top)
+
+**A coding job start the update drain refuses counts as a crash: two make the queue Stuck**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-502-T01 — A coding job start the update drain refuses counts as a crash: two make the queue Stuck (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | During nerv update's drain (F-226-T01) a queue's start is refused (EvaJobs.begin: 'NERV is draining for an update'); the supervisor classifies that refusal as a run failure (crash: retry once, then Stuck), so two refused starts refuse the batch's grant and the queue stays Stuck after the update instead of starting again. 2026-12-21 09:02-09:05 CET: Q1 batch 192 (blueprints:B-007-T01) and Q2 batch 132 (blueprints:F-025-T01) each had two refused claims and went Stuck ('claude-sdk stopped with an error'); Q3/Q4/Q5 had one each and kept their grants. |
+| **Reproduce** | Start nerv update while a coding job runs and a queue with an approved grant has a ready step; let the supervisor pass twice before the drain ends. |
+| **Check** | A start refused because NERV is draining is no run failure: no retry is spent, no Stuck message, the grant stays approved, and the step starts after the update ends; a failing test first in the queue start tests (startQueueStep, which the supervisor calls). |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-502-t01"></a>B-502-T01 — A coding job start the update drain refuses counts as a crash: two make the queue Stuck | — | 0 h | 1 h | Implemented; verification pending | updates-and-reliability | [PR #2265](https://github.com/voidbrain/nerv/pull/2265) fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-502.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-502-T01: [PR #2265](https://github.com/voidbrain/nerv/pull/2265) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
