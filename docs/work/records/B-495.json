@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-495",
-  "kind": "bug",
-  "title": "A Misato turn that fails before any action closes the sortie with no reply and no reason (S-BD2F: cloud route with no API key)",
-  "priority": "P1",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}

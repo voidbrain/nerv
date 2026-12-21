@@ -4,9 +4,10 @@
   "parent": "B-445",
   "title": "Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names",
   "goal": "Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Evidence 2026-12-18: nerv:F-240-T01 was done by Queue 2 batch 26 (PR #1975, open), then frozen by Queue 1 in batch 45 (duplicate job, PR #1978 closed) and again in batch 46 (marked done by hand before a job started). Before freezing, the queue leaves out a step that any queue's batch holds as done or open with a job running, or that an open PR names (title, branch, or its task file's prs), and says so in the freeze note ('taken by Queue 2 batch 26, PR #1975'), like the existing 'taken' notes (src/queues.ts:368). Uses NERV's own queue tables first, gh only for open PRs. Tests: a step done in another queue, a step with a running job, a step named by an open PR, each left out with its note; a step with none of these frozen as before"
+    "Evidence 2026-12-18: nerv:F-240-T01 was done by Queue 2 batch 26 (PR #1975, open), then frozen by Queue 1 in batch 45 (duplicate job, PR #1978 closed) and again in batch 46 (marked done by hand before a job started). Before freezing, the queue leaves out a step that any queue's batch holds as done or open with a job running, or that an open PR names (title, branch, or its task file's prs), and says so in the freeze note ('taken by Queue 2 batch 26, PR #1975'), like the existing 'taken' notes (src/queues.ts:368). Uses NERV's own queue tables first, gh only for open PRs. Tests: a step done in another queue, a step with a running job, a step named by an open PR, each left out with its note; a step with none of these frozen as before",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2051 merged on green CI (run 50470710764)."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,8 +26,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Implemented 2026-12-19 in #2051: QueueStore.plan holds a step done in any queue (with or without a PR), open in another queue, or named by an open PR (ShippedReader.readOpen, or its record); failing test first in test/queue-freeze-taken.test.ts, join test/queue-freeze-taken-join.test.ts.",
-    "reviewed": "2026-12-19",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Implemented 2026-12-19 in #2051: QueueStore.plan holds a step done in any queue (with or without a PR), open in another queue, or named by an open PR (ShippedReader.readOpen, or its record); failing test first in test/queue-freeze-taken.test.ts, join test/queue-freeze-taken-join.test.ts. Closed 2026-12-21 (closing sweep #2282): #2051 merged on green CI (run 50470710764). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
     "agentHours": 0
   },
   "category": "code",
@@ -38,6 +39,10 @@
     {
       "pr": 2051,
       "note": "implemented: done, running or open-PR steps held, freeze note names where"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [
