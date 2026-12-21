@@ -8,7 +8,8 @@
   "acceptance": [
     "The owner names the model, size and quantisation the colleague used",
     "2026-12-10, the owner named the model: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp (Qwen4 35B-A3B, a mixture of experts with 3B active; oQ 4-bit quantisation with an MTP head; 7 safetensors files, 35.2 GB on disk per the Hugging Face API, more than the 36 GB Mac can hold in memory beside macOS, hence the SSD)",
-    "A measured run on Neo Tokyo-3 (M3 Pro, 36 GB): tokens per second, time to first token, memory and SSD reads, the Mac's responsiveness during the run, and a Gauntlet pack score; written in docs/evaluations/ and added to model-splitting.md's comparison table, as input for the owner's decision F-116-T02"
+    "A measured run on Neo Tokyo-3 (M3 Pro, 36 GB): tokens per second, time to first token, memory and SSD reads, the Mac's responsiveness during the run, and a Gauntlet pack score; written in docs/evaluations/ and added to model-splitting.md's comparison table, as input for the owner's decision F-116-T02",
+    "Owner 2026-12-21 in chat: \"put it at top of nights queue (when other requirements are ok)\": night order 1, first night run: needs about 45 GB free on Neo Tokyo-3 for the 35.2 GB model (33 GB free on 2026-12-21; the owner frees the disk) and oMLX (Homebrew jundot/omlx, installed 2026-12-21); a night when the queues pause. Category night-run, so day queues never take it."
   ],
   "dependsOn": [],
   "resources": [
@@ -31,7 +32,7 @@
     "reviewed": "2026-12-10",
     "agentHours": 2
   },
-  "category": "research",
+  "category": "night-run",
   "prs": [
     {
       "pr": 1421,
@@ -40,6 +41,10 @@
     {
       "pr": 1442,
       "note": "model named"
+    },
+    {
+      "pr": 2268,
+      "note": "owner night order recorded"
     }
   ],
   "areas": [

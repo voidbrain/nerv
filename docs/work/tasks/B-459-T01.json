@@ -6,7 +6,8 @@
   "goal": "Failing test first: find what overlaps the River elements during axe in CI and settle it",
   "status": "implemented",
   "acceptance": [
-    "The overlapping element is named (a sticky header, a tooltip, a band) and the test waits for a settled layout or scrolls the element clear before axe, or the River stops overlapping it; ten CI runs of browser-extended without the failure; no axe rule disabled"
+    "The overlapping element is named (a sticky header, a tooltip, a band) and the test waits for a settled layout or scrolls the element clear before axe, or the River stops overlapping it; ten CI runs of browser-extended without the failure; no axe rule disabled",
+    "2026-12-21: ready (owner: close the River first; River agents claim it)"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1992,
       "note": "recorded"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
     },
     {
       "pr": 2273,

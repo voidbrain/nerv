@@ -8,7 +8,8 @@
   "acceptance": [
     "In a night model plan on a quiet Mac (no owner use of the local model), from a development worktree at origin/main, never ~/.nerv-app: node tools/gauntlet.mjs model-run --profile=evals/gauntlet/profiles/gemma4-26b.json --pack=cad-3d --only=slicer-wall-layers-regression,tolerance-shrinkage-compensation-holdout,spacer-cylinder-regression,l-bracket-regression,open-tray-holdout,flanged-bushing-holdout --allow-models --execute --fresh --out=<new report>, then node tools/gauntlet.mjs ledger --report=<report> --pack=cad-3d",
     "slicer-wall-layers-regression used the whole 2,048-token reply twice (evening 58 to 72 s, night 52 s); if it errors again it stops the run, so the other five run with --only without it",
-    "The result is added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and F-126"
+    "The result is added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and F-126",
+    "Owner 2026-12-21 in chat: \"put it at top of nights queue (when other requirements are ok)\": night order 4, after the Qwen 4 and real-work nights. Category night-run, so day queues never take it."
   ],
   "dependsOn": [
     "F-126-T02"
@@ -40,8 +41,14 @@
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
-  "category": "evaluation",
+  "category": "night-run",
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 2268,
+      "note": "owner night order recorded"
+    }
   ]
 }
