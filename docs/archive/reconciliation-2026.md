@@ -1360,3 +1360,9 @@ Merge train #2270: #2258, #2264, merged together from main and tested by one CI 
 ## 2026-12-21 — merge train #2274
 
 Merge train #2274: #2272, #2271, #2269, #2267, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — main `da46e29`
+
+117 PRs #1913–#2275 merged on green CI (statusCheckRollup read for each); trains and records-only PRs are named by their entries. 26 records and 63 steps closed; the records are listed in the sweep note below.
+
+Closing sweep 2026-12-21 (branch records/closing-sweep-2026-12-21b, records-only PR #2282). Closed records: B-352, B-368, B-387, B-409, B-424, B-432, B-438, B-453, B-454, B-469, B-470, B-478, B-480, B-482, B-483, B-484, B-487, B-490, B-495, B-496, B-499, B-500, B-502, F-228, F-229, F-252. Each closed step's acceptance is automated and names its implementing PR and that PR's green CI run. Flake history read from the 36 failed CI runs since 2026-12-20 14:00Z (108 green since): the queue-jobs-join race ('This card is not the card') did not recur after #2036 and #2210 (B-444-T04, B-444-T08); test/workshop-calendar-paste.browser.mjs last failed before #2221 (B-496-T01); test/queue-standing-grant.test.ts:293 last failed before #2231 (B-499-T01, B-500-T01). Found with merged code and a stale status: F-121-T08, B-467-T01 and B-483-T01 (closed), F-121-T06 and F-121-T09 (marked implemented, kept). Kept implemented with what is left in the step: B-418-T01 (real run on the Mac), B-441-T06 and F-181-T51 (River mock check), F-174-T14, F-174-T17, F-174-T20 (owner design approval), F-185-T37 (live service), F-193-T03 (no caller yet), F-239-T03 (trains run as pull_request on train/* branches, so NERV_FULL_CHECKS stayed false on train run 50773830081), and 120 steps whose earlier sweep notes still hold (F-121-T07 closed: its LAN print ran on 2026-12-20).
