@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-484",
-  "kind": "bug",
-  "title": "Flaky browser test: + Queue reads the saved settings once after the second save",
-  "priority": "P2",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}
