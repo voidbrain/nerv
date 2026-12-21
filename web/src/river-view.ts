@@ -1506,7 +1506,14 @@ export class RiverView {
   );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
-    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds());
+    // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31).
+    const landingHours = new Map(
+      [...new Set(plan.flatMap((b) => b.steps.map((s) => s.id.slice(0, s.id.indexOf(':')))))].flatMap((r) => {
+        const h = this.store.landingRepos()?.[r] ?? this.store.landingHours();
+        return typeof h === 'number' ? [[r, h] as const] : [];
+      }),
+    );
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), { landing: landingHours });
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();

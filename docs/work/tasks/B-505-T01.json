@@ -4,10 +4,11 @@
   "parent": "B-505",
   "title": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
   "goal": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The River's completion time for a batch includes, or shows separately, the landing time of its steps' PRs (measured from recent trains) and the waits it already knows (PR limit, repository lock, drain, Stuck); a failing test first in the batch-river tests.",
-    "Reuse F-170-T24's measured landing time per repository (as the Landing zone's expected merge and F-170-T19's forecast do), never a new estimate; related open steps: F-191-T04 (Timeline), F-238-T05 (landing read covers every shown PR)"
+    "Reuse F-170-T24's measured landing time per repository (as the Landing zone's expected merge and F-170-T19's forecast do), never a new estimate; related open steps: F-191-T04 (Timeline), F-238-T05 (landing read covers every shown PR)",
+    "2026-12-21 implemented on branch queue/q1-b202 (failing test commit 362beae90, then the fix; PR opened by NERV): riverTimes (src/batch-river.ts) takes { landing, holds }: landing is each repository's measured landing hours (the River view passes landingRepos, else landingHours, from the forecast store: F-170-T24/T31), added after a batch's last step before the queue's next batch starts, and returned as `landed` by batch id; holds is when a queue's known wait ends, its steps start no earlier. Test: test/batch-river.test.ts. Not done: the River view passes only landing, not holds: it has no read yet of a queue's PR-limit, repository-lock, drain or Stuck wait end, so those waits are still not in the times; and `landed` is not drawn yet. B-505 stays open until both are wired. Not verified on the live service."
   ],
   "dependsOn": [],
   "resources": [

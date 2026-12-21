@@ -441,19 +441,27 @@ export interface RiverStepTime {
  * then the batch's other open steps in its order, each after the one before, then the queue's later batches the same
  * way, each starting where the one before ends. Within the queue's run: a step that would start at or after the run's
  * end (`ends`, by queue) gets no time, nor anything after it. A queue with no running batch is left to the forecast.
+ * B-505-T01: `landing` (hours per repository, F-170-T24's measured median, as the forecast uses it) puts each batch's PR
+ * landing after its steps, the longest of its repositories, before the queue's next batch (`landed`, by batch id, is
+ * when it lands); `holds` (by queue) is when a wait the queue already knows (PR limit, repository lock, drain, Stuck) ends.
  */
 export function riverTimes(
   plan: readonly RiverPlanBatch[],
   active: ReadonlyMap<string, string>,
   now: number,
   ends: ReadonlyMap<number, number> = new Map(),
-): { steps: Map<string, RiverStepTime>; starts: Map<string, number> } {
+  {
+    landing = new Map(),
+    holds = new Map(),
+  }: { landing?: ReadonlyMap<string, number>; holds?: ReadonlyMap<number, number> } = {},
+): { steps: Map<string, RiverStepTime>; starts: Map<string, number>; landed: Map<string, number> } {
   const steps = new Map<string, RiverStepTime>();
   const starts = new Map<string, number>();
+  const landed = new Map<string, number>();
   const timed = new Set(plan.filter((b) => b.zone === 'running').map((b) => b.queue));
   for (const queue of timed) {
     const end = ends.get(queue) ?? Infinity;
-    let at = now;
+    let at = Math.max(now, holds.get(queue) ?? now);
     for (const b of plan.filter((x) => x.queue === queue).sort((x, y) => x.round - y.round)) {
       const open = b.steps.filter((s) => !s.done && !s.skipped);
       const first = open.find((s) => s.id === active.get(b.id));
@@ -465,9 +473,14 @@ export function riverTimes(
         steps.set(s.id, { start: at, end: until });
         at = until;
       }
+      const hours = Math.max(0, ...open.map((s) => landing.get(s.id.slice(0, s.id.indexOf(':'))) ?? 0));
+      if (open.length && hours) {
+        at += hours * 3_600_000;
+        landed.set(b.id, at);
+      }
     }
   }
-  return { steps, starts };
+  return { steps, starts, landed };
 }
 
 /** The distinct blocks open steps reach, in the Workshop order: the blockers on the river's road. */
