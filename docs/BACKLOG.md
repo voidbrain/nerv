@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 0 | 3 | 0 |
+| **This week** | 2 | 0 | 4 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 127 | 169 |
+| **Open** | 127 | 170 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 992 h agent + 32.75 h owner across 641 open steps of 123 features and 125 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 996 h agent + 32.75 h owner across 642 open steps of 123 features and 126 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1514,9 +1514,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-438-T01 — A coding job's PR does not name its own number, so check:pr-record fails every job PR (Planned).
+💻 **→** Next: B-438-T02 — NERV keeps a queue job PR it could not name, and the PR poller retries the naming (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1528,8 +1528,16 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-438-t01"></a>B-438-T01 — A coding job's PR does not name its own number, so check:pr-record fails every job PR | — | 0 h | 2 h | Planned | coding-agents | [PR #1893](https://github.com/voidbrain/nerv/pull/1893) record |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+| 🟡 Medium | <a id="b-438-t02"></a>B-438-T02 — NERV keeps a queue job PR it could not name, and the PR poller retries the naming | — | 0 h | 2 h | Implemented; verification pending | coding-agents | [PR #2225](https://github.com/voidbrain/nerv/pull/2225) fix |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-438-t01"></a>B-438-T01 — A coding job's PR does not name its own number, so check:pr-record fails every job PR | — | 0 h | Completed | [PR #1893](https://github.com/voidbrain/nerv/pull/1893) record; [PR #2225](https://github.com/voidbrain/nerv/pull/2225) closed as superseded by B-467-T04 |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1538,7 +1546,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-438-T01: [PR #1893](https://github.com/voidbrain/nerv/pull/1893) record. — |
+| PR / evidence | Steps: B-438-T01: [PR #1893](https://github.com/voidbrain/nerv/pull/1893) record; [PR #2225](https://github.com/voidbrain/nerv/pull/2225) closed as superseded by B-467-T04 · B-438-T02: [PR #2225](https://github.com/voidbrain/nerv/pull/2225) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -5326,7 +5334,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/B-460.md)
+[Full notes & evidence](work/records/B-460.md) · [Notes](work/notes/B-460/)
 
 | Field | Value |
 |---|---|
@@ -7426,6 +7434,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-501"></a>[🐞 B-501](#top)
+
+**Job worktrees stay on disk after their PR merges**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees (Planned).
+
+| | |
+|---|---|
+| **Issue** | Evidence 2026-12-21 about 01:30 CET. Coding-job worktrees in ~/Projects/NERV/NERV.worktrees/job-* (and old lane worktrees) stay on disk after their PR merges. There were about 300 worktrees; 191 were clean, idle more than 6 h, used by no process and had HEAD already in origin/main, holding 19.0 GB. Free disk had fallen to 13.1 GB, under the queue supervisor's DISK_MIN_FREE_GB = 20 (src/queue-supervisor.ts, B-440-T01), so all five queues held at 'waits for disk space' for the evening. tools/worktree-sweep.mjs (dry run, also with --idle 1) removed nothing: it only drops installs and kept every worktree ('no installs: kept'); it never removes merged worktrees. The keeper removed the 191 by hand (git worktree remove --force, branches kept); free disk went 15 GB to 34 GB. Related, not duplicated: B-407 (install-deps disk guard), B-440 (disk guard), F-239 (three jobs per repo multiplies worktrees). No existing record covers job worktree cleanup (searched records 2026-12-21). |
+| **Reproduce** | Let a few coding jobs merge their PRs, then run node tools/worktree-sweep.mjs (dry run, also --idle 1): every merged, clean, idle job worktree is listed as kept and stays under NERV.worktrees/. |
+| **Check** | A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-501-t01"></a>B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees | — | 0 h | 4 h | Planned | coding-agents | [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-501.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-501-T01: [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="f-090"></a>[✨ F-090](#top)
 
 **Resume interrupted coding work without the editor**
@@ -8981,18 +9030,18 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-245-t02"></a>F-245-T02 — Architecture runtime section generated from code, with a freshness check | — | 0 h | 4 h | Implemented; verification pending | — | [F-245-T03](#f-245-t03) | one-version | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job |
-| 🟡 Medium | <a id="f-245-t01"></a>F-245-T01 — Registry check: adopt 🦺 Harness:F-157-T01 (entities.json completeness in check:conventions) and complete NERV's registry | — | 0 h | 2 h | Planned | `project-harness:F-157-T01` | — | one-version | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded |
+| 🟡 Medium | <a id="f-245-t01"></a>F-245-T01 — Registry check: adopt 🦺 Harness:F-157-T01 (entities.json completeness in check:conventions) and complete NERV's registry | — | 0 h | 2 h | Planned | `project-harness:F-157-T01` | — | one-version | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2208](https://github.com/voidbrain/nerv/pull/2208) hold recorded |
 | 🟡 Medium | <a id="f-245-t03"></a>F-245-T03 — Adopt 🦺 Harness F-156: declare NERV's architecture boundary files and generated section | — | 0 h | 2 h | Planned | `project-harness:F-156-T01`, [F-245-T02](#f-245-t02) | — | maintenance | [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 8 h | 0 of 3 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-245.md)
+[Full notes & evidence](work/records/F-245.md) · [Notes](work/notes/F-245/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-245-T01: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded · F-245-T02: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job · F-245-T03: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded. — |
+| PR / evidence | Steps: F-245-T01: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2208](https://github.com/voidbrain/nerv/pull/2208) hold recorded · F-245-T02: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded; [PR #2013](https://github.com/voidbrain/nerv/pull/2013) queue coding job · F-245-T03: [PR #1966](https://github.com/voidbrain/nerv/pull/1966) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |

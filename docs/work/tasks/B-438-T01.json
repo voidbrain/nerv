@@ -4,9 +4,10 @@
   "parent": "B-438",
   "title": "A coding job's PR does not name its own number, so check:pr-record fails every job PR",
   "goal": "A coding job's PR does not name its own number, so check:pr-record fails every job PR",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A job PR opened by NERV passes check:pr-record without a hand edit: NERV adds {pr, note} to the step's task file prs in a commit on the PR branch right after opening it; failing test first across the PR opener and the task file."
+    "A job PR opened by NERV passes check:pr-record without a hand edit: NERV adds {pr, note} to the step's task file prs in a commit on the PR branch right after opening it; failing test first across the PR opener and the task file.",
+    "2026-12-20, closed as superseded by B-467-T04 (implemented, PRs #2057 and #2155): NERV names the PR it opens in the step's task file in a commit on the PR branch, with a failing test first; no actual: superseded, nothing was done here. 14 of the 15 job PRs opened after it was installed (2026-12-20 08:57) were named by NERV; #2167 opened 7 s before the install. The one miss left, a naming push that failed once with no retry (#2215), is B-438-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,15 +26,19 @@
   "effort": {
     "size": "medium",
     "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. 2026-12-20: superseded by B-467-T04; no actual: superseded, nothing was done.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1893,
       "note": "record"
+    },
+    {
+      "pr": 2225,
+      "note": "closed as superseded by B-467-T04"
     }
   ],
   "areas": [
