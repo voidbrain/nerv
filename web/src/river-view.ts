@@ -41,6 +41,8 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
+  knownWaitEnds,
+  repoLanding,
   heldSkipSteps,
   laneStatus,
   laneRuns,
@@ -1009,9 +1011,9 @@ export class RiverView {
         .replace('{project}', several ? name : '')
         .trim();
       // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
-      const hours = this.store.landingRepos()?.[x.repo] ?? this.store.landingHours();
+      const hours = this.repoHours(x.repo);
       const expected =
-        !x.landed && x.startedAt && typeof hours === 'number'
+        !x.landed && x.startedAt && hours !== null
           ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, this.now, lang))
           : null;
       // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
@@ -1350,6 +1352,10 @@ export class RiverView {
     const word = ownerKindWord(kind, this.t());
     return word && `${ownerFace(kind)} ${word}`;
   }
+  /** B-505-T01: a repository's measured landing hours (F-170-T24/T31), for the trains' expected merge and the times. */
+  private repoHours(repo: string): number | null {
+    return repoLanding(repo, this.store.landingRepos(), this.store.landingHours());
+  }
   private eta(at: number): string {
     const day = isoDay(at);
     return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
@@ -1505,7 +1511,19 @@ export class RiverView {
   );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
-    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds());
+    // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
+    // queue held by the PR limit or a repository lock starts once the first train in flight lands.
+    const repoIds = new Set(
+      plan.flatMap((b) => b.steps.flatMap((s) => (s.id.includes(':') ? [s.id.split(':')[0]!] : []))),
+    );
+    const landingHours = new Map(
+      [...repoIds].flatMap((r) => {
+        const h = this.repoHours(r);
+        return h === null ? [] : [[r, h] as const];
+      }),
+    );
+    const holds = knownWaitEnds([...this.health().values()], this.landing(), (r) => this.repoHours(r), this.now);
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), { landing: landingHours, holds });
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
@@ -1607,7 +1625,12 @@ export class RiverView {
             }),
         dependsOn: this.dependencyLines() ? b.dependsOn : [],
         // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
-        ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),
+        // B-505-T01: else the batch's own end, its PRs' landing included.
+        ...(b.zone === 'running' && landing
+          ? { lands: t.rvLands }
+          : times.ends.has(b.id)
+            ? { lands: t.rvLandsAt.replace('{time}', this.eta(times.ends.get(b.id)!)) }
+            : {}),
       };
     });
   }
