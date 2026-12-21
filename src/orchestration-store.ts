@@ -75,7 +75,15 @@ const CHUNK_MOVES: Record<ChunkStatus, ChunkStatus[]> = {
 /** §1: the review-round limit; the plan's limits are validatePlan's. */
 const REVIEW_ROUNDS = { default: 3, ceiling: 5 };
 /** §1: `maxHandoffPayloadBytes`; a longer summary is cut and refers to its full text (a store with a `spill`), else refused. */
-const MAX_SUMMARY_BYTES = 65_536;
+export const MAX_SUMMARY_BYTES = 65_536;
+
+/** The first `bytes` bytes of `text`, cut at a character boundary. */
+export function cutToBytes(text: string, bytes: number): string {
+  const head = Buffer.from(text).subarray(0, Math.max(0, bytes)).toString('utf8');
+  let end = head.length;
+  while (end > 0 && head.charCodeAt(end - 1) === 0xfffd) end--; // a character cut in half decodes to U+FFFD
+  return head.slice(0, end);
+}
 const ROLES: Role[] = ['coordinator', 'coder', 'reviewer', 'owner'];
 const VERDICTS: Verdict[] = ['approve', 'request_changes', 'escalate'];
 
@@ -207,12 +215,11 @@ export class OrchestrationStore {
     if (!this.spill || typeof h.summary !== 'string' || Buffer.byteLength(h.summary) <= MAX_SUMMARY_BYTES) return h;
     const ref = this.spill(h.summary);
     const note = `\n[summarised: the full text is ${ref}]`;
-    const head = Buffer.from(h.summary)
-      .subarray(0, MAX_SUMMARY_BYTES - Buffer.byteLength(note))
-      .toString('utf8');
-    let end = head.length;
-    while (end > 0 && head.charCodeAt(end - 1) === 0xfffd) end--; // a character cut in half decodes to U+FFFD
-    return { ...h, summary: head.slice(0, end) + note, artifactRefs: [...(h.artifactRefs ?? []), ref] };
+    return {
+      ...h,
+      summary: cutToBytes(h.summary, MAX_SUMMARY_BYTES - Buffer.byteLength(note)) + note,
+      artifactRefs: [...(h.artifactRefs ?? []), ref],
+    };
   }
 
   /** A run from a plan validated first (F-193-T01): an invalid plan creates nothing. Its pieces start pending. */

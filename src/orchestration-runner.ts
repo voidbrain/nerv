@@ -9,7 +9,15 @@
  */
 import { ItemLockCancelledError, ItemLockUncertainError, type ItemLockManager } from './item-locks.ts';
 import { ModelBudgetCancelledError, type ModelBudget } from './model-budget.ts';
-import type { ChunkStatus, HandoffInput, OrchestrationStore, RunStatus, StopReason } from './orchestration-store.ts';
+import {
+  cutToBytes,
+  MAX_SUMMARY_BYTES,
+  type ChunkStatus,
+  type HandoffInput,
+  type OrchestrationStore,
+  type RunStatus,
+  type StopReason,
+} from './orchestration-store.ts';
 
 export const DEFAULT_MAX_CONCURRENT_CHUNKS = 2;
 /** §1: `chunkWallTimeoutMs` default and hard ceiling. */
@@ -51,6 +59,15 @@ export interface OrchestrationRunnerOptions {
 type Turn = PieceTurn & { stepSignal: AbortController; partial: () => string | undefined };
 const OPEN: ChunkStatus[] = ['queued', 'coding', 'reviewing', 'refining'];
 const text = (err: unknown) => (err instanceof Error ? err.message : String(err));
+/** §1 `maxHandoffPayloadBytes`: a partial output that would not fit the handoff is cut, and says how much was kept. */
+function partialText(partial: string | undefined, bytes: number): string {
+  if (partial === undefined) return 'none';
+  const size = Buffer.byteLength(partial);
+  if (size <= bytes) return partial;
+  const note = ` [cut: the first BYTES of ${size} bytes kept]`;
+  const head = cutToBytes(partial, bytes - Buffer.byteLength(note) - 8);
+  return head + note.replace('BYTES', String(Buffer.byteLength(head)));
+}
 
 export class OrchestrationRunner {
   private readonly o: OrchestrationRunnerOptions;
@@ -167,13 +184,18 @@ export class OrchestrationRunner {
     return turn;
   }
 
-  /** One piece: item locks, then the model lease, then the step under its wall-clock timeout. Never rejects. */
+  /**
+   * One piece: item locks, then the model lease, then the step under its wall-clock timeout. Rejects only when the
+   * store refuses to record the piece's stop while the run is still running, so that error reaches `run()`'s caller.
+   */
   private async step(turn: Turn, runSignal: AbortSignal): Promise<void> {
     const { store, locks, budget, model } = this.o;
     const { runId, chunkId } = turn;
     const stop = (to: 'failed' | 'blocked', reason: StopReason, summary: string) => {
-      const chunk = store.run(runId)?.chunks.find((c) => c.chunkId === chunkId);
-      if (!chunk || !OPEN.includes(chunk.status)) return;
+      const run = store.run(runId);
+      const chunk = run?.chunks.find((c) => c.chunkId === chunkId);
+      // The run ended under the step (cancelled or failed): nothing more to record on the piece.
+      if (run?.status !== 'running' || !chunk || !OPEN.includes(chunk.status)) return;
       store.move(runId, chunkId, to, { reason, handoff: { from: 'coordinator', to: 'owner', summary } });
     };
     const releases: (() => void)[] = [];
@@ -201,23 +223,20 @@ export class OrchestrationRunner {
       if (!runSignal.aborted && after && OPEN.includes(after.status))
         stop('failed', 'step_failed', `the step ended while the piece was ${after.status}, without a final state.`);
     } catch (err) {
-      try {
-        if (err instanceof ItemLockUncertainError)
-          stop('blocked', 'uncertain_effect', `${err.message} (${err.record.owner}, expired ${err.record.expiredAt}).`);
-        else if (timedOut) {
-          const started = store.run(runId)?.chunks.find((c) => c.chunkId === chunkId)?.mutationStartedAt;
-          const note = `timed out after ${this.timeoutMs} ms; partial output: ${turn.partial() ?? 'none'}.`;
-          if (started) stop('blocked', 'uncertain_effect', `${note} A mutating call had started at ${started}.`);
-          else stop('failed', 'step_timeout', note);
-        } else if (!(
-          runSignal.aborted ||
-          err instanceof ItemLockCancelledError ||
-          err instanceof ModelBudgetCancelledError
-        ))
-          stop('failed', 'step_failed', `the step failed: ${text(err)}`);
-      } catch {
-        /* the run ended under the step (cancelled or failed): nothing more to record on the piece */
-      }
+      if (err instanceof ItemLockUncertainError)
+        stop('blocked', 'uncertain_effect', `${err.message} (${err.record.owner}, expired ${err.record.expiredAt}).`);
+      else if (timedOut) {
+        const started = store.run(runId)?.chunks.find((c) => c.chunkId === chunkId)?.mutationStartedAt;
+        const head = `timed out after ${this.timeoutMs} ms; partial output: `;
+        const tail = started ? `. A mutating call had started at ${started}.` : '.';
+        const note = head + partialText(turn.partial(), MAX_SUMMARY_BYTES - Buffer.byteLength(head + tail)) + tail;
+        stop(started ? 'blocked' : 'failed', started ? 'uncertain_effect' : 'step_timeout', note);
+      } else if (!(
+        runSignal.aborted ||
+        err instanceof ItemLockCancelledError ||
+        err instanceof ModelBudgetCancelledError
+      ))
+        stop('failed', 'step_failed', `the step failed: ${text(err)}`);
     } finally {
       clearTimeout(timer);
       for (const release of releases.reverse()) release();
