@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-436-T05",
+  "parent": "B-436",
+  "title": "Failing test, then fix: a coding job's start and adopt run git synchronously on the nervous event loop",
+  "goal": "Failing test, then fix: a coding job's start and adopt run git synchronously on the nervous event loop",
+  "status": "planned",
+  "acceptance": [
+    "Measured 2026-12-21 09:59-10:01 CET: GET /api/approvals took 1.1-2.9 s every ~30 s while the nervous process ran git worktree add and other git calls for queue job starts (Q3 bricks:B-073-T03, bricks:F-017-T33); bursts of starts (after the 09:07 update and the 09:29 restart of Q1/Q2) passed the 5000 ms RPC limit: approvals.pending, kaji.bases, Telegram delivery and card cleanup timed out, and the owner's approval in chat timed out",
+    "A failing test first: while a coding job starts (a git that takes longer than 5 s, faked), another nervous RPC answers within its limit",
+    "The fix: src/coding-job.ts's start and adopt git calls (execFileSync worktree add, read-tree, init, rev-parse, config) run asynchronously or in a worker, so the nervous event loop never blocks on git; B-436-T03 keeps push_pr"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2269,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

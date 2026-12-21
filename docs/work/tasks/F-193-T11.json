@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-193-T11",
+  "parent": "F-193",
+  "title": "Owner: review docs/decisions/specialist-orchestration.md",
+  "goal": "Owner: review docs/decisions/specialist-orchestration.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/specialist-orchestration.md, written by F-193-T03 on branch coding/f-193-t03-b925d2f5, and answers ok, changes or no in chat; the answer and its date go in F-193's Notes."
+  ],
+  "dependsOn": [
+    "F-193-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/decisions/specialist-orchestration.md"
+}
