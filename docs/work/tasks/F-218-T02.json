@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-218-T02",
+  "parent": "F-218",
+  "title": "Design review of docs/design/F-218-T01.md (offer at the refusal)",
+  "goal": "Design review of docs/design/F-218-T01.md (offer at the refusal)",
+  "status": "planned",
+  "acceptance": [
+    "A fresh-context review on the strongest model (security and design) posts APPROVE or CHANGES with the head commit, and the verdict is written into docs/design/F-218-T01.md, \"Design review\"; it answers the note's three open points"
+  ],
+  "dependsOn": [
+    "F-218-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
