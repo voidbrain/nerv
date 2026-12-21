@@ -132,6 +132,8 @@ describe(
       const runtime = new Runtime(databasePath(home), undefined, home, {
         codingAgentLog: log,
         openPrs: () => ({ open: 0 }),
+        // B-500: the disk guard (B-440-T01) reads a fixed free space, not the machine's: under 20 GB it holds the card.
+        freeGB: () => 100,
       });
       const token = 'j'.repeat(32);
       const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });

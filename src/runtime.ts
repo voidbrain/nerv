@@ -244,11 +244,14 @@ export class Runtime implements StoreApi {
       codingAgentLog?: string;
       /** F-185-T04 (tests only): the queue supervisor's open PR count instead of `gh`. */
       openPrs?: (repo: string) => OpenPrCount;
+      /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
+      freeGB?: () => number;
     } = {},
   ) {
     this.database = database;
     this.home = home;
     this.testOpenPrs = test.openPrs;
+    this.testFreeGB = test.freeGB;
     if (test.bambuLaunchLog && !home) throw new Error('bambuLaunchLog needs a data home.');
     this.nervous = new ProcessClient(
       new URL('./nervous-process.ts', import.meta.url),
@@ -1943,6 +1946,7 @@ export class Runtime implements StoreApi {
     return readQueueConfirm({ home: this.home, toolsProcess: () => this.toolsProcess() }, this.queues(), queue);
   }
   private readonly testOpenPrs?: (repo: string) => OpenPrCount;
+  private readonly testFreeGB?: () => number;
   private queueSupervisorValue?: QueueSupervisor;
   /**
    * F-185-T04: the queue supervisor (docs/design/F-185-T04.md): cards through this runtime's gate, steps started in the
@@ -2013,7 +2017,7 @@ export class Runtime implements StoreApi {
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
         ? {
-            freeGB: () => freeGB(home),
+            freeGB: this.testFreeGB ?? (() => freeGB(home)),
             sweep: async (repo: string) => {
               const found = config()?.codingRepos?.find((r) => r.id === repo);
               if (found) await sweepRepo(found.localPath);

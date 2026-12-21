@@ -14,7 +14,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener } from './coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -371,6 +371,13 @@ export class Store {
   }
   watchPr(url: string, reviewClass?: ReviewClass): void {
     this.prThreads.watch(url, reviewClass);
+  }
+  /**
+   * B-438-T02: a PR NERV opened but could not name in its step's record: kept for the PR poller, which tries again
+   * within a minute and tells the owner only if it gives up (F-249: one notice per incident).
+   */
+  prNotNamed(naming: PrNaming, error: string): void {
+    this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
@@ -1752,6 +1759,8 @@ export class Store {
     this.queueStore ??= new QueueStore(this.db);
     return this.queueStore;
   }
+  /** B-499: the clock the queue grant executors check card ends against: the real time; tests pin the supervisor's. */
+  queueNow: () => Date = () => new Date();
   /** F-185-T04: the number of queues that run: the saved Queues in parallel; none saved, none run. */
   private queueCount(): number {
     return this.forecastSettings().get().queues ?? 0;
@@ -1770,6 +1779,7 @@ export class Store {
       { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
       args,
       approvalId,
+      this.queueNow(),
     );
   }
   /** F-185-T35: the queue.allow_night executor: approves the queue grants proposed with this one card, re-checked. */
@@ -1778,6 +1788,7 @@ export class Store {
       { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
       args,
       approvalId,
+      this.queueNow(),
     );
   }
   /**
