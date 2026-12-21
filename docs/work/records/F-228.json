@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-228",
-  "kind": "feature",
-  "title": "Package requests: a job that needs an npm package asks, NERV installs it outside the sandbox after a gate",
-  "priority": "P2",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}
