@@ -115,7 +115,7 @@ export interface ReminderBackend {
   watchPr?: (url: string, reviewClass?: ReviewClass) => void;
   /** B-438-T02: keeps a PR NERV opened but could not name in its step's record, and tells the owner. */
   prNotNamed?: (naming: PrNaming, error: string) => void;
-  /** B-509-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
+  /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
   jobPrOpened?: (branch: string, prUrl: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
@@ -1793,7 +1793,7 @@ function executeRaw(
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
       }
-      // B-509-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+      // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
       try {
         backend.jobPrOpened?.(request.branch, pushed.prUrl);
       } catch (e) {

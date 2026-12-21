@@ -32,9 +32,9 @@ const repoWithRemote = () => {
   return { root, repoPath };
 };
 
-// B-509-T01: a queue job marks its step done before its PR exists; NERV opens the PR later from the owner's
+// B-511-T01: a queue job marks its step done before its PR exists; NERV opens the PR later from the owner's
 // coding.push_pr card. That PR is written back to the job's step, so the River's past finds the train that carried it.
-describe('B-509-T01 a queue job PR opened after approval names its step', () => {
+describe('B-511-T01 a queue job PR opened after approval names its step', () => {
   it('the step of the job whose branch the PR opens gets its number, and its past batch sits under that train', async () => {
     const { root, repoPath } = repoWithRemote();
     const jobId = 'b-900-t01-0123abcd';

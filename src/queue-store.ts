@@ -1280,7 +1280,7 @@ export class QueueStore {
   }
 
   /**
-   * B-509-T01: a queue job's PR, opened by NERV after the job marked its step, names that step; a step that already
+   * B-511-T01: a queue job's PR, opened by NERV after the job marked its step, names that step; a step that already
    * names a PR keeps it, and a job id no queue job has changes nothing.
    */
   jobPr(jobId: string, pr: number): void {

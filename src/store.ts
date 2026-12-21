@@ -386,7 +386,7 @@ export class Store {
   prNotNamed(naming: PrNaming, error: string): void {
     this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
   }
-  /** B-509-T01: the PR NERV opened on a queue job's branch names that job's step. */
+  /** B-511-T01: the PR NERV opened on a queue job's branch names that job's step. */
   jobPrOpened(branch: string, prUrl: string): void {
     const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
     const jobId = /^coding\/(.+)$/.exec(branch.trim())?.[1];
