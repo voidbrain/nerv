@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-505-T01",
+  "parent": "B-505",
+  "title": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
+  "goal": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
+  "status": "planned",
+  "acceptance": [
+    "The River's completion time for a batch includes, or shows separately, the landing time of its steps' PRs (measured from recent trains) and the waits it already knows (PR limit, repository lock, drain, Stuck); a failing test first in the batch-river tests."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
