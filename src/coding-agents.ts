@@ -280,22 +280,20 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return (worktree, prompt, signal, onOutput) =>
-    new Promise((resolve, reject) => {
-      // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
-      if (platform === 'win32')
-        return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
-      // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
-      // B-491-T01: so does an opencode job, which has no sandbox of its own.
-      let lent: ReturnType<typeof lendJobGitFolder> | undefined;
-      try {
-        if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
-          lent = lendJobGitFolder(worktree);
-      } catch (e) {
-        return reject(
-          new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`),
-        );
-      }
+  return async (worktree, prompt, signal, onOutput) => {
+    // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
+    if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
+    // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+    // B-491-T01: so does an opencode job, which has no sandbox of its own.
+    // B-436-T05: made with child processes the nervous event loop does not wait for.
+    let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
+    try {
+      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+        lent = await lendJobGitFolder(worktree);
+    } catch (e) {
+      throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
+    }
+    return new Promise((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
@@ -413,4 +411,5 @@ export function createAgentRunner(
         }
       });
     });
+  };
 }

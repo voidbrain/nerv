@@ -4,10 +4,11 @@
   "parent": "F-249",
   "title": "List every proactive Telegram notice with a proposed level; the owner picks which are very important",
   "goal": "Telegram notice levels: only very important messages reach the phone",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "A table in docs/design/telegram-notice-levels.md lists each notice kind NERV sends unasked (sender in src, example text, how many on 2026-12-19 from the log), with a proposed level: important (the owner must act or something is broken: approval cards, a base down, a failed release, a stuck queue), info (outcomes: landed, built, skipped), debug (traces); /log stays the chat-reply trace and is out of scope",
-    "Owner decision: which kinds are important (default proposed: approval cards, a base or the main service down, a stuck or failed queue, security alerts); the owner answers in chat"
+    "Owner decision: which kinds are important (default proposed: approval cards, a base or the main service down, a stuck or failed queue, security alerts); the owner answers in chat",
+    "2026-12-21: ready, owner \"ok\" to F-249 right after B-436 in the order"
   ],
   "dependsOn": [],
   "resources": [
