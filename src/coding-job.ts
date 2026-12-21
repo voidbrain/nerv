@@ -1,6 +1,7 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import type { AgentUsage } from './coding-usage.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -41,6 +42,8 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** F-166-T27: what the agent reported as usage (Claude, Codex), one delta per report; none: nothing was reported. */
+  usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
   /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
@@ -84,6 +87,8 @@ export interface CodingJobResult {
     costUsd: number;
     /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
     unsettledUsd?: number;
+    /** F-166-T27: the agent's usage deltas of this run; an error path carries none (unknown is never zero). */
+    usage?: AgentUsage[];
   };
   limit?: { sessionId: string; resetAt: number };
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
@@ -1332,7 +1337,7 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
-        spend: { tokens: out.tokens, costUsd: out.costUsd },
+        spend: { tokens: out.tokens, costUsd: out.costUsd, ...(out.usage ? { usage: out.usage } : {}) },
       };
     await adopt();
     if (controller.signal.aborted) {
@@ -1343,7 +1348,7 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled before completion' },
-        spend: { tokens: out.tokens, costUsd: out.costUsd },
+        spend: { tokens: out.tokens, costUsd: out.costUsd, ...(out.usage ? { usage: out.usage } : {}) },
       };
     }
     return {
@@ -1356,6 +1361,7 @@ export async function runCodingJobInWorktree(
       spend: {
         tokens: out.tokens,
         costUsd: out.costUsd,
+        ...(out.usage ? { usage: out.usage } : {}),
         ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
       },
       ...(out.limit ? { limit: out.limit } : {}),
