@@ -79,7 +79,7 @@ test('F-154-T03: the report shows route and model per role, including a cloud co
   assert.match(local, /Consultant \(advice before Misato plans\): local · gemma4:12b/);
 });
 
-test('F-154-T03 join: the catalogue lists the three cloud models with their price snapshots for the picker', async () => {
+test('F-154-T03 join: the catalogue lists the cloud models with their price snapshots for the picker', async () => {
   const prices = parsePrices([
     {
       model: 'claude-haiku-5-5',
@@ -131,7 +131,13 @@ test('F-154-T03 join: the catalogue lists the three cloud models with their pric
     { fetch: fetchFn, prices, ledgerPath: '/nonexistent-ledger.json' },
   );
   const cloudModels = cat.models.filter((m) => m.route === 'cloud');
-  assert.deepEqual(cloudModels.map((m) => m.name).sort(), ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+  // F-258-T01: the requirement changed on purpose: Opus 5.6 joined the cloud models.
+  assert.deepEqual(cloudModels.map((m) => m.name).sort(), [
+    'claude-haiku-5-5',
+    'claude-opus-5-5',
+    'claude-opus-5-6',
+    'claude-sonnet-5-5',
+  ]);
   const haiku = cloudModels.find((m) => m.name === 'claude-haiku-5-5')!;
   assert.deepEqual(haiku.price, { input: 0.1, output: 0.5, currency: 'USD' });
   const localModel = cat.models.find((m) => m.route === 'local')!;
@@ -144,7 +150,10 @@ test('F-258-T01: claude-opus-5-6 is offered next to claude-opus-5-5; the default
   const change = parseRoleSet('misato', ['cloud', 'claude-opus-5-6']);
   assert.deepEqual(change, { misato: { route: 'cloud', model: 'claude-opus-5-6' } });
   assert.equal(planModels({ cloud }, change).roles?.misato?.model, 'claude-opus-5-6');
-  assert.equal(planModels({ cloud }, parseRoleSet('misato', ['cloud', 'opus'])).roles?.misato?.model, 'claude-opus-5-5');
+  assert.equal(
+    planModels({ cloud }, parseRoleSet('misato', ['cloud', 'opus'])).roles?.misato?.model,
+    'claude-opus-5-5',
+  );
   assert.equal(validateModels({ cloud: { provider: 'anthropic', enabled: false } }).cloud?.model, 'claude-opus-5-5');
   // Its documented default effort is medium, like Opus 5.5's.
   assert.equal(effortFor('claude-opus-5-6'), 'medium');

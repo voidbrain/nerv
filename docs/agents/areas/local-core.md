@@ -18,7 +18,7 @@
 
   | Parameter | Route | Why it exists | Evidence-based default |
   |---|---|---|---|
-  | `effort` | cloud | Trades answer depth for cost and latency; current Claude models no longer accept temperature or top_p, so validation refuses them on a cloud route | Haiku 5.5 and Opus 5.5 `medium`, Sonnet 5.5 `high` (owner decision 2026-11-27, F-154) |
+  | `effort` | cloud | Trades answer depth for cost and latency; current Claude models no longer accept temperature or top_p, so validation refuses them on a cloud route | Haiku 5.5 and Opus 5.5 `medium`, Sonnet 5.5 `high` (owner decision 2026-11-27, F-154); Opus 5.6 `medium`, its documented API default (F-258-T01) |
   | `think` | local | Thinking on or off decides whether a long answer is cut off: the 26b cad-3d and coding cases ran out of reply with thinking on | `gemma4:26b` off (2026-11-29 night, F-126-T06: coding 4/4 without thinking, 2/4 with) |
   | `numPredict` | local | Reply cap (`num_predict`): whether a long answer is cut off | `gemma4:26b` 4096, `gemma4:12b` 2048 (the F-126-T06/T07 night profiles), `inkling-2-mini:26b-a5b-nvfp4` 4096 (the F-126-T08 night profile) |
   | `numCtx` | local | Context size (`num_ctx`): bounds memory use and what fits in a prompt | `gemma4:26b` 8192 (the F-126-T06 night profiles), `inkling-2-mini:26b-a5b-nvfp4` 8192 (the F-126-T08 night profile) |
