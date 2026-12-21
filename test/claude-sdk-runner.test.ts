@@ -167,17 +167,17 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal((await ask('mcp__other__anything'))?.behavior, 'deny');
   });
 
-  it("B-523-T01: the worktree's AGENTS.md follows the job rules in the system prompt (no setting source loads it)", async () => {
+  it("B-523-T01: the SDK's system prompt appends jobSystemRules for the worktree (no setting source loads AGENTS.md)", async () => {
     const wt = mkdtempSync(join(tmpdir(), 'nerv-b523-sdk-'));
     try {
-      writeFileSync(join(wt, 'AGENTS.md'), '## Rules\nNever print a secret.\n');
+      writeFileSync(join(wt, 'AGENTS.md'), 'planted\n');
       const sdk = fakeSdk(() => success());
       const { deps } = setup();
       await createClaudeSdkRunner({ ...deps, query: sdk.query })(wt, 'p', new AbortController().signal);
       const { options } = sdk.calls[0]!;
       assert.deepEqual(options.settingSources, []);
       assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: jobSystemRules(wt) });
-      assert.match(jobSystemRules(wt), /Never print a secret\./);
+      assert.doesNotMatch(jobSystemRules(wt), /planted/, 'outside a running job no folder AGENTS.md is read');
     } finally {
       rmSync(wt, { recursive: true, force: true });
     }

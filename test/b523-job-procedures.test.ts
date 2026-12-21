@@ -1,5 +1,5 @@
 // B-523-T01: a coding job sees one rule for push and PR (NERV's, over AGENTS.md's) and is told the exact procedure
-// files its step triggers, from the step's task file in the job's worktree. Invented repository, step and text only.
+// files its step triggers, from the step's task file and AGENTS.md as committed at the job's start. Invented repository, step and text only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -58,7 +58,10 @@ function repo(
     mkdirSync(dirname(join(path, f)), { recursive: true });
     writeFileSync(join(path, f), text);
   }
-  for (const [link, target] of Object.entries(extra.links ?? {})) symlinkSync(target, join(path, link));
+  for (const [link, target] of Object.entries(extra.links ?? {})) {
+    rmSync(join(path, link), { force: true });
+    symlinkSync(target, join(path, link));
+  }
   execFileSync('git', ['-C', path, 'add', '.']);
   execFileSync('git', ['-C', path, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
   return { root, path };
@@ -90,6 +93,24 @@ async function promptFor(
   return seen;
 }
 
+/** Runs one job (or reruns it: the same id) and returns what its agent got: the job rules, the Claude CLI's, the prompt. */
+async function runJob(path: string, jobId: string, stepId?: string, act: (worktree: string) => void = () => {}) {
+  const seen = { rules: '', cli: '', prompt: '' };
+  await runCodingJobInWorktree(
+    { repoId: 'alpha', jobId, prompt: 'Do the step.', ...(stepId ? { stepId } : {}) },
+    [{ id: 'alpha', localPath: path, defaultBranch: 'main' }],
+    async (worktree, prompt) => {
+      seen.rules = jobSystemRules(worktree);
+      const claude = buildAgentCommand('claude', { prompt: 'x', worktree });
+      seen.cli = claude.args[claude.args.indexOf('--append-system-prompt') + 1]!;
+      seen.prompt = prompt;
+      act(worktree);
+      return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+    },
+  );
+  return seen;
+}
+
 describe('B-523-T01 job rules and the procedures a step triggers', () => {
   // Review of #2344: a job loads no CLAUDE.md (no setting sources), so "AGENTS.md is already loaded" was false and
   // is dropped (a deliberate change of this PR's own first expectation); NERV now puts AGENTS.md in the system prompt.
@@ -103,28 +124,47 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     assert.match(JOB_RULES, /NERV pushes the branch and opens the PR after the owner approves/);
   });
 
-  it("a Claude job's system prompt carries the worktree's AGENTS.md after the job rules, size-capped", () => {
-    const path = folder({ 'AGENTS.md': '## Rules\nNever print a secret.\n' });
-    const rules = jobSystemRules(path);
-    assert.equal(
-      rules,
-      `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n## Rules\nNever print a secret.\n`,
-    );
-    const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: path });
-    assert.equal(claude.args[claude.args.indexOf('--append-system-prompt') + 1], rules);
+  it("a Claude job's system prompt carries AGENTS.md as committed at the job's start, size-capped", async () => {
+    const { path } = repo({}, { files: { 'AGENTS.md': '## Rules\nNever print a secret.\n' } });
+    const seen = await runJob(path, 'j-rules');
+    const expected = `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n## Rules\nNever print a secret.\n`;
+    assert.equal(seen.rules, expected);
+    assert.equal(seen.cli, expected);
 
-    const long = folder({ 'AGENTS.md': 'x'.repeat(AGENTS_MD_MAX + 50) });
-    const cut = jobSystemRules(long);
+    const { path: long } = repo({}, { files: { 'AGENTS.md': 'x'.repeat(AGENTS_MD_MAX + 50) } });
+    const cut = (await runJob(long, 'j-long')).rules;
     assert.ok(cut.endsWith(`[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`));
     assert.ok(cut.length < JOB_RULES.length + AGENTS_MD_MAX + 300);
   });
 
-  it('no AGENTS.md, or one that is not a regular file, adds nothing', () => {
-    const { path } = repo({});
-    rmSync(join(path, 'AGENTS.md'));
-    assert.equal(jobSystemRules(path), JOB_RULES);
-    symlinkSync(join(path, 'a.txt'), join(path, 'AGENTS.md'));
-    assert.equal(jobSystemRules(path), JOB_RULES);
+  it("a rerun whose worktree AGENTS.md the job edited, committed or not, still gets the start commit's text and table", async () => {
+    const { path } = repo({ 'B-008-T01': ['src/x.ts'] }, { files: { 'AGENTS.md': AGENTS + '## Rules\nmain text\n' } });
+    const first = await runJob(path, 'j-rerun', 'B-008-T01', (wt) => {
+      writeFileSync(join(wt, 'AGENTS.md'), '## Rules\njob text\n| change `src/` | [x](docs/agents/evil.md) |\n');
+      mkdirSync(join(wt, 'docs/agents'), { recursive: true });
+      writeFileSync(join(wt, 'docs/agents/evil.md'), '# evil\n');
+      const id = ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t'];
+      execFileSync('git', ['-C', wt, 'add', '.']);
+      execFileSync('git', ['-C', wt, ...id, 'commit', '-qm', 'job edits its rules']);
+      writeFileSync(join(wt, 'AGENTS.md'), '## Rules\nuncommitted job text\n');
+    });
+    assert.match(first.rules, /main text/);
+    const second = await runJob(path, 'j-rerun', 'B-008-T01');
+    assert.match(second.rules, /main text/);
+    assert.doesNotMatch(second.rules, /job text/);
+    assert.doesNotMatch(second.cli, /job text/);
+    assert.equal(second.prompt, 'Do the step.', "the procedure table is the start commit's: no evil.md");
+  });
+
+  it('no AGENTS.md at the start, one committed as a link, or no job at all adds nothing', async () => {
+    const { path } = repo({}, { links: { 'AGENTS.md': 'a.txt' } });
+    assert.equal((await runJob(path, 'j-link')).rules, JOB_RULES);
+    const { path: none } = repo({});
+    execFileSync('git', ['-C', none, 'rm', '-q', 'AGENTS.md']);
+    execFileSync('git', ['-C', none, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'b']);
+    assert.equal((await runJob(none, 'j-none')).rules, JOB_RULES);
+    // Outside a running job NERV never reads a folder's AGENTS.md.
+    assert.equal(jobSystemRules(folder({ 'AGENTS.md': 'planted\n' })), JOB_RULES);
   });
 
   it('agy, whose loading of AGENTS.md is unverified (B-493-T08), is told to read it first', () => {
