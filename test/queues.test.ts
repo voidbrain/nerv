@@ -148,6 +148,7 @@ test('F-164-T12: the next step of a queue is the first of its batch that can sta
       step: null,
       waiting: [],
       done: true,
+      skipped: [],
     },
   );
 });
@@ -265,5 +266,6 @@ test('B-449-T01: a step waiting on a prerequisite implemented but not verified, 
     step: null,
     waiting: [{ step: 'alpha:T35', on: 'alpha:T34', queue: 'verification' }],
     done: false,
+    skipped: [],
   });
 });
