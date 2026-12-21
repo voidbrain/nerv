@@ -33,10 +33,6 @@
   "category": "code",
   "prs": [
     {
-      "pr": 2263,
-      "note": "step recorded"
-    },
-    {
       "pr": 2265,
       "note": "fix"
     }
