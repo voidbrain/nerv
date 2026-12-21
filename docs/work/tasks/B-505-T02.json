@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-505-T02",
+  "parent": "B-505",
+  "title": "River times: a drained or Stuck queue's wait moves its batches' times",
+  "goal": "River times: a drained or Stuck queue's wait moves its batches' times",
+  "status": "planned",
+  "acceptance": [
+    "The River's times for a queue that drains or is Stuck (src/queue-hold.ts heldStuck, a drain) start no earlier than when that wait is known to end, from a source NERV already has, never a new estimate; a wait with no known end is shown as such rather than timed; a failing test first in the batch-river tests.",
+    "Split from B-505-T01 (2026-12-21, review of #2276): T01 wired the landing and the PR-limit and repository-lock waits; drain and Stuck have no known end in GET /api/queues/health yet, so naming one needs design first."
+  ],
+  "dependsOn": [
+    "B-505-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
