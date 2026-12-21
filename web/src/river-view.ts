@@ -2073,6 +2073,10 @@ export class RiverView {
         waiting: t.rvPrWaiting,
       },
       checksOf: t.rvChecksOf,
+      // F-181-T50: the train head's CI jobs meter, beside the merged one (🧱 Bricks F-033-T40).
+      jobsDone: t.rvJobsDone,
+      jobsRunning: t.rvJobsRunning,
+      jobsFailed: t.rvJobsFailed,
       // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
       jobs: {
         queued: t.rvJobQueued,
