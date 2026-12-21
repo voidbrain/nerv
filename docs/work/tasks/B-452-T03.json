@@ -47,7 +47,7 @@
   "effort": {
     "size": "large",
     "estimate": "6 h agent",
-    "basis": "Re-estimated 2026-12-21 at planning (#PR): two modules and their tests change (sandbox lists, run-folder set-up and teardown in the adoption path, crash leftover), plus a live sandbox probe and a security review round. Not a measurement.",
+    "basis": "Re-estimated 2026-12-21 at planning (#2339): two modules and their tests change (sandbox lists, run-folder set-up and teardown in the adoption path, crash leftover), plus a live sandbox probe and a security review round. Not a measurement.",
     "reviewed": "2026-12-21",
     "agentHours": 6,
     "baselineAgentHours": 2,
@@ -58,6 +58,10 @@
     {
       "pr": 2069,
       "note": "step recorded"
+    },
+    {
+      "pr": 2339,
+      "note": "plan; made ready"
     }
   ],
   "areas": [
