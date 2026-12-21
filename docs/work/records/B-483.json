@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-483",
-  "kind": "bug",
-  "title": "A chat print request goes to FPVBuddy and Blueprints directly, so the second outside read is refused and no print card comes",
-  "priority": "P1",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}

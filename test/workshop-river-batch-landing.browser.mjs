@@ -83,7 +83,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await until(`!!${tab}`, 10000);
             await evaluate(`${tab}.click()`);
           }
-          // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): fold every queue to read the batch's lines.
+          // F-181-T53 (owner 2026-12-19, "keep the band notes"): stacked, as by default, the band keeps its note line
+          // (🧱 Bricks stackedNote).
+          if (width === 1440) {
+            assert.equal(
+              await evaluate(`document.querySelector('[data-testid="rv-stack-all"]')?.getAttribute('aria-pressed')`),
+              'true',
+              'every band stacked by default',
+            );
+            await until(
+              `(${b2}?.querySelector('.bx-bb-note')?.textContent ?? '').includes(${JSON.stringify(w.line)})`,
+              15000,
+            );
+          }
+          // Then fold every queue to read the batch's lines and open its panel.
           await evaluate(
             `(() => { const all = document.querySelector('[data-testid="rv-stack-all"]'); if (all?.getAttribute('aria-pressed') === 'true') all.click(); })()`,
           );

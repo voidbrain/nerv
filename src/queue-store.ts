@@ -245,7 +245,9 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);' +
         // B-482: each late sweep's latest verdict on a done step of a closed batch.
         'CREATE TABLE IF NOT EXISTS queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, ' +
-        'reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT)',
+        'reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT);' +
+        // F-240-T02: a lander row whose merged PRs started their verify job.
+        'CREATE TABLE IF NOT EXISTS queue_verified_landings(landing INTEGER PRIMARY KEY)',
     );
     this.grants = new QueueGrants(db);
   }
@@ -515,6 +517,29 @@ export class QueueStore {
   markLateSaid(steps: readonly string[], now: Date): void {
     const mark = this.db.prepare('UPDATE queue_late_sweeps SET said = ? WHERE step = ?');
     transaction(this.db, () => steps.forEach((s) => mark.run(now.toISOString(), s)));
+  }
+
+  /** F-240-T02: the lander rows (by id) whose train already started its verify job. */
+  verifiedLandings(): Set<number> {
+    return new Set(
+      (this.db.prepare('SELECT landing FROM queue_verified_landings').all() as { landing: number }[]).map(
+        (r) => r.landing,
+      ),
+    );
+  }
+
+  /** F-240-T02: these lander rows started their verify job, so none starts a second. */
+  markVerified(landings: readonly number[]): void {
+    const put = this.db.prepare('INSERT OR IGNORE INTO queue_verified_landings(landing) VALUES(?)');
+    transaction(this.db, () => landings.forEach((l) => put.run(l)));
+  }
+
+  /** F-240-T02: the done steps of voidbrain/`repo`'s queue batches whose PR is one of `prs`, by step id. */
+  doneStepsOfPrs(repo: string, prs: readonly number[]): string[] {
+    const found = new Set<string>();
+    const pick = this.db.prepare("SELECT step FROM queue_steps WHERE state = 'done' AND pr = ? AND step LIKE ?");
+    for (const pr of prs) for (const r of pick.all(pr, `${repo}:%`) as { step: string }[]) found.add(r.step);
+    return [...found].sort();
   }
 
   /**
@@ -1252,6 +1277,19 @@ export class QueueStore {
         )
         .all() as { queue: number; batch: number; step: string; reason: string | null }[]
     ).map((r) => ({ ...r }));
+  }
+
+  /**
+   * B-511-T01: a queue job's PR, opened by NERV after the job marked its step, names that step; a step that already
+   * names a PR keeps it, and a job id no queue job has changes nothing.
+   */
+  jobPr(jobId: string, pr: number): void {
+    this.db
+      .prepare(
+        'UPDATE queue_steps SET pr = ? WHERE pr IS NULL AND (queue, batch, step) IN ' +
+          '(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ?)',
+      )
+      .run(pr, jobId);
   }
 
   /**
