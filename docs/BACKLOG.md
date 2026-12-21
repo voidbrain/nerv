@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 2 | 0 | 6 | 0 |
+| **This week** | 2 | 0 | 9 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 127 | 176 |
+| **Open** | 127 | 179 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1036.5 h agent + 32.75 h owner across 663 open steps of 123 features and 133 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1040 h agent + 32.75 h owner across 666 open steps of 123 features and 136 other records. 178.75 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6091,6 +6091,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-506"></a>[🐞 B-506](#top)
+
+**Misato's local prompt passes its 8,192-token num_ctx: the prompt is cut, or the setting is not in effect**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-506-T01 — Find whether Misato's local prompt is cut or its num&#95;ctx is not applied (Planned).
+
+| | |
+|---|---|
+| **Issue** | Token review 2026-12-21 ([report](reviews/token/2026-12-21.md)). The `misato` role runs on the local route with `numCtx` 8192 and `numPredict` 4096 (`src/model-setup.ts` defaults, the base's config), sent as Ollama `options.num_ctx` by `completeOllamaNative` (`src/engine-provider.ts`). The live base's `model_usage` shows `misato.step` input of mean 7,953 (gemma4:26b) and 10,158 (inkling-2-mini) tokens, max 13,188, 2026-12-16..20; `prompt_samples` estimate mean 7,507, max 9,969, 72% of it tool schemas and subject index (core tool schemas grew from 1,746 to 3,210 tokens since F-106-T03). Either Ollama cuts the prompt without a warning (tool schemas or the request lost), or the window in effect is not the configured 8,192 (an engine reporting more input than `num_ctx` suggests this). Unconfirmed: a clue, not a confirmed bug. |
+| **Reproduce** | Read only: `sqlite3 -readonly "file:$HOME/.nerv/nerv.sqlite?mode=ro" "select json_extract(record,'$.observation.inputTokens') from model_usage where operation='misato.step' order by started desc limit 20"`: values above 8192 with `numCtx` 8192 configured for the role. |
+| **Check** | The diagnostic says which holds, with evidence: the context length the engine applied to a Misato turn (`ollama ps` or the server log's truncation line) and whether the prompt's end and its tool schemas reach the model; then either a failing test and fix (the window the role sends, or a prompt that fits it), or the record closed with the reason. F-250-T02 (history sized from the window) waits for the answer. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-506-t01"></a>B-506-T01 — Find whether Misato's local prompt is cut or its num&#95;ctx is not applied | — | 0 h | 1 h | Planned | models-and-pilots | [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-506.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-506-T01: [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 
@@ -12423,6 +12464,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-507"></a>[🐞 B-507](#top)
+
+**docs/periodic-procedures.md names wrong paths and a review that exists nowhere**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-507-T01 — Correct the periodic procedures table's paths and the Improvements review row (Planned).
+
+| | |
+|---|---|
+| **Issue** | Token review 2026-12-21 ([report](reviews/token/2026-12-21.md)). `docs/periodic-procedures.md` (F-180-T03) says the token review is defined in `docs/agents/token-review.md` (no such file: it is a section of `docs/agents/rule-review.md`) and writes `docs/reviews/tokens/` (`check-freshness` reads `docs/reviews/token/`); the audit writes `docs/audit/` (it is `docs/audits/`); and it lists a per-project "Improvements from outside" review in `docs/agents/improvements-review.md`, approved 2026-12-07, which exists in neither NERV nor the Harness and which no `reviews` entry in `.harness.json` brings due. |
+| **Reproduce** | `ls docs/agents/token-review.md docs/agents/improvements-review.md docs/reviews/tokens docs/audit`: none exists; `grep -n reviews -A16 .harness.json`: no `improvements` entry. |
+| **Check** | Every path in the table resolves; the Improvements row says where the review stands (planned in the Harness under its record, or removed) instead of naming a missing page. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-507-t01"></a>B-507-T01 — Correct the periodic procedures table's paths and the Improvements review row | — | 0 h | 0.5 h | Planned | maintenance | [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-507.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-507-T01: [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="f-151"></a>[✨ F-151](#top)
 
 **Eva chronicle written by Fuyutsuki with the local model: pathos in the lore version**
@@ -13061,6 +13143,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-508"></a>[🐞 B-508](#top)
+
+**Decision index and target schema omit the coding-job subsystem: 25 of 57 decision pages unindexed**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-508-T01 — Index every decision page and add the coding-job boundary to the target schema (Planned).
+
+| | |
+|---|---|
+| **Issue** | Architecture review 2026-12-21 ([report](reviews/architecture/2026-12-21.md)). `docs/ARCHITECTURE.md` sends readers to `docs/architecture/target-schema.md` and `docs/decisions/README.md`. The decision index lists 32 of 57 pages: missing are app-workflows-scripted-first, bambu-print-handoff, browser-adapter, claude-code-resume-adapter, coding-job-contract, coding-jobs, coordinator-session, dashboard-demo-mode, dashboard-settings, desktop-control-adapter, desktop-input-recording, eva-action-classes, eva-linux-enforcement, eva-macos-enforcement, gmail-connector, headless-resume, mac-operating-conditions, package-requests, pilot-persona-cards, placement-campaign, standing-approval-limits, storage-base-insert-events, weather-source, whole-job-handoff, worker-heartbeat-liveness. The target schema (last changed 2026-11-25) has no coding-job, lane or landing boundary, though 476 EVA jobs ran since 2026-12-03. `docs/decisions/coding-jobs.md` still reads "Status: proposed 2026-12-02" while the behaviour has shipped. |
+| **Reproduce** | `cd docs/decisions && for f in *.md; do grep -q "($f)" README.md \|\| echo $f; done`: 25 names (README excluded). |
+| **Check** | Every decision page is in the index with its real status; coding-jobs.md states its status with the owner's acceptance or names the open question; the target schema shows the coding-job path (job in a worktree, push card, lander) with I/Partial/P labels; a check or test keeps the index complete. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-508-t01"></a>B-508-T01 — Index every decision page and add the coding-job boundary to the target schema | — | 0 h | 2 h | Planned | maintenance | [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-508.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-508-T01: [PR #2281](https://github.com/voidbrain/nerv/pull/2281) step recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 
