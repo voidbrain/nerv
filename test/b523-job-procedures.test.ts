@@ -89,7 +89,6 @@ async function promptFor(
       seen = prompt;
       return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
     },
-    options.startRef ? { startRef: options.startRef } : {},
   );
   return seen;
 }
@@ -114,6 +113,7 @@ async function runJob(
       act(worktree);
       return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
     },
+    options.startRef ? { startRef: options.startRef } : {},
   );
   return seen;
 }

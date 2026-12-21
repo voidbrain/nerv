@@ -24,18 +24,24 @@ export const JOB_RULES =
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
   '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
 
+/** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
+export const READ_AGENTS_FIRST =
+  'Read AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.';
+
 /** B-523-T01: the most of AGENTS.md a job's system prompt carries. */
 export const AGENTS_MD_MAX = 32_000;
 
 /**
  * B-523-T01: the job rules, then AGENTS.md as committed at the start of the job running in `worktree`. A Claude job
  * loads no setting sources (B-385), so neither CLAUDE.md nor AGENTS.md reaches it otherwise; it is never read from the
- * worktree the job edits. No AGENTS.md at the start, one that is not a regular file, or no job running there adds
- * nothing; a long one is cut with a marker.
+ * worktree the job edits. When git names no start commit or no regular AGENTS.md there, the job is told to read it
+ * (READ_AGENTS_FIRST); no job running there adds nothing; a long one is cut with a marker.
  */
 export function jobSystemRules(worktree: string): string {
   let text = jobStartAgentsMd(worktree);
-  if (!text) return JOB_RULES;
+  if (text === undefined) return JOB_RULES;
+  // Re-review of #2344: no start commit or no AGENTS.md there: the job reads it itself, never goes without rules.
+  if (!text) return `${JOB_RULES}\n\n${READ_AGENTS_FIRST}`;
   if (text.length > AGENTS_MD_MAX)
     text = `${text.slice(0, AGENTS_MD_MAX)}\n\n[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`;
   return `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n${text}`;

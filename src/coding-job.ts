@@ -1143,22 +1143,22 @@ async function repoGit(repoPath: string, ...args: string[]): Promise<string> {
 }
 
 /**
- * B-523-T01: the commit a job started from: where its branch leaves the start ref, else the default branch (the
- * remote's first). A rerun's own commits are past it. Undefined when git cannot say.
+ * B-523-T01: the commit a job's rules are read from: where its branch leaves the default branch (the remote's first),
+ * whatever start ref it ran from, since a restart's start ref (F-228's install commit, a lane's checked commit) can sit
+ * on the job's own commits. Undefined when git cannot say.
  */
-async function jobStartCommit(
-  repoPath: string,
-  branch: string,
-  startRef: string | undefined,
-  defaultBranch: string,
-): Promise<string | undefined> {
+async function jobStartCommit(repoPath: string, branch: string, defaultBranch: string): Promise<string | undefined> {
   try {
-    let main = startRef;
-    if (!main)
-      main = await repoGit(repoPath, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${defaultBranch}`).then(
-        () => `origin/${defaultBranch}`,
-        () => defaultBranch,
-      );
+    const main = await repoGit(
+      repoPath,
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      `refs/remotes/origin/${defaultBranch}`,
+    ).then(
+      () => `origin/${defaultBranch}`,
+      () => defaultBranch,
+    );
     return (await repoGit(repoPath, 'merge-base', `refs/heads/${branch}`, main)).trim();
   } catch {
     return undefined;
@@ -1417,16 +1417,15 @@ export async function runCodingJobInWorktree(
     };
   mkdirSync(worktreesDir, { recursive: true });
 
-  let startRef = options.startRef;
   if (!existsSync(worktreePath)) {
     // B-436-T02: the fetch and the checkout run off the nervous event loop.
-    startRef ??= await freshDefaultRef(repoPath, repo.defaultBranch);
+    const startRef = options.startRef ?? (await freshDefaultRef(repoPath, repo.defaultBranch));
     await execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
       env: gitCommandEnv(),
     });
   }
   // B-523-T01: the job's rules and procedure table are read from its start commit, before the agent runs.
-  const start = await jobStartCommit(repoPath, branch, startRef, repo.defaultBranch);
+  const start = await jobStartCommit(repoPath, branch, repo.defaultBranch);
   const agentsMd = start ? await committedFile(repoPath, start, 'AGENTS.md') : null;
 
   const controller = new AbortController();
