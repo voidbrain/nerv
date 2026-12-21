@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-181-T55",
+  "parent": "F-181",
+  "title": "Owner: review docs/design/river-v2.md",
+  "goal": "Owner: review docs/design/river-v2.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/design/river-v2.md, written by F-181-T41 on branch coding/f-181-t41-d900aa9f, and answers ok, changes or no in chat; the answer and its date go in F-181's Notes."
+  ],
+  "dependsOn": [
+    "F-181-T41"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/design/river-v2.md"
+}
