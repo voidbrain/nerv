@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T41",
+  "parent": "F-185",
+  "title": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
+  "goal": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-21 in chat: \"only ready PRs count, drafts get their own cap of 10 ok\". A repository's open-PR limit (prLimit, 20; F-185-T11, src/open-prs.ts countOpenPrs) counts only ready (non-draft) PRs; open drafts count separately, and a queue takes no new step in a repository with 10 or more open drafts",
+    "The wait says which cap holds (e.g. 'nerv has 21 ready PRs (limit 20)' or 'nerv has 10 draft PRs (cap 10): fix or close some'), on the River, the queue health and the stuck card",
+    "Tests failing first: 19 ready + 15 drafts starts a step; 20 ready waits on the PR limit; 5 ready + 10 drafts waits on the draft cap; a gh failure still waits as today"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
