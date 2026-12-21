@@ -35,6 +35,12 @@
     "agentHours": 1
   },
   "category": "code",
+  "prs": [
+    {
+      "pr": 2294,
+      "note": "fix, test first"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],
