@@ -5,7 +5,6 @@ import { promisify } from 'node:util';
 import {
   closeSync,
   constants,
-  copyFileSync,
   createReadStream,
   existsSync,
   fstatSync,
@@ -416,7 +415,19 @@ export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBa
   const giveBack = () => {
     if (given) return;
     given = true;
-    const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
+    // A process the job left running may swap an entry for a link after any check: every read opens with O_NOFOLLOW
+    // (a link fails the open) and takes a plain file only, so no check-then-read gap remains.
+    const read = (p: string): Buffer => {
+      const fd = openSync(p, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        if (!fstatSync(fd).isFile())
+          throw new Error(`${p} is not a plain file; NERV takes nothing from the job's Git folder.`);
+        return readFileSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    };
+    const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? read(p).toString('utf8') : '');
     try {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
@@ -445,13 +456,13 @@ export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBa
             lstatSync(join(objects, dir, name)).isFile() &&
             !existsSync(to)
           )
-            copyFileSync(join(objects, dir, name), to);
+            writeFileSync(to, read(join(objects, dir, name)), { flag: 'wx' });
         }
       }
       point(admin);
       if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) pointJobHead(worktree, head);
       if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile())
-        replaceAdminFile(admin, 'index', readFileSync(join(gitDir, 'index')));
+        replaceAdminFile(admin, 'index', read(join(gitDir, 'index')));
     } finally {
       if (file(join(worktree, '.git')) !== `gitdir: ${admin}\n`) point(admin);
       rmSync(gitDir, { recursive: true, force: true });
