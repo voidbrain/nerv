@@ -4,10 +4,11 @@
   "parent": "B-511",
   "title": "A queue job's PR, opened by NERV after approval, is written back to the job's step",
   "goal": "River past batches sit under the train that carried their job PRs",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "When coding.push_pr opens a PR on a queue job's branch (coding/<jobId>), queue_steps.pr of that job's step is set to the PR number when it was null; a step already naming a PR keeps it; a branch that is no queue job changes nothing",
-    "A failing test first across the executor and the queue store, then riverPast puts the batch under its train"
+    "A failing test first across the executor and the queue store, then riverPast puts the batch under its train",
+    "2026-12-21: implemented, test first. Test: test/queue-job-pr.test.ts (coding.push_pr approved through Store, the job's step gets the PR, riverPast puts its batch under the train). Store.jobPrOpened, QueueStore.jobPr. Steps written before the fix keep pr null and leave the one-day past within a day. Not verified on the owner's live River."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,7 +35,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2294,
+      "note": "fix, test first"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],
