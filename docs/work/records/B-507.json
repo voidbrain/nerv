@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-507",
+  "kind": "bug",
+  "title": "docs/periodic-procedures.md names wrong paths and a review that exists nowhere",
+  "priority": "P3",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}
