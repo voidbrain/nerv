@@ -722,6 +722,30 @@ test("F-181-T43: a kept batch's steps follow from now in its order: the running 
   assert.equal(ended.starts.has(next.id), false);
 });
 
+test("B-505-T01: a batch's PRs land after its steps (the repository's measured landing hours) before the queue's next batch, and a queue's known wait delays its start", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const nodes = [
+    node('S01', { placement: 1, remainingHours: 1 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: 2 }),
+  ];
+  const current = new Map([[1, ['S01', 'S02'].map((s) => ({ step: 'alpha:' + s, state: 'open' }))]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 2, current });
+  const next = plan.find((b) => b.queue === 1 && b.round === 2)!;
+  const landing = new Map([['alpha', 0.5]]);
+  const times = riverTimes(plan, new Map(), now, new Map(), { landing });
+  // Steps end at 2 h; the batch's PRs land by 2.5 h; the next batch starts then, not at 2 h.
+  assert.equal(times.landed.get('q1-b1'), now + 2.5 * H);
+  assert.equal(times.starts.get(next.id), now + 2.5 * H);
+  assert.equal(times.steps.get('alpha:S03')!.start, now + 2.5 * H);
+  // Without a measured landing time nothing is added.
+  assert.equal(riverTimes(plan, new Map(), now).starts.get(next.id), now + 2 * H);
+  // A wait the queue already knows (PR limit, repository lock) moves its start.
+  const held = riverTimes(plan, new Map(), now, new Map(), { holds: new Map([[1, now + 1 * H]]) });
+  assert.equal(held.steps.get('alpha:S01')!.start, now + 1 * H);
+});
+
 test("F-181-T40: a batch's step carries its kind of work, null when the index gives none", () => {
   const nodes = [node('C', { placement: 0, category: 'docs' }), node('N', { placement: 1 })];
   const [b1] = riverPlan(nodes, { queues: 1 });
