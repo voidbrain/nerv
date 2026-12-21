@@ -72,3 +72,37 @@ describe('B-501-T01 the sweep removes merged job worktrees', () => {
     assert.equal(existsSync(join(wts, 'job-dry')), true);
   });
 });
+
+// Review of #2255: NERV makes a job's worktree with `worktree add -b coding/<id>` and points its HEAD at the branch
+// tip before every run. A job that has not committed yet (paused on its usage limit, or waiting on the owner) has its
+// tip at the main commit it started from: removing it makes the resume's `worktree add -b` fail, as the branch exists.
+describe('B-501-T01 the sweep keeps a job worktree that never committed', () => {
+  let base, repo, wts;
+  before(() => {
+    base = realpathSync(mkdtempSync(join(tmpdir(), 'b501z-')));
+    const origin = join(base, 'origin.git');
+    repo = join(base, 'repo');
+    wts = join(base, 'repo.worktrees');
+    mkdirSync(wts);
+    run(base, 'init', '--bare', '-b', 'main', origin);
+    run(base, 'clone', origin, repo);
+    run(repo, 'config', 'user.email', 'test@example.invalid');
+    run(repo, 'config', 'user.name', 'Test');
+    writeFileSync(join(repo, 'a.txt'), 'one\n');
+    run(repo, 'add', 'a.txt');
+    run(repo, 'commit', '-m', 'first');
+    run(repo, 'push', 'origin', 'HEAD:main');
+    run(repo, 'fetch', 'origin');
+    const zero = join(wts, 'job-zero');
+    run(repo, 'worktree', 'add', '-b', 'coding/zero', zero, 'origin/main');
+    run(zero, 'checkout', '--detach', 'coding/zero');
+  });
+  after(() => rmSync(base, { recursive: true, force: true }));
+
+  it('keeps it, so the job can resume', () => {
+    const rows = sweep(repo, { apply: true, idle: 0 });
+    assert.equal(rows.find((w) => w.path === join(wts, 'job-zero'))?.action, 'kept');
+    assert.equal(existsSync(join(wts, 'job-zero')), true);
+    assert.equal(run(repo, 'worktree', 'list').includes('job-zero'), true);
+  });
+});
