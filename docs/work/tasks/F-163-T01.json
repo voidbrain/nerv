@@ -59,6 +59,10 @@
     {
       "pr": 2229,
       "note": "offer-only scope"
+    },
+    {
+      "pr": 2247,
+      "note": "opened by NERV"
     }
   ]
 }
