@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-501-T01",
+  "parent": "B-501",
+  "title": "Remove a job's worktree after merge; sweep removes merged idle worktrees",
+  "goal": "Remove a job's worktree after merge; sweep removes merged idle worktrees",
+  "status": "planned",
+  "acceptance": [
+    "A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. The failing test is committed first and kept unchanged."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [{"pr": 2232, "note": "records PR"}],
+  "areas": [
+    "coding-agents"
+  ]
+}

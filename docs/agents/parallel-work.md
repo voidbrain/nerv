@@ -16,6 +16,8 @@ Every worktree holds its own install (one `node_modules` per worktree: [landing 
 
 The install (`npm run deps:install`) refuses to start below `disk.minFreeGB` of free disk (`.harness.json`, default 10 GB), and a project runs `node tools/worktree-sweep.mjs --check-disk` before other heavy work (full tests, browser runs, builds); `check:freshness` lists the other worktrees holding installs (the sweep gives their sizes) (F-147-T03).
 
+The lane or lander that closes a queue batch ([queues and handover](parallel-work-queues.md), "Batches") then runs `node tools/worktree-sweep.mjs --apply` in each repository the batch touched, and a nightly run does the same in every repository of the solution, one checkout after another (the [solution profile](solution-profile.md) lists them); the sweep's own rules decide what it frees or removes (F-151). This is the one bounded exception to "deleting what it did not create" (AGENTS.md): the sweep may remove worktrees other sessions created, only one that is clean, pushed, idle, unused and merged with commits of its own, never the primary checkout or a detached worktree.
+
 ## Landing queue
 
 Moved to [landing queue](parallel-work-landing.md): "Landing queue" (F-133).
