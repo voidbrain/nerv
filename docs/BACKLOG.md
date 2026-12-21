@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 3 | 21 | 23 |
+| **This week** | 4 | 3 | 22 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 126 | 168 |
+| **Open** | 126 | 169 |
 | **Require Human 🧑** | 26 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 965.75 h agent + 33 h owner across 631 open steps of 122 features and 125 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 967.25 h agent + 33 h owner across 632 open steps of 122 features and 126 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -12584,6 +12584,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-519"></a>[🐞 B-519](#top)
+
+**A browser test proves no Back tooltip by focusing by script, which shows no tooltip since Bricks 0.39.0, so it passes without testing**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-519-T01 — Make the no-Back-tooltip check show tooltips the way a person does, and audit the other script-focus tooltip checks (Ready).
+
+| | |
+|---|---|
+| **Issue** | `test/plan-column-panel.browser.mjs:123` checks that no tooltip in the panel reads "Back": it focuses the close X by script (`.focus()`), then asserts no visible tooltip contains the Back text. Since Bricks 0.39.0 (F-033-T39, bricks commit 200fc896, `projects/bricks/components/icon-button.ts:36`: the trigger moved from `(focusin)` to `(keyup)`), a `bx-icon-button` tooltip shows on hover or real keyboard focus, never on focus by script. The negative check therefore passes whether or not a Back tooltip exists: it tests nothing. Found while fixing B-518-T01 (#2325), where the positive touch-tooltip checks in `test/workshop-list-controls.browser.mjs` timed out for the same reason and were moved to focus plus a key-up. |
+| **Reproduce** | On `main` with `@voidbrain/bricks` ^0.39.0, give the close X a tooltip that reads Back: `plan-column-panel.browser.mjs` still passes. |
+| **Check** | The check shows the tooltip the way a person does (hover, and focus plus a key-up as in #2325) and fails when a tooltip reads Back. Every other browser test that focuses by script before checking a `bx-icon-button` tooltip is audited (first candidate: `test/card-ids.browser.mjs:195`); a negative check there gets the same fix. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-519-t01"></a>B-519-T01 — Make the no-Back-tooltip check show tooltips the way a person does, and audit the other script-focus tooltip checks | — | 0 h | 1.5 h | Ready | frontend | [PR #2334](https://github.com/voidbrain/nerv/pull/2334) step recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-519.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-519-T01: [PR #2334](https://github.com/voidbrain/nerv/pull/2334) step recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
