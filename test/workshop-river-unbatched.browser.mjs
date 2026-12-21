@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
@@ -63,6 +63,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(after(rows, 'next-week').every((r) => r.milestone));
           assert.ok(after(rows, 'next-week').length > 0);
 
+          // B-459: the opened group reroutes bx-river's lines; axe runs once they hold still.
+          await svgStill(evaluate, '[data-testid="wg-river"]');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
