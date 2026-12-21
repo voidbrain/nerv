@@ -542,7 +542,8 @@ test('the loop stops at the step limit and the sortie closes failed when nothing
       const chat = await runtime.chat('Keep listing');
       assert.equal(chat.steps.length, MAX_STEPS);
       assert.match(chat.error!, /Step limit/);
-      assert.equal(chat.reply, undefined);
+      // B-495 (requirement changed): a failed turn answers the owner with its reason in words.
+      assert.match(chat.reply!, /Step limit/);
       assert.equal((await runtime.events(chat.sortieId)).at(-1)!.kind, 'sortie.failed');
     },
   );
