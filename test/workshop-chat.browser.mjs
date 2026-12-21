@@ -21,7 +21,7 @@ const WORDS = {
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `a step kept at 09:00 is saved with its time and drawn at that time (${language})`,
+    `the Workshop chat popover sends to Misato with the selected card as its About line (${language})`,
     { timeout: 180000 },
     async () => {
       const w = WORDS[language];

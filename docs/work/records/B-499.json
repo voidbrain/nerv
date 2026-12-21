@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-499",
+  "kind": "bug",
+  "title": "The B-447-T05 queue test fails after 2026-12-20 22:00Z: the queue.allow executor checks the card's end against the real clock, not the clock the queue supervisor runs on",
+  "priority": "P1",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

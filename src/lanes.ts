@@ -533,6 +533,25 @@ export class Lanes {
   }
 
   /**
+   * B-387-T03: the runner refused a lane job (not_started: the day or lane cap). It never ran, so it is no failure: its
+   * step goes back to pending and the lane stops for its cap.
+   */
+  refused(laneId: string, repo: string, step: string): Lane | undefined {
+    const lane = this.get(laneId);
+    const ref = lane?.refs.find((r) => r.repo === repo && r.step === step && r.state === 'started');
+    if (!lane || !ref) return lane;
+    ref.state = 'pending';
+    ref.note = 'cap reached';
+    delete ref.jobId;
+    delete ref.startRef;
+    delete ref.claimed;
+    // A fixed reason: the runner's own summary repeats "reached its cap" and has no Italian (the job's line keeps it).
+    if (lane.state === 'active') this.stop(lane, 'its cap is reached (the runner refused the job)');
+    else this.save(lane);
+    return lane;
+  }
+
+  /**
    * A lane job ended. `ok`: completed, the agent reported success, and its branch has a commit. Two failures in a row
    * stop the lane; a success resets the count.
    */
@@ -577,12 +596,13 @@ export function laneLine(lane: Lane, spentUsd: number): string {
   );
 }
 
-/** The reasons a lane stops by itself (`live()`, `ended()`, `cover()`), in Italian; any other reason stays as it is. */
+/** The reasons a lane stops by itself (`live()`, `ended()`, `cover()`, `refused()`), in Italian; any other reason stays as it is. */
 const ITALIAN_REASONS: [RegExp, string][] = [
   [/^it expired$/, 'è scaduta'],
   [/^its job count \((\d+)\) is reached$/, 'ha raggiunto il numero di job ($1)'],
   [/^two failed jobs in a row \((.*)\)$/, 'due job falliti di fila ($1)'],
   [/^its cap is reached \((\S+) of (\S+), (\S+) left today\)$/, 'ha raggiunto il tetto ($1 di $2, $3 rimasti oggi)'],
+  [/^its cap is reached \(the runner refused the job\)$/, 'ha raggiunto il tetto (il runner ha rifiutato il job)'],
 ];
 
 /**

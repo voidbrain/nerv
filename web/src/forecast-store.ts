@@ -63,6 +63,8 @@ export class ForecastStore {
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
+  /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
+  readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
 
   constructor() {
     void this.load();
@@ -86,7 +88,11 @@ export class ForecastStore {
     void this.loadNights();
     void this.session
       .request('queues/controls')
-      .then((r) => this.controls.set((r as { controls: QueueControlState[] }).controls))
+      .then((r) => {
+        const v = r as { controls: QueueControlState[]; spend?: { queue: number; usd: number }[] };
+        this.controls.set(v.controls);
+        this.spend.set(v.spend ?? []);
+      })
       .catch(() => {
         /* not read: no queue is drawn paused or stopped */
       });

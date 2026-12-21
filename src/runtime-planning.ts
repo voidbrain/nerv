@@ -38,6 +38,7 @@ import { callGrantedMcp } from './runtime-tools.ts';
 import type { OperatorResolution } from './operator-directory.ts';
 import { canRunRemotePilot, chooseAdvisers, rankPilots, type Chosen, type Pilot, type PilotOffer } from './pilots.ts';
 import { TAINTED_ISOLATION, defaultPolicy, isolationRefusalReply } from './policy.ts';
+import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
@@ -193,6 +194,16 @@ export class RuntimePlanning {
           (await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => [])) as string[],
           lang(),
         ).slice(0, 4000);
+      // B-495: a failed turn always answers the owner with its reason in words; the reason also goes on sortie.failed.
+      // A blank error gets the fixed reason, so the reply never ends in ": ".
+      const said = status === 'failed' && !reply && !proactive;
+      const why = error?.trim();
+      if (said)
+        reply = (
+          lang() === 'it'
+            ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
+            : `I could not complete this request: ${why || 'reason unknown.'}`
+        ).slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
         await this.host.nervous.call('sorties.finish', { sortieId, reply });
@@ -213,7 +224,9 @@ export class RuntimePlanning {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(durationMs !== undefined
+          ...(status === 'failed' && why ? { reason: why.slice(0, 500) } : {}),
+          // A reply the service wrote is no model round.
+          ...(durationMs !== undefined && !said
             ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
             : {}),
         });
@@ -713,17 +726,26 @@ export class RuntimePlanning {
         }
         continue;
       }
-      const { tool } = out.plan.action;
+      // B-483: a print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print.
+      const home = this.host.home;
+      const routed = printRequestRoute(
+        message,
+        out.plan.action.tool,
+        () => home !== undefined && blueprintPrintReady(readConfig(home).tools),
+      );
+      if (routed) await this.host.note(sortieId, 'misato.print-route', { proposed: out.plan.action.tool });
+      const action = routed ?? out.plan.action;
+      const { tool } = action;
       const shouldReconcile =
-        tool === 'reminders.add' || (tool === 'reminders.update' && typeof out.plan.action.args.due === 'string');
+        tool === 'reminders.add' || (tool === 'reminders.update' && typeof action.args.due === 'string');
       const cfg = shouldReconcile && this.host.home ? readConfig(this.host.home) : undefined;
       let args = shouldReconcile
-        ? reconcileReminderArgs(message, out.plan.action.args, {
+        ? reconcileReminderArgs(message, action.args, {
             now: new Date(requestedAt),
             timeZone: cfg?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
             briefAt: cfg?.brief?.at ?? '08:00',
           })
-        : out.plan.action.args;
+        : action.args;
       // F-146-T03: a tool outside the applied skill's list goes back to Misato, before the gate sees it.
       if (skill && !skill.tools.includes(tool)) {
         await record(

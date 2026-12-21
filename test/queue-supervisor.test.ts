@@ -9,10 +9,16 @@ import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { runnersWithRoom } from '../src/queue-health.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
-import { QueueStore } from '../src/queue-store.ts';
-import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '../src/queue-supervisor.ts';
+import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
+import {
+  OUTSIDE_AGENT_TIMEOUT_MS,
+  QueueSupervisor,
+  type QueueSupervisorDeps,
+  type StartStepReply,
+} from '../src/queue-supervisor.ts';
 import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const node = (id: string, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
@@ -256,6 +262,39 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.equal(h.cards.length, 0);
     assert.match(h.status(1).wait!, /run by codex outside NERV/);
+  });
+
+  // B-449-T03: an outside-agent claim with no live process once kept the queue skipping its pass until `queue 1 end`.
+  it('an outside claim with no live process, older than the timeout, ends and the queue runs again; a live one stays', async () => {
+    const h = harness();
+    h.queues.freeze(1, [A1]);
+    h.queues.start(1, A1, 'codex', new Date('2030-01-08T09:00:00.000Z'));
+    const alive: string[] = [];
+    h.deps.agentAlive = (runner) => alive.includes(runner);
+    alive.push('codex');
+    h.advance(OUTSIDE_AGENT_TIMEOUT_MS + 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.queues.agent(1, 1)!.ended, null, 'a live process keeps the claim');
+    assert.equal(h.cards.length, 0);
+    alive.length = 0;
+    h.advance(-OUTSIDE_AGENT_TIMEOUT_MS + 120_000);
+    await h.supervisor.tick();
+    assert.equal(h.queues.agent(1, 1)!.ended, null, 'a claim younger than the timeout stays');
+    h.advance(OUTSIDE_AGENT_TIMEOUT_MS);
+    await h.supervisor.tick();
+    assert.notEqual(h.queues.agent(1, 1)!.ended, null, 'a dead, old claim ends');
+    assert.equal(h.cards.length, 1, 'queuePass runs again and proposes the batch');
+  });
+
+  it('an outside claim by a runner whose process name is not known never ends, however old', async () => {
+    const h = harness();
+    h.queues.freeze(1, [A1]);
+    h.queues.start(1, A1, 'antigravity', new Date('2030-01-08T09:00:00.000Z'));
+    h.deps.agentAlive = (runner) => agentAlive(runner, () => '\n');
+    h.advance(10 * OUTSIDE_AGENT_TIMEOUT_MS);
+    await h.supervisor.tick();
+    assert.equal(h.queues.agent(1, 1)!.ended, null, 'an unknown runner is never taken for dead');
+    assert.equal(h.cards.length, 0);
   });
 
   it('a card over the 8 KB argument cap is not made, and says why', async () => {
@@ -1160,6 +1199,96 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
   });
 });
 
+// B-449-T04 (review of #1951, 2026-12-18): a batch mixing the two waits, the refreeze loop, and the seen marks.
+describe('B-449-T04 mixed waits, the refreeze loop and the seen marks', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  const C1 = 'gamma:F-003-T01';
+  const merged = { number: 5, state: 'merged' } as unknown as WorkGraphNode['prs'][number];
+  const mixed = () => [
+    node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>),
+    node(A2, { dependsOn: [C1], agentReady: true } as Partial<WorkGraphNode>),
+    node(B1, { status: 'implemented', remainingHours: 0, prs: [merged] } as Partial<WorkGraphNode>),
+    node(C1),
+  ];
+
+  // Decision: the hold wins. One step waits on another repository's planned work, which can still finish, so the batch
+  // is paused by NERV (read again each pass) rather than ended with that step skipped; B-449-T01 ends a batch only
+  // when every open step awaits verification.
+  it('a planned cross-repository wait and an awaiting-verification wait hold the batch whole, nothing skipped', async () => {
+    const h = harness({ queues: 1, nodes: mixed() });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    const st = h.status(1);
+    assert.equal(st.held, st.wait);
+    assert.match(st.held!, /^paused by NERV: waits on /);
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.deepEqual(
+      h.queues.current(1)!.steps.map((s) => s.state),
+      ['open', 'open'],
+    );
+  });
+
+  it('a batch ended on an unverified prerequisite freezes nothing again while the graph is unchanged', async () => {
+    const h = harness({ queues: 1, nodes: mixed().filter((n) => n.id !== A2 && n.id !== C1) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1)!.steps[0]!.state, 'skipped');
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const graph = mixed().filter((n) => n.id !== A2 && n.id !== C1);
+    for (let i = 0; i < 3; i++) {
+      const r = h.queues.next(1, graph);
+      assert.equal(r.frozen, false, r.note);
+    }
+    assert.equal(h.queues.current(1)!.batch, 1);
+  });
+
+  it('the seen marks of steps no longer open are pruned', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    const marks = () =>
+      (h.db.prepare('SELECT step FROM queue_seen_marks ORDER BY step').all() as { step: string }[]).map((r) => r.step);
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(marks(), [A1, A2]);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.queues.seeOpen(graph);
+    assert.deepEqual(marks(), [A2]);
+    h.queues.progress(1, A2, { state: 'done', pr: 8 });
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    h.queues.seeOpen(graph);
+    assert.deepEqual(marks(), []);
+  });
+
+  it('an open step whose node a graph read lacks keeps its seen mark', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    const marks = () =>
+      (h.db.prepare('SELECT step FROM queue_seen_marks ORDER BY step').all() as { step: string }[]).map((r) => r.step);
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(marks(), [A1, A2]);
+    h.queues.seeOpen(graph.filter((n) => n.id !== A2));
+    assert.deepEqual(marks(), [A1, A2]);
+  });
+});
+
 // Review of #1951: a skip is marked when it is made, from the graph the supervisor last read, so a prerequisite
 // verified before the next freeze frees the step; and a skip made outside the supervisor (the CLI, a queue job) holds.
 describe('B-445-T01 the skip mark is taken at skip time', () => {
@@ -1202,5 +1331,39 @@ describe('B-445-T01 the skip mark is taken at skip time', () => {
     const r = h.queues.next(1, graph);
     assert.equal(r.frozen, false, r.note);
     assert.match(r.note, /alpha:F-001-T02 not carried: skipped \(too big\), unchanged since/);
+  });
+});
+
+describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
+  const implemented = (id: string) => node(id, { status: 'implemented', remainingHours: 0, agentReady: false });
+
+  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief is held', async () => {
+    const h = harness({ nodes: [implemented(A1), implemented(B1)] });
+    h.queues.freeze(1, [A1], undefined, { briefs: { [A1]: `${VERIFY_BRIEF} PR #11 merged; confirm it` } });
+    h.queues.freeze(2, [B1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    h.approve(1);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A1],
+    );
+  });
+
+  it('a B-445-T02 "verify and close:" step of a normal queue that became implemented after its freeze now starts', async () => {
+    const h = harness({ nodes: [implemented(A1)] });
+    h.queues.freeze(1, [A1], undefined, {
+      briefs: {
+        [A1]: 'verify and close: PR #8 names it; confirm every acceptance item is on main; do whatever is not',
+      },
+    });
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A1],
+    );
   });
 });

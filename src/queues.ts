@@ -84,6 +84,15 @@ export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, 
   return openPrerequisites(n, byId)[0];
 }
 
+/** F-185-T18: the first open prerequisite of the step that is parked, or undefined: the views say "waits on X, parked". */
+export function parkedPrerequisite(
+  n: WorkGraphNode,
+  byId: ReadonlyMap<string, WorkGraphNode>,
+  parked: ReadonlySet<string>,
+): string | undefined {
+  return openPrerequisites(n, byId).find((d) => parked.has(d));
+}
+
 /**
  * B-445-T01: what a skipped step's skip depends on, as one string: its record's fields in the graph (an owner's answer
  * shows as its status, readiness or block changing), its linked PRs and the state of each prerequisite. Kept when the
@@ -313,6 +322,7 @@ export function nextInQueue(
     parked = new Set(),
     openPrs,
     prLimit = OPEN_PR_LIMIT,
+    verify = new Set(),
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
@@ -320,6 +330,8 @@ export function nextInQueue(
     /** F-185-T11: each repository's open PR count; a repository missing here has a count that cannot be read. */
     openPrs?: ReadonlyMap<string, OpenPrCount>;
     prLimit?: number;
+    /** F-252-T01: the batch's verify-and-close steps: one awaiting verification starts, past prerequisites that await it too. */
+    verify?: ReadonlySet<string>;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -330,8 +342,10 @@ export function nextInQueue(
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
-    if (!n || awaitsVerification(n)) continue;
-    const blocker = n.dependsOn.find((d) => !isDone(d));
+    if (!n) continue;
+    const checks = verify.has(id) && awaitsVerification(n);
+    if (awaitsVerification(n) && !checks) continue;
+    const blocker = n.dependsOn.find((d) => !isDone(d) && !(checks && byId.has(d) && awaitsVerification(byId.get(d)!)));
     if (blocker) {
       const b = byId.get(blocker);
       const other = parked.has(blocker)

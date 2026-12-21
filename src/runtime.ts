@@ -1,7 +1,8 @@
+import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -184,6 +185,7 @@ import {
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
+import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
@@ -242,11 +244,14 @@ export class Runtime implements StoreApi {
       codingAgentLog?: string;
       /** F-185-T04 (tests only): the queue supervisor's open PR count instead of `gh`. */
       openPrs?: (repo: string) => OpenPrCount;
+      /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
+      freeGB?: () => number;
     } = {},
   ) {
     this.database = database;
     this.home = home;
     this.testOpenPrs = test.openPrs;
+    this.testFreeGB = test.freeGB;
     if (test.bambuLaunchLog && !home) throw new Error('bambuLaunchLog needs a data home.');
     this.nervous = new ProcessClient(
       new URL('./nervous-process.ts', import.meta.url),
@@ -473,7 +478,7 @@ export class Runtime implements StoreApi {
     source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
-    const pending = await this.approvals(50).catch(() => []);
+    const pending = await this.approvals(20).catch(() => []);
     const match = pending.find((a) => a.id === id);
     const keys = match ? itemKeysForTool(match.card.tool, match.card.args) : [];
     try {
@@ -1891,10 +1896,27 @@ export class Runtime implements StoreApi {
       spentSince: (asOf) => spend.spentSince(asOf),
     };
   }
+  /** F-213-T06: what each capped queue's current claude-sdk run has spent against its cap (as the runner counts it). */
+  queueSpend(): { queue: number; usd: number }[] {
+    this.orderDrafts();
+    const spend = new ApiCreditSpend(this.healthDb!);
+    return runRows(this.forecastSettings().get(), Date.now())
+      .flatMap((row) => row.agents)
+      .flatMap(({ queue, run }) =>
+        run?.capSince === undefined
+          ? []
+          : [{ queue, usd: spend.queueUsed(queue, new Date(run.capSince).toISOString()) }],
+      );
+  }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
     return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+  }
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs(): import('./coding-job-output.ts').CodingJobSummary[] {
+    this.orderDrafts();
+    return new OutsideAgents(this.healthDb!).running();
   }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {
@@ -1916,9 +1938,15 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     // F-185-T26: the steps the owner named on the queue's + Queue run go first.
-    const named =
-      runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
-    return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue, named);
+    const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
+    // F-252-T01: a verify queue freezes only implemented steps whose work merged.
+    return readQueueNext(
+      { home: this.home, toolsProcess: () => this.toolsProcess() },
+      q,
+      queue,
+      run?.steps ?? [],
+      run?.verify === true,
+    );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
   queues(): QueueStore {
@@ -1930,6 +1958,7 @@ export class Runtime implements StoreApi {
     return readQueueConfirm({ home: this.home, toolsProcess: () => this.toolsProcess() }, this.queues(), queue);
   }
   private readonly testOpenPrs?: (repo: string) => OpenPrCount;
+  private readonly testFreeGB?: () => number;
   private queueSupervisorValue?: QueueSupervisor;
   /**
    * F-185-T04: the queue supervisor (docs/design/F-185-T04.md): cards through this runtime's gate, steps started in the
@@ -1987,6 +2016,8 @@ export class Runtime implements StoreApi {
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       // F-185-T35: the end of quiet hours, for the one night card.
       quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
+      // B-463-T01: when tonight's quiet hours began, for one night card per night.
+      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());
@@ -1994,10 +2025,11 @@ export class Runtime implements StoreApi {
           return [];
         }
       },
+      agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
         ? {
-            freeGB: () => freeGB(home),
+            freeGB: this.testFreeGB ?? (() => freeGB(home)),
             sweep: async (repo: string) => {
               const found = config()?.codingRepos?.find((r) => r.id === repo);
               if (found) await sweepRepo(found.localPath);

@@ -117,6 +117,11 @@ export interface LanderDeps {
   notify(message: string): void;
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
+  /**
+   * B-441-T18: a PR's newest review verdict and the head it names, read again just before it lands. Only an APPROVE
+   * naming the row's head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
+   */
+  readVerdict?(repo: string, pr: number): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -180,6 +185,8 @@ export class Lander {
   private readonly deps: LanderDeps;
   private readonly children = new Map<string, ChildProcess>();
   private readonly runs = new Map<string, Promise<void>>();
+  /** Repositories whose waiting PRs' verdicts are being read again (B-441-T18). */
+  private readonly checks = new Map<string, Promise<void>>();
   /** Repositories another lander holds (exit 10), said once per hold. */
   private readonly held = new Set<string>();
   private stopped = false;
@@ -224,6 +231,7 @@ export class Lander {
   /** Resolves when the repository's current run has ended and its rows are set (tests wait on it). */
   async settled(repo: string): Promise<void> {
     await new Promise((resolve) => setImmediate(resolve));
+    await this.checks.get(repo);
     await this.runs.get(repo);
   }
 
@@ -234,12 +242,73 @@ export class Lander {
   }
 
   private kick(repo: string): void {
+    if (this.stopped || this.children.has(repo) || this.checks.has(repo)) return;
+    if (!this.deps.readVerdict) return this.start(repo);
+    let passed = new Set<number>();
+    const check = this.dropSentBack(repo)
+      .then((ids) => {
+        passed = ids;
+      })
+      .finally(() => {
+        this.checks.delete(repo);
+        this.start(repo, passed);
+      });
+    this.checks.set(repo, check);
+  }
+
+  /**
+   * B-441-T18: a waiting PR lands only when its newest verdict is APPROVE naming its head; the rest are left out, and said.
+   * Rows requested while it reads are read too; it returns the ids that passed, the only rows start() may run.
+   */
+  private async dropSentBack(repo: string): Promise<Set<number>> {
+    const passed = new Set<number>();
+    const read = new Set<number>();
+    for (;;) {
+      const r = (
+        this.deps.db
+          .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
+          .all(repo) as unknown as LandingRow[]
+      ).find((w) => !read.has(w.id));
+      if (!r) return passed;
+      read.add(r.id);
+      let reason: string | null;
+      try {
+        const v = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
+        reason =
+          v === null
+            ? 'no review verdict'
+            : v.verdict === 'CHANGES'
+              ? 'changes requested'
+              : v.head === null
+                ? 'the approval names no head'
+                : v.head !== r.head
+                  ? 'the approval names another head'
+                  : null;
+      } catch {
+        reason = 'the review verdict could not be read';
+      }
+      if (this.stopped) continue;
+      if (reason === null) {
+        passed.add(r.id);
+        continue;
+      }
+      this.deps.db
+        .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
+        .run(reason, new Date().toISOString(), r.id);
+      this.deps.notify(landingNotice({ repo, pr: r.pr, reason }, null));
+    }
+  }
+
+  /** `passed`: when verdicts are read, only the rows whose verdict was read and matched in that check. */
+  private start(repo: string, passed?: Set<number>): void {
     if (this.stopped || this.children.has(repo)) return;
     const waiting = (
       this.deps.db
         .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
         .all(repo) as unknown as LandingRow[]
-    ).filter((r, _, all) => (all[0]!.mode === 'one' ? r === all[0] : r.mode === 'train'));
+    )
+      .filter((r) => !passed || passed.has(r.id))
+      .filter((r, _, all) => (all[0]!.mode === 'one' ? r === all[0] : r.mode === 'train'));
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
     const ids = waiting.map((r) => r.id);

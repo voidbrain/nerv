@@ -161,6 +161,15 @@ export const HELP_GROUPS: HelpGroup[] = [
         ],
       },
       {
+        name: 'agent',
+        args: 'start|beat|end --step REPO:ID',
+        about: 'An agent outside NERV registers itself: it shows read-only in the coding jobs list until it ends',
+        usage: [
+          'agent start --step REPO:ID --what WORDS [--pr N] | agent beat --step REPO:ID | agent end --step REPO:ID',
+          'A claim with no start or beat for 30 minutes ends on its own.',
+        ],
+      },
+      {
         name: 'mcp-queue',
         args: '--queue N [--step REPO:ID] [--home PATH]',
         about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",

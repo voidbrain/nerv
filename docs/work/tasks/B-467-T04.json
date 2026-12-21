@@ -4,10 +4,11 @@
   "parent": "B-467",
   "title": "When NERV opens a queue job's PR it names that PR in the step's record, so check:pr-record passes",
   "goal": "When NERV opens a queue job's PR it names that PR in the step's record, so check:pr-record passes",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A failing test first: after NERV opens the PR for a queue job, the step's task file lists the PR in prs and the branch carries that commit before the checks finish; check:pr-record passes on it",
-    "Evidence 2026-12-19: all six queue PRs after the resume (nerv #2058, #2060-#2063, grover #190) failed check:pr-record for this alone, and CI then skipped their tests"
+    "Evidence 2026-12-19: all six queue PRs after the resume (nerv #2058, #2060-#2063, grover #190) failed check:pr-record for this alone, and CI then skipped their tests",
+    "2026-12-21, closed (derived closing, F-034-T02): #2057 merged 2026-12-19 and #2155 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,13 +29,21 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2057,
       "note": "step recorded"
+    },
+    {
+      "pr": 2155,
+      "note": "NERV names its PR in the job's step"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

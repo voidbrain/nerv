@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-255-T06",
+  "parent": "F-255",
+  "title": "In the group, only the authority base answers; a reply or @mention addresses a base",
+  "goal": "The owner talks to every base in one Telegram group and mutes noisy topics",
+  "status": "planned",
+  "acceptance": [
+    "A plain message in the group is answered only by the base holding the one-channel authority; a reply to a bot's message or an @mention is answered by that base; no message gets two answers",
+    "A committed failing test first across two invented bases (plain message, reply, mention, a handover in between)"
+  ],
+  "dependsOn": [
+    "F-255-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-255.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Builds on the one-channel authority. Not a measurement. Target 2026-12-26.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

@@ -6,12 +6,14 @@ import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agen
 import {
   jobBranchCommits,
   runCodingJobInWorktree,
+  testFirstRefusal,
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
   type CodingJobResult,
   type CodingRoute,
 } from './coding-job.ts';
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
+import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -514,11 +516,17 @@ export class CodingJobs {
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
+          // B-476-T01: a finished job on a 'Failing test first' step whose commits do not hold the test first is sent
+          // back: no PR, and a failed end the queue retries once in a fresh session.
+          const sentBack =
+            res.status === 'completed' && !res.limit && !asked && res.testResult.passed && input.stepId
+              ? this.testFirst(repo, input.stepId, res.branch)
+              : null;
           this.jobEnded(
             runId,
-            res.status === 'completed' && !res.limit ? 'ended' : 'failed',
-            limited ?? `${res.status}: ${res.testResult.summary}`,
-            jobEnd(input.agent, res, limited),
+            res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
+            sentBack ?? limited ?? `${res.status}: ${res.testResult.summary}`,
+            sentBack ? { cause: 'test-first' } : jobEnd(input.agent, res, limited),
           );
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
@@ -532,11 +540,17 @@ export class CodingJobs {
           }
           this.jobs.finish(
             `coding-${runId}`,
-            res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started'
+            !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
               ? res.status
               : 'failed',
-            `${detail} ${actedBy}`,
+            `${sentBack ?? detail} ${actedBy}`,
           );
+          if (sentBack) {
+            const line = `Coding job ${runId} (${repo.id}) sent back, no PR: ${sentBack}`;
+            this.deps.notify(line, actor, notice('failed', sentBack));
+            end({ result: res });
+            return res;
+          }
           if (asked && 'error' in asked) {
             const line = `Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`;
             this.deps.notify(line, undefined, notice('failed', line));
@@ -589,6 +603,8 @@ export class CodingJobs {
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
               `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
             const done = res.status === 'completed' && res.testResult.passed;
+            // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
+            if (done && !res.limit && input.stepId) this.ownerCheck(repo, res, input.stepId);
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
             if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
@@ -688,7 +704,7 @@ export class CodingJobs {
         basePrompt,
         prompt:
           `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +
-          'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
+          'this branch changes package.json and package-lock.json. Run npm ci --offline --ignore-scripts, then continue the step.',
         runId: restartId,
         // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
         ...(input.startRef ? { startRef: commit } : {}),
@@ -763,6 +779,17 @@ export class CodingJobs {
     this.deps.notify(line, undefined, waiting?.tell('stopped', line));
   }
 
+  /** B-476-T01: why the job's branch breaks a 'Failing test first' step's commit order; null for any other step. */
+  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): string | null {
+    if (!/^Failing test first\b/i.test(stepTitle(repo.localPath, stepId) ?? '')) return null;
+    try {
+      return testFirstRefusal(repo, branch);
+    } catch {
+      // The branch cannot be read: proposePr says so on its own line, as before.
+      return null;
+    }
+  }
+
   /** F-185-T04: a failing listener never changes the job's own outcome. */
   private jobEnded(runId: string, state: 'ended' | 'failed', reason: string, end: JobEnd = {}): void {
     try {
@@ -810,6 +837,17 @@ export class CodingJobs {
         }),
       );
       return true;
+    }
+  }
+
+  /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
+  private ownerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): void {
+    try {
+      leaveOwnerCheck(repo, res, stepId);
+    } catch (e) {
+      this.deps.notify(
+        `Coding job ${stepId} (${repo.id}) wrote a design document but its owner-check step was not added: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+      );
     }
   }
 

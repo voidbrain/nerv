@@ -180,6 +180,14 @@ export class RunBlock {
       t.rvQueue.replace('{n}', queueName(a.queue)),
       ...(r ? [r.runner, ...(r.model === 'default' ? [] : [r.model])] : []),
       ...(until ? [until] : []),
+      // F-213-T06: the queue's total dollar cap and what its runs have spent against it.
+      ...(r?.capUsd === undefined
+        ? []
+        : [
+            t.rvRunCap
+              .replace('{spent}', (this.store.spend().find((s) => s.queue === a.queue)?.usd ?? 0).toFixed(2))
+              .replace('{cap}', r.capUsd.toFixed(2)),
+          ]),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
       // F-185-T26: the steps the owner named for it, run first.
       ...(r?.steps ? [t.rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),

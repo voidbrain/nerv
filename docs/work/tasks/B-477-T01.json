@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-477-T01",
+  "parent": "B-477",
+  "title": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
+  "goal": "The F-130-T19 surface join browser test fails on CI under load (validate group G)",
+  "status": "closed",
+  "acceptance": [
+    "The test passes 20 CI runs in a row under the usual load, or waits on the surface's own ready signal instead of a fixed time; its failure names what it waited for.",
+    "2026-12-21, closed (derived closing, F-034-T02): #2187 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2187,
+      "note": "cause: the page applied a late POST /api/lists/toggle answer over the surface shown since; it now refreshes only the list it ticked, and the test holds that answer to make the race deterministic"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

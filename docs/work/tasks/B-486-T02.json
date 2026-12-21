@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-486-T02",
+  "parent": "B-486",
+  "title": "Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI",
+  "goal": "Decide how coverage baselines are written now that CI merges shard LCOV. The merge errs both ways per file (branches found and hit, and lines, can be higher or lower than an unsharded run), and in total CI reads branches about 2.3 points below an unsharded run: a baseline written by an unsharded npm run coverage would sit above CI by more than drop: 2 and fail every PR",
+  "status": "planned",
+  "acceptance": [
+    "A baseline refresh and CI's check measure coverage the same way (merged in both, or an exact merge), with the measured gap per metric recorded"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

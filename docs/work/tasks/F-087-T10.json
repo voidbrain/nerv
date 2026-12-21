@@ -21,10 +21,12 @@
   "id": "F-087-T10",
   "title": "Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU",
   "goal": "Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU",
-  "status": "planned",
+  "status": "closed",
   "ownerLink": "docs/acceptance/f087-lan-print-setup.md",
   "acceptance": [
-    "Copy-paste page docs/acceptance/f087-lan-print-setup.md: turn on LAN-only mode and Developer Mode on the A1 (printer screen ▸ Settings ▸ WLAN/LAN-only ▸ Developer mode); read the printer's IP, serial number and LAN access code from the printer screen; store the access code on Tabgha only with nerv printer code (never in chat, Git or logs); set slicer-profiles.json (Generic TPU), prints.accept and prints.printer on Tabgha and printer.start in its offers; prints.slicer NERV-02 and the part library in ~/.nerv/prints on the Mac; then one test print of gps_o4_v2.stl in Generic TPU on the external spool from the chat, approved on the Blue card. Expected: the reply says the printer started it, and the A1 prints it. Recorded here: the reply, the first layer and the printed part"
+    "Copy-paste page docs/acceptance/f087-lan-print-setup.md: turn on LAN-only mode and Developer Mode on the A1 (printer screen ▸ Settings ▸ WLAN/LAN-only ▸ Developer mode); read the printer's IP, serial number and LAN access code from the printer screen; store the access code on Tabgha only with nerv printer code (never in chat, Git or logs); set slicer-profiles.json (Generic TPU), prints.accept and prints.printer on Tabgha and printer.start in its offers; prints.slicer NERV-02 and the part library in ~/.nerv/prints on the Mac; then one test print of gps_o4_v2.stl in Generic TPU on the external spool from the chat, approved on the Blue card. Expected: the reply says the printer started it, and the A1 prints it. Recorded here: the reply, the first layer and the printed part",
+    "2026-12-20: B-489-T02 evidence (PR #2224): the A1 print of \"stampa una coppia di piedini di smoke\", sortie S-E1C2, sliced on Tabgha with Bambu Studio's own A1 profiles (start gcode ';===== machine: A1' from the include templates), ran and the owner reported \"print job finishied fine\". Developer Mode, Tabgha and the Mac were therefore set and a TPU test print ran, but on the AOS 5 feet, not the gps_o4_v2.stl this step names; whether that model change satisfies this step is the owner's call.",
+    "Owner 2026-12-20 in chat: \"Does the feet print count for it, yes\". The S-E1C2 TPU print of the AOS 5 feet (arm guard walls), started from the chat on the LAN path and finished (\"print job finishied fine\"), is this step's test print in place of gps_o4_v2.stl, which is now the Blueprints part o4-antennas-back-bumper (\"il retro\"; the owner: the back has no GPS, the GPS is in the buzzer fin part). Developer Mode, Tabgha and the Mac were set for that print, so no acceptance is left open: closed. Recorded evidence: the owner's reports \"it is printing\" and \"print job finishied fine\" (B-489-T02); no first-layer photo is recorded."
   ],
   "dependsOn": [
     "F-087-T08"
@@ -34,15 +36,23 @@
     "size": "small",
     "estimate": "0.75 h owner",
     "basis": "Estimated 2026-12-16: printer settings, two config pastes and one short print. Not a measurement.",
-    "reviewed": "2026-12-16",
+    "reviewed": "2026-12-20",
     "agentHours": 0,
-    "ownerHours": 0.75,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "prs": [
     {
       "pr": 1839,
       "note": "recorded"
+    },
+    {
+      "pr": 2224,
+      "note": "2026-12-20 first good LAN print noted"
+    },
+    {
+      "pr": 2226,
+      "note": "2026-12-20 closed: feet print counts"
     }
   ]
 }

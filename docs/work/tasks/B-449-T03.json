@@ -4,9 +4,10 @@
   "parent": "B-449",
   "title": "An outside-agent claim with no live process ends after a timeout",
   "goal": "A queue_agents row (Q1 batch 39, ended NULL) with no live process kept Q1 skipping queuePass until 'nerv queue 1 end'. The claim ends by itself after a timeout.",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Failing test first: a queue_agents row with ended NULL, no live process and older than the timeout is ended, and queuePass runs again; a row with a live process is left alone."
+    "Failing test first: a queue_agents row with ended NULL, no live process and older than the timeout is ended, and queuePass runs again; a row with a live process is left alone.",
+    "2026-12-21, closed (derived closing, F-034-T02): #2145 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,18 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2145
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

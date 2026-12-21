@@ -4,7 +4,7 @@
   "parent": "B-464",
   "title": "Failing test first, then a design-doc job adds an owner-check step for its document",
   "goal": "Failing test first, then a design-doc job adds an owner-check step for its document",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A job that writes a design document leaves an owner-check step naming the document and its PR (category owner-check); failing test first across the job end and the task files."
   ],
@@ -34,6 +34,9 @@
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2149
     }
   ],
   "areas": [

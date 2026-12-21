@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-494",
+  "kind": "bug",
+  "title": "Every slice leaves Bambu Studio's result.json in the service checkout, so the next lifecycle update refuses an unclean checkout",
+  "priority": "P1",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}

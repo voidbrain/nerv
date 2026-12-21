@@ -20,6 +20,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 | Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
+| Antigravity (F-232-T01; not started by any job while B-493 is open) | `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings <file tools in the workspace, the job commands> [--model M]`; the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
 | claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); no settings file, neither the owner's nor the repository's (B-385); model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
 
 claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
@@ -103,7 +104,7 @@ that fails blocks the command.
      | Command | Allowed form |
      |---|---|
      | tests and checks | `npm test`, `npm run <script> [args]`, with no npm option before `--` (the repository's own scripts: checks, build, a pack it defines) |
-     | dependencies | exactly `npm ci --offline` or `npm ci --offline --ignore-scripts` (the npm cache only) |
+     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox) |
      | node | `node <file in the worktree> [args]`, `node --test [test files]`; no node option (`-e`, `--import`, `-r`, `--inspect`, …) |
      | git, local only | `git status`, `diff`, `add`, `commit`, `log`, `show`, `restore`, `rm`, `mv`, `ls-files`, `rev-parse` as the second word; never `--ext-diff`, `--textconv`, `-S`, `--gpg-sign`, `--output`, `--template`, `--exec` |
 
@@ -177,6 +178,24 @@ that fails blocks the command.
 Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule reaches a job). Codex keeps
 `--sandbox workspace-write`; OpenCode is unchanged.
 
+Antigravity (F-232-T01, probed 2026-12-20 with agy in a folder under ~/Projects): `--sandbox` gives no network, no
+reads in the home folder outside the workspace (agy's own sign-in under `~/.gemini` included: `test -r` on it is
+refused, as Claude's credentials file is denied), and writes only in the workspace, the folders given with `--add-dir`,
+the temp folder, `~/.cache` and `~/Library/Caches` (B-493). It never writes the `.git` inside the workspace, and the
+repository's own Git folder is outside it, so what contains the job's Git is a **Git folder of its own** (review of
+NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
+points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
+the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
+folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts
+them in the job's admin folder, takes the commits as B-392 does, deletes the folder and points `.git` back.
+`allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
+deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
+job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP
+server is not passed (F-253). A quota stop is not read as a limit yet (B-492). Because of the cache folders no job
+starts on agy (`runnerAgent('antigravity')` is null, and antigravity is not a coding job agent) until B-493 is closed
+or the owner accepts it; NERV's own `sandbox-exec` around agy cannot nest with agy's sandbox (B-493's notes). A link
+or any entry that is not a plain folder or file in `job-<id>.git` fails the run before NERV reads it.
+
 ## A job that needs a package (F-228)
 
 Owner decision 2026-12-14 (F-228-T02): a package already used at that exact version in another of the owner's
@@ -206,7 +225,7 @@ config (no owner token) and the registry named: `install <name>@<version> --pack
 it: package.json differs only by the named dependency at the exact version; every entry already locked, and the root
 but that dependency, is unchanged; the new entries pass the same checks, so a pre-approved package with an unknown
 dependency goes to the owner. Then `ci` puts the tarballs in npm's cache (checked against the lockfile integrity) so
-the job's `npm ci --offline` finds them. A repository with npm workspaces is refused for now (F-228-T07). NERV writes
+the job's `npm ci --offline --ignore-scripts` finds them. A repository with npm workspaces is refused for now (F-228-T07). NERV writes
 the two files into the worktree (refused when either is not a plain file) and commits only them, with git given the
 job's Git folder (the `worktrees/` entry whose `gitdir` names the worktree) and the common one by name, hooks,
 fsmonitor, signing and automatic maintenance off (B-390; F-228-T06 moves it onto the B-390 and B-392 job git once

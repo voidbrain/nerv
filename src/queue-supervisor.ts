@@ -22,6 +22,7 @@ import {
   type RunFailure,
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
+import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
@@ -44,13 +45,16 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
+import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
 import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
+
+/** B-447-T05: a standing queue approval proposed with no end time and no step limit ends this long after its proposal. */
+const STANDING_DEFAULT_MS = 12 * 3_600_000;
 
 export interface QueueSupervisorDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
@@ -103,6 +107,8 @@ export interface QueueSupervisorDeps {
   quiet?(now: Date): boolean;
   /** F-185-T35: when the quiet hours running now end; null outside them (absent: no night card). */
   quietEnd?(now: Date): Date | null;
+  /** B-463-T01: when the quiet hours running now began; null outside them (absent: no night card). */
+  quietStart?(now: Date): Date | null;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
@@ -115,8 +121,13 @@ export interface QueueSupervisorDeps {
   landGreen?(repo: string): Promise<LandGreenResult>;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
+  /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
+  agentAlive?(runner: string): boolean;
   now?(): Date;
 }
+
+/** B-449-T03: an outside agent's claim with no live process ends once it is this old. */
+export const OUTSIDE_AGENT_TIMEOUT_MS = 2 * 60 * 60_000;
 
 /** B-441-T12: a held repository's lander is asked for at most this often. */
 export const LAND_EVERY_MS = 10 * 60_000;
@@ -168,6 +179,7 @@ const WORDS = {
     expired: 'expired: save the queue count to ask again',
     notApproved: 'refused when approved: save the queue count to ask again',
     noCard: (why: string) => `no card: ${why}`,
+    coverLate: (why: string) => `no card yet: ${why} Tried again on the next pass.`,
     reconcile: 'waits for you to reconcile (nerv eva reconcile)',
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
@@ -246,6 +258,7 @@ const WORDS = {
     expired: 'scaduta: salva il numero di code per chiedere di nuovo',
     notApproved: "rifiutata all'approvazione: salva il numero di code per chiedere di nuovo",
     noCard: (why: string) => `nessuna carta: ${why}`,
+    coverLate: (why: string) => `ancora nessuna carta: ${why} Riprovo al prossimo giro.`,
     reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
@@ -360,8 +373,12 @@ export class QueueSupervisor {
   private readonly sweeping = new Map<string, Promise<void>>();
   /** B-441-T14, review of #2024: counts low spells, so a sweep that ends in a later spell says nothing for it. */
   private diskSpell = 0;
+  /** B-490-T02: when this supervisor started; a refusal from before it may be one the code before B-490-T01 wrote. */
+  private readonly started: string;
+
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
+    this.started = (deps.now?.() ?? new Date()).toISOString();
     this.store = new QueueStore(deps.db);
     new EvaJobs(deps.db);
   }
@@ -522,7 +539,17 @@ export class QueueSupervisor {
         st.wait = running ? this.words.drains : this.words.above;
         continue;
       }
-      const outside = this.store.agent(queue, b.batch);
+      let outside = this.store.agent(queue, b.batch);
+      // B-449-T03: a claim older than the timeout whose runner has no live process ends by itself.
+      if (
+        outside &&
+        !outside.ended &&
+        !running &&
+        this.deps.agentAlive &&
+        now.getTime() - Date.parse(outside.since) > OUTSIDE_AGENT_TIMEOUT_MS &&
+        !this.deps.agentAlive(outside.runner)
+      )
+        outside = this.store.end(queue, now);
       if (outside && !outside.ended && !running) {
         st.wait = this.words.outside(outside.runner);
         continue;
@@ -609,17 +636,20 @@ export class QueueSupervisor {
       if (r.frozen && r.batch) {
         this.freezeWait.delete(queue);
         this.again = true;
-        next = `${r.note} Steps: ${r.batch.steps.map((s) => s.step).join(', ')}.`;
+        next = nextBatchText(
+          r.note,
+          r.batch.steps.map((s) => s.step),
+        );
       } else {
         backOff();
-        next = r.note;
+        next = nextBatchText(r.note, []);
       }
     } catch (e) {
       const ms = backOff();
       console.error(
         `${queueName(queue)} closed batch ${b.batch} but could not start the next batch: ${message(e)}; tried again in ${ms / 60_000} min.`,
       );
-      next = `could not start the next batch: ${message(e)}`;
+      next = nextBatchText(`could not start the next batch: ${message(e)}`, []);
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
@@ -807,6 +837,7 @@ export class QueueSupervisor {
       const last = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
       const stuck = last?.state === 'failed' && last.notified !== null;
       if (ctx.resaved || (ctx.resumed && stuck)) return propose();
+      if (this.oldCoverTimeout(g)) return propose();
       if (stuck) ctx.health.stuck = this.failure(last);
       // F-221-T02: a switch card the owner declined (or let expire) while a limit held the queue: back to waiting for
       // the reset, then a card for the queue's own runner again, once. Review of #1993: only the round marked as the
@@ -985,6 +1016,13 @@ export class QueueSupervisor {
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
+      // B-490-T01: a timeout (outcome unknown) or a full process queue (nothing sent) is no refusal: the next pass
+      // covers the batch again; the nervous side refuses a second cover of a batch it already started.
+      if (e instanceof RpcFault && (e.code === -32001 || e.code === -32004)) {
+        this.store.grants.retry(queue, b.batch, e.message, ctx.now);
+        st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
@@ -995,6 +1033,22 @@ export class QueueSupervisor {
     if (g?.state === 'approved') return this.advance(queue, b, g, ctx);
   }
 
+  /**
+   * B-490-T02: a batch grant refused, before this supervisor started, by a coverBatch that timed out or that a full
+   * process queue never sent: the code before B-490-T01 refused it until a save. It is covered again; once re-proposed
+   * it no longer carries that refusal, and this code never writes one, so it is tried again once.
+   */
+  private oldCoverTimeout(g: QueueGrant): boolean {
+    return (
+      Boolean(this.deps.coverBatch) &&
+      g.decided !== null &&
+      g.decided < this.started &&
+      /^(no card|nessuna carta): (nervous queue\.coverBatch timed out after \d+ ms; outcome may be unknown\.|Process queue is full\.)$/.test(
+        g.reason ?? '',
+      )
+    );
+  }
+
   /** Review of #1888: every step the grant may start has started. */
   private stepsDone(s: StandingGrant): boolean {
     return s.steps !== null && this.store.grants.stepsUsed(s.id).length >= s.steps;
@@ -1003,7 +1057,10 @@ export class QueueSupervisor {
   /** F-185-T34: a proposed queue grant's card: null while it waits; else why it ended, and the grant is refused. */
   private allowDecided(s: StandingGrant, now: Date): string | null {
     const a = s.approval ? this.deps.approval(s.approval) : null;
-    if (a && a.decision === null && a.expires > now.toISOString()) return null;
+    // B-444-T08: an approved card on a still-proposed grant is the executor's to finish: the Ledger records the owner's
+    // approval before the queue.allow executor runs, and that executor refuses the grant itself when its re-check fails.
+    // Only a card past its expiry with the grant still proposed (the executor never ran) is refused here.
+    if (a && (a.decision === null || a.decision === 'approve') && a.expires > now.toISOString()) return null;
     const reason = !s.approval
       ? this.words.noCard('the card was not made')
       : a?.decision === 'approve'
@@ -1027,7 +1084,14 @@ export class QueueSupervisor {
     count: number,
   ): Promise<void> {
     const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
-    if (!end) return;
+    const start = this.deps.quietStart?.(now);
+    if (!end || !start) return;
+    // B-463-T01: one night card per night. A night card made since tonight's quiet hours began belongs to tonight,
+    // answered or not (read from the ledger, so a restart keeps it): a pass that finds it makes none.
+    const made = this.deps.db
+      .prepare("SELECT 1 FROM actions WHERE tool = 'queue.allow_night' AND created >= ? LIMIT 1")
+      .get(start.toISOString());
+    if (made) return;
     const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
     // Review of #1991, owner B-447 "2 B": an opencode-local queue (unsandboxed) gets no night grant; the card names it.
     const own: number[] = [];
@@ -1072,8 +1136,14 @@ export class QueueSupervisor {
     ctx: { now: Date; settings: { runs?: readonly QueueRun[]; queues?: number }; st: QueueStatus },
   ): Promise<void> {
     const { st } = ctx;
-    const choice = this.queueChoice(queue, ctx.settings, ctx.now);
-    if (choice.until !== null && choice.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+    const chosen = this.queueChoice(queue, ctx.settings, ctx.now);
+    if (chosen.until !== null && chosen.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
+    // B-447-T05 (owner B-447-T04 "1 B"): a run with neither an end time nor a step limit ends 12 hours after the
+    // card is made; the card shows it and the owner can raise it in the queue's run. A step limit gets no default end.
+    const defaultEnd = chosen.until === null && chosen.steps === null;
+    const choice = defaultEnd
+      ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
+      : chosen;
     const s = this.store.grants.proposeStanding(queue, choice, ctx.now);
     if (!s) return void (st.wait = this.words.queueCard);
     const args: AllowCard = {
@@ -1090,6 +1160,7 @@ export class QueueSupervisor {
           now: ctx.now,
           repos: this.deps.repos(),
           ...(timeZone ? { timeZone } : {}),
+          defaultEnd,
         }),
         tool: 'queue.allow',
         args: { ...args },
@@ -1331,6 +1402,8 @@ export class QueueSupervisor {
     const next = nextInQueue(queue, nodes, {
       batches,
       running,
+      // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
+      verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
       ...(openPrs ? { openPrs } : {}),
       ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
     });

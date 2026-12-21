@@ -22,10 +22,12 @@ import {
   defaultPrOpener,
   jobBranchCommits,
   jobRepoPath,
+  nameOpenedPrAsync,
   pushBranchAndOpenPr,
   repositoryGitEnv,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
+  transientPushError,
   type AllowedCodingRepo,
 } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
@@ -689,6 +691,68 @@ describe('B-389 a job cannot leave a change in the shared Git config for NERV to
       assert.match(job.testResult.summary, /Git config/);
     },
   );
+
+  // B-432-T01: another process using the repository writes branch tracking keys there; that is not the job's change.
+  it('a concurrent branch tracking write neither fails the job nor is reverted', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        // What `git worktree add -b x <path> origin/main` or `git push -u` in another session writes.
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.remote', 'origin'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.merge', 'refs/heads/other'], { stdio: 'pipe' });
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 9;\n', 'utf8');
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'completed');
+    assert.equal(job.testResult.passed, true);
+    assert.match(
+      readFileSync(config, 'utf8'),
+      /\[branch "other"\][^[]*remote = origin/,
+      'the other process keeps its entry',
+    );
+  });
+
+  it('a planted key next to a concurrent branch write still fails the job and is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432b', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        execFileSync('git', ['-C', repoPath, 'config', 'branch.other.remote', 'origin'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', repoPath, 'config', 'core.fsmonitor', '/nowhere/planted'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
+  });
+
+  // B-432-T01 review: git reads a second header on the same line, so this key is core.fsmonitor, not a branch key.
+  it('a key planted after a branch header on the same line still fails the job and is put back', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b432c', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async () => {
+        writeFileSync(config, `${readFileSync(config, 'utf8')}[branch "y"][core]\n\tfsmonitor = /nowhere/planted\n`);
+        assert.equal(
+          execFileSync('git', ['config', '--file', config, '--get', 'core.fsmonitor'], { encoding: 'utf8' }).trim(),
+          '/nowhere/planted',
+        );
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(job.status, 'failed');
+    assert.match(job.testResult.summary, /shared Git config/);
+    assert.doesNotMatch(readFileSync(config, 'utf8'), /fsmonitor/);
+  });
 });
 
 describe('F-091-T01 harness job template', () => {
@@ -1181,7 +1245,7 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
       },
     ],
     ['a symbolic link in its object folder', (own) => symlinkSync('/etc', join(own, 'ab'))],
-    // B-433: an empty pack folder is git's own; a pack in it is still refused.
+    // B-433: an empty pack folder is git's own; a file in it that is no git pack is still refused (B-452-T02).
     [
       'a pack file in its object folder',
       (own) => {
@@ -1258,8 +1322,62 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
   });
 });
 
+describe("B-452-T02: NERV takes a job's commits out of a pack in its object folder", () => {
+  /** A job that commits, then has git pack its own objects as auto-gc did on 2026-12-18, then `plant` runs. */
+  const packedJob = async (jobId: string, plant: (own: string) => void = () => undefined) => {
+    const repoPath = makeRepo();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        plant(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!);
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    return { result, git };
+  };
+
+  it('moves the branch to the commit that sits in the pack, and the repository is fsck-clean', async () => {
+    const { result, git } = await packedJob('b452p');
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b452p'), 'Change');
+    assert.equal(git('show', 'coding/b452p:index.ts'), 'export const value = 2;');
+    git('fsck', '--no-dangling');
+  });
+
+  const plants: [string, (own: string) => void][] = [
+    [
+      'a pack file whose bytes are not a pack',
+      (own) => {
+        const pack = readdirSync(join(own, 'pack')).find((f) => f.endsWith('.pack'))!;
+        chmodSync(join(own, 'pack', pack), 0o644); // git writes its packs read-only
+        writeFileSync(join(own, 'pack', pack), 'not a pack');
+      },
+    ],
+    ['a link named like a pack', (own) => symlinkSync('/etc/hosts', join(own, 'pack', `pack-${'a'.repeat(40)}.pack`))],
+    ['a FIFO named like a pack', (own) => execFileSync('mkfifo', [join(own, 'pack', `pack-${'b'.repeat(40)}.pack`)])],
+    ['another file in the pack folder', (own) => writeFileSync(join(own, 'pack', 'note.txt'), 'x')],
+  ];
+  for (const [what, plant] of plants)
+    it(
+      `still refuses ${what}`,
+      { timeout: 30_000, skip: process.platform === 'win32' ? 'no FIFO or link rights on Windows' : false },
+      async () => {
+        const { result, git } = await packedJob('b452q', plant);
+        assert.equal(result.status, 'failed', result.testResult.summary);
+        assert.equal(git('log', '-1', '--format=%s', 'coding/b452q'), 'init', 'the branch did not move');
+      },
+    );
+});
+
 describe('B-452: a refused job leaves no worktree HEAD at an object the repository lacks', () => {
-  it('a job whose object folder holds a pack ends failed, its work uncommitted, and git fetch in the repository works', async () => {
+  it('a job whose object folder holds a refused file ends failed, its work uncommitted, and git fetch in the repository works', async () => {
     const { repoPath } = makeRepoWithBareRemote();
     const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
     const start = git('rev-parse', 'main');
@@ -1273,13 +1391,14 @@ describe('B-452: a refused job leaves no worktree HEAD at an object the reposito
         writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
         execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
         execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
-        // As auto-gc did on 2026-12-18: the job's own objects go into a pack in its object folder.
+        // The job's own objects in a pack, then a file git never writes there.
         execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        writeFileSync(join(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, 'pack', 'note.txt'), 'x');
         return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
       },
     );
     assert.equal(result.status, 'failed', result.testResult.summary);
-    assert.match(result.testResult.summary, /holds "pack" with files in it/);
+    assert.match(result.testResult.summary, /not a regular git pack file/);
     assert.match(result.testResult.summary, /HEAD back at its start commit/);
     git('fetch', '-q', 'origin');
     git('fsck', '--no-dangling');
@@ -1521,6 +1640,255 @@ describe('B-412-T02 the push head check accepts SHA-1 and SHA-256 commit IDs', (
       () => pushBranchAndOpenPr({ ...request, head: 'a'.repeat(50) }, () => 'https://example.invalid/pull/3'),
       /40-character SHA-1 or 64-character SHA-256/,
     );
+  });
+});
+
+// B-467-T04: a queue job's PR failed check:pr-record, because no record named the PR NERV had just opened.
+describe('B-467-T04 NERV names the PR it opens in the implemented step it carries', () => {
+  const setup = (task: Record<string, unknown>) => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-job-'));
+    dirs.push(root);
+    const remotePath = join(root, 'remote.git');
+    const repoPath = join(root, 'repo');
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '--bare', remotePath);
+    git('init', '-q', '-b', 'main', repoPath);
+    git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repoPath, 'config', 'user.name', 'Test');
+    git('-C', repoPath, 'remote', 'add', 'origin', remotePath);
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'init');
+    git('-C', repoPath, 'checkout', '-q', '-b', 'job');
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(join(repoPath, 'docs/work/tasks/B-900-T01.json'), JSON.stringify(task, null, 2) + '\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'implement B-900-T01');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const request = { worktreePath: repoPath, repoPath, branch: 'job', baseBranch: 'main', title: 'Job', head };
+    const onRemote = () =>
+      JSON.parse(git('-C', remotePath, 'show', 'refs/heads/job:docs/work/tasks/B-900-T01.json')) as {
+        prs?: { pr: number }[];
+      };
+    return { git, repoPath, remotePath, head, request, onRemote };
+  };
+
+  it('pushes a follow-up commit that lists the PR in the step before the checks run', () => {
+    const { git, repoPath, remotePath, head, request, onRemote } = setup({ id: 'B-900-T01', status: 'implemented' });
+    const pushed = pushBranchAndOpenPr(request, () => 'https://github.com/voidbrain/nerv/pull/55');
+    assert.equal(pushed.head, head);
+    assert.deepEqual(
+      onRemote().prs?.map((p) => p.pr),
+      [55],
+    );
+    const tip = git('-C', remotePath, 'rev-parse', 'refs/heads/job');
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+    assert.equal(git('-C', repoPath, 'rev-parse', 'refs/heads/job'), tip);
+    assert.equal(git('-C', repoPath, 'status', '--porcelain'), '');
+  });
+
+  it('leaves a step that is not implemented, or already names the PR, as it is', () => {
+    const planned = setup({ id: 'B-900-T01', status: 'planned' });
+    pushBranchAndOpenPr(planned.request, () => 'https://github.com/voidbrain/nerv/pull/56');
+    assert.equal(planned.git('-C', planned.remotePath, 'rev-parse', 'refs/heads/job'), planned.head);
+    const named = setup({ id: 'B-900-T01', status: 'implemented', prs: [{ pr: 57, note: 'recorded' }] });
+    pushBranchAndOpenPr(named.request, () => 'https://github.com/voidbrain/nerv/pull/57');
+    assert.equal(named.git('-C', named.remotePath, 'rev-parse', 'refs/heads/job'), named.head);
+  });
+
+  it('opens the PR anyway when its number cannot be read from the URL', () => {
+    const { remotePath, head, request, git } = setup({ id: 'B-900-T01', status: 'implemented' });
+    const pushed = pushBranchAndOpenPr(request, () => 'https://example.invalid/somewhere');
+    assert.equal(pushed.head, head);
+    assert.equal(git('-C', remotePath, 'rev-parse', 'refs/heads/job'), head);
+  });
+});
+
+// B-467-T04 review: the PR is named in the job's own step (from its branch) even when the job left the step alone, and
+// the job worktree, detached at the approved commit, moves to NERV's commit with its files.
+describe("B-467-T04 NERV names the PR in the job's own step and moves the job worktree", () => {
+  it('names the PR in a planned step the job did not change, and leaves the job worktree clean at the new tip', async () => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    const other = { id: 'B-900-T02', status: 'implemented' };
+    writeFileSync(
+      join(repoPath, 'docs/work/tasks/B-900-T01.json'),
+      JSON.stringify({ id: 'B-900-T01', status: 'planned' }),
+    );
+    writeFileSync(join(repoPath, 'docs/work/tasks/B-900-T02.json'), JSON.stringify(other));
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'steps');
+    git('-C', repoPath, 'push', '-q', 'origin', 'main');
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b-900-t01-0123abcd', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (wt) => {
+        writeFileSync(join(wt, 'index.ts'), 'export const value = 2;\n');
+        writeFileSync(join(wt, 'docs/work/tasks/B-900-T02.json'), JSON.stringify({ ...other, title: 'x' }));
+        git('-C', wt, 'add', '.');
+        git('-C', wt, 'commit', '-q', '-m', 'change');
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    const head = headOf(job.worktreePath);
+    const request = { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Job', head };
+    pushBranchAndOpenPr(request, () => 'https://github.com/voidbrain/nerv/pull/58');
+    const at = (file: string) =>
+      JSON.parse(git('-C', remotePath, 'show', `refs/heads/${job.branch}:docs/work/tasks/${file}`)) as {
+        prs?: { pr: number }[];
+      };
+    assert.deepEqual(
+      at('B-900-T01.json').prs?.map((p) => p.pr),
+      [58],
+    );
+    assert.equal(at('B-900-T02.json').prs, undefined, 'another implemented step is not named');
+    const tip = git('-C', remotePath, 'rev-parse', `refs/heads/${job.branch}`);
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+    assert.equal(headOf(job.worktreePath), tip);
+    assert.equal(git('-C', job.worktreePath, 'status', '--porcelain'), '');
+  });
+});
+
+// B-438-T02: #2215's naming push failed once ('LibreSSL SSL_connect: SSL_ERROR_SYSCALL'), was logged and never tried
+// again, so check:pr-record failed until a hand edit. Requirement changed in review of #2225: the approval tries the
+// naming once, with no waits (no retries held on the event loop); a naming that fails comes back with the PR, and the
+// PR poller's asynchronous try is the only retry.
+describe('B-438-T02 NERV retries naming the PR after a failed push', () => {
+  const SSL = "fatal: unable to access 'https://example.invalid/': LibreSSL SSL_connect: SSL_ERROR_SYSCALL";
+  // The remote refuses the pushes numbered in `fail` (1 is the approved head's push) with `message`.
+  const remoteFails = (remotePath: string, fail: number[], message: string) => {
+    writeFileSync(
+      join(remotePath, 'hooks', 'pre-receive'),
+      `#!/bin/sh\nn=$(cat pushes 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > pushes\n` +
+        `case " ${fail.join(' ')} " in *" $n "*) echo "${message}" >&2; exit 1;; esac\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    return () => Number(readFileSync(join(remotePath, 'pushes'), 'utf8').trim());
+  };
+  const setup = (fail: number[], message: string) => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('-C', repoPath, 'checkout', '-q', '-b', 'coding/b-900-t01-0123abcd');
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(
+      join(repoPath, 'docs/work/tasks/B-900-T01.json'),
+      JSON.stringify({ id: 'B-900-T01', status: 'implemented' }),
+    );
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'implement B-900-T01');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const branch = 'coding/b-900-t01-0123abcd';
+    const pushes = remoteFails(remotePath, fail, message);
+    const named = () =>
+      (
+        JSON.parse(git('-C', remotePath, 'show', `refs/heads/${branch}:docs/work/tasks/B-900-T01.json`)) as {
+          prs?: { pr: number }[];
+        }
+      ).prs?.map((p) => p.pr);
+    const request = { worktreePath: repoPath, repoPath, branch, baseBranch: 'main', title: 'Job', head };
+    return { root, git, repoPath, remotePath, head, branch, request, pushes, named };
+  };
+  const url = 'https://github.com/example/sample/pull/61';
+
+  it('tries the naming once at approval with no wait, returns the PR unnamed, and the poller try names it', async () => {
+    const { request, remotePath, git, head, branch, named, pushes } = setup([2], SSL);
+    const pushed = pushBranchAndOpenPr(request, () => url);
+    assert.equal(pushed.prUrl, url, 'the PR stays open');
+    assert.equal(pushes(), 2, 'one naming push, no retry in line');
+    assert.equal(git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`), head);
+    assert.match(pushed.unnamed?.error ?? '', /SSL_ERROR_SYSCALL/);
+    assert.equal(pushed.unnamed?.naming.prUrl, url);
+    assert.equal(pushed.unnamed?.naming.head, head);
+    await nameOpenedPrAsync(pushed.unnamed!.naming);
+    assert.deepEqual(named(), [61]);
+    const tip = git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`);
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head);
+  });
+
+  it('returns the PR unnamed when the remote refuses the naming push', () => {
+    const { request, pushes } = setup([2], 'refused by policy');
+    const pushed = pushBranchAndOpenPr(request, () => url);
+    assert.equal(pushes(), 2);
+    assert.match(pushed.unnamed?.error ?? '', /refused by policy/);
+  });
+
+  it('a naming push that reached the remote but reported a failure is up to date on the next try: same commit', async () => {
+    const { request, remotePath, repoPath, git, head, branch, named } = setup([], '');
+    const pushed = pushBranchAndOpenPr(request, () => url);
+    const first = git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`);
+    // As if the push had failed after the remote took it: the local branch never moved.
+    git('-C', repoPath, 'reset', '-q', '--hard', head);
+    const again = await nameOpenedPrAsync({ ...request, remote: 'origin', prUrl: pushed.prUrl, repoPath });
+    assert.equal(again, first, 'the same SHA');
+    assert.equal(git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`), first);
+    assert.equal(git('-C', remotePath, 'rev-list', '--count', `${head}..${first}`), '1', 'no second naming commit');
+    assert.equal(git('-C', repoPath, 'rev-parse', `refs/heads/${branch}`), first);
+    assert.deepEqual(named(), [61]);
+  });
+
+  it('counts only network failures as worth another try', () => {
+    const table: [string, boolean][] = [
+      [SSL, true],
+      ["fatal: unable to access 'https://github.com/x/y.git/': Could not resolve host: github.com", true],
+      ['fatal: unable to access: Recv failure: Connection reset by peer', true],
+      ['error: RPC failed; curl 92 HTTP/2 stream 0 was not closed cleanly\nfatal: early EOF', true],
+      ["fatal: unable to access 'https://github.com/x/y.git/': The requested URL returned error: 403", false],
+      ["fatal: unable to access 'https://github.com/x/y.git/': The requested URL returned error: 401", false],
+      ['git push did not finish within 120 s; NERV stopped it.', false],
+      ['Command failed: git push origin abc:refs/heads/x (timed out)', false],
+      [' ! [rejected]        x -> x (non-fast-forward)', false],
+    ];
+    for (const [message, want] of table) assert.equal(transientPushError(message), want, message);
+  });
+
+  it('through the approved card: an unnamed PR is kept for the PR poller, with no notice yet', async () => {
+    const { root, remotePath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b-900-t01-0123abcd', prompt: 'Change' },
+      [{ id: 'sample', localPath: join(root, 'sample-repo'), defaultBranch: 'main' }],
+      async (wt) => {
+        mkdirSync(join(wt, 'docs/work/tasks'), { recursive: true });
+        writeFileSync(
+          join(wt, 'docs/work/tasks/B-900-T01.json'),
+          JSON.stringify({ id: 'B-900-T01', status: 'implemented' }),
+        );
+        git('-C', wt, 'add', '.');
+        git('-C', wt, 'commit', '-q', '-m', 'change');
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    remoteFails(remotePath, [2], 'refused by policy');
+    const store = new Store(join(root, 'nerv.db'));
+    try {
+      store.codingPrOpener = () => url;
+      const sortie = store.ledger.openSortie('owner', 'Push', 'trusted');
+      const proposal = store.runAction(sortie, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: {
+          worktreePath: job.worktreePath,
+          branch: job.branch,
+          baseBranch: 'main',
+          title: 'Change',
+          diffSummary: job.diffSummary,
+          head: headOf(job.worktreePath),
+        },
+      });
+      const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
+      assert.equal(decided.decision, 'approve');
+      assert.deepEqual(
+        store.prThreads.unnamed().map((n) => [n.subject, n.naming.branch]),
+        [['example/sample#61', job.branch]],
+      );
+      const notices = store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job'").all() as {
+        message: string;
+      }[];
+      assert.deepEqual(notices, [], 'F-249: the owner hears of it only if the poller gives up');
+    } finally {
+      store.close();
+    }
   });
 });
 

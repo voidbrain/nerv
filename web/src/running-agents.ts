@@ -1,7 +1,7 @@
 import { Component, DestroyRef, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { runningAgents } from '../../src/running-agents.ts';
+import { agentLabel, runningAgents } from '../../src/running-agents.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { Panel } from './ui.ts';
@@ -26,7 +26,7 @@ const EVERY_MS = 30_000;
           @for (a of agents(); track a.jobId) {
             <li>
               <a routerLink="/coding" data-testid="cj-line"
-                >{{ a.step ? a.project + ' ' + a.step : a.project }} · {{ a.agent }} · {{ t().cjRunning }}</a
+                >{{ label(a) }} · {{ a.agent }} · {{ t().cjRunning }}</a
               >
             </li>
           } @empty {
@@ -92,10 +92,11 @@ export class RunningAgents {
   /** The last read of the job list succeeded. */
   protected readonly loaded = signal(false);
   protected readonly agents = computed(() => runningAgents(this.jobs()));
+  protected readonly label = agentLabel;
   protected readonly text = computed(() => {
     const a = this.agents();
     const count = (a.length === 1 ? this.t().raOne : this.t().raMany).replace('{n}', String(a.length));
-    return `${count}: ${a.map((x) => (x.step ? `${x.project} ${x.step}` : x.project)).join(' · ')}`;
+    return `${count}: ${a.map(agentLabel).join(' · ')}`;
   });
 
   constructor() {

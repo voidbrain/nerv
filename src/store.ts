@@ -1,6 +1,8 @@
-import { queueName } from './queue-runs.ts';
+import { queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
+import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
@@ -12,7 +14,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener } from './coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -74,7 +76,14 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { ghViewer, landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
+import {
+  ghViewer,
+  landGreenPrs,
+  outsideLander,
+  readOpenPrList,
+  readPrVerdict,
+  type LandGreenResult,
+} from './queue-land.ts';
 import {
   CODING_JOB_TIMEOUT_MS,
   CodingJobs,
@@ -317,6 +326,8 @@ export class Store {
                   home,
                 ],
               };
+        // F-213-T06: the total dollar cap the owner set on this queue's run, if any, in any Run row (as the card shows it).
+        const cap = queue === undefined ? undefined : queueCap(this.forecastSettings().get(), Date.now(), queue);
         return agent === 'claude-sdk'
           ? createClaudeSdkRunner({
               credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
@@ -326,6 +337,9 @@ export class Store {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
               ...(lane ? { lane: { id: lane.id, capUsd: lane.capUsd } } : {}),
+              ...(queue !== undefined && cap
+                ? { queue: { id: queue, capUsd: cap.capUsd, since: new Date(cap.since).toISOString() } }
+                : {}),
               ...(queueMcp ? { queueMcp } : {}),
             })
           : createAgentRunner(agent, {
@@ -363,6 +377,13 @@ export class Store {
   watchPr(url: string, reviewClass?: ReviewClass): void {
     this.prThreads.watch(url, reviewClass);
   }
+  /**
+   * B-438-T02: a PR NERV opened but could not name in its step's record: kept for the PR poller, which tries again
+   * within a minute and tells the owner only if it gives up (F-249: one notice per incident).
+   */
+  prNotNamed(naming: PrNaming, error: string): void {
+    this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
+  }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
     transaction(this.db, () => {
@@ -389,6 +410,11 @@ export class Store {
   laneJobEnded(end: CodingJobEnd): void {
     if (!end.laneId || !end.stepId) return;
     const res = end.result;
+    if (res?.status === 'not_started') {
+      this.lanes.refused(end.laneId, end.repoId, end.stepId);
+      this.deliverLaneNotices();
+      return;
+    }
     let ok = !!res && res.status === 'completed' && res.testResult.passed;
     let why = end.error ?? res?.testResult.summary ?? 'no result';
     if (ok && res && end.startRef) {
@@ -505,8 +531,15 @@ export class Store {
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
     // B-447-T01: a push that changes guard or harness files, or whose files cannot be checked, is never approved by a
-    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network).
-    const refusal = standingPushRefusal(args);
+    // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network),
+    // and only when a grant might cover the push at all (B-447-T07: any other proposal makes no git call, no fetch).
+    const mayBeCovered = this.queues().grants.pushCover(
+      proposal.jobId,
+      args,
+      (repo) => this.codingJobs?.repoPath(repo),
+      this.queueCount(),
+    );
+    const refusal = mayBeCovered ? standingPushRefusal(args) : null;
     let askReason: string | undefined;
     // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
     // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
@@ -519,6 +552,8 @@ export class Store {
         this.queueCount(),
       );
       if (!cover) return undefined;
+      // A grant that began covering after the read above was never checked: the owner's card decides.
+      if (!mayBeCovered) return undefined;
       if (refusal) {
         askReason = refusal;
         return undefined;
@@ -696,6 +731,7 @@ export class Store {
       db: this.db,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message) => this.addBrief(message),
+      readVerdict: readPrVerdict,
     });
     return this.landerValue;
   }
@@ -1716,12 +1752,20 @@ export class Store {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
   }
+  private outsideAgentStore?: OutsideAgents;
+  /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
+  outsideAgents(): OutsideAgents {
+    this.outsideAgentStore ??= new OutsideAgents(this.db);
+    return this.outsideAgentStore;
+  }
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
     this.queueStore ??= new QueueStore(this.db);
     return this.queueStore;
   }
+  /** B-499: the clock the queue grant executors check card ends against: the real time; tests pin the supervisor's. */
+  queueNow: () => Date = () => new Date();
   /** F-185-T04: the number of queues that run: the saved Queues in parallel; none saved, none run. */
   private queueCount(): number {
     return this.forecastSettings().get().queues ?? 0;
@@ -1740,6 +1784,7 @@ export class Store {
       { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
       args,
       approvalId,
+      this.queueNow(),
     );
   }
   /** F-185-T35: the queue.allow_night executor: approves the queue grants proposed with this one card, re-checked. */
@@ -1748,6 +1793,7 @@ export class Store {
       { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
       args,
       approvalId,
+      this.queueNow(),
     );
   }
   /**
@@ -1852,6 +1898,10 @@ export class Store {
   /** F-181-T07: each queue's latest batch, for the batch river; F-185-T14 with its closing and the report before. */
   queueBatches(): ServedQueueBatch[] {
     return this.queues().served();
+  }
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs(): CodingJobSummary[] {
+    return this.outsideAgents().running();
   }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {

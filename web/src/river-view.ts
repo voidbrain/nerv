@@ -402,6 +402,7 @@ function storedFlag(key: string): boolean {
             data-testid="rv-panel"
             [group]="g"
             [repos]="repos()"
+            [nodes]="nodes()"
             [working]="working()"
             [active]="activeStep().get(g.id) ?? null"
             (stepOpen)="stepOpen.emit($event)"

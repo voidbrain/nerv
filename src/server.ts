@@ -921,7 +921,7 @@ export function makeServer(
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        if (req.method === 'GET') reply(200, { controls: store.queueControls() });
+        if (req.method === 'GET') reply(200, { controls: store.queueControls(), spend: store.queueSpend?.() ?? [] });
         else if (req.method === 'POST') {
           const b = await body(req, 200);
           const action = b.action;
@@ -1493,6 +1493,8 @@ export function makeServer(
           jobs: [
             ...(store.codingJobList ? await store.codingJobList() : []),
             ...externalAgentJobs(store.queueBatches?.() ?? []),
+            // B-368-T04: and any agent that registered itself with `nerv agent start`, until it ends or goes silent.
+            ...(store.outsideAgentJobs?.() ?? []),
           ],
         });
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {

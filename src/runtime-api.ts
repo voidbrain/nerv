@@ -282,6 +282,8 @@ export interface StoreApi {
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
   queueControls?(): import('./queue-store.ts').QueueControlRow[];
+  /** F-213-T06: each queue's claude-sdk spend, for the queue card's cap line. */
+  queueSpend?(): { queue: number; usd: number }[];
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',
@@ -297,6 +299,8 @@ export interface StoreApi {
   landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs?(): import('./coding-job-output.ts').CodingJobSummary[];
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast?(): import('./queue-store.ts').PastQueueBatch[];
   /** F-185-T12: the open PR wait before a batch's next step, from the last count; null while nothing waits. */

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-487-T01",
+  "parent": "B-487",
+  "title": "Failing test first: the Windows stop plans and ends the whole wscript -> cmd -> node serve tree; then the fix",
+  "goal": "Failing test first: the Windows stop plans and ends the whole wscript -> cmd -> node serve tree; then the fix",
+  "status": "implemented",
+  "acceptance": [
+    "B-487-T01: a failing test first: a Windows process table with wscript -> cmd.exe -> node.exe ('\"C:\\\\...\\\\src\\\\cli.ts\" serve', the launcher's exact command line) plans and stops all three; the stop ends completed with no NERV process left; the fix keeps foreign node and cmd processes out of the plan."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2215,
+      "note": "opened by NERV"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

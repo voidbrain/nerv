@@ -1,9 +1,16 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import {
+  closeSync,
+  constants,
+  copyFileSync,
+  createReadStream,
   existsSync,
+  fstatSync,
   lstatSync,
+  openSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -113,6 +120,19 @@ export interface CodingJobPushResult {
   prUrl: string;
   /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
   head: string;
+  /** B-438-T02: the PR is open but its step's record does not name it yet; NERV keeps it and tries again. */
+  unnamed?: { naming: PrNaming; error: string };
+}
+
+/** B-438-T02: what naming an opened PR in its step's record needs, kept so a failed naming can be tried again. */
+export interface PrNaming {
+  worktreePath: string;
+  repoPath: string;
+  baseBranch: string;
+  branch: string;
+  remote: string;
+  head: string;
+  prUrl: string;
 }
 
 /**
@@ -340,6 +360,106 @@ export function detachJobHead(worktreePath: string): void {
   pointJobHead(worktreePath, tip);
 }
 
+/**
+ * F-232-T01, review of #2195: an agy job's Git folder of its own for one run. agy's sandbox lets a command write only
+ * its workspace (never the `.git` in it) and the folders it is given with `--add-dir`, so the job gets a fresh folder
+ * next to its worktree, `job-<id>.git`, with a shallow copy of its start commit, and the worktree's `.git` file names
+ * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
+ * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
+ * loose objects as files, puts them in the job's admin folder for `adoptJobCommits` (B-392), with its index, then
+ * deletes the folder and points the worktree's `.git` file at its admin folder again.
+ */
+export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBack: () => void } {
+  const worktree = realpathSync.native(worktreePath);
+  const { repoPath, admin } = jobGitDirs(worktree);
+  const start = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
+    cwd: worktree,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: jobWorktreeGitEnv(worktree),
+  }).trim();
+  const gitDir = `${worktree}.git`;
+  rmSync(gitDir, { recursive: true, force: true });
+  const { PATH, HOME } = gitCommandEnv();
+  const own = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: worktree,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { PATH, HOME, GIT_DIR: gitDir, GIT_WORK_TREE: worktree, GIT_CONFIG_NOSYSTEM: '1' },
+    }).trim();
+  execFileSync('git', ['init', '-q', '--bare', '--template=', gitDir], { stdio: 'pipe', env: { PATH, HOME } });
+  // Objects stay loose (adoptJobCommits takes no pack); the author is the repository's.
+  const settings: Record<string, string> = { 'core.bare': 'false', 'gc.auto': '0', 'maintenance.auto': 'false' };
+  for (const key of ['user.name', 'user.email']) {
+    try {
+      settings[key] = execFileSync('git', ['config', key], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: repositoryGitEnv(repoPath),
+      }).trim();
+    } catch {
+      /* not set: the job's commit names its own author or fails */
+    }
+  }
+  for (const [key, value] of Object.entries(settings)) own('config', key, value);
+  own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
+  own('update-ref', '--no-deref', 'HEAD', start);
+  own('read-tree', start);
+  const point = (to: string) => {
+    const tmp = join(worktree, `.git.nerv-${randomBytes(8).toString('hex')}`);
+    writeFileSync(tmp, `gitdir: ${to}\n`, { flag: 'wx' });
+    renameSync(tmp, join(worktree, '.git')); // replaces a link the job left, never follows it
+  };
+  point(gitDir);
+  let given = false;
+  const giveBack = () => {
+    if (given) return;
+    given = true;
+    const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
+    try {
+      // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
+      // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
+      const plain = (dir: string): void => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const path = join(dir, entry.name);
+          if (entry.isDirectory()) plain(path);
+          else if (!entry.isFile())
+            throw new Error(
+              `${path} is ${entry.isSymbolicLink() ? 'a link' : 'not a plain file'}; NERV takes nothing from the job's Git folder.`,
+            );
+        }
+      };
+      plain(gitDir);
+      let head = file(join(gitDir, 'HEAD')).trim();
+      const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
+      if (ref && !ref.split('/').includes('..')) head = file(join(gitDir, ref)).trim();
+      const objects = join(gitDir, 'objects');
+      for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
+        if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
+        mkdirSync(join(admin, 'objects', dir), { recursive: true });
+        for (const name of readdirSync(join(objects, dir))) {
+          const to = join(admin, 'objects', dir, name);
+          if (
+            /^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name) &&
+            lstatSync(join(objects, dir, name)).isFile() &&
+            !existsSync(to)
+          )
+            copyFileSync(join(objects, dir, name), to);
+        }
+      }
+      point(admin);
+      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) pointJobHead(worktree, head);
+      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile())
+        replaceAdminFile(admin, 'index', readFileSync(join(gitDir, 'index')));
+    } finally {
+      if (file(join(worktree, '.git')) !== `gitdir: ${admin}\n`) point(admin);
+      rmSync(gitDir, { recursive: true, force: true });
+    }
+  };
+  return { gitDir, giveBack };
+}
+
 const execFileAsync = promisify(execFile);
 
 /** B-392: the longest NERV waits to take a job's objects; the import stops after it. */
@@ -395,12 +515,24 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
   const ids: string[] = [];
+  const packs: string[] = [];
   const top = lstatSync(own, { throwIfNoEntry: false });
   if (top && !top.isDirectory()) refuse('no folder');
   for (const dir of top ? readdirSync(own) : []) {
     // B-433: git makes empty pack and info folders of its own; anything in them (a pack, alternates) is still refused.
     if ((dir === 'pack' || dir === 'info') && lstatSync(join(own, dir)).isDirectory()) {
-      if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
+      if (dir === 'pack') {
+        // B-452-T02: a pack git wrote of the job's own objects is read through `index-pack` (below), which names each
+        // object by its content; only regular pack files with git's own names are accepted, anything else is refused.
+        for (const file of readdirSync(join(own, dir))) {
+          if (
+            !/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.(pack|idx|rev)$/.test(file) ||
+            !lstatSync(join(own, dir, file)).isFile()
+          )
+            refuse(`"${dir}/${file}", not a regular git pack file`);
+          if (file.endsWith('.pack')) packs.push(join(own, dir, file));
+        }
+      } else if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
       continue;
     }
     if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(own, dir)).isDirectory()) refuse(`"${dir}"`);
@@ -432,6 +564,26 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
     if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+  }
+  for (const file of packs) {
+    // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
+    // file the job wrote; opened without following a link or blocking on a FIFO, and read only if still a regular file.
+    const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      if (!fstatSync(fd).isFile()) refuse(`"${file}", not a regular file`);
+      const index = spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'ignore'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+      createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
+      index.stdin.on('error', () => undefined);
+      const code = await new Promise<number | null>((r) => index.on('close', r));
+      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+    } finally {
+      closeSync(fd);
+    }
   }
   rmSync(own, { recursive: true, force: true });
   mkdirSync(own);
@@ -507,6 +659,30 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
+    // B-467-T04: the PR is open; naming it in the step's record never undoes it. B-438-T02: one try here, no waits; a
+    // naming that fails comes back with the PR, and the PR poller tries again (nameOpenedPrAsync).
+    const naming: PrNaming = { worktreePath, repoPath, baseBranch, branch, remote, head, prUrl };
+    try {
+      const prepared = preparePrNaming(naming);
+      if (prepared) {
+        try {
+          execFileSync('git', prepared.push, {
+            cwd: repoPath,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            encoding: 'utf8',
+            env: refWriteGitEnv(repoPath),
+            timeout: pushTimeoutMs,
+          });
+        } catch (e) {
+          throw timedOut('git push', pushTimeoutMs, e);
+        }
+        prepared.finish();
+      }
+    } catch (e) {
+      const error = e instanceof Error ? e.message : String(e);
+      console.error(`PR not named in its step's record: ${error}`);
+      return { branch, remote, prUrl, head, unnamed: { naming, error } };
+    }
     return { branch, remote, prUrl, head };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
@@ -524,6 +700,143 @@ export function pushBranchAndOpenPr(
     }
     throw e;
   }
+}
+
+/**
+ * B-438-T02: a naming push that failed on the network (TLS, DNS, a reset, a dropped connection), which a later try
+ * may get through. Not a refusal (401, 403, a rejected push) and not NERV's own time limit.
+ */
+export function transientPushError(message: string): boolean {
+  if (/returned error: 40[13]|Authentication failed|Permission denied|did not finish within/i.test(message))
+    return false;
+  return /SSL|TLS|Could not resolve host|Failed to connect|Connection (?:reset|refused|timed out)|early EOF|RPC failed|remote end hung up|Empty reply/i.test(
+    message,
+  );
+}
+
+/**
+ * B-438-T02: the PR poller's try at naming a PR NERV could not name when it opened it: the same commit as the first
+ * try (preparePrNaming), pushed as an asynchronous child process, so the nervous event loop is never held. Returns
+ * the commit, or null when there is nothing to name.
+ */
+export async function nameOpenedPrAsync(naming: PrNaming, pushTimeoutMs = PUSH_TIMEOUT_MS): Promise<string | null> {
+  const prepared = preparePrNaming(naming);
+  if (!prepared) return null;
+  const repoPath = resolve(naming.repoPath);
+  try {
+    await execFileAsync('git', prepared.push, { cwd: repoPath, env: refWriteGitEnv(repoPath), timeout: pushTimeoutMs });
+  } catch (e) {
+    throw (e as { killed?: boolean }).killed
+      ? new Error(`git push did not finish within ${pushTimeoutMs / 1000} s; NERV stopped it.`)
+      : e;
+  }
+  return prepared.finish();
+}
+
+/**
+ * B-467-T04: a PR must be named in the records it changes before its checks finish (`check:pr-record`), and only NERV
+ * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
+ * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
+ * a branch that names no step falls back to the one task file the pushed head changes and marks `implemented` (none
+ * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
+ * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
+ * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
+ * checkout, so no job-written file is read or run. Returns the push to run and `finish`, which moves the branch and
+ * worktree once the push succeeded and returns the commit; null when the step already names the PR, there is no step
+ * to name it in, or the URL holds no PR number. B-438-T02: the caller pushes, so the PR poller can push asynchronously.
+ */
+function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => string } | null {
+  const request = naming;
+  const prUrl = naming.prUrl;
+  const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
+  if (!Number.isInteger(pr) || pr < 1) return null;
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
+  const { head, remote } = naming;
+  const branch = request.branch.trim();
+  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const tasks = step
+    ? [`docs/work/tasks/${step}.json`]
+    : (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const env = refWriteGitEnv(repoPath);
+  const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
+    execFileSync('git', args, {
+      cwd: repoPath,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: { ...env, ...extra },
+      timeout,
+      ...(input === undefined ? {} : { input }),
+    }).trim();
+  const named = new Map<string, string>();
+  for (const file of tasks) {
+    let task: { id?: unknown; status?: unknown; prs?: unknown };
+    try {
+      task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
+    } catch {
+      continue;
+    }
+    if (step ? task.id !== step : task.status !== 'implemented') continue;
+    const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
+    if (prs.some((p) => p?.pr === pr)) continue;
+    named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
+  }
+  if (named.size !== 1) return null;
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
+  let commit: string;
+  try {
+    const index = { GIT_INDEX_FILE: join(scratch, 'index') };
+    git(['read-tree', head], index);
+    for (const [file, text] of named) {
+      const blob = git(['hash-object', '-w', '--stdin'], index, text);
+      git(['update-index', '--cacheinfo', `100644,${blob},${file}`], index);
+    }
+    const tree = git(['write-tree'], index);
+    const email = 'nerv@users.noreply.invalid';
+    // B-438-T02: dated as the approved commit, so a later try builds the same commit: a push that reached the remote
+    // before its connection failed is then up to date, not refused.
+    const date = `@${git(['show', '-s', '--format=%ct', head])} +0000`;
+    commit = git(['commit-tree', tree, '-p', head, '-m', `Name PR #${pr} in its step's record (NERV)`], {
+      GIT_AUTHOR_NAME: 'NERV',
+      GIT_AUTHOR_EMAIL: email,
+      GIT_AUTHOR_DATE: date,
+      GIT_COMMITTER_NAME: 'NERV',
+      GIT_COMMITTER_EMAIL: email,
+      GIT_COMMITTER_DATE: date,
+    });
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  const finish = (): string => {
+    // The checkout that has the branch checked out gets the commit's files first (a two-tree merge: refused, and
+    // nothing moved, when a local change touches the step's file), then the branch moves.
+    let checkedOut = '';
+    try {
+      checkedOut = git(['symbolic-ref', '-q', 'HEAD']);
+    } catch {
+      // A detached HEAD: no checkout of the branch here.
+    }
+    if (checkedOut === `refs/heads/${branch}`) git(['read-tree', '-m', '-u', head, commit]);
+    git(['update-ref', `refs/heads/${branch}`, commit, head]);
+    // A job worktree is detached at the approved commit (B-392): its files and HEAD move the same way.
+    const worktreePath = resolve(request.worktreePath);
+    if (worktreePath !== repoPath) {
+      try {
+        const jobEnv = jobWorktreeGitEnv(worktreePath);
+        const jobGit = (args: string[]) =>
+          execFileSync('git', args, { cwd: worktreePath, stdio: 'pipe', encoding: 'utf8', env: jobEnv }).trim();
+        if (jobGit(['rev-parse', '--verify', 'HEAD^{commit}']) === head) {
+          jobGit(['read-tree', '-m', '-u', head, commit]);
+          pointJobHead(worktreePath, commit);
+        }
+      } catch (e) {
+        console.error(
+          `PR #${pr} named in ${commit.slice(0, 8)}, but ${worktreePath} stays at ${head.slice(0, 8)}: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+    }
+    return commit;
+  };
+  return { push: ['push', remote, `${commit}:refs/heads/${branch}`], finish };
 }
 
 /**
@@ -547,6 +860,34 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
   );
 }
 
+// B-447-T07: runs git with the given arguments and stops its whole process tree when the limit passes (a process group
+// on POSIX, `taskkill /T` on Windows), exiting non-zero. Git's output passes through this runner, so only the runner
+// holds the caller's pipes: the caller waits for the runner alone, not for git's children (waiting on their inherited pipe
+// held the check to 2245 ms past a 500 ms limit on Windows CI). On Windows the runner waits for taskkill, since a
+// detached one ran after the runner left and git's children were already out of its reach.
+const TREE_RUNNER = `
+const { spawn, spawnSync } = require('node:child_process');
+const [limit, ...args] = JSON.parse(process.argv[1]);
+const win = process.platform === 'win32';
+const child = spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win });
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
+let timedOut = false;
+const timer = setTimeout(() => {
+  timedOut = true;
+  if (win) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch {}
+  }
+  process.exit(124);
+}, limit);
+child.on('error', () => process.exit(127));
+child.on('close', (code) => {
+  clearTimeout(timer);
+  if (!timedOut) process.exitCode = code ?? 1;
+});
+`;
+
 /**
  * B-447-T01: why a coding job's push may not go out under a standing approval, or null when it may. The job writes the
  * repository's Git folder (refs included), so nothing local is trusted: the base is the remote's own branch tip, read
@@ -569,9 +910,19 @@ export function standingPushRefusal(
         env,
         timeout: timeoutMs,
       });
+    // B-447-T07: the calls that reach the remote run in a process tree stopped whole at the limit: a timeout that kills
+    // only git leaves its transport (ssh, upload-pack) running.
+    const remoteGit = (...args: string[]) =>
+      execFileSync(process.execPath, ['-e', TREE_RUNNER, JSON.stringify([timeoutMs, ...args])], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env,
+        timeout: timeoutMs + 10_000,
+      });
     const remote = request.remote?.trim() || 'origin';
     const ref = `refs/heads/${request.baseBranch.trim()}`;
-    const tip = git('ls-remote', '--', remote, ref)
+    const tip = remoteGit('ls-remote', '--', remote, ref)
       .split('\n')
       .map((l) => l.split('\t'))
       .find((p) => p[1] === ref)?.[0];
@@ -584,7 +935,7 @@ export function standingPushRefusal(
         return false;
       }
     };
-    if (!has()) git('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
+    if (!has()) remoteGit('fetch', '--quiet', '--no-write-fetch-head', '--refmap=', '--', remote, ref);
     if (!has()) throw new Error('the base commit is missing');
     const files = git('diff', '--no-renames', '--name-only', '-z', tip, request.head.trim(), '--')
       .split('\0')
@@ -787,7 +1138,32 @@ export function commitOnJobTip(
     stage((...args) => git(jobEnv, 'add', ...args));
     const tree = git(jobEnv, 'write-tree');
     if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
-    const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
+    // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
+    // repository's configured one when it has one, else NERV's own.
+    const configured = (key: string): string => {
+      try {
+        return git(repoEnv, 'config', '--get', key);
+      } catch {
+        return '';
+      }
+    };
+    const name = configured('user.name') || 'NERV';
+    const email = configured('user.email') || 'nerv@users.noreply.invalid';
+    const commit = git(
+      {
+        ...repoEnv,
+        GIT_AUTHOR_NAME: name,
+        GIT_AUTHOR_EMAIL: email,
+        GIT_COMMITTER_NAME: name,
+        GIT_COMMITTER_EMAIL: email,
+      },
+      'commit-tree',
+      tree,
+      '-p',
+      tip,
+      '-m',
+      message,
+    );
     git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
     pointJobHead(worktreePath, commit);
     replaceAdminFile(admin, 'index', readFileSync(index));
@@ -867,11 +1243,57 @@ export async function runCodingJobInWorktree(
     'config',
   );
   const savedConfig = readFileSync(sharedConfig);
+  // B-432: branch tracking keys (`branch.<name>.remote`, `.merge`, …) are written by any other process using the
+  // repository (`git worktree add -b`, `git push -u`) and run nothing: they are not the job's change and are kept.
+  // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
+  type ConfigEntry = { key: string; value: string | undefined };
+  const configScratch = mkdtempSync(join(tmpdir(), 'nerv-config-'));
+  const inScratch = (config: Buffer, git: (file: string) => void) => {
+    const file = join(configScratch, 'config');
+    writeFileSync(file, config);
+    git(file);
+    return readFileSync(file);
+  };
+  const configEntries = (config: Buffer): ConfigEntry[] | undefined => {
+    let out = '';
+    try {
+      inScratch(config, (file) => {
+        out = execFileSync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8', stdio: 'pipe' });
+      });
+    } catch {
+      return undefined; // a config git cannot read is a change
+    }
+    return out
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => {
+        const at = entry.indexOf('\n');
+        return at < 0 ? { key: entry, value: undefined } : { key: entry.slice(0, at), value: entry.slice(at + 1) };
+      });
+  };
+  const isBranchKey = (e: ConfigEntry) => e.key.toLowerCase().startsWith('branch.');
+  const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
+  const savedEntries = configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
   const configChanged = () => {
-    if (lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() && readFileSync(sharedConfig).equals(savedConfig))
-      return false;
-    replaceAdminFile(dirname(sharedConfig), 'config', savedConfig);
+    const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
+    const now = isFile ? readFileSync(sharedConfig) : undefined;
+    if (now?.equals(savedConfig)) return false;
+    const current = now && configEntries(now);
+    if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
+    // Put back the saved config, with the branch keys other processes added meanwhile.
+    const had = new Set(savedEntries?.filter(isBranchKey).map((e) => JSON.stringify(e)));
+    const added = (current ?? []).filter((e) => isBranchKey(e) && !had.has(JSON.stringify(e)));
+    replaceAdminFile(
+      dirname(sharedConfig),
+      'config',
+      added.length
+        ? inScratch(savedConfig, (file) => {
+            for (const e of added)
+              execFileSync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true'], { stdio: 'pipe' });
+          })
+        : savedConfig,
+    );
     return true;
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
@@ -969,6 +1391,7 @@ export async function runCodingJobInWorktree(
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
+    rmSync(configScratch, { recursive: true, force: true });
   }
 }
 
@@ -1127,4 +1550,37 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
     stat: run(['diff', '--stat', `${base}...${head}`]),
     head,
   };
+}
+
+/** B-476-T01: a test file: under a test folder, or named `*.test.*` / `*.spec.*`. */
+const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
+/** B-476-T01: records and prose, which may go in either commit. */
+const NOT_SOURCE = /^docs\/|\.md$/;
+
+/**
+ * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
+ * before the first one that changes source must change a test (that commit changes no source, being before it). A
+ * branch with no source change is not refused. Git runs in the repository's own checkout, as jobBranchCommits does.
+ */
+export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): string | null {
+  const { base, head } = jobBranchCommits(repo, branch);
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = (args: string[]) =>
+    execFileSync('git', ['-C', resolve(repo.localPath), ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env,
+    }).trim();
+  const commits = run(['rev-list', '--reverse', `${base}..${head}`])
+    .split('\n')
+    .filter(Boolean);
+  let testSeen = false;
+  for (const sha of commits) {
+    const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
+    const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
+    if (source && !testSeen)
+      return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
+    if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
+  }
+  return null;
 }

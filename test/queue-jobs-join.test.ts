@@ -132,6 +132,8 @@ describe(
       const runtime = new Runtime(databasePath(home), undefined, home, {
         codingAgentLog: log,
         openPrs: () => ({ open: 0 }),
+        // B-500: the disk guard (B-440-T01) reads a fixed free space, not the machine's: under 20 GB it holds the card.
+        freeGB: () => 100,
       });
       const token = 'j'.repeat(32);
       const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
@@ -162,7 +164,10 @@ describe(
           ['queue.allow'],
           'one queue card, no batch card',
         );
-        assert.deepEqual(cards[0]!.card.args, { queue: 1, runner: 'claude', model: 'default' });
+        // B-447-T05 (owner B-447-T04 "1 B"): a run with no end time and no step limit gets an end 12 hours on.
+        const { until: end, ...args } = cards[0]!.card.args;
+        assert.deepEqual(args, { queue: 1, runner: 'claude', model: 'default' });
+        assert.ok(Math.abs(Date.parse(String(end)) - Date.now() - 12 * 3_600_000) < 60_000, 'the default end, 12 h on');
         // Review of #1888: like a lane, the queue card turns on only by a tap in Telegram (F-223-T09); the API may
         // only reject it.
         const refused = await fetch(
