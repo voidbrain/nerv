@@ -60,11 +60,19 @@ test('F-185-T41: each wait says which cap holds, in the queue text and the page 
   const q = new QueueStore(new DatabaseSync(':memory:'));
   const b = q.freeze(1, ['alpha:F-001-T01'], new Date('2030-01-07T09:00:00Z'));
   assert.match(
-    queueBatchText(b, 1, batchPrWait(b, () => ({ open: 21 }), 20)),
+    queueBatchText(
+      b,
+      1,
+      batchPrWait(b, () => ({ open: 21 }), 20),
+    ),
     /alpha has 21 ready PRs \(limit 20\)/,
   );
   assert.match(
-    queueBatchText(b, 1, batchPrWait(b, () => ({ open: 5, drafts: 10 }), 20)),
+    queueBatchText(
+      b,
+      1,
+      batchPrWait(b, () => ({ open: 5, drafts: 10 }), 20),
+    ),
     /alpha has 10 draft PRs \(cap 10\): fix or close some/,
   );
   const words = {
@@ -72,6 +80,9 @@ test('F-185-T41: each wait says which cap holds, in the queue text and the page 
     rvPrWaitUnknown: 'unknown {repo} {why}',
     rvPrWaitDrafts: 'drafts {repo} {n} {limit}',
   };
-  assert.equal(prWaitText({ repo: 'a', open: 5, limit: 20, drafts: 10, draftCap: 10 }, 'Alpha', words), 'drafts Alpha 10 10');
+  assert.equal(
+    prWaitText({ repo: 'a', open: 5, limit: 20, drafts: 10, draftCap: 10 }, 'Alpha', words),
+    'drafts Alpha 10 10',
+  );
   assert.equal(prWaitText({ repo: 'a', open: 21, limit: 20 }, 'Alpha', words), 'ready Alpha 21 20');
 });
