@@ -10,7 +10,8 @@
     "NERV's River sets bx-river's new stackedNote input (bricks:F-033-T45, bricks#543), so every stacked band keeps its note line under its head; it takes Bricks' next build pinned as F-178-T18 allows (tools/check-bricks-pin.mjs: at most 3 days, the release reconciles it) or the next Bricks release, adopted after F-181-T51 (Bricks 0.37.0, NERV#2075)",
     "A browser test that a stacked band shows its note (a failing test first); a screenshot of the live River with stacked bands and their notes",
     "Do not build until NERV#2075 (F-181-T51) lands. F-181-T51 is not on main yet, so dependsOn cannot name it (work-items check refuses an unknown local step): add F-181-T51 to dependsOn when #2075 lands",
-    "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)"
+    "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)",
+    "2026-12-21: external prerequisite bricks:F-033-T45 met: shipped in Bricks 0.38.0 (bricks#543), which NERV uses"
   ],
   "dependsOn": [
     "bricks:F-033-T45"
@@ -48,5 +49,8 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "bricks:F-033-T45"
   ]
 }
