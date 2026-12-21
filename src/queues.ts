@@ -243,19 +243,28 @@ export function freezeBatch(
 /**
  * F-185-T26: the steps the owner named for a queue, in their order, resolved against the work graph: a bare ID names
  * the one step of that ID in any repository. One an agent cannot start now is skipped with its reason in words, never
- * run out of order; one already frozen in an earlier batch of this queue (`earlier`) is left out without a word.
+ * run out of order; one already frozen in an earlier batch of this queue (`earlier`) is left out without a word,
+ * unless this queue already did it (`doneHere`, each with its words): B-445-T09: that is refused with them.
  */
 export function namedSteps(
   named: readonly string[],
   nodes: readonly WorkGraphNode[],
-  { taken, earlier }: { taken: ReadonlySet<string>; earlier: ReadonlySet<string> },
+  {
+    taken,
+    earlier,
+    doneHere = new Map(),
+  }: {
+    taken: ReadonlySet<string>;
+    earlier: ReadonlySet<string>;
+    doneHere?: ReadonlyMap<string, string>;
+  },
 ): { steps: string[]; skipped: string[] } {
   const steps: string[] = [];
   const skipped: string[] = [];
   for (const name of named) {
     const found = nodes.filter((n) => n.kind === 'step' && (n.id === name || n.id.endsWith(`:${name}`)));
     const n = found.length === 1 ? found[0]! : null;
-    if (n && (earlier.has(n.id) || steps.includes(n.id))) continue;
+    if (n && ((earlier.has(n.id) && !doneHere.has(n.id)) || steps.includes(n.id))) continue;
     const why =
       found.length > 1
         ? 'more than one repository has it, name it repo:ID'
@@ -265,11 +274,13 @@ export function namedSteps(
             ? 'done'
             : awaitsVerification(n)
               ? 'implemented, awaiting verification'
-              : taken.has(n.id)
-                ? 'taken by another queue or a night draft'
-                : !agentCanStart(n)
-                  ? 'not ready (a dependency is open, it is parked or it needs the owner)'
-                  : null;
+              : doneHere.has(n.id)
+                ? doneHere.get(n.id)!
+                : taken.has(n.id)
+                  ? 'taken by another queue or a night draft'
+                  : !agentCanStart(n)
+                    ? 'not ready (a dependency is open, it is parked or it needs the owner)'
+                    : null;
     if (why) skipped.push(`${n?.id ?? name} skipped: ${why}`);
     else steps.push(n!.id);
   }
