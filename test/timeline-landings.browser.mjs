@@ -167,6 +167,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (const part of ['#101', 'Alpha#11', 'Alpha#12', 'Invented records', w.checks, w.expected]) {
             assert.ok(line.includes(part), `the picked train says ${part}: ${line}`);
           }
+          // The heading took the focus and scrolled the page: bring the section's heading out from under the sticky bar.
+          await evaluate(
+            `${q('nerv-timeline [data-testid="tl-sec-calendar"] > .tl-h')}.scrollIntoView({ block: 'center' })`,
+          );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('nerv-timeline [data-testid="tl-sec-calendar"]')),
@@ -180,6 +184,45 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate('document.activeElement?.dataset?.calLanding ?? null'),
             'alpha#101',
             'the focus is back on the train',
+          );
+          // Review of #2288: from the keyboard, opening moves the focus to the panel's heading (as the River does), and
+          // Escape there closes it and gives the focus back to the train.
+          await page('Input.dispatchKeyEvent', {
+            type: 'keyDown',
+            key: 'Enter',
+            code: 'Enter',
+            text: '\r',
+            windowsVirtualKeyCode: 13,
+          });
+          await page('Input.dispatchKeyEvent', {
+            type: 'keyUp',
+            key: 'Enter',
+            code: 'Enter',
+            windowsVirtualKeyCode: 13,
+          });
+          await until(`!!${q('nerv-timeline [data-testid="tl-landing"]')}`, 5000);
+          await until(`document.activeElement?.classList.contains('bx-tp-title') === true`, 5000).catch(() => {});
+          assert.ok(
+            await evaluate(`!!document.activeElement?.closest('[data-testid="tl-landing"]')`),
+            'the focus is in the train panel when it opens',
+          );
+          await page('Input.dispatchKeyEvent', {
+            type: 'keyDown',
+            key: 'Escape',
+            code: 'Escape',
+            windowsVirtualKeyCode: 27,
+          });
+          await page('Input.dispatchKeyEvent', {
+            type: 'keyUp',
+            key: 'Escape',
+            code: 'Escape',
+            windowsVirtualKeyCode: 27,
+          });
+          await until(`!${q('nerv-timeline [data-testid="tl-landing"]')}`, 5000);
+          assert.equal(
+            await evaluate('document.activeElement?.dataset?.calLanding ?? null'),
+            'alpha#101',
+            'Escape gives the focus back to the train',
           );
           assert.deepEqual(errors, [], 'no page errors');
         });
