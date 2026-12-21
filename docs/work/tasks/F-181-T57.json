@@ -42,6 +42,10 @@
     {
       "pr": 2325,
       "note": "implemented: ^0.39.0 from npm, lockfile from registry.npmjs.org (B-518-T01)"
+    },
+    {
+      "pr": 2336,
+      "note": "marked implemented"
     }
   ],
   "areas": [
