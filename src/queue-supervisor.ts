@@ -39,6 +39,7 @@ import {
   cardRequest,
   nightRequest,
   onGrantRunner,
+  ownCardNote,
   QUEUE_PROMPT,
   type AllowCard,
   type StartBatchCard,
@@ -1109,6 +1110,9 @@ export class QueueSupervisor {
     },
   ): Promise<void> {
     const { st } = ctx;
+    // B-447-T06 (owner B-447-T04 "2 B"): an opencode-local queue runs unsandboxed and is never under a queue card.
+    if (this.queueChoice(queue, ctx.settings, ctx.now).runner === 'opencode-local')
+      return this.propose(queue, b, ctx, true);
     const s = this.store.grants.standing(queue);
     if (s?.state === 'proposed') {
       const decided = this.allowDecided(s, ctx.now);
@@ -1356,6 +1360,8 @@ export class QueueSupervisor {
       /** F-221-T02: the other runner offered while the queue's own is held by a limit, and why, said on the card. */
       switchTo?: { runner: Runner; why: string };
     },
+    /** B-447-T06: the queue is on opencode-local: the card says it asks with its own card. */
+    own = false,
   ): Promise<void> {
     const { st } = ctx;
     const nodes = await ctx.graph();
@@ -1371,7 +1377,7 @@ export class QueueSupervisor {
     st.grant = 'proposed';
     try {
       const res = await this.deps.act({
-        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${cardRequest(card, this.deps.language())}`,
+        request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
         tool: 'queue.start_batch',
         args: { ...card },
       });
