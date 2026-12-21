@@ -36,7 +36,12 @@
     "actualSource": "stated"
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2311,
+      "note": "evidence"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
