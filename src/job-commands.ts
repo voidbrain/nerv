@@ -12,7 +12,8 @@ export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
 export const JOB_RULES =
   'NERV job rules: work only in this worktree, the working directory. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
-  'branch and opens the PR after the owner approves. Bash runs one simple command at a time, no &&, ;, |, ' +
+  'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
+  '--ignore-scripts before the first npm test or npm run. Bash runs one simple command at a time, no &&, ;, |, ' +
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
@@ -129,6 +130,20 @@ function listed(words: string[]): string | undefined {
   return `${cmd ?? 'that'} is not on a job's command list`;
 }
 
+/**
+ * B-524: NERV makes a job's worktree with `git worktree add` and installs nothing, so a check run before the job's own
+ * `npm ci` fails on the first package it imports, with that package's name. A lockfile listing no package needs no install.
+ */
+function needsInstall(worktree: string): boolean {
+  if (existsSync(join(worktree, 'node_modules'))) return false;
+  try {
+    const lock = JSON.parse(readFileSync(join(worktree, 'package-lock.json'), 'utf8')) as { packages?: object };
+    return Object.keys(lock.packages ?? {}).some((k) => k !== '');
+  } catch {
+    return false;
+  }
+}
+
 export function jobCommandVerdict(command: string, worktree: string): JobCommandVerdict {
   const words = splitSimpleCommand(command);
   if (!words || words.length === 0)
@@ -147,7 +162,13 @@ export function jobCommandVerdict(command: string, worktree: string): JobCommand
       return { ok: false, why: `${value} is outside the job's worktree.` };
   }
   const why = listed(words);
-  return why ? { ok: false, why: `${why}.` } : { ok: true };
+  if (why) return { ok: false, why: `${why}.` };
+  if (words[0] === 'npm' && words[1] !== 'ci' && needsInstall(worktree))
+    return {
+      ok: false,
+      why: 'This worktree has no node_modules yet: run npm ci --offline --ignore-scripts first, then run this again.',
+    };
+  return { ok: true };
 }
 
 /** A path as the sandbox matches it: links resolved where it exists (the sandbox follows none). */
