@@ -43,5 +43,12 @@
   "areas": [
     "security"
   ],
-  "ownerLink": "docs/guides/incidents.md"
+  "ownerLink": "docs/guides/incidents.md",
+  "relates": [
+    {
+      "step": "F-139-T02",
+      "kind": "distinct",
+      "why": "Split by owner-step triage (PR #2284): F-139-T02 is the agent's trial of the test-profile runbooks (corrupt database, failed update, refused credential); F-139-T04 keeps the runbooks that need the owner's root key, USB backup key, a second base or provider consoles."
+    }
+  ]
 }
