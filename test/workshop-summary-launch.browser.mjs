@@ -187,7 +187,8 @@ for (const [language, words] of /** @type {const} */ ([
           `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-procedures"] button.bx-data-table-action')].filter((b) => b.textContent.trim() === ${JSON.stringify(label)}).map((b) => b.getAttribute('aria-label'))`;
         const launchNames = await evaluate(named(words.launch));
         assert.equal(launchNames.length, 2);
-        for (const n of launchNames) assert.match(n, new RegExp(`^${words.launch} · .+ · Alpha$`), `Launch named: ${n}`);
+        for (const n of launchNames)
+          assert.match(n, new RegExp(`^${words.launch} · .+ · Alpha$`), `Launch named: ${n}`);
         assert.equal(new Set(launchNames).size, 2, 'each Launch has its own name');
         assert.deepEqual(await evaluate(named(words.result)), [`${words.result} · ${words.auditName} · Alpha`]);
         await evaluate(`${launch}[0].click()`);
