@@ -4,7 +4,7 @@
   "parent": "B-500",
   "title": "The queue-jobs-join test gives the Runtime a fixed free-space reading, so the disk guard does not hold its card",
   "goal": "test/queue-jobs-join.test.ts passes whatever the machine's free disk and hour",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The Runtime's tests-only options take freeGB (beside openPrs); the queue supervisor uses it instead of freeGB(home) when given; the service is unchanged.",
     "test/queue-jobs-join.test.ts passes a constant above DISK_MIN_FREE_GB; its assertions are byte-for-byte unchanged; it passes on a volume with under 20 GB free, at night and with the supervisor's clock at a daytime hour."
