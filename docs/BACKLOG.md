@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 3 | 20 | 23 |
+| **This week** | 4 | 3 | 21 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 126 | 167 |
+| **Open** | 126 | 168 |
 | **Require Human 🧑** | 26 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 964.75 h agent + 33 h owner across 630 open steps of 122 features and 124 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 965.75 h agent + 33 h owner across 631 open steps of 122 features and 125 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1027,6 +1027,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-509-T01: [PR #2282](https://github.com/voidbrain/nerv/pull/2282) recorded in the closing sweep. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-518"></a>[🐞 B-518](#top)
+
+**NERV Bricks pin pointed at a pruned prerelease tarball; npm ci broke repo-wide; reconcile to the npm release**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-518-T01 — Reconcile the @voidbrain/bricks pin from the pruned next-build tarball to the npm release ^0.39.0 (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | NERV's `main` pinned `@voidbrain/bricks` in `package.json` to the Bricks next build `https://github.com/voidbrain/bricks/releases/download/next-1d3ba61/voidbrain-bricks-0.38.0.tgz`. That GitHub prerelease was pruned and now returns 404, so `npm ci` fails on every CI runner (the Windows shards fail; local installs break too). This blocked all NERV landing. The pin was a `next-<sha>` prebuild on top of Bricks 0.38.0 (commit 310cf2126, F-181-T50), adopted after the npm release `^0.38.0` had already been in place (commit 943493ec7). Per `tools/check-bricks-pin.mjs` a `next-<sha>` tarball is only a ≤3-day interim; the reconcile is to adopt the published npm release range `^x.y.z`. |
+| **Reproduce** | On `main` before this fix, run `npm ci` (any runner): npm resolves `@voidbrain/bricks` from the pruned GitHub tarball URL in `package-lock.json` and fails with a 404. |
+| **Check** | `package.json` pins `@voidbrain/bricks` to the npm release range `^0.39.0`; `package-lock.json` resolves it from `https://registry.npmjs.org/...` (not the GitHub tarball). `npm ci` succeeds. `npm run build`, `npm run typecheck`, `npm run check:bricks-pin` and `npm run check:fast` pass on the npm 0.39.0 release. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-518-t01"></a>B-518-T01 — Reconcile the @voidbrain/bricks pin from the pruned next-build tarball to the npm release ^0.39.0 | — | 0 h | 1 h | Implemented; verification pending | frontend | [PR #2325](https://github.com/voidbrain/nerv/pull/2325) done by #2325 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-518.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-518-T01: [PR #2325](https://github.com/voidbrain/nerv/pull/2325) done by #2325. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
