@@ -1,10 +1,12 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -340,7 +342,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
         (sessionMove)="move($event)"
         (sessionSelect)="landingId.set(null); groupId.set($event.id)"
         (nightSelect)="landingId.set(null); groupId.set($event.id)"
-        (landingSelect)="groupId.set(null); landingId.set($event.id)"
+        (landingSelect)="openLanding($event.id)"
         (itemSelect)="stepOpen.emit($event)"
         (dayToggle)="store.toggleDay($event.date, $event.kind)"
       />
@@ -875,6 +877,24 @@ export class TimelineView {
   });
   protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /**
+   * F-191-T04 (review of #2288): a landing opens its panel and gives it the focus, on its heading (tabindex -1), as the
+   * River does (B-356-T01), so Escape closes it from the keyboard.
+   */
+  protected openLanding(id: string): void {
+    this.groupId.set(null);
+    this.landingId.set(id);
+    afterNextRender(
+      () => {
+        const heading = this.host.nativeElement.querySelector<HTMLElement>('bx-train-panel .bx-tp-title');
+        if (!heading) return;
+        heading.tabIndex = -1;
+        heading.focus();
+      },
+      { injector: this.injector },
+    );
+  }
   /** F-191-T04: Close and Escape hide the train panel and give the focus back to its landing on the calendar. */
   protected closeLanding(): void {
     const id = this.landingId();
@@ -1096,14 +1116,23 @@ export class TimelineView {
     });
     void this.readPaste();
     void this.readPrWaits();
-    void this.session
-      .request('landing-zone')
-      .then((r) => this.trains.set((r as { trains?: LandingTrainView[] }).trains ?? []))
-      .catch(() => {
-        /* not read: the calendar draws no landings */
-      });
-    const timer = setInterval(() => void this.readPrWaits(), PR_WAIT_EVERY_MS);
+    void this.readTrains();
+    // F-191-T04: the trains are read again with the waits, as the River does, so a train's state and time stay current.
+    const timer = setInterval(() => {
+      void this.readPrWaits();
+      void this.readTrains();
+    }, PR_WAIT_EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** F-191-T04: the Landing zone's trains, as the River reads them. */
+  private async readTrains(): Promise<void> {
+    try {
+      const r = (await this.session.request('landing-zone')) as { trains?: LandingTrainView[] };
+      this.trains.set(r.trains ?? []);
+    } catch {
+      /* not read: the calendar keeps the trains it drew */
+    }
   }
 
   /** F-185-T12: each queue's open PR wait before its next step, as the river reads it. */
