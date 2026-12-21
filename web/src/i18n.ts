@@ -1064,6 +1064,10 @@ export const messages = {
     rvLandClosed: '{n} chiusa senza unione ✋|{n} chiuse senza unione ✋',
     rvLandMerged: '{n} in main',
     rvMergedOf: '{merged} di {total} unite',
+    // F-181-T50: the train head's CI jobs meter (🧱 Bricks bx-meter segments).
+    rvJobsDone: '{done}/{total} fatti',
+    rvJobsRunning: 'in corso: {job}',
+    rvJobsFailed: 'fallito: {job}',
     rvCheckPassed: 'controlli superati',
     rvCheckRunning: 'controlli in corso',
     rvCheckFailed: 'controllo fallito',
@@ -2644,6 +2648,10 @@ export const messages = {
     rvLandClosed: '{n} closed unmerged ✋',
     rvLandMerged: '{n} merged',
     rvMergedOf: '{merged} of {total} merged',
+    // F-181-T50: the train head's CI jobs meter (🧱 Bricks bx-meter segments).
+    rvJobsDone: '{done}/{total} done',
+    rvJobsRunning: 'running: {job}',
+    rvJobsFailed: 'failed: {job}',
     rvCheckPassed: 'checks passed',
     rvCheckRunning: 'checks running',
     rvCheckFailed: 'check failed',
