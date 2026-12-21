@@ -604,9 +604,10 @@ function storedFlag(key: string): boolean {
       color: var(--text);
       font: inherit;
     }
+    /* The mock's Find field (about 150 px, mock2-1440.png): at 12rem the Italian head wrapped under its title (F-181-T56). */
     .rv-input {
       margin: 0;
-      inline-size: 12rem;
+      inline-size: 9.5rem;
       max-inline-size: 100%;
     }
     .rv-btn[aria-pressed='true'] {
