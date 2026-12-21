@@ -296,7 +296,7 @@ export interface StoreApi {
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
-  landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
+  landingZone?(named?: readonly { repo: string; pr: number }[]): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
   /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
