@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-368",
-  "kind": "bug",
-  "title": "The River does not show the work really running: the main session's agents and landers are invisible, closed batches stay Running",
-  "priority": "P1",
-  "opened": "2026-12-13",
-  "reviewed": "2026-12-13"
-}

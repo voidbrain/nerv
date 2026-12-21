@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-352",
-  "kind": "bug",
-  "title": "The River's Zoom takes a row of its own under the toolbar and moves down when Now shows",
-  "priority": "P2",
-  "opened": "2026-12-13",
-  "reviewed": "2026-12-13"
-}

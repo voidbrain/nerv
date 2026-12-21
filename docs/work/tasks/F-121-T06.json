@@ -4,12 +4,13 @@
   "parent": "F-121",
   "title": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
   "goal": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-17: \"stampa un piedino sx e uno dx per Smoke\". Today src/blueprint-print.ts matches the part words literally against Blueprints' English part ids and names (piede/piedino never matches 'AOS 5 foot'), and one request prints one part. Fix: Italian part words (piede, piedino, piedini, bumper/paraurti, antenne, pinna) resolve through a Blueprints part alias list or a small fixed dictionary; a request naming several parts (and, e, plus counts: 'un ... e uno ...', 'due piedini') prepares each part as its own slice on one plate where the profile matches (or one card per part), every part named on the card; failing tests first with Italian and English cases; Gauntlet cases in nerv-planner-v1 (with F-120-T21).",
     "Owner 2026-12-17: \"Several parts in one request will auto arrange and position\": the parts of one request go on one plate, arranged and oriented automatically (each part in the orientation F-087-T05's printability check chose, then the slicer's own arrange for spacing on the A1's 256 x 256 bed); when they do not fit on one plate, the reply says so and offers one plate per part; the card shows the plate's part list; a test across the join with the slicing base.",
     "Owner 2026-12-17: \"feet / arm / piedino / braccetto, all the same\": foot, feet, arm, arm guard, piede, piedi, piedino, piedini, braccetto, braccetti all name the AOS 5 foot part (aos5-foot-left/right); sx/dx/sinistro/destro pick the side, and a count ('due', 'quattro') sets how many.",
-    "Owner 2026-12-18 in chat: \"stampa una coppia di piedini per Smoke\" (also \"un paio di …\") asks for the pair, left and right, as \"stampa i piedini di Smoke\" does; today the phrase parses as one piece of a part named \"coppia di piedini\" (parsePrintPartPhrase in src/print-job.ts: ONE matches \"una\", the part keeps \"coppia di\"). A test for both words, en and it"
+    "Owner 2026-12-18 in chat: \"stampa una coppia di piedini per Smoke\" (also \"un paio di …\") asks for the pair, left and right, as \"stampa i piedini di Smoke\" does; today the phrase parses as one piece of a part named \"coppia di piedini\" (parsePrintPartPhrase in src/print-job.ts: ONE matches \"una\", the part keeps \"coppia di\"). A test for both words, en and it",
+    "2026-12-21 (closing sweep #2282): its status was still planned though #1919 and #2049 merged on green CI: marked implemented; left: the real Bambu Studio plate run on the slicing base and the Gauntlet cases in nerv-planner-v1 (#1919's own open items)."
   ],
   "dependsOn": [],
   "resources": [
@@ -49,6 +50,10 @@
     {
       "pr": 2049,
       "note": "code: coppia/paio/pair of = the left and right pair"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

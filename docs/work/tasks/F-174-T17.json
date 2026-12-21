@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
-    "Connections: local SQLite files (NERV's own and the projects'), then PostgreSQL and MySQL, remote ones through the F-174-T14 SSH hosts; passwords in the macOS Keychain, never in NERV's database or logs. Read-only by default: NERV's own databases only read-only (writes go through NERV), other connections ask before any write. Owner 2026-12-15: \"visual\" is the schema diagram (tables as boxes, foreign keys as lines); query results show as a table, no charts. The owner approves before code"
+    "Connections: local SQLite files (NERV's own and the projects'), then PostgreSQL and MySQL, remote ones through the F-174-T14 SSH hosts; passwords in the macOS Keychain, never in NERV's database or logs. Read-only by default: NERV's own databases only read-only (writes go through NERV), other connections ask before any write. Owner 2026-12-15: \"visual\" is the schema diagram (tables as boxes, foreign keys as lines); query results show as a table, no charts. The owner approves before code",
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the owner approves the design before code."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 2005,
       "note": "design proposed (Queue 2 batch 29)"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [
