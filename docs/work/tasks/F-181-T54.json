@@ -41,6 +41,10 @@
     {
       "pr": 2109,
       "note": "draft: quiet and fit cards, interim CSS removed; title size kept with a scoped rule"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
     }
   ],
   "areas": [

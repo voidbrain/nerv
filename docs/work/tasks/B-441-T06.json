@@ -42,6 +42,10 @@
     {
       "pr": 2074,
       "note": "River queue health (draft)"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
     }
   ],
   "areas": [
