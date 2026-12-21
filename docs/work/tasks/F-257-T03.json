@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "parent": "F-257",
+  "privacy": "Neutral invented sorties, executors and messages only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "frontend"
+  ],
+  "prs": [
+    {
+      "pr": 2318,
+      "note": "step recorded"
+    }
+  ],
+  "id": "F-257-T03",
+  "title": "Live check: retry a real failed sortie on the service",
+  "goal": "Live check: retry a real failed sortie on the service",
+  "status": "planned",
+  "acceptance": [
+    "On the live service after the update: a failed sortie shows the button, a click re-sends it, and the new attempt and its result show in the comms/sortie view; a screenshot and the log line are the evidence (a unit test does not replace it)"
+  ],
+  "dependsOn": [
+    "F-257-T02"
+  ],
+  "resources": [
+    "docs/work/records/F-257.md"
+  ],
+  "capabilities": [
+    "evidence"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.5
+  }
+}

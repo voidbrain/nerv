@@ -230,6 +230,7 @@
         "test/timeline-providers.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
+        "test/timeline-landings.browser.mjs",
         "test/graph-problems.browser.mjs",
         "test/panel-history.browser.mjs",
         "test/workshop-river-blockers.browser.mjs",
@@ -353,7 +354,8 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/workshop-counts.browser.mjs"
+        "test/workshop-counts.browser.mjs",
+        "test/workshop-river-carried.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -398,8 +400,6 @@
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-queue-menu.browser.mjs",
-        "test/workshop-river-past.browser.mjs",
-        "test/workshop-river-carried.browser.mjs",
         "test/workshop-river-carried-card.browser.mjs"
       ],
       "families": [
@@ -449,7 +449,8 @@
         "test/updater-status.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
-        "test/river-queue-health.browser.mjs"
+        "test/river-queue-health.browser.mjs",
+        "test/workshop-river-past.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -477,7 +478,8 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
-        "test/reorder-follow.browser.mjs"
+        "test/reorder-follow.browser.mjs",
+        "test/workshop-river-train-jobs-meter.browser.mjs"
       ],
       "families": [
         "workshop-graph",
