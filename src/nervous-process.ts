@@ -417,7 +417,14 @@ process.on('message', (value: unknown) => {
             typeof params.model === 'string' ? params.model : undefined,
             stepTokens({ inputTokens: params.tokensIn, outputTokens: params.tokensOut }),
           );
-        return params.status ? store.ledger.close(id, params.status as 'done' | 'failed') : false;
+        return params.status
+          ? store.ledger.close(
+              id,
+              params.status as 'done' | 'failed',
+              new Date(),
+              typeof params.reason === 'string' ? params.reason : undefined,
+            )
+          : false;
       }
       case 'sorties.remoteResults':
         return store.ledger.remoteResults(params.sortieId as string);
