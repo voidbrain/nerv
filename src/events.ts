@@ -123,7 +123,8 @@ export interface EventPayloads {
     executor?: Executor;
   };
   'sortie.done': Record<string, never>;
-  'sortie.failed': Record<string, never>;
+  /** B-495: why the turn failed, in words, when the service knows it. */
+  'sortie.failed': { reason?: string };
 }
 export type EventKind = keyof EventPayloads;
 export const EVENT_KINDS = [
