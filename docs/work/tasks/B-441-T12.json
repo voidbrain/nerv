@@ -4,13 +4,14 @@
   "parent": "B-441",
   "title": "Over the open-PR limit, start a lander for the repository's green PRs and name the failing ones",
   "goal": "Over the open-PR limit, start a lander for the repository's green PRs and name the failing ones",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a queue held by its repository's open-PR limit starts one lander (never a second one: the lock is checked) for the green, reviewed, non-draft PRs and names the failing ones in the message; one line in the queue log",
     "Review of #2023: reviewed means the latest \"Review verdict:\" PR comment says APPROVE and its `head <sha>` is the PR's current head; a CHANGES verdict is named as failing; an unreviewed green PR or a stale-head APPROVE never lands; a PR with 100 or more comments has its last 100 read again (gh's PR list returns the first 100 only)",
     "Review of #2023 (public repositories): only a verdict by the gh user NERV runs as (`gh api user`, cached) or by an OWNER, MEMBER or COLLABORATOR counts; a stranger's APPROVE never lands a PR, alone or after the owner's CHANGES",
     "Review of #2023: a merge-when-green outside NERV holding the repository's lock ($XDG_CACHE_HOME/merge-when-green, else ~/.cache/merge-when-green; voidbrain@<repo>.lock or the older voidbrain-<repo>.lock) is said with its PID and PRs and NERV requests nothing; a live PID whose command ps cannot read holds the lock, as the tool reads it; the service passes XDG_CACHE_HOME to its children",
-    "Review of #2023 (security): NERV never requests a train: each approved PR is requested alone (mode 'one', so merge-when-green runs with --one, which lands only the PR named and joins nothing), because a train of one joins every other green, non-draft PR of its base with no verdict or fork check (tools/merge-when-green.mjs, F-141-T02; Harness B-199); a join test runs NERV's request through the real tool with a fake gh: a green fork PR and a green PR sent back stay open while the approved one merges. A verdict is the comment's first line and its `head <sha>` a line of its own, so a quoted older APPROVE is no verdict"
+    "Review of #2023 (security): NERV never requests a train: each approved PR is requested alone (mode 'one', so merge-when-green runs with --one, which lands only the PR named and joins nothing), because a train of one joins every other green, non-draft PR of its base with no verdict or fork check (tools/merge-when-green.mjs, F-141-T02; Harness B-199); a join test runs NERV's request through the real tool with a fake gh: a green fork PR and a green PR sent back stay open while the approved one merges. A verdict is the comment's first line and its `head <sha>` a line of its own, so a quoted older APPROVE is no verdict",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2023 merged on green CI (run 50450648566)."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,16 +29,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 0.75
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2023 merged on green CI (run 50450648566). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2023,
       "note": "queue coding job"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

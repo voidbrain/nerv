@@ -118,16 +118,74 @@ describe('F-238-T01 the landing of each done queue step', () => {
     );
   });
 
+  // F-238-T05: the list holds each repository's newest 30; a PR a batch names beyond them is read on its own.
+  it('reads a named PR outside the newest 30 with gh pr view: merged reads merged, a failed read is kept briefly', async () => {
+    const calls: string[][] = [];
+    let now = at.getTime();
+    const old = pr(5, { state: 'MERGED', mergedAt: '2030-01-07T06:00:00Z', statusCheckRollup: [] });
+    const reader = new LandingZoneReader(
+      (args) => {
+        calls.push(args);
+        if (args[0] === 'pr' && args[1] === 'view') {
+          if (args[2] === '404') throw new Error('no such PR');
+          return JSON.stringify(old);
+        }
+        return args[0] === 'pr' ? JSON.stringify(LIST) : '[]';
+      },
+      () => now,
+    );
+    const repos = { allowlist: () => ['alpha'], solution: async () => ['alpha'] };
+    const named = [
+      { repo: 'alpha', pr: 5 },
+      { repo: 'alpha', pr: 11 },
+      { repo: 'alpha', pr: 404 },
+      { repo: 'gamma', pr: 6 },
+    ];
+    const zone = await reader.read(repos, named);
+    assert.equal(zone.state, 'ready');
+    const got = stepLandings(
+      named.map((n) => ({ step: `${n.repo}:F-1-T${n.pr}`, state: 'done', pr: n.pr })),
+      zone.state === 'ready' ? zone.prs : [],
+    );
+    assert.deepEqual(
+      got.map((s) => [s.pr, s.landing.status]),
+      [
+        [5, 'merged'],
+        [11, 'pending'],
+        [404, 'unknown'],
+        [6, 'unknown'],
+      ],
+    );
+    // Only the PRs the list lacks, of the repositories read, are asked for.
+    const views = () => calls.filter((c) => c[1] === 'view').map((c) => c[2]);
+    assert.deepEqual(views(), ['5', '404']);
+    // A failed read is kept a minute, as a failed list is; a merged PR never changes and is kept.
+    now += 30_000;
+    await reader.read(repos, named);
+    assert.deepEqual(views(), ['5', '404']);
+    now += 31_000;
+    await reader.read(repos, named);
+    assert.deepEqual(views(), ['5', '404', '404']);
+    now += 10 * 60_000;
+    await reader.read(repos, named);
+    assert.deepEqual(views(), ['5', '404', '404', '404']);
+  });
+
   it('is served across the queue store and the Landing zone: GET /api/live-index/step-landings', async () => {
     const store = new Store(':memory:');
     store.queues().freeze(1, ['alpha:F-001-T01', 'alpha:F-001-T02'], at);
     store.queues().progress(1, 'alpha:F-001-T01', { state: 'done', pr: 13 }, at);
+    // F-238-T05: a step whose PR is outside the repository's newest 30, merged earlier in the day.
+    store.queues().progress(1, 'alpha:F-001-T02', { state: 'done', pr: 5 }, at);
+    const old = pr(5, { state: 'MERGED', mergedAt: '2030-01-07T06:00:00Z', statusCheckRollup: [] });
     const reader = new LandingZoneReader(
-      (args) => (args[0] === 'pr' ? JSON.stringify(LIST) : '[]'),
+      (args) =>
+        args[0] === 'pr' && args[1] === 'view' ? JSON.stringify(old) : args[0] === 'pr' ? JSON.stringify(LIST) : '[]',
       () => at.getTime(),
     );
     Object.assign(store, {
-      landingZone: () => reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] }),
+      landingZone: (named?: readonly { repo: string; pr: number }[]) =>
+        reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] }, named),
     });
     const token = 'f'.repeat(32);
     const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
@@ -151,6 +209,19 @@ describe('F-238-T01 the landing of each done queue step', () => {
               checks: { passed: 1, total: 2 },
               failed: ['unit'],
               mergedAt: null,
+              train: null,
+            },
+          },
+          {
+            step: 'alpha:F-001-T02',
+            pr: 5,
+            landing: {
+              repo: 'alpha',
+              number: 5,
+              status: 'merged',
+              checks: { passed: 0, total: 0 },
+              failed: [],
+              mergedAt: '2030-01-07T06:00:00Z',
               train: null,
             },
           },

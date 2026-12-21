@@ -9,7 +9,8 @@
     "Owner 2026-12-03: four kinds tested in one night (\"4 × 0.75 h can be done in 1 nite\"), then real work",
     "One pack per kind with regression and holdout cases from neutral invented fixtures: docs and records (write or update a record and a doc page), review (find seeded defects in a diff), small coding fixes (a failing test to make pass in a sandbox), planning (split a request into steps with estimates); each with a written pass bar",
     "Agent-style tool use: each kind runs through native tool calls (read, edit, run tests) in a sandbox, after gauntlet-protocol:B-009 makes the tool-use pack passable; until then the night records tool use as not measured",
-    "Tests for the pack wiring; nothing touches a real repository"
+    "Tests for the pack wiring; nothing touches a real repository",
+    "Owner 2026-12-21 in chat: \"put it at top of nights queue (when other requirements are ok)\": F-126-T10 goes first in the day queues (nerv:F-126 moved to the top of the solution order) so the packs exist before the F-126-T11 night."
   ],
   "dependsOn": [
     "F-126-T04"
@@ -49,6 +50,10 @@
     {
       "pr": 984,
       "note": "Owner decision and plan"
+    },
+    {
+      "pr": 2268,
+      "note": "owner night order recorded"
     }
   ]
 }

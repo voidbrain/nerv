@@ -220,21 +220,66 @@ export function jobRepoPath(worktreePath: string): string {
  * refused.
  */
 export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+  const gitDir = repositoryOwnGitDir(repoPath);
+  const config = (key: string, fallback: string, ...type: string[]) =>
+    execFileSync('git', repositoryConfigArgs(gitDir, key, fallback, type), { encoding: 'utf8', stdio: 'pipe' }).trim();
+  return repositoryEnvFrom(
+    repoPath,
+    base,
+    gitDir,
+    config('extensions.worktreeConfig', 'false', '--type=bool'),
+    config('extensions.refStorage', 'files'),
+  );
+}
+
+/**
+ * B-436-T05: `repositoryGitEnv` with its two config reads as child processes the event loop does not wait for, for the
+ * nervous process's job start and adoption; the same environment and the same refusals.
+ */
+export async function repositoryGitEnvAsync(
+  repoPath: string,
+  base: NodeJS.ProcessEnv = gitCommandEnv(),
+): Promise<NodeJS.ProcessEnv> {
+  const gitDir = repositoryOwnGitDir(repoPath);
+  const config = async (key: string, fallback: string, ...type: string[]) =>
+    (await execFileAsync('git', repositoryConfigArgs(gitDir, key, fallback, type), { encoding: 'utf8' })).stdout.trim();
+  const [worktreeConfig, refStorage] = await Promise.all([
+    config('extensions.worktreeConfig', 'false', '--type=bool'),
+    config('extensions.refStorage', 'files'),
+  ]);
+  return repositoryEnvFrom(repoPath, base, gitDir, worktreeConfig, refStorage);
+}
+
+function repositoryOwnGitDir(repoPath: string): string {
   const gitDir = join(resolve(repoPath), '.git');
   if (!existsSync(gitDir) || !statSync(gitDir).isDirectory())
     throw new Error(`${repoPath} has no .git folder: NERV pushes only from a repository's own checkout.`);
-  const config = (key: string, fallback: string, ...type: string[]) =>
-    execFileSync('git', ['config', '--file', join(gitDir, 'config'), ...type, `--default=${fallback}`, key], {
-      encoding: 'utf8',
-      stdio: 'pipe',
-    }).trim();
-  if (config('extensions.worktreeConfig', 'false', '--type=bool') === 'true')
+  return gitDir;
+}
+
+const repositoryConfigArgs = (gitDir: string, key: string, fallback: string, type: string[]) => [
+  'config',
+  '--file',
+  join(gitDir, 'config'),
+  ...type,
+  `--default=${fallback}`,
+  key,
+];
+
+function repositoryEnvFrom(
+  repoPath: string,
+  base: NodeJS.ProcessEnv,
+  gitDir: string,
+  worktreeConfig: string,
+  refStorage: string,
+): NodeJS.ProcessEnv {
+  if (worktreeConfig === 'true')
     throw new Error(
       `${repoPath} sets extensions.worktreeConfig: a coding job could write the config git reads, so NERV does not push from it.`,
     );
   // B-376: a reftable repository keeps a job's HEAD in ref tables in its admin folder, which the job writes, and git
   // follows `../` in a table name there (up to deleting a shared table after compaction).
-  if (config('extensions.refStorage', 'files') !== 'files')
+  if (refStorage !== 'files')
     throw new Error(
       `${repoPath} sets extensions.refStorage (reftable): a coding job could write the ref tables git reads, so NERV runs no coding job in it.`,
     );
@@ -263,7 +308,15 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
  * `repositoryGitEnv` itself makes git refuse any other ref write there.
  */
 export function refWriteGitEnv(repoPath: string, base?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const env = repositoryGitEnv(repoPath, base);
+  return noCommondir(repoPath, repositoryGitEnv(repoPath, base));
+}
+
+/** B-436-T05: `refWriteGitEnv` without waiting for git's config reads on the event loop. */
+export async function refWriteGitEnvAsync(repoPath: string, base?: NodeJS.ProcessEnv): Promise<NodeJS.ProcessEnv> {
+  return noCommondir(repoPath, await repositoryGitEnvAsync(repoPath, base));
+}
+
+function noCommondir(repoPath: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   if (lstatSync(join(env.GIT_DIR!, 'commondir'), { throwIfNoEntry: false }))
     throw new Error(
       `${env.GIT_DIR} holds a commondir file, which git's ref store follows: NERV writes no ref in ${repoPath} until it is removed.`,
@@ -303,6 +356,19 @@ export function jobGitDirs(worktreePath: string): { repoPath: string; common: st
  * working directory.
  */
 export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
+  const { repoPath } = jobGitDirs(worktreePath);
+  const { PATH, HOME } = gitCommandEnv();
+  return jobEnvFrom(worktreePath, repositoryGitEnv(repoPath, { PATH, HOME }));
+}
+
+/** B-436-T05: `jobWorktreeGitEnv` without waiting for git's config reads on the event loop. */
+export async function jobWorktreeGitEnvAsync(worktreePath: string): Promise<NodeJS.ProcessEnv> {
+  const { repoPath } = jobGitDirs(worktreePath);
+  const { PATH, HOME } = gitCommandEnv();
+  return jobEnvFrom(worktreePath, await repositoryGitEnvAsync(repoPath, { PATH, HOME }));
+}
+
+function jobEnvFrom(worktreePath: string, repoEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const { repoPath, admin } = jobGitDirs(worktreePath);
   const gitdir = join(admin, 'gitdir');
   if (
@@ -311,9 +377,8 @@ export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
     realpathSync.native(dirname(readFileSync(gitdir, 'utf8').trim())) !== realpathSync.native(worktreePath)
   )
     throw new Error(`${worktreePath} is not a worktree of ${repoPath}.`);
-  const { PATH, HOME } = gitCommandEnv();
   return withGitConfig(
-    { ...repositoryGitEnv(repoPath, { PATH, HOME }), GIT_DIR: admin, GIT_WORK_TREE: resolve(worktreePath) },
+    { ...repoEnv, GIT_DIR: admin, GIT_WORK_TREE: resolve(worktreePath) },
     {
       'core.hooksPath': '/dev/null',
       'core.untrackedCache': 'false',
@@ -346,8 +411,9 @@ function replaceAdminFile(admin: string, name: string, data: string | Buffer): v
  * file is replaced (`replaceAdminFile`). A reftable repository, whose HEAD would be in the job's ref tables, is refused
  * (`repositoryGitEnv`).
  */
-function pointJobHead(worktreePath: string, commit: string): void {
-  jobWorktreeGitEnv(worktreePath); // refuses a folder that is no job worktree of an accepted repository
+function pointJobHead(worktreePath: string, commit: string, checked = false): void {
+  // Refuses a folder that is no job worktree of an accepted repository; B-436-T05: `checked` when the caller just did.
+  if (!checked) jobWorktreeGitEnv(worktreePath);
   replaceAdminFile(jobGitDirs(worktreePath).admin, 'HEAD', `${commit}\n`);
 }
 
@@ -368,6 +434,23 @@ export function detachJobHead(worktreePath: string): void {
 }
 
 /**
+ * B-436-T05: `detachJobHead` for the nervous process, its git calls child processes the event loop does not wait for.
+ */
+export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
+  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+  mkdirSync(join(admin, 'objects'), { recursive: true });
+  const tip = (
+    await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+      cwd: repoPath,
+      encoding: 'utf8',
+      env: await repositoryGitEnvAsync(repoPath),
+    })
+  ).stdout.trim();
+  await jobWorktreeGitEnvAsync(worktreePath);
+  pointJobHead(worktreePath, tip, true);
+}
+
+/**
  * F-232-T01, review of #2195: an agy job's Git folder of its own for one run. agy's sandbox lets a command write only
  * its workspace (never the `.git` in it) and the folders it is given with `--add-dir`, so the job gets a fresh folder
  * next to its worktree, `job-<id>.git`, with a shallow copy of its start commit, and the worktree's `.git` file names
@@ -376,43 +459,43 @@ export function detachJobHead(worktreePath: string): void {
  * loose objects as files, puts them in the job's admin folder for `adoptJobCommits` (B-392), with its index, then
  * deletes the folder and points the worktree's `.git` file at its admin folder again.
  */
-export function lendJobGitFolder(worktreePath: string): { gitDir: string; giveBack: () => void } {
+export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: string; giveBack: () => void }> {
+  // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
   const worktree = realpathSync.native(worktreePath);
   const { repoPath, admin } = jobGitDirs(worktree);
-  const start = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
-    cwd: worktree,
-    encoding: 'utf8',
-    stdio: 'pipe',
-    env: jobWorktreeGitEnv(worktree),
-  }).trim();
+  const start = (
+    await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
+      cwd: worktree,
+      encoding: 'utf8',
+      env: await jobWorktreeGitEnvAsync(worktree),
+    })
+  ).stdout.trim();
   const gitDir = `${worktree}.git`;
   rmSync(gitDir, { recursive: true, force: true });
   const { PATH, HOME } = gitCommandEnv();
-  const own = (...args: string[]) =>
-    execFileSync('git', args, {
-      cwd: worktree,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      env: { PATH, HOME, GIT_DIR: gitDir, GIT_WORK_TREE: worktree, GIT_CONFIG_NOSYSTEM: '1' },
-    }).trim();
-  execFileSync('git', ['init', '-q', '--bare', '--template=', gitDir], { stdio: 'pipe', env: { PATH, HOME } });
+  const own = async (...args: string[]) =>
+    (
+      await execFileAsync('git', args, {
+        cwd: worktree,
+        encoding: 'utf8',
+        env: { PATH, HOME, GIT_DIR: gitDir, GIT_WORK_TREE: worktree, GIT_CONFIG_NOSYSTEM: '1' },
+      })
+    ).stdout.trim();
+  await execFileAsync('git', ['init', '-q', '--bare', '--template=', gitDir], { env: { PATH, HOME } });
   // Objects stay loose (adoptJobCommits takes no pack); the author is the repository's.
   const settings: Record<string, string> = { 'core.bare': 'false', 'gc.auto': '0', 'maintenance.auto': 'false' };
+  const repoEnv = await repositoryGitEnvAsync(repoPath);
   for (const key of ['user.name', 'user.email']) {
     try {
-      settings[key] = execFileSync('git', ['config', key], {
-        encoding: 'utf8',
-        stdio: 'pipe',
-        env: repositoryGitEnv(repoPath),
-      }).trim();
+      settings[key] = (await execFileAsync('git', ['config', key], { encoding: 'utf8', env: repoEnv })).stdout.trim();
     } catch {
       /* not set: the job's commit names its own author or fails */
     }
   }
-  for (const [key, value] of Object.entries(settings)) own('config', key, value);
-  own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
-  own('update-ref', '--no-deref', 'HEAD', start);
-  own('read-tree', start);
+  for (const [key, value] of Object.entries(settings)) await own('config', key, value);
+  await own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
+  await own('update-ref', '--no-deref', 'HEAD', start);
+  await own('read-tree', start);
   const point = (to: string) => {
     const tmp = join(worktree, `.git.nerv-${randomBytes(8).toString('hex')}`);
     writeFileSync(tmp, `gitdir: ${to}\n`, { flag: 'wx' });
@@ -486,7 +569,7 @@ export async function adoptJobCommits(worktreePath: string): Promise<void> {
   try {
     await takeJobCommits(worktreePath);
   } catch (e) {
-    throw new Error(`${e instanceof Error ? e.message : String(e)} ${restoreJobHead(worktreePath)}`);
+    throw new Error(`${e instanceof Error ? e.message : String(e)} ${await restoreJobHead(worktreePath)}`);
   }
 }
 
@@ -496,18 +579,20 @@ export async function adoptJobCommits(worktreePath: string): Promise<void> {
  * entry for one fails `fsck` and `gc`). The index is rewritten through git's lock file and the log removed without
  * following a link, never written through.
  */
-function restoreJobHead(worktreePath: string): string {
+async function restoreJobHead(worktreePath: string): Promise<string> {
   try {
     const { repoPath, admin, branch } = jobGitDirs(worktreePath);
-    const tip = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
-      cwd: repoPath,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      env: repositoryGitEnv(repoPath),
-    }).trim();
-    pointJobHead(worktreePath, tip);
+    const tip = (
+      await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+        cwd: repoPath,
+        encoding: 'utf8',
+        env: await repositoryGitEnvAsync(repoPath),
+      })
+    ).stdout.trim();
+    const jobEnv = await jobWorktreeGitEnvAsync(worktreePath);
+    pointJobHead(worktreePath, tip, true);
     rmSync(join(admin, 'logs'), { recursive: true, force: true });
-    execFileSync('git', ['read-tree', tip], { cwd: worktreePath, stdio: 'pipe', env: jobWorktreeGitEnv(worktreePath) });
+    await execFileAsync('git', ['read-tree', tip], { cwd: worktreePath, env: jobEnv });
     return `NERV put the job's HEAD back at its start commit ${tip}; its work stays uncommitted in ${worktreePath}`;
   } catch (e) {
     return `NERV could not put the job's HEAD back at its start commit (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
@@ -517,7 +602,11 @@ function restoreJobHead(worktreePath: string): string {
 async function takeJobCommits(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const own = join(admin, 'objects');
-  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = refWriteGitEnv(repoPath);
+  const {
+    GIT_OBJECT_DIRECTORY: _o,
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: _a,
+    ...repoEnv
+  } = await refWriteGitEnvAsync(repoPath);
   const refuse = (what: string) => {
     throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
   };
@@ -594,7 +683,7 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
   }
   rmSync(own, { recursive: true, force: true });
   mkdirSync(own);
-  const jobEnv = jobWorktreeGitEnv(worktreePath);
+  const jobEnv = await jobWorktreeGitEnvAsync(worktreePath);
   const at = (args: string[]) =>
     execFileAsync('git', args, { cwd: worktreePath, env: jobEnv, timeout: ADOPT_TIMEOUT_MS });
   // A HEAD that names a branch (main, another job's) would give the job's branch commits the job did not make.
@@ -1208,7 +1297,8 @@ export async function runCodingJobInWorktree(
 
   const repoPath = resolve(repo.localPath);
   // B-376: a repository NERV runs no job in (per-worktree config, reftable) is refused before any worktree is made.
-  repositoryGitEnv(repoPath);
+  // B-436-T05: every git call of a start and an adoption is a child process the event loop does not wait for.
+  await repositoryGitEnvAsync(repoPath);
   if (options.route) admitCodingRoute(repoPath, request.prompt, options.route);
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
@@ -1247,11 +1337,12 @@ export async function runCodingJobInWorktree(
   const sharedConfig = join(
     resolve(
       repoPath,
-      execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
-        encoding: 'utf8',
-        stdio: 'pipe',
-        env: repositoryGitEnv(repoPath),
-      }).trim(),
+      (
+        await execFileAsync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
+          encoding: 'utf8',
+          env: await repositoryGitEnvAsync(repoPath),
+        })
+      ).stdout.trim(),
     ),
     'config',
   );
@@ -1261,17 +1352,17 @@ export async function runCodingJobInWorktree(
   // Which section a key is in is what git itself reads (two headers can share a line), never a parse of the lines.
   type ConfigEntry = { key: string; value: string | undefined };
   const configScratch = mkdtempSync(join(tmpdir(), 'nerv-config-'));
-  const inScratch = (config: Buffer, git: (file: string) => void) => {
+  const inScratch = async (config: Buffer, git: (file: string) => Promise<void>) => {
     const file = join(configScratch, 'config');
     writeFileSync(file, config);
-    git(file);
+    await git(file);
     return readFileSync(file);
   };
-  const configEntries = (config: Buffer): ConfigEntry[] | undefined => {
+  const configEntries = async (config: Buffer): Promise<ConfigEntry[] | undefined> => {
     let out = '';
     try {
-      inScratch(config, (file) => {
-        out = execFileSync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8', stdio: 'pipe' });
+      await inScratch(config, async (file) => {
+        out = (await execFileAsync('git', ['config', '--file', file, '--list', '--null'], { encoding: 'utf8' })).stdout;
       });
     } catch {
       return undefined; // a config git cannot read is a change
@@ -1299,13 +1390,13 @@ export async function runCodingJobInWorktree(
     return true;
   };
   const notBranch = (entries: ConfigEntry[]) => JSON.stringify(entries.filter((e) => !isBranchKey(e)));
-  const savedEntries = configEntries(savedConfig);
+  const savedEntries = await configEntries(savedConfig);
   // B-376: a config the job replaced with a link is replaced by renaming, never written through.
-  const configChanged = () => {
+  const configChanged = async () => {
     const isFile = lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() ?? false;
     const now = isFile ? readFileSync(sharedConfig) : undefined;
     if (now?.equals(savedConfig)) return false;
-    const current = now && configEntries(now);
+    const current = now && (await configEntries(now));
     if (current && savedEntries && notBranch(current) === notBranch(savedEntries)) return false;
     // Put back the saved config, with the branch keys other processes added meanwhile.
     const had = new Set(savedEntries?.filter(isBranchKey).map((e) => JSON.stringify(e)));
@@ -1314,9 +1405,9 @@ export async function runCodingJobInWorktree(
       dirname(sharedConfig),
       'config',
       added.length
-        ? inScratch(savedConfig, (file) => {
+        ? await inScratch(savedConfig, async (file) => {
             for (const e of added)
-              execFileSync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true'], { stdio: 'pipe' });
+              await execFileAsync('git', ['config', '--file', file, '--add', e.key, e.value ?? 'true']);
           })
         : savedConfig,
     );
@@ -1327,7 +1418,7 @@ export async function runCodingJobInWorktree(
   // B-452: refused commits leave the job's work uncommitted, at its start commit; no WIP commit is made of it.
   let commitsRefused = false;
   try {
-    detachJobHead(worktreePath);
+    await detachJobHeadAsync(worktreePath);
     // B-392: the job's commits are taken after every run, also a failed or cancelled one; the agent's own error stays
     // first when NERV refuses them too. B-389: the shared config is put back before NERV runs git on the job's objects.
     const adopt = () =>
@@ -1346,11 +1437,11 @@ export async function runCodingJobInWorktree(
     try {
       out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
-      const first = configChanged() ? new Error(CONFIG_CHANGED) : err;
+      const first = (await configChanged()) ? new Error(CONFIG_CHANGED) : err;
       const why = await adopted();
       throw why ? new Error(`${first instanceof Error ? first.message : String(first)}${why}`) : first;
     }
-    if (configChanged())
+    if (await configChanged())
       return {
         status: 'failed',
         repoId: repo.id,

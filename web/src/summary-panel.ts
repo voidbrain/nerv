@@ -1405,7 +1405,11 @@ export class SummaryPanel {
               colorToken: colours.get(a.ref.slice(a.repo.length + 1)) ?? '--muted',
             },
             ...cells(a, [a.ref]),
-            open: { kind: 'actions' as const, actions: [{ id: 'open', label: t.smAreaOpen }] },
+            // F-166-T40: the button's name says which area it opens (Bricks TableActionItem.name).
+            open: {
+              kind: 'actions' as const,
+              actions: [{ id: 'open', label: t.smAreaOpen, name: t.smAreaOpenNamed.replace('{area}', a.title) }],
+            },
           },
         })),
       ];

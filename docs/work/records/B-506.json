@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-506",
+  "kind": "bug",
+  "title": "Misato's local prompt passes its 8,192-token num_ctx: the prompt is cut, or the setting is not in effect",
+  "priority": "P2",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}
