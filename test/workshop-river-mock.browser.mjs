@@ -103,8 +103,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fixture.open(b);
           await until(`${river}.querySelectorAll('.bx-rv-pr').length === 3`, 10000);
 
-          // Zone 1: the panel head's one row: the view tabs (B-381), then Find a step (its words in the field), Zoom,
-          // Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its view picker.
+          // Zone 1: the panel head's one row: the title, the view tabs (B-381), then Find a step (its words in the
+          // field), Zoom, Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
+          // view picker. F-181-T56: in Italian too the title keeps the row (mock2-1440.png's one-row head).
           const head = `document.querySelector('.view-tabs-wrap.river-head')`;
           assert.equal(
             await evaluate(`${head}.querySelector('[role="tab"][aria-selected="true"]').textContent.trim()`),
@@ -128,6 +129,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })()`;
           const row = await evaluate(mid('[data-testid="rv-search"]'));
           for (const sel of [
+            '.panel-head:has(> .view-tabs-wrap.river-head) > h2',
             '.view-tabs-wrap.river-head [role="tablist"]',
             '[data-testid="rv-zoom"]',
             '[data-testid="rv-stack-all"]',
