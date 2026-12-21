@@ -1,5 +1,5 @@
-import { jobGitDirs, toolDirs } from './coding-job.ts';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { jobGitDirs, jobStartAgentsMd, toolDirs } from './coding-job.ts';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -28,19 +28,14 @@ export const JOB_RULES =
 export const AGENTS_MD_MAX = 32_000;
 
 /**
- * B-523-T01: the job rules, then the worktree's AGENTS.md. A Claude job loads no setting sources (B-385), so neither
- * CLAUDE.md nor AGENTS.md reaches it otherwise; the runner reads it as the agent starts, before it edits anything. A
- * missing AGENTS.md, or one that is not a regular file (a link), adds nothing; a long one is cut with a marker.
+ * B-523-T01: the job rules, then AGENTS.md as committed at the start of the job running in `worktree`. A Claude job
+ * loads no setting sources (B-385), so neither CLAUDE.md nor AGENTS.md reaches it otherwise; it is never read from the
+ * worktree the job edits. No AGENTS.md at the start, one that is not a regular file, or no job running there adds
+ * nothing; a long one is cut with a marker.
  */
 export function jobSystemRules(worktree: string): string {
-  const path = join(worktree, 'AGENTS.md');
-  let text: string;
-  try {
-    if (!lstatSync(path).isFile()) return JOB_RULES;
-    text = readFileSync(path, 'utf8');
-  } catch {
-    return JOB_RULES;
-  }
+  let text = jobStartAgentsMd(worktree);
+  if (!text) return JOB_RULES;
   if (text.length > AGENTS_MD_MAX)
     text = `${text.slice(0, AGENTS_MD_MAX)}\n\n[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`;
   return `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n${text}`;
