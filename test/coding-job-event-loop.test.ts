@@ -68,37 +68,45 @@ async function longestStall<T>(during: () => Promise<T>): Promise<{ stall: numbe
 
 const LIMIT_MS = 150;
 
-describe('B-436-T05 a coding job’s git never blocks the nervous event loop', { skip: process.platform === 'win32' }, () => {
-  it('a job start, with every git call taking 400 ms, leaves the event loop free until its agent runs', async () => {
-    const repoPath = makeRepo();
-    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
-    slowGit();
-    let reached: () => void = () => {};
-    const atAgent = new Promise<void>((done) => (reached = done));
-    let job: Promise<unknown> = Promise.resolve();
-    // The timer runs first: git that blocks before the job's first await is a stall too.
-    const { stall } = await longestStall(() => {
-      job = runCodingJobInWorktree({ repoId: 'sample', jobId: 'loop1', prompt: 'x' }, allowlist, async () => {
-        reached();
-        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+describe(
+  'B-436-T05 a coding job’s git never blocks the nervous event loop',
+  { skip: process.platform === 'win32' },
+  () => {
+    it('a job start, with every git call taking 400 ms, leaves the event loop free until its agent runs', async () => {
+      const repoPath = makeRepo();
+      const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+      slowGit();
+      let reached: () => void = () => {};
+      const atAgent = new Promise<void>((done) => (reached = done));
+      let job: Promise<unknown> = Promise.resolve();
+      // The timer runs first: git that blocks before the job's first await is a stall too.
+      const { stall } = await longestStall(() => {
+        job = runCodingJobInWorktree({ repoId: 'sample', jobId: 'loop1', prompt: 'x' }, allowlist, async () => {
+          reached();
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        });
+        return atAgent;
       });
-      return atAgent;
+      await job;
+      assert.ok(stall < LIMIT_MS, `a timer was ${stall} ms late while the job started`);
     });
-    await job;
-    assert.ok(stall < LIMIT_MS, `a timer was ${stall} ms late while the job started`);
-  });
 
-  it('adopting a job’s commits, with every git call taking 400 ms, leaves the event loop free', async () => {
-    const repoPath = makeRepo();
-    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
-    const made = await runCodingJobInWorktree({ repoId: 'sample', jobId: 'loop2', prompt: 'x' }, allowlist, async () => ({
-      testPassed: true,
-      testSummary: 'ok',
-      tokens: 0,
-      costUsd: 0,
-    }));
-    slowGit();
-    const { stall } = await longestStall(() => adoptJobCommits(made.worktreePath));
-    assert.ok(stall < LIMIT_MS, `a timer was ${stall} ms late while the commits were adopted`);
-  });
-});
+    it('adopting a job’s commits, with every git call taking 400 ms, leaves the event loop free', async () => {
+      const repoPath = makeRepo();
+      const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+      const made = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'loop2', prompt: 'x' },
+        allowlist,
+        async () => ({
+          testPassed: true,
+          testSummary: 'ok',
+          tokens: 0,
+          costUsd: 0,
+        }),
+      );
+      slowGit();
+      const { stall } = await longestStall(() => adoptJobCommits(made.worktreePath));
+      assert.ok(stall < LIMIT_MS, `a timer was ${stall} ms late while the commits were adopted`);
+    });
+  },
+);
