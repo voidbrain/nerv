@@ -1,0 +1,289 @@
+// F-259-T03: Claude models come from the Models API, through a fake here: no test asks the real one. Invented models.
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { databasePath, readConfig } from '../src/config.ts';
+import { CLOUD_MODELS } from '../src/cloud-models.ts';
+import { complete } from '../src/model.ts';
+import { buildModelCatalogue } from '../src/model-catalogue.ts';
+import { parseRoleSet, planModels } from '../src/model-setup.ts';
+import { fetchClaudeModels, readModelLists, refreshClaudeModels } from '../src/model-discovery.ts';
+import { parseQueueRuns, runnerModels } from '../src/queue-runs.ts';
+import { provideModelLists, retirement } from '../src/runner-models.ts';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
+
+const KEY = 'invented-key-for-tests-only';
+const supported = (...levels: string[]) => ({
+  effort: {
+    supported: levels.length > 0,
+    ...Object.fromEntries(['low', 'medium', 'high', 'xhigh', 'max'].map((l) => [l, { supported: levels.includes(l) }])),
+  },
+});
+const model = (id: string, line: string | null, over: Record<string, unknown> = {}) => ({
+  type: 'model',
+  id,
+  display_name: `Invented ${id}`,
+  created_at: '2030-01-01T00:00:00Z',
+  line,
+  lifecycle: 'active',
+  deprecated_at: null,
+  retires_at: null,
+  max_input_tokens: 200000,
+  max_tokens: 64000,
+  capabilities: supported('low', 'medium', 'high'),
+  ...over,
+});
+const known = [
+  model('claude-opus-5-6', 'opus', { created_at: '2029-01-01T00:00:00Z' }),
+  model('claude-sonnet-5-5', 'sonnet'),
+  model('claude-haiku-5-5', 'haiku'),
+];
+const wave = model('claude-opus-9', 'opus');
+const old = model('claude-opus-5-5', 'opus', {
+  created_at: '2028-01-01T00:00:00Z',
+  lifecycle: 'deprecated',
+  retires_at: '2030-06-15T00:00:00Z',
+});
+const gone = model('claude-opus-3', 'opus', { lifecycle: 'retired', created_at: '2020-01-01T00:00:00Z' });
+const odd = model('claude-opus-side', null);
+
+/** A fake Models API: pages of two; it keeps what was asked. */
+function api(models: unknown[], asked: { url: URL; headers: Headers }[] = []): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input));
+    asked.push({ url, headers: new Headers(init?.headers) });
+    const after = url.searchParams.get('after_id');
+    const from = after ? models.findIndex((m) => (m as { id: string }).id === after) + 1 : 0;
+    const data = models.slice(from, from + 2);
+    const last = data.at(-1) as { id: string } | undefined;
+    return Response.json({ data, has_more: from + 2 < models.length, last_id: last?.id ?? null });
+  }) as typeof fetch;
+}
+
+let home: string;
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'nerv-models-'));
+  provideModelLists(() => readModelLists(home));
+});
+afterEach(() => {
+  provideModelLists(() => ({}));
+  rmSync(home, { recursive: true, force: true });
+});
+const saveKey = () => writeFileSync(join(home, 'anthropic-key'), KEY, { mode: 0o600 });
+const NOW = new Date('2030-01-08T09:00:00.000Z');
+const refresh = (models: unknown[], now = NOW, notices: string[] = [], language: 'en' | 'it' = 'en') =>
+  refreshClaudeModels({ home, now, language, fetch: api(models), notice: async (m) => void notices.push(m) });
+
+describe('F-259-T03 reading the Models API', () => {
+  it('pages through has_more and keeps each model in its own words', async () => {
+    const asked: { url: URL; headers: Headers }[] = [];
+    const list = await fetchClaudeModels(KEY, api([wave, old, gone, odd, ...known], asked));
+    assert.equal(list.length, 7);
+    assert.equal(asked.length, 4);
+    assert.equal(asked[0]!.url.origin + asked[0]!.url.pathname, 'https://api.anthropic.com/v1/models');
+    assert.deepEqual(asked[0]!.url.searchParams.getAll('lifecycle[]'), ['active', 'deprecated', 'retired']);
+    assert.equal(asked[1]!.url.searchParams.get('after_id'), 'claude-opus-5-5');
+    assert.equal(asked[0]!.headers.get('x-api-key'), KEY);
+    assert.deepEqual(list[1], {
+      id: 'claude-opus-5-5',
+      name: 'Invented claude-opus-5-5',
+      line: 'opus',
+      lifecycle: 'deprecated',
+      retiresAt: '2030-06-15T00:00:00Z',
+      createdAt: '2028-01-01T00:00:00Z',
+      effort: ['low', 'medium', 'high'],
+      maxInputTokens: 200000,
+      maxTokens: 64000,
+    });
+    assert.equal(list[3]!.line, null, 'the line is never read from the id');
+  });
+
+  it('unknown capabilities stay unknown; no effort support is an empty list', async () => {
+    const list = await fetchClaudeModels(
+      KEY,
+      api([
+        model('claude-a', 'opus', { capabilities: null }),
+        model('claude-b', 'opus', { capabilities: supported() }),
+      ]),
+    );
+    assert.deepEqual(
+      list.map((m) => m.effort),
+      [null, []],
+    );
+  });
+
+  it('refuses a page that does not advance, a wrong answer and an HTTP error', async () => {
+    const answer = (value: unknown, status = 200) => (async () => Response.json(value, { status })) as typeof fetch;
+    await assert.rejects(fetchClaudeModels(KEY, answer({ data: [wave], has_more: true, last_id: wave.id })), /pages/);
+    await assert.rejects(fetchClaudeModels(KEY, answer({ data: 'no' })), /answer/);
+    await assert.rejects(fetchClaudeModels(KEY, answer({ data: [], has_more: false, last_id: null })), /answer/);
+    await assert.rejects(fetchClaudeModels(KEY, answer({ error: 'invented' }, 401)), /HTTP 401/);
+  });
+
+  it('a test never reaches the real API by accident', async () => {
+    await assert.rejects(fetchClaudeModels(KEY), /test/);
+  });
+});
+
+describe('F-259-T03 the cached list', () => {
+  it('asks once a day, only with a key, and keeps the last list when the API fails', async () => {
+    assert.equal(await refresh([wave]), 'no-key');
+    saveKey();
+    assert.equal(await refresh([wave, ...known]), 'saved');
+    assert.equal(await refresh([wave], new Date('2030-01-09T08:59:00.000Z')), 'fresh');
+    const down = (async () => {
+      throw new Error('fetch failed: invented');
+    }) as typeof fetch;
+    const later = new Date('2030-01-09T09:01:00.000Z');
+    await assert.rejects(
+      refreshClaudeModels({ home, now: later, language: 'en', fetch: down, notice: async () => {} }),
+    );
+    assert.equal(readModelLists(home).claude?.models.length, 4);
+    assert.ok(!readFileSync(join(home, 'model-lists.json'), 'utf8').includes(KEY));
+    assert.equal(await refresh([...known], later), 'saved');
+    assert.equal(readModelLists(home).claude?.models.length, 3);
+  });
+
+  it('a damaged cache reads as none: the static list is offered', () => {
+    writeFileSync(join(home, 'model-lists.json'), '{"claude":{"at":1,"models":[{"id":5}]}}');
+    assert.deepEqual(readModelLists(home), {});
+    assert.deepEqual(runnerModels('claude'), ['default', ...CLOUD_MODELS]);
+  });
+});
+
+describe('F-259-T03 what NERV offers', () => {
+  it('offers active and deprecated models of a line, never a retired one or one with no line', async () => {
+    saveKey();
+    await refresh([wave, old, gone, odd, ...known]);
+    const names = [wave, old, ...known].map((m) => m.id);
+    assert.deepEqual(runnerModels('claude'), ['default', ...names]);
+    assert.deepEqual(retirement('claude', 'claude-opus-5-5'), { date: '2030-06-15' });
+    assert.equal(retirement('claude', 'claude-opus-9'), null);
+    const down = (async () => {
+      throw new Error('no local models here');
+    }) as typeof fetch;
+    const { models } = await buildModelCatalogue({}, true, { fetch: down });
+    assert.deepEqual(
+      models.filter((m) => m.route === 'cloud').map((m) => m.name),
+      names,
+    );
+    assert.deepEqual(models.find((m) => m.name === 'claude-opus-5-5')?.retirement, { date: '2030-06-15' });
+    assert.equal(models.find((m) => m.name === 'claude-opus-9')?.price, undefined);
+    assert.deepEqual(runnerModels('claude-sdk'), ['default', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+  });
+
+  it('a role takes a listed model, and refuses a retired one and an unsupported effort by name', async () => {
+    saveKey();
+    await refresh([wave, old, gone, odd, ...known]);
+    const cloud = {
+      cloud: { provider: 'anthropic' as const, enabled: true, model: 'claude-opus-5-6', monthlyLimitEur: 5 },
+    };
+    const plan = (name: string, effort?: 'low' | 'max') =>
+      planModels(cloud, { misato: { route: 'cloud', model: name, ...(effort ? { effort } : {}) } });
+    assert.equal(plan('claude-opus-9', 'low').roles?.misato?.model, 'claude-opus-9');
+    assert.throws(() => plan('claude-opus-3'), /claude-opus-3.*retired/);
+    assert.throws(() => plan('claude-opus-side'), /cloud model is one of/);
+    assert.throws(() => plan('claude-opus-9', 'max'), /claude-opus-9.*max.*low, medium, high/);
+    assert.throws(() => planModels(cloud, { cloud: { enabled: true, model: 'claude-opus-3' } }), /retired/);
+  });
+
+  it('a saved choice stays readable when its list is gone, so a lost cache never stops NERV', async () => {
+    saveKey();
+    await refresh([wave, ...known]);
+    const models = planModels(
+      { cloud: { provider: 'anthropic', enabled: true, model: 'claude-opus-5-6', monthlyLimitEur: 5 } },
+      { misato: { route: 'cloud', model: 'claude-opus-9' } },
+    );
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ models, queueRunner: { runner: 'claude', model: 'claude-opus-9' } }),
+    );
+    rmSync(join(home, 'model-lists.json'));
+    assert.equal(readConfig(home).models.roles?.misato?.model, 'claude-opus-9');
+    assert.equal(readConfig(home).queueRunner?.model, 'claude-opus-9');
+    assert.equal(
+      parseQueueRuns([{ runner: 'claude', model: 'claude-opus-9', start: 'now' }])[0]!.model,
+      'claude-opus-9',
+    );
+    assert.throws(() => parseQueueRuns([{ runner: 'claude', model: 'gpt-invented', start: 'now' }]));
+    // Another change does not trip over the saved name.
+    assert.equal(planModels(models, { cloud: { enabled: true, monthlyLimitEur: 9 } }).cloud?.monthlyLimitEur, 9);
+  });
+
+  it('a cloud call with an effort its model does not support fails by name, before it is sent', async () => {
+    saveKey();
+    await refresh([wave, ...known]);
+    const ask = { prompt: 'invented', privacy: 'public' as const, route: 'cloud' as const };
+    await assert.rejects(
+      complete(ask, { cloud: { provider: 'anthropic', enabled: true, model: 'claude-opus-9', effort: 'max' } }, KEY, {
+        timeoutMs: 1000,
+        cloudBaseUrl: 'http://127.0.0.1:9',
+      }),
+      /claude-opus-9.*max/,
+    );
+  });
+});
+
+describe('F-259-T03 a new model', () => {
+  it('raises one notice with the command, and switches nothing', async () => {
+    saveKey();
+    const notices: string[] = [];
+    await refresh([old, ...known], NOW, notices);
+    assert.deepEqual(notices, [], 'the models NERV already names are not news');
+    const day2 = new Date('2030-01-09T10:00:00.000Z');
+    await refresh([wave, old, ...known], day2, notices);
+    assert.equal(notices.length, 1);
+    assert.match(notices[0]!, /claude-opus-9/);
+    assert.match(notices[0]!, /nerv models short opus claude-opus-9/);
+    await refresh([wave, old, ...known], new Date('2030-01-10T11:00:00.000Z'), notices);
+    assert.equal(notices.length, 1, 'said once');
+    assert.deepEqual(parseRoleSet('misato', ['cloud', 'opus']).misato?.model, 'claude-opus-5-6');
+    const italian: string[] = [];
+    rmSync(join(home, 'model-lists.json'));
+    await refresh([wave, ...known], day2, italian, 'it');
+    assert.match(italian[0]!, /Nuovo modello.*claude-opus-9/s);
+  });
+
+  it('the owner says what a short name means', async () => {
+    saveKey();
+    await refresh([wave, gone, ...known]);
+    const models = planModels({}, { short: { name: 'opus', model: 'claude-opus-9' } });
+    assert.deepEqual(models.short, { opus: 'claude-opus-9' });
+    assert.equal(parseRoleSet('misato', ['cloud', 'opus'], models.short).misato?.model, 'claude-opus-9');
+    assert.throws(() => planModels({}, { short: { name: 'opus', model: 'claude-opus-3' } }), /retired/);
+    assert.throws(() => planModels({}, { short: { name: 'opus', model: 'claude-sonnet-5-5' } }), /sonnet/);
+  });
+});
+
+it('F-259-T03 join: the service discovers, saves, says it in the inbox and serves the web forms', async () => {
+  saveKey();
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ timeZone: 'UTC', language: 'en' }));
+  const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
+  try {
+    await runtime.ready();
+    const said: string[] = [];
+    runtime.notice = async (m: string) => void said.push(m);
+    runtime.startModelDiscovery(3_600_000, api([wave, ...known]));
+    for (let i = 0; i < 200 && !runtime.modelLists().claude; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(runtime.modelLists().claude?.models[0]?.id, 'claude-opus-9');
+    assert.equal(said.length, 1);
+    const token = 'd'.repeat(32);
+    const server = makeServer(runtime, token);
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/models/lists`;
+      assert.equal((await fetch(base)).status, 401);
+      const res = await fetch(base, { headers: { authorization: 'Bearer ' + token } });
+      assert.equal(res.status, 200);
+      const text = await res.text();
+      assert.ok(text.includes('claude-opus-9') && !text.includes(KEY));
+    } finally {
+      server.close();
+    }
+  } finally {
+    await runtime.close();
+  }
+});
