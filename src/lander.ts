@@ -39,11 +39,13 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
   mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
   requested TEXT NOT NULL, updated TEXT NOT NULL)`;
 /**
- * B-538-T02: what the owner was told. A wait (1: NERV tries again alone, 2: it needs the owner) stays until its PRs end,
- * so it is said once; `message` is null once sent, and an ended PR's row goes with its message.
+ * B-538-T02: what the owner was told. A PR has one wait row at most, until it lands or fails: `cause` is what he must do
+ * about it (a leftover branch, a lander that cannot start), null when NERV tries again alone. `message` is null once
+ * sent; {prs} and {count} in it stand for the PRs the row still names. A row with wait 0 is an end, deleted once sent.
  */
 const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
-  id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, message TEXT)`;
+  id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
+  message TEXT)`;
 
 /** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
 export function exitWords(code: number | null): string {
@@ -220,14 +222,18 @@ export class Lander {
     return this.deps.db.prepare('SELECT * FROM landings ORDER BY id').all() as unknown as LandingRow[];
   }
 
-  /** Land (one) or Add to train: a waiting row, and the repository's lander starts when none runs. */
-  request(target: PrTarget, mode: LandingMode): LandingRow {
+  /**
+   * Land (one) or Add to train: a waiting row, and the repository's lander starts when none runs. B-538-T02: what comes
+   * of the owner's own request is always said; the queue asks for the same PR again and again, so a wait is said once.
+   */
+  request(target: PrTarget, mode: LandingMode, by: 'owner' | 'queue' = 'owner'): LandingRow {
     if (!this.deps.checkout(target.repo))
       throw new Error(`Repository "${target.repo}" is not in the owner's coding allowlist (config codingRepos).`);
     const open = this.deps.db
       .prepare("SELECT id FROM landings WHERE repo=? AND pr=? AND state IN ('waiting','running')")
       .get(target.repo, target.pr);
     if (open) throw new Error(`${target.repo}#${target.pr} is already waiting to land.`);
+    if (by === 'owner') this.endWaits(target.repo, (pr) => pr === target.pr);
     const now = new Date().toISOString();
     const { lastInsertRowid } = this.deps.db
       .prepare("INSERT INTO landings(repo,pr,head,mode,state,requested,updated) VALUES(?,?,?,?,'waiting',?,?)")
@@ -249,32 +255,51 @@ export class Lander {
     this.sendNotices();
   }
 
-  /** B-538-T02: tells the owner that PRs wait (once until they end; see NOTICES) or, with wait 0, how they ended. */
-  private say(repo: string, prs: number[], wait: 0 | 1 | 2, message: string): void {
+  private waits(repo: string): { id: number; prs: number[]; cause: string | null }[] {
+    const rows = this.deps.db.prepare('SELECT id, prs, cause FROM landing_notices WHERE repo=? AND wait=1').all(repo);
+    return (rows as { id: number; prs: string; cause: string | null }[]).map((w) => ({
+      ...w,
+      prs: JSON.parse(w.prs) as number[],
+    }));
+  }
+
+  /** These PRs' waits are over or replaced: a message about them that was not sent yet names them no more. */
+  private endWaits(repo: string, over: (pr: number) => boolean): void {
     const db = this.deps.db;
-    const waits = (
-      db.prepare('SELECT id, prs, wait FROM landing_notices WHERE repo=? AND wait>0').all(repo) as {
-        id: number;
-        prs: string;
-        wait: number;
-      }[]
-    ).map((w) => ({ ...w, prs: JSON.parse(w.prs) as number[] }));
-    let about = prs;
-    if (wait) {
-      about = prs.filter((pr) => !waits.some((w) => w.wait >= wait && w.prs.includes(pr)));
-      if (!about.length) return;
-    } else
-      for (const w of waits) {
-        const left = w.prs.filter((pr) => !prs.includes(pr));
-        if (left.length) db.prepare('UPDATE landing_notices SET prs=? WHERE id=?').run(JSON.stringify(left), w.id);
-        else db.prepare('DELETE FROM landing_notices WHERE id=?').run(w.id);
-      }
-    db.prepare('INSERT INTO landing_notices(repo,prs,wait,message) VALUES(?,?,?,?)').run(
-      repo,
-      JSON.stringify(about),
-      wait,
-      message,
-    );
+    for (const w of this.waits(repo)) {
+      const left = w.prs.filter((pr) => !over(pr));
+      if (left.length) db.prepare('UPDATE landing_notices SET prs=? WHERE id=?').run(JSON.stringify(left), w.id);
+      else db.prepare('DELETE FROM landing_notices WHERE id=?').run(w.id);
+    }
+  }
+
+  /** B-538-T02: the repository's open PRs as the queue just read them: one merged or closed outside NERV waits no more. */
+  openPrs(repo: string, open: readonly number[]): void {
+    this.endWaits(repo, (pr) => !open.includes(pr));
+  }
+
+  /** How the PRs ended: said always, and their waits are over. */
+  private sayEnd(repo: string, prs: number[], message: string): void {
+    this.endWaits(repo, (pr) => prs.includes(pr));
+    this.addNotice(repo, prs, 0, null, message);
+  }
+
+  /** The PRs wait: said once, and again only when what the owner must do about it (`cause`) is new. */
+  private sayWait(repo: string, prs: number[], cause: string | null, message: string): void {
+    const waits = this.waits(repo);
+    const about = prs.filter((pr) => {
+      const w = waits.find((x) => x.prs.includes(pr));
+      return !w || (cause !== null && w.cause !== cause);
+    });
+    if (!about.length) return;
+    this.endWaits(repo, (pr) => about.includes(pr));
+    this.addNotice(repo, about, 1, cause, message);
+  }
+
+  private addNotice(repo: string, prs: number[], wait: 0 | 1, cause: string | null, message: string): void {
+    this.deps.db
+      .prepare('INSERT INTO landing_notices(repo,prs,wait,cause,message) VALUES(?,?,?,?,?)')
+      .run(repo, JSON.stringify(prs), wait, cause, message);
     this.sendNotices();
   }
 
@@ -283,9 +308,10 @@ export class Lander {
     if (this.stopped) return;
     const db = this.deps.db;
     const due = db
-      .prepare('SELECT id, wait, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
+      .prepare('SELECT id, prs, wait, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
       .all() as {
       id: number;
+      prs: string;
       wait: number;
       message: string;
     }[];
@@ -298,7 +324,9 @@ export class Lander {
       return;
     }
     for (const n of due) {
-      this.deps.notify(n.message);
+      const prs = JSON.parse(n.prs) as number[];
+      const count = `${prs.length} PR${prs.length === 1 ? '' : 's'}`;
+      this.deps.notify(n.message.replace('{prs}', prs.map((pr) => `#${pr}`).join(', ')).replace('{count}', count));
       const done = n.wait
         ? 'UPDATE landing_notices SET message=NULL WHERE id=?'
         : 'DELETE FROM landing_notices WHERE id=?';
@@ -351,7 +379,7 @@ export class Lander {
       if (!r) return passed;
       read.add(r.id);
       let reason: string | null;
-      let wait: 0 | 1 = 0;
+      let unread = false;
       try {
         const v = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
         reason =
@@ -366,7 +394,7 @@ export class Lander {
                   : null;
       } catch {
         reason = 'the review verdict could not be read';
-        wait = 1;
+        unread = true;
       }
       if (this.stopped) continue;
       if (reason === null) {
@@ -376,7 +404,9 @@ export class Lander {
       this.deps.db
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
         .run(reason, new Date().toISOString(), r.id);
-      this.say(repo, [r.pr], wait, landingNotice({ repo, pr: r.pr, reason }, null));
+      const notice = landingNotice({ repo, pr: r.pr, reason }, null);
+      if (unread) this.sayWait(repo, [r.pr], null, notice);
+      else this.sayEnd(repo, [r.pr], notice);
     }
   }
 
@@ -469,7 +499,7 @@ export class Lander {
     const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
     for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
     const prs = this.rows().flatMap((r) => (ids.includes(r.id) ? [r.pr] : []));
-    this.say(repo, prs, 2, `${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`);
+    this.sayWait(repo, prs, why, `${why}. Not landed: {count}.`);
   }
 
   private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
@@ -480,11 +510,11 @@ export class Lander {
     // exit 10: another lander (a session's, say) holds the repository; the rows wait and NERV tries again
     if (code === 10) {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
-      this.say(
+      this.sayWait(
         repo,
         rows.map((r) => r.pr),
-        1,
-        `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`,
+        null,
+        `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later. Waiting: {prs}.`,
       );
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
@@ -492,12 +522,12 @@ export class Lander {
     // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried
     if (code === 9) {
       for (const r of rows) set.run('failed', code, lastLine, now, r.id);
-      this.say(
+      this.sayWait(
         repo,
         rows.map((r) => r.pr),
-        2,
+        `exit 9: ${lastLine}`,
         `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
-          `Delete that branch, then land ${rows.map((r) => `#${r.pr}`).join(', ')} again.`,
+          `Delete that branch, then land {prs} again.`,
       );
       return;
     }
@@ -511,7 +541,7 @@ export class Lander {
         const raw = await (this.deps.readPr ?? ghPr)(repo, r.pr);
         const pr = parsePrState(repo, r.pr, raw);
         job = jobOfBranch(pr.headBranch);
-        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine);
+        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine || (code ? exitWords(code) : ''));
       } catch (e) {
         outcome = {
           state: 'not-ready',
@@ -522,12 +552,16 @@ export class Lander {
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);
-        const wait = outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason) ? 1 : 0;
-        ended ||= !wait;
-        this.say(repo, [r.pr], wait, landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job));
+        const notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
+        if (outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason))
+          this.sayWait(repo, [r.pr], null, notice);
+        else {
+          ended = true;
+          this.sayEnd(repo, [r.pr], notice);
+        }
       }
     }
     // one PR that did not land has its own line already
-    if (landed.length || (ended && rows.length > 1)) this.say(repo, landed, 0, runNotice(repo, code, landed, back));
+    if (landed.length || (ended && rows.length > 1)) this.sayEnd(repo, landed, runNotice(repo, code, landed, back));
   }
 }

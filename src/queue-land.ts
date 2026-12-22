@@ -171,7 +171,9 @@ export interface LanderLike {
     exit_code?: number | null;
     reason?: string | null;
   }[];
-  request(target: { repo: string; pr: number; head: string }, mode: 'one'): unknown;
+  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue'): unknown;
+  /** B-538-T02: the repository's open PRs, so one merged or closed outside NERV is no longer said to wait. */
+  openPrs?(repo: string, open: readonly number[]): void;
 }
 
 /**
@@ -211,6 +213,11 @@ export async function landGreenPrs(
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
   const list = await deps.list(repo);
+  if (Array.isArray(list))
+    deps.lander.openPrs?.(
+      repo,
+      (list as { number: number }[]).map((p) => p?.number),
+    );
   const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
   // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
   const reran: { pr: number; record: string }[] = [];
@@ -234,7 +241,7 @@ export async function landGreenPrs(
       continue;
     }
     try {
-      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one');
+      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', 'queue');
       started.push(g.pr);
     } catch {
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
