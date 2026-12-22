@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 12 | 3 | 51 | 34 |
+| **This week** | 13 | 3 | 52 | 34 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 134 | 187 |
+| **Open** | 135 | 188 |
 | **Require Human 🧑** | 26 | 14 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1075.75 h agent + 33.75 h owner across 724 open steps of 130 features and 144 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 1087 h agent + 33.75 h owner across 730 open steps of 131 features and 145 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2415,6 +2415,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-555"></a>[🐞 B-555](#top)
+
+**A refused update can leave NERV stopped until someone starts it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 5.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-555-T01 — Start NERV again after every refused end of an update that stopped it (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | nerv update and the updater of 04:00 stop NERV themselves. When the trial of the new version on a copy of the data then refuses, or the plan after the stop cannot be made, NERV stays stopped, although the result says that service and data are unchanged. Found in the review of F-267-T01 on a stand-in service; read in the installed code by the coordinator. Not seen live |
+| **Reproduce** | node --test test/update-start-again.test.ts without the fix: a stand-in Mac service, a candidate whose reader fails, then nerv nodes self-update or nerv update. The service is stopped and never started |
+| **Check** | After every end where the updater stopped NERV and nothing was changed, NERV runs again on the revision it had, or the result is uncertain and says that NERV is stopped and what to run; an uncertain update is never followed by a start |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-555-t01"></a>B-555-T01 — Start NERV again after every refused end of an update that stopped it | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-555-T02](#b-555-t02) | updates-and-reliability | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded |
+| 🟡 Medium | <a id="b-555-t02"></a>B-555-T02 — Start NERV again after a failed backup, and check the disk before the stop | — | 0 h | 3 h | Implemented; verification pending | [B-555-T01](#b-555-t01) | [B-555-T03](#b-555-t03) | updates-and-reliability | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded |
+| 🟢 Small | <a id="b-555-t03"></a>B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop | — | 0 h | 1 h | Planned | [B-555-T02](#b-555-t02) | — | updates-and-reliability | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5.5 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-555.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -9515,6 +9558,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: F-260-T01: [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="f-267"></a>[✨ F-267](#top)
+
+**nerv update shows what it does while it works**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 5.75 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-267-T01 — nerv update shows each step with its time, and a slow health check in plain words (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-22 in chat: "nerv update prints nothing while it works", then "yep, should be, maybe some animations, status...". The same day an update stayed silent for 14 s and was then refused, because NERV was slow to answer its health check. |
+| **Reproduce** | Run nerv update on a base that is behind: nothing is printed until it ends, one to several minutes later, except while it waits for coding jobs. |
+| **Check** | In a terminal each step shows when it starts and ends, with its time and a moving sign on the running one; a log gets plain lines; the words are those of the Health page, in the configured language; a refusal for a slow health check says first that nothing changed and to try again in a minute. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-267-t01"></a>F-267-T01 — nerv update shows each step with its time, and a slow health check in plain words | — | 0 h | 1.5 h | Implemented; verification pending | — | [F-267-T02](#f-267-t02), [F-267-T03](#f-267-t03) | updates-and-reliability | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded |
+| 🟢 Small | <a id="f-267-t02"></a>F-267-T02 — The owner sees one real update with its steps | — | 0 h | 0.25 h | Planned | [F-267-T01](#f-267-t01) | — | updates-and-reliability | — |
+| 🟡 Medium | <a id="f-267-t03"></a>F-267-T03 — Every open page says that NERV is updating, waits while it is off and comes back by itself | — | 0 h | 4 h | Planned | [F-267-T01](#f-267-t01) | — | updates-and-reliability | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5.75 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-267.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-267-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |

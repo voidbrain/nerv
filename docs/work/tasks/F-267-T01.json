@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-267-T01",
+  "parent": "F-267",
+  "title": "nerv update shows each step with its time, and a slow health check in plain words",
+  "goal": "The owner sees what nerv update is doing, how long each step takes and how it ended",
+  "status": "implemented",
+  "acceptance": [
+    "In a terminal one line per step as it starts and ends, with its time and a moving sign on the running one, then \"NERV is updated: old → new\" or the reason and what to do",
+    "The steps are the ones the lifecycle and the Health page already have, from one list of words, in English and Italian by NERV's language",
+    "Not a terminal (a log, --background, the updater's launchd job): plain lines, no moving sign, no colour codes. NO_COLOR has no colours",
+    "Refused for a slow health check: the first line says that nothing changed and to try again in a minute; not said when the service was stopped and started again",
+    "Tests committed failing first run the real lifecycle on a stand-in host, never a real update"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/update-progress.ts",
+    "src/updater-status.ts",
+    "src/nerv-update.ts",
+    "src/update-cli.ts",
+    "src/nodes-cli.ts",
+    "src/update-drain.ts",
+    "src/manual-update.ts",
+    "src/node-lifecycle-execution.ts",
+    "test/update-progress.test.ts",
+    "test/update-drain.test.ts",
+    "docs/guides/updates.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2448,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
