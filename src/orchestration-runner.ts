@@ -159,6 +159,10 @@ export class OrchestrationRunner {
   ) {
     const { store } = this.o;
     const stepSignal = new AbortController();
+    // F-193-T06: the owner may have resumed the piece since: a timed-out attempt no longer acts on it.
+    const inTime = () => {
+      if (stepSignal.signal.aborted) throw new Error(`${piece.id}: this attempt timed out and can no longer act.`);
+    };
     const upstream = piece.dependsOn.map((d) => {
       const out = store.handoffs(runId, d).findLast((h) => h.from === 'coder');
       return { chunkId: d, summary: out?.summary ?? '', artifactRefs: out?.artifactRefs ?? [] };
@@ -173,9 +177,16 @@ export class OrchestrationRunner {
       model: this.o.model,
       signal: AbortSignal.any([runSignal, stepSignal.signal]),
       upstream,
-      move: (to, options) => store.move(runId, piece.id, to, options),
-      mutationStarted: () => store.mutationStarted(runId, piece.id),
+      move: (to, options) => {
+        inTime();
+        store.move(runId, piece.id, to, options);
+      },
+      mutationStarted: () => {
+        inTime();
+        store.mutationStarted(runId, piece.id);
+      },
       notePartial: (t) => {
+        inTime();
         partial = t;
       },
       stepSignal,
