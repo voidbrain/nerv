@@ -29,6 +29,14 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
   it('an answered owner question is not', () => {
     assert.equal(undoableNeed(code('Owner question answered 2030-01-02: (a)', 'Unit tests')), undefined);
   });
+  it('B-467-T05: "not answered" and "unanswered" owner questions stay open', () => {
+    assert.equal(undoableNeed(code('Owner question not answered yet: (a) or (b)?')), 'owner');
+    assert.equal(undoableNeed(code('Owner question unanswered: (a) or (b)?')), 'owner');
+  });
+  it('B-467-T05: a plain code step with a committed browser check is not a check need', () => {
+    assert.equal(undoableNeed(code('A committed browser check of the card, run in CI')), undefined);
+    assert.equal(undoableNeed(code('Browser check committed with the step; CI runs it')), undefined);
+  });
   it('a browser check is a check need', () => {
     assert.equal(undoableNeed(code('Browser check of the card, screenshot in the PR')), 'check');
   });
@@ -135,6 +143,15 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
       [...undoableSteps(['a:B-001-T01', 'a:B-001-T02', 'a:B-001-T03'], tasks)],
       [['a:B-001-T01', 'owner']],
     );
+  });
+
+  it('B-467-T05: a failing git cat-file leaves every step absent, so the freeze is as before', async () => {
+    const texts = await readTaskTexts(
+      [{ id: 'a', localPath: '/invented/a', defaultBranch: 'main' }],
+      ['a:B-001-T01', 'a:B-001-T02'],
+      async () => '',
+    );
+    assert.equal(texts.size, 0);
   });
 
   it('readTaskTexts reads each repository in one cat-file on its origin default branch', async () => {
