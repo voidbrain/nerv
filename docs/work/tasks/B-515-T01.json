@@ -4,18 +4,18 @@
   "parent": "B-515",
   "title": "A browser test that fails first: a 64%-used ring fills about two thirds, then the fix",
   "goal": "A browser test that fails first: a 64%-used ring fills about two thirds, then the fix",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-21 (screenshot in chat): the header's W ring is drawn nearly full and white while its tooltip says \"Claude week: 64% used, 80% expected by now\"; \"64% is fine but ring is not\"",
     "A browser test committed first that fails: with usedPercent 64 and expectedPercent 80, bx-ring-meter's filled arc covers about 64% of the circle and the tick sits at 80% (web/src/usage-rings.ts:51-58 passes [value] and [threshold]); find whether NERV passes the wrong scale or tone tokens, or the Bricks part draws it wrong. A Bricks defect is recorded in Bricks and named here, not fixed in NERV",
-    "Then the fix; a screenshot of the live header beside the tooltip is the evidence (a unit or browser test does not replace it)"
+    "Then the fix; a screenshot of the live header beside the tooltip is the evidence (a unit or browser test does not replace it)",
+    "2026-12-22, fixed on branch fix/b-515-week-ring: the arc (64%) and the tick (80%) were right; the unused part of the ring was drawn in Bricks' light border colour on the dark header, so the whole ring looked filled, and the tick was dark on dark. test/usage-rings.browser.mjs failed first on that colour and passes in both themes, dark and light. Pictures from the test's invented data: docs/acceptance/B-515-T01/. Still to do: the live header, once this is installed"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md",
-    "src/executors.ts",
-    "src/queue-store.ts",
-    "src/store.ts"
+    "web/src/usage-rings.ts",
+    "test/usage-rings.browser.mjs",
+    "docs/work/records/B-515.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-21. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 1
+    "estimate": "0.25 h agent",
+    "basis": "Fixed 2026-12-22; left: the live look after the update. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.25
   },
   "category": "code",
   "areas": [
@@ -49,6 +49,10 @@
     {
       "pr": 2307,
       "note": "step recorded"
+    },
+    {
+      "pr": 2407,
+      "note": "recorded"
     }
   ]
 }

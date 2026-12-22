@@ -260,7 +260,10 @@ describe('F-087-T08: printer.start through the gate', () => {
       store.printerConnect = printer.connect;
       writePrinterAccessCode(home, CODE);
 
-      const reply = execute(store, 'fleet.print', { phrase: 'stampa i piedini di Wisp' }) as PrintPartReply;
+      // B-497-T03: through the gate, so the log holds the slice the card's arguments are checked against.
+      const asked = store.ledger.openSortie(MISATO_SOURCE, 'stampa i piedini di Wisp', 'trusted');
+      const print = { tool: 'fleet.print', stage: 'production' as const, args: { phrase: 'stampa i piedini di Wisp' } };
+      const reply = store.runAction(asked, print).result as PrintPartReply;
       assert.equal(reply.sliced, true, reply.reply);
       // B-497-T01: the arguments (and so the owner's card) name the part, the drone and the part file.
       assert.deepEqual(reply.lanPrint, {
