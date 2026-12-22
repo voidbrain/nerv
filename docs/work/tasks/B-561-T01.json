@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-561-T01",
+  "parent": "B-561",
+  "title": "Failing test first: a claude coding job refuses the Agent and Workflow tools",
+  "goal": "Failing test first: a claude coding job refuses the Agent and Workflow tools",
+  "status": "planned",
+  "acceptance": [
+    "Either a claude job cannot start a helper, or a test shows that each job limit holds for the helper and that its tokens are counted"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "test/coding-agents.test.ts",
+    "docs/work/records/B-561.md",
+    "docs/work/tasks/B-561-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
