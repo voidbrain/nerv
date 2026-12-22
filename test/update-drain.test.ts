@@ -389,6 +389,15 @@ describe('F-226: what the owner sees', () => {
     );
   });
 
+  it('F-267-T01: the waiting line speaks Italian when NERV does', () => {
+    const line = drainingLine({ jobs: ['a-1', 'b-2'], until: '2026-12-14T21:30:00.000Z' }, 'update', 'it');
+    assert.match(
+      line,
+      /^Aspetto i job prima dell’aggiornamento: a-1, b-2, al massimo fino alle \d\d:\d\d; intanto non ne parte nessuno/,
+    );
+    assert.match(line, /`nerv update --cancel-drain`/);
+  });
+
   it('nerv update takes --background and --cancel-drain, each alone', () => {
     assert.deepEqual(updateArgs(['--background']), { check: false, background: true });
     assert.deepEqual(updateArgs(['--cancel-drain']), { check: false, cancelDrain: true });

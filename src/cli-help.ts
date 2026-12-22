@@ -150,6 +150,12 @@ export const HELP_GROUPS: HelpGroup[] = [
         usage: ['modules | modules on NAME | modules off NAME'],
       },
       {
+        name: 'apps',
+        args: '[add|add-site|remove ID]',
+        about: 'The apps on the Apps page and their state; only you register one, in a terminal',
+        usage: ['apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps remove ID'],
+      },
+      {
         name: 'queue',
         args: 'N [freeze STEP… | done STEP | skip STEP | open STEP] [--json]',
         about: "A queue's closed batch: agents read it and write their progress back",

@@ -23,6 +23,7 @@ import {
   validateParams,
   authorize,
   type Method,
+  PROCESS_GONE,
   RpcFault,
 } from './rpc.ts';
 export class ProcessClient {
@@ -138,7 +139,7 @@ export class ProcessClient {
       settle(false);
       for (const p of this.pending.values()) {
         clearTimeout(p.timer);
-        p.reject(new Error(`${role} process unavailable.`));
+        p.reject(new RpcFault(PROCESS_GONE, `${role} process unavailable.`));
       }
       this.pending.clear();
     };
@@ -182,7 +183,7 @@ export class ProcessClient {
     this.warned.set(method, { atMs: now, quiet: 0 });
   }
   private async send(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
-    if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+    if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
     if (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
     this.waiting++;
     let sent = false;
@@ -198,7 +199,7 @@ export class ProcessClient {
         clearTimeout(timer);
         if (!ok)
           throw new RpcFault(-32006, `${this.role} process not ready; nothing was sent. ${await this.whyNotReady()}`);
-        if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+        if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
       }
       const id = randomUUID(),
         request = { jsonrpc: '2.0', id, method, params };
@@ -218,7 +219,8 @@ export class ProcessClient {
             if (p) {
               clearTimeout(p.timer);
               this.pending.delete(id);
-              p.reject(error);
+              // B-542-T03: the child never got it, so nothing ran.
+              p.reject(new RpcFault(-32006, `${this.role} process unavailable; nothing was sent. ${error.message}`));
             }
           }
         });

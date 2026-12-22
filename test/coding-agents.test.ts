@@ -69,7 +69,8 @@ describe('F-090-T06 coding agent adapters', () => {
       'opus',
     ]);
     const codex = buildAgentCommand('codex', { prompt: 'do X', worktree: '/w' });
-    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', 'do X']);
+    const closed = ['-c', 'sandbox_workspace_write.network_access=false'];
+    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', ...closed, 'do X']);
     const opencode = buildAgentCommand('opencode', { prompt: 'do X', worktree: '/w', model: 'qwen3-coder:30b' });
     assert.deepEqual(opencode.args, ['run', '--model', 'ollama/qwen3-coder:30b', 'do X']);
     for (const c of [claude, codex, opencode])

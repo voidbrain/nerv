@@ -6,6 +6,7 @@ import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agen
 import {
   jobBranchCommits,
   runCodingJobInWorktree,
+  isTestOnlyStep,
   testFirstRefusal,
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
@@ -164,19 +165,26 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
-/** B-450: a backlog step's title, from the repository's own checkout; undefined when it cannot be read. */
-function stepTitle(repoPath: string, stepId: string): string | undefined {
+/** A backlog step's file, from the repository's own checkout; undefined when it cannot be read. */
+function stepFile(repoPath: string, stepId: string): { title?: unknown; resources?: unknown } | undefined {
   if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return undefined;
   try {
-    const title = (
-      JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as {
-        title?: unknown;
-      }
-    ).title;
-    return typeof title === 'string' ? title : undefined;
+    return JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as object;
   } catch {
     return undefined;
   }
+}
+
+/** B-450: a backlog step's title; undefined when it cannot be read. */
+function stepTitle(repoPath: string, stepId: string): string | undefined {
+  const title = stepFile(repoPath, stepId)?.title;
+  return typeof title === 'string' ? title : undefined;
+}
+
+/** B-551-T01: the files a backlog step names; none when it cannot be read. */
+function stepResources(repoPath: string, stepId: string): string[] {
+  const resources = stepFile(repoPath, stepId)?.resources;
+  return Array.isArray(resources) ? resources.filter((r) => typeof r === 'string') : [];
 }
 
 /** The newest jobs whose output the service keeps for the dashboard. */
@@ -566,17 +574,18 @@ export class CodingJobs {
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
-          // B-476-T01: a finished job on a 'Failing test first' step whose commits do not hold the test first is sent
-          // back: no PR, and a failed end the queue retries once in a fresh session.
-          const sentBack =
+          // B-476-T01, B-551-T01: a finished job on a 'Failing test first' step whose commits do not hold the test
+          // first, or hold no fix, is sent back: no PR, and a failed end the queue retries once in a fresh session.
+          const refusal =
             res.status === 'completed' && !res.limit && !asked && res.testResult.passed && input.stepId
               ? this.testFirst(repo, input.stepId, res.branch)
               : null;
+          const sentBack = refusal?.reason ?? null;
           this.jobEnded(
             runId,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
             sentBack ?? limited ?? `${res.status}: ${res.testResult.summary}`,
-            sentBack ? { cause: 'test-first' } : jobEnd(input.agent, res, limited),
+            refusal ? { cause: refusal.cause } : jobEnd(input.agent, res, limited),
           );
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
@@ -829,11 +838,11 @@ export class CodingJobs {
     this.deps.notify(line, undefined, waiting?.tell('stopped', line));
   }
 
-  /** B-476-T01: why the job's branch breaks a 'Failing test first' step's commit order; null for any other step. */
-  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): string | null {
+  /** B-476-T01, B-551-T01: why the job's branch is no 'Failing test first' step's work; null for any other step. */
+  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): ReturnType<typeof testFirstRefusal> {
     if (!/^Failing test first\b/i.test(stepTitle(repo.localPath, stepId) ?? '')) return null;
     try {
-      return testFirstRefusal(repo, branch);
+      return testFirstRefusal(repo, branch, isTestOnlyStep(stepResources(repo.localPath, stepId)));
     } catch {
       // The branch cannot be read: proposePr says so on its own line, as before.
       return null;

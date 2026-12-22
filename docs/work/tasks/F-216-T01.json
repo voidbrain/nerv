@@ -11,6 +11,7 @@
     "Parsers per runner, named: claude (Claude Code run with --output-format stream-json: tool_use and tool_result pairs to actions, test runs recognised from the command and its output), claude-sdk (the Agent SDK messages of NERV#1587, F-213-T02); codex, antigravity and opencode-local return no events and the job keeps its raw output, with the reason \"actions not parsed for this runner\"; a malformed line is skipped and counted, never fatal",
     "Events stored per job beside the output (src/coding-job-output.ts), bounded (a count and byte cap, oldest folded into a \"N earlier actions\" marker) and redacted with the same redaction as the output; a test with a secret in a command and in a tool result",
     "One parser, one version: 𖣂 NERV:F-211-T01's spans and these events come from the same stream; whichever step lands second reuses the first's parsing instead of a second one",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the parser and store are merged (#2261) and fed by claude-sdk jobs only: the claude runner still runs with --output-format json (src/coding-agents.ts) and nothing feeds its output to the parser, so a claude job stores no actions.",
     "2026-12-22, closed: #2261 merged 2026-12-22 on green checks; on main 5233ba83 test/job-events.test.ts and test/coding-job-output.test.ts pass (39). Moved to F-216-T02: an ordinary claude job runs with --output-format json, one result at the end, so only claude-sdk jobs feed the parser; T02 makes it stream. F-211-T01's data half (src/run-trace.ts, #1532) reads the ledger, not this stream, so nothing parses it twice"
   ],
   "dependsOn": [
@@ -45,6 +46,10 @@
     {
       "pr": 2261,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [
