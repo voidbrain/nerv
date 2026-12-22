@@ -22,11 +22,15 @@ for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete p
 function base(root: string) {
   const home = join(root, 'home');
   mkdirSync(home);
-  const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
-  // The authority check reads enrolled bases from the Kaji registry; these tests are about the action, not enrollment.
-  (
-    store as unknown as { sortiesController: { assertWorkerAuthority: () => void } }
-  ).sortiesController.assertWorkerAuthority = () => {};
+  const open = () => {
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    // The authority check reads enrolled bases from the Kaji registry; these tests are about the action, not enrollment.
+    (
+      store as unknown as { sortiesController: { assertWorkerAuthority: () => void } }
+    ).sortiesController.assertWorkerAuthority = () => {};
+    return store;
+  };
+  const store = open();
   const session = randomUUID();
   const { epoch } = store.workerJobs.open('NERV-01', session);
   const item = { id: randomUUID(), request: 'do it', tool: 'coding.push_pr', args: {} };
@@ -47,7 +51,9 @@ function base(root: string) {
       return { state: job.state, ...(JSON.parse(job.result) as { outcome?: string; error?: string }) };
     },
     /** What NERV-01 gets when it sends the same request again. */
-    resend: () => store.workerJobs.claim('NERV-01', item, context),
+    resend: (to = store) => to.workerJobs.claim('NERV-01', item, context),
+    /** NERV stops and starts again. */
+    restart: () => (store.close(), open()),
     /** The next write of the result fails once, as on a full disk. */
     breakLedger: () => {
       const finished = store.ledger.finished.bind(store.ledger);
@@ -179,6 +185,35 @@ test('B-552: an executor that answers later says the same when its result cannot
     assert.ok(b.kinds(sortie).includes('action.failed'));
     assert.equal(b.receipt().outcome, 'uncertain');
   } finally {
+    await own.close();
+  }
+});
+
+test('B-552: NERV stops while an approved action runs: the other base hears that nobody knows, not that a card waits', async () => {
+  const own = scope('worker-approval-once');
+  const b = base(own.add(mkdtempSync(join(tmpdir(), 'nerv-b552-')), removeDir));
+  let answer: (v: unknown) => void = () => {};
+  let sent = 0;
+  Object.assign(b.store, { gmail: { send: () => (sent++, new Promise((done) => (answer = done))) } });
+  const card = b.store.runAction(b.sortie(), {
+    tool: 'gmail.send',
+    stage: 'production',
+    args: { to: 'someone@example.test', subject: 'Invoice', body: 'Neutral.' },
+  });
+  b.store.workerJobs.bindApproval(b.lease, card.approvalId!, card);
+  const running = settledOutcome(b.store.decide(card.approvalId!, 'approve', 'owner'));
+  b.store.expire();
+  assert.equal(b.resend().state, 'waiting', 'it still runs here: the other base goes on asking for its result');
+  const again = own.add(b.restart(), (s) => s.close());
+  try {
+    again.expire();
+    const reply = b.resend(again);
+    assert.deepEqual([reply.state, (reply.result as { outcome?: string }).outcome], ['uncertain', 'uncertain']);
+    await settledOutcome(again.decide(card.approvalId!, 'approve', 'owner'));
+    assert.equal(sent, 1, 'nothing sends it again');
+  } finally {
+    answer({ id: 'sent-1' });
+    await running;
     await own.close();
   }
 });
