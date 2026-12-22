@@ -25,7 +25,8 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { defaultAutoUpdatePolicy } from './update-policy.ts';
-import { startAutoUpdateScheduler } from './update-scheduler.ts';
+import { startAutoUpdateScheduler, UPDATE_SCHEDULE_FILE, updateScheduleFile } from './update-scheduler.ts';
+import { newestGreenRevision } from './update-green.ts';
 import { buildInfo, checkRevisionSkew, type BuildInfo } from './build.ts';
 import type { UpdateControl } from './server-update.ts';
 import { clickNamedControl } from './browser-control.ts';
@@ -871,6 +872,8 @@ try {
               readPolicy: () => control.readPolicy(),
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
+              newestGreen: (installed) => newestGreenRevision(installed),
+              saved: updateScheduleFile(join(home, UPDATE_SCHEDULE_FILE)),
               notify: (message, options) => runtime.notice(message, options),
               failures: failureTracker(
                 join(home, FAILURES_FILE),
