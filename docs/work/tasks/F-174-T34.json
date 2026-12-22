@@ -8,8 +8,8 @@
   "acceptance": [
     "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
     "On a commit or a branch chip in the git graph (F-174-T08), \"Compare with…\" keeps it as the first side; the next commit or chip picked is the second, and the compare window opens (F-174-T33). Escape gives up, and the graph says what it waits for",
-    "By right-click and by keyboard, in the same menu as the commit's other actions; \"Compare with main\" is there too, without a second pick",
-    "If the graph needs a new event or a marked commit, that part is built in Bricks first (bx-git-graph, bricks:F-006-T12)",
+    "This step builds the menu of a commit, by right-click, by keyboard and by a long press: \"Compare with…\" and \"Compare with main\", the second without another pick. F-174-T16 may add its actions to the same menu later",
+    "🧱 Bricks' graph has no event for a menu and cannot mark a commit: its step F-006-T31 (1 h, counted there) adds both. That step is not on Bricks' main yet, so it is no formal dependency here until it is, and this step waits for it",
     "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture beside the approved one"
   ],
   "dependsOn": [
@@ -34,7 +34,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "reviewed": "2026-12-23",
     "agentHours": 1
   },
   "category": "code",
