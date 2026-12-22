@@ -127,6 +127,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'codex') {
     const args = ['exec', '--json', '-C', input.worktree, '--sandbox', 'workspace-write'];
+    // F-265-T10: with a network it reaches every port on this machine; the owner's own Codex settings may turn it on.
+    args.push('-c', 'sandbox_workspace_write.network_access=false');
     // F-185-T20: the queue's server as config overrides (TOML values); the sandbox stays workspace-write.
     if (input.queueMcp)
       args.push(
