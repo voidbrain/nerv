@@ -18,7 +18,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
 import type { QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
-import { Session } from './session.ts';
+import { RequestError, Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
 const LEGACY_KEY = 'nerv.workshop.forecast';
@@ -33,6 +33,9 @@ function legacy(): Partial<ForecastSettings> {
 }
 
 export type QueueControlAction = 'pause' | 'stop' | 'resume';
+
+/** B-545: how long a queue control's request may take: a longer wait would hold back the next press. */
+const CONTROL_LIMIT_MS = 10_000;
 
 /** B-545: the control a queue holds after each action. */
 export const CONTROL_AFTER = { pause: 'paused', stop: 'stopped', resume: null } as const;
@@ -78,7 +81,7 @@ export class ForecastStore {
   readonly controlsRead = signal<boolean | null>(null);
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
   readonly pending = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
-  readonly failed = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
+  readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
 
@@ -201,7 +204,9 @@ export class ForecastStore {
   async readControls(): Promise<void> {
     const before = this.controlChanges;
     try {
-      const v = (await this.session.request('queues/controls')) as {
+      const v = (await this.session.request('queues/controls', {
+        signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
+      })) as {
         controls: QueueControlState[];
         spend?: { queue: number; usd: number }[];
       };
@@ -209,6 +214,9 @@ export class ForecastStore {
       this.controls.set(v.controls);
       this.spend.set(v.spend ?? []);
       this.controlsRead.set(true);
+      // A change said to have failed that the service holds after all.
+      const held = (queue: number) => v.controls.find((c) => c.queue === queue)?.control ?? null;
+      this.failed.update((m) => new Map([...m].filter(([q, f]) => held(q) !== CONTROL_AFTER[f.action])));
     } catch {
       if (before === this.controlChanges) this.controlsRead.set(false);
     }
@@ -226,35 +234,40 @@ export class ForecastStore {
     this.pending.update((m) => new Map(m).set(queue, action));
     const mine: Promise<void> = (this.asked.get(queue) ?? Promise.resolve())
       .then(() => this.sendControl(queue, action))
-      .then((done) => {
+      .then((outcome) => {
         // A newer change of this queue waits: it says how it ends.
         if (this.asked.get(queue) !== mine) return;
         this.asked.delete(queue);
-        if (!done) this.failed.update((m) => new Map(m).set(queue, action));
+        if (outcome !== 'done')
+          this.failed.update((m) => new Map(m).set(queue, { action, answered: outcome === 'refused' }));
         this.pending.update((m) => without(m, queue));
       });
     this.asked.set(queue, mine);
     return mine;
   }
 
-  /** B-545: whether the queue holds the control the action asked for, as far as the service says. */
-  private async sendControl(queue: number, action: QueueControlAction): Promise<boolean> {
+  /** B-545: whether the queue holds the control the action asked for; if not, whether the service refused or said nothing. */
+  private async sendControl(queue: number, action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
     const want = CONTROL_AFTER[action];
     this.controlChanges++;
-    let answered = true;
+    let outcome: 'done' | 'refused' | 'silent' = 'done';
     try {
-      await this.session.request('queues/controls', { method: 'POST', body: JSON.stringify({ queue, action }) });
+      await this.session.request('queues/controls', {
+        method: 'POST',
+        body: JSON.stringify({ queue, action }),
+        signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
+      });
       this.controls.update((all) => [
         ...all.filter((c) => c.queue !== queue),
         ...(want ? [{ queue, control: want }] : []),
       ]);
-    } catch {
-      answered = false;
+    } catch (e) {
+      outcome = e instanceof RequestError && e.status ? 'refused' : 'silent';
     }
     this.controlChanges++;
     await this.readControls();
     const now = this.controls().find((c) => c.queue === queue)?.control ?? null;
-    return answered || (this.controlsRead() === true && now === want);
+    return this.controlsRead() === true && now === want ? 'done' : outcome;
   }
 
   /** B-545: the owner closed a queue's failure. */

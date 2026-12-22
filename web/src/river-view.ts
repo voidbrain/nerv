@@ -1576,22 +1576,14 @@ export class RiverView {
   private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
     const runners = this.runners();
     const health = this.health();
-    const pending = this.store.pending();
     return [
       ...names.map((name, i) => {
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
         const h = health.get(i + 1);
+        const state = this.queueState(i + 1);
         const meta = [
           ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
-          ...(pending.has(i + 1)
-            ? [this.workingWords(pending.get(i + 1)!)]
-            : h
-              ? [
-                  h.causes.includes('card')
-                    ? this.t().rvHealthApproval
-                    : queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso))),
-                ]
-              : []),
+          ...(state ? [state] : h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
         ].join(' · ');
         return meta ? { name, meta } : name;
       }),
@@ -1656,7 +1648,8 @@ export class RiverView {
   ): { note?: string } {
     const t = this.t();
     const land = this.landings().get(b.id);
-    if (land) return { note: this.landingNote(land) };
+    const state = this.phoneState(b, plan);
+    if (land) return { note: [...(state ? [state] : []), this.landingNote(land)].join(' · ') };
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
@@ -1667,7 +1660,7 @@ export class RiverView {
       });
       // B-441-T06: the supervisor's own wait and what NERV does about it, in place of the River's guesses.
       const health = this.health().get(b.queue);
-      const wait = health ? queueHealthWait(health) : null;
+      const wait = state ?? (health ? queueHealthWait(health) : null);
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
@@ -1691,7 +1684,11 @@ export class RiverView {
       const d = plan.find((x) => x.id === id);
       return d && d.queue !== b.queue ? [this.label(d)] : [];
     });
-    return waits.length ? { note: t.rvNoteWaits.replace('{batches}', waits.join(', ')) } : {};
+    const words = [
+      ...(state ? [state] : []),
+      ...(waits.length ? [t.rvNoteWaits.replace('{batches}', waits.join(', '))] : []),
+    ];
+    return words.length ? { note: words.join(' · ') } : {};
   }
   protected readonly batches = computed(() => [
     ...this.pastBands(),
@@ -2046,6 +2043,18 @@ export class RiverView {
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
   }
+  /** B-545: the queue's change on its way, or that it waits for the owner's approval; null when neither. */
+  private queueState(queue: number): string | null {
+    const action = this.store.pending().get(queue);
+    if (action) return this.workingWords(action);
+    return this.health().get(queue)?.causes.includes('card') ? this.t().rvHealthApproval : null;
+  }
+  /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
+  private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
+    if (!this.river()?.narrow()) return null;
+    const own = plan.filter((x) => x.queue === b.queue);
+    return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue) : null;
+  }
   private workingWords(action: QueueControlAction): string {
     const t = this.t();
     return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[action];
@@ -2056,10 +2065,10 @@ export class RiverView {
   protected readonly failedControls = computed(() => {
     const t = this.t();
     const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed };
-    return [...this.store.failed()].map(([queue, action]) => ({
+    return [...this.store.failed()].map(([queue, { action, answered }]) => ({
       queue,
       action,
-      words: words[action].replace('{queue}', this.queueName(queue)),
+      words: (answered ? words[action] : t.rvControlSilent).replace('{queue}', this.queueName(queue)),
     }));
   });
   protected showAll(on: boolean): void {
