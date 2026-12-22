@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-126-T14",
+  "parent": "F-126",
+  "title": "Real-work packs: sandbox runs for small coding fixes and tool-use cases",
+  "goal": "The coding-fix cases are graded by running a real failing test in a sandbox, and each kind is also measured through native tool calls",
+  "status": "planned",
+  "acceptance": [
+    "Follow-up of F-126-T10, which grades the nerv-fixes cases by rubric on the returned code (no sandbox runner exists for a NERV-owned coding pack)",
+    "The nerv-fixes cases run in a coding sandbox: the model's function replaces the broken one and the case's failing test must pass; a runner registered in evals/gauntlet/runners.json, tests with a fake model, nothing touches a real repository",
+    "Tool use: each kind runs through native tool calls (read, edit, run tests) in a sandbox once gauntlet-protocol:B-009 makes the tool-use pack passable; until then the F-126-T11 night records tool use as not measured",
+    "Search before starting: the sandbox runner may belong in gauntlet-protocol (a Gauntlet record), not in NERV"
+  ],
+  "dependsOn": [
+    "F-126-T10"
+  ],
+  "resources": [
+    "evals/gauntlet/nerv-fixes-v1.json",
+    "evals/gauntlet/runners.json",
+    "docs/evaluations/real-work-packs.md",
+    "docs/work/records/F-126.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript"
+  ],
+  "privacy": "Local models only; no paid route, prompts are neutral fixtures, raw reports stay private on their base.",
+  "validation": [
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "models-and-pilots"
+  ]
+}
