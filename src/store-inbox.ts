@@ -218,7 +218,7 @@ export class StoreInbox {
       const rows = this.host.db
         .prepare(
           `SELECT d.rowid AS sequence,d.id,d.message,d.created,d.kind,a.id AS approvalId,a.expires,a.decision,
-        s.surface AS surfaceJson,s.answer AS answerJson,c.notice AS noticeJson,l.held
+        s.surface AS surfaceJson,s.answer AS answerJson,c.notice AS noticeJson,l.held,l.level
         FROM deliveries d LEFT JOIN approval_deliveries n ON n.delivery_id=d.id LEFT JOIN approvals a ON a.id=n.approval_id
         LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id LEFT JOIN delivery_coding_jobs c ON c.delivery_id=d.id
         LEFT JOIN delivery_levels l ON l.delivery_id=d.id
@@ -237,14 +237,16 @@ export class StoreInbox {
         answerJson: string | null;
         noticeJson: string | null;
         held: number | null;
+        level: string | null;
       }[];
       const now = new Date().toISOString();
-      const items: InboxEntry[] = rows.map(({ approvalId, expires, decision, noticeJson, held, ...item }) => {
+      const items: InboxEntry[] = rows.map(({ approvalId, expires, decision, noticeJson, held, level, ...item }) => {
         const notice = readCodingJobNotice(noticeJson);
         return {
           ...withSurface(item),
           ...(notice ? { notice } : {}),
           ...(held ? { held: true } : {}),
+          ...(level === 'digest' ? { digest: true } : {}),
           ...(approvalId && expires
             ? { approval: { id: approvalId, expires, pending: decision === null && expires > now } }
             : {}),

@@ -87,7 +87,7 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = [
     name: 'notices',
     usage: '/notices important|info|all',
     summaryEn: 'Choose which notices are sent at once',
-    summaryIt: 'Scegli quali avvisi arrivano subito (/notifiche importanti|info|tutte)',
+    summaryIt: 'Scegli quali avvisi arrivano subito (/notifiche importanti|informative|tutte)',
     readOnly: false,
   },
 ];
@@ -97,9 +97,9 @@ const NOTICE_WORDS: Readonly<Record<string, NoticeSetting>> = {
   important: 'important',
   importanti: 'important',
   info: 'info',
+  informative: 'info',
   all: 'all',
   tutte: 'all',
-  tutti: 'all',
 };
 export const noticeSetting = (target: string | undefined): NoticeSetting | undefined => {
   const word = target?.toLowerCase();
@@ -113,14 +113,20 @@ const SENT_NOW = {
     all: 'all of them',
   },
   it: {
-    important: 'solo quelli importanti; gli info aspettano il riepilogo giornaliero, i debug restano nella inbox',
-    info: 'importanti e info; i debug restano nella inbox',
-    all: 'tutti',
+    important:
+      'solo le importanti; le informative aspettano il riepilogo giornaliero, quelle di debug restano nella inbox',
+    info: 'importanti e informative; quelle di debug restano nella inbox',
+    all: 'tutte',
   },
 };
+export function unknownNoticeSetting(word: string, language: 'en' | 'it'): string {
+  return language === 'it'
+    ? `Non conosco "${word}". Scegli: /notifiche importanti|informative|tutte.`
+    : `I do not know "${word}". Choose: /notices important|info|all.`;
+}
 export function noticesText(setting: NoticeSetting, language: 'en' | 'it'): string {
   return language === 'it'
-    ? `Avvisi inviati subito (${setting}): ${SENT_NOW.it[setting]}.\nPer cambiare: /notifiche importanti|info|tutte.`
+    ? `Notifiche inviate subito: ${SENT_NOW.it[setting]}.\nPer cambiare: /notifiche importanti|informative|tutte.`
     : `Notices sent at once (${setting}): ${SENT_NOW.en[setting]}.\nTo change it: /notices important|info|all.`;
 }
 

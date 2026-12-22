@@ -959,7 +959,20 @@ describe('F-249-T02: a digest told before a coordinator hand-over is not told ag
       const send = (db: DatabaseSync, now: string) => {
         const told: string[] = [];
         new NoticeLevels(db, () => 'important').digest(
-          { at: '08:00', timeZone: 'UTC', language: 'en', send: (m) => (told.push(m), 'digest') },
+          {
+            at: '08:00',
+            timeZone: 'UTC',
+            language: 'en',
+            send: (m) => {
+              told.push(m);
+              db.prepare("INSERT INTO deliveries(id,reminder_id,kind,message,created) VALUES(?,NULL,'brief',?,?)").run(
+                `digest-${now}`,
+                m,
+                now,
+              );
+              return `digest-${now}`;
+            },
+          },
           new Date(now),
         );
         return told;

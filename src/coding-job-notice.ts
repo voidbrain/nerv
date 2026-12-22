@@ -113,10 +113,17 @@ function jobLine(n: CodingJobNotice): string {
   return [`${EMOJI[n.outcome]} ${n.stepId ?? n.jobId}`, ...(pr ? [`PR #${pr}`] : [])].join(' · ');
 }
 
+/** Long enough for a closing sweep's steps after its headings. */
+const DIGEST_LINE_MAX = 1000;
+const REST = { en: '(the rest is in the inbox)', it: '(il resto è nella inbox)' };
 /** F-249-T02: any notice as one line of the daily digest; `notice` is a coding job's stored outcome, if it has one. */
-export function digestLine(message: string, notice: string | null): string {
+export function digestLine(message: string, notice: string | null, language: 'en' | 'it'): string {
   const job = readCodingJobNotice(notice);
-  return job ? jobLine(job) : cut(message.replace(/\s*\n\s*/g, ' '), 240);
+  if (job) return jobLine(job);
+  const line = message.replace(/\s*\n\s*/g, ' ');
+  if (line.length <= DIGEST_LINE_MAX) return line;
+  // Never half of an emoji: Telegram refuses the whole message.
+  return `${line.slice(0, DIGEST_LINE_MAX).replace(/[\uD800-\uDBFF]$/, '')}… ${REST[language]}`;
 }
 
 /** A stored notice read back; anything else (or nothing) is undefined. */

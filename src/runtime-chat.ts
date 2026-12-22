@@ -1,5 +1,13 @@
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
-import { helpText, noticeSetting, noticesText, readCommand, statusText, type StatusBase } from './chat-command.ts';
+import {
+  helpText,
+  noticeSetting,
+  noticesText,
+  readCommand,
+  unknownNoticeSetting,
+  statusText,
+  type StatusBase,
+} from './chat-command.ts';
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
 import type { SortieEvent } from './events.ts';
@@ -248,9 +256,13 @@ export class RuntimeChat {
       } else if (command.name === 'notices') {
         const home = this.host.home;
         const wanted = noticeSetting(command.target);
+        const say = /^\/notifiche/i.test(message.trim()) ? 'it' : lang;
         if (home && wanted) setNoticeLevel(home, wanted);
         const setting = home ? readConfig(home).notices?.telegramLevel : undefined;
-        reply = noticesText(setting ?? DEFAULT_NOTICE_SETTING, /^\/notifiche/i.test(message.trim()) ? 'it' : lang);
+        reply =
+          command.target && !wanted
+            ? unknownNoticeSetting(command.target, say)
+            : noticesText(setting ?? DEFAULT_NOTICE_SETTING, say);
       } else {
         reply =
           (command.name === 'unknown' ? (it ? 'Comando non supportato.\n' : 'Unknown command.\n') : '') +

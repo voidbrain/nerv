@@ -46,7 +46,7 @@ export function codingNoticeLevel(n: CodingJobNotice): NoticeLevel {
 
 /**
  * Both tables move with the coordinator (src/coordinator-snapshot.ts), so a base that takes over repeats no digest.
- * `held`: below the setting when written. `digest`: the inbox item of the digest that told it.
+ * `level`: the notice's, or `digest` on a digest itself. `held`: below the setting when written. `digest`: the inbox item of the digest that told it.
  */
 export const NOTICE_LEVELS_SCHEMA = `CREATE TABLE IF NOT EXISTS delivery_levels(
   delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), level TEXT NOT NULL, held INTEGER NOT NULL, digest TEXT);
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS notice_digests(day TEXT PRIMARY KEY, at TEXT NOT NULL
 const DIGEST_MAX = 3500;
 const WORDS = {
   en: { title: 'Notices since the last digest' },
-  it: { title: "Avvisi dall'ultimo riepilogo" },
+  it: { title: "Notifiche dall'ultimo riepilogo" },
 };
 
 export class NoticeLevels {
@@ -108,7 +108,7 @@ export class NoticeLevels {
         .all() as { id: string; message: string; notice: string | null }[];
       const parts: { ids: string[]; lines: string[]; length: number }[] = [];
       for (const w of waiting) {
-        const line = `• ${digestLine(w.message, w.notice)}`;
+        const line = `• ${digestLine(w.message, w.notice, o.language)}`;
         let part = parts.at(-1);
         if (!part || part.length + line.length + 1 > DIGEST_MAX) parts.push((part = { ids: [], lines: [], length: 0 }));
         part.ids.push(w.id);
@@ -119,6 +119,7 @@ export class NoticeLevels {
       parts.forEach((part, i) => {
         const of = parts.length > 1 ? `, ${i + 1}/${parts.length}` : '';
         const id = o.send(`${WORDS[o.language].title} (${waiting.length}${of}):\n${part.lines.join('\n')}`);
+        this.db.prepare("INSERT INTO delivery_levels(delivery_id, level, held) VALUES(?, 'digest', 0)").run(id);
         for (const told of part.ids) tell.run(id, told);
       });
       return waiting.length;

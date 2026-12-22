@@ -192,6 +192,8 @@ export interface InboxEntry {
   notice?: CodingJobNotice;
   /** F-249-T02: below the owner's notice level: no channel sends it. */
   held?: true;
+  /** F-249-T02: the daily digest, for Telegram only: the Mac app shows no banner for it. */
+  digest?: true;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
   surface?: Surface;
   answer?: SurfaceAnswer | null;
@@ -1168,18 +1170,27 @@ export class Store {
     this.noticeDigest(now);
     return count;
   }
+  private digestError: string | undefined;
   /** F-249-T02: at the brief's time; with the brief off when quiet hours end, else 08:00. Telegram only, never pushed. */
   private noticeDigest(now: Date): void {
-    const config = this.home ? readConfig(this.home) : undefined;
-    this.noticeLevels.digest(
-      {
-        at: config?.brief?.at ?? config?.watch?.quietHours?.until ?? '08:00',
-        timeZone: config?.timeZone ?? 'Europe/Rome',
-        language: config?.language ?? 'en',
-        send: (message) => this.addBrief(message, now, undefined, { telegramOnly: true }).id,
-      },
-      now,
-    );
+    try {
+      const config = this.home ? readConfig(this.home) : undefined;
+      this.noticeLevels.digest(
+        {
+          at: config?.brief?.at ?? config?.watch?.quietHours?.until ?? '08:00',
+          timeZone: config?.timeZone ?? 'Europe/Rome',
+          language: config?.language ?? 'en',
+          send: (message) => this.addBrief(message, now, undefined, { telegramOnly: true }).id,
+        },
+        now,
+      );
+      this.digestError = undefined;
+    } catch (e) {
+      // The tick goes on (expiry, the scheduler's heartbeat); the next one tries again, and the log says it once.
+      const why = e instanceof Error ? e.message : String(e);
+      if (why !== this.digestError) console.error(`Daily digest failed: ${why}; tried again at every tick.`);
+      this.digestError = why;
+    }
   }
   private _pushController?: StorePush;
   private get pushController(): StorePush {

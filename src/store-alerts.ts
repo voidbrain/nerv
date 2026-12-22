@@ -118,9 +118,9 @@ export class StoreAlerts {
           )
           .run(id, kind, message, at);
         if (!inserted.changes) return;
-        // F-249-T02: bad is important, warn and a clear are info.
-        const held = this.noticeLevels.mark(id, level);
-        if (kind === 'alert' && !held) this.queuePushFirst(id, now);
+        // F-249-T02: bad is important, warn and a clear are info. An inbox-only clear is no notice: it has no level, so
+        // the digest never tells it.
+        if (kind === 'alert' && !this.noticeLevels.mark(id, level)) this.queuePushFirst(id, now);
         delivered.push({ id, kind, event, message });
       };
       const get = this.db.prepare(
