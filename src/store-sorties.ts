@@ -1,3 +1,4 @@
+import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
@@ -502,6 +503,8 @@ export class StoreSorties {
         if (isPendingBlueprintPrint(outcome.result)) this.host.ledger.intake(sortieId, 'mcp:fleet.print', 'tainted');
         return { ...base, ...outcome };
       }
+      // F-087-T11: the coordinator asks the base with the printer, then finishes the action the same way.
+      if ('result' in outcome && isPendingPrinterStatus(outcome.result)) return { ...base, ...outcome };
       this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
       return { ...base, ...outcome };
     }
@@ -624,6 +627,7 @@ export class StoreSorties {
         result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
       };
     }
+    if (deferRemote && 'result' in outcome && isPendingPrinterStatus(outcome.result)) return outcome;
     this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
   }
@@ -751,7 +755,8 @@ export class StoreSorties {
       durationMs,
     );
     // F-121-T04 (review of #722): a part sliced on another base finishes here, so its owner action closes here too.
-    if (tool === 'fleet.print') this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
+    if (tool === 'fleet.print' || tool === 'printer.status')
+      this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
     return true;
   }
 

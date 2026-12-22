@@ -4,7 +4,8 @@ import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
-import type { ToolDoc } from './misato.ts';
+import { requestLanguage, type ToolDoc } from './misato.ts';
+import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
@@ -28,7 +29,13 @@ import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
-import { readPrinterAccessCode, startLanPrint, tlsPrinterConnect, type PrinterConnect } from './printer-lan.ts';
+import {
+  readBasePrinter,
+  readPrinterAccessCode,
+  startLanPrint,
+  tlsPrinterConnect,
+  type PrinterConnect,
+} from './printer-lan.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -312,6 +319,8 @@ export const builtinTools: Tool[] = [
   // F-087-T08: starting a print moves a machine: always the owner's card (Blue). The owner's chat or CLI command is not
   // the approval: Misato reads the command, and the card shows the exact file, material and printer to approve.
   { name: 'printer.start', effect: 'physical', owner: true },
+  // F-087-T11: reads the printer's own report; it controls nothing.
+  { name: 'printer.status', effect: 'read' },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
   // the owner's approval card, whatever the Sync Ratio.
   { name: 'browser.click', effect: 'write-external', card: true, outside: true },
@@ -427,6 +436,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.approve_pr': 'agency',
   'bambu.handoff': 'agency',
   'printer.start': 'agency',
+  'printer.status': 'agency',
   'browser.click': 'browser',
   'github.update_branch': 'agency',
   'github.rerun_failed': 'agency',
@@ -909,6 +919,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'batteries.due': { kind: 'array' },
   'pantry.check': { kind: 'object', required: {} },
   'weather.forecast': { kind: 'object', required: { available: 'boolean', date: 'string', line: 'string' } },
+  'printer.status': { kind: 'object', required: { state: 'string', line: 'string' } },
   'fpv.blackbox_report': { kind: 'object', required: { sampleCount: 'number', axes: 'array' } },
   'fpv.wiring_answer': { kind: 'object', required: { known: 'boolean', connections: 'array', citations: 'array' } },
 };
@@ -965,9 +976,14 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
  * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
- * and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
+ * and printer.status (F-087-T11), and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  // F-087-T11: NERV answers the owner's question itself (isPrinterStatusAsk); Misato's docs have no room (B-420-T02).
+  'printer.status': {
+    about: "Reads the LAN printer's state now: progress, time left, layer, temperatures and errors. Controls nothing.",
+    args: 'none, {}',
+  },
   // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
   'coding.install_package': {
     about:
@@ -1102,6 +1118,8 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'gmail.send': 60_000,
   // F-087-T08: the status read, the upload over the LAN and up to 30 s waiting for the printer to report the start.
   'printer.start': 180_000,
+  // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report.
+  'printer.status': 50_000,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -2030,6 +2048,20 @@ function executeRaw(
       return startLanPrint(
         { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material') },
         { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
+      );
+    }
+    case 'printer.status': {
+      only(args, []);
+      const home = backend.home;
+      const config = home ? readConfig(home) : undefined;
+      const slicer = config?.prints?.slicer;
+      // The printer is on the slicing base: the coordinator asks it (RuntimeApprovals.completeRemote).
+      if (slicer && slicer !== config.base.id && !config.prints?.printer)
+        return { state: 'ASKING', line: `Asking ${slicer}.`, remote: slicer } satisfies PendingPrinterStatus;
+      const defaults = backend.reminderDefaults?.() ?? { timeZone: 'Europe/Rome', language: 'en' as const };
+      const title = (context.sortieId && backend.sortie?.(context.sortieId)?.title) || '';
+      return (home ? readBasePrinter(home, backend.printerConnect) : Promise.resolve({ state: 'NONE' })).then(
+        (reading) => printerStatusResult(reading, requestLanguage(title, [], defaults.language), defaults.timeZone),
       );
     }
     case 'browser.click': {

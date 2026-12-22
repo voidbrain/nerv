@@ -38,6 +38,7 @@ import { callGrantedMcp } from './runtime-tools.ts';
 import type { OperatorResolution } from './operator-directory.ts';
 import { canRunRemotePilot, chooseAdvisers, rankPilots, type Chosen, type Pilot, type PilotOffer } from './pilots.ts';
 import { TAINTED_ISOLATION, defaultPolicy, isolationRefusalReply } from './policy.ts';
+import { isPrinterStatusAsk } from './printer-status.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -264,6 +265,16 @@ export class RuntimePlanning {
       steps
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
+    // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.
+    if (!proactive && !steps.length && isPrinterStatusAsk(message)) {
+      const r: Partial<ActReply> = await this.host
+        .gate(sortieId, { request: message, tool: 'printer.status', args: {} })
+        .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The printer could not be read.' }));
+      const line = (r.result as { line?: string } | undefined)?.line;
+      const { outcome = 'invalid', reason, error, result } = r;
+      await record(sortieId, steps, { tool: 'printer.status', args: {}, outcome, reason, error, result }, r.actionId);
+      if (line) return finish('done', line);
+    }
     // F-025: a consultant's advice, once per request before the first step (not again on a resume); no vote, no action.
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).
     // F-045: the specialist pilot whose keywords fit the request advises; none fits, the generic pilot (roles.consultant).

@@ -37,6 +37,7 @@ import {
   prepareBlueprintPrint,
   type PendingBlueprintPrint,
 } from './blueprint-print.ts';
+import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
@@ -115,6 +116,8 @@ export class RuntimeApprovals {
   private nextPoll?: Promise<string[]>;
   private remotePrint?: (pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>;
 
+  private remotePrinter?: (base: string) => Promise<PrinterReading>;
+
   constructor(host: RuntimeApprovalsHost) {
     this.host = host;
   }
@@ -146,20 +149,46 @@ export class RuntimeApprovals {
     this.remotePrint = send;
   }
 
+  /** F-087-T11: reads the printer of another base over the Kaji line (serve wires it once the line is up). */
+  useRemotePrinter(read: (base: string) => Promise<PrinterReading>): void {
+    this.remotePrinter = read;
+  }
+
   /**
    * F-121-T04: a fleet.print left for the coordinator is sent to its slicing base, then finished in the ledger.
    * F-121-T05: one that names a blueprint is first read from FPVBuddy and Blueprints, then sliced here or sent.
+   * F-087-T11: a printer.status whose printer is on another base is asked there.
    */
-  private async completeRemotePrint(sortieId: string, tool: string, result: ActResult): Promise<ActResult> {
+  private async completeRemote(sortieId: string, action: OwnerAction, result: ActResult): Promise<ActResult> {
+    const { tool } = action;
+    if (isPendingPrinterStatus(result.result)) {
+      const { remote } = result.result;
+      const timeZone = this.host.home ? readConfig(this.host.home).timeZone : undefined;
+      return this.finishRemote(sortieId, tool, result, async () =>
+        printerStatusResult(
+          this.remotePrinter ? await this.remotePrinter(remote) : { state: 'BASE_OFFLINE', base: remote },
+          requestLanguage(action.request, [], ownerLanguage(this.host.home)),
+          timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ),
+      );
+    }
     if (tool !== 'fleet.print') return result;
     const pending = isPendingRemotePrint(result.result)
       ? { remote: result.result.remote }
       : isPendingBlueprintPrint(result.result)
         ? { blueprint: result.result.blueprint }
         : undefined;
-    if (!pending) return result;
+    return pending ? this.finishRemote(sortieId, tool, result, () => this.finishPrint(pending)) : result;
+  }
+
+  private async finishRemote(
+    sortieId: string,
+    tool: string,
+    result: ActResult,
+    work: () => Promise<unknown>,
+  ): Promise<ActResult> {
     const t0 = performance.now();
-    const final = await this.finishPrint(pending);
+    const final = await work();
     await this.host.nervous
       .call('actions.finished', {
         sortieId,
@@ -454,7 +483,7 @@ export class RuntimeApprovals {
         // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
         throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
       })) as ActResult;
-    const result = await this.completeRemotePrint(sortieId, action.tool, acted);
+    const result = await this.completeRemote(sortieId, action, acted);
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)

@@ -278,8 +278,7 @@ describe('F-087-T11: through the base that has the printer', () => {
     });
     await new Promise<void>((done) => model.listen(0, '127.0.0.1', done));
     const dir = mkdtempSync(join(tmpdir(), 'nerv-printer-join-'));
-    const rootKey = createRootKey('correct horse battery staple');
-    const priv = unlockRootKey(rootKey, 'correct horse battery staple');
+    const rootKey = unlockRootKey(createRootKey('a long test passphrase').file, 'a long test passphrase');
     const pair = () => {
       const { publicKey, privateKey } = generateKeyPairSync('ed25519');
       return { privateKey, publicKey: publicKey.export({ type: 'spki', format: 'der' }).toString('base64') };
@@ -295,8 +294,8 @@ describe('F-087-T11: through the base that has the printer', () => {
     const A = pair(),
       B = pair();
     let serial = 0;
-    const rec = (body: Omit<RegistryBody, 'serial' | 'at'>) =>
-      signRecord({ serial: ++serial, at: new Date().toISOString(), ...body } as RegistryBody, priv);
+    const rec = (body: Omit<RegistryBody, 'serial' | 'issued'>) =>
+      signRecord(rootKey.privateKey, { ...body, serial: ++serial, issued: new Date().toISOString() } as RegistryBody);
     const records = [
       rec({
         kind: 'enrol',
@@ -365,9 +364,7 @@ describe('F-087-T11: through the base that has the printer', () => {
         [['printer.status', 'grant']],
       );
       assert.equal(modelCalls, 0);
-      const { events } = (await runtime.events(chat.sortieId)) as {
-        events: { kind: string; payload: Record<string, unknown> }[];
-      };
+      const events = await runtime.events(chat.sortieId);
       assert.equal(events.filter((e) => e.kind === 'action.done' && e.payload.tool === 'printer.status').length, 1);
       const english = await runtime.chat('printer status');
       assert.match(english.reply!, /^The printer is printing: 42%/);

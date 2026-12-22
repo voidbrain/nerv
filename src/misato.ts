@@ -183,12 +183,12 @@ const system = (
 // B-167: words both languages use as a word ("i", "a", "in") do not vote; the owner's Italian is often a short imperative
 // or question with a name in it ("stampa i piedini di Smoke"), so common verbs and question words vote too.
 const ITALIAN = new Set(
-  'il lo la le gli un una uno di da del della dei delle al alla alle ai dal nel nella sul che non per con tra fra sono mi ti ci si è e ho hai ha devo puoi posso ricorda ricordami domani oggi cosa come quando dove perché quanto quanta quanti quante quale quali chi sì grazie promemoria tutti tutte tutto questo questa accendi spegni aggiungi controlla stampa mostra elenca cancella leggi dimmi apri chiudi cerca imposta segna carica'.split(
+  'il lo la le gli un una uno di da del della dei delle al alla alle ai dal nel nella sul che non per con tra fra sono mi ti ci si è e ho hai ha devo puoi posso ricorda ricordami domani oggi cosa come quando dove perché quanto quanta quanti quante quale quali chi sì grazie promemoria tutti tutte tutto questo questa stampante accendi spegni aggiungi controlla stampa mostra elenca cancella leggi dimmi apri chiudi cerca imposta segna carica'.split(
     ' ',
   ),
 );
 const ENGLISH = new Set(
-  'the an of to and is are my you your it at on for with what when where why how remind remember tomorrow today please yes thanks all this that have has do does need can many much turn add check print list show'.split(
+  'the an of to and is are my you your it at on for with what when where why how remind remember tomorrow today please yes thanks all this that have has do does need can many much turn add check print printer list show'.split(
     ' ',
   ),
 );

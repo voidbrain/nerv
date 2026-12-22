@@ -102,3 +102,17 @@ Expected: the reply says it was sliced on NERV-02 with time and grams, and that 
 Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not printer …" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
 
 Record in F-087-T10: the reply, what the printer did, the first layer, and the printed part (TPU, orientation as F-087-T05 chose it).
+
+## Ask how the print is (F-087-T11)
+
+After both bases run a version with F-087-T11. During a real print, paste each line in NERV chat (dashboard or Telegram) and compare with the printer's screen. No approval card appears.
+
+| Paste | Expected answer (the numbers are the printer's) |
+|---|---|
+| `stato stampante` | "La stampante sta stampando: 42%, strato 120 di 300, mancano circa 1 h 10 min (fine: oggi 18:40). Ugello 220 °C, piatto 60 °C." |
+| `a che punto è la stampa?` | The same, in Italian. |
+| `printer status` | "The printer is printing: 42%, layer 120 of 300, about 1 h 10 min left (done: today 18:40). Nozzle 220 °C, bed 60 °C." |
+
+After the print: `stato stampante` says "L'ultima stampa è finita; ora la stampante non sta stampando." With the printer off: "La stampante non risponde: è spenta o non è in rete." With Tabgha off: "NERV-02, la base della stampante, non risponde: non so come sta la stampante."
+
+Pass if the numbers match the screen (the time within a few minutes). If an error code is shown, note it and what the screen says.

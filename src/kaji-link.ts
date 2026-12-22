@@ -42,6 +42,8 @@ export const MAX_BACKUP_BODY = 64 * 1024 * 1024;
 /** F-121-T04: a part file for the slicing base (up to 64 MB, base64 in JSON) may be as large as a backup copy's. */
 export const MAX_PART_TRANSFER_BODY = Math.ceil((64 * 1024 * 1024) / 3) * 4 + 64 * 1024;
 const PART_TIMEOUT_MS = 300_000;
+/** F-087-T11: longer than the longest printer read (printer.status, src/executors.ts). */
+const PRINTER_TIMEOUT_MS = 60_000;
 const BACKUP_TIMEOUT_MS = 120_000;
 /** At most this many owner-signed records in one epoch push. */
 const MAX_EPOCH_PUSH_RECORDS = 1000;
@@ -317,6 +319,8 @@ export class KajiLink {
     onPartTransfer?: (from: string, body: unknown) => Promise<{ status: number; value: unknown }>;
     /** F-121-T04: refuses a part transfer before its body is read (claimed sender, declared size). */
     admitPartTransfer?: (claimedFrom: string, declaredBytes: number) => { status: number; error: string } | undefined;
+    /** F-087-T11: this base's printer for another base (`POST /kaji/printer`), read only; the answer is signed back. */
+    onPrinterAsk?: (from: string) => Promise<{ status: number; value: unknown }>;
     /** F-016-T04: applies an incremental coordinator replication batch on a standby base. */
     onReplicate?: (from: string, batch: ReplicationBatch) => Promise<ApplyReplicationBatchResult>;
     /** F-016-T20: one frame of a signed seed snapshot from the main, applied as this base's standby store. */
@@ -359,6 +363,7 @@ export class KajiLink {
     this.onBackup = options.onBackup;
     this.onPartTransfer = options.onPartTransfer;
     this.admitPartTransfer = options.admitPartTransfer;
+    this.onPrinterAsk = options.onPrinterAsk;
     this.onReplicate = options.onReplicate;
     this.onSeed = options.onSeed;
     this.standbyFeedFrom = options.standbyFeedFrom;
@@ -463,6 +468,7 @@ export class KajiLink {
     ((from: string, body: unknown) => Promise<{ status: number; value: unknown }>) | undefined;
   private readonly admitPartTransfer:
     ((claimedFrom: string, declaredBytes: number) => { status: number; error: string } | undefined) | undefined;
+  private readonly onPrinterAsk: ((from: string) => Promise<{ status: number; value: unknown }>) | undefined;
   private readonly onReplicate:
     ((from: string, batch: ReplicationBatch) => Promise<ApplyReplicationBatchResult>) | undefined;
   private readonly onSeed: ((from: string, frame: string) => Promise<SeedReply>) | undefined;
@@ -880,6 +886,14 @@ export class KajiLink {
         reply(answer.status, answer.value);
         return;
       }
+      // F-087-T11: how this base's printer is, for a base it prints for.
+      if (req.method === 'POST' && req.url === '/kaji/printer') {
+        const answer = this.onPrinterAsk
+          ? await this.onPrinterAsk(from)
+          : { status: 403, value: { error: 'this base has no printer to show' } };
+        reply(answer.status, answer.value);
+        return;
+      }
       if (req.method === 'POST' && req.url === '/kaji/relay') {
         const relay = sanitizeRelay(JSON.parse(body));
         if (!relay) {
@@ -1200,15 +1214,21 @@ export class KajiLink {
    * F-121-T04: sends a part message to the slicing base and resolves with its signed answer. Rejects with code EREFUSED
    * (the HTTP status and the base's own reason as the message) or EUNREACHABLE.
    */
-  async sendPartTransfer(peerId: string, message: unknown): Promise<unknown> {
+  sendPartTransfer(peerId: string, message: unknown): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/print', message, PART_TIMEOUT_MS);
+  }
+  /** F-087-T11: asks the base with the printer how it is; rejects as sendPartTransfer does. */
+  askPrinter(peerId: string): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/printer', {}, PRINTER_TIMEOUT_MS);
+  }
+  private async askPeer(peerId: string, path: string, message: unknown, timeoutMs: number): Promise<unknown> {
     const peer = (await this.bases()).find((b) => b.baseId === peerId && b.status === 'enrolled');
     if (!peer) throw Object.assign(new Error(`${peerId} is not an enrolled base`), { code: 'EREFUSED', status: 404 });
     try {
-      return await this.call(peer, 'POST', '/kaji/print', message, PART_TIMEOUT_MS);
+      return await this.call(peer, 'POST', path, message, timeoutMs);
     } catch (e) {
       const refused = e as { status?: unknown; text?: unknown };
-      if (typeof refused.status !== 'number')
-        throw Object.assign(new Error('part not delivered'), { code: 'EUNREACHABLE' });
+      if (typeof refused.status !== 'number') throw Object.assign(new Error('not delivered'), { code: 'EUNREACHABLE' });
       let reason = `refused (${refused.status})`;
       try {
         const error = (JSON.parse(String(refused.text)) as { error?: unknown }).error;

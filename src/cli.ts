@@ -46,6 +46,8 @@ import { placementEvidence, placementReport } from './placement-report.ts';
 import { backupCommand } from './backup-cli.ts';
 import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
+import { readBasePrinter } from './printer-lan.ts';
+import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
 import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
@@ -1070,6 +1072,8 @@ try {
               receivePartTransfer(home, live().prints?.accept ?? [], from, body, {
                 lanPrinter: Boolean(live().prints?.printer),
               }),
+            // F-087-T11: how this base's printer is, for the bases it slices and prints for.
+            onPrinterAsk: (from) => answerPrinterAsk(live().prints?.accept ?? [], from, () => readBasePrinter(home)),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,
@@ -1130,6 +1134,7 @@ try {
                 runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
               ),
             );
+            runtime.useRemotePrinter((base) => askRemotePrinter(base, () => link.askPrinter(base)));
             runtime.setRemoteSortie(
               (baseId, sortieId) =>
                 link.inspectSortie(baseId, sortieId) as Promise<{
