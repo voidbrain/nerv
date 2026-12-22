@@ -17,13 +17,9 @@
   ],
   "dependsOn": [],
   "resources": [
-    "web/src/forecast-store.ts",
-    "web/src/river-view.ts",
-    "web/src/queue-menu.ts",
     "web/src/i18n.ts",
     "src/queue-supervisor.ts",
     "src/queue-idle.ts",
-    "src/runtime.ts",
     "src/needs-view.ts",
     "test/queue-control-reply.test.ts",
     "test/workshop-river-queue-feedback.browser.mjs",
