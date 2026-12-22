@@ -6,8 +6,8 @@
   "goal": "Apps opened from NERV do not stay running for days",
   "status": "planned",
   "acceptance": [
-    "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in config.json and changed with nerv apps idle <id> <minutes>|always; the approved drawing has no control for it on the card",
-    "An app with an open page, use inside the time or something unsaved (busy) is never stopped; one whose last use cannot be read is left running",
+    "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in apps.json and changed with nerv apps idle <id> <minutes>|always; the approved drawing has no control for it on the card",
+    "An app with a visible page, use inside the time or something unsaved (busy) is never stopped; a hidden tab does not keep it running (assumption in the contract); one whose last use cannot be read is left running",
     "Only an app that launchd runs under its registered label is stopped, never a copy the owner started in a terminal; the last use comes from the app, so a NERV restart changes nothing; after the Mac slept the first check only looks. Tests with a fake clock"
   ],
   "dependsOn": [
@@ -16,7 +16,7 @@
   "resources": [
     "src/apps-idle.ts",
     "src/apps-cli.ts",
-    "src/runtime.ts",
+    "src/cli.ts",
     "test/apps-idle.test.ts"
   ],
   "capabilities": [
