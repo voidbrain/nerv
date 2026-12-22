@@ -35,7 +35,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]

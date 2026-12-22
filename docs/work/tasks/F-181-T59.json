@@ -52,6 +52,10 @@
     {
       "pr": 2343,
       "note": "recorded in the closing sweep 2026-12-21"
+    },
+    {
+      "pr": 2364,
+      "note": "recorded"
     }
   ],
   "ownerLink": "docs/acceptance/river-live-checks.md#part-a"
