@@ -97,13 +97,17 @@ export interface ResumeAsked {
   askBase?: string;
 }
 
+/** The action a proposal names, here or inside kaji.run, whatever its case or spaces: another spelling is no way round a rule. */
+const actsAs = ({ tool, args }: Proposal): string => {
+  const plain = (name: unknown) => String(name).trim().toLowerCase();
+  return plain(tool) === 'kaji.run' ? plain(args.tool) : plain(tool);
+};
 const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
 /**
  * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
  * would carry the proposer's words. Only `pausePrinter` and `resumePrinter` make them, from the owner's own message.
  */
-const ownerWordsOnly = ({ tool, args }: Proposal): boolean =>
-  OWNER_WORDS_ONLY.has(tool) || (tool === 'kaji.run' && OWNER_WORDS_ONLY.has(String(args.tool).trim()));
+const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -447,12 +451,15 @@ export class StoreSorties {
    */
   private checkedStart(proposal: Proposal, fromPeer = false): Proposal {
     const { tool, args } = proposal;
-    const remote = tool === 'kaji.run' && String(args.tool).trim() === 'printer.start';
-    if (!remote && tool !== 'printer.start') return proposal;
+    if (actsAs(proposal) !== 'printer.start') return proposal;
+    const remote = tool !== 'printer.start';
     const given = (remote ? args.args : args) as Record<string, unknown> | undefined;
     const { gcode3mfPath: path, material, ...labels } = given ?? {};
     const sliced =
-      !remote || (args.tool === 'printer.start' && Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k)))
+      !remote ||
+      (tool === 'kaji.run' &&
+        args.tool === 'printer.start' &&
+        Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k)))
         ? this.slicedPrint(path, remote ? args.base : undefined)
         : undefined;
     if (sliced && material !== undefined && Object.entries(given!).every(([k, v]) => sliced[k] === v))
