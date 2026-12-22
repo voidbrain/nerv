@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-529",
+  "kind": "bug",
+  "title": "A River band's note says the same wait twice",
+  "priority": "P3",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
