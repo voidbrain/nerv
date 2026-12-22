@@ -1447,7 +1447,7 @@ describe('B-452: a refused job leaves no worktree HEAD at an object the reposito
     assert.equal(result.status, 'failed', result.testResult.summary);
     assert.match(result.testResult.summary, /not a regular git pack file/);
     assert.match(result.testResult.summary, /HEAD back at its start commit/);
-    git('fetch', '-q', 'origin');
+    git('-c', 'maintenance.auto=false', 'fetch', '-q', 'origin');
     git('fsck', '--no-dangling');
     assert.equal(git('log', '-1', '--format=%s', 'coding/b452'), 'init', 'the branch did not move');
     assert.equal(
@@ -1540,7 +1540,8 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
       );
     /** Every git process of the repository reads each worktree's HEAD, index and log: all must name objects it has. */
     const healthy = () => {
-      git('fetch', '-q', 'origin');
+      // The fetch's own detached maintenance would repack while fsck reads the packs ("packfile … index not opened").
+      git('-c', 'maintenance.auto=false', 'fetch', '-q', 'origin');
       git('rev-list', '--all', '--reflog', '--indexed-objects');
       git('fsck', '--no-dangling');
     };
