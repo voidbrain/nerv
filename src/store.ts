@@ -760,6 +760,7 @@ export class Store {
       db: this.db,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
       notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
+      quiet: () => this.watchController.watchIsQuiet(),
       readVerdict: readPrVerdict,
     });
     return this.landerValue;

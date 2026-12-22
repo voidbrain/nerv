@@ -73,10 +73,11 @@ const setup = (folder = dir) => {
     service.lander.resume();
   };
   /** The owner asks for the landing himself (github.land_pr); the stub lander ends with `code`. */
-  const ask = async (prs: number[], code: number, line = 'invented') => {
+  const ask = async (prs: number[], code: number, line = 'invented', by: 'owner' | 'queue' = 'owner') => {
     const first = line.startsWith('process.kill') ? `${line}; ` : line ? `console.log(${JSON.stringify(line)}); ` : '';
     writeFileSync(tool, first + `process.exit(${code});`);
-    for (const n of prs) service.lander.request({ repo: 'alpha', pr: n, head: HEAD }, prs.length > 1 ? 'train' : 'one');
+    for (const n of prs)
+      service.lander.request({ repo: 'alpha', pr: n, head: HEAD }, prs.length > 1 ? 'train' : 'one', by);
     await service.lander.settled('alpha');
   };
   /** A pass of the queue after someone else merged or closed the PR: it is not in GitHub's open list. */
@@ -188,9 +189,9 @@ describe('B-538-T02 quiet hours hold the lander messages', () => {
   it('a held wait names only the PRs that still wait', async () => {
     const { notices, now, ask } = setup();
     now.quiet = true;
-    await ask([7, 8], 9, 'train/70 is on the remote');
+    await ask([7, 8], 9, 'train/70 is on the remote', 'queue');
     now.merged = true;
-    await ask([7], 0);
+    await ask([7], 0, 'invented', 'queue');
     now.quiet = false;
     await until(() => notices.length > 1);
     assert.equal(notices.length, 2, notices.join('\n'));

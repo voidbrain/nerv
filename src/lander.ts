@@ -33,12 +33,14 @@ export interface LandingRow {
   reason: string | null;
   requested: string;
   updated: string;
+  /** B-538-T02: who asked; the owner's answer comes at once. */
+  asked_by: 'owner' | 'queue';
 }
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
   mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
-  requested TEXT NOT NULL, updated TEXT NOT NULL)`;
+  requested TEXT NOT NULL, updated TEXT NOT NULL, asked_by TEXT NOT NULL DEFAULT 'queue')`;
 /**
  * B-538-T02: what the owner was told. A PR has one wait row at most, until it lands or fails: `cause` is what he must do
  * about it (a leftover branch, a lander that cannot start), null when NERV tries again alone. `message` is null once
@@ -83,6 +85,8 @@ const NOT_LANDED_GREEN = 'still not landed with its own checks green';
 export function sentBackOnHead(code: number | null | undefined, reason: string | null | undefined): boolean {
   return [3, 8, 11].includes(code ?? 0) && !!reason?.startsWith(NOT_LANDED_GREEN);
 }
+
+const askedByOwner = (rows: LandingRow[]): boolean => rows.some((r) => r.asked_by === 'owner');
 
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
 export function landingOutcome(
@@ -206,6 +210,8 @@ export class Lander {
     this.deps = deps;
     deps.db.exec(SCHEMA);
     deps.db.exec(NOTICES);
+    if (!deps.db.prepare("SELECT 1 FROM pragma_table_info('landings') WHERE name='asked_by'").get())
+      deps.db.exec("ALTER TABLE landings ADD COLUMN asked_by TEXT NOT NULL DEFAULT 'queue'");
   }
 
   rows(): LandingRow[] {
@@ -226,8 +232,10 @@ export class Lander {
     if (by === 'owner') this.endWaits(target.repo, (pr) => pr === target.pr);
     const now = new Date().toISOString();
     const { lastInsertRowid } = this.deps.db
-      .prepare("INSERT INTO landings(repo,pr,head,mode,state,requested,updated) VALUES(?,?,?,?,'waiting',?,?)")
-      .run(target.repo, target.pr, target.head, mode, now, now);
+      .prepare(
+        "INSERT INTO landings(repo,pr,head,mode,state,requested,updated,asked_by) VALUES(?,?,?,?,'waiting',?,?,?)",
+      )
+      .run(target.repo, target.pr, target.head, mode, now, now, by);
     // on the next turn, so the PRs added together join one train
     setImmediate(() => this.kick(target.repo));
     return this.deps.db.prepare('SELECT * FROM landings WHERE id=?').get(lastInsertRowid) as unknown as LandingRow;
@@ -269,42 +277,45 @@ export class Lander {
   }
 
   /** How the PRs ended: said always, and their waits are over. */
-  private sayEnd(repo: string, prs: number[], message: string): void {
+  private sayEnd(repo: string, prs: number[], asked: boolean, message: string): void {
     this.endWaits(repo, (pr) => prs.includes(pr));
-    this.addNotice(repo, prs, 0, null, 'info', message);
+    this.addNotice(repo, prs, 0, null, asked, 'info', message);
   }
 
   /** The PRs wait: said once, and again only when what the owner must do about it (`cause`) is new. */
-  private sayWait(repo: string, prs: number[], cause: string | null, message: string, level?: NoticeLevel): void {
+  private sayWait(repo: string, rows: LandingRow[], cause: string | null, message: string, level?: NoticeLevel): void {
     const waits = this.waits(repo);
-    const about = prs.filter((pr) => {
+    const about = rows.filter(({ pr }) => {
       const w = waits.find((x) => x.prs.includes(pr));
       return !w || (cause !== null && w.cause !== cause);
     });
     if (!about.length) return;
-    this.endWaits(repo, (pr) => about.includes(pr));
-    this.addNotice(repo, about, 1, cause, level ?? (cause === null ? 'info' : 'important'), message);
+    const prs = about.map((r) => r.pr);
+    this.endWaits(repo, (pr) => prs.includes(pr));
+    this.addNotice(repo, prs, 1, cause, askedByOwner(about), level ?? (cause === null ? 'info' : 'important'), message);
   }
 
+  /** Assumption (coordinator 2026-12-22): the owner who asked is awake, so his answer is sent at once, quiet hours or not. */
   private addNotice(
     repo: string,
     prs: number[],
     wait: 0 | 1,
     cause: string | null,
+    asked: boolean,
     level: NoticeLevel,
     message: string,
   ): void {
-    this.deps.db
+    const { lastInsertRowid } = this.deps.db
       .prepare('INSERT INTO landing_notices(repo,prs,wait,cause,level,message) VALUES(?,?,?,?,?,?)')
-      .run(repo, JSON.stringify(prs), wait, cause, level, message);
-    this.sendNotices();
+      .run(repo, JSON.stringify(prs), wait, cause, asked ? 'important' : level, message);
+    this.sendNotices(asked ? Number(lastInsertRowid) : undefined);
   }
 
-  /** Sends what is not said yet, oldest first; in quiet hours it looks again later. */
-  private sendNotices(): void {
+  /** Sends what is not said yet, oldest first; in quiet hours only `now`, and it looks again later. */
+  private sendNotices(now?: number): void {
     if (this.stopped) return;
     const db = this.deps.db;
-    const due = db
+    let due = db
       .prepare('SELECT id, prs, wait, level, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
       .all() as {
       id: number;
@@ -319,7 +330,7 @@ export class Lander {
         this.quietTimer = undefined;
         this.sendNotices();
       }, this.deps.quietEveryMs ?? 60_000).unref();
-      return;
+      due = due.filter((n) => n.id === now);
     }
     for (const n of due) {
       const prs = JSON.parse(n.prs) as number[];
@@ -406,8 +417,8 @@ export class Lander {
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
         .run(reason, new Date().toISOString(), r.id);
       const notice = landingNotice({ repo, pr: r.pr, reason }, null);
-      if (unread) this.sayWait(repo, [r.pr], null, notice);
-      else this.sayEnd(repo, [r.pr], notice);
+      if (unread) this.sayWait(repo, [r], null, notice);
+      else this.sayEnd(repo, [r.pr], askedByOwner([r]), notice);
     }
   }
 
@@ -499,8 +510,8 @@ export class Lander {
   private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
     const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
     for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
-    const prs = this.rows().flatMap((r) => (ids.includes(r.id) ? [r.pr] : []));
-    this.sayWait(repo, prs, why, `${why}. Not landed: {count}.`);
+    const rows = this.rows().filter((r) => ids.includes(r.id));
+    this.sayWait(repo, rows, why, `${why}. Not landed: {count}.`);
   }
 
   private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
@@ -513,7 +524,7 @@ export class Lander {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
       this.sayWait(
         repo,
-        rows.map((r) => r.pr),
+        rows,
         null,
         `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later. Waiting: {prs}.`,
         'debug',
@@ -526,7 +537,7 @@ export class Lander {
       for (const r of rows) set.run('failed', code, lastLine, now, r.id);
       this.sayWait(
         repo,
-        rows.map((r) => r.pr),
+        rows,
         `exit 9: ${lastLine}`,
         `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
           `Delete that branch, then land {prs} again.`,
@@ -543,7 +554,7 @@ export class Lander {
         const raw = await (this.deps.readPr ?? ghPr)(repo, r.pr);
         const pr = parsePrState(repo, r.pr, raw);
         job = jobOfBranch(pr.headBranch);
-        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine || (code ? exitWords(code) : ''));
+        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine || (code === 0 ? '' : exitWords(code)));
       } catch (e) {
         outcome = {
           state: 'not-ready',
@@ -556,14 +567,15 @@ export class Lander {
         back.push(r.pr);
         const notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
         if (outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason))
-          this.sayWait(repo, [r.pr], null, notice);
+          this.sayWait(repo, [r], null, notice);
         else {
           ended = true;
-          this.sayEnd(repo, [r.pr], notice);
+          this.sayEnd(repo, [r.pr], askedByOwner([r]), notice);
         }
       }
     }
     // one PR that did not land has its own line already
-    if (landed.length || (ended && rows.length > 1)) this.sayEnd(repo, landed, runNotice(repo, code, landed, back));
+    if (landed.length || (ended && rows.length > 1))
+      this.sayEnd(repo, landed, askedByOwner(rows), runNotice(repo, code, landed, back));
   }
 }
