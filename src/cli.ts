@@ -58,6 +58,8 @@ import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
+import { appsApi } from './apps-api.ts';
+import { appsPlace } from './apps.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -815,6 +817,7 @@ try {
           server = makeServer(runtime, () => readToken(home), {
             hostNames,
             onAttack,
+            apps: appsApi(appsPlace(home)),
             webRoot,
             ...config,
             onStop: () => close(),

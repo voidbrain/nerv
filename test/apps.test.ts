@@ -26,7 +26,10 @@ import { parseAgentFile } from '../src/apps-plist.ts';
 import { APPS_FILE, inspectApp, readApps, writeApps, type AppsPlace } from '../src/apps.ts';
 import { appRows, readHealth, stateOf, type AppFacts, type AppWork, type Probes } from '../src/apps-state.ts';
 import { runApps, type AppsTerminal } from '../src/apps-cli.ts';
+import { appsApi } from '../src/apps-api.ts';
+import { makeServer } from '../src/server.ts';
 import type { AppRow } from '../src/app-row.ts';
+import { Store } from '../src/store.ts';
 
 // The rules on owners, modes and launchd files are a Mac's; Windows has neither.
 const posix = { skip: process.platform === 'win32' ? 'POSIX file owners and modes' : false };
@@ -572,6 +575,37 @@ test('F-265-T03: the stand-in app answers its health and ends on SIGTERM', posix
     child.kill('SIGTERM');
     assert.deepEqual(await ended, [0, null]);
   }
+});
+
+test('F-265-T03: the list is the signed-in owner’s, and no request can add an app', posix, async (t) => {
+  const p = place(t);
+  installStandIn(p.userHome);
+  await add(p);
+  const token = 'a'.repeat(32);
+  const store = new Store(':memory:');
+  const server = makeServer(store, token, { apps: appsApi(p, probes(p, {}), 'darwin') }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+    store.close();
+  });
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/apps`;
+  const headers = { Authorization: `Bearer ${token}` };
+  assert.equal((await fetch(at)).status, 401);
+  const answer = (await (await fetch(at, { headers })).json()) as { mac: boolean; apps: AppRow[] };
+  assert.equal(answer.mac, true);
+  assert.deepEqual(
+    answer.apps.map((a) => [a.id, a.state]),
+    [['standin', 'off']],
+  );
+  assert.equal((await fetch(at + '?x=1', { headers })).status, 400);
+  assert.equal((await fetch(at + '/standin', { headers })).status, 404);
+  for (const method of ['POST', 'PUT', 'DELETE'])
+    assert.equal((await fetch(at, { method, headers, body: '{}' })).status, 405, method);
+  writeFileSync(join(p.home, APPS_FILE), '{');
+  const broken = await fetch(at, { headers });
+  assert.equal(broken.status, 500);
+  assert.match(((await broken.json()) as { error: string }).error, /apps\.json/);
 });
 
 test('F-265-T03: the nerv command lists, and refuses to register without a terminal', posix, async (t) => {

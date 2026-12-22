@@ -14,6 +14,7 @@ import {
 } from './pairing-qr.ts';
 import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import type { AppsApi } from './apps-api.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
@@ -139,6 +140,8 @@ export function makeServer(
     hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
+    /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
+    apps?: AppsApi;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -668,6 +671,9 @@ export function makeServer(
         } catch (e) {
           reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
         }
+      } else if (admin && options.apps && /^\/api\/apps(?:\/|$)/.test(path)) {
+        const { status, body: answer } = await options.apps(req, url);
+        reply(status, answer);
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
