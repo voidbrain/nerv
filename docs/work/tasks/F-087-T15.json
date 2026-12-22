@@ -33,7 +33,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2385,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ]
