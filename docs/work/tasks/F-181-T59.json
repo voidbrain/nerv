@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-181-T59",
+  "parent": "F-181",
+  "title": "Owner: look at the live River on the Mac and the phone (past by train, stacked notes, train jobs meter, long press)",
+  "goal": "Owner: look at the live River on the Mac and the phone (past by train, stacked notes, train jobs meter, long press)",
+  "status": "ready",
+  "acceptance": [
+    "Recorded 2026-12-21 (closing sweep 2026-12-21 #2343) for what only the live service shows; an agent may do it instead if it is allowed to open the live page. Needs the service at main 1b3c46a02 or later (the 04:00 update, or nerv update), so B-511-T01's PR write-back is live",
+    "Step 1, on the Mac: open http://127.0.0.1:4317/workshop and press Batch river. Expected: the River shows; the header version is the one after 2026-12-21",
+    "Step 2 (F-181-T31): scroll up to \"Past: scroll up for earlier trains\" and click a landed train row (for example \"Train #… · landed …\"). Expected: it opens to its PRs and the queue batches that train carried (Q-01·N under it); only a batch whose PR is in no train sits under \"Not in a train\". Fail: every past batch under \"Not in a train\", as before B-511",
+    "Step 3 (F-181-T53): look at the running and waiting bands under the now line (every band is stacked by default). Expected: under each band head a note line (\"<step> now · <next step> ~HH:MM\", or \"waiting for review · …\"); a screenshot of this goes in the answer",
+    "Step 4 (F-181-T50): look at the Landing zone while a train runs. Expected: the train head shows a segmented meter of its CI jobs and \"N/M done · running: <job>\" (or \"· failed: <job>\")",
+    "Step 5 (F-181-T15, F-181-T19), on the phone: open the same Workshop page, Batch river. Expected: the side sections are folded and the River starts on the first screen with no sideways scroll; a long press on a step chip in \"Not in a batch yet\" opens \"Assign to…\" (on iPhone Safari it may not: then say so)",
+    "Answer in chat: \"River live ok\", or the step number that failed with a screenshot"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/F-181.md",
+    "docs/design/river-v2.md",
+    "docs/design/river-v2/mock2-1440.png",
+    "docs/design/river-v2/mock2-390.png"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The owner answers in chat; the answer and its date go in this step and in F-181 notes"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "category": "owner-check",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2343,
+      "note": "recorded in the closing sweep 2026-12-21"
+    }
+  ],
+  "ownerLink": "docs/acceptance/river-live-checks.md#part-a"
+}

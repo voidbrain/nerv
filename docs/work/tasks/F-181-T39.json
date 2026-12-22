@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "The River's queue heads get their ⋯ menu",
   "goal": "Each queue head's ⋯ opens the queue's actions, as the mock draws it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by F-181-T33 (Queue A batch 57): mock2-1440.png draws a ⋯ on every queue head (Queue A claude Stack ⋯); 🧱 Bricks 0.32.0 has it (queueMenus, queueMenu with the queue and a point) but NERV leaves it off: no action is defined yet. Assumption to confirm in the PR: the menu holds Stack or Unstack, the queue's run (its runner, when it ends) as the Run block edits it, and Remove for a queue set for later",
     "queueMenus on; the menu is a 🧱 Bricks bx-menu at the point; each action does what the Run block or the head's Stack does; Italian and English; axe clean; a browser test",
@@ -13,7 +13,8 @@
     "2026-12-15 (Queue RED, #1626): merged main again; web/src/river-view.ts and test/batch-river.test.ts conflicts resolved keeping both sides. check:work fails only on draft #1692, which adds the same step IDs.",
     "2026-12-15 (Queue RED, #1626): browser-extended failed on group C's time budget (151 s > 150 s); the queue-menu and past River suites moved to group H with the other River suites (group H passes locally, 17 tests).",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440.",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-menu.png beside docs/design/river-v2/mock2-1440.png: Q-01's ⋯ opens a 🧱 Bricks bx-menu at the button with Unstack, Change agent…, Change model…, Pause and Ask Misato; test/workshop-river-queue-menu.browser.mjs (en, it, axe with the menu open) runs each action; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence"
   ],
   "dependsOn": [
     "F-181-T33"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -51,6 +52,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [
