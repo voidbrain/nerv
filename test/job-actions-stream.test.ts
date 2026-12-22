@@ -151,6 +151,20 @@ describe('F-216-T02: the claude runner streams its messages', posix, () => {
     assert.equal(out.testSummary, 'claude exit 1: Please run /login');
   });
 
+  it('a failed run with no result keeps its own words beside a warning on stderr', async () => {
+    const bin = join(mkdtempSync(join(root, 'said-')), 'claude');
+    writeFileSync(
+      bin,
+      `#!${process.execPath}\nprocess.stdout.write('Invalid API key · Please run /login'); process.stderr.write('(node:1) Warning: something deprecated\\n'); process.exitCode = 1;\n`,
+    );
+    chmodSync(bin, 0o755);
+    const out = await run(bin, { messages: [], output: '' });
+    assert.equal(
+      out.testSummary,
+      'claude exit 1: Invalid API key · Please run /login\n(node:1) Warning: something deprecated',
+    );
+  });
+
   it('one line of 40 MB is passed over at once, and the result after it read', async () => {
     const bin = join(mkdtempSync(join(root, 'long-')), 'claude');
     writeFileSync(
@@ -335,7 +349,8 @@ describe('F-216-T02: the join, from the runner to the page', posix, () => {
       });
       store.close();
     };
-    return { open, view, close, store };
+    const settled = () => store.codingJobs!.settled(jobId);
+    return { open, view, close, settled, store };
   }
 
   it('an action shows while it runs, then its result in the same place; a reconnect reads them all; no secret', async () => {
@@ -392,6 +407,29 @@ describe('F-216-T02: the join, from the runner to the page', posix, () => {
       fake.go();
       await live.until(() => false);
       assert.match(live.wire(), /Looking[^]*Perché no[^]*event: end/);
+    } finally {
+      fake.go();
+      await s.close();
+    }
+  });
+
+  it('actions that cannot be read as the job ends are asked for again before its end is said', async () => {
+    const fake = fakeClaude([text('Looking')], [text('Perché no'), result()]);
+    const s = await served('claude', fake.bin);
+    try {
+      fake.go();
+      await s.settled();
+      let failures = 2;
+      Object.assign(s.store, {
+        codingJobActions: (id: string, after: number) => {
+          if (failures-- > 0) throw new Error('invented');
+          return s.store.codingJobs!.actions(id, after);
+        },
+      });
+      const live = await s.open();
+      await live.until(() => false);
+      assert.equal(live.actions.size, 2);
+      assert.match(live.wire(), /event: actions[^]*event: end/);
     } finally {
       fake.go();
       await s.close();
