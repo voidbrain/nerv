@@ -1,13 +1,14 @@
 // F-265-T06: an on-demand app stops after a while without use (docs/decisions/app-contract.md, "Idle stop").
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runApps } from '../src/apps-cli.ts';
 import { IdleWatch } from '../src/apps-idle.ts';
 import { takeLock } from '../src/apps-lock.ts';
 import { APPS_FILE, readApps, writeApps, type MacApp } from '../src/apps.ts';
 import { PID, mac, posix } from './fixtures/fake-mac.ts';
+import { installStandIn } from './fixtures/stand-in-app/install.ts';
 
 /** The stand-in runs, was used at 14:59, and NERV has looked once at 15:00. */
 async function running(t: TestContext, idleMinutes?: number | null, runs: 'on-demand' | 'always' = 'on-demand') {
@@ -72,6 +73,70 @@ test('F-265-T06: only an app that launchd runs is stopped, never another program
   m.loaded = { path: m.agent, pid: PID }; // both at once: whose health answered is unknown
   await minutes(2);
   assert.deepEqual(m.changes, []);
+});
+
+test('F-265-T06: a visible page keeps its app at the shortest time, also when a ping is lost', posix, async (t) => {
+  const { m, watch, stopped } = await running(t, 3);
+  for (let minute = 1; minute <= 30; minute++) {
+    if (minute % 5) m.lastUse = new Date(m.probes.now() + 1_000).toISOString(); // its page reports once a minute
+    m.pass(1);
+    await watch.check();
+    assert.equal(stopped(), false, `minute ${minute}`);
+  }
+});
+
+test('F-265-T06: apps.json with a time under the shortest one is not read', posix, (t) => {
+  const m = mac(t);
+  const entry = readApps(m.place.home).get('standin') as MacApp;
+  for (const idleMinutes of [0, 1, 2, 1441, 3.5]) {
+    writeApps(m.place.home, new Map([['standin', { ...entry, idleMinutes }]]));
+    assert.throws(() => readApps(m.place.home), /cannot read apps\.json/, String(idleMinutes));
+  }
+  writeApps(m.place.home, new Map([['standin', { ...entry, idleMinutes: 3 }]]));
+  assert.equal(readApps(m.place.home).size, 1);
+});
+
+test('F-265-T06: a clock set back counts as a sleep', posix, async (t) => {
+  const { m, watch, stopped } = await running(t);
+  m.lastUse = '2026-12-22T10:00:00Z';
+  m.pass(-120);
+  await watch.check();
+  assert.equal(stopped(), false);
+  m.pass(1);
+  await watch.check();
+  assert.equal(stopped(), true);
+});
+
+test('F-265-T06: an app that changed since it was registered is not stopped by itself', posix, async (t) => {
+  const { m, minutes, stopped } = await running(t);
+  installStandIn(m.place.userHome, { app: { name: 'Another' } });
+  await minutes(45);
+  assert.equal(stopped(), false, 'it answers, but its state is Changed, not Running');
+});
+
+test('F-265-T06: a lock that cannot be read is logged once, and again after it was sound', posix, async (t) => {
+  const { m, minutes } = await running(t);
+  const lock = join(m.place.home, 'app-locks/standin.json');
+  const lines = () => m.log().filter((l) => l.includes('cannot read the lock')).length;
+  mkdirSync(lock, { recursive: true });
+  await minutes(40);
+  assert.equal(lines(), 1);
+  m.lastUse = new Date(m.probes.now()).toISOString(); // used again: the trouble is over
+  await minutes(2);
+  await minutes(40);
+  assert.equal(lines(), 2);
+});
+
+test('F-265-T06: an app that never stops is logged once, not every minute', posix, async (t) => {
+  const { m, minutes } = await running(t);
+  m.stopTakes = Infinity;
+  await minutes(60);
+  assert.ok(m.changes.length > 1, 'it tries again');
+  assert.equal(m.log().filter((l) => l.includes('did not stop after its time without use')).length, 1);
+  m.stopTakes = 1;
+  await minutes(3);
+  assert.equal(m.loaded, null);
+  assert.match(m.log().at(-1)!, /stopped after its time without use: off/);
 });
 
 test('F-265-T06: under the lock it asks again: a use at the last moment keeps the app', posix, async (t) => {
@@ -168,13 +233,13 @@ test('F-265-T06: nerv apps idle keeps the time in apps.json and says what it mea
   assert.equal(kept(), 45);
   assert.match(lines.at(-1)!, /stops after 45 minutes without use/);
   assert.match(m.log().at(-1)!, /^apps: standin stops after 45 minutes without use, set in a terminal/);
-  await idle('standin', '1');
-  assert.match(lines.at(-1)!, /after 1 minute without use/);
+  await idle('standin', '3');
+  assert.equal(kept(), 3);
   await idle('standin', 'always');
   assert.equal(kept(), null);
   assert.match(lines.at(-1)!, /stays on/);
-  for (const wrong of ['0', '1441', '-5', '1.5', '05', 'never', ''])
-    await assert.rejects(idle('standin', wrong), /1 to 1440/, wrong);
+  for (const wrong of ['0', '1', '2', '1441', '-5', '1.5', '05', 'never', ''])
+    await assert.rejects(idle('standin', wrong), /3 to 1440/, wrong);
   await assert.rejects(idle('standin'), /Usage/);
   await assert.rejects(idle('nobody', '5'), /No app nobody/);
   assert.equal(kept(), null);
