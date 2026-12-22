@@ -92,6 +92,7 @@ for (const [language, words] of /** @type {const} */ ([
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
       queueHealth: () => health,
     });
+    /** @type {{ queue: number, state: string, noEnd: string | null, [key: string]: unknown }[]} */
     let health = [
       {
         queue: 1,
@@ -193,7 +194,6 @@ for (const [language, words] of /** @type {const} */ ([
           await until(`!!document.querySelector('[data-testid="rv-what-if"]')`, 15000);
           await evaluate(`document.querySelector('[data-testid="rv-what-if"]').click()`);
         };
-        //SCRATCH
         store.forecastSettings().save({ queues: 1, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
         health = [
           { queue: 1, state: 'working', batch: 1, wait: null, causes: [], since: null, action: null, noEnd: null },
