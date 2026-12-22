@@ -869,6 +869,7 @@ try {
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
               notify: (message, options) => runtime.notice(message, options),
+              stateFile: join(home, 'update-scheduler.json'),
               failures: failureTracker(
                 join(home, FAILURES_FILE),
                 (message) =>

@@ -61,7 +61,7 @@ The number is the stop's fence, printed in that line. It checks again that the s
 
 ## Automatic updates
 
-Automatic updates are off by default. `nerv update-policy on|off|status` turns them on for this base: a check at 20:00 announces an available revision, and it is applied at 03:00 through the same safe path unless you answer "aspetta" or "wait". The [install guide](../INSTALL.md) lists the times you can change.
+Automatic updates are off by default. `nerv update-policy on|off|status` turns them on for this base: a check at 20:00 announces an available revision, and it is applied at 03:00 through the same safe path unless you answer "aspetta" or "wait". The [install guide](../INSTALL.md) lists the times you can change. A restart of the service keeps the announced update, a postponement and the day of the last check (`update-scheduler.json` in the data home). If the base already contains the announced revision when the service is back, NERV drops it and tells you.
 
 ## Other bases
 

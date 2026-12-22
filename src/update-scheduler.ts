@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { FailureTracker } from './failure-tracker.ts';
 import { dateTimeFormat } from './dates.ts';
 import { parseUpdateChannel, type UpdateAvailability, type UpdateChannel } from './update-availability.ts';
@@ -14,8 +15,9 @@ import {
  * day, announce an available revision with its apply time, apply it at the apply hour unless the owner says "aspetta"
  * or "wait", never apply in the no-apply window, and report the result. Nothing runs while the opt-in policy is off.
  * F-110-T02: the hours and the mode (apply, or notify only) come from the saved policy's schedule, read on every tick
- * (defaults 20:00, 03:00, 08:00–23:00). Times are in the configured time zone. State lives in memory: after a restart
- * the next check announces again.
+ * (defaults 20:00, 03:00, 08:00–23:00). Times are in the configured time zone. B-526: with a `stateFile` the announced
+ * update, a postponement and the last check day survive a restart; a restored update the base already contains is
+ * dropped and the owner told.
  */
 export { isQuietHour };
 
@@ -38,6 +40,14 @@ export interface UpdateSchedulerDeps {
   settings(): UpdateSchedulerSettings;
   /** B-161-T03: the repeat-failure tracker: a check failing two days in a row tells the owner once. */
   failures?: FailureTracker;
+  /** B-526: a file in the data home keeping the announced update, a postponement and the last check day across a restart. */
+  stateFile?: string;
+}
+
+interface SavedState {
+  scheduled: ScheduledUpdate | undefined;
+  lastCheckDay: string | undefined;
+  notified: string | undefined;
 }
 
 export interface ScheduledUpdate {
@@ -145,6 +155,12 @@ function cancelledText(s: ScheduledUpdate, language: 'en' | 'it'): string {
     : `⏹ Update ${rev7(s.revision)} will not be applied automatically (notify only).`;
 }
 
+function containedText(s: ScheduledUpdate, language: 'en' | 'it'): string {
+  return language === 'it'
+    ? `⏹ L'aggiornamento ${rev7(s.revision)} è già installato: non c'è nulla da applicare.`
+    : `⏹ Update ${rev7(s.revision)} is already installed: nothing to apply.`;
+}
+
 export function postponedText(s: ScheduledUpdate, timeZone: string, language: 'en' | 'it'): string {
   const at = when(s.applyAt, timeZone, language);
   return language === 'it'
@@ -236,10 +252,42 @@ export class AutoUpdateScheduler {
   private lastCheckDay: string | undefined;
   private notified: string | undefined;
   private running = false;
+  /** B-526: an update restored after a restart is checked once against the base before it is trusted. */
+  private verifyRestored = false;
   private readonly deps: UpdateSchedulerDeps;
 
   constructor(deps: UpdateSchedulerDeps) {
     this.deps = deps;
+    const saved = this.load();
+    if (saved) {
+      this.scheduled = saved.scheduled;
+      this.lastCheckDay = saved.lastCheckDay;
+      this.notified = saved.notified;
+      this.verifyRestored = saved.scheduled !== undefined;
+    }
+  }
+
+  private load(): SavedState | undefined {
+    if (!this.deps.stateFile) return undefined;
+    try {
+      return JSON.parse(readFileSync(this.deps.stateFile, 'utf8')) as SavedState;
+    } catch {
+      return undefined; // first start, or an unreadable file: start as before
+    }
+  }
+
+  private save(): void {
+    if (!this.deps.stateFile) return;
+    const state: SavedState = {
+      scheduled: this.scheduled,
+      lastCheckDay: this.lastCheckDay,
+      notified: this.notified,
+    };
+    try {
+      writeFileSync(this.deps.stateFile, JSON.stringify(state), { mode: 0o600 });
+    } catch {
+      // The schedule keeps running in memory; only the restart protection is lost.
+    }
   }
 
   state(): { scheduled: ScheduledUpdate | undefined; lastCheckDay: string | undefined } {
@@ -254,6 +302,7 @@ export class AutoUpdateScheduler {
       return await this.step(now);
     } finally {
       this.running = false;
+      this.save();
     }
   }
 
@@ -265,6 +314,7 @@ export class AutoUpdateScheduler {
     const { applyHour } = this.schedule();
     const from = new Date(Math.max(now.getTime(), Date.parse(this.scheduled.applyAt)));
     this.scheduled = { ...this.scheduled, applyAt: nextApplyWindow(from, timeZone, applyHour).toISOString() };
+    this.save();
     return { postponed: true, reply: postponedText(this.scheduled, timeZone, language) };
   }
 
@@ -287,6 +337,17 @@ export class AutoUpdateScheduler {
       this.scheduled = undefined;
       this.notified = cancelled.revision;
       await this.deps.notify(cancelledText(cancelled, language));
+    }
+    if (this.verifyRestored && this.scheduled) {
+      // A failed check throws and is tried again on the next minute, before anything is applied.
+      const availability = await this.deps.check(this.scheduled.channel);
+      this.verifyRestored = false;
+      if (availability.status === 'up-to-date' || availability.status === 'ahead') {
+        const contained = this.scheduled;
+        this.scheduled = undefined;
+        await this.deps.notify(containedText(contained, language));
+        return { action: 'checked', status: availability.status };
+      }
     }
     if (this.scheduled && now.getTime() >= Date.parse(this.scheduled.applyAt)) {
       if (isQuietHour(local.hour, schedule)) {
