@@ -20,7 +20,7 @@
     "test/peer-approval.test.ts",
     "test/printer-lan.test.ts",
     "docs/work/records/B-497.md",
-    "docs/work/tasks/B-497-*.json",
+    "docs/work/tasks/B-497-T03.json",
     "docs/decisions/bambu-print-handoff.md",
     "docs/agents/areas/distributed.md"
   ],
