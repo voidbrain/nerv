@@ -217,6 +217,89 @@ describe('F-249-T02 the daily digest', () => {
     for (let i = 0; i < 120; i++) assert.equal(all.split(`INFO n${i}.`).length - 1, 1, `n${i}`);
   });
 
+  it('never tells an alert cleared in the inbox only, which no channel sends', async () => {
+    const f = await fakes();
+    const { store } = await serve(makeHome(), f);
+    const alert = { key: 'battery:b-7', since: Date.parse('2030-03-01T09:30:00Z'), level: 'warn', message: 'Store #7' };
+    const read = (alerts: unknown[]) =>
+      store.ingestAlerts(
+        'fpv',
+        { text: JSON.stringify({ contract: 'alerts/1', producer: 'fpvbuddy', alerts }) },
+        'en',
+        at(1, '10:00'),
+      );
+    store.tick(at(1, '09:00'));
+    read([{ ...alert, announceClear: false }]);
+    read([]);
+    read([]);
+    assert.ok(messages(store).some((m) => m.includes('cleared after')));
+    store.tick(at(2, '08:00'));
+    await until(() => telegrams(f, 'Store #7') === 1);
+    await wait(200);
+    assert.equal(telegrams(f, 'cleared after'), 0);
+  });
+
+  it('an error in it is logged once and never stops the tick; the digest goes out when it can', () => {
+    const home = makeHome();
+    const store = new Store(databasePath(home), undefined, { home });
+    cleanups.push(() => store.close());
+    store.tick(at(1, '09:00'));
+    info(store, 'INFO one', at(1, '10:00'));
+    store.add('Water the plants', at(2, '08:00').toISOString());
+    store.db.exec('ALTER TABLE notice_digests RENAME TO broken');
+    const logged: string[] = [];
+    const error = console.error;
+    console.error = (...a: unknown[]) => void logged.push(a.join(' '));
+    try {
+      assert.equal(store.tick(at(2, '08:01')), 1, 'the due reminder is delivered');
+      store.tick(at(2, '08:02'));
+    } finally {
+      console.error = error;
+    }
+    assert.equal(logged.filter((l) => l.startsWith('Daily digest failed')).length, 1);
+    store.db.exec('ALTER TABLE broken RENAME TO notice_digests');
+    store.tick(at(2, '08:03'));
+    assert.ok(messages(store).some((m) => m.includes('• INFO one')));
+  });
+
+  it('keeps a closing sweep’s result, and says where the rest of a longer notice is', () => {
+    const home = makeHome();
+    const store = new Store(databasePath(home), undefined, { home });
+    cleanups.push(() => store.close());
+    store.tick(at(1, '09:00'));
+    const sweep = [
+      'Closing sweep: PRs that merged after their batch closed.',
+      'Can close (PR merged, CI on main green on the first attempt; NERV does not open the records-only PR yet, a verify queue closes them meanwhile):',
+      '- alpha: alpha:F-001-T01 · #11, alpha:F-001-T02 · #12',
+      'Steps only you can check (kept implemented):',
+      '- beta:F-002-T03 · #13 · look at the page on a phone',
+    ].join('\n');
+    info(store, sweep, at(1, '10:00'));
+    info(store, `LONG ${'x'.repeat(2000)} END`, at(1, '10:01'));
+    store.tick(at(2, '08:00'));
+    const digest = messages(store).find((m) => m.startsWith('Notices since'))!;
+    assert.match(digest, /alpha:F-001-T02 · #12/);
+    assert.match(digest, /beta:F-002-T03 · #13 · look at the page on a phone\n/);
+    assert.match(digest, /• LONG x+… \(the rest is in the inbox\)$/);
+  });
+
+  it('is marked in the inbox feed, so the Mac app shows no banner for it', () => {
+    const home = makeHome();
+    const store = new Store(databasePath(home), undefined, { home });
+    cleanups.push(() => store.close());
+    store.tick(at(1, '09:00'));
+    info(store, 'INFO one', at(1, '10:00'));
+    store.tick(at(2, '08:00'));
+    const items = store.inboxPage(0, 5).items;
+    assert.deepEqual(
+      items.map((i) => [i.held, i.digest]),
+      [
+        [true, undefined],
+        [undefined, true],
+      ],
+    );
+  });
+
   it('with the brief off it goes out when quiet hours end, in the owner’s language', () => {
     const home = makeHome({ language: 'it', watch: { triggers: [], quietHours: { from: '22:00', until: '07:00' } } });
     const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
@@ -229,7 +312,7 @@ describe('F-249-T02 the daily digest', () => {
     store.tick(at(2, '06:59'));
     assert.equal(messages(store).length, 1);
     store.tick(at(2, '07:00'));
-    assert.ok(messages(store).some((m) => /^Avvisi dall'ultimo riepilogo \(1\):\n• INFO uno$/.test(m)));
+    assert.ok(messages(store).some((m) => /^Notifiche dall'ultimo riepilogo \(1\):\n• INFO uno$/.test(m)));
   });
 });
 
@@ -399,10 +482,18 @@ describe('F-249-T02 what each sender passes', () => {
       assert.match(await say('/notices'), /important.*\/notices important\|info\|all/s);
       assert.match(await say('/notices info'), /info/);
       assert.equal(readConfig(home).notices?.telegramLevel, 'info');
-      assert.match(await say('/notifiche tutte'), /^Avvisi/);
+      assert.match(await say('/notifiche tutte'), /^Notifiche inviate subito: tutte\./);
       assert.equal(readConfig(home).notices?.telegramLevel, 'all');
-      assert.match(await say('/notifiche forse'), /\/notifiche importanti\|info\|tutte/);
+      assert.match(
+        await say('/notifiche forse'),
+        /^Non conosco "forse"\. Scegli: \/notifiche importanti\|informative\|tutte\.$/,
+      );
+      assert.match(await say('/notices maybe'), /^I do not know "maybe"\. Choose: \/notices important\|info\|all\.$/);
       assert.equal(readConfig(home).notices?.telegramLevel, 'all', 'an unknown level changes nothing');
+      assert.match(await say('/notifiche informative'), /importanti e informative/);
+      assert.equal(readConfig(home).notices?.telegramLevel, 'info');
+      assert.match(await say('/notifiche importanti'), /solo le importanti/);
+      assert.equal(readConfig(home).notices?.telegramLevel, 'important');
     } finally {
       await runtime.close();
     }
