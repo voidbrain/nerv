@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
     "Tabs Changes (diff, changed files, rendered changed docs, worktree file tree) and PR (state, checks, review comments, the Open PR action) from CodingJobView (src/coding-job-view.ts) and CodingJobSummary (src/coding-job-output.ts), moving the F-090-T12 job view parts rather than copying them; F-191-T08's PR buttons land in this PR tab when built",
-    "A browser test committed failing first; Italian and English; axe; 390 px"
+    "A browser test committed failing first; Italian and English; axe; 390 px",
+    "2026-12-22: 'Approve the PR' and 'Ask for changes' with its text box, in today's job view, stay: they move to the PR tab. The three tabs are drawn in docs/design/F-216/job-panel-v2-tabs.png; their content is new to the owner, so this step waits for the owner's word on it"
   ],
   "dependsOn": [
     "F-216-T03"
