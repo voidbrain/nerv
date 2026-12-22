@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22 (sweep #2391), kept implemented: landed through #1697 (#1693 closed as superseded); missing: a real screenshot of the List's gutter lines, none is kept in the repository."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,14 @@
     {
       "pr": 1693,
       "note": "recorded"
+    },
+    {
+      "pr": 1697,
+      "note": "carried #1693, merged 2026-12-15"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

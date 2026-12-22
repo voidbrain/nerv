@@ -25,7 +25,8 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { defaultAutoUpdatePolicy } from './update-policy.ts';
-import { startAutoUpdateScheduler } from './update-scheduler.ts';
+import { startAutoUpdateScheduler, UPDATE_SCHEDULE_FILE, updateScheduleFile } from './update-scheduler.ts';
+import { newestGreenRevision } from './update-green.ts';
 import { buildInfo, checkRevisionSkew, type BuildInfo } from './build.ts';
 import type { UpdateControl } from './server-update.ts';
 import { clickNamedControl } from './browser-control.ts';
@@ -46,6 +47,9 @@ import { placementEvidence, placementReport } from './placement-report.ts';
 import { backupCommand } from './backup-cli.ts';
 import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
+import { readBasePrinter } from './printer-lan.ts';
+import { answerPrinterPause, askRemotePause } from './printer-control.ts';
+import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
 import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
@@ -870,6 +874,8 @@ try {
               readPolicy: () => control.readPolicy(),
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
+              newestGreen: (installed) => newestGreenRevision(installed),
+              saved: updateScheduleFile(join(home, UPDATE_SCHEDULE_FILE)),
               notify: (message, options) => runtime.notice(message, options),
               failures: failureTracker(
                 join(home, FAILURES_FILE),
@@ -1075,6 +1081,11 @@ try {
               receivePartTransfer(home, live().prints?.accept ?? [], from, body, {
                 lanPrinter: Boolean(live().prints?.printer),
               }),
+            // F-087-T11: how this base's printer is, for the bases it slices and prints for.
+            onPrinterAsk: (from) => answerPrinterAsk(live().prints?.accept ?? [], from, () => readBasePrinter(home)),
+            // F-087-T16: the owner's words from the main base; Runtime and the store check the sender and the words.
+            onPrinterPause: (from, body) =>
+              answerPrinterPause(body, (words, id) => runtime.pausePrinterFor(from, words, id)),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,
@@ -1134,6 +1145,10 @@ try {
                 content,
                 runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
               ),
+            );
+            runtime.useRemotePrinter(
+              (base) => askRemotePrinter(base, () => link.askPrinter(base)),
+              (base, words, id) => askRemotePause(base, () => link.pausePrinter(base, words, id)),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>

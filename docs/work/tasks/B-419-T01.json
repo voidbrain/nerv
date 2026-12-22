@@ -4,10 +4,11 @@
   "parent": "B-419",
   "title": "Isolate the browser tests from the machine's usage store, failing test first",
   "goal": "Isolate the browser tests from the machine's usage store, failing test first",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser tests never read the machine's own usage store; needs-panel.browser.mjs passes on a Mac with snapshots; the axe check is not weakened",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a run of needs-panel.browser.mjs on a Mac with usage snapshots; not done here"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a run of needs-panel.browser.mjs on a Mac with usage snapshots; not done here",
+    "2026-12-22 (sweep #2391): closed: #1784 merged on green CI (run 49610638611); the Mac check was already done on 2026-12-15 (record notes): needs-panel.browser.mjs failed 2 of 3 on the owner's Mac with its snapshots before the fix and passes 3 of 3 after; test/fixtures/browser.mjs still sets the empty store."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,16 +26,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1784,
       "note": "failing test 3f3df83b2, fix c4d1cfe21"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

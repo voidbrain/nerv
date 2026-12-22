@@ -12,7 +12,8 @@
     "2026-12-10, skipped (Queue B batch 6): bricks:F-033-T06 merged in bricks#226 after 0.20.0, which NERV has; it waits for the next Bricks release (🧱 Bricks:F-017-T05, an owner OK)",
     "2026-12-11 (Queue A batch 15): its wait on 🧱 Bricks:F-017-T05 stood for the next Bricks release; 🧱 Bricks 0.21.0 (2026-12-11) ships F-033-T06 (the folded Blocked group), so that dependency is replaced by this note; NERV moves to ^0.21.0 in 𖣂 NERV#1479",
     "2026-12-12 (closing sweep #1536): kept implemented: the record names a look at the river in a dark and a light theme after green CI, not recorded yet",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the record asks for a look at the river in a dark and a light theme after green CI; not recorded"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the record asks for a look at the river in a dark and a light theme after green CI; not recorded",
+    "2026-12-22 (sweep #2391), kept implemented: missing: a look at the River's Blocked group in a dark and a light theme; no picture in docs/design/river-v2 shows it with blockers."
   ],
   "dependsOn": [
     "bricks:F-033-T06"
@@ -59,6 +60,10 @@
     {
       "pr": 1536,
       "note": "closing sweep: kept"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

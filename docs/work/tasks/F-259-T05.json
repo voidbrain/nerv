@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-259-T05",
+  "parent": "F-259",
+  "title": "Owner: add the Opus 5.6 price, switch the config if it names 5.5, and send one test request",
+  "goal": "Owner: add the Opus 5.6 price, switch the config if it names 5.5, and send one test request",
+  "status": "planned",
+  "acceptance": [
+    "After F-259-T04 runs on the service. The owner adds a claude-opus-5-6 snapshot to NERV_HOME/model-prices.json, changes models.cloud.model if config.json names claude-opus-5-5 (a named model is kept, so the new default does not reach it), and sends one cloud request. An agent never edits these files. F-259-T04 writes the exact commands and the expected result.",
+    "Expected: the request is answered by claude-opus-5-6 and its cost shows. A 400 about data retention means the account does not meet the 30-day requirement (F-259-T02): paste the error in chat."
+  ],
+  "dependsOn": [
+    "F-259-T04"
+  ],
+  "resources": [
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ],
+  "ownerLink": "docs/acceptance/f259-t05-opus-5-6.md"
+}

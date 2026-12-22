@@ -153,16 +153,24 @@ export class Nodo {
       };
     };
     if (!res?.draft) return;
+    this.pttRequest = crypto.randomUUID();
     this.pttDraft.set(res.draft);
     // F-083-T08: a spoken cooking-session command runs hands-free, with no confirmation tap.
     if (heard && res.draft.confirmationRequired === false && !res.draft.refused) await this.confirmPttDraft(false);
   }
+  /** Names the draft's request: a second tap on Confirm is the same request, so it acts once. */
+  private pttRequest = '';
   async confirmPttDraft(tapped = true) {
     const d = this.pttDraft();
     if (!d || d.refused) return;
     const res = (await this.request('voice/confirm', {
       method: 'POST',
-      body: JSON.stringify({ transcript: d.transcript, confirmed: tapped, language: d.language }),
+      body: JSON.stringify({
+        transcript: d.transcript,
+        confirmed: tapped,
+        language: d.language,
+        requestId: this.pttRequest,
+      }),
     })) as { result?: { reply?: string; text?: string } };
     this.pttDraft.set(null);
     this.pttTranscript.set('');

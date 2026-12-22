@@ -164,9 +164,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const line = await evaluate(
             `${q('nerv-timeline [data-testid="tl-landing"]')}.textContent.replace(/\\s+/g, ' ')`,
           );
-          for (const part of ['#101', 'Alpha#11', 'Alpha#12', 'Invented records', w.checks, w.expected]) {
+          for (const part of ['#101', 'Alpha#11', 'Alpha#12', 'Invented records', w.checks]) {
             assert.ok(line.includes(part), `the picked train says ${part}: ${line}`);
           }
+          // B-510-T01: the panel's Merge fact is followed by the time alone: merge is said once.
+          assert.ok(!line.includes(w.expected), `the expected merge does not repeat merge: ${line}`);
+          assert.ok(/Merge \S/.test(line) && !/merge\s+merge/i.test(line), `Merge, then its time: ${line}`);
           // The heading took the focus and scrolled the page: bring the section's heading out from under the sticky bar.
           await evaluate(
             `${q('nerv-timeline [data-testid="tl-sec-calendar"] > .tl-h')}.scrollIntoView({ block: 'center' })`,

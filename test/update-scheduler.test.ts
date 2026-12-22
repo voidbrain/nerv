@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
 import { fakePushService, until } from './fixtures/delivery-fakes.ts';
 import { makeServer } from '../src/server.ts';
@@ -11,7 +14,9 @@ import {
   isPostponeCommand,
   localParts,
   nextApplyWindow,
+  updateScheduleFile,
   zonedTime,
+  type UpdateSchedulerDeps,
 } from '../src/update-scheduler.ts';
 
 const A = 'a'.repeat(40);
@@ -48,10 +53,13 @@ function harness(
   options: {
     check?: () => UpdateAvailability;
     evaluate?: (input: { target: string; channel: string; revision?: string }) => AutoUpdateEvaluation;
+    newestGreen?: UpdateSchedulerDeps['newestGreen'];
+    saved?: UpdateSchedulerDeps['saved'];
   } = {},
 ) {
   const notices: string[] = [];
   const beforeStop: string[] = [];
+  const levels: string[] = [];
   const checks: string[] = [];
   const evaluations: { target: string; channel: string; revision?: string }[] = [];
   const scheduler = new AutoUpdateScheduler({
@@ -66,11 +74,14 @@ function harness(
     },
     notify: (message, options) => {
       notices.push(message);
-      if (options?.beforeStop) beforeStop.push(message);
+      levels.push(options.level);
+      if (options.beforeStop) beforeStop.push(message);
     },
     settings: () => ({ timeZone: TZ, language: 'en', target: 'NERV-01' }),
+    newestGreen: options.newestGreen ?? (async () => ({ revision: B })),
+    ...(options.saved ? { saved: options.saved } : {}),
   });
-  return { scheduler, notices, checks, evaluations, beforeStop };
+  return { scheduler, notices, levels, checks, evaluations, beforeStop };
 }
 const enabled: AutoUpdatePolicy = { enabled: true, channels: ['main'], targets: ['NERV-01'] };
 
@@ -218,6 +229,7 @@ test('through the server: the switch, the scheduled check, the inbox notice, "as
       evaluate: (input) => control!.evaluate(input),
       notify: (message, options) => runtime.notice(message, options),
       settings: () => ({ timeZone: TZ, language: 'it', target: 'NERV-01' }),
+      newestGreen: async () => ({ revision: B }),
     });
     runtime.setUpdatePostpone((text) => scheduler.postpone(text, at('2026-11-16T19:05:00Z')));
     // Off by default: the 20:00 tick checks nothing.
@@ -269,8 +281,8 @@ test('through the server: the switch, the scheduled check, the inbox notice, "as
       body: JSON.stringify({ enabled: false, channels: ['main'], targets: ['NERV-01'] }),
     });
     assert.deepEqual(await scheduler.tick(at('2026-11-18T19:00:00Z')), { action: 'disabled' });
-    // The evaluation re-checked availability once more; switching off adds nothing.
-    assert.equal(checks, 2);
+    // B-526: the apply hour reads main again, then the evaluation re-checks it; switching off adds nothing.
+    assert.equal(checks, 3);
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
     await runtime.close();
@@ -403,6 +415,7 @@ test('F-110-T02: through the server, the dashboard switch keeps the saved schedu
       evaluate: (input) => control!.evaluate(input),
       notify: (message, options) => runtime.notice(message, options),
       settings: () => ({ timeZone: TZ, language: 'en', target: 'NERV-01' }),
+      newestGreen: async () => ({ revision: B }),
     });
     assert.deepEqual(await scheduler.tick(at('2026-11-16T17:00:00Z')), {
       action: 'announced',
@@ -527,4 +540,376 @@ test('F-133 review: the notices written just before an update stops NERV are mar
   assert.equal(h.notices.length, 3, 'announce, applying, started');
   assert.deepEqual(h.beforeStop, h.notices.slice(1), 'applying and started skip push first; the announcement does not');
   assert.match(h.beforeStop[1]!, /started: NERV stops/);
+});
+
+const C = 'c'.repeat(40);
+
+/** A scratch data home: each `start` is a new service process over the same saved schedule. */
+function scratch(options: Parameters<typeof harness>[1] = {}, policy: () => AutoUpdatePolicy = () => enabled) {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-update-schedule-'));
+  const file = join(home, 'update-schedule.json');
+  return {
+    file,
+    start: () => harness(policy, { ...options, saved: updateScheduleFile(file) }),
+    remove: () => rmSync(home, { recursive: true, force: true }),
+  };
+}
+
+test('B-526: an announced update survives a restart before its apply hour, and the day is not checked twice', async () => {
+  const s = scratch();
+  try {
+    const before = s.start();
+    assert.equal((await before.scheduler.tick(at('2026-11-16T19:00:00Z'))).action, 'announced');
+    // Restarted the same evening: nothing is checked or announced again.
+    const evening = s.start();
+    assert.deepEqual(await evening.scheduler.tick(at('2026-11-16T21:50:00Z')), { action: 'idle' });
+    assert.equal(evening.checks.length, 0);
+    // Restarted after midnight, before the apply hour: the announced time still holds.
+    const night = s.start();
+    assert.deepEqual(await night.scheduler.tick(at('2026-11-16T23:07:00Z')), { action: 'idle' });
+    assert.equal((await night.scheduler.tick(at('2026-11-17T02:00:00Z'))).action, 'evaluated');
+    assert.deepEqual(night.evaluations, [{ target: 'NERV-01', channel: 'main', revision: B }]);
+    // The apply restarts NERV: the new process does not apply it a second time.
+    const after = s.start();
+    assert.deepEqual(await after.scheduler.tick(at('2026-11-17T02:02:00Z')), { action: 'idle' });
+    assert.equal(after.evaluations.length, 0);
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526: "wait" holds across a restart and stops the late PRs too; two waits are not shortened by the next check', async () => {
+  let main = B;
+  const s = scratch({
+    check: () => availability('update-available', main),
+    newestGreen: async () => ({ revision: main }),
+  });
+  try {
+    const before = s.start();
+    assert.equal((await before.scheduler.tick(at('2026-11-16T19:00:00Z'))).action, 'announced');
+    assert.equal(before.scheduler.postpone('wait', at('2026-11-16T19:05:00Z'))?.postponed, true);
+    assert.equal(before.scheduler.postpone('wait', at('2026-11-16T19:06:00Z'))?.postponed, true);
+    main = C; // a PR lands after the check
+    const night = s.start();
+    assert.deepEqual(await night.scheduler.tick(at('2026-11-17T02:00:00Z')), { action: 'idle' });
+    // The next evening's check announces the newer revision, still for the night the owner chose.
+    const next = await night.scheduler.tick(at('2026-11-17T19:00:00Z'));
+    assert.deepEqual(next, { action: 'announced', revision: C, applyAt: '2026-11-19T02:00:00.000Z' });
+    assert.deepEqual(await night.scheduler.tick(at('2026-11-18T02:00:00Z')), { action: 'idle' });
+    assert.equal(night.evaluations.length, 0);
+    assert.equal((await night.scheduler.tick(at('2026-11-19T02:00:00Z'))).action, 'evaluated');
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526: a "wait" that arrives while the apply hour reads main and its CI stops the update', async () => {
+  let said: boolean | undefined;
+  const h = harness(() => enabled, {
+    newestGreen: async () => {
+      said = h.scheduler.postpone('wait', at('2026-11-17T02:00:01Z'))?.postponed;
+      return { revision: C };
+    },
+  });
+  await h.scheduler.tick(at('2026-11-16T19:00:00Z'));
+  assert.deepEqual(await h.scheduler.tick(at('2026-11-17T02:00:00Z')), {
+    action: 'postponed',
+    applyAt: '2026-11-18T02:00:00.000Z',
+  });
+  assert.equal(said, true);
+  assert.equal(h.evaluations.length, 0);
+  assert.equal(h.notices.length, 1, 'only the announcement');
+});
+
+test('B-526: the apply hour takes PRs merged after the check, at the newest green main, and says so', async () => {
+  let main = B;
+  const asked: string[] = [];
+  const h = harness(() => enabled, {
+    check: () => availability('update-available', main),
+    newestGreen: async (installed) => {
+      asked.push(installed);
+      return { revision: C };
+    },
+  });
+  assert.equal((await h.scheduler.tick(at('2026-11-16T19:00:00Z'))).action, 'announced');
+  assert.match(h.notices[0]!, /PRs merged before then go in too/);
+  main = 'd'.repeat(40); // two more PRs: CI is green for the first (C) and still runs for the second (D)
+  assert.equal((await h.scheduler.tick(at('2026-11-17T02:00:00Z'))).action, 'evaluated');
+  assert.deepEqual(asked, [A], 'newer than the installed revision');
+  assert.deepEqual(h.evaluations, [{ target: 'NERV-01', channel: 'main', revision: C }]);
+  assert.match(h.notices[1]!, /Applying update ccccccc \(main\) now/);
+  assert.match(h.notices[2]!, /Update ccccccc applied/);
+});
+
+test('B-526: without a green CI on main nothing is installed, the announced revision included, and the owner is told', async () => {
+  for (const reason of [
+    'CI on main is not green for any newer revision.',
+    'CI on main could not be read (HTTP 403).',
+  ]) {
+    const s = scratch({ newestGreen: async () => ({ reason }) });
+    try {
+      const h = s.start();
+      await h.scheduler.tick(at('2026-11-16T19:00:00Z'));
+      const r = await h.scheduler.tick(at('2026-11-17T02:00:00Z'));
+      assert.equal(r.action === 'evaluated' && r.evaluation.outcome, 'refused');
+      assert.equal(h.evaluations.length, 0);
+      assert.equal(h.notices.length, 2, 'announced, refused; never "applying"');
+      assert.ok(h.notices[1]!.includes(reason));
+      assert.match(h.notices[1]!, /Next try .*03:00/);
+      // The next try survives a restart as well.
+      assert.equal(s.start().scheduler.state().scheduled?.applyAt, '2026-11-18T02:00:00.000Z');
+    } finally {
+      s.remove();
+    }
+  }
+});
+
+test('B-526: an announced update that a manual update already installed is dropped', async () => {
+  let status: UpdateAvailability['status'] = 'update-available';
+  const h = harness(() => enabled, {
+    check: () => availability(status),
+    newestGreen: async () => assert.fail('nothing newer to look for'),
+  });
+  await h.scheduler.tick(at('2026-11-16T19:00:00Z'));
+  status = 'up-to-date';
+  assert.deepEqual(await h.scheduler.tick(at('2026-11-17T02:00:00Z')), { action: 'checked', status: 'up-to-date' });
+  assert.equal(h.scheduler.state().scheduled, undefined);
+  assert.equal(h.evaluations.length, 0);
+});
+
+test('B-526: an unreadable saved schedule counts as none', () => {
+  const s = scratch();
+  try {
+    const good = { revision: B, channel: 'main', applyAt: '2026-11-17T02:00:00.000Z' };
+    for (const bad of [
+      'not json',
+      '[]',
+      JSON.stringify({ scheduled: { ...good, revision: 'main; rm' } }),
+      JSON.stringify({ scheduled: { ...good, channel: 'beta' } }),
+      JSON.stringify({ scheduled: { ...good, applyAt: 'soon' } }),
+    ]) {
+      writeFileSync(s.file, bad);
+      assert.equal(s.start().scheduler.state().scheduled, undefined, bad);
+    }
+    updateScheduleFile(s.file).save({ scheduled: { ...good, channel: 'main' }, lastCheckDay: '2026-11-16' });
+    assert.deepEqual(JSON.parse(readFileSync(s.file, 'utf8')), { scheduled: good, lastCheckDay: '2026-11-16' });
+    assert.deepEqual(s.start().scheduler.state(), { scheduled: good, lastCheckDay: '2026-11-16' });
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526: a notice that fails at the apply hour does not lose the update; the next minute tries again', async () => {
+  let fail = false;
+  const evaluated: (string | undefined)[] = [];
+  const scheduler = new AutoUpdateScheduler({
+    readPolicy: () => enabled,
+    check: async () => availability(),
+    evaluate: async (input) => {
+      evaluated.push(input.revision);
+      return completed(input);
+    },
+    notify: () => {
+      if (fail) throw new Error('Process queue is full.');
+    },
+    settings: () => ({ timeZone: TZ, language: 'en', target: 'NERV-01' }),
+    newestGreen: async () => ({ revision: B }),
+  });
+  await scheduler.tick(at('2026-11-16T19:00:00Z'));
+  fail = true;
+  await assert.rejects(scheduler.tick(at('2026-11-17T02:00:00Z')), /queue is full/);
+  fail = false;
+  assert.equal((await scheduler.tick(at('2026-11-17T02:01:00Z'))).action, 'evaluated');
+  assert.deepEqual(evaluated, [B]);
+});
+
+test('B-526 review: an apply hour missed while NERV was down moves to the next night after a restart, and the owner is told', async () => {
+  const s = scratch();
+  try {
+    assert.equal((await s.start().scheduler.tick(at('2026-11-16T19:00:00Z'))).action, 'announced');
+    // Down over 03:00, back at 10:00.
+    const day = s.start();
+    const moved = { action: 'postponed', applyAt: '2026-11-18T02:00:00.000Z' };
+    assert.deepEqual(await day.scheduler.tick(at('2026-11-17T09:00:00Z')), moved);
+    assert.equal(day.notices.length, 1);
+    assert.match(day.notices[0]!, /Update bbbbbbb .*18 Nov.*03:00.*"wait"/);
+    assert.deepEqual(await day.scheduler.tick(at('2026-11-17T09:01:00Z')), { action: 'idle' });
+    assert.equal(day.notices.length, 1, 'told once');
+    assert.equal(s.start().scheduler.state().scheduled?.applyAt, moved.applyAt);
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526 review: a saved schedule past a short grace never applies at once; it moves to the next apply hour with time to say "wait"', async () => {
+  const s = scratch();
+  try {
+    assert.equal((await s.start().scheduler.tick(at('2026-11-16T19:00:00Z'))).action, 'announced');
+    // Back days later at 23:30, outside the no-apply window: the next 03:00 is announced, nothing is installed.
+    const night = s.start();
+    assert.deepEqual(await night.scheduler.tick(at('2026-11-20T22:30:00Z')), {
+      action: 'postponed',
+      applyAt: '2026-11-21T02:00:00.000Z',
+    });
+    assert.equal(night.evaluations.length, 0);
+    assert.match(night.notices[0]!, /Update bbbbbbb .*21 Nov.*03:00.*"wait"/);
+    assert.deepEqual(night.levels, ['important'], 'F-249-T02: moved, the owner can still say "wait"');
+    assert.equal(night.scheduler.postpone('wait', at('2026-11-20T22:31:00Z'))?.postponed, true);
+    assert.equal(night.scheduler.state().scheduled?.applyAt, '2026-11-22T02:00:00.000Z');
+  } finally {
+    s.remove();
+  }
+  // A restart that takes a few minutes over the apply hour still applies that night.
+  const short = scratch();
+  try {
+    await short.start().scheduler.tick(at('2026-11-16T19:00:00Z'));
+    const back = short.start();
+    assert.equal((await back.scheduler.tick(at('2026-11-17T02:05:00Z'))).action, 'evaluated');
+    assert.deepEqual(back.levels, ['debug', 'info'], 'F-249-T02: applying, then applied');
+  } finally {
+    short.remove();
+  }
+});
+
+test('B-526 review: a saved apply time too far ahead is stale and moves to the next apply hour; nights the owner chose with "wait" are kept', async () => {
+  const s = scratch();
+  try {
+    // Saved while the clock was a year ahead.
+    updateScheduleFile(s.file).save({
+      scheduled: { revision: B, channel: 'main', applyAt: '2027-11-17T02:00:00.000Z' },
+      lastCheckDay: '2026-11-16',
+    });
+    const h = s.start();
+    assert.deepEqual(await h.scheduler.tick(at('2026-11-16T21:00:00Z')), {
+      action: 'postponed',
+      applyAt: '2026-11-17T02:00:00.000Z',
+    });
+    assert.match(h.notices[0]!, /Update bbbbbbb .*17 Nov.*03:00.*"wait"/);
+    for (let i = 0; i < 4; i++) h.scheduler.postpone('wait', at('2026-11-16T21:01:00Z'));
+    const restarted = s.start();
+    assert.deepEqual(await restarted.scheduler.tick(at('2026-11-16T21:02:00Z')), { action: 'idle' });
+    assert.equal(restarted.scheduler.state().scheduled?.applyAt, '2026-11-21T02:00:00.000Z');
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526 review: when the schedule cannot be saved at the apply hour nothing is installed and the owner is told once', async () => {
+  let full = false;
+  const h = harness(() => enabled, {
+    saved: {
+      load: () => ({}),
+      save: () => {
+        if (full) throw new Error('ENOSPC: no space left on device');
+      },
+    },
+  });
+  await h.scheduler.tick(at('2026-11-16T19:00:00Z'));
+  full = true;
+  for (const minute of ['00', '01', '02'])
+    await assert.rejects(h.scheduler.tick(at(`2026-11-17T02:${minute}:00Z`)), /ENOSPC/);
+  assert.equal(h.evaluations.length, 0);
+  assert.equal(h.notices.length, 2, 'the announcement and one failure; never "applying"');
+  assert.deepEqual(h.levels, ['important', 'important'], 'F-249-T02: once per problem, not at each retry');
+  assert.match(h.notices[1]!, /Update bbbbbbb .*could not be saved.*ENOSPC/);
+  assert.equal(h.checks.length, 1, 'main is not read again while the file cannot be written');
+  full = false;
+  assert.equal((await h.scheduler.tick(at('2026-11-17T02:03:00Z'))).action, 'evaluated');
+});
+
+test('B-526-T03: a manual update that spans the apply hour gives no "was not applied" notice', async () => {
+  const D = 'd'.repeat(40);
+  let main = availability();
+  const s = scratch({ check: () => main });
+  const announce = async () => {
+    rmSync(s.file, { force: true });
+    main = availability();
+    assert.equal((await s.start().scheduler.tick(at('2026-11-16T19:00:00Z'))).action, 'announced');
+  };
+  try {
+    // Installed by hand, nothing newer on main; NERV is back 20 minutes after the apply hour.
+    await announce();
+    main = { ...availability('up-to-date', C), installedRevision: C };
+    const back = s.start();
+    assert.deepEqual(await back.scheduler.tick(at('2026-11-17T02:20:00Z')), {
+      action: 'checked',
+      status: 'up-to-date',
+    });
+    assert.deepEqual(back.notices, []);
+    assert.equal(s.start().scheduler.state().scheduled, undefined);
+
+    // Installed by hand, then main moved on: the newer revision is announced, not the installed one.
+    await announce();
+    main = { ...availability('update-available', D), installedRevision: C };
+    const moved = s.start();
+    const applyAt = '2026-11-18T02:00:00.000Z';
+    assert.deepEqual(await moved.scheduler.tick(at('2026-11-17T02:20:00Z')), {
+      action: 'announced',
+      revision: D,
+      applyAt,
+    });
+    assert.equal(moved.notices.length, 1);
+    assert.match(moved.notices[0]!, /Update ddddddd available .*"wait"/);
+    assert.equal(s.start().scheduler.state().scheduled?.revision, D);
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526-T03: when main cannot be read after a missed apply hour, the update still moves and the owner is told', async () => {
+  let down = false;
+  const s = scratch({
+    check: () => {
+      if (down) throw new Error('network down');
+      return availability();
+    },
+  });
+  try {
+    await s.start().scheduler.tick(at('2026-11-16T19:00:00Z'));
+    down = true;
+    const h = s.start();
+    assert.deepEqual(await h.scheduler.tick(at('2026-11-17T02:20:00Z')), {
+      action: 'postponed',
+      applyAt: '2026-11-18T02:00:00.000Z',
+    });
+    assert.match(h.notices[0]!, /Update bbbbbbb was not applied at its planned time/);
+  } finally {
+    s.remove();
+  }
+});
+
+test('B-526-T03: a "wait" said while main is read after a missed apply hour wins', async () => {
+  let missed = false;
+  const h = harness(() => enabled, {
+    check: () => {
+      if (missed) h.scheduler.postpone('wait', at('2026-11-17T09:00:00Z'));
+      return availability();
+    },
+  });
+  await h.scheduler.tick(at('2026-11-16T19:00:00Z'));
+  missed = true;
+  const applyAt = '2026-11-18T02:00:00.000Z';
+  assert.deepEqual(await h.scheduler.tick(at('2026-11-17T09:00:00Z')), { action: 'postponed', applyAt });
+  assert.equal(h.notices.length, 1, 'the reply to "wait" gives the new time');
+});
+
+test('B-526-T04: when the evening check cannot save its schedule the owner is told once and main is not read until it can', async () => {
+  let full = true;
+  const h = harness(() => enabled, {
+    saved: {
+      load: () => ({}),
+      save: () => {
+        if (full) throw new Error('ENOSPC: no space left on device');
+      },
+    },
+  });
+  for (const minute of ['00', '01', '02'])
+    await assert.rejects(h.scheduler.tick(at(`2026-11-16T19:${minute}:00Z`)), /ENOSPC/);
+  assert.equal(h.checks.length, 0);
+  assert.equal(h.notices.length, 1);
+  assert.deepEqual(h.levels, ['important']);
+  assert.match(h.notices[0]!, /could not be saved.*ENOSPC/);
+  full = false;
+  assert.equal((await h.scheduler.tick(at('2026-11-16T19:03:00Z'))).action, 'announced');
+  assert.equal(h.checks.length, 1);
 });
