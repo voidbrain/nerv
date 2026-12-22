@@ -339,7 +339,7 @@ const plainWords = (text: string) =>
   text
     .replaceAll('\0', '')
     .replace(/<!--[\s\S]*?-->|<!\[CDATA\[|\]\]>/g, '')
-    .replace(/&#(?:x([0-9a-f]{1,4})|(\d{1,5}));/gi, (_, hex: string | undefined, dec: string | undefined) =>
+    .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_, hex: string | undefined, dec: string | undefined) =>
       String.fromCharCode(hex ? parseInt(hex, 16) : Number(dec)),
     );
 

@@ -678,17 +678,17 @@ test('F-265-T03: the stand-in app answers its health and ends on SIGTERM', posix
     assert.equal(health?.version, '1.2.0');
     const page = await fetch(`http://127.0.0.1:${port}/`);
     assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'none'");
-    // node:http, because fetch sets its own Sec-Fetch headers.
-    const ping = async (site?: string) => {
+    const ping = async (origin?: string) => {
       const req = request({ port, host: '127.0.0.1', method: 'POST', path: '/used', agent: false });
-      if (site) req.setHeader('Sec-Fetch-Site', site);
+      if (origin) req.setHeader('Origin', origin);
       req.end();
       const [res] = (await once(req, 'response')) as [IncomingMessage];
       res.resume();
       return (await readHealth(port, 'standin'))?.lastUse;
     };
-    for (const site of ['cross-site', 'same-site', 'none']) assert.equal(await ping(site), health?.lastUse, site);
-    assert.notEqual(await ping('same-origin'), health?.lastUse);
+    for (const origin of ['https://example.org', 'http://127.0.0.1:4317', 'null', undefined])
+      assert.equal(await ping(origin), health?.lastUse, origin);
+    assert.notEqual(await ping(`http://127.0.0.1:${port}`), health?.lastUse);
   } finally {
     const ended = once(child, 'exit');
     child.kill('SIGTERM');

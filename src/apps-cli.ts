@@ -112,6 +112,7 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   if (
     fingerprint !== shown.installed.fingerprint ||
     current !== shown.installed.current ||
+    installed.leadsTo !== shown.installed.leadsTo ||
     app.version !== shown.installed.app.version ||
     app.source.commit !== shown.installed.app.source.commit
   )
@@ -127,20 +128,25 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   save(io, apps, { kind: 'mac', id, app, current, fingerprint, ...kept });
 }
 
-/** One line in the service's own log (docs/decisions/app-contract.md, "What is written down"). */
-function writeLog(io: AppsTerminal, id: string, what: string): void {
+/** One line in the service's own log (docs/decisions/app-contract.md, "What is written down"). Returns the words to add when it cannot be written. */
+function writeLog(io: AppsTerminal, id: string, what: string): string {
   const line = `apps: ${id} ${what}, ${new Date(io.probes.now()).toISOString()}\n`;
-  appendFileSync(join(io.place.home, 'service.log'), line, { mode: 0o600 });
+  try {
+    appendFileSync(join(io.place.home, 'service.log'), line, { mode: 0o600 });
+    return '';
+  } catch {
+    return ', but not logged: NERV cannot write its service.log';
+  }
 }
 
 function save(io: AppsTerminal, apps: Map<string, AppEntry>, entry: AppEntry): void {
   writeApps(io.place.home, apps.set(entry.id, entry));
   const what =
     entry.kind === 'site'
-      ? entry.address
+      ? new URL(entry.address).origin // the rest of an address can hold a key
       : `${entry.current}, version ${entry.app.version}, commit ${entry.app.source.commit.slice(0, 7)}`;
-  writeLog(io, entry.id, `registered in a terminal, ${what}`);
-  io.print(`${entry.id} is registered. nerv apps shows its state.`);
+  const unlogged = writeLog(io, entry.id, `registered in a terminal, ${what}`);
+  io.print(`${entry.id} is registered${unlogged}. nerv apps shows its state.`);
 }
 
 async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<void> {
@@ -174,9 +180,9 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     const apps = readApps(io.place.home);
     if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
     writeApps(io.place.home, apps);
-    writeLog(io, id, 'removed in a terminal');
+    const unlogged = writeLog(io, id, 'removed in a terminal');
     io.print(
-      `${id} is no longer registered. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,
+      `${id} is no longer registered${unlogged}. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,
     );
   } else if ((sub === 'add' && id && !rest.length) || (sub === 'add-site' && id)) {
     if (!io.interactive) throw new Error('Only you can register an app, in a terminal: nothing can answer for you.');
