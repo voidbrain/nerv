@@ -8,7 +8,8 @@
   "acceptance": [
     "The owner, 2026-12-22, on the live River's lines: \"ok but all the same color?\", then \"colour per queue\"; the approved picture is bricks docs/design/river-lines/waits-on-colours.png. A queue keeps its colour by its own number; the words \"waits on\" on a card stay NERV's own",
     "The owner, 2026-12-22: \"legend will not cover the future. minimize and dialog or skip or better, show on each line its one on hover\", then \"... but will be not legend but motivation\": at each line one or two plain lines with NERV's reason: which step waits for which, when a batch starts or what holds its queue, the finding a PR was sent back for, the checks a train failed on, why a step was skipped, which PRs a lander waits on; \"no reason given\" where NERV has none; Italian and English; on a phone a tap on the line shows it",
-    "Unit tests of each reason, a browser test over every kind of line in Italian and English with axe, and real pictures at 1440 px with a plan as large as the live one, seen by the owner"
+    "Unit tests of each reason, a browser test over every kind of line in Italian and English with axe, and real pictures at 1440 px with a plan as large as the live one, seen by the owner",
+    "2026-12-23, tests changed on purpose with the drawing the owner approved: default-lines (the line from a batch to the next of its queue always shows), lines (one for each batch but the first of a queue, none for a dependency that order implies), pool (a pool step's line only with its card), project-filter (a plan with a dependency across two queues), queue-feedback (the note's words stand in its button). A failed train is told by its checks' names; the failed test's name from the job's log is a later step"
   ],
   "dependsOn": [
     "F-238-T08"
