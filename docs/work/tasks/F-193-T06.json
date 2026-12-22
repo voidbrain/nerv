@@ -4,13 +4,15 @@
   "parent": "F-193",
   "title": "Blocked pieces reach the owner; resume or cancel the run",
   "goal": "Blocked pieces reach the owner; resume or cancel the run",
-  "status": "ready",
+  "status": "planned",
   "acceptance": [
     "owner_decision_required, review_budget_exhausted, uncertain_effect and interrupted_during_mutation each reach the owner once as a card with the piece, its last diff or output and the reviewer's notes; the owner resumes the piece, cancels it or cancels the run",
-    "Tests failing first; Italian and English"
+    "Tests failing first; Italian and English",
+    "2026-12-22: built on #2368's branch after #2367 has landed with F-193-T04 and F-193-T13, and before F-193-T05; #2368 stays a draft until then. Resume continues the run through the service's runner, and resuming a piece blocked as uncertain_effect first clears its items' uncertain mark in the runner's lock manager, so it does not block again with a second card (tests failing first)."
   ],
   "dependsOn": [
-    "F-193-T03"
+    "F-193-T03",
+    "F-193-T13"
   ],
   "resources": [
     "AGENTS.md"
