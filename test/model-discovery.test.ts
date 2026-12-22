@@ -14,6 +14,8 @@ import { parseQueueRuns, runnerModels } from '../src/queue-runs.ts';
 import { provideModelLists, retirement } from '../src/runner-models.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
+import { messages } from '../web/src/i18n.ts';
+import { modelLabel } from '../web/src/model-label.ts';
 
 const KEY = 'invented-key-for-tests-only';
 const supported = (...levels: string[]) => ({
@@ -175,6 +177,15 @@ describe('F-259-T03 what NERV offers', () => {
     assert.deepEqual(runnerModels('claude-sdk'), ['default', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
   });
 
+  it('the web lists say when a deprecated model retires, in the page’s language', async () => {
+    saveKey();
+    await refresh([wave, old, model('claude-sonnet-5', 'sonnet', { lifecycle: 'deprecated' }), ...known]);
+    assert.equal(modelLabel('claude', 'claude-opus-5-5', messages.en), 'claude-opus-5-5 (retires 2030-06-15)');
+    assert.equal(modelLabel('claude', 'claude-opus-5-5', messages.it), 'claude-opus-5-5 (si ritira il 2030-06-15)');
+    assert.equal(modelLabel('claude', 'claude-sonnet-5', messages.en), 'claude-sonnet-5 (to be retired)');
+    assert.equal(modelLabel('claude', 'claude-opus-9', messages.en), 'claude-opus-9');
+  });
+
   it('a role takes a listed model, and refuses a retired one and an unsupported effort by name', async () => {
     saveKey();
     await refresh([wave, old, gone, odd, ...known]);
@@ -216,7 +227,7 @@ describe('F-259-T03 what NERV offers', () => {
   it('a cloud call with an effort its model does not support fails by name, before it is sent', async () => {
     saveKey();
     await refresh([wave, ...known]);
-    const ask = { prompt: 'invented', privacy: 'public' as const, route: 'cloud' as const };
+    const ask = { prompt: 'invented', privacy: 'any' as const, route: 'cloud' as const };
     await assert.rejects(
       complete(ask, { cloud: { provider: 'anthropic', enabled: true, model: 'claude-opus-9', effort: 'max' } }, KEY, {
         timeoutMs: 1000,
@@ -248,6 +259,7 @@ describe('F-259-T03 a new model', () => {
   });
 
   it('the owner says what a short name means', async () => {
+    assert.throws(() => planModels({}, { short: { name: 'opus', model: 'claude-sonnet-5-5' } }), /not been read/);
     saveKey();
     await refresh([wave, gone, ...known]);
     const models = planModels({}, { short: { name: 'opus', model: 'claude-opus-9' } });

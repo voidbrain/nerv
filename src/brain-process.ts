@@ -1,3 +1,5 @@
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { parseCodingJobRequest } from './coding-job-start.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -65,6 +67,7 @@ import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 // Execution boundary: model routes, the Casper seat and Misato's planning step. It plans and reviews; it never executes a tool.
 // The data home arrives as argv; the cloud key is read here from its private file, never passed in env or argv.
 const home = process.argv[2];
+if (home) provideModelLists(() => readModelLists(home)); // F-259-T03: which efforts a model takes
 let models: Models = {};
 let key: string | undefined;
 let prices: Price[] = [];

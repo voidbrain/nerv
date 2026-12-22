@@ -1,3 +1,4 @@
+import { modelLabel } from './model-label.ts';
 import {
   afterNextRender,
   Component,
@@ -285,7 +286,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             >{{ t().tlNightModel }}
             <select data-testid="tl-night-model" (change)="nightModel.set($any($event.target).value)">
               @for (m of nightModels(); track m) {
-                <option [value]="m" [selected]="m === nightModel()">{{ m }}</option>
+                <option [value]="m" [selected]="m === nightModel()">{{ nightLabel(m) }}</option>
               }
             </select></label
           >
@@ -1056,6 +1057,9 @@ export class TimelineView {
   protected readonly nightRunner = signal<Runner>('claude');
   protected readonly nightModels = computed(() => runnerModels(this.nightRunner()));
   protected readonly nightModel = signal('default');
+  protected nightLabel(model: string): string {
+    return model === 'default' ? model : modelLabel(this.nightRunner(), model, this.t());
+  }
   protected readonly nightFrom = signal(NIGHT_FROM);
   protected readonly nightTo = signal(NIGHT_TO);
 

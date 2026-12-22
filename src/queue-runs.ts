@@ -3,7 +3,8 @@
  * with the forecast settings (F-170-T10); it stays a plan until 𖣂 NERV:F-185-T04 starts and stops agents. Plain
  * TypeScript.
  */
-import { CLOUD_MODELS, SDK_MODELS } from './cloud-models.ts';
+import { SDK_MODELS } from './cloud-models.ts';
+import { claudeModels, claudeShaped } from './runner-models.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
@@ -13,10 +14,9 @@ export type Runner = (typeof RUNNERS)[number];
 /**
  * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Codex lists the
  * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity lists its Gemini 4
- * tiers (owner 2026-12-13, F-185-T24). opencode-local lists its default alone until the owner names its models.
+ * tiers (owner 2026-12-13, F-185-T24). Claude's come from the Models API (F-259-T03). opencode-local lists its default alone until the owner names its models.
  */
-const MODELS: Record<Runner, readonly string[]> = {
-  claude: ['default', ...CLOUD_MODELS],
+const MODELS: Record<Exclude<Runner, 'claude'>, readonly string[]> = {
   // F-213-T04: "default" is Sonnet (the job's own default); Haiku for mechanical work.
   'claude-sdk': ['default', ...SDK_MODELS],
   // Hydrogen (fast), Neon (middle), Carbon (deep reasoning), each with the effort level the owner set (2026-12-13):
@@ -27,8 +27,12 @@ const MODELS: Record<Runner, readonly string[]> = {
 };
 
 export function runnerModels(runner: Runner): readonly string[] {
-  return MODELS[runner];
+  return runner === 'claude' ? ['default', ...claudeModels()] : MODELS[runner];
 }
+
+/** F-259-T03: a saved model still reads when the list no longer has it, so a changed list never drops a saved queue. */
+const savedModel = (runner: Runner, model: string): boolean =>
+  runnerModels(runner).includes(model) || (runner === 'claude' && claudeShaped(model));
 
 /** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
 export function runnerAgent(runner: Runner): 'claude' | 'claude-sdk' | 'codex' | 'opencode' | null {
@@ -59,7 +63,7 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
     throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
   const runner = v.runner as Runner;
-  if (typeof v.model !== 'string' || !runnerModels(runner).includes(v.model))
+  if (typeof v.model !== 'string' || !savedModel(runner, v.model))
     throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
   return { runner, model: v.model };
 }
@@ -175,7 +179,7 @@ function parseRun(value: unknown): QueueRun {
       runner,
       list: runnerModels(runner).join(', '),
     });
-  modelChoice(runner, [], v.model);
+  if (!savedModel(runner, v.model)) modelChoice(runner, [], v.model);
   if (v.start !== 'now' && !isTime(v.start))
     throw new QueueRunError('start', 'start is "now" or a time in epoch milliseconds.');
   const run: QueueRun = { runner, model: v.model, start: v.start };

@@ -22,6 +22,7 @@ const WORDS = {
     plan: /It is a plan/,
     starts: /starts/,
     dflt: 'default',
+    retires: 'claude-opus-5-5 (retires 2030-06-15)',
     planned: /^A plan, set here or in the Timeline/,
     two: 'Run 2 agents',
     later: /^Start 1 agent at /,
@@ -36,6 +37,7 @@ const WORDS = {
     plan: /È un piano/,
     starts: /parte/,
     dflt: 'predefinito',
+    retires: 'claude-opus-5-5 (si ritira il 2030-06-15)',
     planned: /^Un piano, impostato qui o nella Timeline/,
     two: 'Esegui 2 agenti',
     later: /^Avvia 1 agente alle /,
@@ -86,8 +88,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
     const store = new Store(':memory:', undefined, { home });
+    // F-259-T03: the form offers the models the service read from the Models API, an invented one too.
+    const listed = (id, over = {}) => ({
+      ...{ id, name: id, line: 'opus', lifecycle: 'active', retiresAt: null, createdAt: '2030-01-01T00:00:00Z' },
+      ...{ effort: null, maxInputTokens: null, maxTokens: null },
+      ...over,
+    });
+    const retires = { lifecycle: 'deprecated', retiresAt: '2030-06-15T00:00:00Z' };
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      modelLists: () => ({
+        claude: { at: '2030-01-08T09:00:00Z', models: [listed('claude-opus-9'), listed('claude-opus-5-5', retires)] },
+      }),
     });
     const token = 's'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -131,7 +143,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'codex',
           'opencode-local',
         ]);
-        assert.ok((await evaluate(options('qf-model'))).includes('claude-opus-5-5'));
+        assert.deepEqual(await evaluate(options('qf-model')), [w.dflt, 'claude-opus-9', w.retires]);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('.rv-tools nerv-queue-form bx-dialog')), {
           violations: [],

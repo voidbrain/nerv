@@ -3,8 +3,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_OPUS } from './cloud-models.ts';
-import { CLOUD_MODELS, type Models } from './model.ts';
+import type { Models } from './model.ts';
 import type { Price } from './model-usage.ts';
+import { claudeModels, listedModel, retirement } from './runner-models.ts';
 import {
   classifyModelCategory,
   parseParameterBillions,
@@ -320,8 +321,8 @@ export async function buildModelCatalogue(
     });
   }
 
-  // F-154-T03: the picker offers the three current Claude models by name, plus any other configured cloud model.
-  const cloudNames = new Set<string>(CLOUD_MODELS);
+  // F-154-T03: the picker offers the Claude models by name, plus any other configured cloud model that is not retired.
+  const cloudNames = new Set<string>(claudeModels());
   if (models.cloud?.model) cloudNames.add(models.cloud.model);
   if (models.roles?.misato?.route === 'cloud' && models.roles.misato.model) {
     cloudNames.add(models.roles.misato.model);
@@ -335,6 +336,8 @@ export async function buildModelCatalogue(
     }
   }
   for (const name of cloudNames) {
+    if (listedModel('claude', name)?.lifecycle === 'retired') continue;
+    const retires = retirement('claude', name);
     const classified = classifyModelCategory({ name, capabilities: ['completion'] }, models.categories);
     const price = (options.prices ?? []).find((p) => p.route === 'cloud' && p.model === name);
     items.push({
@@ -347,6 +350,7 @@ export async function buildModelCatalogue(
       capabilities: [],
       strength: strengths.byModel.get(name) ?? null,
       ...(price ? { price: { input: price.input, output: price.output, currency: price.currency } } : {}),
+      ...(retires ? { retirement: retires } : {}),
     });
   }
 
