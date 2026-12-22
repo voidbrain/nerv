@@ -14,8 +14,8 @@ import { riverMock } from './fixtures/river-mock.mjs';
 const CLOCK = pinClock();
 
 const WORDS = {
-  en: { done: /2\/2 done|2 done/ },
-  it: { done: /2\/2 fatti|2 fatti/ },
+  en: { done: /2\/2/ },
+  it: { done: /2\/2/ },
 };
 
 /** Two finished batches: queue A's 12th carried by train #71 (PRs 66 and 68), queue B's 6th by no train. */

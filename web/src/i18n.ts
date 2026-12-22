@@ -1045,6 +1045,8 @@ export const messages = {
     rvDoneOf: '{n} di {total} fatti',
     rvStepDone: 'fatto',
     rvHoursLeft: 'h rimaste',
+    // A band's head in a narrow column; the batch panel says it whole.
+    rvHoursLeftShort: 'h rim.',
     rvLanding: 'Atterraggio',
     rvTrain: 'Treno {project}#{n}',
     rvLander: 'Lander {project}',
@@ -2679,6 +2681,7 @@ export const messages = {
     rvDoneOf: '{n} of {total} done',
     rvStepDone: 'done',
     rvHoursLeft: 'h left',
+    rvHoursLeftShort: 'h left',
     rvLanding: 'Landing',
     rvTrain: 'Train {project}#{n}',
     rvLander: 'Lander {project}',

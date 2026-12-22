@@ -50,12 +50,13 @@ const WORDS = {
     widen: 'Widen the plan',
     stackAll: 'Stack all',
     plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
-    kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
-    plannedBand: /0\/10 done/,
+    kept: /1\/10 · 9 h left/,
+    plannedBand: /0\/10 · /,
     runningBand: 'Running',
     since: 'since',
     claimed: /claimed · \d\d:\d\d/,
     running: 'running now',
+    cardNow: ' now ~',
     doneStep: /Invented step 1\b[\s\S]*done/,
     found: /^Alpha:F-001-T21: about 9 h of work before it, 1 batch, about \S+/,
     missing: 'F-001-T99: not in the planned batches',
@@ -87,12 +88,13 @@ const WORDS = {
     stack: 'Impila',
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
-    kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
-    plannedBand: /0\/10 fatti/,
+    kept: /1\/10 · 9 h rim\./,
+    plannedBand: /0\/10 · /,
     runningBand: 'In corso',
     since: 'avviato',
     claimed: /preso · \d\d:\d\d/,
     running: 'in corso ora',
+    cardNow: ' ora ~',
     doneStep: /Invented step 1\b[\s\S]*fatto/,
     found: /^Alpha:F-001-T21: circa 9 h di lavoro prima, 1 lotto, verso \S+/,
     missing: 'F-001-T99: non è nei lotti previsti',
@@ -225,7 +227,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
           assert.match(
             await evaluate(`${river}.querySelector('bx-batch-band').textContent`),
-            language === 'it' ? /fatti/ : /done/,
+            language === 'it' ? / h rim\./ : / h left/,
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
@@ -270,9 +272,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-330-T01: the running batch says since when it runs (its frozen time, today), never a forecast start.
           const today = formatDate(new Date().toISOString(), language).short;
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
-          // F-181-T33 (the mock, 🧱 Bricks 0.32.0): the band's head says the time it runs since, its day on the rail's
-          // day line; the panel says since when in words (below).
-          assert.match(kept, /^ ?Q-01·1\b.*\d\d:\d\d · 1\/10/);
+          // F-181-T33 (the mock, 🧱 Bricks 0.32.0): the time it runs since is on the rail, its day on the rail's
+          // day line, not in the band's head (F-238-T04, matrix-1440.png); the panel says since when in words (below).
+          assert.match(kept, /^ ?Q-01·1 \w+( \w+)? 1\/10 · 9 h/);
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
           // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
@@ -356,7 +358,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(q1[0], /Alpha:F-001-T02/);
           assert.match(q1[0], /Invented step 2\b/);
           assert.ok(
-            q1.some((c) => /Invented step 3\b/.test(c) && c.includes(words.running)),
+            q1.some((c) => /Invented step 3\b/.test(c) && c.includes(words.cardNow)),
             `the claimed step says it runs: ${JSON.stringify(q1)}`,
           );
           assert.equal((await evaluate(cards('q1-b2'))).length, 3, 'the queued batch lists its steps too');

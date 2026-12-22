@@ -27,13 +27,12 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Train #78$/,
-    landed: /^Train #71 · landed \d\d:\d\d · 2 PRs · checks passed$/,
-    pastBy: 'by train',
-    lands: 'lands with the next train',
+    landed: /^✓ 🅰 Train #71 · landed \d\d:\d\d · 2 PRs$/,
+    pastBy: '1 landed today',
     newTab: 'opens in a new tab',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
-    cardDocs: /^docs · to do · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
-    cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardDocs: /^docs · to do ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardNow: /^code · now ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 done',
     more: '+ 3 more',
     waitingFold: '10 steps · 10 h',
@@ -52,13 +51,12 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Treno #78$/,
-    landed: /^Treno #71 · atterrato alle \d\d:\d\d · 2 PR · controlli superati$/,
-    pastBy: 'per treno',
-    lands: 'atterra col prossimo treno',
+    landed: /^✓ 🅰 Treno #71 · atterrato alle \d\d:\d\d · 2 PR$/,
+    pastBy: '1 atterrato oggi',
     newTab: 'si apre in una nuova scheda',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
-    cardDocs: /^documentazione · da fare · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
-    cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardDocs: /^documentazione · da fare ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardNow: /^codice · ora ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 fatto',
     more: '+ 3 altri',
     waitingFold: '10 passi · 10 h',
@@ -137,7 +135,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             w.addRun,
           );
 
-          // Zone 2: the past, one line per landed train ("by train" on the head's right); its PRs open on a click.
+          // Zone 2: the past, one line per landed train (the head counts today's); its PRs open on a click.
           assert.match(await evaluate(`${river}.querySelector('.bx-rv-past-head').textContent`), new RegExp(w.pastBy));
           const past = `${river}.querySelector('[data-train-id="alpha#71"] .bx-rv-past-row')`;
           assert.match(await evaluate(`${past}.textContent.replace(/\\s+/g, ' ').trim()`), w.landed);
@@ -160,8 +158,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
           assert.equal(await evaluate(`${card}.querySelector('li a .bx-sr-only').textContent.trim()`), w.newTab);
 
-          // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; the running band
-          // says it lands with the next train.
+          // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; no words over the running band:
+          // the arrows to its lander say where its work goes (F-238-T04).
           const heads = await evaluate(
             `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.replace(/\\u00a0/g, ' ').trim(), h.querySelector('.bx-rv-head-meta')?.textContent.trim() ?? ''])`,
           );
@@ -175,10 +173,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             'the queue heads under the now line',
           );
-          assert.equal(
-            await evaluate(`${river}.querySelector('[data-lands-for="q1-b1"]')?.textContent.trim()`),
-            `↑ ${w.lands}`,
-          );
+          assert.equal(await evaluate(`!!${river}.querySelector('[data-lands-for]')`), false);
 
           // Zone 6: the time rail: the now time beside the running bands, each later row at its start.
           const rail = await evaluate(`[...${river}.querySelectorAll('.bx-rv-rail')].map((r) => r.textContent.trim())`);
@@ -213,12 +208,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           })()`);
           assert.deepEqual(screen, { fold: true, cards: true, time: true }, 'inside the first screen');
 
-          // Zone 5: the running batch's head on one line (label, status, its start, count, hours left), the step now
+          // Zone 5: the running batch's head on one line (label, status, count, hours left; F-238-T04), the step now
           // and the next under its ticks; a folded queue shows one tick per step: done, running now, to do, the owner's.
           const band = `${river}.querySelector('[data-batch-id="q1-b1"]')`;
           assert.match(
             await evaluate(`${band}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
-            /^ ?Q-01·1\b.*\d\d:\d\d · 3\/10/,
+            /^ ?Q-01·1 \w+( \w+)? 3\/10 · 7 h (left|rim\.) ?$/,
           );
           await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
@@ -251,25 +246,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             0,
             'a stacked queue shows its cards',
           );
-          // Zone 10 (F-181-T40): a stacked card says its kind and state, its hours and its expected finish, edged in
+          // Zone 10 (F-181-T40): a stacked card says its kind and state, its expected finish, edged in
           // its area's colour.
           const cards = await evaluate(
-            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge')]]))`,
+            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-row-state').textContent.trim() + ' ' + c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge')]]))`,
           );
-          assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
-          assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
-          assert.ok(cards['Alpha:F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
+          assert.match(cards['F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
+          assert.match(cards['F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
+          assert.ok(cards['F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
           // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,
           // and the batch's next step (its first other open step) ends after it.
           const minutes = (/** @type {string} */ meta) => {
-            const m = /· ~(\d\d):(\d\d)$/.exec(meta);
+            const m = / ~(\d\d):(\d\d)$/.exec(meta);
             return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
           };
           const nowMin = await evaluate(
             `(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); })()`,
           );
-          const running = minutes(cards['Alpha:F-001-T14']?.[0] ?? '');
-          const next = minutes(cards['Alpha:F-001-T11']?.[0] ?? '');
+          const running = minutes(cards['F-001-T14']?.[0] ?? '');
+          const next = minutes(cards['F-001-T11']?.[0] ?? '');
           assert.ok(
             running > nowMin && running < next,
             `now ${nowMin}, running ends ${running}, next ${next}: ${JSON.stringify(cards)}`,

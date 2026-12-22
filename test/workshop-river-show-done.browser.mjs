@@ -74,7 +74,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').click()`);
           await until(`${cards}.length === 10`, 5000);
           const metas = await evaluate(
-            `${cards}.map((c) => c.querySelector('.bx-sc-meta-text')?.textContent.trim() ?? '')`,
+            `${cards}.map((c) => c.querySelector('.bx-sc-row-state')?.textContent.trim() ?? '')`,
           );
           // A done card says its kind and done, no hours, waits or finish.
           assert.deepEqual(

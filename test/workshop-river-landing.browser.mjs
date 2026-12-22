@@ -21,7 +21,7 @@ const WORDS = {
     failed: '1 check failed',
     checksOf: 'checks 4/6',
     waiting: 'waiting',
-    landed: 'Train #99 · landed ',
+    landed: '✓ Train Alpha#99 · landed ',
     newTab: 'opens in a new tab',
     panelPrs: 'Pull requests',
     panelChecks: 'Checks',
@@ -31,7 +31,7 @@ const WORDS = {
     failed: '1 controllo fallito',
     checksOf: 'controlli 4/6',
     waiting: 'in attesa',
-    landed: 'Treno #99 · atterrato alle ',
+    landed: '✓ Treno Alpha#99 · atterrato alle ',
     newTab: 'si apre in una nuova scheda',
     panelPrs: 'Pull request',
     panelChecks: 'Controlli',
@@ -165,13 +165,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(rows.map(([state]) => state).sort(), ['failed', 'failed', 'running', 'waiting']);
           assert.ok(!rows.some(([, icon]) => icon === 'no icon'), 'each PR starts with its state icon');
           assert.equal(new Set(rows.map(([, icon]) => icon)).size, 3, 'each state its own icon');
-          assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
-          // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
+          const pastText = await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'));
+          assert.ok(pastText.includes(w.landed), pastText);
+          // F-181-T18: the past is grouped by train, and a train of today has no day line (F-238-T04).
           assert.deepEqual(
             await evaluate(
               `[...document.querySelectorAll('[data-testid="wg-river"] [data-zone="past"] .bx-rv-dayline')].map((l) => [!!l.querySelector('bx-icon[name="calendar"] svg'), l.textContent.trim().length > 0])`,
             ),
-            [[true, true]],
+            [],
           );
           await evaluate(AXE_SOURCE);
           for (const width of [1440, 320]) {

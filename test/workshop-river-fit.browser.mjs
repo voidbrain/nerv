@@ -76,6 +76,7 @@ async function onRiver(language, work) {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',
+      prs: [],
       trains: [99, 100].map((n) => ({
         repo: 'alpha',
         number: n,

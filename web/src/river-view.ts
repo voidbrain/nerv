@@ -291,10 +291,10 @@ function storedFlag(key: string): boolean {
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
         class="rv-river"
-        (wheel)="$event.deltaY < 0 && reachPast()"
+        (wheel)="reachPast($event.deltaY < 0)"
         (touchstart)="touchFrom = $event.touches[0]?.clientY ?? 0"
-        (touchmove)="($event.touches[0]?.clientY ?? 0) - touchFrom > 24 && reachPast()"
-        (keydown)="PAST_KEYS.has($event.key) && reachPast()"
+        (touchmove)="reachPast(($event.touches[0]?.clientY ?? 0) - touchFrom > 24)"
+        (keydown)="reachPast(PAST_KEYS.has($event.key))"
         (click)="pastPressed($event)"
         [class.rv-past-more]="pastMore()"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
@@ -473,10 +473,10 @@ function storedFlag(key: string): boolean {
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
-      /* The plan column: 320 px as drawn (matrix-1440.png) once its panels are Bricks' dock (F-261-T01); narrower than
-         340 px a day with a night and a session overlaps the next in the calendar. */
+      /* The plan column is the drawing's 400 px (matrix-1440.png): narrower, a calendar day with a night and a session
+         overlaps the next, until its panels are Bricks' dock (F-261-T01). */
       .rv-wrap:has(.rv-plan) {
-        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-columns: minmax(0, 1fr) 400px;
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
@@ -574,6 +574,10 @@ function storedFlag(key: string): boolean {
       white-space: normal;
       text-wrap: balance;
       text-align: end;
+    }
+    /* The page's own paragraph size is not the board's: a lander's and a train's name are the size of their card. */
+    .rv-river ::ng-deep bx-landing-board p {
+      font-size: inherit;
     }
     /* F-238-T04: a stacked card's second line is one line: what the step is gives way, its finish never. */
     .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-row-state {
@@ -1168,9 +1172,9 @@ export class RiverView {
   }
   protected readonly PAST_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
   protected touchFrom = 0;
-  /** A reader going up from the River's top asks for the older past. */
-  protected reachPast(): void {
-    if ((this.host.nativeElement.querySelector('.bx-rv-scroll')?.scrollTop ?? 0) <= 0) this.pastAll.set(true);
+  /** A reader going up from the River's top asks for the older past. No value: a listener's false stops the event. */
+  protected reachPast(up: boolean): void {
+    if (up && (this.host.nativeElement.querySelector('.bx-rv-scroll')?.scrollTop ?? 0) <= 0) this.pastAll.set(true);
   }
   /** "~11:20" on a train's card, the day too when it is not today; none for a failed train, or one later than that. */
   private mergesAt(x: LandingTrainView): string | undefined {
@@ -2246,7 +2250,7 @@ export class RiverView {
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
       // The head's "3/10", as drawn; a batch with skipped steps needs the word ("1 done, 3 skipped of 5").
       done: this.plan().some((b) => b.steps.some((s) => s.skipped)) ? t.rvDone : '',
-      hoursLeft: t.rvHoursLeft,
+      hoursLeft: t.rvHoursLeftShort,
       landing: t.rvLanding,
       started: t.rvTrainStarted,
       // F-181-T21: the what-if's summary line and the A/B split (🧱 Bricks F-033-T12).

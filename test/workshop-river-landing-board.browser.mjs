@@ -230,6 +230,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               ['8', '11'],
             ],
           );
+          // Owner 2026-12-22, on real data: nothing that matters is cut, a card says its step's ID without the project
+          // its icon stands for (the hover and the accessible name say it), and no words stand over a batch.
+          const cut = `[...document.querySelectorAll('[data-testid="wg-river"] :is([data-batch-id$="-b1"] .bx-bb-meta, .bx-sc-meta-text, [data-row="landers"] .bx-lb-head > *)')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.1; }).map((e) => e.textContent.trim())`;
+          assert.deepEqual(await evaluate(cut), [], 'cut');
+          const cards = await evaluate(
+            `[...document.querySelectorAll('[data-testid="wg-river"] [data-batch-id="q3-b1"] bx-step-card button')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), c.title.split(' ')[0], c.getAttribute('aria-label').split(' · ')[0]])`,
+          );
+          assert.deepEqual(
+            cards.find((/** @type {string[]} */ c) => c[0] === 'F-003-T03'),
+            ['F-003-T03', 'Harness:F-003-T03', 'Harness'],
+          );
+          assert.equal(await evaluate(`!!document.querySelector('[data-lands-for]')`), false);
+          // Each arrow is at least 3:1 against the page.
+          const contrast = await evaluate(`(() => {
+            const paint = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+            const light = (c) => { const [r, g, b] = paint(c).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+            const page = light(getComputedStyle(document.documentElement).getPropertyValue('--panel'));
+            return [...${board}.querySelectorAll('svg path')].map((p) => getComputedStyle(p).stroke).filter((c) => c !== 'none').map((c) => { const l = light(c); return (Math.max(l, page) + 0.05) / (Math.min(l, page) + 0.05); });
+          })()`);
+          assert.ok(contrast.length > 0 && Math.min(...contrast) >= 3, JSON.stringify(contrast));
           // Bottom up: queue heads, the now line, landers as wide as and over a queue column, trains over their lander.
           const at = await evaluate(`(() => {
             const box = (e) => { const b = e.getBoundingClientRect(); return { left: Math.round(b.left), width: Math.round(b.width), top: b.top, bottom: b.bottom }; };
@@ -275,7 +295,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const river = document.querySelector('[data-testid="wg-river"] bx-river');
             return {
               repos: [...${board}.querySelectorAll('.bx-lb-repo')].map((r) => r.dataset.repo),
-              tabs: [...${board}.querySelectorAll('[role="tab"]')].length,
+              tabs: [...${board}.querySelectorAll('[role="tab"]')].map((t) => t.textContent.trim()),
+              tabRows: new Set([...${board}.querySelectorAll('[role="tab"]')].map((t) => Math.round(top(t)))).size,
               from: ${board}.querySelector('.bx-lb-from').textContent.replace(/\\s+/g, ' ').trim(),
               tops: [
                 ${board}.querySelector('[role="tablist"]'),
@@ -286,7 +307,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               ].map(top),
             };
           })()`);
-          assert.deepEqual([phone.repos, phone.tabs], [['alpha'], 3]);
+          assert.deepEqual(phone.repos, ['alpha']);
+          assert.deepEqual(
+            phone.tabs.map((/** @type {string} */ t) => t.replace(/ ✗.*/, '')),
+            [`${REPOS[0].emoji} NERV`, '🧱 Bricks', '🦺 Harness'],
+          );
+          assert.equal(phone.tabRows, 1, 'the tabs on one row');
           assert.equal(phone.from, `↑ ${language === 'it' ? 'da' : 'from'} Q-01, Q-02, Q-03, Q-04`);
           assert.deepEqual(
             phone.tops,

@@ -21,11 +21,11 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'running now', lander: 'Lander' },
+  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'Invented step 3 now ~', lander: 'Lander' },
   it: {
     finished: 'Passi finiti',
     head: 'Q-02 claude',
-    now: 'in corso ora',
+    now: 'Invented step 3 ora ~',
     lander: 'Lander',
   },
 };
@@ -150,7 +150,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(heads.includes('claude') && !heads.includes('opencode-local'), heads);
           const folded = await evaluate(text(river));
           assert.ok(folded.includes(w.finished), folded);
-          assert.ok(all.includes(w.now), 'the reported step runs now');
+          assert.ok(all.includes(w.now), all);
           const landing = await evaluate(text(`${river} [data-testid="rv-board"]`));
           assert.ok(landing.includes(w.lander), landing);
           assert.ok(landing.includes('#7') && landing.includes('#8'), landing);

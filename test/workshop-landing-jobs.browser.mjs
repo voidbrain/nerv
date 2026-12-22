@@ -1,7 +1,7 @@
 // @ts-check
 // F-191-T13, F-238-T04: a train in flight names its failed CI job, a link to its run, on the landing board, and in
 // its panel its expected merge time (its start plus the measured landing time, F-170-T24); its other jobs and reruns
-// come back to the panel with F-238-T09; the PR of NERV's own landing waits on
+// come back to the panel with F-238-T10; the PR of NERV's own landing waits on
 // its repository's lander card; the home Agenda card has one line per train in flight, and the line opens the Workshop's
 // river at the landing board. Italian and English; axe clean. In Chrome (run `npm run build`
 // first). Neutral invented data.
@@ -21,11 +21,13 @@ const WORDS = {
   en: {
     expected: 'merge expected',
     agenda: 'Train #101',
+    nerv: 'NERV landing',
     progress: 'In progress',
   },
   it: {
     expected: 'merge previsto',
     agenda: 'Treno #101',
+    nerv: 'Atterraggio NERV',
     progress: 'In corso',
   },
 };
