@@ -51,6 +51,7 @@ import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type St
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
+import { withTaken, type TakenSteps } from './step-taken.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -100,6 +101,8 @@ export interface QueueSupervisorDeps {
   stopJob?(queue: number): Promise<unknown>;
   /** F-185-T11: a repository's open PR count (absent: not checked). */
   openPrs?(repo: string): OpenPrCount;
+  /** B-516-T01: a repository's open PRs and claims as GitHub has them now; rejects when unread (absent: not asked). */
+  taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
   notify?(message: string): void;
@@ -213,6 +216,7 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
+    takenUnread: (repo: string, why: string) => `the open PRs and claims of ${repo} cannot be read (${why})`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
@@ -304,6 +308,7 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
+    takenUnread: (repo: string, why: string) => `le PR aperte e le rivendicazioni di ${repo} non si leggono (${why})`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
@@ -1612,7 +1617,7 @@ export class QueueSupervisor {
       else if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
       else candidates.push(s.step);
     }
-    const running = this.locks();
+    let running = this.locks();
     const batches = new Map(this.store.batches());
     batches.set(queue, candidates);
     // gh runs only for free repositories: nextInQueue skips a held one before it reads its count.
@@ -1623,15 +1628,39 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
-    const next = nextInQueue(queue, nodes, {
-      batches,
-      running,
-      // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
-      verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
-      ...(openPrs ? { openPrs } : {}),
-      ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
-      now: ctx.now,
-    });
+    const pick = (from: readonly WorkGraphNode[]) =>
+      nextInQueue(queue, from, {
+        batches,
+        running,
+        // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
+        verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
+        ...(openPrs ? { openPrs } : {}),
+        ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
+        now: ctx.now,
+      });
+    let next = pick(nodes);
+    // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
+    // there gives way to the next. Unread is unknown ownership: nothing starts.
+    if (this.deps.taken) {
+      const taken = new Map<string, TakenSteps>();
+      const asked = new Set<string>();
+      let live = nodes;
+      while (next.step && !asked.has(next.step)) {
+        const step = next.step;
+        const repo = step.slice(0, step.indexOf(':'));
+        try {
+          if (!taken.has(repo)) taken.set(repo, await this.deps.taken(repo));
+        } catch (e) {
+          st.waiting = next.waiting;
+          st.causes = ['other'];
+          return void (st.wait = this.words.takenUnread(repo, e instanceof Error ? e.message : String(e)));
+        }
+        asked.add(step);
+        live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
+        running = this.locks();
+        next = pick(live);
+      }
+    }
     st.waiting = next.waiting;
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;

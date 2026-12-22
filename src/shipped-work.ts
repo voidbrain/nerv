@@ -50,7 +50,8 @@ export class ShippedReader {
 
   /**
    * B-445-T05: the open PRs of `repos` as `read` gives merged ones, by title and head branch (a branch is lower case:
-   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing.
+   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing,
+   * unless a coding job opened it (B-516-T01: a docs step's work is its docs).
    */
   readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
     return this.readAll('open', repos);
@@ -101,7 +102,11 @@ export class ShippedReader {
           ]),
         ) as MergedPr[];
         const list = prs
-          .filter((pr) => pr.files.some((f) => !f.path.startsWith('docs/')))
+          .filter(
+            (pr) =>
+              pr.files.some((f) => !f.path.startsWith('docs/')) ||
+              (state === 'open' && pr.headRefName.startsWith('coding/')),
+          )
           .map((pr) => ({
             repo,
             ref: `PR #${pr.number}`,

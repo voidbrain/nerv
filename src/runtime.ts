@@ -192,6 +192,7 @@ import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
+import { readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
 import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
@@ -2017,6 +2018,8 @@ export class Runtime implements StoreApi {
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      // B-516-T01: a test that fakes the count runs no gh.
+      ...(this.testOpenPrs ? {} : { taken: (repo: string) => readTaken(repo) }),
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
