@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-551",
+  "id": "B-552",
   "kind": "bug",
   "title": "An approved action for another base can run a second time when its result cannot be recorded",
   "priority": "P1",
