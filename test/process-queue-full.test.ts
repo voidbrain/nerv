@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Runtime } from '../src/runtime.ts';
 import { MAX_CHILD_REQUESTS, ProcessClient } from '../src/process-client.ts';
+import { makeServer } from '../src/server.ts';
+import { RequestError, Session } from '../web/src/session.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -65,10 +67,11 @@ test('B-436-T01: concurrent approvals.pending calls beyond the bound share one r
 test('B-436-T01: an approvals.pending that times out is retried once, with one warning a minute', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-b436-retry-'));
   const file = join(dir, 'late.mjs');
-  // Ignores every odd request (the child is busy) and answers every even one.
+  // Answers every odd request late, after the caller's 100 ms (the child is busy), and every even one at once. B-436-T07:
+  // it used to drop the odd ones, which no child does; a read asked again now joins the one still unanswered.
   writeFileSync(
     file,
-    "let n=0;process.on('message',(m)=>{if(++n%2)return;process.send({jsonrpc:'2.0',id:m.id,result:[]});});" +
+    "let n=0;process.on('message',(m)=>{setTimeout(()=>process.send({jsonrpc:'2.0',id:m.id,result:[]}),++n%2?200:0);});" +
       "process.on('disconnect',()=>process.exit(0));process.send({nerv:'ready'});",
   );
   const c = new ProcessClient(pathToFileURL(file), [], 'nervous', 100);
@@ -84,5 +87,77 @@ test('B-436-T01: an approvals.pending that times out is retried once, with one w
     console.warn = warn;
     await c.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('B-436-T07: a stalled process holds one place for each thing a page reads, every read ends, and other calls go on', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-b436-t07-'));
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  const token = 'f'.repeat(32);
+  const server = makeServer(runtime, token);
+  let child: ReturnType<typeof stall> | undefined;
+  try {
+    await runtime.ready();
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const session = new Session({
+      fetch: (input, init) => fetch(origin + String(input), init),
+      pause: async () => void (await wait(5)),
+      appStorage: () => undefined,
+      tabStorage: () => undefined,
+      installed: false,
+      userAgent: 'test',
+    });
+    assert.equal(await session.signIn(token), null);
+    child = stall(runtime);
+    (runtime.nervous as unknown as { timeoutMs: number }).timeoutMs = 60;
+    const paths = [
+      'reminders/pending',
+      'approvals',
+      'sorties',
+      'inbox',
+      'push/status',
+      'batteries',
+      'coding/jobs',
+      'memory',
+      'bases',
+      'status',
+    ];
+    const ends = await Promise.all(
+      paths.map((path) =>
+        Promise.race([
+          session.request(path).then(
+            () => 'answered',
+            (e: unknown) => (e instanceof RequestError ? e.message : String(e)),
+          ),
+          wait(15_000).then(() => 'still waiting'),
+        ]),
+      ),
+    );
+    assert.deepEqual([...new Set(ends)], ['NERV did not answer in time.']);
+    const held = child.held.map(({ message }) => {
+      const { method, params } = message as { method: string; params: unknown };
+      return `${method} ${JSON.stringify(params)}`;
+    });
+    assert.deepEqual(
+      held.filter((h, i) => held.indexOf(h) !== i),
+      [],
+      'nothing is asked twice while the first is unanswered',
+    );
+    // Writes never join: each is its own request.
+    const add = () => runtime.nervous.call('lists.toggle', { itemId: 'x' }).catch(() => undefined);
+    const before = child.held.length;
+    await Promise.all([add(), add()]);
+    await add();
+    assert.equal(child.held.length, before + 3);
+    // Once it answers again, the page reads as before.
+    (runtime.nervous as unknown as { timeoutMs: number }).timeoutMs = 5000;
+    child.release();
+    assert.ok(await session.request('reminders/pending'));
+  } finally {
+    child?.release();
+    await new Promise<void>((done) => (server.close(() => done()), server.closeAllConnections()));
+    await runtime.close();
+    rmSync(home, { recursive: true, force: true });
   }
 });

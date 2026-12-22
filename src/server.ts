@@ -2208,9 +2208,10 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      // B-436-T06: the queue was full: the page waits and asks again. Only a read: a write may have done part of its work.
-      if (req.method === 'GET' && e instanceof RpcFault && e.code === -32004)
-        reply(503, { error: e.message, waiting: true });
+      // B-436-T06, B-436-T07: the queue was full, or no answer came in time (`late`): the page waits and asks again.
+      // Only a read: a write may have done part of its work, or its outcome is not known.
+      if (req.method === 'GET' && e instanceof RpcFault && (e.code === -32004 || e.code === -32001))
+        reply(503, { error: e.message, waiting: true, ...(e.code === -32001 ? { late: true } : {}) });
       else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };
