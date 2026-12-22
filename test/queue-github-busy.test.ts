@@ -198,7 +198,7 @@ async function queues(
   const db = new DatabaseSync(':memory:');
   const store = new QueueStore(db);
   const at = { now: Date.parse('2030-01-08T09:00:00Z') };
-  const github: { count: number | null; calls: number } = { count: options.start ?? 0, calls: 0 };
+  const github: { count: number | null; calls: number; partial?: boolean } = { count: options.start ?? 0, calls: 0 };
   const newReader = () =>
     new WaitingChecks(
       async () => {
@@ -249,7 +249,8 @@ async function queues(
     quiet: () => quiet.on,
     timeZone: () => 'UTC',
     now: () => new Date(at.now),
-    waitingChecks: (repos: readonly string[]) => reader.read(repos),
+    waitingChecks: async (repos: readonly string[]) =>
+      github.partial ? { count: 1, oldest: null, unread: ['beta'] } : reader.read(repos),
     ...(options.limit !== undefined ? { waitingChecksLimit: options.limit } : {}),
   } as unknown as QueueSupervisorDeps;
   let supervisor = new QueueSupervisor(deps);
@@ -485,6 +486,25 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
       await h.tick(5);
       assert.deepEqual(h.levels, ['info', 'info']);
     }
+  });
+
+  it('F-260-T03: a count that misses a repository after a restart does not end the hold', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    for (let i = 0; i < 24; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info', 'important']);
+    h.restart();
+    h.github.partial = true;
+    await h.tick(1);
+    assert.deepEqual(h.started, [A, B], 'the low count lets both start');
+    for (const job of ['job-1', 'job-2'])
+      h.store.grants.endJob(job, 'failed', 'claude exit 1: Claude AI usage limit reached', new Date(h.at.now), {
+        cause: 'quota',
+        resetAt: new Date(h.at.now + 60_000).toISOString(),
+      });
+    h.github.partial = false;
+    for (let i = 0; i < 40; i++) await h.tick(3);
+    assert.deepEqual(h.levels, ['info', 'important'], 'the same hold: never said again');
   });
 
   it('silences its own late notices, never those of a queue that is not held', async () => {
