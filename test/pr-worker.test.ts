@@ -1,0 +1,136 @@
+// B-436-T03: an approved push and its PR run beside the nervous process's event loop: while a slow git push or gh runs,
+// every other call is answered. Before it, each push held approvals.pending, Telegram delivery and the pages' reads,
+// and the waiting calls filled the queue. Invented data only; git and gh are fakes in front of PATH.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { test } from 'node:test';
+import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { Runtime } from '../src/runtime.ts';
+import { removeDir, scope } from './fixtures/teardown.ts';
+
+for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
+const skip = process.platform === 'win32' ? 'the fake git and gh are shell scripts' : false;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** A finished job in a repository with a bare remote, its Open PR card on a real Runtime, and the fakes in PATH. */
+async function setup(fakes: { push: string; gh: string }) {
+  const own = scope('pr-worker');
+  const root = own.add(mkdtempSync(join(tmpdir(), 'nerv-b436t03-')), removeDir);
+  const repo = join(root, 'sample');
+  const remote = join(root, 'remote.git');
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+  git('init', '-q', '--bare', '-b', 'main', remote);
+  git('init', '-q', '-b', 'main', repo);
+  git('-C', repo, 'config', 'user.email', 'test@example.invalid');
+  git('-C', repo, 'config', 'user.name', 'Test');
+  writeFileSync(join(repo, 'index.ts'), 'export const value = 1;\n');
+  git('-C', repo, 'add', '.');
+  git('-C', repo, 'commit', '-qm', 'init');
+  git('-C', repo, 'remote', 'add', 'origin', remote);
+  git('-C', repo, 'push', '-q', 'origin', 'main');
+  const job = await runCodingJobInWorktree(
+    { repoId: 'sample', jobId: 'slow', prompt: 'Bump the value' },
+    [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+    async (worktree) => {
+      writeFileSync(join(worktree, 'index.ts'), 'export const value = 2;\n');
+      git('-C', worktree, 'commit', '-qam', 'bump');
+      return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+    },
+  );
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  const fake = (name: string, script: string) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  fake('git', `if [ "$1" = push ]; then ${fakes.push}; fi\nexec '${real}' "$@"`);
+  fake('gh', fakes.gh);
+  const home = join(root, 'home');
+  mkdirSync(home);
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ timeZone: 'UTC' }));
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  let runtime: Runtime;
+  try {
+    runtime = own.add(new Runtime(join(home, 'nerv.sqlite'), undefined, home), (r) => r.close());
+    await runtime.ready();
+  } finally {
+    process.env.PATH = path;
+  }
+  const head = git('-C', job.worktreePath, 'rev-parse', 'HEAD');
+  const sortieId = await runtime.nervous.call('sorties.open', { title: 'Open the PR' });
+  const card = (await runtime.nervous.call('actions.act', {
+    sortieId,
+    tool: 'coding.push_pr',
+    stage: 'production',
+    args: {
+      worktreePath: job.worktreePath,
+      branch: job.branch,
+      baseBranch: 'main',
+      title: 'Bump the value',
+      diffSummary: job.diffSummary,
+      head,
+    },
+  })) as { approvalId?: string };
+  assert.ok(card.approvalId, 'the push waits on a card');
+  return {
+    runtime,
+    approvalId: card.approvalId,
+    head,
+    pushed: () => git('ls-remote', '--heads', remote, job.branch).split('\t')[0],
+    close: () => own.close(),
+  };
+}
+
+test(
+  'B-436-T03: while an approved push and its PR take seconds, the nervous process answers every other call',
+  {
+    skip,
+  },
+  async () => {
+    const url = 'https://example.invalid/org/sample/pull/9';
+    const t = await setup({ push: 'sleep 2', gh: `sleep 1\necho ${url}` });
+    try {
+      let done = false;
+      const decided = t.runtime.decide(t.approvalId, 'approve', 'cli').finally(() => (done = true));
+      await wait(300);
+      let slowest = 0;
+      let asked = 0;
+      while (!done) {
+        const start = Date.now();
+        await t.runtime.nervous.call('reminders.pending');
+        await t.runtime.nervous.call('approvals.pending', { limit: 20 });
+        slowest = Math.max(slowest, Date.now() - start);
+        asked++;
+        await wait(50);
+      }
+      const { result, error } = await decided;
+      assert.equal(error, undefined);
+      assert.equal((result as { prUrl?: string }).prUrl, url);
+      assert.equal(t.pushed(), t.head, 'the approved commit is on the remote');
+      assert.ok(slowest < 1000, `the slowest answer took ${slowest} ms`);
+      assert.ok(asked > 5, `asked ${asked} times during the push`);
+    } finally {
+      await t.close();
+    }
+  },
+);
+
+test('B-436-T03: a refused push comes back with the words of git, and nothing is opened', { skip }, async () => {
+  const t = await setup({
+    push: 'echo "remote: Permission denied to sample" >&2; exit 1',
+    gh: 'echo opened >&2; exit 9',
+  });
+  try {
+    const { result, error } = await t.runtime.decide(t.approvalId, 'approve', 'cli');
+    assert.equal(result, undefined);
+    assert.match(error ?? '', /Permission denied to sample/);
+    assert.equal(t.pushed(), '');
+  } finally {
+    await t.close();
+  }
+});
