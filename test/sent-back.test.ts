@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { landingBoard } from '../src/landing-board.ts';
 import { LandingZoneReader, type LandingZoneView } from '../src/landing-zone.ts';
-import { firstFinding } from '../src/queue-land.ts';
+import { firstFinding, prSentBack } from '../src/queue-land.ts';
 import { riverReturns, type ReturnBatch, type ReturnStep } from '../src/river-returns.ts';
 // @ts-expect-error a plain ES module tool without types
 import { buildComment } from '../tools/post-review.mjs';
@@ -94,6 +94,33 @@ describe('F-241-T08 a PR sent back, from the reader to the River', () => {
     const comments = [say('CHANGES'), ...Array.from({ length: 99 }, () => ({ body: 'x', authorAssociation: 'NONE' }))];
     assert.deepEqual(await lines(pr({ comments })), []);
   });
+  it('comments too large or too slow to read do not take the zone down: the list is read without them', async () => {
+    const tooMuch = [
+      Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }),
+      Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGTERM' }),
+    ];
+    for (const error of tooMuch) {
+      const asked: string[] = [];
+      const reader = new LandingZoneReader(
+        (args) => {
+          const fields = args[args.indexOf('--json') + 1]!;
+          asked.push(`${args[1]} ${fields.split(',').includes('comments')}`);
+          if (fields.split(',').includes('comments')) throw error;
+          const { comments: _, ...row } = pr({ number: args[1] === 'view' ? 9 : 17 });
+          return JSON.stringify(args[1] === 'view' ? row : [row]);
+        },
+        () => Date.parse('2030-01-07T09:00:00Z'),
+        () => null,
+      );
+      const repos = { allowlist: () => ['beta'], solution: async () => ['beta'] };
+      const view = await reader.read(repos, [{ repo: 'beta', pr: 9 }]);
+      assert.deepEqual(view.state === 'ready' && view.prs.map((p) => [p.number, p.sentBack]), [
+        [17, undefined],
+        [9, undefined],
+      ]);
+      assert.deepEqual(asked, ['list true', 'list false', 'view true', 'view false']);
+    }
+  });
   it('nobody is on it only when its step is known, free and in no batch, and everything was read', async () => {
     const row = pr({ comments: [say('CHANGES')] });
     for (const batches of [[], batch({ done: true, pr: 17 }), batch({ skipped: true })])
@@ -143,6 +170,25 @@ describe('F-241-T08 the first finding, as one plain sentence', () => {
       'src/a.ts:3 sends the page to all, see /api/‹id›.',
     );
     assert.ok(!/[<\n]/.test(of('1. A <img src=x onerror=alert(1) and <script>y</script> stay.')!));
+  });
+  it('does not end at an abbreviation, nor cut an emoji in two', () => {
+    assert.equal(of('1. The list, e.g. `Open`, is empty. More.'), 'The list, e.g. Open, is empty.');
+    assert.doesNotMatch(of(`1. ${'x'.repeat(198)}🧱🧱🧱`)!, /\p{Cs}/u);
+  });
+  it('reads a very long comment in a moment, and no piece of a secret where it stops', () => {
+    const n = 60_000;
+    for (const long of ['[', '![', '<a ', '`', '*', '"token', 'TOKEN', '\n', '1. x\n \n', '- a\n', '(e.g. '].map((x) =>
+      x.repeat(n / x.length),
+    ))
+      for (const findings of [long, `1. The list is empty.${long}`]) {
+        const at = performance.now();
+        prSentBack(pr({ comments: [say('CHANGES', { findings })] }));
+        const ms = performance.now() - at;
+        assert.ok(ms < 300, `${JSON.stringify(long.slice(0, 9))}: ${Math.round(ms)} ms`);
+      }
+    const secret = 'ghp_' + 'a1'.repeat(18);
+    for (let pad = 3700; pad < 4000; pad++)
+      assert.ok(!/ghp_/.test(of(`${' '.repeat(pad)}x\n1. The log says ${secret}`) ?? ''), String(pad));
   });
   it('hides a secret before it cuts, at 200 characters', () => {
     const secret = 'ghp_' + 'a1'.repeat(18);
