@@ -20,7 +20,6 @@ import { Session } from './session.ts';
         class="switch"
         data-testid="base-switcher"
         aria-haspopup="menu"
-        [attr.aria-expanded]="open()"
         (click)="show()"
       >
         {{ t().baseSwitcher }}
