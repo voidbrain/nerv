@@ -7,6 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { knownActionFailure } from '../src/action-failure.ts';
+import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
+import { CoordinatorAuthorityError } from '../src/coordinator-authority.ts';
+import type { CodingJobs } from '../src/coding-job-runner.ts';
+import { laneCardArgs } from '../src/lanes.ts';
+import type { WorkerLease } from '../src/worker-jobs.ts';
 import { defaultPolicy } from '../src/policy.ts';
 import { RuntimeApprovals, type RuntimeApprovalsHost } from '../src/runtime-approvals.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -245,5 +250,116 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     assert.deepEqual(h.told(), [EN]);
     assert.equal(h.store.sortie(sortie)?.status, 'failed');
     assert.equal(h.store.list().length, 0);
+  });
+
+  // Review of 2867e9ba: a base that lost the main role while it was stopped cannot know whether the new main ran it.
+  describe('only the main base takes an approval back', () => {
+    const role = (h: ReturnType<typeof setup>, mode: 'active' | 'standby', lease = 0) => {
+      h.store.db.exec(COORDINATOR_STATE_SCHEMA);
+      h.store.db.prepare('DELETE FROM coordinator_state').run();
+      h.store.db
+        .prepare(
+          'INSERT INTO coordinator_state(id,coordinator_epoch,coordinator_fence,replication_mode,lease_expires_at) VALUES(1,1,1,?,?)',
+        )
+        .run(mode, lease);
+    };
+    const pass = (h: ReturnType<typeof setup>) => {
+      try {
+        h.store.tick();
+      } catch (e) {
+        assert.ok(e instanceof CoordinatorAuthorityError);
+      }
+      h.store.expire();
+    };
+
+    for (const [why, mode, lease] of [
+      ['a standby', 'standby', 0],
+      ['a base whose lease ran out while it was stopped', 'active', 1],
+    ] as const)
+      it(`${why} says and changes nothing; once it is the main base it tells the owner, once`, () => {
+        const h = setup();
+        const sortie = h.sortie(OWNER_SOURCE);
+        const id = h.add(sortie);
+        h.store.ledger.decide(id, 'approve', 'telegram');
+        role(h, mode, lease);
+        h.restart();
+        pass(h);
+        assert.deepEqual(h.told(), []);
+        assert.deepEqual(h.failed(sortie), []);
+        assert.equal(h.store.sortie(sortie)?.status, 'open');
+        role(h, 'active');
+        pass(h);
+        pass(h);
+        assert.deepEqual(h.told(), [EN]);
+        assert.equal(h.store.sortie(sortie)?.status, 'failed');
+        role(h, 'standby');
+        pass(h);
+        role(h, 'active');
+        pass(h);
+        assert.deepEqual(h.told(), [EN], 'not again after it lost and got back the role');
+      });
+
+    it('a standby does not resume a chat request whose approved action it cannot know about', () => {
+      const h = setup();
+      const sortie = h.sortie(MISATO_SOURCE);
+      const id = h.add(sortie);
+      h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
+      h.store.ledger.decide(id, 'approve', 'telegram');
+      role(h, 'standby');
+      assert.equal(h.store.claimResume(sortie), null);
+      role(h, 'active');
+      assert.equal(h.store.claimResume(sortie)!.decisions[0]!.notRun, true);
+    });
+  });
+
+  it('a resumed request leaves a card made for another base to its worker job', () => {
+    const h = setup();
+    const sortie = h.sortie(MISATO_SOURCE);
+    const id = h.add(sortie);
+    h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
+    h.store.ledger.decide(id, 'approve', 'telegram');
+    h.store.workerJobs.approval = () => ({ id: 'invented' }) as unknown as WorkerLease;
+    h.store.claimResume(sortie);
+    assert.deepEqual(h.failed(sortie), []);
+  });
+
+  it('a Reject of a package card taken back still ends the package request, once', () => {
+    const h = setup();
+    const pkg = { runId: 'job-invented', name: 'tiny-date', version: '1.2.3' };
+    const args = { ...pkg, jobId: 'job-invented', repoId: 'invented', branch: 'coding/x', dev: false, why: 'dates' };
+    const { approvalId } = h.store.runAction(h.sortie(OWNER_SOURCE), {
+      tool: 'coding.install_package',
+      args,
+      stage: 'production',
+    });
+    h.approveAndStop(approvalId!);
+    const told: unknown[] = [];
+    h.store.codingJobs = { refusePackage: (card: unknown) => told.push(card) } as unknown as CodingJobs;
+    assert.equal(decisionText(h.store.decide(approvalId!, 'approve', 'telegram')), EN);
+    assert.deepEqual(h.store.decide(approvalId!, 'reject', 'telegram'), { decision: 'reject' });
+    h.store.decide(approvalId!, 'reject', 'telegram');
+    assert.deepEqual(told, [pkg]);
+  });
+
+  it('a lane whose card was taken back can ask for its card again', () => {
+    const h = setup();
+    const lane = h.store.lanes.propose(
+      {
+        refs: [{ repo: 'invented', step: 'F-001-T01', blobs: { 'docs/work/tasks/F-001-T01.json': 'a'.repeat(40) } }],
+        runner: 'opencode',
+        model: 'invented:7b',
+        jobs: 1,
+        until: new Date(Date.now() + 3_600_000),
+      },
+      { allowlist: ['invented'], dayUsd: 5 },
+    );
+    h.store.lanes.claimCard(lane.id);
+    const { approvalId } = h.store.runAction(h.sortie(OWNER_SOURCE), {
+      tool: 'lane.approve',
+      args: { ...laneCardArgs(lane) },
+      stage: 'production',
+    });
+    h.approveAndStop(approvalId!);
+    assert.equal(h.store.lanes.claimCard(lane.id).state, 'pending');
   });
 });
