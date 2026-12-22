@@ -292,6 +292,7 @@ function storedFlag(key: string): boolean {
         [trains]="trains()"
         [nowLabel]="nowLabel()"
         [nowTime]="nowTime()"
+        [next]="t().rvNextBand"
         [(poolView)]="poolView"
         [poolRowLimit]="5"
         [blockers]="blockers()"
