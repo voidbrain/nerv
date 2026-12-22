@@ -4,7 +4,7 @@
   "parent": "B-561",
   "title": "Failing tests first: a claude coding job can start only the Explore helper, and its tokens are counted",
   "goal": "Failing tests first: a claude coding job can start only the Explore helper, and its tokens are counted",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "A claude job can start Explore and no other helper type: another built-in one, a project's .claude/agents, a plugin's and Workflow are refused, and so is a type NERV does not know",
     "Explore cannot edit or write files or start a helper of its own; the job hook, sandbox, stop and budget reach it",
@@ -13,7 +13,11 @@
   "dependsOn": [],
   "resources": [
     "src/coding-agents.ts",
+    "src/job-commands.ts",
+    "src/job-command-hook.ts",
     "test/coding-agents.test.ts",
+    "test/job-commands.test.ts",
+    "docs/decisions/lane-approval.md",
     "docs/work/records/B-561.md",
     "docs/work/tasks/B-561-T01.json"
   ],
