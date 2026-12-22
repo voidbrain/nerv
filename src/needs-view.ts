@@ -5,6 +5,7 @@
  * here decides on its own. Plain TypeScript, no framework; Italian and English.
  */
 import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
+import { startColourText } from './print-colour.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 
 /** The Sync Ratio a card must reach to pass without the owner (dashboard.js SCROLLS.syncThreshold). */
@@ -53,6 +54,9 @@ export interface MemoryCard {
 }
 
 export type NeedCard = SingleCard | MemoryCard;
+
+/** The cards src/store-sorties.ts approves only by a tap in Telegram: a lane (F-223-T09), a queue card (B-545). */
+const TELEGRAM_ONLY = new Set(['lane.approve', 'queue.allow', 'queue.allow_night']);
 
 const WORDS = {
   en: {
@@ -158,7 +162,12 @@ export function needCards(
       sortie: a.sortie,
       sortieTitle: title(a.sortieId),
       tool: a.tool,
-      args: githubCardText(a.tool, a.args, language) ?? JSON.stringify(a.args, null, 1),
+      args: [
+        githubCardText(a.tool, a.args, language) ?? JSON.stringify(a.args, null, 1),
+        startColourText(a.tool, a.args, language),
+      ]
+        .filter((line) => line !== null)
+        .join('\n'),
       pattern: a.pattern,
       effect: a.effect,
       sync: a.sync
@@ -174,7 +183,7 @@ export function needCards(
       reason: a.reason,
       expires: a.expires,
       fix: a.tool === 'memory.remember' ? fixOf(a.args) : null,
-      approveOnlyIn: a.tool === 'lane.approve' ? w.approveInTelegram : null,
+      approveOnlyIn: TELEGRAM_ONLY.has(a.tool) ? w.approveInTelegram : null,
       land: a.tool === 'github.land_pr' && Number.isSafeInteger(a.args.pr) ? Number(a.args.pr) : null,
     };
   });

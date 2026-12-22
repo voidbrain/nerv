@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-537-T02",
+  "parent": "B-537",
+  "title": "The local answer reads and says what it is; it changes nothing",
+  "goal": "A base that answers without the main one runs, proposes and sends nothing",
+  "status": "planned",
+  "acceptance": [
+    "The guard is in the local answer of chatOnce and the request loop it calls, not in the store's shared check: there it breaks an owner-approved kaji.run on another base (two tests in test/kaji-run.test.ts)",
+    "When the registry names another base as main, an action that is not a read is neither run nor turned into a card, and the answer says so at once; reads still work; the first line of every answer says that the base answers on its own, in Italian for an Italian request. B-537-T01's test passes",
+    "Unchanged: a NERV never enrolled, the main base, worker jobs and their approvals, reminders kept on the base itself",
+    "A fresh-context security review finds no blocking issue"
+  ],
+  "dependsOn": [
+    "B-537-T01"
+  ],
+  "resources": [
+    "docs/decisions/coordinator-relocation.md",
+    "docs/work/records/B-537.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2396,
+      "note": "draft: failing test and fix"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

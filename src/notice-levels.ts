@@ -1,16 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { localClock } from './brief.ts';
 import { digestLine, type CodingJobNotice } from './coding-job-notice.ts';
+import type { NoticeLevel } from './notice-level.ts';
 import { transaction } from './sqlite-transaction.ts';
 
-/**
- * F-249 (owner 2026-12-22): how much a notice NERV sends unasked matters (docs/design/telegram-notice-levels.md lists
- * each one). At or above the owner's setting it goes to the phone and Telegram at once, as before; below it, to neither:
- * info waits for the daily digest, debug stays in the inbox. The level is written with the inbox item, so push and
- * Telegram read one decision. An item with no level (an approval card, a reminder, a sender that names none) is sent at
- * once: a missing level never hides a notice.
- */
-export type NoticeLevel = 'important' | 'info' | 'debug';
+export type { NoticeLevel };
 /** `notices.telegramLevel` in config.json: the lowest level sent at once. */
 export const NOTICE_SETTINGS = ['important', 'info', 'all'] as const;
 export type NoticeSetting = (typeof NOTICE_SETTINGS)[number];

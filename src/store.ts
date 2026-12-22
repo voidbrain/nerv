@@ -148,7 +148,7 @@ import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
-import { runnerLastStarts } from './queue-grants.ts';
+import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
@@ -2053,6 +2053,10 @@ export class Store {
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
     return runnerLastStarts(this.db);
+  }
+  /** B-512-T01: the newest Codex queue job's usage-limit failure, for /api/usage. */
+  codexLimitHit() {
+    return codexLimitHit(this.db);
   }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {

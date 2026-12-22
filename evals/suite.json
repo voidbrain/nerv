@@ -376,6 +376,8 @@
         "test/push-opened.browser.mjs",
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
+        "test/base-offer.browser.mjs",
+        "test/base-switcher.browser.mjs",
         "test/surface-join.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/reminders-inbox.browser.mjs",
@@ -479,8 +481,7 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
-        "test/reorder-follow.browser.mjs",
-        "test/workshop-river-train-jobs-meter.browser.mjs"
+        "test/reorder-follow.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -492,6 +493,44 @@
         "workshop-river",
         "dashboard-operator",
         "waiting-state"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-l",
+      "files": [
+        "test/workshop-river-landing-board.browser.mjs",
+        "test/workshop-river-landing-read.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-m",
+      "files": [
+        "test/workshop-river-returns.browser.mjs",
+        "test/workshop-river-steady.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-n",
+      "files": [
+        "test/workshop-river-queue-feedback.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
       ],
       "minimumTests": 2
     },

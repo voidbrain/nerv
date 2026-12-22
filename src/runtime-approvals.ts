@@ -92,8 +92,17 @@ export interface RuntimeApprovalsHost {
     request: string,
     steps: Step[],
     context: Turn[],
-    opts?: { consult: boolean; advice?: string; conversation?: string; watch?: WatchWork; skillRequest?: string },
+    opts?: {
+      consult: boolean;
+      advice?: string;
+      conversation?: string;
+      watch?: WatchWork;
+      skillRequest?: string;
+      alone?: string;
+    },
   ): Promise<ChatReply>;
+  /** B-537: the main base's name when it is another one: a resumed sortie, too, then only reads. */
+  alone(): Promise<{ alone?: string }>;
   /** F-123: granted MCP tools and the process that calls them, for an MCP action the owner approved. */
   externalTools?(force?: boolean): Promise<ExternalTools>;
   toolsProcess?(): ProcessClient;
@@ -102,6 +111,14 @@ export interface RuntimeApprovalsHost {
   /** F-191-T06: a PR's state, read afresh when a GitHub write card is proposed (the live index is read here). */
   githubPr?(repo: string, pr: number, opts: { fresh: boolean }): Promise<PrStateView>;
 }
+
+/**
+ * B-542: an action was sent to its gate, or already granted, and no answer came back: it may have run, so nothing may
+ * run it again. ActionStillRunning (B-424) is the same for a timeout.
+ */
+export class ActionOutcomeUnknown extends RpcFault {}
+const outcomeUnknown = (e: unknown) =>
+  new ActionOutcomeUnknown(e instanceof RpcFault ? e.code : -32603, e instanceof Error ? e.message : 'No answer.');
 
 /**
  * Approval gating, extra/peer/pool seats, remote consultant, and sortie resume loop
@@ -532,11 +549,11 @@ export class RuntimeApprovals {
           }))
         : undefined;
     const itemKeys = itemKeysForTool(action.tool, action.args);
-    const acted = (await this.host.itemLocks
-      .withLock(
-        itemKeys,
-        () =>
-          this.host.nervous.call(
+    const acted = (await this.host.itemLocks.withLock(
+      itemKeys,
+      () =>
+        this.host.nervous
+          .call(
             'actions.act',
             {
               ...(worker ? { worker } : {}),
@@ -552,14 +569,19 @@ export class RuntimeApprovals {
               ...(action.lane && !worker ? { lane: action.lane } : {}),
             },
             gateCallTimeoutMs(action.tool),
-          ),
-        { owner: sortieId },
-      )
-      .catch((e: unknown) => {
-        // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
-        throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
-      })) as ActResult;
-    const result = await this.completeRemote(sortieId, action, acted);
+          )
+          .catch((e: unknown) => {
+            // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
+            if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
+            // B-542: an answer too large for the bus, or a process that ended first: the action may have run too.
+            if (!(e instanceof RpcFault) || e.code === -32005) throw outcomeUnknown(e);
+            throw e;
+          }),
+      { owner: sortieId },
+    )) as ActResult;
+    const result = await this.completeRemote(sortieId, action, acted).catch((e: unknown) => {
+      throw outcomeUnknown(e);
+    });
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)
@@ -767,6 +789,7 @@ export class RuntimeApprovals {
       conversation: history.conversation ?? 'cli',
       skillRequest: history.original || claim.request,
       ...(proactive ? { watch: proactive } : {}),
+      ...(await this.host.alone()),
     });
   }
 }

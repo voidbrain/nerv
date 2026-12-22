@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-159-T11",
+  "parent": "F-159",
+  "title": "Gauntlet cases for project_links, one Italian and one English, and the grant in the guide",
+  "goal": "A planner model is measured on asking project_links before NERV relies on it",
+  "status": "planned",
+  "acceptance": [
+    "nerv-planner-v1 gets one pair with the same expected call, project_links with {\"project\":\"bricks\"}: \"Se cambio i Bricks, quali progetti li usano?\" and \"If I change Bricks, which projects use it?\". The tool's name and schema are copied from coordinator:F-061-T07, and the cases validate against the tool table (tools/gauntlet-planner-pack.mjs).",
+    "The cases are pending until a run the owner approves; no model runs in this step.",
+    "docs/guides/remote-mcp.md lists `nerv tools grant coordinator/project_links` with Coordinator's other reads and says what it answers."
+  ],
+  "dependsOn": [
+    "coordinator:F-061-T07"
+  ],
+  "resources": [
+    "evals/gauntlet/nerv-planner-v1.cases.json",
+    "evals/gauntlet/nerv-planner-v1.json",
+    "docs/guides/remote-mcp.md",
+    "docs/work/records/F-159.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

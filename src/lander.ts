@@ -6,7 +6,7 @@
  * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
  */
-import type { NoticeLevel } from './notice-levels.ts';
+import type { NoticeLevel } from './notice-level.ts';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -15,7 +15,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { gitCommandEnv } from './coding-job.ts';
 import type { PrTarget } from './github-actions.ts';
-import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
+import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export type LandingMode = 'one' | 'train';
 export type LandingState =
@@ -53,6 +53,7 @@ export function exitWords(code: number | null): string {
     8: 'a PR conflicts with the train',
     9: 'a train branch of another run is on the remote',
     10: 'another lander holds this repository',
+    11: 'its checks ran only a selection of the tests, and it needs one full run in a train before it lands',
     64: 'the lander was started wrongly',
     130: 'the lander was stopped',
     143: 'the lander was stopped',
@@ -66,16 +67,8 @@ export function jobOfBranch(branch: string): string | null {
   return m ? m[1]! : null;
 }
 
-/** Each failed check with its log link, from the same `gh pr view` answer. */
-export function failedChecks(pr: PrState, raw: unknown): { name: string; url: string }[] {
-  const rollup = (raw as { statusCheckRollup?: unknown } | null)?.statusCheckRollup;
-  const list = Array.isArray(rollup) ? (rollup as Record<string, unknown>[]) : [];
-  return pr.failed.map((name) => {
-    const c = list.find((x) => x && String(x.name ?? x.context ?? '') === name);
-    const url = String(c?.detailsUrl ?? c?.targetUrl ?? '');
-    return { name, url: /^https:\/\/\S+$/.test(url) ? url : '' };
-  });
-}
+/** B-538: how the reason of a PR that did not land begins when its own checks were green: the landing sent it back. */
+export const NOT_LANDED_GREEN = 'still not landed with its own checks green';
 
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
 export function landingOutcome(
@@ -94,7 +87,8 @@ export function landingOutcome(
       state: 'failed',
       reason: `check failed: ${checks.map((c) => (c.url ? `${c.name} (${c.url})` : c.name)).join(', ')}`,
     };
-  return { state: 'not-ready', reason: `still not landed${lastLine ? `: ${lastLine}` : ''}` };
+  const how = pr.checks === 'passed' ? NOT_LANDED_GREEN : 'still not landed';
+  return { state: 'not-ready', reason: `${how}${lastLine ? `: ${lastLine}` : ''}` };
 }
 
 /** The inbox line for a PR that did not land: the coding job whose PR it is (or none), and why. */
@@ -317,7 +311,9 @@ export class Lander {
     for (const id of ids) mark.run(new Date().toISOString(), id);
     const args = [
       this.deps.tool ?? INSTALLED_TOOL,
-      ...(waiting[0]!.mode === 'one' ? ['--one'] : []),
+      // B-538: 'one' is --no-join, not --one: only this PR lands, and the tool may build a train of it alone when its
+      // run was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead)
+      ...(waiting[0]!.mode === 'one' ? ['--no-join'] : []),
       ...waiting.map((r) => String(r.pr)),
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),

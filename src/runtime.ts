@@ -163,6 +163,7 @@ import { RuntimeApprovals, type RemoteConsultant } from './runtime-approvals.ts'
 import { RuntimeChat, type ChatNoteKind } from './runtime-chat.ts';
 import { RuntimePlanning } from './runtime-planning.ts';
 import { RuntimeBases, type RemoteSortieLoader } from './runtime-bases.ts';
+import type { TailnetNames } from './pairing-qr.ts';
 import { RuntimeRoutes } from './runtime-routes.ts';
 import type { RemoteOffer, Step, Turn } from './misato.ts';
 import type { Episode, Fact } from './memory.ts';
@@ -189,8 +190,8 @@ import {
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
-import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
@@ -252,6 +253,8 @@ export class Runtime implements StoreApi {
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
       freeGB?: () => number;
+      /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
+      rpcTimeoutMs?: number;
     } = {},
   ) {
     this.database = database;
@@ -271,6 +274,7 @@ export class Runtime implements StoreApi {
           ]
         : [database],
       'nervous',
+      test.rpcTimeoutMs,
     );
     this.brain = new ProcessClient(brainEntry, home ? [home] : [], 'brain', 1500);
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
@@ -484,7 +488,7 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
+    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
     const pending = await this.approvals(20).catch(() => []);
@@ -629,6 +633,7 @@ export class Runtime implements StoreApi {
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
       clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
       agenda: () => this.agenda(),
@@ -827,6 +832,8 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** B-537: the main base's name, when this base answers without it: reads only. */
+      alone?: string;
     },
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
@@ -1418,6 +1425,18 @@ export class Runtime implements StoreApi {
   channelState(): ChannelState {
     return this.basesController.channelState();
   }
+  setDashboardOrigin(read: () => string | undefined, names?: () => Promise<TailnetNames | undefined>) {
+    this.basesController.setDashboardOrigin(read, names);
+  }
+  dashboardOrigin(): string | undefined {
+    return this.basesController.dashboardOrigin();
+  }
+  dashboards() {
+    return this.basesController.dashboards();
+  }
+  notePeerDashboard(baseId: string, origin: string | null) {
+    return this.basesController.notePeerDashboard(baseId, origin);
+  }
   notePeerChannel(baseId: string, channel: HeardChannel | null) {
     this.basesController.notePeerChannel(baseId, channel);
   }
@@ -1926,6 +1945,11 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return runnerLastStarts(this.healthDb!);
   }
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage. */
+  codexLimitHit(): CodexLimitHit | null {
+    this.orderDrafts();
+    return codexLimitHit(this.healthDb!);
+  }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
     this.orderDrafts();
@@ -2031,8 +2055,9 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would.
-      cancelCard: (id) => this.decide(id, 'reject', 'api'),
+      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
+      // its own source, so the ledger does not say someone declined it.
+      cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
       coverBatch: (params) =>
@@ -2045,7 +2070,8 @@ export class Runtime implements StoreApi {
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
-      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }) as Promise<LandGreenResult>,
+      // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
+      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
@@ -2110,9 +2136,14 @@ export class Runtime implements StoreApi {
   queueControls(): QueueControlRow[] {
     return this.queues().controls();
   }
-  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  /**
+   * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
+   * answer comes once the control is stored; the pass that obeys it goes on by itself.
+   */
   async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
-    await this.queueSupervisor().control(queue, action);
+    const supervisor = this.queueSupervisor();
+    supervisor.setControl(queue, action);
+    void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));
     return this.queueControls();
   }
   private stallLedger?: StallLedger;

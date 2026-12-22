@@ -1452,3 +1452,27 @@ Merge train #2401: #2361, #2248, #2369, #2389, #2391, merged together from main 
 ## 2026-12-22 — merge train #2404
 
 Merge train #2404: #2375, #2387, #2381, #2374, #2371, #2366, #2376, #2380, #2242, #2370, #2384, #2397, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2405
+
+Merge train #2405: #2388, #2402, #2393, #2394, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2411
+
+Merge train #2411: #2396, #2383, #2399, #2400, #2403, #2247, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2413
+
+Merge train #2413: #2406, #2412, #2410, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2417
+
+Merge train #2417: #2395, #2398, #2407, #2408, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2434
+
+Merge train #2434: #2414, #2418, #2427, #2429, #2430, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2438
+
+Merge train #2438: #2409, #2436, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

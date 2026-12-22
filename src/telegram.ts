@@ -10,6 +10,7 @@ import type { ChannelState } from './channel-state.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
+import { startColourText } from './print-colour.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import type { AuthFailures } from './auth-failures.ts';
@@ -252,6 +253,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
     detail,
+    ...[startColourText(c.tool, c.args, 'en') ?? []].flat(),
     `Effect: ${c.effect}. Sync ${c.sync.value}%.`,
     `Why it stopped: ${c.reason}`,
     ...peerLine(c.verdicts),

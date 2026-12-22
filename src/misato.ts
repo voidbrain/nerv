@@ -232,6 +232,21 @@ export function waitingReply(language: 'it' | 'en', tool: string, args: Record<s
     ? `In attesa della tua approvazione: ${what}. I dettagli sono nella card; proseguo appena decidi.`
     : `Waiting for your approval: ${what}. The card has the details; I will carry on once you decide.`;
 }
+/**
+ * B-537 (F-016-T12): the first line of an answer given by a base that is not the main one. True also when the main base
+ * is back and the owner answers a question this base had asked.
+ */
+export function aloneLine(language: 'it' | 'en', main: string): string {
+  return language === 'it'
+    ? `${main} non ha preso questa richiesta: questa base risponde da sola e non cambia nulla.`
+    : `${main} did not take this request: this base answers on its own and changes nothing.`;
+}
+/** B-537: what such a base says instead of running or proposing an action that is not a read. */
+export function aloneRefusal(language: 'it' | 'en', main: string, tool: string): string {
+  return language === 'it'
+    ? `Qui non posso farlo: ${tool}. Chiedilo di nuovo quando ${main} risponde.`
+    : `I cannot do this here: ${tool}. Ask again when ${main} answers.`;
+}
 /** What the owner reads when the action already ran and the model only repeats itself (owner report 2026-11-05: a small
     model re-proposed an approved action until the step limit, so the owner saw "could not finish" for work that was done). */
 export function doneReply(language: 'it' | 'en', ran: { tool: string; args: Record<string, unknown> }[]): string {
@@ -242,6 +257,14 @@ export function doneReply(language: 'it' | 'en', ran: { tool: string; args: Reco
     })
     .join(', ');
   return language === 'it' ? `Fatto: ${what}.` : `Done: ${what}.`;
+}
+/** B-542: what the owner reads when an action's answer was lost and the model proposes that tool again: it is not run. */
+export function unknownReply(language: 'it' | 'en', tool: string, args: Record<string, unknown>): string {
+  const about = toolAboutText(tool, args);
+  const what = tool + (about ? ` (“${about.slice(0, 120)}”)` : '');
+  return language === 'it'
+    ? `Non so se ${what} è andata a buon fine: la risposta non è arrivata. Non la ripeto; controlla prima di chiederla di nuovo.`
+    : `I do not know whether ${what} was done: no answer came back. I will not repeat it; check before you ask again.`;
 }
 /** B-176: a read the model ran twice without answering: the owner gets its result, shortened to fit, never a bare Done. */
 export function readResultReply(language: 'it' | 'en', tool: string, result: unknown): string {
