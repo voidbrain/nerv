@@ -145,7 +145,7 @@ import type { PushSubscriptionRecord } from './push.ts';
 import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
-import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
+import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
@@ -242,6 +242,7 @@ export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }
   return { ...rest, ...(await pending) };
 }
 /** Sorties the owner starts directly hold one action and close once it settles. */
+const DIGEST_LABEL = 'The daily digest of notices';
 /** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
 const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 export const OWNER_SOURCE = 'owner';
@@ -1165,18 +1166,28 @@ export class Store {
   }
   tick(now = new Date()): number {
     this.assertActiveCoordinator(now.getTime());
+    // First: an unreadable config stops the rest of the tick, and the digest is what tells the owner.
+    this.noticeDigest(now);
     const count = this.remindersController.tick(now);
     const lang = this.remindersController.reminderDefaults().language;
     this.fpv.tick(now, lang);
-    this.noticeDigest(now);
     return count;
+  }
+  /** B-161: failures in a row of push and the daily digest, told through the inbox. */
+  private get failures(): FailureTracker | undefined {
+    return this.home
+      ? failureTracker(
+          join(this.home, FAILURES_FILE),
+          (message, level) => void this.addBrief(message, new Date(), undefined, { level }),
+        )
+      : undefined;
   }
   private digestError: string | undefined;
   /** F-249-T02: at the brief's time; with the brief off when quiet hours end, else 08:00. Telegram only, never pushed. */
   private noticeDigest(now: Date): void {
     try {
       const config = this.home ? readConfig(this.home) : undefined;
-      this.noticeLevels.digest(
+      const ran = this.noticeLevels.digest(
         {
           at: config?.brief?.at ?? config?.watch?.quietHours?.until ?? '08:00',
           timeZone: config?.timeZone ?? 'Europe/Rome',
@@ -1186,11 +1197,23 @@ export class Store {
         now,
       );
       this.digestError = undefined;
+      if (ran) this.failures?.succeeded('digest', DIGEST_LABEL);
     } catch (e) {
       // The tick goes on (expiry, the scheduler's heartbeat); the next one tries again, and the log says it once.
       const why = e instanceof Error ? e.message : String(e);
       if (why !== this.digestError) console.error(`Daily digest failed: ${why}; tried again at every tick.`);
       this.digestError = why;
+      try {
+        // Kept in the data home, so NERV's nightly restart does not start the day again; Health reads it too.
+        this.failures?.failed('digest', now.toISOString(), DIGEST_LABEL, why, {
+          inARow: 'for a whole day',
+          next: 'NERV keeps trying. The notices are in the inbox.',
+          at: now,
+          apartMs: 86_400_000,
+        });
+      } catch (e) {
+        console.error(`Daily digest failure not told: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   }
   private _pushController?: StorePush;
@@ -1201,12 +1224,7 @@ export class Store {
       getPushFetch: () => this.pushFetch,
       getPushSubject: () => (this.home ? readConfig(this.home).push?.subject : undefined),
       // B-161-T03: push delivery failing twice in a row reaches the owner's inbox once (Telegram delivers it).
-      failures: this.home
-        ? failureTracker(
-            join(this.home, FAILURES_FILE),
-            (message, level) => void this.addBrief(message, new Date(), undefined, { level }),
-          )
-        : undefined,
+      failures: this.failures,
       auth: this.authFailures(),
     }));
   }

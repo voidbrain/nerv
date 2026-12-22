@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-535-T01",
-  "parent": "B-535",
+  "id": "B-543-T01",
+  "parent": "B-543",
   "title": "Accept every inbox kind, alert ids and long texts in the Mac app's notifications",
   "goal": "Accept every inbox kind, alert ids and long texts in the Mac app's notifications",
   "status": "planned",

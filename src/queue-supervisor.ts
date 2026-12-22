@@ -1007,7 +1007,7 @@ export class QueueSupervisor {
     if (hold.said || t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
     hold.said = true;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
-    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)));
+    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), 'info');
   }
 
   /**

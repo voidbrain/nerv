@@ -345,9 +345,12 @@ export class AutoUpdateScheduler {
       this.unsavedTold = false;
     } catch (error) {
       if (!this.unsavedTold) {
-        await this.deps.notify(unsavedText(applying, error instanceof Error ? error.message : String(error), language), {
-          level: 'important',
-        });
+        await this.deps.notify(
+          unsavedText(applying, error instanceof Error ? error.message : String(error), language),
+          {
+            level: 'important',
+          },
+        );
         this.unsavedTold = true;
       }
       throw error;
