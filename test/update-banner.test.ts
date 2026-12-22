@@ -56,7 +56,8 @@ async function base() {
     await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));
   };
   const kept = storage();
-  const open = async () => {
+  /** `tab`: what one browser tab keeps across its own reloads; `signedIn` false: the sign-in box. */
+  const open = async (tab = storage(), signedIn = true) => {
     const page = { now: Date.now(), writing: false, reloads: 0 };
     const session = new Session({
       fetch: (input, init) => fetch(`http://127.0.0.1:${port}${String(input)}`, init),
@@ -66,9 +67,10 @@ async function base() {
       userAgent: 'test',
       pause: () => new Promise((done) => setTimeout(done, 5)),
     });
-    await session.signIn(TOKEN);
+    if (signedIn) await session.signIn(TOKEN);
     const watch = new UpdateWatch(session, {
       storage: () => kept,
+      tab: () => tab,
       now: () => page.now,
       writing: () => page.writing,
       prepare: async () => {},
@@ -78,7 +80,7 @@ async function base() {
       const b = updateBanner(watch.seen(), page.now, language);
       return b && [b.text, ...b.lines, b.command ?? ''].join('\n');
     };
-    return { page, session, watch, says };
+    return { page, session, watch, says, tab };
   };
   const close = async () => {
     await off();
@@ -91,7 +93,7 @@ async function base() {
 test('F-267-T03: a page says the running step, waits while NERV is off and reloads once when the new version answers', async () => {
   const b = await base();
   try {
-    const { page, session, watch, says } = await b.open();
+    const { page, session, watch, says, tab } = await b.open();
     await watch.look();
     assert.equal(says(), null, 'no update: nothing is said');
 
@@ -130,7 +132,7 @@ test('F-267-T03: a page says the running step, waits while NERV is off and reloa
     await watch.look();
     assert.equal(page.reloads, 1);
     // The reloaded page finds the same outcome and does not reload again.
-    const again = await b.open();
+    const again = await b.open(tab);
     await again.watch.look();
     await again.watch.look();
     assert.equal(again.page.reloads, 0);
@@ -225,6 +227,7 @@ test('F-267-T03: a page behind a proxy that answers 502 while NERV is off waits 
   await session.signIn(TOKEN);
   const watch = new UpdateWatch(session, {
     storage: () => undefined,
+    tab: () => undefined,
     now: () => Date.now(),
     writing: () => false,
     prepare: async () => {},
@@ -340,17 +343,17 @@ const DOWN = { processes: { nervous: true, brainAlive: false }, degraded: ['Brai
 test('F-267-T03: a process that stops or starts for the update is no Health issue; one that was down before stays one', async () => {
   const { says, session, feed } = await feedWith(WELL);
   assert.equal(feed.health(), 'ok');
-  session.updating.set(true);
+  session.updating.set('off');
   says.doctor = DOWN;
   await feed.refresh();
   assert.equal(feed.health(), 'ok');
   assert.deepEqual(feed.degraded(), []);
-  session.updating.set(false);
+  session.updating.set('');
   await feed.refresh();
   assert.equal(feed.health(), 'issue', 'still down after the update: a real issue');
 
   const before = await feedWith(DOWN);
-  before.session.updating.set(true);
+  before.session.updating.set('off');
   await before.feed.refresh();
   assert.equal(before.feed.health(), 'issue');
   before.says.doctor = WELL;
@@ -360,7 +363,7 @@ test('F-267-T03: a process that stops or starts for the update is no Health issu
 
 test('F-267-T03: a section whose read NERV cannot answer while it stops waits; what NERV does not have is said', async () => {
   const { says, session } = await feedWith(WELL);
-  session.updating.set(true);
+  session.updating.set('off');
   says.status = 400;
   let answered: unknown;
   const read = session.request('agenda').then((r) => (answered = r));
@@ -372,4 +375,137 @@ test('F-267-T03: a section whose read NERV cannot answer while it stops waits; w
   assert.deepEqual(answered, { state: 'ready' });
   says.status = 404;
   await assert.rejects(session.request('agenda'), RequestError);
+});
+
+test('F-267-T03: nothing is said or waited for without a sign-in, or once it ends', async () => {
+  const b = await base();
+  try {
+    markUpdaterRunning(b.home, RUN);
+    const { session, watch, says } = await b.open();
+    await watch.look();
+    assert.ok(says());
+    const stranger = await b.open(undefined, false);
+    await stranger.watch.look();
+    assert.equal(stranger.says(), null, 'the sign-in box, although this browser keeps a running update');
+    assert.equal(stranger.session.updating(), '');
+    await stranger.session.signIn(TOKEN);
+    await b.off();
+    await stranger.watch.look();
+    assert.match(stranger.says()!, /^NERV is off/, 'signed in: the kept update says why NERV is off');
+
+    const open = watch.look();
+    session.end();
+    await open;
+    assert.equal(says(), null, 'the sign-in ended while a look was open');
+    await watch.look();
+    assert.equal(says(), null);
+    assert.equal(session.updating(), '');
+  } finally {
+    await b.close();
+  }
+});
+
+test('F-267-T03: while NERV is still up, as when it waits for a coding job, a fault is shown as ever', async () => {
+  const b = await base();
+  try {
+    const { session, watch } = await b.open();
+    markUpdaterRunning(b.home, RUN);
+    markUpdaterStep(b.home, 'Waiting for 1 coding job');
+    await watch.look();
+    assert.equal(session.updating(), 'running');
+    // The updater's own order to stop is what makes NERV go away.
+    const stop = withUpdaterSteps(b.home, { applyPlan: async () => ({ state: 'completed' }) } as never).applyPlan!;
+    await stop({} as never, { action: 'stop' } as never, '' as never);
+    await watch.look();
+    assert.equal(session.updating(), 'off');
+    markUpdaterStep(b.home, UPDATE_STEPS.en.verify);
+    await watch.look();
+    assert.equal(session.updating(), 'off', 'until the update ends');
+  } finally {
+    await b.close();
+  }
+  const { says, session, feed } = await feedWith(WELL);
+  session.updating.set('running');
+  says.status = 500;
+  await assert.rejects(session.request('agenda'), RequestError);
+  says.doctor = DOWN;
+  await feed.refresh();
+  assert.equal(feed.health(), 'issue');
+});
+
+test('F-267-T03: a read with its own time limit is asked again without the limit that already passed', async () => {
+  const signals: (AbortSignal | null | undefined)[] = [];
+  const session = new Session({
+    fetch: async (_input, init) => {
+      signals.push(init?.signal);
+      init?.signal?.throwIfAborted();
+      return Response.json({ ok: true });
+    },
+    appStorage: () => undefined,
+    tabStorage: () => undefined,
+    installed: false,
+    userAgent: 'test',
+    pause: async () => {},
+  });
+  await session.signIn(TOKEN);
+  session.updating.set('off');
+  assert.deepEqual(await session.request('queues/controls', { signal: AbortSignal.abort() }), { ok: true });
+  assert.equal(signals.length, 2);
+  assert.ok(!signals[1]);
+});
+
+test('F-267-T03: a message still on its way counts as unfinished', async () => {
+  let answer = () => {};
+  const session = new Session({
+    fetch: () => new Promise((done) => (answer = () => done(Response.json({})))),
+    appStorage: () => undefined,
+    tabStorage: () => undefined,
+    installed: false,
+    userAgent: 'test',
+  });
+  await session.signIn(TOKEN);
+  assert.equal(session.sending(), false);
+  const sent = session.request('chat', { method: 'POST' });
+  assert.equal(session.sending(), true);
+  answer();
+  await sent;
+  assert.equal(session.sending(), false);
+});
+
+test('F-267-T03: a second tab that still keeps the update does not make the first reload twice', async () => {
+  const b = await base();
+  try {
+    markUpdaterRunning(b.home, RUN);
+    const first = await b.open();
+    await first.watch.look();
+    const running = b.kept.getItem('nerv.update')!;
+    markUpdaterFinished(b.home, { outcome: 'completed', ...RUN } as never);
+    await first.watch.look();
+    assert.equal(first.page.reloads, 1);
+    b.kept.setItem('nerv.update', running); // The other tab, a moment behind.
+    const again = await b.open(first.tab);
+    await again.watch.look();
+    await again.watch.look();
+    assert.equal(again.page.reloads, 0);
+    assert.equal(again.says(), null);
+  } finally {
+    await b.close();
+  }
+});
+
+test('F-267-T03: a git that never answers does not hold the update for the version', { timeout: 20_000 }, async () => {
+  const b = await base();
+  try {
+    markUpdaterRunning(b.home, RUN);
+    const deps = withUpdaterSteps(b.home, {
+      fetchRevision: async () => {},
+      releaseOf: () => new Promise(() => {}),
+    } as never);
+    const began = Date.now();
+    await deps.fetchRevision!(B);
+    assert.ok(Date.now() - began < 10_000);
+    assert.equal(readUpdaterStatus(b.home)?.release, undefined);
+  } finally {
+    await b.close();
+  }
 });
