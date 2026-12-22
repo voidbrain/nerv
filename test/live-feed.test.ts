@@ -504,6 +504,24 @@ test('B-436-T07: a read the service gave up on after 5 s is asked again by the p
   }
 });
 
+test('B-436-T07 review: once a read was late, a full queue counts too, so the read ends', async () => {
+  let asked = 0;
+  const session = new Session(
+    deps({
+      fetch: async () =>
+        new Response(JSON.stringify({ error: 'x', waiting: true, ...(++asked === 1 ? { late: true } : {}) }), {
+          status: 503,
+        }),
+      pause: async () => {
+        if (asked > 50) throw new Error('it never ends');
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  await assert.rejects(session.request('modules'), /NERV did not answer in time\./);
+  assert.equal(asked, 6);
+});
+
 test('B-436-T06 review: a new sign-in never joins a read that waits for the old one', async () => {
   let full = true;
   const session: Session = new Session(
