@@ -523,6 +523,18 @@
       "minimumTests": 2
     },
     {
+      "id": "browser-workshop-n",
+      "files": [
+        "test/workshop-river-queue-feedback.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
       "id": "script-plans",
       "files": [
         "test/script-plan.test.ts"

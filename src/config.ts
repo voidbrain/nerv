@@ -1,4 +1,5 @@
 import { keyIdentity } from './kaji.ts';
+import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
 import { validatePilots, type Pilot } from './pilots.ts';
 import { OFFER_NAME, validateTools, type ToolsConfig } from './mcp.ts';
@@ -56,6 +57,8 @@ export interface Config {
   models: Models;
   telegram?: { chatId: number };
   brief?: { at: string };
+  /** F-249-T02: the lowest level of notice sent to the phone and Telegram at once (default `important`). */
+  notices?: { telegramLevel: NoticeSetting };
   instrumentality?: { at: string } | { when: 'idle' };
   base: Base;
   /** B-134: the VAPID subject Web Push sends (default: the project URL). */
@@ -332,6 +335,7 @@ export function readConfig(home: string): Config {
       throw new Error('Invalid brief: {"at": "HH:MM"} in your time zone.');
     config.brief = { at: b.at };
   }
+  if ('notices' in raw) config.notices = validateNotices(raw.notices);
   if ('backup' in raw) config.backup = validateBackup((raw as Record<string, unknown>).backup, home);
   if ('prints' in raw) config.prints = validatePrintsConfig((raw as Record<string, unknown>).prints);
   if ('tools' in raw) {
@@ -974,6 +978,12 @@ export function setLanguage(home: string, value: unknown): { previous: LanguageC
   updateConfig(home, (current) => ({ ...current, language }));
   readConfig(home);
   return { previous, now: language };
+}
+/** F-249-T02: persists the lowest level of notice sent at once, keeping every other field. */
+export function setNoticeLevel(home: string, telegramLevel: NoticeSetting): void {
+  const notices = validateNotices({ telegramLevel });
+  updateConfig(home, (current) => ({ ...current, notices }));
+  readConfig(home);
 }
 export function initialize(home: string, base?: Base, fresh = false): void {
   if (fresh && existsSync(home) && readdirSync(home).length)

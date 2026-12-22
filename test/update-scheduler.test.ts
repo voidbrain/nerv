@@ -59,6 +59,7 @@ function harness(
 ) {
   const notices: string[] = [];
   const beforeStop: string[] = [];
+  const levels: string[] = [];
   const checks: string[] = [];
   const evaluations: { target: string; channel: string; revision?: string }[] = [];
   const scheduler = new AutoUpdateScheduler({
@@ -73,13 +74,14 @@ function harness(
     },
     notify: (message, options) => {
       notices.push(message);
-      if (options?.beforeStop) beforeStop.push(message);
+      levels.push(options.level);
+      if (options.beforeStop) beforeStop.push(message);
     },
     settings: () => ({ timeZone: TZ, language: 'en', target: 'NERV-01' }),
     newestGreen: options.newestGreen ?? (async () => ({ revision: B })),
     ...(options.saved ? { saved: options.saved } : {}),
   });
-  return { scheduler, notices, checks, evaluations, beforeStop };
+  return { scheduler, notices, levels, checks, evaluations, beforeStop };
 }
 const enabled: AutoUpdatePolicy = { enabled: true, channels: ['main'], targets: ['NERV-01'] };
 
@@ -751,6 +753,7 @@ test('B-526 review: a saved schedule past a short grace never applies at once; i
     });
     assert.equal(night.evaluations.length, 0);
     assert.match(night.notices[0]!, /Update bbbbbbb .*21 Nov.*03:00.*"wait"/);
+    assert.deepEqual(night.levels, ['important'], 'F-249-T02: moved, the owner can still say "wait"');
     assert.equal(night.scheduler.postpone('wait', at('2026-11-20T22:31:00Z'))?.postponed, true);
     assert.equal(night.scheduler.state().scheduled?.applyAt, '2026-11-22T02:00:00.000Z');
   } finally {
@@ -760,7 +763,9 @@ test('B-526 review: a saved schedule past a short grace never applies at once; i
   const short = scratch();
   try {
     await short.start().scheduler.tick(at('2026-11-16T19:00:00Z'));
-    assert.equal((await short.start().scheduler.tick(at('2026-11-17T02:05:00Z'))).action, 'evaluated');
+    const back = short.start();
+    assert.equal((await back.scheduler.tick(at('2026-11-17T02:05:00Z'))).action, 'evaluated');
+    assert.deepEqual(back.levels, ['debug', 'info'], 'F-249-T02: applying, then applied');
   } finally {
     short.remove();
   }
@@ -805,6 +810,7 @@ test('B-526 review: when the schedule cannot be saved at the apply hour nothing 
     await assert.rejects(h.scheduler.tick(at(`2026-11-17T02:${minute}:00Z`)), /ENOSPC/);
   assert.equal(h.evaluations.length, 0);
   assert.equal(h.notices.length, 2, 'the announcement and one failure; never "applying"');
+  assert.deepEqual(h.levels, ['important', 'important'], 'F-249-T02: once per problem, not at each retry');
   assert.match(h.notices[1]!, /Update bbbbbbb .*could not be saved.*ENOSPC/);
   assert.equal(h.checks.length, 1, 'main is not read again while the file cannot be written');
   full = false;
@@ -901,6 +907,7 @@ test('B-526-T04: when the evening check cannot save its schedule the owner is to
     await assert.rejects(h.scheduler.tick(at(`2026-11-16T19:${minute}:00Z`)), /ENOSPC/);
   assert.equal(h.checks.length, 0);
   assert.equal(h.notices.length, 1);
+  assert.deepEqual(h.levels, ['important']);
   assert.match(h.notices[0]!, /could not be saved.*ENOSPC/);
   full = false;
   assert.equal((await h.scheduler.tick(at('2026-11-16T19:03:00Z'))).action, 'announced');
