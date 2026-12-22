@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner: after one day of queues, the River and Telegram showed every idle spell with its cause and what NERV did; none found by asking.",
-    "2026-12-18: category owner-check: a job cannot do it (a day of live queues read by the owner); queues refroze it in batches 32, 33 and queue 3 batch 3."
+    "2026-12-18: category owner-check: a job cannot do it (a day of live queues read by the owner); queues refroze it in batches 32, 33 and queue 3 batch 3.",
+    "2026-12-21, owner decision (chat, #2284 triage): stays the owner's check. Real delivery to the owner's phone and Telegram is something only the owner sees; NERV's own queue health and stall_notices ledger prove only that a notice was raised. An agent may sample those hourly to support the owner's day, but that does not close this step."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 1924,
       "note": "record"
+    },
+    {
+      "pr": 2284,
+      "note": "owner-step triage: kept as owner check"
     }
   ],
   "areas": [
