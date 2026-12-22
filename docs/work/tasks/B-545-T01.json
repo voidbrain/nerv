@@ -13,7 +13,8 @@
     "Controls that cannot be read are said, never drawn as a running queue; Pause and Stop are not offered on an unknown state",
     "A queue whose queue.allow card waits carries the cause 'card' and the card's id in GET /api/queues/health; its head says it waits for the owner's approval and its menu opens the card. A link in the head itself needs a 🧱 Bricks part (bx-river draws a head's words as text): search Bricks first, a step there if none",
     "The opened card says a queue card is approved in Telegram: src/needs-view.ts sets approveOnlyIn for lane.approve only, while src/store-sorties.ts refuses queue.allow and queue.allow_night outside Telegram, so the dashboard's Approve is offered and then refused",
-    "Italian and English, axe clean"
+    "Italian and English, axe clean",
+    "2026-12-22: built locally on #2392's River; the review and the PR are open"
   ],
   "dependsOn": [],
   "resources": [
