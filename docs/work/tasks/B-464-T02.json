@@ -4,7 +4,7 @@
   "parent": "B-464",
   "title": "The owner-check step a job added names the job's PR once NERV opens it",
   "goal": "The owner-check step a job added names the job's PR once NERV opens it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "After NERV opens the PR for a job that left an owner-check step (B-464-T01), that step's prs lists the PR, by the same commit that names it in the job's own step (B-467-T04, namePrInSteps); failing test first across the push and the task files"
   ],
@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2341,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

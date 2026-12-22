@@ -177,6 +177,15 @@ export interface AllowCard {
   until?: string;
   /** Review of #1888: the steps it starts (a + Queue run of N steps). */
   steps?: number;
+  /** B-444-T07: the queue grant this card was made for; the executor approves no other grant with it. */
+  grant?: string;
+}
+
+/** B-444-T07: a card's grant id: a short text, as randomUUID makes. */
+function parseGrantId(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || !value || value.length > 64) throw new Error('grant is a grant id.');
+  return value;
 }
 
 /** F-185-T34: a queue.allow card's arguments, checked. */
@@ -186,9 +195,9 @@ export function parseAllowCard(value: unknown): AllowCard {
     !v ||
     typeof v !== 'object' ||
     Array.isArray(v) ||
-    Object.keys(v).some((k) => !['queue', 'runner', 'model', 'until', 'steps'].includes(k))
+    Object.keys(v).some((k) => !['queue', 'runner', 'model', 'until', 'steps', 'grant'].includes(k))
   )
-    throw new Error('A queue card takes queue, runner, model, until and steps.');
+    throw new Error('A queue card takes queue, runner, model, until, steps and grant.');
   if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > 8)
     throw new Error('queue is a whole number from 1 to 8.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
@@ -198,12 +207,14 @@ export function parseAllowCard(value: unknown): AllowCard {
     throw new Error('until is an ISO time.');
   if (v.steps !== undefined && (!Number.isInteger(v.steps) || (v.steps as number) < 1 || (v.steps as number) > 1000))
     throw new Error('steps is a whole number from 1 to 1000.');
+  const grant = parseGrantId(v.grant);
   return {
     queue: v.queue as number,
     runner: v.runner as Runner,
     model: v.model,
     ...(v.until !== undefined ? { until: v.until as string } : {}),
     ...(v.steps !== undefined ? { steps: v.steps as number } : {}),
+    ...(grant !== undefined ? { grant } : {}),
   };
 }
 
@@ -272,7 +283,14 @@ export function approveQueueAllow(
   const s = stores.grants.standing(card.queue);
   // B-444-T04: the card is visible to the owner as soon as the Ledger writes it, before the supervisor writes its id on the
   // grant (`approval` null). An approval in that gap is for this grant when every check below holds, and binds the card.
-  if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId))
+  // B-444-T07: a card made with its grant's id approves that grant only: a stale card with the same terms is not it.
+  if (
+    !s ||
+    s.state !== 'proposed' ||
+    !approvalId ||
+    (card.grant !== undefined && card.grant !== s.id) ||
+    (s.approval !== null && s.approval !== approvalId)
+  )
     throw new Error(
       `This card is not the card ${queueName(card.queue)} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
     );
@@ -305,6 +323,8 @@ export interface NightQueue {
   runner: Runner;
   model: string;
   until: string;
+  /** B-444-T07: the queue grant this night card was made for. */
+  grant?: string;
 }
 
 /** F-185-T35: the queue.allow_night card's arguments: every running queue's grant, each ending with quiet hours. */
@@ -325,9 +345,9 @@ export function parseNightCard(value: unknown): NightCard {
     if (
       !one ||
       typeof one !== 'object' ||
-      Object.keys(one).some((k) => !['queue', 'runner', 'model', 'until'].includes(k))
+      Object.keys(one).some((k) => !['queue', 'runner', 'model', 'until', 'grant'].includes(k))
     )
-      throw new Error('A night queue takes queue, runner, model and until.');
+      throw new Error('A night queue takes queue, runner, model, until and grant.');
     if (typeof one.until !== 'string' || Number.isNaN(Date.parse(one.until))) throw new Error('until is an ISO time.');
     const a = parseAllowCard(one);
     // Review of #1991, owner B-447 "2 B": opencode-local runs unsandboxed and is refused under a standing approval.
@@ -335,7 +355,13 @@ export function parseNightCard(value: unknown): NightCard {
       throw new Error('opencode-local runs unsandboxed: its queue asks with its own cards, never under a night card.');
     if (seen.has(a.queue)) throw new Error(`queue ${a.queue} is on the card twice.`);
     seen.add(a.queue);
-    return { queue: a.queue, runner: a.runner, model: a.model, until: one.until };
+    return {
+      queue: a.queue,
+      runner: a.runner,
+      model: a.model,
+      until: one.until,
+      ...(a.grant !== undefined ? { grant: a.grant } : {}),
+    };
   });
   return { queues };
 }
@@ -390,6 +416,8 @@ export function approveQueueNight(
     // B-444-T06: as queue.allow (B-444-T04), a grant whose card id the supervisor has not written yet (`approval` null) is
     // this card's when every check below holds, and binds it; a different card id still refuses.
     if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId)) continue;
+    // B-444-T07: a night card made with a grant's id approves that grant only, never a newer one with the same terms.
+    if (q.grant !== undefined && q.grant !== s.id) continue;
     const terms = s.runner === q.runner && s.model === q.model && s.until === q.until && s.steps === null;
     // As queue.allow: other terms than the grant's leave it as it is.
     if (!terms) continue;

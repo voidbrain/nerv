@@ -285,7 +285,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       };
     return { day, left, laneLeft: Math.min(laneLeft, queueLeft) };
   };
-  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput) => {
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
     const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
@@ -418,6 +418,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           abortController,
         },
       })) {
+        onMessage?.(message);
         if (message.type === 'assistant')
           for (const block of message.message.content) if (block.type === 'text') onOutput?.(hide(block.text) + '\n');
         if (message.type === 'result') result = message;
