@@ -347,6 +347,18 @@ test(
           `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 10`,
           5000,
         );
+        // B-525: Off is the first option of the open Consultant picker, in every sort and in Italian.
+        const firstConsultant = `document.querySelector('nerv-models-panel [data-role="consultant"] [role="option"] .bx-listbox-label')?.textContent.trim()`;
+        for (const sortButton of [0, 1, 2]) {
+          await evaluate(
+            `document.querySelectorAll('nerv-models-panel [data-role="consultant"] .bx-combobox-sort-btn')[${sortButton}].click()`,
+          );
+          await new Promise((done) => setTimeout(done, 150));
+          assert.match(await evaluate(firstConsultant), /^Off\b/, `Off first with sort button ${sortButton}`);
+        }
+        await evaluate(
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] .bx-combobox-sort-btn')[1].click()`,
+        );
         const haikuHint = await evaluate(
           `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-haiku-5-5'))?.querySelector('.bx-listbox-description')?.textContent`,
         );
