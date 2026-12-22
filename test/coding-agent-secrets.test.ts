@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner, type CodingAgentKind } from '../src/coding-agents.ts';
-import { codingDigest, codingNoticeHtml, codingNoticeText } from '../src/coding-job-notice.ts';
+import { codingDigest, codingNoticeHtml, codingNoticeText, readCodingJobNotice } from '../src/coding-job-notice.ts';
 import { databasePath } from '../src/config.ts';
 import { Store } from '../src/store.ts';
 
@@ -140,19 +140,15 @@ describe('B-550-T03 a CLI job’s last message holds no secret', { skip: process
         assert.deepEqual(holding, []);
         const text = JSON.stringify(Object.fromEntries(all));
         assert.match(text, /\[redacted\]/, 'the message itself is there');
-        const told = store.inboxHistory(0, 20).items.filter((i) => i.notice);
+        const told = store.db
+          .prepare('SELECT d.message, n.notice FROM deliveries d JOIN delivery_coding_jobs n ON n.delivery_id = d.id')
+          .all() as { message: string; notice: string }[];
         assert.ok(told.length);
-        for (const { message, notice } of told)
-          assert.ok(
-            ![
-              message,
-              codingNoticeText(notice!),
-              codingNoticeHtml(notice!),
-              codingDigest([{ message, notice: notice! }], 'en'),
-            ]
-              .join()
-              .includes(X),
-          );
+        for (const { message, notice: raw } of told) {
+          const notice = readCodingJobNotice(raw)!;
+          const texts = [codingNoticeText(notice), codingNoticeHtml(notice), codingDigest([{ message, notice }], 'en')];
+          assert.ok(![message, ...texts].join().includes(X));
+        }
         if (failed) assert.match(store.queues().grants.jobs(1, 1)[0]!.reason ?? '', /\[redacted\]/);
         else assert.ok(store.db.prepare("SELECT 1 FROM actions WHERE tool='coding.push_pr'").get(), 'its Open PR card');
         store.close();
