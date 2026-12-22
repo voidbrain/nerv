@@ -668,6 +668,8 @@ export function readTelegramToken(home: string): string | undefined {
 const CONFIG_LOCK_WAIT_MS = 3_000;
 /** A lock older than this was left by a process that stopped mid-save, even if its process id is in use again. */
 const CONFIG_LOCK_STALE_MS = 30_000;
+/** B-557: what Windows answers to an open of the lock while its holder is deleting it. */
+const LOCK_DELETING = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function processAlive(pid: number): boolean {
   try {
@@ -722,7 +724,8 @@ function renameOver(from: string, to: string): void {
 /**
  * B-422-T01: runs `fn` holding config.json.lock (its holder's process id inside), so no two NERV processes (the
  * service, its child processes, a CLI command, a root migration) change config.json at once. A lock left by a process
- * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}.
+ * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}. On Windows a lock being
+ * deleted is waited for the same way (B-557), then its own error is thrown.
  */
 export function withConfigLock<T>(home: string, fn: () => T): T {
   const lock = join(home, 'config.json.lock');
@@ -731,9 +734,12 @@ export function withConfigLock<T>(home: string, fn: () => T): T {
     try {
       fd = openSync(lock, 'wx', 0o600);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (breakStaleLock(lock)) continue;
-      if (Date.now() > until) throw new Error('config.json is being saved by another NERV process: try again.');
+      const { code } = e as NodeJS.ErrnoException;
+      const deleting = process.platform === 'win32' && LOCK_DELETING.has(code ?? '');
+      if (code !== 'EEXIST' && !deleting) throw e;
+      if (!deleting && breakStaleLock(lock)) continue;
+      if (Date.now() > until)
+        throw deleting ? e : new Error('config.json is being saved by another NERV process: try again.');
       pause(10);
       continue;
     }
