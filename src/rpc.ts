@@ -157,6 +157,7 @@ export const communicationGraph = [
       'sorties.timings',
       'sorties.explain',
       'sorties.spear',
+      'sorties.retry',
       'sorties.open',
       'sorties.finish',
       'sorties.remoteResults',

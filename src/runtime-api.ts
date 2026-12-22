@@ -27,6 +27,7 @@ import type { QueueSnapshot } from './request-queue.ts';
 import type { ListItem, ListView, OwnerList } from './lists.ts';
 import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
@@ -39,7 +40,7 @@ export interface ExternalTools {
 /** B-456-T02: a remote result (remoteOutcomeText) that says the action did not run or failed. */
 const REMOTE_FAILED = /\b(?:failed|could not|did not run|refused)\b|nothing was sent/i;
 /** B-456-T02 review: "could not confirm whether it finished": it may have run, so it is never called failed. */
-const REMOTE_UNCERTAIN = /\bcould not confirm\b/i;
+const REMOTE_UNCERTAIN = /\bcould not confirm\b|\bnon può confermare\b/i;
 /** B-456-T02: a reply that says a job went out, waits in a queue or runs. */
 const CLAIMS_SENT =
   /\b(?:inviat[oaie]|spedit[oaie]|in coda|in stampa|sta stampando|avviat[oaie]|partit[oaie]|sent|queued|printing|started)\b/iu;
@@ -111,7 +112,9 @@ export function remoteOutcomeText(
       : `${base} ran ${tool}${about ? ` (“${about.slice(0, 120)}”)` : ''}.`;
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
-    return `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+    return language === 'it'
+      ? `${base} non può confermare se ${tool} è finito: controlla la sua traccia prima di riprovare. Se ${base} resta occupata e sai che l’azione è ferma, esegui lì: nerv workers pending (mostra l’ID), poi nerv workers release ID --confirmed-stopped --reason "come si è fermata".`
+      : `${base} could not confirm whether ${tool} finished; inspect its trace before retrying. If ${base} stays busy and you know the action has stopped, run there: nerv workers pending (shows the ID), then nerv workers release ID --confirmed-stopped --reason "how it stopped".`;
   // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
   if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
     return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;
@@ -579,6 +582,8 @@ export interface StoreApi {
         stoodDown: number;
         happened: { actionId: string; tool: string; inverse: string | null }[];
       } | null>;
+  /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
+  retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;
   sorties(limit?: number, before?: string, q?: string): SortieSummary[] | Promise<SortieSummary[]>;
   closedSince?(

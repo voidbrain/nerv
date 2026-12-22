@@ -650,6 +650,12 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'sorties.retry': {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string', minLength: 1, maxLength: 100 } },
+    additionalProperties: false,
+  },
   'context.intake': {
     type: 'object',
     required: ['sortieId', 'source', 'trust'],

@@ -647,6 +647,16 @@ export function makeServer(
         const result = await store.spear(path.split('/')[3]!, (b.reason as string | undefined)?.trim() ?? 'dashboard');
         if (result) reply(200, result);
         else reply(404, { error: 'No sortie with that ID.' });
+      } else if (req.method === 'POST' && /^\/api\/sorties\/[a-f0-9-]+\/retry$/.test(path)) {
+        // Admin only (read-only clients stop above): the retry goes through the gate again, like the first attempt.
+        if (!store.retrySortie) {
+          reply(503, { error: 'Retry unavailable.' });
+          return;
+        }
+        if (Object.keys(await body(req)).length) throw new Error('Retry takes no body.');
+        const result = await store.retrySortie(path.split('/')[3]!);
+        if (result) reply(200, result);
+        else reply(404, { error: 'No sortie with that ID.' });
       } else if (req.method === 'GET' && /^\/api\/sorties\/[a-f0-9-]+$/.test(path)) {
         const found = await store.sortie(path.split('/')[3]!);
         if (found) reply(200, found);
