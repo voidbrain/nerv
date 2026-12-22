@@ -130,7 +130,7 @@ describe('B-497-T05: the material is compared with the material, the colour is i
     it(`${JSON.stringify(colour)} is no text, so no colour: the print still starts`, () =>
       withPrint({ material: 'TPU', colour, sliced: 'TPU' }, async ({ reply, store, start, starts }) => {
         assert.ok(!('colour' in reply.lanPrint!));
-        assert.ok(!reply.reply.includes('TPU, '), reply.reply);
+        assert.ok(reply.reply.includes('(TPU, external spool'), reply.reply);
         await settledOutcome(store.decide(start({ ...reply.lanPrint }).approvalId!, 'approve', 'owner'));
         assert.equal(starts.length, 1);
       }));

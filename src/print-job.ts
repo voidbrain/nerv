@@ -27,6 +27,7 @@ import {
   type SlicerProfile,
 } from './slicer.ts';
 import { readConfig } from './config.ts';
+import { knownColour } from './print-colour.ts';
 import { checkPrintability } from './printability.ts';
 
 /**
@@ -577,18 +578,6 @@ const filamentType = (material: string): string | undefined => {
     .toUpperCase()
     .replace(/^ASA AERO$/, 'ASA-AERO');
   return FILAMENTS.has(type) ? type : undefined;
-};
-
-const COLOURS = new Set(
-  (
-    'black white grey gray silver red orange yellow green blue cyan purple violet pink brown gold beige transparent clear ' +
-    'nero bianco grigio argento rosso arancione arancio giallo verde blu azzurro ciano viola rosa marrone oro trasparente'
-  ).split(' '),
-);
-/** B-497-T05: a drone's colour for the owner's card: one known colour word, else nothing. */
-const knownColour = (colour = ''): string | undefined => {
-  const word = colour.trim().toLowerCase();
-  return COLOURS.has(word) ? word : undefined;
 };
 
 /** The reply for a prepared print once its slicer answered (`slicedOn`: the base that sliced, when not this one). */

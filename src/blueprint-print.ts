@@ -325,7 +325,9 @@ async function preparePlate(
     }
     const first = plate[0]!.part;
     const material = first.material ?? 'material not set';
-    const colour = drone.colour ? `, ${drone.colour}` : '';
+    // B-497-T05: outside data: a colour that is no text is no colour.
+    const wanted = typeof drone.colour === 'string' ? drone.colour : '';
+    const colour = wanted ? `, ${wanted}` : '';
     // F-121-T07: only PLA goes through the AMS; TPU and the rest print from the external spool.
     const externalSpool = !/^\s*pla\b/i.test(material);
     const settings = `profile ${first.printProfile} (${material}${colour}, ${externalSpool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
@@ -347,7 +349,7 @@ async function preparePlate(
             : {}),
         },
         material,
-        ...(drone.colour ? { colour: drone.colour } : {}),
+        ...(wanted ? { colour: wanted } : {}),
         externalSpool,
         label: { parts: what, drone: who },
       },
