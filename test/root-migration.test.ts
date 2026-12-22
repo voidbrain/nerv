@@ -17,6 +17,7 @@ import {
   unlockRootKey,
   signRecord,
   ROOT_KEY_FILE,
+  canonical,
   type SignedRecord,
 } from '../src/kaji.ts';
 import {
@@ -272,6 +273,42 @@ test('recovery refuses a still-live handler and changed replacement/config snaps
       }),
       /confirmed stopped/,
     );
+    assert.equal(readConfig(f.home).kaji?.root, f.old.publicKey);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test('B-531-T02: a migration interrupted on another NERV version is refused with the way out; a changed plan is not', async () => {
+  const f = await fixture();
+  try {
+    await assert.rejects(
+      applyRootMigration(f.plan, {
+        ...options(f.plan.digest),
+        onPhase: (p) => {
+          if (p === 'registry') throw Error('neutral-fault');
+        },
+      }),
+      /neutral-fault/,
+    );
+    // The same plan as another version of the handler writes it: intact, its digest its own.
+    const { digest: _, ...body } = { ...f.plan, handlerHash: '0'.repeat(64) };
+    const other = { ...body, digest: createHash('sha256').update(canonical(body)).digest('hex') };
+    const path = join(f.root, 'other-version.json');
+    writeFileSync(path, JSON.stringify(other), { mode: 0o600 });
+    const resume = (file: string, confirm: string) =>
+      rootMigrationCommand(f.home, [
+        ...['apply', '--plan', file, '--confirm', confirm, '--confirmed-stopped', '--backup-confirmed'],
+        ...['--resume', '--reason', 'Neutral stopped evidence for this test.'],
+      ]);
+    await assert.rejects(
+      resume(path, other.digest),
+      /made by another NERV version.*interrupted.*--resume with the version that made the plan.*not applied yet.*new plan/,
+    );
+    const changed = join(f.root, 'changed.json');
+    writeFileSync(changed, JSON.stringify({ ...other, port: other.port + 1 }), { mode: 0o600 });
+    await assert.rejects(resume(changed, other.digest), /differs from the reviewed digest/);
+    assert.equal(rootMigrationStatus(f.home, f.plan.digest).state, 'uncertain');
     assert.equal(readConfig(f.home).kaji?.root, f.old.publicKey);
   } finally {
     rmSync(f.root, { recursive: true, force: true });
