@@ -37,6 +37,19 @@ ${body}`,
   );
   return file;
 };
+/** gh's PR list: the PR with an APPROVE naming its head. */
+const pr7 = (pr: { headRefOid: string }) => [
+  {
+    ...pr,
+    comments: [
+      {
+        author: { login: 'voidbrain' },
+        authorAssociation: 'OWNER',
+        body: `Review verdict: APPROVE\nhead ${pr.headRefOid}\n\nInvented.`,
+      },
+    ],
+  },
+];
 const setup = (toolFile: string) => {
   writeFileSync(runs, '');
   const pr = {
@@ -52,18 +65,6 @@ const setup = (toolFile: string) => {
     reviewDecision: '',
     statusCheckRollup: [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }],
   };
-  const list = () => [
-    {
-      ...pr,
-      comments: [
-        {
-          author: { login: 'voidbrain' },
-          authorAssociation: 'OWNER',
-          body: `Review verdict: APPROVE\nhead ${pr.headRefOid}\n\nInvented.`,
-        },
-      ],
-    },
-  ];
   const lander = new Lander({
     db: new DatabaseSync(':memory:'),
     checkout: () => dir,
@@ -72,7 +73,7 @@ const setup = (toolFile: string) => {
     tool: toolFile,
   });
   const land = async () => {
-    const r = await landGreenPrs('alpha', { lander, list: async () => list() });
+    const r = await landGreenPrs('alpha', { lander, list: async () => pr7(pr) });
     await lander.settled('alpha');
     return r;
   };
@@ -100,7 +101,6 @@ appendFileSync(${JSON.stringify(runs)}, 'merged\\n');`,
   for (const [code, line] of [
     [3, '#7: broke the train; back to its owner'],
     [8, '#7: conflicts with the train (a.txt); left out, back to its owner'],
-    [9, 'train/7 is on the remote'],
     [11, '#7: it needs one full run before it merges'],
   ] as const)
     it(`sent back with exit ${code}, it is named with the reason and asked for again only on a new head`, async () => {
@@ -123,6 +123,38 @@ appendFileSync(${JSON.stringify(runs)}, 'merged\\n');`,
       assert.deepEqual((await land()).started, [7], 'a new head is asked for');
       assert.equal(asked(), 2);
     });
+
+  // Review of #2399: a leftover train branch (NERV restarted during a train) says nothing about the PR's head.
+  it('stopped by a leftover train branch (exit 9), it lands on the same head once that branch is gone', async () => {
+    const branch = join(dir, 'leftover');
+    writeFileSync(branch, '');
+    const { lander, land } = setup(
+      tool(
+        'exit-9',
+        `import { existsSync } from 'node:fs';
+if (existsSync(${JSON.stringify(branch)})) { console.log('train/7 is on the remote'); process.exit(9); }
+appendFileSync(${JSON.stringify(runs)}, 'merged\\n');`,
+      ),
+    );
+    await land();
+    assert.equal(lander.rows()[0]!.exit_code, 9);
+    rmSync(branch);
+    assert.deepEqual((await land()).started, [7]);
+    assert.equal(lander.rows().at(-1)!.state, 'merged');
+  });
+
+  // Review of #2399: the PR's own check failed (exit 3) and already runs again when NERV reads the PR.
+  it('whose own failed check was running again when NERV looked, it is asked for once it is green', async () => {
+    const { pr, lander, land } = setup(tool('exit-3-rerun', "console.log('#7: failed: check'); process.exit(3);"));
+    const green = pr.statusCheckRollup;
+    const first = await landGreenPrs('alpha', { lander, list: async () => pr7(pr) });
+    assert.deepEqual(first.started, [7]);
+    pr.statusCheckRollup = [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }];
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'not-ready');
+    pr.statusCheckRollup = green;
+    assert.deepEqual((await land()).started, [7]);
+  });
 
   it('a run that GitHub did not answer is asked for again on the same head', async () => {
     const { land, asked } = setup(tool('exit-1', 'process.exit(1);'));
