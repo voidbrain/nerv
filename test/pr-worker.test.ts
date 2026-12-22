@@ -237,9 +237,13 @@ async function bench() {
   };
   fake(
     'git',
-    `if [ "$1" = push ]; then job=\${3##*/}; : > '${root}/began-'$job; n=0; while [ ! -e '${root}/go-'$job ] && [ ! -e '${root}/go-all' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; fi\nexec '${real}' "$@"`,
+    `if [ "$1" = push ] && [ "$3" != --delete ]; then job=\${3##*/}; : > '${root}/began-'$job; n=0; while [ ! -e '${root}/go-'$job ] && [ ! -e '${root}/go-all' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; fi\nexec '${real}' "$@"`,
   );
-  fake('gh', 'echo https://example.invalid/org/sample/pull/9');
+  // As the real gh: a branch that has a PR gets no second one, and the error names the first.
+  fake(
+    'gh',
+    `pr='${root}/pr-'\${4##*/}; url=https://example.invalid/org/sample/pull/9\nif [ -e "$pr" ]; then printf 'a pull request for branch "%s" into branch "main" already exists:\\n%s\\n' "$4" "$url" >&2; exit 1; fi\n: > "$pr"; echo "$url"`,
+  );
   const path = process.env.PATH;
   process.env.PATH = `${bin}${delimiter}${path}`;
   own.add(path, (p) => void (process.env.PATH = p));
@@ -282,21 +286,18 @@ async function bench() {
         },
       );
       const sortieId = store.ledger.openSortie(source, `Open the PR of ${jobId}`, 'trusted');
-      const { approvalId } = store.runAction(sortieId, {
-        tool: 'coding.push_pr',
-        stage: 'production',
-        args: {
-          worktreePath: job.worktreePath,
-          branch: job.branch,
-          baseBranch: 'main',
-          title: 'Bump the value',
-          diffSummary: job.diffSummary,
-          head: git('-C', job.worktreePath, 'rev-parse', 'HEAD'),
-        },
-      });
+      const args = {
+        worktreePath: job.worktreePath,
+        branch: job.branch,
+        baseBranch: 'main',
+        title: 'Bump the value',
+        diffSummary: job.diffSummary,
+        head: git('-C', job.worktreePath, 'rev-parse', 'HEAD'),
+      };
+      const { approvalId } = store.runAction(sortieId, { tool: 'coding.push_pr', stage: 'production', args });
       assert.ok(approvalId);
       if (source === 'misato') store.ledger.note(sortieId, 'misato.waiting', { approvalIds: [approvalId] });
-      return { sortieId, approvalId };
+      return { sortieId, approvalId, args };
     },
     approve: (approvalId: string) => settledOutcome(store.decide(approvalId, 'approve', 'owner')),
     /** A test that failed half-way leaves no push behind: the next test's would wait for it. */
@@ -436,6 +437,111 @@ test('B-436-T03: a PR that opens after its time was over is still recorded and f
     b.go('refused');
     await b.until(() => b.ended(refused.sortieId).length === 2);
     assert.match(b.ended(refused.sortieId)[1]?.error ?? '', /git push/, 'the owner can read why it failed');
+  } finally {
+    PR_LIMITS.runMs = limits;
+    await b.close();
+  }
+});
+
+test('B-436-T03: the check for a running action finds its result by an index, however long the history is', () => {
+  const store = new Store(':memory:');
+  try {
+    const asked: string[] = [];
+    const prepare = store.db.prepare.bind(store.db);
+    store.db.prepare = (sql) => (asked.push(sql), prepare(sql));
+    store.ledger.running();
+    store.ledger.resumable();
+    store.db.prepare = prepare;
+    const plans = asked
+      .filter((sql) => sql.includes('g.used IS NOT NULL'))
+      .map((sql) => (prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((p) => p.detail));
+    assert.ok(plans.length);
+    for (const plan of plans)
+      assert.ok(
+        plan.some((d) => /^SEARCH e USING .*INDEX events_sortie/.test(d)),
+        plan.join('; '),
+      );
+  } finally {
+    store.close();
+  }
+});
+
+test('B-436-T03: an error in the last check before a PR starts stops that PR only', { skip }, async () => {
+  const b = await bench();
+  try {
+    const [one, two, three] = [await b.card('one'), await b.card('two'), await b.card('three')];
+    b.go('one');
+    b.go('two');
+    const { ledger } = b.store;
+    const leave = ledger.leaveLine.bind(ledger);
+    ledger.leaveLine = () => {
+      ledger.leaveLine = leave;
+      throw new Error('disk I/O error');
+    };
+    assert.match(String((await b.approve(one.approvalId)).error), /^Not started: .*Nothing was sent/);
+    const running = b.approve(two.approvalId);
+    assert.equal((await running).error, undefined, 'the next one opens');
+    assert.deepEqual([b.began('one'), b.pushed('two')], [false, true]);
+
+    // The same error when it waited too long.
+    void b.approve(three.approvalId);
+    await b.until(() => b.began('three'));
+    const line = {
+      wait: () => {},
+      leave: () => {
+        throw new Error('disk I/O error');
+      },
+      late: () => {},
+    };
+    await assert.rejects(
+      Promise.resolve(
+        openPr('coding.push_pr', one.args, undefined, line, () => 'opened', { waitMs: 50, runMs: 60_000 }),
+      ),
+      /^Error: Not started: .*Nothing was sent/,
+    );
+  } finally {
+    await b.close();
+  }
+});
+
+test('B-436-T03: an outside call whose result was never recorded does not hold its request', () => {
+  const store = new Store(':memory:');
+  try {
+    const tool = 'mcp:notes.add';
+    store.ledger.setExternal([{ name: tool, effect: 'write-external' }]);
+    const sortieId = store.ledger.openSortie('misato', 'Add a neutral note', 'trusted');
+    const card = store.ledger.propose(sortieId, { tool, stage: 'production', args: {} });
+    assert.ok(card.approvalId);
+    store.ledger.note(sortieId, 'misato.waiting', { approvalIds: [card.approvalId] });
+    const { grantId } = store.ledger.decide(card.approvalId, 'approve', 'owner');
+    store.ledger.authorize(grantId!, tool, {});
+    assert.deepEqual(store.ledger.resumable(), [sortieId]);
+  } finally {
+    store.close();
+  }
+});
+
+test('B-436-T03: asking again for a PR that opened late finds that PR and leaves its branch', { skip }, async () => {
+  const b = await bench();
+  const limits = PR_LIMITS.runMs;
+  try {
+    PR_LIMITS.runMs = 1000;
+    const { sortieId, approvalId, args } = await b.card('late');
+    assert.match(String((await b.approve(approvalId)).error), /outcome unknown/);
+    b.go('late');
+    await b.until(() => b.ended(sortieId).length === 2);
+    PR_LIMITS.runMs = limits;
+    const again = b.store.runAction(b.store.ledger.openSortie(OWNER_SOURCE, 'Open the PR again', 'trusted'), {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args,
+    });
+    const { result, error } = await b.approve(again.approvalId!);
+    assert.equal(b.pushed('late'), true, 'a PR whose branch is deleted would close');
+    assert.deepEqual(
+      [error, (result as { prUrl?: string }).prUrl],
+      [undefined, 'https://example.invalid/org/sample/pull/9'],
+    );
   } finally {
     PR_LIMITS.runMs = limits;
     await b.close();
