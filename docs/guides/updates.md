@@ -26,13 +26,13 @@ nerv update
 On a base that is behind, NERV:
 
 1. fetches origin/main into the install folder and previews the update;
-2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched);
+2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched). Too little free disk space is one of them: it says how much is needed and how much is missing;
 3. stops the service, backs up the data, rehearses the update, builds, starts and verifies the new revision;
-4. starts the previous revision again when the update is refused after the stop and nothing was changed.
+4. starts the previous revision again when the update is refused after the stop and nothing was changed. That includes a backup, a download, a trial or a checkout that fails and leaves code and data as they were; NERV reads them again to know it.
 
 It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:` and `Next:` lines that say what to do. The result also reaches the inbox once.
 
-When the outcome is `uncertain`, NERV may be stopped: follow the `Next:` lines. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
+When the outcome is `uncertain`, NERV may be stopped: follow the `Next:` lines. If the update stopped NERV and it stays stopped, the updater writes that to the linked Telegram chat, because the inbox and push need NERV running. Without a linked chat, or on a base that is not the active coordinator, nothing is sent: `~/.nerv/updater.log` and the output of `nerv update` say it. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
 
 ### A stop that did not finish
 

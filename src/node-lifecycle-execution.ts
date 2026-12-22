@@ -187,6 +187,8 @@ export interface ServiceReceipt {
   planned?: { pid: number; identity?: string }[];
   /** F-117-T03: what went wrong without stopping the operation (a failed rebuild before a start). */
   warnings?: string[];
+  /** B-555-T02: why an update ended `refused` before the installed code changed (a failed backup, fetch, trial or checkout). */
+  refusal?: string;
 }
 /** Trusted adapter injection is for tests; no manifest or CLI input can select an adapter or command text. */
 export interface ServiceHost {
@@ -733,6 +735,8 @@ export interface Result {
   err: string;
 }
 const OUTPUT_BOUND = 1048576;
+/** B-555-T02: the command was given up on, so it may still be running and changing files. */
+export class CommandUnfinished extends Error {}
 /**
  * Run a lifecycle command with a time and output bound. `line`, when given, reduces each line of standard output as it
  * arrives, and only what it keeps counts against the bound (B-362).
@@ -757,7 +761,7 @@ export async function command(
       bytes = 0;
     const timer = setTimeout(() => {
       child.kill();
-      fail(Error('Lifecycle command timed out; effects remain uncertain.'));
+      fail(new CommandUnfinished('Lifecycle command timed out; effects remain uncertain.'));
     }, timeout);
     /** False once the output passed its bound: the command is stopped and named (B-362). */
     const within = (more: number) => {
@@ -765,7 +769,7 @@ export async function command(
       if (bytes + Buffer.byteLength(partial) <= OUTPUT_BOUND) return true;
       child.kill();
       clearTimeout(timer);
-      fail(Error(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
+      fail(new CommandUnfinished(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
       return false;
     };
     if (line) child.stdout.setEncoding('utf8');

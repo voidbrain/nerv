@@ -12,6 +12,7 @@ import { serviceFixture } from './mac-service-fixture.ts';
 import { INSTALLED, movedHost, NEXT, supported as macOnly } from './moved-service-fixture.ts';
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from '../src/manual-update.ts';
 import { applyService, command, CommandUnfinished, journal, planService } from '../src/node-lifecycle-execution.ts';
+import { STANDBY_DB_FILE } from '../src/coordinator-relocation.ts';
 import { NODE_FLAGS } from '../src/process-client.ts';
 import { lifecycleNode, renderService } from '../src/service.ts';
 import { outsideUpdaterDeps } from '../src/nerv-update.ts';
@@ -409,6 +410,28 @@ test('B-555-T02: the notice that NERV is stopped goes to the linked chat only, s
     });
   } finally {
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-555-T02: a standby base never calls the Bot API, not even to say that it is stopped', supported, async () => {
+  const f = serviceFixture();
+  try {
+    const home = f.host.context.home;
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' }, telegram: { chatId: 4242 } }),
+    );
+    let sent = 0;
+    const send = async () => void sent++;
+    const stopped = { outcome: 'uncertain', revision: NEXT, stopped: true } as unknown as ManualUpdateResult;
+    writeFileSync(join(home, STANDBY_DB_FILE), '');
+    await noticeStopped(home, stopped, send);
+    assert.equal(sent, 0);
+    rmSync(join(home, STANDBY_DB_FILE));
+    await noticeStopped(home, stopped, send);
+    assert.equal(sent, 1);
+  } finally {
+    f.close();
   }
 });
 

@@ -4,7 +4,7 @@
   "parent": "B-555",
   "title": "Start NERV again after a failed backup, and check the disk before the stop",
   "goal": "The ends that are uncertain today, but where NERV can prove that nothing changed, no longer leave it off",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A backup, a fetch or a trial that fails before the checkout begins (the receipt has no checkout:started) and leaves code, data and revision as they were: checked in the code, the claim is released with that reason and NERV starts again. Not provable: it stays stopped and uncertain",
     "A failed checkout, dependencies or build: NERV starts again only when the checkout and node_modules are provably those of the previous revision; otherwise it stays stopped",
@@ -17,7 +17,12 @@
     "B-555-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/node-lifecycle-apply.ts",
+    "src/manual-update.ts",
+    "src/disk-guard.ts",
+    "src/updater-notice.ts",
+    "test/update-start-again.test.ts",
+    "docs/guides/updates.md"
   ],
   "capabilities": [
     "bounded-edit"

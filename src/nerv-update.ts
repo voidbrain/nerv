@@ -1,6 +1,7 @@
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { shortOfSpace } from './disk-guard.ts';
 import { applyService, command, journal, planService, type ServiceHost } from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
 import { drainLive, type DrainWait } from './update-drain.ts';
@@ -36,6 +37,8 @@ export interface NervUpdateDeps {
   onStart?: (run: { channel: string; revision: string }) => void;
   /** F-226: on each poll while the update drains running coding jobs. */
   onDrainWait?: (wait: DrainWait) => void;
+  /** B-555-T02: the free space where the update works; the real one by default. */
+  freeGB?: () => number;
 }
 
 export interface NervUpdateReport {
@@ -73,6 +76,7 @@ export function outsideUpdaterDeps(
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,
     stopFirst: true,
+    shortOfSpace: () => shortOfSpace(deps.host.context.home, source, deps.freeGB),
     // The lifecycle admits only a commit the install folder can read.
     fetchRevision: async (revision) => {
       const r = await deps.git(['fetch', '--no-tags', 'origin', revision], source);
