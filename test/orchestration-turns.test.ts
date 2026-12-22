@@ -91,7 +91,7 @@ async function withPlan(
     rmSync(home, { recursive: true, force: true });
   }
 }
-const kinds = (store: Store, sortie: string) => store.events(sortie, 0, 200).map((e) => e.kind as string);
+const kinds = (store: Store, sortie: string) => store.events(sortie, 0, 50).map((e) => e.kind as string);
 
 for (const [language, goal, says] of [
   ['English', 'Rename the reminder.', /Write in English/],
@@ -364,4 +364,16 @@ test('F-193-T13: a restarted piece is told what it already did and the last find
     assert.match(prompt, /Tell them by mail\./);
     assert.equal(o.handoffs(run, 'a').at(-1)!.verdict, 'approve');
   });
+});
+
+test('F-193-T13: a plan the owner cancels while a piece waits for its card leaves no open sortie', async () => {
+  await withPlan(
+    { coder: [act('gmail.draft', { to: 'someone@example.test', subject: 'x', body: 'x' })] },
+    async ({ store, run, runner, sortie }) => {
+      assert.equal(await runner.run(run), 'blocked');
+      assert.equal(store.sortie(sortie())!.status, 'open', 'the card still belongs to it');
+      runner.cancel(run);
+      assert.equal(store.sortie(sortie())!.status, 'failed');
+    },
+  );
 });

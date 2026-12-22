@@ -156,3 +156,42 @@ test('F-193-T13: the service builds the runner and starts no plan; a run it is t
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('F-193-T13: an abort that arrives before its call stops it; a cloud pilot stops at the monthly limit and at what the owner keeps home', async () => {
+  let asked = 0;
+  const model = await fakeModel((_, res) => {
+    asked++;
+    say(res, { reply: 'x' });
+  });
+  const home = homeWith({
+    models: {
+      local: { baseUrl: model.baseUrl, model: 'invented-model:1b' },
+      cloud: { provider: 'anthropic', model: 'invented-cloud', enabled: true },
+    },
+  });
+  writeFileSync(join(home, 'anthropic-key'), 'invented-key-for-tests-only', { mode: 0o600 });
+  const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [home], 'brain', 10_000);
+  const turn = async (params: object) =>
+    ((await brain.call('orchestration.turn', { ...ask, ...params })) as { value: object }).value;
+  try {
+    await brain.call('orchestration.abort', { callId: 'c-3' });
+    assert.deepEqual(await turn({ callId: 'c-3' }), { error: 'The model call was aborted.' });
+    const pilot = { ...ask.pilot, route: 'cloud' };
+    const limited = (await turn({ callId: 'c-4', pilot })) as { error: string; cloudLimit?: boolean };
+    assert.match(limited.error, /no monthly limit is set/);
+    assert.equal(limited.cloudLimit, true);
+    for (const [tool, why] of [
+      ['memory.recall', /Scrolls forbid "memory\.recall" leaving the machine/],
+      ['weather.forecast', /tool results may not be sent/],
+    ] as const) {
+      const kept = await turn({ callId: `c-${tool}`, pilot, used: [{ tool, tainted: false }] });
+      assert.match((kept as { error: string }).error, why);
+      assert.ok(!('cloudLimit' in kept));
+    }
+    assert.equal(asked, 0, 'no refused call falls back to the local model');
+  } finally {
+    await brain.close();
+    model.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
