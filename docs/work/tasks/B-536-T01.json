@@ -4,11 +4,12 @@
   "parent": "B-536",
   "title": "Failing test first: a Reject withdraws an approval that never ran",
   "goal": "Failing test first: a Reject withdraws an approval that never ran",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice.",
     "2026-12-22, implemented: test/reject-after-stop.test.ts, committed failing first. A Reject (or an edit) of an approval that never ran revokes its unused grant and records the new answer (Ledger.withdraw); decideCore runs an action only when the answer itself is an Approve. The ledger keeps both answers. A refused package card ends its request in this case too.",
-    "2026-12-22, review of #2397 (CHANGES): outside (MCP) tools too. A Reject of an approval whose call was not authorised yet withdraws it; once the call is authorised the first answer stays. Failing test first. test/ledger.test.ts expected the old answer for an approval that never ran and changes for that reason."
+    "2026-12-22, review of #2397 (CHANGES): outside (MCP) tools too. A Reject of an approval whose call was not authorised yet withdraws it; once the call is authorised the first answer stays. Failing test first. test/ledger.test.ts expected the old answer for an approval that never ran and changes for that reason.",
+    "2026-12-22, closed: #2397 landed with train #2404 on green CI (run 51064359297); security review APPROVE at 66a374c2318d26116184b9739ddeecb0607dcc7e. decideCore and Ledger.withdraw are on main."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 hours",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
