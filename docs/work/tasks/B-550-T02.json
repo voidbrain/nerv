@@ -7,8 +7,10 @@
   "status": "implemented",
   "acceptance": [
     "Tests, committed failing first with invented secrets: the password of a web address (https://user:password@host) is hidden and the host stays; an address with no password stays as it is",
-    "What stands between a private key's first and last line is hidden, in one text and in the live output, in chunks of any size; an unfinished key stays hidden to the end",
-    "The job view hides secrets before it cuts an output's tail or an edit's diff"
+    "What stands between a private key's first and last line is hidden, in one text, as a list of lines and in the live output; an unfinished key stays hidden to the end",
+    "The job view hides secrets before it cuts an output's tail, an edit's diff or a message's title",
+    "The live output shows no part of a secret wherever a long line is split: each kind at every split point around it",
+    "JSON inside a JSON string is read like JSON; no pattern takes seconds on odd text"
   ],
   "dependsOn": [],
   "resources": [

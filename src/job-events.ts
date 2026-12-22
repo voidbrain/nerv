@@ -97,7 +97,8 @@ export class JobEventParser {
     for (const block of content as Block[]) {
       if (block.type === 'text' && m?.type === 'assistant' && block.text?.trim()) {
         const at = this.now();
-        out.push({ kind: 'message', title: block.text.trim().slice(0, 200), start: at, end: at, foldKey: 'message' });
+        const title = redactOutput(block.text.trim()).slice(0, 200);
+        out.push({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
       } else if (block.type === 'tool_use' && block.id) {
         this.pending.set(block.id, { name: str(block.name), input: block.input ?? {}, start: this.now() });
         if (block.name === 'AskUserQuestion') {

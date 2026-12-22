@@ -38,7 +38,7 @@ export const offersJobActions = (state: CodingJobSummary['state']): boolean =>
 
 /** The newest output kept per job, in characters. */
 export const OUTPUT_BOUND = 64 * 1024;
-/** A line with no newline yet is held back up to this long (then redacted and kept as it is). */
+/** A line with no newline yet is held back up to this long; then all but its end is redacted and kept. */
 const PENDING_BOUND = 4096;
 
 const SECRET_PATTERNS: RegExp[] = [
@@ -48,18 +48,54 @@ const SECRET_PATTERNS: RegExp[] = [
   /\bAKIA[A-Z0-9]{16}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
-  /("(?:[a-z_]*(?:token|secret|password|passwd|api_?key|key)[a-z_]*)"\s*:\s*")[^"]+(")/gi,
-  /\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]*\s*[=:]\s*)\S+/g,
+  // A JSON value, also in JSON that is itself a string (\"token\": \"…\"), and one cut before its closing quote.
+  /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\*"\s*:\s*\\*")(?!\\*")(?:[^"\\]*(?:\\+[^"\\]+)*(\\*")|[^"\n]+$)/gi,
+  /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}\s*[=:]\s*)\S+/g,
   /\b((?:password|passwd|secret|token|api_?key)\s*[=:]\s*)\S+/gi,
   // B-550-T02: the password of a web address (https://user:password@host), which git can print for a remote.
   /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]*:)[^\s/"'`]+(@)/gi,
 ];
 
-/** B-550-T02: a private key's first line; a quote or bracket right after it is code that names the marker, not a key. */
-const KEY_BEGIN = /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?!["'`)/\]])/;
+const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
+const QUOTE = '\\\\*["\'`]';
+const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
+/**
+ * B-550-T02: a private key's first line. A quote or bracket right after it is code that names the line, not a key,
+ * unless the key goes on as a list of lines ("-----BEGIN PRIVATE KEY-----", "MII…").
+ */
+const KEY_BEGIN = new RegExp(
+  String.raw`${KEY_LINE}(?!\\*["'` + '`' + String.raw`)/\]](?!${GAP},${GAP}${QUOTE}(?:[A-Za-z0-9+/=]{16}|Proc-Type)))`,
+);
 const KEY_END = /-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/;
-/** Longer than either line, so a line let go early never cuts one in two. */
-const MARKER_BOUND = 80;
+/** The text ends before it says which of the two a first line is. */
+const KEY_UNDECIDED = new RegExp(
+  String.raw`${KEY_LINE}\\*(?:${QUOTE}${GAP}(?:,${GAP}(?:\\*|${QUOTE}[A-Za-z0-9+/=-]{0,15}))?)?$`,
+);
+const KEY_MARKER = /-----(?:BEGIN|END) [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/g;
+/** Longer than a key's first or last line and than any name or prefix above: with this much after it, each is seen. */
+const HELD_BACK = 512;
+
+/**
+ * B-550-T02: where `text` can be let go, at `cut` or before: never within a secret, which neither half would show to
+ * be one, and never at a key's first line that is not decided yet.
+ */
+function safeCut(text: string, cut: number): number {
+  let at = cut;
+  for (let moved = true; moved;) {
+    const undecided = KEY_UNDECIDED.exec(text.slice(0, at));
+    moved = !!undecided;
+    if (undecided) at = undecided.index;
+    for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
+      for (const m of text.matchAll(pattern)) {
+        if (m.index >= at) break;
+        if (m.index + m[0].length <= at) continue;
+        at = m.index;
+        moved = true;
+        break;
+      }
+  }
+  return at;
+}
 
 /** Hides what stands between a private key's first and last line; `inside`: the text starts, or ends, within one. */
 function hideKeys(text: string, inside: boolean): { text: string; inside: boolean } {
@@ -118,18 +154,15 @@ export class JobOutput {
   append(chunk: string): void {
     if (this.ended) return;
     this.pending += chunk;
-    const cut = this.pending.lastIndexOf('\n');
-    if (cut >= 0) {
-      this.keep(this.pending.slice(0, cut + 1));
-      this.pending = this.pending.slice(cut + 1);
-    }
-    if (this.pending.length > PENDING_BOUND) {
-      // B-550-T02: a private key's first or last line may just be arriving.
-      const marker = this.pending.indexOf('-----', this.pending.length - MARKER_BOUND);
-      const end = marker < 0 ? this.pending.length : marker;
-      this.keep(this.pending.slice(0, end));
-      this.pending = this.pending.slice(end);
-    }
+    let cut = this.pending.lastIndexOf('\n') + 1;
+    if (this.pending.length - cut > PENDING_BOUND) cut = this.pending.length - HELD_BACK;
+    if (!cut) return;
+    cut = safeCut(this.pending, cut);
+    this.keep(this.pending.slice(0, cut));
+    this.pending = this.pending.slice(cut);
+    // One secret longer than all that is kept: its start and its newest end say as much.
+    if (this.pending.length > OUTPUT_BOUND)
+      this.pending = this.pending.slice(0, PENDING_BOUND) + this.pending.slice(-HELD_BACK);
   }
 
   end(): void {

@@ -436,9 +436,11 @@ export function createAgentRunner(
               : {}),
           });
         } catch (err) {
+          // A JSON error quotes the first characters of the output: too few to know a secret by.
+          const why = err instanceof SyntaxError ? `not JSON: ${kept(stdout.trim())}` : String((err as Error).message);
           resolve({
             testPassed: false,
-            testSummary: `${kind} output could not be read: ${kept(err instanceof Error ? err.message : String(err))}`,
+            testSummary: `${kind} output could not be read: ${why}`,
             tokens: 0,
             costUsd: 0,
           });
