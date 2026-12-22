@@ -68,12 +68,11 @@ function takeBack(
 }
 
 /**
- * For every open request. An outside (MCP) tool's call is the resumed request's to make (F-123), a queue
- * grant's own approvals have their own path (Store.resumeGrantPushes), and a card made for another base stays with its
- * worker job.
+ * For every open request, on the main base only (Store.closeUnrunApprovals). An outside (MCP) tool's call is the resumed
+ * request's to make (F-123), a queue grant's own approvals have their own path (Store.resumeGrantPushes), and a card made
+ * for another base stays with its worker job.
  */
 export function closeUnrunApprovals(host: UnrunHost): void {
-  if (!host.active()) return;
   const rows = host.db
     .prepare(
       `SELECT a.id,x.id AS actionId,x.tool,x.args,s.id AS sortieId,s.source,s.title FROM approvals a
@@ -82,17 +81,24 @@ export function closeUnrunApprovals(host: UnrunHost): void {
        AND s.status='open' ORDER BY a.decided`,
     )
     .all() as unknown as UnrunRow[];
+  const failed: unknown[] = [];
   for (const r of rows) {
     if (!hasExecutor(r.tool) || host.workerCard(r.id)) continue;
     // One transaction: the revoked grant and the message, so a base that starts many times says it once.
-    transaction(host.db, () => {
-      const text = takeBack(host, { ...r, args: JSON.parse(r.args) as Record<string, unknown> });
-      if (!text) return;
-      endQueueGrants(host.grants(), r);
-      endRequest(host, r, text);
-      host.tell(text);
-    });
+    // One that fails holds back no other; the caller tries again.
+    try {
+      transaction(host.db, () => {
+        const text = takeBack(host, { ...r, args: JSON.parse(r.args) as Record<string, unknown> });
+        if (!text) return;
+        endQueueGrants(host.grants(), r);
+        endRequest(host, r, text);
+        host.tell(text);
+      });
+    } catch (e) {
+      failed.push(e);
+    }
   }
+  if (failed.length) throw failed[0];
 }
 
 /** A queue card's grants still wait for it: ended, not refused, so the queue asks again by itself. */

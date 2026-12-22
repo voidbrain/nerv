@@ -757,14 +757,21 @@ export class Store {
       tell: (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
     };
   }
-  hasCoordinatorAuthority(): boolean {
+  private hasCoordinatorAuthority(): boolean {
     return isActiveCoordinator({ db: this.db, ...this.coordinatorIdentity() }).ok;
   }
   /** B-536-T02: due at start and after every loss of the main role: the tick does it once this base is the main one. */
   private unrunDue = true;
+  private unrunRetryAt = 0;
+  /** B-536-T02: whether `expire` may close a request whose approved action has not run: only once the owner was told. */
+  unrunSettled(): boolean {
+    return !this.unrunDue && this.hasCoordinatorAuthority();
+  }
   /** B-536-T02: approved actions a stop left without their run: each ends as failed and the owner is told, once. */
   closeUnrunApprovals(): void {
+    if (!this.hasCoordinatorAuthority()) return;
     closeUnrunApprovals(this.unrunHost());
+    this.unrunDue = false;
   }
   /** B-536-T02: Ledger.claimResume, and no late Approve runs an action the resumed request reads as not run. */
   claimResume(sortieId: string) {
@@ -1200,11 +1207,11 @@ export class Store {
       this.unrunDue = true;
       throw e;
     }
-    if (this.unrunDue) {
-      this.unrunDue = false;
+    if (this.unrunDue && now.getTime() >= this.unrunRetryAt) {
       try {
         this.closeUnrunApprovals();
       } catch (e) {
+        this.unrunRetryAt = now.getTime() + 30_000;
         console.error(`Approved actions that did not run not closed: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
