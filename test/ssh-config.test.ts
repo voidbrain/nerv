@@ -159,6 +159,13 @@ describe('Include', () => {
     assert.deepEqual(r.notes, ['include', 'limit']);
   });
 
+  it('never opens a file the config names as a key, whatever it is called, nor through a link', () => {
+    put('config.d/plain', 'Host leaked\n');
+    symlinkSync(join(ssh, 'config.d', 'plain'), join(ssh, 'innocent.conf'));
+    const r = read('Include config.d/* innocent.conf\nHost in\n  IdentityFile "~/.ssh/config.d/plain"\n');
+    assert.deepEqual([names(r), r.notes], [['in'], ['include']]);
+  });
+
   it('stops at its limits: a loop, a tree of loops, a large file, a pipe', () => {
     put('loop.conf', 'Include loop.conf loop.conf\nHost l\n');
     const r = read('Include loop.conf\nHost in\n');

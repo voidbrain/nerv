@@ -156,7 +156,9 @@ class Reader {
     const lines = text.split(/\r?\n/);
     for (const line of lines) {
       const file = /^\s*(?:IdentityFile|CertificateFile)(?:\s*=|\s)(.*)$/i.exec(line)?.[1];
-      if (file) this.keys.add(this.path(words(file)?.[0] ?? ''));
+      if (!file) continue;
+      const key = relative(this.folder, this.path(words(file)?.[0] ?? ''));
+      for (const folder of [this.folder, this.realFolder]) this.keys.add(resolve(folder, key).toLowerCase());
     }
     for (const line of lines) {
       if (/^\s*(#|$)/.test(line)) continue;
@@ -193,18 +195,22 @@ class Reader {
     else this.values.push({ key, value, when });
   }
 
-  private include(pattern: string, when: Block[], depth: number): void {
-    const path = resolve(
+  private path(name: string): string {
+    return resolve(
       this.folder,
-      pattern.replace(/^~(?=\/)/, () => dirname(this.folder)),
+      name.replace(/^~(?=\/)/, () => dirname(this.folder)),
     );
+  }
+
+  private include(pattern: string, when: Block[], depth: number): void {
+    const path = this.path(pattern);
     if (/^~|[[\]{}$%]/.test(pattern.replace(/^~\//, '')) || !inside(this.folder, path)) {
       this.notes.add('include');
       return;
     }
     for (const file of this.expand(relative(this.folder, path).split(sep))) {
       // By name first, so a key is not even looked for; then the file a link leads to.
-      const allowed = (f: string) => namedAsConfig(f) && !maybeKey(f);
+      const allowed = (f: string) => namedAsConfig(f) && !maybeKey(f) && !this.keys.has(f.toLowerCase());
       if (allowed(file) && !existsSync(file)) continue;
       const real = allowed(file) ? realpathSync(file) : '';
       if (!real || !inside(this.realFolder, real) || !allowed(real)) {
