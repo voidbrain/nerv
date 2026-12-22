@@ -4,7 +4,16 @@
  * key file is opened, and every name and address is checked before it leaves. `ssh` itself stays the one that decides
  * how to connect. The caller gives the path, so a test never reads the owner's folder. Plain TypeScript, no framework.
  */
-import { closeSync, constants, existsSync, fstatSync, openSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export interface SshCandidate {
@@ -178,7 +187,10 @@ class Reader {
   }
 
   private include(pattern: string, when: Block[], depth: number): void {
-    const path = resolve(this.folder, pattern.replace(/^~(?=\/)/, () => dirname(this.folder)));
+    const path = resolve(
+      this.folder,
+      pattern.replace(/^~(?=\/)/, () => dirname(this.folder)),
+    );
     if (/^~|[[\]{}$]/.test(pattern.replace(/^~\//, '')) || !inside(this.folder, path)) {
       this.notes.add('include');
       return;

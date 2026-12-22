@@ -15,7 +15,13 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { add: 'Add a host', saved: 'Host saved.', removed: 'Host removed.', count: '3 / 8 saved', via: 'through' },
-  it: { add: 'Aggiungi un host', saved: 'Host salvato.', removed: 'Host rimosso.', count: '3 / 8 salvati', via: 'attraverso' },
+  it: {
+    add: 'Aggiungi un host',
+    saved: 'Host salvato.',
+    removed: 'Host rimosso.',
+    count: '3 / 8 salvati',
+    via: 'attraverso',
+  },
 };
 const CONFIG = `Host workbench
   HostName 192.0.2.10
@@ -59,7 +65,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const size = async (width, height) => {
-          await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: width < 500,
+          });
           await new Promise((done) => setTimeout(done, 300));
         };
         const shot = async (width) => {
@@ -92,7 +103,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${options}.length === 2`, 5000);
         const offered = await evaluate(options);
         assert.match(offered[0], /printer-room.*maker@192\.0\.2\.24:2222/);
-        assert.match(offered[1], new RegExp(`greenhouse.*gardener@greenhouse\\.example\\.net · ${words.via} workbench`));
+        assert.match(
+          offered[1],
+          new RegExp(`greenhouse.*gardener@greenhouse\\.example\\.net · ${words.via} workbench`),
+        );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-ssh-hosts-panel')), NO_FINDINGS, 'axe with the list open');
         await shot(1440);
@@ -106,7 +120,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // The keyboard picks the first one; its name is the label until another is written.
         const press = (key) =>
-          evaluate(`${host}.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`);
+          evaluate(
+            `${host}.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`,
+          );
         await press('Enter');
         const label = `${at('sh-label')}.querySelector('input')`;
         await until(`${label}.value === 'printer-room'`, 5000);

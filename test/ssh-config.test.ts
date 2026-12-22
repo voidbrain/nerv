@@ -76,7 +76,9 @@ describe('the hosts of an SSH config', () => {
   });
 
   it('a broken line is left out and said; the rest is read', () => {
-    const r = read('Host "open\n  HostName 192.0.2.1\nHost ok\n  Port 99999\n  HostName 192.0.2.2\n???\n\u0000\u0001\n');
+    const r = read(
+      'Host "open\n  HostName 192.0.2.1\nHost ok\n  Port 99999\n  HostName 192.0.2.2\n???\n\u0000\u0001\n',
+    );
     assert.deepEqual(r.hosts, [{ alias: 'ok', address: '192.0.2.2' }]);
     assert.deepEqual(r.notes, ['broken']);
   });

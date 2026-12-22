@@ -1,11 +1,17 @@
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal } from '@angular/core';
-import { BxButton, BxCombobox, BxFormField, BxInput, BxListRow, type ComboboxOption } from '@voidbrain/bricks/components';
+import {
+  BxButton,
+  BxCombobox,
+  BxFormField,
+  BxInput,
+  BxListRow,
+  type ComboboxOption,
+} from '@voidbrain/bricks/components';
 import type { SshConfigNote, SshConfigRead } from '../../src/ssh-config.ts';
 import { SSH_HOSTS_MAX, SSH_LABEL_MAX, type SshHost } from '../../src/ssh-hosts-limits.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { Panel } from './ui.ts';
-
 
 const NOTE = {
   broken: 'shNoteBroken',
