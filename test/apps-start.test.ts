@@ -328,6 +328,48 @@ test('F-265-T04: a lock that cannot be read refuses, and never hangs NERV', posi
   assert.deepEqual(m.changes, []);
 });
 
+test(
+  'F-265-T04: a lock that becomes unreadable during a start or stop is logged, and its answer stands',
+  posix,
+  async (t) => {
+    const m = mac(t);
+    const lock = join(m.place.home, 'app-locks/standin.json');
+    const { run } = m.probes;
+    m.probes.run = (program, args, env) => {
+      if (args[0] === 'bootstrap' || args[0] === 'bootout') {
+        rmSync(lock);
+        mkdirSync(lock);
+      }
+      return run(program, args, env);
+    };
+    assert.equal((await m.runner.start('standin')).status, 202);
+    await m.runner.settled();
+    assert.ok(m.log().some((l) => l.includes('cannot read the lock')));
+    rmSync(lock, { recursive: true });
+    assert.equal((await m.runner.stop('standin', { by: 'tap' })).status, 200);
+  },
+);
+
+test(
+  'F-265-T04: a Stop that ended a starting app ends its watch, also when another program took the port',
+  posix,
+  async (t) => {
+    const m = mac(t);
+    m.onStart = 'silent';
+    await m.runner.start('standin');
+    const { run } = m.probes;
+    m.probes.run = (program, args, env) => {
+      if (args[0] === 'bootout') m.stranger = true;
+      return run(program, args, env);
+    };
+    const answer = await m.runner.stop('standin', { by: 'tap' });
+    assert.deepEqual([answer.status, answer.row?.state], [200, 'port-used']);
+    await m.runner.settled();
+    assert.ok(m.log().some((l) => l.includes('stopped before it answered')));
+    assert.ok(!m.log().some((l) => l.includes('did not start')));
+  },
+);
+
 test('F-265-T04: one lock per app; a left-over one is cleared, a live one never', posix, async (t) => {
   const m = mac(t);
   const lock = await takeLock(m.place.home, 'standin', 'update', m.probes);
