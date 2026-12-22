@@ -11,7 +11,8 @@
     "2026-12-06: the read tool for Misato split to F-171-T04 (Misato's executors cannot reach the live index's tools process yet); nights and the forecast join when they exist (no night-run data in NERV yet; F-170 not built)",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): nights and the forecast now exist but do not feed the agenda yet; the read tool is F-171-T04"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): nights and the forecast now exist but do not feed the agenda yet; the read tool is F-171-T04",
+    "2026-12-22, kept implemented (closing sweep #2390): left: nights and the forecast still do not feed the agenda (src/agenda.ts), though both exist now."
   ],
   "dependsOn": [],
   "resources": [
@@ -49,6 +50,10 @@
     {
       "pr": 940,
       "note": "plan"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [
