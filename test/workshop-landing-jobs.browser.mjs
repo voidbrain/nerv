@@ -196,6 +196,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'river axe',
           );
+          // B-510: the train's panel says merge once (its Merge fact, then the time); the head above keeps its own words.
+          const panel = '[data-testid="wg-river"] bx-train-panel';
+          await evaluate(`${q(zone + ' [data-train-id="alpha#101"] button.bx-rv-train-open')}.click()`);
+          await until(`!!${q(panel)}`, 10000);
+          const facts = await evaluate(text(panel));
+          assert.match(facts, /Merge \S/);
+          assert.ok(!facts.includes(w.expected), `the panel does not repeat merge: ${facts}`);
+          assert.doesNotMatch(facts, /merge\s+merge/i);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

@@ -12388,9 +12388,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-510-T01 — Say merge once in the train panel's expected merge line (Planned).
+💻 **→** Next: B-510-T01 — Say merge once in the train panel's expected merge line (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -12402,7 +12402,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-510-t01"></a>B-510-T01 — Say merge once in the train panel's expected merge line | — | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #2288](https://github.com/voidbrain/nerv/pull/2288) step recorded |
+| 🟢 Small | <a id="b-510-t01"></a>B-510-T01 — Say merge once in the train panel's expected merge line | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #2288](https://github.com/voidbrain/nerv/pull/2288) step recorded; [PR #2327](https://github.com/voidbrain/nerv/pull/2327) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -12412,7 +12412,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-510-T01: [PR #2288](https://github.com/voidbrain/nerv/pull/2288) step recorded. — |
+| PR / evidence | Steps: B-510-T01: [PR #2288](https://github.com/voidbrain/nerv/pull/2288) step recorded; [PR #2327](https://github.com/voidbrain/nerv/pull/2327) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -13244,9 +13244,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-513-T01 — River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to (Ready).
+💻 **→** Next: B-513-T01 — River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -13256,10 +13256,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-513-t01"></a>B-513-T01 — River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to | — | 0 h | 2 h | Ready | workshop-and-planning |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-513-t01"></a>B-513-T01 — River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #2329](https://github.com/voidbrain/nerv/pull/2329) opened by NERV |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -13268,7 +13268,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-513-T01: [PR #2329](https://github.com/voidbrain/nerv/pull/2329) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
