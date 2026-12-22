@@ -24,13 +24,15 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    # F-264-T01: a skipped selection (a push whose tree already passed) selects nothing; a selection without an answer
+    # stays empty, which the gates below refuse.
     outputs:
-      full: ${{ steps.select.outputs.full }}
+      full: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.full }}
       groups: ${{ steps.select.outputs.groups }}
       paths: ${{ steps.select.outputs.paths }}
-      unit: ${{ steps.select.outputs.unit }}
-      frontend: ${{ steps.select.outputs.frontend }}
-      service: ${{ steps.select.outputs.service }}
+      unit: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.unit }}
+      frontend: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.frontend }}
+      service: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.service }}
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,8 +41,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # F-264-T01 (project-harness:F-165-T01): main selects nothing when its exact tree already passed the full suite in
+      # its pull request or train run, so the test, browser and Windows jobs do not repeat; the checks job still runs its
+      # record checks. full-suite is then skipped, so this run never counts as a new full run (the 7-day limit). An error,
+      # no answer or any doubt leaves the choice to the planner below, as before: everything when its full-run evidence is
+      # old or missing, else a push selects nothing, also after a partial pull request run (F-264-T02).
+      - name: Did this tree already pass?
+        id: tree
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # the copy main had before this merge, so a change to the tool never decides to skip its own tests
+        run: git show HEAD^1:tools/passed-tree.mjs > "$RUNNER_TEMP/passed-tree.mjs" && node "$RUNNER_TEMP/passed-tree.mjs"
       - id: select
         name: Select affected checks and verify full-run freshness
+        if: steps.tree.outputs.tree_passed != 'true'
         run: node tools/plan-verification.mjs --github-output
         env:
           GH_TOKEN: ${{ github.token }}
