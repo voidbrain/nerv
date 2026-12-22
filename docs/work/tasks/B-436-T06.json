@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-436-T06",
+  "parent": "B-436",
+  "title": "A page whose read meets a full process queue says in plain words what waits and tries again by itself",
+  "goal": "A page whose read meets a full process queue says in plain words what waits and tries again by itself",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-22: the Workshop opened empty with 'The service answered (400): Process queue is full.' A failing test first: the service answers a refused call (-32004: nothing was sent) with 503 and says it waits, never 400; the page's reads (every GET through web/src/session.ts) then try again by themselves, waiting longer each time up to 15 s, one request per address, until they are answered or the owner signs out; meanwhile the page says what waits in plain words, in English and Italian, and keeps its loading state instead of showing nothing. A write is never repeated by itself. F-013's bounded admission stays."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

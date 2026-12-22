@@ -29,6 +29,8 @@ export interface SessionDeps {
   tabStorage(): KeptStorage | undefined;
   installed: boolean;
   userAgent: string;
+  /** B-436-T06: the pause before a waiting read tries again; tests give their own. */
+  pause?(ms: number): Promise<void>;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -49,6 +51,8 @@ export class Session {
   readonly paired = signal(false);
   /** Set when a caller ended the credential after a 401: which kind ended. */
   readonly ended = signal<Ended>('');
+  /** B-436-T06: a read waits for a place in the service's full queue. */
+  readonly waiting = signal(false);
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;

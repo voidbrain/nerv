@@ -6,6 +6,7 @@ import { computed } from '@angular/core';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, STREAM_SAFETY_MS, type FeedTimers } from '../web/src/live-feed.ts';
+import { waitingText } from '../src/service-waiting.ts';
 import { RequestError, Session, takeLoginCode, type SessionDeps } from '../web/src/session.ts';
 
 const noTimers: FeedTimers = { set: () => null, clear: () => {} };
@@ -374,6 +375,76 @@ test("F-130-T01 review: 403 and 5xx keep the status and the server's message; no
   });
   await feed.refresh();
   assert.deepEqual(feed.problem(), { kind: 'offline' });
+});
+
+/** A signed-in session whose service answers "it waits" `busy` times, then `value`; `waits` holds each pause. */
+async function busySession(busy: number, value: unknown = { ok: true }) {
+  const asked: string[] = [],
+    waits: number[] = [];
+  const session = new Session(
+    deps({
+      fetch: async (input, init) => {
+        asked.push(`${init?.method ?? 'GET'} ${String(input)}`);
+        return busy-- > 0
+          ? new Response(JSON.stringify({ error: 'Process queue is full.', waiting: true }), { status: 503 })
+          : new Response(JSON.stringify(value));
+      },
+      pause: async (ms) => {
+        waits.push(ms);
+        await new Promise((done) => setImmediate(done));
+        assert.equal(session.waiting(), true, 'the page can say that it waits');
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  return { session, asked, waits };
+}
+
+async function untilWaiting(session: Session) {
+  for (let turn = 0; turn < 100 && !session.waiting(); turn++) await new Promise((done) => setImmediate(done));
+  assert.equal(session.waiting(), true);
+}
+
+test('B-436-T06: a read that meets a full service queue waits and tries again by itself until it is answered', async () => {
+  const { session, asked, waits } = await busySession(7);
+  assert.deepEqual(await session.request('modules'), { ok: true });
+  assert.equal(asked.length, 8);
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000, 15000, 15000, 15000]);
+  assert.equal(session.waiting(), false, 'the line goes away once it is answered');
+});
+
+test('B-436-T06: the same read asked again while it waits joins it', async () => {
+  const { session, asked } = await busySession(2);
+  const first = session.request('modules');
+  await untilWaiting(session);
+  assert.deepEqual(await Promise.all([first, session.request('modules')]), [{ ok: true }, { ok: true }]);
+  assert.equal(asked.length, 3);
+});
+
+test('B-436-T06: a write is never repeated by itself, and a sign-out ends the wait', async () => {
+  const write = await busySession(1);
+  await assert.rejects(
+    write.session.request('modules/x', { method: 'PUT', body: '{}' }),
+    (e) => e instanceof RequestError && e.status === 503,
+  );
+  assert.equal(write.asked.length, 1);
+  const read = await busySession(99);
+  const waiting = read.session.request('modules');
+  await untilWaiting(read.session);
+  read.session.end();
+  await assert.rejects(waiting, (e) => e instanceof RequestError && e.status === 503);
+  assert.equal(read.session.waiting(), false);
+});
+
+test('B-436-T06: the page says what waits, in English and Italian', () => {
+  assert.equal(
+    waitingText('en'),
+    'NERV is busy: this page waits for its turn to be read. It tries again by itself; you do not need to reload.',
+  );
+  assert.equal(
+    waitingText('it'),
+    'NERV è occupato: questa pagina aspetta il suo turno per essere letta. Riprova da sola; non serve ricaricarla.',
+  );
 });
 
 test("F-130-T01 review: a 401 on the simple page is the caller's to decide; Session keeps the token", async () => {
