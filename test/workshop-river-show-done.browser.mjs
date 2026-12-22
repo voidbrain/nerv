@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { pinClock } from './fixtures/clock.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 const WORDS = {
@@ -38,6 +38,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${sw}.getAttribute('aria-checked')`), 'false', 'off by default');
 
           // Off: the stacked batch folds its 3 done steps first, then its open ones; its count says 3 of 10.
+          await stackAll({ evaluate, until });
           await until(`${cards}.length === 10`, 10000);
           const fold = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')?.querySelector(':scope > bx-disclosure summary')?.textContent.replace(/\\s+/g, ' ').trim()`;
           await until(`${fold} === ${JSON.stringify(w.fold)}`, 5000);
@@ -47,7 +48,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Folded, it draws a tick per step, done ones included, whatever Show done says (owner 2026-12-14: "no, here
           // done ticks should be visible", the approved mock).
-          await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').click()`);
           await until(`${ticks}.length === 10`, 5000);
           assert.deepEqual((await evaluate(`${ticks}.map((l) => l.dataset.state)`)).slice(0, 4), [
             'done',
@@ -69,12 +70,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'done',
             'running',
           ]);
-          // Stacked again (Stack all: a folded band has no toggle since 🧱 Bricks 0.37.0, F-181-T51), the done steps are
+          // Stacked again (Stack all), the done steps are
           // cards that say they are done.
           await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').click()`);
           await until(`${cards}.length === 10`, 5000);
           const metas = await evaluate(
-            `${cards}.map((c) => c.querySelector('.bx-sc-meta-text')?.textContent.trim() ?? '')`,
+            `${cards}.map((c) => c.querySelector('.bx-sc-row-state')?.textContent.trim() ?? '')`,
           );
           // A done card says its kind and done, no hours, waits or finish.
           assert.deepEqual(

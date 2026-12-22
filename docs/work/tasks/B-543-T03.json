@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-543-T03",
+  "parent": "B-543",
+  "title": "Run the Mac app's notification tests on pull requests, on Linux",
+  "goal": "Run the Mac app's notification tests on pull requests, on Linux",
+  "status": "planned",
+  "acceptance": [
+    "Checked 2026-12-22: the Swift build and tests take about 1 minute and the whole macOS job 2 to 4 minutes, but getting a macOS runner is the cost: 11 of the last 60 native.yml runs (2026-12-20 to 2026-12-22) failed, and the 4 failures opened were cancelled after 15 to 23 minutes with no runner, the reason B-272 took the job off pull requests. So not on macOS",
+    "The notification rules (NotificationEngine and its types, and the date check in Approvals.swift) need only Foundation: move them to their own Swift target and test it on the Linux runner when native/ changes, if its image has Swift; the app, Keychain and TLS tests stay after the merge",
+    "The job adds no time to a pull request that does not touch native/; if Linux cannot run it, close the step with the reason"
+  ],
+  "dependsOn": [
+    "B-543-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

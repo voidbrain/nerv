@@ -1,8 +1,53 @@
 # Batch river v2 (F-181-T12, F-181-T20)
 
-Status: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
+Status: the landing area and the right column are **approved** as drawn on 2026-12-22 (next two sections). The rest: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
 
 v2 **replaces** the river (owner decision 2026-12-10: one version of each thing). In the owner's words: "basically it is dropping nite zones for a dedicated panel, the rest should be the same". Layout A ([batch-river.md](batch-river.md)) stays: past on top, now in the middle, the future below.
+
+## Approved: the landing matrix (2026-12-22)
+
+**APPROVED** by the owner on 2026-12-22 in chat ("i like it"): the reference for 𖣂 NERV:F-238-T04. It replaces the Landing zone of the second mock (mock2-1440.png); the rest of that mock stays the reference. Invented data; source [matrix.html](river-v2/matrix.html).
+
+![The River with trains above landers above the queues, at 1440 px](river-v2/matrix-1440.png)
+
+From the bottom up:
+
+1. The future steps, not in a batch yet.
+2. The queue columns: waiting batches, then the running batch, with their step cards.
+3. The now line.
+4. One row of lander cards, one per repository. A card is as wide as a queue column, never full width.
+5. Each repository's trains, directly above its lander; the train nearest landing is on top.
+6. The past.
+
+Arrows go up: queue to lander (many to many), lander to train. The old Landing zone goes. "No train yet" says why. A repository with no lander and no train shows nothing.
+
+Stacked (**APPROVED**, owner 2026-12-22, "nice"; 𖣂 NERV:F-238-T07; source [compact.html](river-v2/compact.html)): landers and trains get the batches' Stack button, and Stack all switches all of them.
+
+![The River with batches, landers and trains stacked](river-v2/compact-1440.png)
+
+Return lines (**APPROVED**, owner 2026-12-22, "yep"; every line 2 px, close dots, a dot only where lines join: the ones at the drawing's corners mean nothing; 𖣂 NERV:F-238-T08; source [return-lines.html](river-v2/return-lines.html)): a red dashed line with an arrow from work sent back to the batch that fixes it, an amber dotted one for a carried step. With no batch on it the card says who is, or "nobody on it"; when NERV cannot tell, nothing.
+
+![Return lines from a PR sent back and a failed train to the batches fixing them](river-v2/return-lines-1440.png)
+
+On the phone (**APPROVED**, owner 2026-12-22, "approve"), one repository shows at a time, with a tab for each:
+
+![The River on the phone](river-v2/river-phone.png)
+
+## Approved: the right column's panels (2026-12-22)
+
+**APPROVED** by the owner on 2026-12-22 in chat ("approve"): the reference for 𖣂 NERV:F-261. Invented data; source [panels-and-phone.html](river-v2/panels-and-phone.html). It replaces the second mock's right column, about 400 px wide.
+
+![The right column at 320 px: Run, Calendar, Planned and Unplanned as panels](river-v2/panels-default-1440.png)
+
+![A step and a batch open as panels in the column, with Planned dragged out and floating](river-v2/panels-open-1440.png)
+
+- One column, 320 px, whatever it shows.
+- Every panel folds, resizes, reorders by dragging, floats when dragged out and snaps back. Everything also works by keyboard.
+- A batch or a step opens as a panel in that column; the page does not move.
+- Planned gets the free height. The arrangement is remembered.
+- The phone keeps full-screen panels.
+
+For both, a real screenshot with several repositories is compared side by side with the drawing before any PR is marked ready.
 
 ## Today's page
 

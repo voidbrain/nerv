@@ -1,0 +1,409 @@
+<!doctype html>
+<!-- River v2 mock, second pass (F-181-T20): a static picture, not code to reuse; invented IDs and times.
+     ?v=main (1440 px), ?v=phone (390 px), ?v=inplace and ?v=split (the two what-if variants), ?v=list (the future as a grouped list). -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>River v2 mock, second pass</title>
+<style>
+  /* The workspace tokens (Simple, dark, orange), named as in docs/STYLE-GUIDE.md; the picture uses only var(--…) below. */
+  :root { --bg:#0b0d10; --panel:#14171b; --panel2:#1b1f24; --border:#2c3138; --text:#eef0f2; --muted:#a3a9b0; --accent:#ff6a1a; --on-accent:#111; --ok:#3fb27f; --ok-bg:#1f3a2e; --warn:#f2a51a; --danger:#ef6461; --owner:#c59bff; --blue:#5aa9e6; --orange:#e6a15a; --eva01:#9b8cf0; --info:#9bd08a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.35 system-ui, -apple-system, sans-serif; }
+  body > section { display:none; }
+  body[data-v="main"] #main, body[data-v="phone"] #phone, body[data-v="inplace"] #inplace, body[data-v="split"] #split, body[data-v="list"] #list { display:block; }
+  /* (4) No line breaks: every control, chip, card head and toolbar text stays on one line. */
+  .ctl, .chip, .cell, .bhead, .qhead, .row, .zone, .tag, .seg, .tog, .slot, .scard b, .menu li, .wi, .ms { white-space:nowrap; }
+  .ell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .frame { margin:16px; border:1px solid var(--border); border-radius:8px; background:var(--panel); padding:14px 16px; }
+  .top { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .top h1 { font-size:13px; letter-spacing:.12em; margin:0 auto 0 0; white-space:nowrap; }
+  .ctl { border:1px solid var(--border); background:var(--panel2); border-radius:6px; padding:5px 9px; color:var(--text); display:inline-flex; gap:5px; align-items:center; }
+  .ctl b { color:var(--accent); font-weight:600; }
+  .ctl.find { min-width:150px; color:var(--muted); }
+  .ctl.now { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .ctl.on { border-color:var(--accent); }
+  .muted { color:var(--muted); }
+  .small { font-size:11px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 404px; gap:16px; }
+  .river { position:relative; border:1px solid var(--border); border-radius:6px; padding:10px 12px; background:var(--bg); }
+  .zone { color:var(--muted); font-weight:600; font-size:12px; margin:10px 0 6px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .past { border:1px solid var(--border); border-radius:6px; padding:5px 10px; color:var(--muted); margin-bottom:5px; }
+  /* (3) Each day line starts with a calendar icon. */
+  .dayline { display:flex; align-items:center; gap:6px; border-top:1px dashed var(--border); margin:8px 0 4px; padding-top:3px; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .cal-ic { display:inline-grid; place-items:center; width:15px; height:14px; border:1px solid var(--muted); border-top-width:3px; border-radius:2px; font-size:7px; line-height:1; color:var(--text); }
+  .landing { border:1px solid var(--border); border-radius:6px; padding:8px 10px; background:var(--panel); }
+  .cells { display:flex; gap:6px; margin-top:6px; }
+  .cell { border:1px solid var(--border); border-radius:5px; padding:3px 7px; font-size:12px; background:var(--panel2); }
+  .cell.ok { border-color:var(--ok); } .cell.run { border-color:var(--accent); } .cell.wait { border-style:dashed; }
+  .nowline { display:flex; align-items:center; gap:8px; color:var(--accent); font-weight:700; margin:10px 0 6px; white-space:nowrap; }
+  .nowline::after { content:""; flex:1; height:2px; background:var(--accent); }
+  /* (Owner suggestion) Narrower queue columns, so the river has room: 250 px each, then + Queue. */
+  .queues { display:grid; grid-template-columns:60px repeat(3, 244px) 84px; column-gap:10px; position:relative; }
+  .gut { grid-column:1; font-size:11px; color:var(--muted); text-align:right; padding-top:2px; white-space:nowrap; }
+  .qhead { font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:6px; border:1px solid transparent; border-bottom-color:var(--border); padding:2px 4px 4px; margin-bottom:6px; }
+  .qhead.later { border:1px dashed var(--muted); border-radius:5px; }
+  .qhead .tools { display:flex; gap:4px; align-items:center; font-weight:400; }
+  .ib { border:1px solid var(--border); border-radius:4px; padding:0 5px; font-size:11px; color:var(--muted); background:var(--panel2); white-space:nowrap; }
+  .ib.on { border-color:var(--accent); color:var(--accent); }
+  .addq { border:1px dashed var(--border); border-radius:5px; color:var(--muted); text-align:center; padding:3px 0; font-size:12px; white-space:nowrap; }
+  .batch { border:1px solid var(--border); border-radius:6px; padding:6px 8px; background:var(--panel); position:relative; }
+  .batch.running { border-color:var(--accent); }
+  .batch.later { border-style:dashed; background:transparent; }
+  .bhead { display:flex; gap:5px; align-items:baseline; overflow:hidden; }
+  .bhead .ell { flex:1; }
+  .tag { font-size:10px; font-weight:700; border-radius:3px; padding:1px 4px; background:var(--accent); color:var(--on-accent); }
+  .tag.w { background:var(--warn); }
+  .tag.q { background:transparent; color:var(--muted); border:1px dashed var(--muted); }
+  .icons { display:flex; gap:3px; margin:5px 0 3px; }
+  .ic { width:19px; height:19px; border:1px solid var(--border); border-radius:4px; display:grid; place-items:center; font-size:10px; position:relative; flex:none; }
+  .ic.done { background:var(--ok-bg); border-color:var(--ok); }
+  .ic.runs { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .ic.own { border-color:var(--owner); }
+  .ic .you { position:absolute; right:-4px; top:-6px; font-size:8px; background:var(--owner); color:var(--on-accent); border-radius:3px; padding:0 2px; }
+  .up { position:absolute; right:6px; top:-13px; color:var(--muted); font-size:10px; white-space:nowrap; }
+  .sub { font-size:11px; color:var(--muted); }
+  /* (8) Stacked: the batch's steps as full step cards (project icon, category colour on the edge, the usual details). */
+  .scard { border:1px solid var(--border); border-left:4px solid var(--blue); border-radius:5px; padding:4px 7px; margin-top:4px; background:var(--panel2); font-size:12px; }
+  .scard.docs { border-left-color:var(--info); } .scard.owner { border-left-color:var(--owner); } .scard.runs { border-color:var(--accent); border-left:4px solid var(--blue); }
+  .scard .l2 { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; white-space:nowrap; }
+  .foldline { font-size:11px; color:var(--muted); margin-top:4px; white-space:nowrap; }
+  svg.links { position:absolute; left:0; top:0; pointer-events:none; overflow:visible; }
+  /* The future: a flow on the river's time axis (proposed), or the grouped list (?v=list). */
+  .seg { display:inline-flex; border:1px solid var(--border); border-radius:5px; overflow:hidden; font-weight:400; }
+  .seg span { padding:2px 9px; color:var(--muted); }
+  .seg span.on { background:var(--accent); color:var(--on-accent); font-weight:700; }
+  .flow { position:relative; border:1px solid var(--border); border-radius:6px; padding:8px 10px 8px 0; background:var(--panel); }
+  .frow { display:grid; grid-template-columns:120px 22px 1fr; align-items:start; min-height:30px; }
+  .frow .pos { text-align:right; font-weight:600; padding-top:3px; white-space:nowrap; }
+  .frow .ax { position:relative; align-self:stretch; }
+  .frow .ax::before { content:""; position:absolute; left:10px; top:0; bottom:0; border-left:2px solid var(--border); }
+  .frow .ax i { position:absolute; left:6px; top:7px; width:10px; height:10px; border-radius:50%; background:var(--panel); border:2px solid var(--muted); }
+  .frow.compress .ax::before { border-left-style:dotted; }
+  .frow.day .pos { font-weight:400; color:var(--muted); font-size:11px; display:flex; justify-content:flex-end; gap:5px; align-items:center; }
+  .frow.day .rule { border-top:1px dashed var(--border); margin-top:9px; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; padding:2px 0 6px; }
+  .chip { border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:12px; background:var(--panel2); display:inline-flex; gap:5px; align-items:center; }
+  .chip.own { border-color:var(--owner); }
+  .chip.more { color:var(--muted); }
+  .chip.drag { box-shadow:0 0 0 2px var(--accent); }
+  .pi { font-size:11px; }
+  .sq { width:9px; height:9px; border-radius:2px; display:inline-block; flex:none; }
+  .a1 { background:var(--blue); } .a2 { background:var(--orange); } .a3 { background:var(--info); } .a4 { background:var(--eva01); }
+  .ms { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--accent); border-radius:4px; padding:2px 7px; font-size:12px; color:var(--text); margin:2px 0 6px; }
+  .ms::before { content:""; width:9px; height:9px; transform:rotate(45deg); background:var(--accent); }
+  .fold { color:var(--muted); padding:6px 0 0 142px; white-space:nowrap; }
+  .grp { display:grid; grid-template-columns:150px 1fr; gap:8px; padding:5px 0; border-top:1px solid var(--border); align-items:start; }
+  .grp:first-child { border-top:0; }
+  /* The right column: Run, the calendar, Planned and Unplanned. */
+  .side { display:flex; flex-direction:column; gap:10px; align-self:start; }
+  .blk { border:1px solid var(--border); border-radius:6px; padding:9px 10px; background:var(--panel); }
+  .bt { display:flex; justify-content:space-between; align-items:center; gap:8px; font-weight:700; margin-bottom:6px; white-space:nowrap; }
+  .bt .muted { font-weight:400; font-size:11px; }
+  .row { display:flex; gap:6px; align-items:center; border:1px solid var(--border); border-radius:5px; padding:5px 8px; background:var(--panel2); margin-top:5px; }
+  .row b { color:var(--accent); font-weight:600; }
+  .row .grow { flex:1; }
+  .rowx { border:1px solid var(--border); border-top:0; border-radius:0 0 5px 5px; padding:5px 8px 6px 22px; font-size:12px; }
+  .rowx div { white-space:nowrap; }
+  .lnk { color:var(--accent); text-decoration:underline; }
+  .togs { display:flex; gap:6px; align-items:center; }
+  .tog { display:inline-flex; gap:5px; align-items:center; font-size:12px; font-weight:400; }
+  .tog i { width:24px; height:14px; border-radius:7px; background:var(--accent); position:relative; }
+  .tog i::after { content:""; position:absolute; right:2px; top:2px; width:10px; height:10px; border-radius:50%; background:var(--on-accent); }
+  /* (1) Week and Month use the same cell: 7 columns of equal squares. */
+  .cal { display:grid; grid-template-columns:repeat(7, 1fr); gap:3px; font-size:11px; }
+  .cal .wd { text-align:center; color:var(--muted); font-size:10px; }
+  .cal .d { border:1px solid var(--border); border-radius:4px; aspect-ratio:1 / 1; padding:3px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  .cal .d.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .cal .d.drop { border-style:dashed; border-color:var(--accent); }
+  .cal .pair { display:flex; gap:3px; }
+  .slot { flex:1; border:1px solid var(--border); border-radius:3px; font-size:10px; text-align:center; color:var(--text); padding:1px 0; }
+  .slot.kept { border-color:var(--ok); } .slot.planned { border-style:dashed; }
+  .slot.me { color:var(--owner); }
+  .legend { font-size:11px; color:var(--muted); margin-top:6px; }
+  .daybox { border-top:1px solid var(--border); margin-top:8px; padding-top:6px; }
+  .card { border:1px solid var(--border); border-radius:6px; padding:6px 8px; margin-top:6px; background:var(--panel2); }
+  .card.planned { border-style:dashed; }
+  .card b { white-space:nowrap; }
+  .menu { position:absolute; z-index:2; list-style:none; margin:0; padding:4px; border:1px solid var(--border); border-radius:6px; background:var(--panel2); box-shadow:0 6px 18px rgb(0 0 0 / .5); font-size:12px; }
+  .menu li { padding:4px 10px; border-radius:4px; }
+  .menu li.hd { color:var(--muted); font-size:11px; }
+  .menu li.f { background:var(--accent); color:var(--on-accent); }
+  /* What-if (14). */
+  .wibar { display:flex; align-items:center; gap:10px; border:1px solid var(--accent); border-radius:6px; padding:6px 10px; background:var(--panel2); margin-bottom:8px; }
+  .wibar .grow { flex:1; }
+  .btn { border:1px solid var(--border); border-radius:5px; padding:3px 10px; background:var(--panel); white-space:nowrap; }
+  .btn.pri { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  .wi { display:inline-block; margin-top:4px; font-size:11px; color:var(--on-accent); background:var(--warn); border-radius:3px; padding:0 5px; }
+  .ghost { border:1px dashed var(--accent); }
+  .split { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .split > div { border:1px solid var(--border); border-radius:6px; padding:8px 10px; background:var(--bg); }
+  .split .queues { grid-template-columns:repeat(3, 1fr); column-gap:8px; }
+  .diff { outline:1px solid var(--warn); outline-offset:2px; }
+  /* Phone. */
+  #phone .frame { margin:0; border-radius:0; border-left:0; border-right:0; padding:10px; }
+  .ptabs { display:flex; gap:4px; margin:8px 0; }
+  .ptabs span { border:1px solid var(--border); border-radius:5px; padding:4px 9px; white-space:nowrap; }
+  .ptabs span.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:700; }
+  .ptabs span.later { border-style:dashed; color:var(--muted); }
+  #phone .frow { grid-template-columns:84px 20px 1fr; }
+  #phone .fold { padding-left:104px; }
+
+.mx{display:grid;grid-template-columns:50px repeat(4,minmax(0,1fr));grid-template-rows:auto 30px auto 58px auto auto;margin-top:12px;column-gap:12px;position:relative;margin-bottom:16px}
+.rl{grid-column:1;font-size:11px;color:var(--muted);font-weight:600;padding-top:6px}.mcol{display:flex;flex-direction:column;gap:7px;min-width:0}.mcol .qhead{margin-bottom:0}
+.batch,.lcard,.tcard,.scard{min-width:0}.lcard,.tcard{border:1px solid var(--border);border-radius:6px;padding:7px 8px;background:var(--panel);align-self:end;font-size:12px}
+.lcard{border-bottom:3px solid var(--accent)}.tstack .tcard{align-self:stretch}.tstack{display:flex;flex-direction:column;gap:7px;min-width:0;align-self:end}.tcard.none{border-style:dashed;background:transparent}.tcard.ok{border-color:var(--ok)}.tcard.run{border-color:var(--accent)}.tcard.fail{border-color:var(--danger)}
+.mt{height:5px;border-radius:3px;background:var(--panel2);border:1px solid var(--border);margin:5px 0;overflow:hidden}.mt i{display:block;height:100%;background:var(--accent)}.mt.ok i{background:var(--ok)}.mt.fail i{background:var(--danger)}
+.prl{display:flex;gap:5px;align-items:baseline;white-space:nowrap;font-size:11.5px;margin-top:3px}.prl .ell{flex:1}.prl a{color:var(--text);text-decoration:underline}.run{color:var(--accent)}.bad{color:var(--danger)}.okc{color:var(--ok)}.batch.running,.scard.runs,.tcard.run{color:var(--text)}
+
+.grid{grid-template-columns:minmax(0,1fr) 320px!important}
+.dock{display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
+.dock:before{content:"";position:absolute;left:-11px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--border)}
+.pn{border:1px solid var(--border);border-radius:6px;background:var(--panel);min-width:0;position:relative}
+.pn.sel{border-color:var(--accent)}
+.pb{display:flex;align-items:center;gap:7px;padding:6px 8px;white-space:nowrap;font-weight:700;background:var(--panel2);border-radius:6px}
+.pn.open .pb{border-bottom:1px solid var(--border);border-radius:6px 6px 0 0}.pb .grip{color:var(--muted);font-weight:400}.pb .ell{flex:1;font-weight:400;color:var(--muted);font-size:11.5px}.pb .x{color:var(--muted);font-weight:400;font-size:12px}
+.pc{padding:8px 9px;font-size:12px}.pn .hz{height:5px;margin:0 auto 3px;width:44px;border-radius:3px;background:var(--border)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:11px}.wk b{border:1px solid var(--border);border-radius:4px;padding:3px 0 4px;font-weight:600;display:block}.wk b.t{border-color:var(--accent)}.wk b small{display:block;height:12px;font-size:9px}
+.sl{border:1px dashed var(--border);border-radius:5px;padding:5px 7px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl .chip{display:inline-block;margin-top:3px;font-size:11.5px}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:3px 8px}.kv span:nth-child(odd){color:var(--muted)}
+.fl{position:absolute;width:320px;box-shadow:0 12px 30px var(--bg);z-index:9;border-color:var(--accent)}
+.snap{border:2px dashed var(--accent);border-radius:6px;color:var(--accent);text-align:center;padding:16px 0;font-weight:600}
+.ph{width:390px}
+</style>
+</head>
+<body data-v="main">
+
+<!-- ================= 1440 px ================= -->
+<section id="main">
+<div class="frame">
+  <div class="top">
+    <h1>WORK ACROSS PROJECTS · STEPS ▸ RIVER</h1>
+    <span class="ctl find">Find a step…</span>
+    <span class="ctl">Zoom: <b>Day</b> ▾</span>
+    <span class="ctl">⧉ Stack all</span>
+    <span class="ctl now" title="Shows after a scroll; scrolls back to the now line">↓ Now</span>
+    <span class="ctl">+ Queue</span>
+  </div>
+  <div class="grid">
+    <div class="river" id="river">
+      <div class="zone"><span>▲ Past: scroll up for earlier trains · 8 landed today</span><span>open ▸</span></div>
+<div class="past">✓ Train NERV #1963 · landed 10:42 · 3 PRs · from Q-01, Q-04</div>
+<div class="mx" id="mx">
+ <div class="rl" style="grid-row:1">Trains</div><div class="tstack" data-t style="grid-column:2;grid-row:1"><div class="tcard ok"><div class="bhead"><strong>Train #1969</strong><span class="ell muted" style="text-align:right">checks 12/14 · ~11:20</span></div><div class="mt ok"><i style="width:86%"></i></div><div class="prl"><span class="okc">✓</span><a>#1964</a><span class="ell muted">Q-01</span><span class="okc">passed</span></div><div class="prl"><span class="okc">✓</span><a>#1968</a><span class="ell muted">records</span><span class="okc">passed</span></div></div><div class="tcard run"><div class="bhead"><strong>Train #1970</strong><span class="ell muted" style="text-align:right">checks 3/14 · ~11:45</span></div><div class="mt run"><i style="width:21%"></i></div><div class="prl"><span class="run">◌</span><a>#1907</a><span class="ell muted">Q-02</span><span class="run">running</span></div><div class="prl"><span class="run">◌</span><a>#1944</a><span class="ell muted">Q-04</span><span class="run">running</span></div><div class="prl"><span class="run">◌</span><a>#1948</a><span class="ell muted">Q-03</span><span class="run">running</span></div></div></div><div class="tstack" data-t style="grid-column:3;grid-row:1"><div class="tcard fail"><div class="bhead"><strong>Train #512</strong><span class="ell muted" style="text-align:right">1 check failed</span></div><div class="mt fail"><i style="width:64%"></i></div><div class="prl"><span class="okc">✓</span><a>#506</a><span class="ell muted">Q-02</span><span class="okc">passed</span></div><div class="prl"><span class="bad">✗</span><a>#507</a><span class="ell muted">Q-02</span><span class="bad">browser 3</span></div></div></div><div class="tstack" data-t style="grid-column:4;grid-row:1"><div class="tcard none"><strong>No train yet</strong><div class="sub">2 PRs wait for their checks</div></div></div>
+ <div class="rl" style="grid-row:3">Landers</div><div class="lcard"  style="grid-column:2;grid-row:3" data-l="NERV"><div class="bhead"><span class="pi">𖣂</span><strong>NERV lander</strong><span class="ell muted" style="text-align:right">3 waiting</span></div><div class="prl"><span class="run">◌</span><a>#1941</a><span class="ell muted">Q-01</span><span class="run">checks 9/14</span></div><div class="prl"><span class="bad">✋</span><a>#1965</a><span class="ell muted">Q-03</span><span class="bad">sent back</span></div><div class="prl"><span class="muted">⏳</span><a>#1967</a><span class="ell muted">Q-04</span><span class="muted">in review</span></div></div><div class="lcard"  style="grid-column:3;grid-row:3" data-l="Bricks"><div class="bhead"><span class="pi">🧱</span><strong>Bricks lander</strong><span class="ell muted" style="text-align:right">2 waiting</span></div><div class="prl"><span class="run">◌</span><a>#511</a><span class="ell muted">Q-02</span><span class="run">checks 5/11</span></div><div class="prl"><span class="muted">⏳</span><a>#513</a><span class="ell muted">Q-02</span><span class="muted">in review</span></div></div><div class="lcard"  style="grid-column:4;grid-row:3" data-l="Harness"><div class="bhead"><span class="pi">🦺</span><strong>Harness lander</strong><span class="ell muted" style="text-align:right">2 waiting</span></div><div class="prl"><span class="run">◌</span><a>#668</a><span class="ell muted">Q-03</span><span class="run">checks 2/4</span></div><div class="prl"><span class="run">◌</span><a>#670</a><span class="ell muted">Q-01</span><span class="run">checks 1/4</span></div></div>
+ <div class="nowline" style="grid-column:1 / -1;grid-row:5;margin:0">now 11:00</div>
+ <div class="rl" style="grid-row:6">Queues</div><div class="mcol q"  style="grid-column:2;grid-row:6" data-q="Q-01"><div class="qhead"><span>Q-01</span><span class="tools"><span class="muted">claude</span><span class="ib on">⧉</span><span class="muted">⋯</span></span></div><div class="batch running"><div class="bhead"><strong>Q-01·14</strong><span class="tag">running</span><span class="muted ell">3/6 · 4 h left</span></div><div class="mt"><i style="width:50%"></i></div><div class="scard runs"><div class="bhead"><span class="pi">𖣂</span><strong>F-185-T06</strong><span class="ell">Queue heads read the running agents</span></div><div class="l2"><span>code · runs now</span><span>~12:00</span></div></div><div class="scard "><div class="bhead"><span class="pi">𖣂</span><strong>F-170-T16</strong><span class="ell">Calendar shows the nights</span></div><div class="l2"><span>code · to do</span><span>~13:30</span></div></div><div class="scard owner"><div class="bhead"><span class=pi>🧑</span><span class="pi">𖣂</span><strong>F-171-T05</strong><span class="ell">Check the phone layout</span></div><div class="l2"><span>your check</span><span>~14:00</span></div></div><div class=foldline>✓ 3 done ▸</div></div><div class="batch later"><div class="bhead"><strong>Q-01·15</strong><span class="tag w">waiting</span><span class="muted ell">14:00 · 6 steps</span></div><div class=foldline>6 steps · 9 h ▸</div></div></div><div class="mcol q"  style="grid-column:3;grid-row:6" data-q="Q-02"><div class="qhead"><span>Q-02</span><span class="tools"><span class="muted">antigravity</span><span class="ib on">⧉</span><span class="muted">⋯</span></span></div><div class="batch running"><div class="bhead"><strong>Q-02·7</strong><span class="tag">running</span><span class="muted ell">4/5 · 1 h left</span></div><div class="mt"><i style="width:80%"></i></div><div class="scard runs"><div class="bhead"><span class="pi">🧱</span><strong>F-033-T07</strong><span class="ell">Landing cards by repository</span></div><div class="l2"><span>code · runs now</span><span>~11:40</span></div></div><div class=foldline>✓ 4 done ▸</div></div><div class="batch later"><div class="bhead"><strong>Q-02·8</strong><span class="tag w">waiting</span><span class="muted ell">11:40 · 5 steps</span></div><div class="scard "><div class="bhead"><span class="pi">🧱</span><strong>F-033-T08</strong><span class="ell">River columns on a phone</span></div><div class="l2"><span>code · to do</span><span>~13:00</span></div></div><div class="scard docs"><div class="bhead"><span class="pi">🧱</span><strong>F-040-T02</strong><span class="ell">Style guide for the board</span></div><div class="l2"><span>docs · to do</span><span>~14:00</span></div></div><div class=foldline>+ 3 more ▸</div></div></div><div class="mcol q"  style="grid-column:4;grid-row:6" data-q="Q-03"><div class="qhead"><span>Q-03</span><span class="tools"><span class="muted">codex</span><span class="ib on">⧉</span><span class="muted">⋯</span></span></div><div class="batch running"><div class="bhead"><strong>Q-03·31</strong><span class="tag">running</span><span class="muted ell">1/4 · 5 h left</span></div><div class="mt"><i style="width:25%"></i></div><div class="scard runs"><div class="bhead"><span class="pi">🦺</span><strong>F-162-T01</strong><span class="ell">Lander waits for the lock</span></div><div class="l2"><span>code · runs now</span><span>~12:30</span></div></div><div class="scard "><div class="bhead"><span class="pi">𖣂</span><strong>B-297-T02</strong><span class="ell">Index keeps the train order</span></div><div class="l2"><span>code · to do</span><span>~14:00</span></div></div><div class="scard "><div class="bhead"><span class="pi">🦺</span><strong>F-163-T01</strong><span class="ell">Accept a step in one command</span></div><div class="l2"><span>code · to do</span><span>~15:30</span></div></div><div class=foldline>✓ 1 done ▸</div></div></div><div class="mcol q"  style="grid-column:5;grid-row:6" data-q="Q-04"><div class="qhead"><span>Q-04</span><span class="tools"><span class="muted">claude-sdk</span><span class="ib on">⧉</span><span class="muted">⋯</span></span></div><div class="batch running"><div class="bhead"><strong>Q-04·8</strong><span class="tag">running</span><span class="muted ell">2/3 · 2 h left</span></div><div class="mt"><i style="width:66%"></i></div><div class="scard runs"><div class="bhead"><span class="pi">𖣂</span><strong>B-514-T01</strong><span class="ell">Workshop menu on a phone</span></div><div class="l2"><span>code · runs now</span><span>~12:15</span></div></div><div class=foldline>✓ 2 done ▸</div></div><div class="batch later"><div class="bhead"><strong>Q-04·9</strong><span class="tag w">waiting</span><span class="muted ell">12:15 · 4 steps</span></div><div class=foldline>4 steps · 6 h ▸</div></div></div>
+ <svg class="links" id="lk"></svg>
+</div>
+<div class="zone"><span>Not in a batch yet · Workshop order · each queue picks from the top</span><span class="seg"><span class="on">Flow</span><span>List</span></span></div>
+      <div class="flow">
+        <div class="frow"><div class="pos">~16:00</div><div class="ax"><i></i></div><div class="chips"><span class="chip"><i class="sq a1"></i><span class="pi">𖣂</span>F-170-T10 · 2 h</span><span class="chip"><i class="sq a2"></i><span class="pi">🧱</span>F-033-T08 · 2.5 h</span><span class="chip"><i class="sq a1"></i><span class="pi">🚦</span>B-297-T01 · 0.75 h</span></div></div>
+        <div class="frow"><div class="pos">~18:30</div><div class="ax"><i></i></div><div class="chips"><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-170-T15 · 2.75 h</span><span class="chip"><i class="sq a3"></i><span class="pi">𖣂</span>F-185-T02 · 1 h</span><span class="chip own">🧑 <span class="pi">𖣂</span>F-171-T03 · your check</span></div></div>
+        <div class="frow"><div class="pos">~21:00</div><div class="ax"><i></i></div><div class="chips"><span class="chip"><i class="sq a1"></i><span class="pi">𖣂</span>F-164-T57</span><span class="chip"><i class="sq a4"></i><span class="pi">🦺</span>F-136-T04</span><span class="chip"><i class="sq a1"></i><span class="pi">𖣂</span>B-293-T01</span><span class="chip more">+ 6 more ▸</span></div></div>
+        <div class="frow day"><div class="pos"><span class="cal-ic">13</span>Sat 13 Dec</div><div class="ax"></div><div class="rule"></div></div>
+        <div class="frow"><div class="pos">~10:00 ▾</div><div class="ax"><i></i></div><div class="chips"><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-181-T14</span><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-181-T16</span><span class="chip"><i class="sq a3"></i><span class="pi">🧱</span>F-033-T11</span><span class="chip"><i class="sq a1"></i><span class="pi">🚦</span>F-032-T06</span><span class="chip own">🧑 <span class="pi">𖣂</span>F-186-T05 · your decision</span><span class="chip"><i class="sq a4"></i><span class="pi">🦺</span>B-160-T01</span></div></div>
+        <div class="frow compress"><div class="pos">next week ▸</div><div class="ax"><i></i></div><div><div class="chips"><span class="chip more">21 steps · about 40 h · click to open</span></div><span class="ms">~18 Dec · area workshop-and-planning complete</span></div></div>
+        <div class="frow compress"><div class="pos">later ▸</div><div class="ax"><i></i></div><div><div class="chips"><span class="chip more">64 steps</span></div><span class="ms">~8 Jan · River v2 complete</span></div></div>
+        <div class="fold">▸ Blocked (2): waits for a date or a decision · ▸ Parked (4)</div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="blk">
+        <div class="bt"><span>Run</span><span class="muted">the same as the Timeline's Queues in parallel</span></div>
+        <div class="row"><span>▾</span><span class="grow">Run <b>4 agents</b> until <b>tomorrow 07:00</b></span><span class="muted">⋯</span></div>
+        <div class="rowx">
+          <div>Q-01 · claude · Q-01·14, F-185-T06 now</div>
+          <div>Q-02 · antigravity · Q-02·7, F-033-T07 now</div>
+          <div style="margin-top:3px"><span class="lnk">Ask Misato</span> · <span class="muted">Code page (not built yet)</span></div>
+        </div>
+        <div class="row"><span>▸</span><span class="grow">Start <b>1 agent</b> at <b>tomorrow 01:00</b></span><span class="muted">Q-05 ⋯</span></div>
+        <div style="display:flex;gap:6px;margin-top:6px"><span class="btn">+ Add a run</span><span class="btn">What if: +1 agent now</span></div>
+        <div class="legend">A plan, set here or in the Timeline: the running agents do not read it yet.</div>
+      </div>
+
+      <div class="blk" style="position:relative">
+        <div class="bt"><span class="seg"><span class="on">Week</span><span>Month</span></span><span class="togs"><span class="tog"><i></i>Nights</span><span class="tog"><i></i>Me</span></span></div>
+        <div class="cal">
+          <div class="wd">Thu</div><div class="wd">Fri</div><div class="wd">Sat</div><div class="wd">Sun</div><div class="wd">Mon</div><div class="wd">Tue</div><div class="wd">Wed</div>
+          <div class="d sel">11<div class="pair"><span class="slot kept">☾</span><span class="slot kept me">🧑</span></div></div>
+          <div class="d">12<div class="pair"><span class="slot planned">☾</span></div></div>
+          <div class="d drop">13<div class="pair"><span class="slot planned">☾</span><span class="slot planned me">🧑</span></div></div>
+          <div class="d">14</div>
+          <div class="d">15<div class="pair"><span class="slot planned">☾</span></div></div>
+          <div class="d">16<div class="pair"><span class="slot planned me">🧑</span></div></div>
+          <div class="d">17</div>
+        </div>
+        <div class="legend">☾ a night, 🧑 your session; each says kept or planned in words, the border only repeats it.</div>
+        <div class="daybox">
+          <div class="bt" style="margin:0"><span>Thu 11 Dec</span><span class="muted">clicked day</span></div>
+          <div class="card"><b>☾ Night 23:00–02:00</b> <span class="muted">· kept · local model</span><div class="muted ell">2 of 3 h filled: F-170-T10, F-166-T33</div></div>
+          <div class="card"><b>🧑 Session 18:00–19:00</b> <span class="muted">· kept · 1 check done</span></div>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="bt"><span>Planned</span><span class="muted">3 slots</span></div>
+        <div class="card planned"><b>☾ Night Fri 12 Dec 23:00</b> <span class="muted">· planned · 1 of 3 h</span><div class="chips"><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-170-T23 · 1 h</span></div></div>
+        <div class="card planned"><b>☾ Night Sat 13 Dec 23:00</b> <span class="muted">· planned · 3 h free</span><div class="muted small">Drop steps here</div></div>
+        <div class="card planned"><b>🧑 Session Sat 13 Dec 10:00</b> <span class="muted">· planned · 1 h</span><div class="chips"><span class="chip own">🧑 <span class="pi">𖣂</span>F-171-T03 · your check</span></div></div>
+      </div>
+
+      <div class="blk" style="position:relative">
+        <div class="bt"><span>Unplanned</span><span class="muted">steps to place · 4</span></div>
+        <div class="chips">
+          <span class="chip own drag">🧑 <span class="pi">𖣂</span>F-185-T09 · your decision</span>
+          <span class="chip own">🧑 <span class="pi">🚦</span>F-032-T04 · your check</span>
+          <span class="chip"><i class="sq a3"></i><span class="pi">𖣂</span>F-170-T24 · night run · 1.5 h</span>
+          <span class="chip"><i class="sq a1"></i><span class="pi">🧱</span>F-038-T03 · night run · 2 h</span>
+        </div>
+        <div class="legend">Drag a step onto a day or a slot, or right-click it: Assign to…</div>
+        <ul class="menu" style="left:150px;top:30px">
+          <li class="hd">Assign F-185-T09 to…</li>
+          <li class="f">🧑 Session Sat 13 Dec 10:00</li>
+          <li>🧑 Session Tue 16 Dec 18:00</li>
+          <li>☾ Night Sat 13 Dec 23:00</li>
+          <li>A day…</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+</section>
+
+<!-- ================= 390 px ================= -->
+<section id="phone"><div class="frame">
+<div class="top" style="gap:6px"><span class="ctl find" style="min-width:0;flex:1">Find…</span><span class="ctl now">↓ Now</span><span class="ctl">Plan</span><span class="ctl">⋯</span></div>
+<div class="zone"><span>▲ Past · 8 landed today</span><span>open ▸</span></div>
+<div class="past">✓ NERV #1963 · landed 10:42 · 3 PRs</div>
+<div class="ptabs" style="margin-top:10px"><span class="on">𖣂 NERV</span><span>🧱 Bricks ✗</span><span>🦺 Harness</span></div>
+<div class="rl" style="margin:4px 0">Trains</div>
+<div class="tcard ok" style="margin-bottom:6px"><div class="bhead"><strong>Train #1969</strong><span class="ell muted" style="text-align:right">checks 12/14 · ~11:20</span></div><div class="mt ok"><i style="width:86%"></i></div><div class="sub">✓ #1964 Q-01 · ✓ #1968 records</div></div>
+<div class="tcard run"><div class="bhead"><strong>Train #1970</strong><span class="ell muted" style="text-align:right">checks 3/14 · ~11:45</span></div><div class="mt"><i style="width:21%"></i></div><div class="sub">3 PRs · from Q-02, Q-03, Q-04 ▸</div></div>
+<div style="text-align:center;color:var(--accent)">↑</div>
+<div class="lcard"><div class="bhead"><span class="pi">𖣂</span><strong>NERV lander</strong><span class="ell muted" style="text-align:right">3 waiting</span></div>
+<div class="prl"><span class="run">◌</span><a>#1941</a><span class="ell muted">Q-01</span><span class="run">checks 9/14</span></div><div class="prl"><span>✋</span><a>#1965</a><span class="ell muted">Q-03</span><span class="bad">sent back</span></div><div class="prl"><span>⏳</span><a>#1967</a><span class="ell muted">Q-04</span><span class="muted">in review</span></div></div>
+<div style="text-align:center;color:var(--accent)">↑ <span class="small">from Q-01, Q-02, Q-03, Q-04</span></div>
+<div class="nowline">now 11:00</div>
+<div class="ptabs"><span class="on">Q-01</span><span>Q-02</span><span>Q-03</span><span>Q-04</span><span>+</span></div>
+<div class="batch running"><div class="bhead"><strong>Q-01·14</strong><span class="tag">running</span><span class="muted ell">3/6 · 4 h left</span></div><div class="mt"><i style="width:50%"></i></div><div class="scard runs"><div class="bhead"><span class="pi">𖣂</span><strong>F-185-T06</strong><span class="ell">Queue heads read the running agents</span></div><div class="l2"><span>code · runs now</span><span>~12:00</span></div></div><div class="scard "><div class="bhead"><span class="pi">𖣂</span><strong>F-170-T16</strong><span class="ell">Calendar shows the nights</span></div><div class="l2"><span>code · to do</span><span>~13:30</span></div></div><div class="scard owner"><div class="bhead"><span class=pi>🧑</span><span class="pi">𖣂</span><strong>F-171-T05</strong><span class="ell">Check the phone layout</span></div><div class="l2"><span>your check</span><span>~14:00</span></div></div><div class=foldline>✓ 3 done ▸</div></div>
+<div class="batch later" style="margin-top:7px"><div class="bhead"><strong>Q-01·15</strong><span class="tag w">waiting</span><span class="muted ell">14:00 · 6 steps · 9 h</span></div></div>
+<div class="zone"><span>▼ Not in a batch yet</span><span>95 steps ▸</span></div></div></section>
+
+<!-- ================= What-if, in place ================= -->
+<section id="inplace">
+<div class="frame" style="width:940px">
+  <div class="wibar"><strong>What if: +1 agent now</strong><span class="grow muted ell">3 batches move · area workshop-and-planning complete ~16 Dec, was ~18 Dec</span><span class="btn pri">Apply</span><span class="btn">Discard</span></div>
+  <div class="nowline">now 22:30</div>
+  <div class="queues" style="grid-template-columns:60px repeat(3, 250px)">
+    <div class="gut"></div>
+    <div class="qhead" style="grid-column:2"><span>Queue A</span><span class="muted" style="font-weight:400">claude</span></div>
+    <div class="qhead" style="grid-column:3"><span>Queue B</span><span class="muted" style="font-weight:400">antigravity</span></div>
+    <div class="qhead later ghost" style="grid-column:4"><span>Queue D <span class="muted" style="font-weight:400">· new, from now</span></span></div>
+    <div class="gut">22:30</div>
+    <div class="batch running" style="grid-column:2"><div class="bhead"><strong>A·14</strong><span class="tag">running</span><span class="muted ell">3/10 · 9 h left</span></div><div class="sub">unchanged</div></div>
+    <div class="batch running" style="grid-column:3"><div class="bhead"><strong>B·7</strong><span class="tag">running</span><span class="muted ell">6/10 · 5 h left</span></div><div class="sub">unchanged</div></div>
+    <div class="batch later ghost" style="grid-column:4"><div class="bhead"><strong>D·1</strong><span class="tag q">what-if</span><span class="muted ell">from 22:30 · 6 steps · 9 h</span></div><span class="wi">new: takes F-170-T10, F-033-T08 from the pool</span></div>
+    <div class="gut">07:30</div>
+    <div class="batch later" style="grid-column:2;margin-top:8px"><div class="bhead"><strong>A·15</strong><span class="tag w">waiting</span><span class="muted ell">from 07:30 · 10 steps</span></div><span class="wi">ready 13 Dec 23:00, was 14 Dec 09:00</span></div>
+    <div class="batch later" style="grid-column:3;margin-top:8px"><div class="bhead"><strong>B·8</strong><span class="tag w">waiting</span><span class="muted ell">from 05:30 · 8 steps</span></div><span class="wi">starts 2 h earlier</span></div>
+    <div class="batch later" style="grid-column:4;margin-top:8px"><div class="bhead"><strong>D·2</strong><span class="tag q">what-if</span><span class="muted ell">from 07:30 · 10 steps</span></div><span class="wi">new</span></div>
+  </div>
+  <div class="zone"><span>Not in a batch yet</span></div>
+  <div class="flow"><div class="frow"><div class="pos">~01:30</div><div class="ax"><i></i></div><div><div class="chips"><span class="chip"><i class="sq a1"></i><span class="pi">🚦</span>B-297-T01</span><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-170-T15</span></div><span class="wi">ready tomorrow 07:00, was 11:00</span></div></div>
+  <div class="frow compress"><div class="pos">next week ▸</div><div class="ax"><i></i></div><div><span class="ms">~16 Dec · area workshop-and-planning complete</span> <span class="wi">was ~18 Dec</span></div></div></div>
+</div>
+</section>
+
+<!-- ================= What-if, A/B split ================= -->
+<section id="split">
+<div class="frame" style="width:940px">
+  <div class="wibar"><strong>What if: +1 agent now</strong><span class="grow muted ell">Left as planned, right with the change; differences outlined</span><span class="btn pri">Apply</span><span class="btn">Discard</span></div>
+  <div class="split">
+    <div>
+      <div class="zone" style="margin-top:0"><span>A · as planned: 2 agents</span></div>
+      <div class="nowline" style="margin-top:0">now 22:30</div>
+      <div class="queues">
+        <div class="qhead"><span>Queue A</span></div><div class="qhead"><span>Queue B</span></div><div></div>
+        <div class="batch running"><div class="bhead"><strong>A·14</strong><span class="muted ell">9 h left</span></div></div>
+        <div class="batch running"><div class="bhead"><strong>B·7</strong><span class="muted ell">5 h left</span></div></div><div></div>
+        <div class="batch later" style="margin-top:8px"><div class="bhead"><strong>A·15</strong><span class="muted ell">ready 14 Dec 09:00</span></div></div>
+        <div class="batch later" style="margin-top:8px"><div class="bhead"><strong>B·8</strong><span class="muted ell">from 07:30</span></div></div><div></div>
+      </div>
+      <div style="margin-top:10px"><span class="ms">~18 Dec · area complete</span></div>
+    </div>
+    <div>
+      <div class="zone" style="margin-top:0"><span>B · what if: 3 agents</span></div>
+      <div class="nowline" style="margin-top:0">now 22:30</div>
+      <div class="queues">
+        <div class="qhead"><span>Queue A</span></div><div class="qhead"><span>Queue B</span></div><div class="qhead later ghost diff"><span>Queue D</span></div>
+        <div class="batch running"><div class="bhead"><strong>A·14</strong><span class="muted ell">9 h left</span></div></div>
+        <div class="batch running"><div class="bhead"><strong>B·7</strong><span class="muted ell">5 h left</span></div></div>
+        <div class="batch later ghost diff"><div class="bhead"><strong>D·1</strong><span class="muted ell">from now</span></div></div>
+        <div class="batch later diff" style="margin-top:8px"><div class="bhead"><strong>A·15</strong><span class="muted ell">ready 13 Dec 23:00</span></div></div>
+        <div class="batch later diff" style="margin-top:8px"><div class="bhead"><strong>B·8</strong><span class="muted ell">from 05:30</span></div></div>
+        <div class="batch later ghost diff" style="margin-top:8px"><div class="bhead"><strong>D·2</strong><span class="muted ell">from 07:30</span></div></div>
+      </div>
+      <div style="margin-top:10px"><span class="ms diff">~16 Dec · area complete</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================= The future as a grouped list ================= -->
+<section id="list">
+<div class="frame" style="width:940px">
+  <div class="zone" style="margin-top:0"><span>Not in a batch yet · Workshop order · each queue picks from the top</span><span class="seg"><span>Flow</span><span class="on">List</span></span></div>
+  <div class="flow" style="padding:8px 10px">
+    <div class="grp"><strong>~16:00</strong><div class="chips"><span class="chip"><i class="sq a1"></i><span class="pi">𖣂</span>F-170-T10 · 2 h</span><span class="chip"><i class="sq a2"></i><span class="pi">🧱</span>F-033-T08 · 2.5 h</span><span class="chip"><i class="sq a1"></i><span class="pi">🚦</span>B-297-T01 · 0.75 h</span></div></div>
+    <div class="grp"><strong>~18:30</strong><div class="chips"><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-170-T15 · 2.75 h</span><span class="chip"><i class="sq a3"></i><span class="pi">𖣂</span>F-185-T02 · 1 h</span><span class="chip own">🧑 <span class="pi">𖣂</span>F-171-T03 · your check</span></div></div>
+    <div class="grp"><strong>12 Dec</strong><div class="chips"><span class="chip"><i class="sq a1"></i><span class="pi">𖣂</span>F-164-T57</span><span class="chip"><i class="sq a4"></i><span class="pi">🦺</span>F-136-T04</span><span class="chip"><i class="sq a1"></i><span class="pi">𖣂</span>B-293-T01</span><span class="chip more">+ 6 more ▸</span></div></div>
+    <div class="grp"><strong>next week ▾</strong><div><div class="chips"><span class="chip"><i class="sq a2"></i><span class="pi">𖣂</span>F-181-T21</span><span class="chip"><i class="sq a3"></i><span class="pi">🧱</span>F-033-T12</span><span class="chip"><i class="sq a1"></i><span class="pi">🚦</span>F-032-T07</span><span class="chip more">+ 18 more ▸</span></div><span class="ms">~18 Dec · area workshop-and-planning complete</span></div></div>
+    <div class="grp"><strong>later ▸</strong><div><div class="chips"><span class="chip more">64 steps · click to open</span></div><span class="ms">~8 Jan · River v2 complete</span></div></div>
+    <div class="fold" style="padding-left:0">▸ Blocked (2): waits for a date or a decision · ▸ Parked (4)</div>
+  </div>
+</div>
+</section>
+
+<script>
+  // Picks the variant from ?v=…, then draws the one dependency line between queues (illustration only).
+  const v = new URLSearchParams(location.search).get('v') || 'main';
+  document.body.dataset.v = v;
+  if (v === 'main') {
+    const q = document.getElementById('queues'), a = document.getElementById('a14').getBoundingClientRect(), b = document.getElementById('b8').getBoundingClientRect(), o = q.getBoundingClientRect();
+    const x1 = a.right - o.left, y1 = a.bottom - o.top - 16, x2 = b.left - o.left, y2 = b.top - o.top + 14;
+    q.insertAdjacentHTML('beforeend', `<svg class="links" width="${o.width}" height="${o.height}" aria-hidden="true"><path d="M${x1} ${y1} C ${x1 + 10} ${y1}, ${x2 - 10} ${y2}, ${x2} ${y2}" stroke="var(--muted)" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/><circle cx="${x2}" cy="${y2}" r="3" fill="var(--muted)"/></svg>`);
+  }
+</script>
+<script>(function(){
+const m=document.getElementById('mx');
+const ic=(d,r,t,o)=>'<div class="icons">'+'<span class="ic done">✓</span>'.repeat(d)+'<span class="ic runs">●</span>'.repeat(r)+'<span class="ic own">🧑</span>'.repeat(o||0)+'<span class="ic">○</span>'.repeat(t)+'</div>';
+const spec=[[ic(3,1,1,1),'F-185-T06 now · next F-170-T16 ~13:30'],[ic(0,0,6),''],[ic(4,1,0),'F-033-T07 now ~11:40'],[ic(0,0,5),''],[ic(1,1,2),'F-162-T01 now · next B-297-T02 ~14:00'],[ic(2,1,0),'B-514-T01 now ~12:15'],[ic(0,0,4),'']];
+[...m.querySelectorAll('.batch')].forEach((b,i)=>{b.querySelectorAll('.scard,.foldline,.mt').forEach(e=>e.remove());b.insertAdjacentHTML('beforeend',spec[i][0]+(spec[i][1]?`<div class="sub ell">${spec[i][1]}</div>`:''));b.querySelector('.bhead').insertAdjacentHTML('beforeend','<span class="ib">⧉</span>')});
+m.querySelectorAll('.qhead .ib').forEach(e=>e.remove());
+const row=(h)=>`<div class="icons" style="margin:4px 0 0">${h}</div>`, c=(x,k)=>`<span class="cell ${k}" style="padding:1px 5px;font-size:11px;background:var(--panel2)">${x}</span>`;
+const L=[...m.querySelectorAll('.lcard')],ls=[row(c('◌ #1941','run')+c('✋ #1965','')+c('⏳ #1967','wait')),row(c('◌ #511','run')+c('⏳ #513','wait')),row(c('◌ #668','run')+c('◌ #670','run'))];
+L.forEach((l,i)=>{l.querySelectorAll('.prl').forEach(e=>e.remove());l.insertAdjacentHTML('beforeend',ls[i])});
+const T=[...m.querySelectorAll('.tcard:not(.none)')];T.forEach((t,i)=>{t.querySelectorAll('.prl').forEach(e=>e.remove());if(i==2)t.insertAdjacentHTML('beforeend','<div class="sub bad">#507 · browser 3</div>')});
+})()</script><script>(function(){const m=document.getElementById('mx'),o=m.getBoundingClientRect(),s=document.getElementById('lk'),r=e=>{const b=e.getBoundingClientRect();return{x:b.left-o.left,y:b.top-o.top,w:b.width,h:b.height}};
+s.setAttribute('width',o.width);s.setAttribute('height',o.height);const L=[...m.querySelectorAll('.lcard')],Q=[...m.querySelectorAll('.mcol')],T=[...m.querySelectorAll('[data-t]')];
+const links={NERV:['Q-01','Q-02','Q-03','Q-04'],Bricks:['Q-02'],Harness:['Q-01','Q-03']},col=['var(--accent)','var(--blue)','var(--info)'];const base=Math.max(...L.map(l=>r(l).y+r(l).h));let h='<defs>'+col.map((c,i)=>`<marker id="m${i}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:${c}"/></marker>`).join('')+'</defs>';
+const nl=document.querySelector('#mx .nowline');
+L.forEach((l,i)=>{const b=r(l),x=b.x+b.w/2,y=base+42-i*13,c=col[i],xs=[x];links[l.dataset.l].forEach(n=>{const q=Q.find(e=>e.dataset.q===n),k=r(q),px=k.x+k.w/2+(i-1)*16;xs.push(px);h+=`<path d="M${px} ${k.y}V${y}" style="stroke:${c};fill:none;stroke-width:1.5"/><circle cx="${px}" cy="${y}" r="2.5" style="fill:${c}"/>`});
+h+=`<path d="M${Math.min(...xs)} ${y}H${Math.max(...xs)}" style="stroke:${c};fill:none;stroke-width:1.5"/><path d="M${x} ${y}V${b.y+b.h+1}" marker-end="url(#m${i})" style="stroke:${c};fill:none;stroke-width:1.5"/>`;const t=r(T[i]);h+=`<path d="M${x} ${b.y}V${t.y+t.h+1}" marker-end="url(#m${i})" style="stroke:${c};fill:none;stroke-width:1.5"/>`});s.innerHTML=h})()</script><script>(function(){
+const v=new URLSearchParams(location.search).get('d')||'a';
+const P=(t,sub,body,o={})=>`<div class="pn ${body?'open':''} ${o.c||''}" style="${o.s||''}"><div class="pb"><span class="grip">⠿</span><span>${t}</span><span class="ell">${sub}</span><span class="x">${body?'▾':'▸'}</span>${o.x?'<span class="x">✕</span>':''}</div>${body?`<div class="pc" style="${o.h?'height:'+o.h+'px;overflow:hidden':''}">${body}</div><div class="hz"></div>`:''}</div>`;
+const wk='<div class="wk">'+['Thu','Fri','Sat','Sun','Mon','Tue','Wed'].map(d=>`<span class="muted">${d}</span>`).join('')+[[11,'🌙🧑'],[12,'🌙'],[13,'🌙🧑'],[14,''],[15,'🌙'],[16,'🧑'],[17,'']].map((d,i)=>`<b class="${i?'':'t'}">${d[0]}<small>${d[1]}</small></b>`).join('')+'</div>';
+const sl=(a,b,c)=>`<div class="sl"><strong>${a}</strong> <span class="muted">· ${b}</span>${c?`<br><span class="chip">${c}</span>`:''}</div>`;
+const plan=[sl('🌙 Tonight 23:00','2 of 3 h','𖣂 F-170-T10 · 2 h'),sl('🌙 Fri 12, 23:00','1 of 3 h','𖣂 F-170-T23 · 1 h'),sl('🧑 Sat 13, 10:00','your session · 1 h','𖣂 F-171-T03 · your check'),sl('🌙 Sat 13, 23:00','3 h free'),sl('🌙 Mon 15, 23:00','2 of 3 h','🧱 F-033-T11 · 2 h'),sl('🧑 Tue 16, 18:00','your session · 1 h','𖣂 F-186-T05 · your decision')];
+const batch='<div class="muted">claude · started 08:10 · 4 h left</div><div class="kv" style="margin-top:6px"><span>Done</span><span>✓ 3 of 6 steps</span><span>Now</span><span>𖣂 F-185-T06 · ~12:00</span><span>Next</span><span>𖣂 F-170-T16 · ~13:30</span><span>Lands via</span><span>𖣂 NERV, 🦺 Harness</span></div>';
+const task='<strong>Queue heads read the running agents</strong><div class="kv" style="margin-top:6px"><span>State</span><span style="color:var(--accent)">runs now in Q-01·14</span><span>Finish</span><span>~12:00 · 1.5 h</span><span>Waits on</span><span>nothing</span><span>Unlocks</span><span>𖣂 F-185-T09</span></div><div class="muted" style="margin-top:7px">Goal: each queue head shows which agent runs it and what it is doing.</div>';
+const c=document.querySelector('#main .grid').children[1];c.className='dock';
+const unp=['𖣂 F-185-T09 · your check','🚦 F-032-T04 · your check','𖣂 F-170-T24 · night run','🧱 F-038-T03 · night run'].map(x=>`<div class="sl">${x}</div>`).join('');
+if(v=='a')c.innerHTML=P('Run','4 agents until 07:00','')+P('Calendar','Week ▾',wk)+P('Planned','6 slots',plan.join(''),{h:372})+P('Unplanned','4 steps to place',unp);
+else{c.innerHTML=P('Step','𖣂 F-185-T06',task,{x:1,c:'sel'})+P('Batch','Q-01·14',batch,{x:1})+P('Run','4 agents until 07:00','')+P('Calendar','Thu 11 Dec','')+'<div class="snap">Drop here: Planned snaps back</div>'+P('Unplanned','4 steps to place',unp);
+const f=document.querySelector('#main .frame');f.style.position='relative';f.insertAdjacentHTML('beforeend',P('Planned','6 slots · floating',plan.join(''),{c:'fl',s:'left:612px;top:590px;width:370px'}));}
+})()</script></body>
+</html>

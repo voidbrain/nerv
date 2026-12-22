@@ -208,7 +208,7 @@ export function skipMarkHolds(
   return skipMark(n, look) === mark;
 }
 
-const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
+export const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
 /**

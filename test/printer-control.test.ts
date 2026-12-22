@@ -2,7 +2,7 @@
 // The fake A1 stands in for the printer; no test reaches a real one.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +27,7 @@ import { RuntimeChat } from '../src/runtime-chat.ts';
 import { remoteOutcomeText } from '../src/runtime-api.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { CODE, fakePrinter, PRINTER, type FakeOptions } from './fixtures/fake-printer.ts';
+import { slicedPlate } from './fixtures/print-meshes.ts';
 
 const FULL = {
   mc_percent: 42,
@@ -209,8 +210,12 @@ describe('F-087-T16: the command on the LAN', () => {
 describe('F-087-T16: the one exception to the card', () => {
   it('start, pause and resume stay physical; a proposed pause or resume, here or for another base, gets no card at all', () =>
     withStore(RUNNING, async (store, printer) => {
+      // B-497-T03: only a file NERV sliced gets a card.
+      const plate = { gcode3mfPath: join(store.home!, 'prints-out', 'neutral.gcode.3mf'), material: 'TPU' };
+      mkdirSync(join(store.home!, 'prints-out'));
+      writeFileSync(plate.gcode3mfPath, slicedPlate(['TPU']));
       const start = store.ledger.openSortie(OWNER_SOURCE, 'print it', 'trusted');
-      const card = store.runAction(start, { tool: 'printer.start', stage: 'production', args: {} });
+      const card = store.runAction(start, { tool: 'printer.start', stage: 'production', args: plate });
       assert.deepEqual([card.outcome, card.pattern], ['approval', 'blue']);
       for (const tool of ['printer.start', 'printer.pause', 'printer.resume']) {
         const t = builtinTools.find((x) => x.name === tool);

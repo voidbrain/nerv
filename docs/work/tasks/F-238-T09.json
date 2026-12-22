@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-238-T09",
+  "parent": "F-238",
+  "title": "The list of work in no batch is grouped by day, week, month or all, in place of the River's Zoom menu",
+  "goal": "The list of work in no batch is grouped by day, week, month or all, in place of the River's Zoom menu",
+  "status": "implemented",
+  "acceptance": [
+    "Approved by the owner 2026-12-22 in chat (\"ok\"): the Zoom menu leaves the River's top bar. \"Group by: Day · Week · Month · All\" (\"Raggruppa per: Giorno · Settimana · Mese · Tutto\") sits on the \"Not in a batch yet\" list, the only part it regroups; no 3 and 6 months, no pinch and no Ctrl-wheel",
+    "A choice kept from before (3 months, 6 months) becomes All",
+    "🧱 Bricks draws the choice, after the stacked look (F-238-T07) and the return lines (F-238-T08); NERV adopts it with its words and drops its own Zoom select, its state and its tests",
+    "Failing browser test first: each level regroups the list, an old value reads as All, the top bar has no Zoom; en and it, axe, 390 and 1440 px; a real screenshot before the PR is ready",
+    "2026-12-22: built in the F-238-T04 PR (groupBy of bx-river); NERV kept no choice on the device, so there is no old value to turn into All; on the 🧱 Bricks next build next-054ae9a (bricks#614)",
+    "2026-12-22, landed with #2392 and checked on main 6308f270 by reading: Day, Week, Month and All each regroup the list (test/workshop-river-fit.browser.mjs), and the top bar has no Zoom (test/workshop-river.browser.mjs), en and it. The side-by-side with docs/design/river-v2/compact-1440.png and its named differences are in F-238-T04; the owner's look is F-238-T06."
+  ],
+  "dependsOn": [
+    "F-238-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 h left: built and landed",
+    "basis": "Built and landed in #2392. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    },
+    {
+      "pr": 2392,
+      "note": "built, on the Bricks next build next-054ae9a"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -5,5 +5,16 @@
   "title": "The River shows where each batch's work stands on GitHub, and why anything waits",
   "priority": "P1",
   "opened": "2026-12-16",
-  "reviewed": "2026-12-16"
+  "reviewed": "2026-12-16",
+  "mock": {
+    "picture": [
+      "docs/design/river-v2/matrix-1440.png",
+      "docs/design/river-v2/compact-1440.png",
+      "docs/design/river-v2/return-lines-1440.png",
+      "docs/design/river-v2/river-phone.png"
+    ],
+    "source": "docs/design/river-v2/matrix.html",
+    "approved": "2026-12-22",
+    "by": "owner"
+  }
 }

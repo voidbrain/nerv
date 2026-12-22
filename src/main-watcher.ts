@@ -1,3 +1,4 @@
+import type { NoticeLevel } from './notice-levels.ts';
 import { localClock } from './brief.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 /**
@@ -19,7 +20,7 @@ export function mainWatchQuiet(now: Date, timeZone: string): boolean {
 
 export interface MainWatchOptions {
   limitMs: number;
-  notify(message: string): Promise<void> | void;
+  notify(message: string, level: NoticeLevel): Promise<void> | void;
   language?: () => DateLanguage;
   timeZone?: () => string | undefined;
   /** At night (`mainWatchQuiet`) the notices wait for the first round after it. */
@@ -74,7 +75,10 @@ export class MainWatcher {
       if (!this.told) return;
       const since = this.told.since;
       this.told = undefined;
-      await this.options.notify(WORDS[language].back(main.label, minutes(now.getTime() - Date.parse(since), language)));
+      await this.options.notify(
+        WORDS[language].back(main.label, minutes(now.getTime() - Date.parse(since), language)),
+        'info',
+      );
       return;
     }
     if (this.told || !lastHeard || now.getTime() - Date.parse(lastHeard) < this.options.limitMs) return;
@@ -86,6 +90,7 @@ export class MainWatcher {
           this.when(lastHeard, now, language),
           minutes(now.getTime() - Date.parse(lastHeard), language),
         ),
+        'important',
       );
     } catch (e) {
       // Not delivered: told again on the next round.
@@ -126,6 +131,7 @@ export class MainWatcher {
             ),
           )
           .join('\n'),
+        'info',
       );
     } catch (e) {
       // Not delivered: summarised again on the next round.

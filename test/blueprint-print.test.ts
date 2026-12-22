@@ -376,7 +376,9 @@ test('B-497-T01: the printer.start arguments name the plate parts, the drone and
   });
   assert.deepEqual(reply.lanPrint, {
     gcode3mfPath: 'prints-out/x.gcode.3mf',
-    material: 'TPU, black',
+    // B-497-T05: the material alone, as the sliced file names it; the colour is its own value.
+    material: 'TPU',
+    colour: 'black',
     parts: 'AOS 5 foot (left) x1 and AOS 5 foot (right) x1',
     drone: 'Smoke (aos5 1.0)',
     sha256: `${hash(FOOT_LEFT)}, ${hash(FOOT_RIGHT)}`,

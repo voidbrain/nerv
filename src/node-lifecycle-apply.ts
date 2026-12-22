@@ -25,6 +25,7 @@ import {
   area,
   blockers,
   command,
+  CommandUnfinished,
   definition,
   exclusive,
   expectedDefinition,
@@ -314,6 +315,20 @@ export async function applyService(
       throw Error('Selected service ownership changed.');
     return current;
   };
+  /** The backup folder this operation made, until the backup in it is complete. */
+  let unfinishedBackup: string | undefined;
+  /**
+   * B-555-T02: true when a failed update left code, data and service as planned. Up to the checkout nothing writes to
+   * them: a fetch adds Git objects, the backup and the trial work in their own folders, and the dependencies come after.
+   * A checkout that was given up on may still be writing. Afterwards the evidence is read again.
+   */
+  const nothingChanged = async (error: unknown) => {
+    if (p.action !== 'update') return false;
+    const begun = receipt!.steps.map((s) => s.split(':')[0]!);
+    if (begun.some((s) => !['backup', 'fetch', 'rehearse', 'checkout'].includes(s))) return false;
+    if (begun.includes('checkout') && error instanceof CommandUnfinished) return false;
+    return canonical(serviceEvidence(await host.inspect())) === canonical(serviceEvidence(p.before));
+  };
   try {
     const cached = journalTransaction(db, () => {
       const previous = stored(db, p.digest);
@@ -418,7 +433,9 @@ export async function applyService(
         safe(root, host.context.uid, true);
         const dest = join(root, p.digest);
         mkdirSync(dest, { mode: 0o700 });
+        unfinishedBackup = dest;
         await host.backup(dest);
+        unfinishedBackup = undefined;
       });
       const settled = async (revision: string) => {
         const current = await inspectOwned(false);
@@ -543,6 +560,21 @@ export async function applyService(
     });
     return receipt!;
   } catch (error) {
+    if (receipt && (await nothingChanged(error).catch(() => false)))
+      try {
+        // First: on a full disk the journal can only be written once the half backup is gone.
+        if (unfinishedBackup) rmSync(unfinishedBackup, { recursive: true, force: true });
+        journalTransaction(db, () => {
+          owns();
+          receipt!.state = 'refused';
+          receipt!.refusal = error instanceof Error ? error.message : String(error);
+          save();
+          db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
+        });
+        return receipt;
+      } catch {
+        delete receipt.refusal;
+      }
     if (receipt)
       try {
         journalTransaction(db, () => {

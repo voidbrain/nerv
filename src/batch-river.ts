@@ -660,9 +660,9 @@ export function riverFind(plan: readonly RiverPlanBatch[], query: string): River
 }
 
 /** F-181-T14: a pool group's estimate label, from the step's forecast start: today, tomorrow, a day this week, then less precise. */
-export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'week' | 'month' | 'months' | 'all' | 'later';
-/** B-351: the River's Zoom levels (bx-river's), each a span the pool groups by. */
-export type PoolZoom = 'day' | 'week' | 'month' | '3m' | '6m' | 'all';
+export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'week' | 'month' | 'all' | 'later';
+/** B-351, F-238-T09: what the pool is grouped by, picked on its own head (bx-river's groupBy). */
+export type PoolGroupBy = 'day' | 'week' | 'month' | 'all';
 
 export interface RiverPoolPlanStep {
   id: string;
@@ -679,15 +679,15 @@ export interface RiverPoolPlanStep {
 export interface RiverPoolPlanGroup {
   /**
    * "today", "tomorrow", "day-2026-12-15", "next-week" or "later" at Day; "week-2026-12-13" (from its first day),
-   * "month-2026-12", "months-2026-12" (3 or 6 months from that month) or "all" at the wider zooms (B-351).
+   * "month-2026-12" or "all" at the wider groupings (B-351).
    */
   id: string;
   bucket: PoolBucket;
   /** The earliest forecast start of its steps (ms), or null when none has one. */
   at: number | null;
-  /** Its local day (YYYY-MM-DD) for today, tomorrow and a day, its first day for a week or months; null otherwise. */
+  /** Its local day (YYYY-MM-DD) for today, tomorrow and a day, its first day for a week or month; null otherwise. */
   day: string | null;
-  /** B-351: the last day (YYYY-MM-DD) of a week or months group; null otherwise. */
+  /** B-351: the last day (YYYY-MM-DD) of a week or month group; null otherwise. */
   until: string | null;
   /** Next week and later fold to their count: further down, less detail. */
   folded: boolean;
@@ -729,21 +729,21 @@ interface Bucket {
   until: string | null;
 }
 const LATER: Bucket = { id: 'later', bucket: 'later', rank: Number.MAX_SAFE_INTEGER, day: null, until: null };
-/** A month (YYYY-MM) and its first and last days, `by` months after `month`'s. */
-function monthSpan(month: string, by: number, length: number): { key: string; day: string; until: string } {
+/** The month (YYYY-MM) `by` months after `month`, and its first and last days. */
+function monthSpan(month: string, by: number): { key: string; day: string; until: string } {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(Date.UTC(y!, m! - 1 + by, 1));
-  const last = new Date(Date.UTC(y!, m! - 1 + by + length, 0));
+  const last = new Date(Date.UTC(y!, m! + by, 0));
   const day = first.toISOString().slice(0, 10);
   return { key: day.slice(0, 7), day, until: last.toISOString().slice(0, 10) };
 }
-/** B-351: the group of a forecast start `t` at `zoom`: Day keeps F-181-T14's buckets, wider zooms span weeks or months. */
-function zoomBucket(now: number, t: number | null, zoom: PoolZoom): Bucket {
-  if (zoom === 'day') return { ...bucketOf(now, t), until: null };
+/** B-351: the group of a forecast start `t` by `by`: Day keeps F-181-T14's buckets, the wider ones span weeks or months. */
+function groupBucket(now: number, t: number | null, by: PoolGroupBy): Bucket {
+  if (by === 'day') return { ...bucketOf(now, t), until: null };
   if (t === null) return LATER;
   const days = Math.max(0, daysFrom(now, t));
-  if (zoom === 'all') return { id: 'all', bucket: 'all', rank: 0, day: null, until: null };
-  if (zoom === 'week') {
+  if (by === 'all') return { id: 'all', bucket: 'all', rank: 0, day: null, until: null };
+  if (by === 'week') {
     const k = Math.floor(days / 7);
     const shift = (n: number) => isoDay(Date.parse(isoDay(now) + 'T12:00:00') + n * DAY_MS);
     const day = shift(7 * k);
@@ -753,26 +753,22 @@ function zoomBucket(now: number, t: number | null, zoom: PoolZoom): Bucket {
   const there = isoDay(Math.max(now, t)).slice(0, 7);
   const months =
     (Number(there.slice(0, 4)) - Number(here.slice(0, 4))) * 12 + Number(there.slice(5)) - Number(here.slice(5));
-  const length = zoom === 'month' ? 1 : zoom === '3m' ? 3 : 6;
-  const k = Math.floor(months / length);
-  const span = monthSpan(here, k * length, length);
-  return zoom === 'month'
-    ? { id: `month-${span.key}`, bucket: 'month', rank: k, day: span.day, until: span.until }
-    : { id: `months-${span.key}`, bucket: 'months', rank: k, day: span.day, until: span.until };
+  const span = monthSpan(here, months);
+  return { id: `month-${span.key}`, bucket: 'month', rank: months, day: span.day, until: span.until };
 }
 
 /**
  * B-435-T03 (owner 2026-12-17, "why minimized days still show tasks?"): the milestones the pool draws: those under an
- * open group (`open`, else every group not folded) at Day and Week; the wider zooms fold every group to its count and
+ * open group (`open`, else every group not folded) at Day and Week; the wider ones fold every group to its count and
  * keep their milestones.
  */
 export function openMilestones<M extends { group: string }>(
   milestones: readonly M[],
   groups: readonly { id: string; folded: boolean }[],
   open: readonly string[] | null,
-  zoom: PoolZoom,
+  groupBy: PoolGroupBy,
 ): M[] {
-  if (zoom !== 'day' && zoom !== 'week') return [...milestones];
+  if (groupBy !== 'day' && groupBy !== 'week') return [...milestones];
   const ids = new Set(open ?? groups.filter((g) => !g.folded).map((g) => g.id));
   return milestones.filter((m) => ids.has(m.group));
 }
@@ -795,7 +791,7 @@ export function riverPool(
   items: readonly { id: string; start: number; end: number }[],
   now: number,
   parked: readonly string[],
-  zoom: PoolZoom = 'day',
+  groupBy: PoolGroupBy = 'day',
 ): { groups: RiverPoolPlanGroup[]; milestones: RiverPoolPlanMilestone[]; parked: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const holder = new Map(plan.flatMap((b) => b.steps.map((s) => [s.id, b.id] as const)));
@@ -816,7 +812,7 @@ export function riverPool(
   const groups = new Map<string, RiverPoolPlanGroup & { rank: number }>();
   for (const n of open) {
     const start = item.get(n.id)?.start ?? null;
-    const b = zoomBucket(now, start, zoom);
+    const b = groupBucket(now, start, groupBy);
     const g = groups.get(b.id) ?? {
       id: b.id,
       bucket: b.bucket,
@@ -824,8 +820,8 @@ export function riverPool(
       at: null,
       day: b.day,
       until: b.until,
-      // Further down, less detail: at Day next week and later, at a wider zoom every group after the first.
-      folded: b.bucket === 'next-week' || b.bucket === 'later' || (zoom !== 'day' && b.rank > 0),
+      // Further down, less detail: at Day next week and later, at a wider one every group after the first.
+      folded: b.bucket === 'next-week' || b.bucket === 'later' || (groupBy !== 'day' && b.rank > 0),
       steps: [],
     };
     if (start !== null) g.at = g.at === null ? start : Math.min(g.at, start);
@@ -874,7 +870,7 @@ export function riverPool(
   }
   const milestones = [...ends]
     .flatMap(([id, m]) => {
-      const rank = zoomBucket(now, m.at, zoom).rank;
+      const rank = groupBucket(now, m.at, groupBy).rank;
       const group = ordered.find((g) => g.rank >= rank) ?? ordered.at(-1);
       return group ? [{ id, ...m, group: group.id }] : [];
     })

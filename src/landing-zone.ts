@@ -3,14 +3,13 @@
  * lander opens) are read through gh: an open train is landing, one merged in the last day moved to the past. Each
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
-import { failedChecks } from './lander.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
-import { parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
+import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
 import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
@@ -68,6 +67,8 @@ export type LandingZoneView =
       trains: LandingTrainView[];
       /** F-238-T01: every PR of the lists read, with its status, checks and train, for the queue steps' landing. */
       prs: PrLanding[];
+      /** F-238-T04: each repository's running lander with the PRs it holds, in a train or not yet. */
+      landers?: { repo: string; prs: number[] }[];
     }
   | { state: 'failed'; reason: string };
 
@@ -305,9 +306,13 @@ export class LandingZoneReader {
         ? this.kept.view
         : await this.readLists(repos, now);
     if (!('lists' in fresh)) return fresh;
-    const extra = await this.namedRows(fresh.lists, named, now);
+    // F-238-T04: a lander's PRs outside its repository's newest 30 are read as the named ones are.
+    const held = new Map(fresh.lists.map(([repo]) => [repo, this.held(repo)]));
+    const holds = [...held].flatMap(([repo, h]) => (h?.prs ?? []).map((pr) => ({ repo, pr })));
+    const extra = await this.namedRows(fresh.lists, [...named, ...holds], now);
     return {
       state: 'ready',
+      landers: [...held].flatMap(([repo, h]) => (h ? [{ repo, prs: h.prs }] : [])),
       prs: fresh.lists.flatMap(([repo, list]) =>
         prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])]),
       ),
@@ -317,7 +322,7 @@ export class LandingZoneReader {
             typeof r?.number === 'number' ? [[r.number, r] as const] : [],
           ),
         );
-        const trains = landingTrains(repo, list, now, this.held(repo)).map((t) =>
+        const trains = landingTrains(repo, list, now, held.get(repo)).map((t) =>
           t.number === null ? t : { ...t, ...trainJobs(rows.get(t.number), runs[t.number] ?? {}) },
         );
         // F-191-T13: NERV's own landings no train or lander carries yet, as one NERV landing of the repository.

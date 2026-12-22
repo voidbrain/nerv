@@ -433,6 +433,7 @@ export const methodSchemas = {
       day: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       beforeStop: { type: 'boolean' },
       inboxOnly: { type: 'boolean' },
+      level: { enum: ['important', 'info', 'debug'] },
     },
     additionalProperties: false,
   },
@@ -510,8 +511,8 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
-      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`.
-      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|peer:[A-Za-z0-9._-]{1,64})$' },
+      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`. B-444-T10: the queue supervisor's.
+      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64})$' },
       useSuggestedFix: { type: 'boolean' },
     },
     additionalProperties: false,

@@ -1,6 +1,7 @@
 import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
+import { parseLaneNext } from './lane-next.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
   isLoopbackBase,
@@ -14,6 +15,7 @@ import {
 } from './pairing-qr.ts';
 import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import type { AppsApi } from './apps-api.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
@@ -52,7 +54,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
+import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -139,6 +141,8 @@ export function makeServer(
     hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
+    /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
+    apps?: AppsApi;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -668,6 +672,9 @@ export function makeServer(
         } catch (e) {
           reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
         }
+      } else if (admin && options.apps && /^\/api\/apps(?:\/|$)/.test(path)) {
+        const { status, body: answer } = await options.apps(req, url);
+        reply(status, answer);
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
@@ -925,15 +932,26 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        let snapshots;
+        const hit = store.codexLimitHit?.() ?? null;
+        // B-512-T01: a Codex job by hand is in no queue table: one that started after the limit and got through ends it.
+        const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
+        const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
+        const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
+        let snapshots: AllowanceSnapshot[] = [];
         try {
           snapshots = readAllowances(usageStore());
         } catch {
-          reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
-          return;
+          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
+          if (!codexLimit) {
+            reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
+            return;
+          }
         }
         const credit = store.apiCreditGrants?.();
-        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince));
+        reply(
+          200,
+          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+        );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');
@@ -1872,23 +1890,23 @@ export function makeServer(
         }
         const b = await body(req);
         if (
-          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          Object.keys(b).some((k) => !['refs', 'next', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
           (b.runner !== undefined && typeof b.runner !== 'string') ||
-          !Array.isArray(b.refs) ||
-          b.refs.some((r) => typeof r !== 'string') ||
+          (b.next === undefined ? !Array.isArray(b.refs) : b.refs !== undefined) ||
+          (Array.isArray(b.refs) && b.refs.some((r) => typeof r !== 'string')) ||
           typeof b.model !== 'string' ||
           (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
           (b.jobs !== undefined && typeof b.jobs !== 'number') ||
           (b.until !== undefined && typeof b.until !== 'string')
         )
           throw new Error(
-            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+            'A lane needs refs (repo:STEP-ID strings) or next (count, category and optionally repo), never both, model, capUsd (or jobs for an opencode lane) and optionally until.',
           );
         req.setTimeout(MODEL_TIMEOUT_MS + 5000);
         reply(
           200,
           await store.proposeLane({
-            refs: b.refs as string[],
+            ...(b.next !== undefined ? { next: parseLaneNext(b.next) } : { refs: b.refs as string[] }),
             ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
             model: b.model,
             ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
@@ -2173,7 +2191,10 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
+      // B-436-T06: the queue was full: the page waits and asks again. Only a read: a write may have done part of its work.
+      if (req.method === 'GET' && e instanceof RpcFault && e.code === -32004)
+        reply(503, { error: e.message, waiting: true });
+      else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };
   const server = options.tls
