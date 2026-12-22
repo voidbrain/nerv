@@ -586,7 +586,7 @@ export class Ledger {
   private exchange(
     sortieId: string,
     requestPayload: string,
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
+  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
@@ -598,10 +598,12 @@ export class Ledger {
       const p = JSON.parse(e.payload) as { tool: string; result: unknown };
       return `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`;
     });
+    const { text, about } = JSON.parse(requestPayload) as { text: string; about?: string };
     return {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
-      request: (JSON.parse(requestPayload) as { text: string }).text,
+      request: text,
+      ...(about ? { about } : {}),
       ...(reply ? { reply: (JSON.parse(reply.payload) as { text: string }).text } : {}),
       ...(ran.length ? { actions: ran } : {}),
     };
@@ -612,7 +614,7 @@ export class Ledger {
     withinMs = 30 * 60_000,
     limit = 3,
     now = new Date(),
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
+  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
     if (typeof key !== 'string' || !/^[a-z]+(:[a-z0-9-]{1,30})?$/.test(key) || key.length > 40)
       throw new Error('Invalid conversation.');
     const rows = this.db

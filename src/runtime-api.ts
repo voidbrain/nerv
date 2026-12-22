@@ -493,8 +493,12 @@ export interface StoreApi {
       onPositionChange?: (ahead: number) => void;
       /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
       quoted?: boolean;
+      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
+      about?: string;
     },
   ): Promise<ChatReply>;
+  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
+  chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];

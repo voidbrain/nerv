@@ -15,6 +15,7 @@ import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
+import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
@@ -1131,7 +1132,8 @@ try {
               getAoba: () => aoba,
               bases: () => runtime.bases(),
               decide: (approvalId, decision, source) => runtime.decide(approvalId, decision, source),
-              chat: (message, conversation) => runtime.chat(message, conversation),
+              chat: (message, conversation, about) =>
+                runtime.chat(message, conversation, about ? { about } : undefined),
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
             }),
@@ -1214,7 +1216,7 @@ try {
             );
           }
           // Dispatch, on the other bases: while the main base is online, requests go to its Misato (one planner, one memory).
-          runtime.setDispatch(async (message, conversation, forwarding) => {
+          runtime.setDispatch(async (message, conversation, forwarding, about) => {
             const main = await runtime.mainBase();
             if (!main || main.self || !main.online || !kaji) return undefined;
             await forwarding({
@@ -1223,8 +1225,9 @@ try {
             });
             return (await kaji.chat(
               message,
-              conversation && /^[a-z]{1,20}$/.test(conversation) ? conversation : undefined,
+              validChatConversation(conversation) ? conversation : undefined,
               MODEL_TIMEOUT_MS * MAX_STEPS * 2,
+              about,
             )) as ChatReply | undefined;
           });
           void kaji.start();

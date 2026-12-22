@@ -751,6 +751,7 @@ export class Runtime implements StoreApi {
     message: string,
     conversation: string | undefined,
     forwarding: (base: { id: string; name: string }) => Promise<void>,
+    about?: string,
   ) => Promise<ChatReply | undefined>;
   /** Forwarding to the main base (F-036); `forwarding(base)` is called just before the request goes, so this base records it (F-051). */
   setDispatch(
@@ -758,6 +759,7 @@ export class Runtime implements StoreApi {
       message: string,
       conversation: string | undefined,
       forwarding: (base: { id: string; name: string }) => Promise<void>,
+      about?: string,
     ) => Promise<ChatReply | undefined>,
   ) {
     this.dispatch = fn;
@@ -797,6 +799,7 @@ export class Runtime implements StoreApi {
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
       getDispatch: () => this.dispatch,
+      peerHasFeature: (id, feature) => this.peerHasFeature(id, feature),
       bases: () => this.bases(),
       baseHealth: () => this.baseHealth(),
       channelState: () => this.channelState(),
@@ -822,9 +825,18 @@ export class Runtime implements StoreApi {
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
       quoted?: boolean;
+      about?: string;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
+  }
+  /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
+  async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
+    const turns = (await this.nervous.call('misato.context', { conversation })) as {
+      request: string;
+      reply?: string;
+    }[];
+    return turns.map(({ request, reply }) => ({ request, ...(reply ? { reply } : {}) }));
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
@@ -892,6 +904,7 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
     },
