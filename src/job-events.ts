@@ -129,7 +129,8 @@ export class JobEventParser {
 
   private action(call: Pending, output: string, isError: boolean): JobEvent {
     const base = { start: call.start, end: this.now() };
-    const tail = output.slice(-TAIL);
+    // B-550-T02: hidden before the cut, which could leave half a secret no pattern knows.
+    const tail = redactOutput(output).slice(-TAIL);
     const file = str(call.input.file_path) || str(call.input.path);
     const files = file ? [file] : undefined;
     switch (call.name) {
@@ -143,7 +144,7 @@ export class JobEventParser {
           title: `Edit ${file}`,
           details: {
             files,
-            diff: `-${str(call.input.old_string)}\n+${str(call.input.new_string)}`.slice(0, TAIL),
+            diff: redactOutput(`-${str(call.input.old_string)}\n+${str(call.input.new_string)}`).slice(0, TAIL),
           },
           foldKey: `edit:${file}`,
         };

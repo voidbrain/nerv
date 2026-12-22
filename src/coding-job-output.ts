@@ -51,11 +51,36 @@ const SECRET_PATTERNS: RegExp[] = [
   /("(?:[a-z_]*(?:token|secret|password|passwd|api_?key|key)[a-z_]*)"\s*:\s*")[^"]+(")/gi,
   /\b([A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]*\s*[=:]\s*)\S+/g,
   /\b((?:password|passwd|secret|token|api_?key)\s*[=:]\s*)\S+/gi,
+  // B-550-T02: the password of a web address (https://user:password@host), which git can print for a remote.
+  /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]*:)[^\s/"'`]+(@)/gi,
 ];
 
+/** B-550-T02: a private key's first line; a quote or bracket right after it is code that names the marker, not a key. */
+const KEY_BEGIN = /-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----(?!["'`)/\]])/;
+const KEY_END = /-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/;
+/** Longer than either line, so a line let go early never cuts one in two. */
+const MARKER_BOUND = 80;
+
+/** Hides what stands between a private key's first and last line; `inside`: the text starts, or ends, within one. */
+function hideKeys(text: string, inside: boolean): { text: string; inside: boolean } {
+  let out = '';
+  let rest = text;
+  for (;;) {
+    const m = (inside ? KEY_END : KEY_BEGIN).exec(rest);
+    if (!m) return { text: inside ? out : out + rest, inside };
+    out += inside ? m[0] : `${rest.slice(0, m.index)}${m[0]}[redacted]`;
+    rest = rest.slice(m.index + m[0].length);
+    inside = !inside;
+  }
+}
+
 /** Hides tokens, keys and secret values; everything else of the line stays. */
-export function redactOutput(text: string): string {
-  let out = text;
+export const redactOutput = (text: string): string => redactFrom(text, false).text;
+
+/** `redactOutput` for a part of a longer text: `inside` says whether it starts, then ends, within a private key. */
+function redactFrom(text: string, inside: boolean): { text: string; inside: boolean } {
+  const keys = hideKeys(text, inside);
+  let out = keys.text;
   for (const pattern of SECRET_PATTERNS)
     out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
       // B-550: after the groups come the offset and the whole text, which is no group (no pattern here names a group).
@@ -67,7 +92,7 @@ export function redactOutput(text: string): string {
       if (parts.length >= 1 && match.startsWith(parts[0]!)) return `${parts[0]}[redacted]`;
       return '[redacted]';
     });
-  return out;
+  return { text: out, inside: keys.inside };
 }
 
 export interface OutputRead {
@@ -87,6 +112,8 @@ export class JobOutput {
   private start = 0;
   private pending = '';
   private ended = false;
+  /** The output so far ends within a private key. */
+  private inKey = false;
 
   append(chunk: string): void {
     if (this.ended) return;
@@ -97,8 +124,11 @@ export class JobOutput {
       this.pending = this.pending.slice(cut + 1);
     }
     if (this.pending.length > PENDING_BOUND) {
-      this.keep(this.pending);
-      this.pending = '';
+      // B-550-T02: a private key's first or last line may just be arriving.
+      const marker = this.pending.indexOf('-----', this.pending.length - MARKER_BOUND);
+      const end = marker < 0 ? this.pending.length : marker;
+      this.keep(this.pending.slice(0, end));
+      this.pending = this.pending.slice(end);
     }
   }
 
@@ -121,7 +151,9 @@ export class JobOutput {
   }
 
   private keep(text: string): void {
-    this.kept += redactOutput(text);
+    const clean = redactFrom(text, this.inKey);
+    this.inKey = clean.inside;
+    this.kept += clean.text;
     if (this.kept.length > OUTPUT_BOUND) {
       const drop = this.kept.length - OUTPUT_BOUND;
       this.kept = this.kept.slice(drop);
