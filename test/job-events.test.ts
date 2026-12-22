@@ -114,3 +114,26 @@ test('a secret in a command and in a tool result is redacted before it is stored
   for (const e of p.feed(res('s', `API_KEY=${secret}\nok`))) store.add(e);
   assert.ok(!JSON.stringify(store.read()).includes(secret));
 });
+
+test('B-550-T02: a secret cut by the shown tail or diff is hidden all the same', () => {
+  const secret = 'inventedINVENTED0123456789';
+  const key = `-----BEGIN PRIVATE KEY-----\n${`${secret}\n`.repeat(60)}-----END PRIVATE KEY-----\nend\n`;
+  const shown = (name: string, input: Record<string, unknown>, output: string) => {
+    const events = new JobEvents();
+    const parser = new JobEventParser();
+    for (const line of [use('b1', name, input), res('b1', output)]) for (const e of parser.feed(line)) events.add(e);
+    return JSON.stringify(events.read());
+  };
+  assert.doesNotMatch(shown('Bash', { command: 'print it' }, key), /INVENTED/);
+  for (let n = 0; n < 30; n++) {
+    const pad = 'x '.repeat(5000);
+    assert.doesNotMatch(shown('Bash', { command: 'print it' }, `${pad}ghp_${secret}${' '.repeat(1000 - n)}`), /\d789/);
+    const edit = { file_path: 'a', old_string: `${'x'.repeat(1000 - 8 - n)} ghp_${secret}`, new_string: '' };
+    assert.doesNotMatch(shown('Edit', edit, 'ok'), /ghp_inv/);
+    const said = new JobEvents();
+    const text = `${'x'.repeat(192 - n)} ghp_${secret}`;
+    const message = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+    for (const e of new JobEventParser().feed(message)) said.add(e);
+    assert.doesNotMatch(JSON.stringify(said.read()), /ghp_inv/);
+  }
+});

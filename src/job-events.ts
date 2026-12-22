@@ -97,7 +97,8 @@ export class JobEventParser {
     for (const block of content as Block[]) {
       if (block.type === 'text' && m?.type === 'assistant' && block.text?.trim()) {
         const at = this.now();
-        out.push({ kind: 'message', title: block.text.trim().slice(0, 200), start: at, end: at, foldKey: 'message' });
+        const title = redactOutput(block.text.trim()).slice(0, 200);
+        out.push({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
       } else if (block.type === 'tool_use' && block.id) {
         this.pending.set(block.id, { name: str(block.name), input: block.input ?? {}, start: this.now() });
         if (block.name === 'AskUserQuestion') {
@@ -129,7 +130,8 @@ export class JobEventParser {
 
   private action(call: Pending, output: string, isError: boolean): JobEvent {
     const base = { start: call.start, end: this.now() };
-    const tail = output.slice(-TAIL);
+    // B-550-T02: hidden before the cut, which could leave half a secret no pattern knows.
+    const tail = redactOutput(output).slice(-TAIL);
     const file = str(call.input.file_path) || str(call.input.path);
     const files = file ? [file] : undefined;
     switch (call.name) {
@@ -143,7 +145,7 @@ export class JobEventParser {
           title: `Edit ${file}`,
           details: {
             files,
-            diff: `-${str(call.input.old_string)}\n+${str(call.input.new_string)}`.slice(0, TAIL),
+            diff: redactOutput(`-${str(call.input.old_string)}\n+${str(call.input.new_string)}`).slice(0, TAIL),
           },
           foldKey: `edit:${file}`,
         };
