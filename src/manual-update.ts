@@ -28,6 +28,8 @@ export interface ManualUpdateResult {
   receipt?: ServiceReceipt;
   /** F-179-T01: what entered with a completed update (`nerv update`). */
   entered?: UpdateEntered;
+  /** B-555-T02: this update stopped NERV and it was seen stopped at the end. */
+  stopped?: true;
 }
 
 export interface ManualUpdateDeps {
@@ -57,6 +59,8 @@ export interface ManualUpdateDeps {
    * refused by them; the drain is kept until the update ends.
    */
   drain?: () => Promise<Drained>;
+  /** B-555-T02: why the disk is too full for the update, asked before the stop. */
+  shortOfSpace?: () => string | undefined;
 }
 
 /** The recovery line of a refusal found only after the stop: the service runs again, but it was stopped. */
@@ -222,7 +226,8 @@ async function updateOnce(
       drained(drain.release);
       if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     }
-    const other = preview.blockers.filter((b) => b !== STOP_FIRST);
+    const full = deps.shortOfSpace?.();
+    const other = [...preview.blockers.filter((b) => b !== STOP_FIRST), ...(full ? [full] : [])];
     if (other.length)
       return {
         outcome: 'refused',
@@ -245,7 +250,7 @@ async function updateOnce(
   if (!stoppedHere || result.outcome === 'completed') return result;
   if (result.outcome === 'refused') return startAgain(deps, host, result);
   return (await observedStopped(host))
-    ? { ...result, recovery: ['NERV is stopped: the update did not finish.', ...result.recovery] }
+    ? { ...result, stopped: true, recovery: ['NERV is stopped: the update did not finish.', ...result.recovery] }
     : result;
 }
 
@@ -290,7 +295,7 @@ async function planAndApply(
     if (receipt.state === 'refused') {
       const reasons = receipt.rehearsal?.blockers?.length
         ? receipt.rehearsal.blockers
-        : ['Upgrade rehearsal refused the candidate revision.'];
+        : [receipt.refusal ?? 'Upgrade rehearsal refused the candidate revision.'];
       return {
         outcome: 'refused',
         channel,
@@ -298,7 +303,9 @@ async function planAndApply(
         planDigest: plan.digest,
         reasons,
         recovery: [
-          'Service and data remain unchanged at the previous revision. Resolve the rehearsal blockers before retrying.',
+          receipt.refusal
+            ? 'Code and data are as they were. Resolve the reason above, then run nerv update again.'
+            : 'Service and data remain unchanged at the previous revision. Resolve the rehearsal blockers before retrying.',
         ],
         receipt,
       };
@@ -459,15 +466,18 @@ async function startAgain(
   return {
     ...refused,
     outcome: 'uncertain',
+    ...(stopped ? { stopped } : {}),
     reasons: [...refused.reasons, ...why.map((reason) => `NERV did not start again: ${reason}`)],
     recovery: [
       stopped
         ? 'NERV is stopped: the update was refused and changed nothing, but the start after it did not succeed.'
         : 'NERV may be running: the update was refused and changed nothing, but the start after it was not confirmed. Check with nerv service status.',
       ...recovery,
-      claimed(host)
-        ? `An unfinished operation holds the service: release it as above first, then run ${start}`
-        : `Start it with ${start}`,
+      !claimed(host)
+        ? `Start it with ${start}`
+        : recovery.length
+          ? `An unfinished operation holds the service: release it as above first, then run ${start}`
+          : 'Another operation holds the service, or its journal cannot be read: nerv nodes lifecycle-inspect --action start says which.',
     ],
   };
 }

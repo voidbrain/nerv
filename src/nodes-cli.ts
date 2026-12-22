@@ -1,4 +1,5 @@
 import { writeUpdaterResult } from './updater-result.ts';
+import { noticeStopped } from './updater-notice.ts';
 import { updateProgress, type UpdateProgress } from './update-progress.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
 import { applyDrained, drainingLine, drainingStep, lifecycleDrained } from './update-drain.ts';
@@ -175,6 +176,7 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       progress?.done((result as ManualUpdateResult).outcome === 'completed');
       // B-108-T02: leave the result for the restarted service to report in the inbox.
       writeUpdaterResult(dataHome(), result as ManualUpdateResult);
+      await noticeStopped(dataHome(), result as ManualUpdateResult);
     } else if (command === 'lifecycle-inspect') {
       // F-226-T02: a stop or uninstall is planned once the running coding jobs have ended (none starts meanwhile), and
       // applied drained, so none starts between the plan and the stop.

@@ -9,6 +9,7 @@ import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { lifecycleGit, nervUpdate } from './nerv-update.ts';
 import { writeUpdaterResult } from './updater-result.ts';
+import { noticeStopped } from './updater-notice.ts';
 import { readConfig } from './config.ts';
 import { markUpdaterFailed, markUpdaterRunning } from './updater-status.ts';
 import { updateProgress } from './update-progress.ts';
@@ -99,5 +100,6 @@ export async function updateCommand(args: string[], home: string): Promise<void>
   });
   progress.done(report.ok);
   console.log(report.lines.join('\n'));
+  if (report.result) await noticeStopped(home, report.result);
   if (!report.ok) process.exitCode = 1;
 }
