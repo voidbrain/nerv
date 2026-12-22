@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import {
   BxIconButton,
+  BxLandingBoard,
   BxRiver,
   BxSelect,
   BxToolbar,
@@ -24,6 +25,8 @@ import {
   BxToolbarGroup,
   BxTrainPanel,
   workGraphAreaStyle,
+  type LandingBoardLabels,
+  type LandingLander,
   type RiverBatch,
   type RiverChange,
   type RiverPoolView,
@@ -62,7 +65,8 @@ import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
-import type { LandingTrainView } from '../../src/landing-zone.ts';
+import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
+import { landingBoard } from '../../src/landing-board.ts';
 import { batchLanding, landingParts, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
 import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
@@ -99,7 +103,7 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
-import { riverTrain, trainPanelLabels } from './river-trains.ts';
+import { riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -159,6 +163,7 @@ function storedFlag(key: string): boolean {
   imports: [
     AssignMenu,
     BxIconButton,
+    BxLandingBoard,
     BxRiver,
     NgTemplateOutlet,
     BxSelect,
@@ -319,6 +324,15 @@ function storedFlag(key: string): boolean {
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
       />
+      @if (board().landers.length) {
+        <bx-landing-board
+          class="rv-board"
+          data-testid="rv-board"
+          [queues]="board().queues"
+          [landers]="board().landers"
+          [labels]="boardLabels()"
+        />
+      }
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
@@ -481,6 +495,24 @@ function storedFlag(key: string): boolean {
       .rv-river {
         min-block-size: 0;
         overflow: clip;
+      }
+      /* F-238-T04: the landing board takes its own row under the river, at most a third of the window. */
+      .rv-wrap:has(> .rv-board) {
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+      }
+      .rv-wrap:has(> .rv-found:empty):has(> .rv-board) {
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      .rv-wrap:has(> .rv-board) > .rv-river {
+        grid-row: -3 / -2;
+      }
+      .rv-wrap:has(> .rv-board) > :is(.rv-panel, .rv-plan:not(.rv-plan-full)) {
+        grid-row: -3 / -1;
+      }
+      .rv-board {
+        grid-area: -2 / 1 / -1 / 2;
+        max-block-size: 33vh;
+        overflow-y: auto;
       }
       .rv-panel,
       .rv-plan:not(.rv-plan-full) {
@@ -963,7 +995,11 @@ export class RiverView {
       .catch(() => this.prLandings.set(null));
     void this.session
       .request('landing-zone')
-      .then((r) => this.landing.set((r as { trains?: LandingTrainView[] }).trains ?? []))
+      .then((r) => {
+        const view = r as LandingZoneView;
+        this.zone.set(view.state === 'ready' ? view : null);
+        this.landing.set(view.state === 'ready' ? view.trains : []);
+      })
       .catch(() => {
         /* not read: the Landing zone stays empty */
       });
@@ -971,6 +1007,55 @@ export class RiverView {
 
   /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
+  private readonly zone = signal<Extract<LandingZoneView, { state: 'ready' }> | null>(null);
+  /** F-238-T04: the landing board: the queues, and each running lander with what it waits on and its trains. */
+  protected readonly board = computed((): { queues: string[]; landers: LandingLander[] } => {
+    const zone = this.zone();
+    if (!zone) return { queues: [], landers: [] };
+    const t = this.t();
+    const drawn = new Map(this.trains().map((x) => [x.id, x]));
+    const batches = [
+      ...[...this.kept()].map(([queue, steps]) => ({ queue, steps })),
+      ...this.pastKept(),
+      ...this.closedKept(),
+    ];
+    return {
+      queues: this.queueNames(),
+      landers: landingBoard(zone, batches, t).map((l) => {
+        const { mark, name } = repoMark(this.repos(), l.repo);
+        return {
+          id: l.repo,
+          repository: mark === name ? name : `${mark} ${name}`,
+          queues: l.queues.map((q) => this.queueName(q)).filter((q) => this.queueNames().includes(q)),
+          waiting: l.waiting.map((w) => ({ label: `#${w.number}` + (w.title ? ` ${w.title}` : ''), why: w.why })),
+          trains: l.trains.map((x) => drawn.get(trainId(x))!),
+          noTrain: l.noTrain,
+        };
+      }),
+    };
+  });
+  protected readonly boardLabels = computed((): Partial<LandingBoardLabels> => {
+    const t = this.t();
+    const { states, checksOf } = trainPanelLabels(t);
+    return {
+      board: t.rvLbBoard,
+      queues: t.rvLbQueues,
+      landers: t.rvLbLander,
+      trains: t.rvLbTrains,
+      fedBy: t.rvLbFedBy,
+      waitingOn: t.rvLbWaitingOn,
+      states: states!,
+      checksOf: checksOf!,
+      jobs: {
+        queued: t.rvJobQueued,
+        running: t.rvJobRunning,
+        passed: t.rvJobPassed,
+        failed: t.rvJobFailed,
+        rerun: t.rvJobRerun,
+        cancelled: t.rvJobCancelled,
+      },
+    };
+  });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
   private readonly prLandings = signal<readonly PrLanding[] | null>(null);
   /**

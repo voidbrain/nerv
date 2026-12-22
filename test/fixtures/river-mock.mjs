@@ -13,12 +13,13 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[] }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], waiting?: object[] }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
- *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane.
+ *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; `landers` and
+ *   `waiting` (F-238-T04): the running landers, and the Landing zone's rows of those still waiting for a train.
  */
-export async function riverMock({ language, clock, past, setup, prs = [], implemented = [] }) {
+export async function riverMock({ language, clock, past, setup, prs = [], implemented = [], landers = [], waiting = [] }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -94,7 +95,9 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
     landingZone: async () => ({
       state: 'ready',
       prs,
+      landers,
       trains: [
+        ...waiting,
         {
           repo: 'alpha',
           number: 71,
