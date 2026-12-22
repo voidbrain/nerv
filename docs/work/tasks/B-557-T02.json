@@ -4,7 +4,7 @@
   "parent": "B-557",
   "title": "A good save on Windows never reports an error when only the lock's own delete is refused, and taking over a stale lock keeps the 3 s limit",
   "goal": "A good save on Windows never reports an error when only the lock's own delete is refused, and taking over a stale lock keeps the 3 s limit",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, with injected errors: a delete of config.json.lock that Windows refuses for a moment after config.json is written does not turn the good save into an error, and the lock does not stay behind; what a lasting refusal does is decided and tested",
     "Failing test first: when breakStaleLock keeps answering true and the open keeps failing with EEXIST, withConfigLock pauses between tries and stops at the 3 s limit",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
