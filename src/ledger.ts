@@ -61,6 +61,8 @@ export interface Proposal {
   approvalTtlMs?: number;
   /** B-447-T01: why this card asks although a standing approval might cover it; set only by NERV's own callers. */
   askReason?: string;
+  /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
+  votesOnly?: true;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -395,7 +397,9 @@ export class Ledger {
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
-          reason: `Reject limit reached (${result.reason}); the owner decides.`,
+          reason: p.votesOnly
+            ? 'Reject limit reached; the owner decides.'
+            : `Reject limit reached (${result.reason}); the owner decides.`,
         });
       const actionId = randomUUID();
       this.db
@@ -418,7 +422,7 @@ export class Ledger {
         effect: result.effect,
         pattern: result.pattern,
         sync: result.sync,
-        verdicts: result.verdicts,
+        verdicts: p.votesOnly ? result.verdicts.map((v) => ({ ...v, reason: '' })) : result.verdicts,
         reason: result.reason,
         expires: new Date(
           Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),

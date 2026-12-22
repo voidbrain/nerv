@@ -1,4 +1,4 @@
-import { readBasePrinter } from './printer-lan.ts';
+import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import {
@@ -28,7 +28,7 @@ import { Registry } from './kaji.ts';
 import type { Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
-import { finishPrintPart, isPendingRemotePrint } from './print-job.ts';
+import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
 import { transaction } from './sqlite-transaction.ts';
 import {
@@ -417,12 +417,14 @@ export class StoreSorties {
       );
     };
     if (onlyCovered && !worker) refuse();
-    if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency, agenda);
+    if (!worker) return this.runActionCore(sortieId, this.checkedStart(proposal), undefined, agency, agenda);
     return transaction(this.host.db, () => {
       this.assertWorker(worker);
       const covered = peerApproval !== undefined && this.peerApprovalCovers(worker.owner, proposal, peerApproval);
       if (onlyCovered && !covered) refuse();
-      const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda, covered);
+      // Covered: the owner read these arguments on the sending base's card, and no card is shown here.
+      const checked = covered ? proposal : this.checkedStart(proposal, true);
+      const result = this.runActionCore(sortieId, checked, worker.expires, agency, agenda, covered);
       if (result.approvalId) this.host.workerJobs.bindApproval(worker, result.approvalId, result);
       if (!covered || !result.approvalId || result.approvalIds) {
         // Covered only a single card: any card it does not approve reaches the owner as usual.
@@ -436,6 +438,55 @@ export class StoreSorties {
       const decided = this.decide(result.approvalId, 'approve', `kaji:${worker.owner}`);
       return { ...result, outcome: 'grant', ...decided };
     });
+  }
+
+  /**
+   * B-497-T03: a proposed printer.start, here or through kaji.run, whose card shows only what NERV itself knows: the
+   * arguments fleet.print wrote for that file, or a file of this base's own prints-out with its material. Anything else
+   * is refused. Another base's request keeps its card here, without the labels this base cannot check.
+   */
+  private checkedStart(proposal: Proposal, fromPeer = false): Proposal {
+    const { tool, args } = proposal;
+    const remote = tool === 'kaji.run' && String(args.tool).trim() === 'printer.start';
+    if (!remote && tool !== 'printer.start') return proposal;
+    const given = (remote ? args.args : args) as Record<string, unknown> | undefined;
+    const { gcode3mfPath: path, material, ...labels } = given ?? {};
+    const sliced =
+      !remote || (args.tool === 'printer.start' && Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k)))
+        ? this.slicedPrint(path, remote ? args.base : undefined)
+        : undefined;
+    if (sliced && material !== undefined && Object.entries(given!).every(([k, v]) => sliced[k] === v))
+      return { ...proposal, votesOnly: true };
+    const { parts: _parts, drone: _drone, sha256: _sha256, ...unknown } = labels;
+    const shown = Object.keys(fromPeer ? unknown : labels).length === 0;
+    const home = this.host.home;
+    if (!remote && shown && home && typeof path === 'string' && typeof material === 'string')
+      if (ownPlateMaterial(home, path) === material)
+        return { ...proposal, args: { gcode3mfPath: path, material }, votesOnly: true };
+    throw new RpcFault(
+      REFUSED_BEFORE_GATE,
+      'These printer.start arguments are not what NERV sliced: use the lanPrint arguments of the fleet.print result unchanged, on the base that sliced it.',
+    );
+  }
+
+  /** The printer.start arguments the latest fleet.print here wrote for this file, sliced on `base` (none: this base). */
+  private slicedPrint(path: unknown, base: unknown): Record<string, unknown> | undefined {
+    const rows = this.host.db
+      .prepare(
+        "SELECT payload FROM events WHERE kind='action.done' AND json_extract(payload,'$.tool')='fleet.print' ORDER BY sequence DESC",
+      )
+      .iterate() as Iterable<{ payload: string }>;
+    for (const { payload } of rows) {
+      let result = (JSON.parse(payload) as { result?: unknown }).result as (PrintPartReply & { text?: string }) | null;
+      try {
+        // A slice made on another base ends in the log as text (finishedExternal).
+        if (typeof result?.text === 'string') result = JSON.parse(result.text) as PrintPartReply;
+      } catch {
+        continue;
+      }
+      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result.lanPrint;
+    }
+    return undefined;
   }
 
   /**
