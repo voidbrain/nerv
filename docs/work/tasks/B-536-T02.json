@@ -21,9 +21,7 @@
     "src/runtime-approvals.ts",
     "src/unrun-approval.ts",
     "test/unrun-approval.test.ts",
-    "src/server.ts",
-    "src/runtime.ts",
-    "src/runtime-api.ts",
+    "src/action-failure.ts",
     "docs/design/telegram-notice-levels.md",
     "docs/work/records/B-536.md",
     "docs/work/tasks/B-536-T02.json"
