@@ -4,10 +4,11 @@
   "parent": "B-513",
   "title": "River band words: a carried batch reads \"skipped in\" / \"saltato in\", and Italian \"portato in\" for carried to",
   "goal": "River band words: a carried batch reads \"skipped in\" / \"saltato in\", and Italian \"portato in\" for carried to",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "web/src/i18n.ts rvBandFrom reads \"carried from\" / \"portato da\" and rvBandTo reads \"carried to\" / \"portato a\" (en/it), with a test on the words a carried band shows",
-    "A failing test first"
+    "A failing test first",
+    "2026-12-22: implemented in #2329: the tick's words are carried from / portato da and carried to / portato a; the card's reason line keeps 'skipped in …: why' (B-435-T02, rvCarriedFrom). The tick expectations of test/workshop-river-carried.browser.mjs and test/workshop-river-queue-lanes.browser.mjs change with this requirement"
   ],
   "dependsOn": [],
   "resources": [
