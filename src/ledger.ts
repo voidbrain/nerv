@@ -63,6 +63,8 @@ export interface Proposal {
   askReason?: string;
   /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
   votesOnly?: true;
+  /** F-193-T13: called right before a granted executor runs; a throw stops it. In-process only. */
+  beforeRun?: () => void;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -487,6 +489,9 @@ export class Ledger {
   note<
     K extends
       | 'misato.request'
+      | 'piece.opened'
+      | 'piece.handoff'
+      | 'piece.refused'
       | 'misato.context.error'
       | 'misato.step'
       | 'misato.waiting'

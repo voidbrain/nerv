@@ -613,6 +613,7 @@ export class StoreSorties {
       ...(p.approvalId ? { approvalId: p.approvalId } : {}),
     };
     if (p.grantId && hasExecutor(proposal.tool)) {
+      proposal.beforeRun?.();
       const outcome = this.run(sortieId, p.actionId, p.grantId, proposal.tool, proposal.args, {
         agency,
         agenda,

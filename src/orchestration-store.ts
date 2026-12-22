@@ -8,7 +8,7 @@
  * Additive tables: today's databases gain them at open, no other table or row changes.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { validatePlan, type Plan, type PlanLimits } from './orchestration-plan.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -26,7 +26,12 @@ export type StopReason =
   | 'upstream_failed'
   /** F-193-T03: a step threw, or ran past chunkWallTimeoutMs with no mutating call started. */
   | 'step_failed'
-  | 'step_timeout';
+  | 'step_timeout'
+  /** F-193-T13: the piece's limits: a coder turn's model calls, its actions, the plan's model calls, the cloud's month. */
+  | 'call_limit_reached'
+  | 'action_limit_reached'
+  | 'plan_call_limit_reached'
+  | 'cloud_limit_reached';
 const STOP_REASONS: StopReason[] = [
   'review_budget_exhausted',
   'owner_decision_required',
@@ -35,17 +40,27 @@ const STOP_REASONS: StopReason[] = [
   'upstream_failed',
   'step_failed',
   'step_timeout',
+  'call_limit_reached',
+  'action_limit_reached',
+  'plan_call_limit_reached',
+  'cloud_limit_reached',
 ];
+/** F-193-T13: the model calls one approved plan may make in all, however often it is resumed, restarted or run again. */
+export const MAX_PLAN_CALLS = 60;
 
 const CHUNK_STATUSES = "'pending','queued','coding','reviewing','refining','approved','failed','blocked','cancelled'";
 export const ORCHESTRATION_SCHEMA = `
  CREATE TABLE IF NOT EXISTS orchestration_runs(id TEXT PRIMARY KEY, sortie_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('planned','running','completed','failed','blocked','cancelled')), plan_json TEXT NOT NULL, limits_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS orchestration_chunks(run_id TEXT NOT NULL REFERENCES orchestration_runs(id), chunk_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (${CHUNK_STATUSES})), depends_on_json TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 0, item_keys_json TEXT NOT NULL, reason TEXT CHECK(reason IS NULL OR reason IN (${STOP_REASONS.map((r) => `'${r}'`).join(',')})), mutation_started_at TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_handoffs(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, handoff_seq INTEGER NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, verdict TEXT, summary TEXT NOT NULL, artifact_refs_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id, handoff_seq), FOREIGN KEY(run_id, chunk_id) REFERENCES orchestration_chunks(run_id, chunk_id));
+ CREATE TABLE IF NOT EXISTS orchestration_piece_sorties(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, sortie_id TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
+ CREATE TABLE IF NOT EXISTS orchestration_plan_calls(sortie_id TEXT NOT NULL, plan_hash TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY(sortie_id, plan_hash));
  CREATE INDEX IF NOT EXISTS orchestration_runs_open ON orchestration_runs(status) WHERE status IN ('planned','running','blocked');
  CREATE INDEX IF NOT EXISTS orchestration_runs_sortie ON orchestration_runs(sortie_id);
  CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_update BEFORE UPDATE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;
- CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_delete BEFORE DELETE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;`;
+ CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_delete BEFORE DELETE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;
+ CREATE TRIGGER IF NOT EXISTS orchestration_plan_calls_no_decrease BEFORE UPDATE ON orchestration_plan_calls WHEN NEW.calls <= OLD.calls OR NEW.sortie_id <> OLD.sortie_id OR NEW.plan_hash <> OLD.plan_hash BEGIN SELECT RAISE(ABORT,'the count only grows'); END;
+ CREATE TRIGGER IF NOT EXISTS orchestration_plan_calls_no_delete BEFORE DELETE ON orchestration_plan_calls BEGIN SELECT RAISE(ABORT,'the count only grows'); END;`;
 
 /** §4: the run's moves. */
 const RUN_MOVES: Record<RunStatus, RunStatus[]> = {
@@ -185,13 +200,13 @@ function checkHandoff(h: HandoffInput): void {
 }
 
 /**
- * Databases made by F-193-T02 hold a reasons check without the T03 reasons. Nothing creates runs before T03, so the
+ * Databases made before a stop reason was added hold a check without it. Nothing creates runs before F-193-T05, so the
  * tables are empty: drop and let ORCHESTRATION_SCHEMA recreate them. A database that already holds runs is not touched.
  */
 export function upgradeOrchestrationSchema(db: DatabaseSync): void {
   const table = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='orchestration_chunks'").get() as
     { sql: string } | undefined;
-  if (!table || table.sql.includes("'step_timeout'")) return;
+  if (!table || STOP_REASONS.every((r) => table.sql.includes(`'${r}'`))) return;
   const runs = db.prepare('SELECT count(*) AS n FROM orchestration_runs').get() as { n: number };
   if (runs.n > 0) return;
   db.exec('DROP TABLE orchestration_handoffs; DROP TABLE orchestration_chunks; DROP TABLE orchestration_runs;');
@@ -273,6 +288,41 @@ export class OrchestrationStore {
       { plan_json: string } | undefined;
     if (!r) throw new Error(`No orchestration run ${runId}.`);
     return JSON.parse(r.plan_json) as Plan;
+  }
+
+  /**
+   * F-193-T13: takes one of the plan's model calls, before the call; false when all are used. Counted per plan and the
+   * sortie the owner approved it in, so a Resume, a restart and a second run go on from the calls already made.
+   */
+  countModelCall(runId: string): boolean {
+    const r = this.db.prepare('SELECT sortie_id,plan_json FROM orchestration_runs WHERE id=?').get(runId) as
+      { sortie_id: string; plan_json: string } | undefined;
+    if (!r) throw new Error(`No orchestration run ${runId}.`);
+    const counted = this.db
+      .prepare(
+        'INSERT INTO orchestration_plan_calls VALUES(?,?,1) ON CONFLICT DO UPDATE SET calls=calls+1 WHERE calls<?',
+      )
+      .run(r.sortie_id, createHash('sha256').update(r.plan_json).digest('hex'), MAX_PLAN_CALLS);
+    return Number(counted.changes) === 1;
+  }
+
+  /** F-193-T13: the piece's own sortie, once its first turn opened it. */
+  pieceSortie(runId: string, chunkId: string): string | undefined {
+    const r = this.db
+      .prepare('SELECT sortie_id FROM orchestration_piece_sorties WHERE run_id=? AND chunk_id=?')
+      .get(runId, chunkId) as { sortie_id: string } | undefined;
+    return r?.sortie_id;
+  }
+
+  /** The piece's sortie, opened by `open` the first time only: every round and Resume shares its limits. */
+  openPieceSortie(runId: string, chunkId: string, open: () => string): string {
+    return transaction(this.db, () => {
+      const known = this.pieceSortie(runId, chunkId);
+      if (known) return known;
+      const id = open();
+      this.db.prepare('INSERT INTO orchestration_piece_sorties VALUES(?,?,?)').run(runId, chunkId, id);
+      return id;
+    });
   }
 
   handoffs(runId: string, chunkId: string): Handoff[] {

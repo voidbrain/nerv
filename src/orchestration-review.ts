@@ -7,7 +7,7 @@
  * verdict reaches `approved`. Calls no model itself: `coder` and `reviewer` are the injected turns.
  */
 import type { PieceExecutor, PieceTurn } from './orchestration-runner.ts';
-import type { Verdict } from './orchestration-store.ts';
+import type { StopReason, Verdict } from './orchestration-store.ts';
 
 export interface CoderInput {
   chunkId: string;
@@ -48,12 +48,22 @@ export interface ReviewerOutput {
 export type CoderTurn = (input: CoderInput) => Promise<CoderOutput>;
 export type ReviewerTurn = (input: ReviewerInput) => Promise<ReviewerOutput>;
 
+/** F-193-T13: a turn that must stop its piece for the owner (a limit, a card): the piece is blocked with this reason. */
+export class PieceStop extends Error {
+  readonly reason: StopReason;
+  constructor(reason: StopReason, summary: string) {
+    super(summary);
+    this.name = 'PieceStop';
+    this.reason = reason;
+  }
+}
+
 const VERDICTS: Verdict[] = ['approve', 'request_changes', 'escalate'];
 
 export function reviewedPiece(turns: { coder: CoderTurn; reviewer: ReviewerTurn }): PieceExecutor {
-  return async (turn) => {
+  const work: PieceExecutor = async (turn) => {
     let round = turn.round;
-    let findings: string | undefined;
+    let findings = turn.findings;
     for (;;) {
       const out = await turns.coder({
         chunkId: turn.chunkId,
@@ -67,6 +77,7 @@ export function reviewedPiece(turns: { coder: CoderTurn; reviewer: ReviewerTurn 
         mutationStarted: () => turn.mutationStarted(),
         notePartial: (t) => turn.notePartial(t),
       });
+      turn.signal.throwIfAborted();
       const artifactRefs = out.artifactRefs ?? [];
       turn.move('reviewing', { handoff: { from: 'coder', to: 'reviewer', summary: out.summary, artifactRefs } });
       const review = await turns.reviewer({
@@ -103,6 +114,14 @@ export function reviewedPiece(turns: { coder: CoderTurn; reviewer: ReviewerTurn 
       turn.move('refining', { handoff: { ...handoff, to: 'coder', artifactRefs: refs } });
       findings = review.summary;
       round += 1;
+    }
+  };
+  return async (turn) => {
+    try {
+      await work(turn);
+    } catch (e) {
+      if (!(e instanceof PieceStop) || turn.signal.aborted) throw e;
+      turn.move('blocked', { reason: e.reason, handoff: { from: 'coordinator', to: 'owner', summary: e.message } });
     }
   };
 }

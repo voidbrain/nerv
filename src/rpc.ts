@@ -98,6 +98,7 @@ export const communicationGraph = [
       'usage.finish',
       'usage.page',
       'usage.cloudSpend',
+      'orchestration.modelReply',
       'coding.modelLeases',
       'coding.list',
       'coding.output',
@@ -220,6 +221,8 @@ export const communicationGraph = [
       'models.reload',
       'model.warm',
       'instrumentality.digest',
+      'orchestration.turn',
+      'orchestration.abort',
     ],
   },
 ] as const;
