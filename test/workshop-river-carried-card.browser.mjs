@@ -1,14 +1,14 @@
 // @ts-check
-// B-458-T01: a carried card (a step skipped in an earlier batch and taken again) keeps its hours and expected finish
-// visible at the end of its second line, as the approved mock does (docs/design/river-v2/mock2-1440.png, B·7): the skip
-// reason (B-435-T02) is written inside the state words today, so the line is cut with an ellipsis before "1 h · ~HH:MM".
-// The reason stays readable (in the line or its title). At 1440 px and 390 px, English and Italian. Failing until the fix.
+// B-458-T01: a carried card (a step skipped in an earlier batch and taken again) keeps its expected finish visible
+// at the end of its second line, whatever the skip reason's length (B-435-T02), which the line cuts first and the hover
+// says whole. F-238-T04 (docs/design/river-v2/matrix-1440.png, owner 2026-12-22): the second line is one line, the
+// finish at its right end; the hours are in the hover. At 1440 px and 390 px, English and Italian.
 // In Chrome (run `npm run build` first). Neutral invented data; the fixture is the carried test's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -29,7 +29,7 @@ const past = (/** @type {number} */ now) => {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   for (const width of [1440, 390]) {
     test(
-      `a carried card ends its second line with hours and finish (${language}, ${width} px)`,
+      `a carried card ends its second line with its finish (${language}, ${width} px)`,
       { timeout: 180000 },
       async () => {
         const fixture = await riverMock({ language, clock: CLOCK, past });
@@ -45,21 +45,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             });
             await fixture.open(b);
             const card = `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] bx-step-card')].find((c) => /F-001-T05/.test(c.querySelector('.bx-sc-id').textContent))`;
-            await until(`!!${card}?.querySelector('.bx-sc-meta-text')`, 10000);
             // The store's batches arrive after the first draw, and with them the carry: wait for queue A's kept batch.
             await until(`/3\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 10000);
-            await until(`/Q-01·0/.test(${card}.querySelector('.bx-sc-meta-text').textContent)`, 10000);
+            await stackAll({ evaluate, until });
+            await until(`!!${card}?.querySelector('.bx-sc-meta-text')`, 10000);
+            await until(`/Q-01·0/.test(${card}.textContent)`, 10000);
             const meta = `${card}.querySelector('.bx-sc-meta-text')`;
             const text = await evaluate(`${meta}.textContent.replace(/\\s+/g, ' ').trim()`);
-            assert.match(text, / · \d+(\.\d+)? h · ~\d\d:\d\d$/, text);
-            // Not cut: the line shows all its text (wrapped or on its own line), never an ellipsis.
+            assert.match(text, /^~\d\d:\d\d$/, text);
+            // Not cut, and on the same line as the words before it.
             const clipped = await evaluate(
               `(() => { const m = ${meta}; return m.scrollWidth > m.clientWidth + 1; })()`,
             );
             assert.equal(clipped, false, `second line clipped at ${width} px: ${text}`);
-            // The reason stays readable: in the line, or in the card's hover title.
-            const title = await evaluate(`${card}.querySelector('[title]')?.getAttribute('title') ?? ''`);
-            assert.match(`${text} ${title}`, /waits on a design/);
+            assert.equal(
+              await evaluate(
+                `(() => { const mid = (e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); }; return Math.abs(mid(${meta}) - mid(${card}.querySelector('.bx-sc-row-state'))) <= 1 && ${card}.querySelector('.bx-sc-row-state').offsetHeight < 24; })()`,
+              ),
+              true,
+              'one line',
+            );
+            // The reason, the project's name and the hours stay readable in the card's hover title.
+            const title = await evaluate(`${card}.querySelector('button').getAttribute('title') ?? ''`);
+            assert.match(title, /^Alpha:F-001-T05 .*waits on a design.* 1 h · ~\d\d:\d\d$/);
           });
         } finally {
           fixture.close();
