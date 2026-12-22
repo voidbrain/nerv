@@ -53,7 +53,7 @@ test('F-163-T01: own base up: no offer; own base off: says which known base is u
   const offer = await off.sw.offer();
   assert.deepEqual(offer, { off: 'NERV-01', up: [{ baseId: 'NERV-02', name: 'Tabgha', origin: OTHER }] });
   assert.deepEqual(off.navigated, [], 'an offer never switches by itself');
-  const ask = off.asked.find((a) => a.url.startsWith(OTHER))!;
+  const ask = off.asked.find((a) => new URL(a.url, HOME).origin === OTHER)!;
   assert.equal(ask.init?.credentials, 'omit', 'no credentials go to another base');
   assert.equal(ask.init?.headers, undefined, 'a simple GET: no preflight');
   assert.ok(!off.asked.some((a) => a.url.startsWith('http://')), 'an http base is not asked from an https page');
