@@ -15,7 +15,8 @@
   ],
   "dependsOn": [
     "F-175-T04",
-    "clay:F-004-T03"
+    "clay:F-004-T03",
+    "clay:B-006-T01"
   ],
   "resources": [
     "src/coding-job-start.ts",
