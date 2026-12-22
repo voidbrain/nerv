@@ -57,8 +57,9 @@ const SECRET_PATTERNS: RegExp[] = [
 export function redactOutput(text: string): string {
   let out = text;
   for (const pattern of SECRET_PATTERNS)
-    out = out.replace(pattern, (match: string, ...groups: unknown[]) => {
-      const parts = groups.filter((g): g is string => typeof g === 'string');
+    out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
+      // B-550: after the groups come the offset and the whole text, which is no group (no pattern here names a group).
+      const parts = rest.slice(0, -2).filter((g): g is string => typeof g === 'string');
       if (parts.length >= 2 && match.startsWith(parts[0]!) && match.endsWith(parts[1]!))
         return `${parts[0]}[redacted]${parts[1]}`;
       if (parts.length >= 1 && match.startsWith(parts[0]!) && /^(Bearer|token|Token)$/.test(parts[0]!))
