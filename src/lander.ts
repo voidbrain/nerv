@@ -282,17 +282,20 @@ export class Lander {
     this.addNotice(repo, prs, 0, null, asked, 'info', message);
   }
 
-  /** The PRs wait: said once, and again only when what the owner must do about it (`cause`) is new. */
+  /**
+   * The PRs wait: said once, and again only when what the owner must do about it (`cause`) is new. A landing he asked for
+   * that NERV does not try again is always said: only the queue asks for its PRs again.
+   */
   private sayWait(repo: string, rows: LandingRow[], cause: string | null, message: string, level?: NoticeLevel): void {
+    const retries = level === 'debug'; // NERV tries again alone: nothing for the owner to do
     const waits = this.waits(repo);
-    const about = rows.filter(({ pr }) => {
-      const w = waits.find((x) => x.prs.includes(pr));
-      return !w || (cause !== null && w.cause !== cause);
+    const about = rows.filter((r) => {
+      const w = waits.find((x) => x.prs.includes(r.pr));
+      return !w || (!retries && askedByOwner([r])) || (cause !== null && w.cause !== cause);
     });
     if (!about.length) return;
     const prs = about.map((r) => r.pr);
     this.endWaits(repo, (pr) => prs.includes(pr));
-    const retries = level === 'debug'; // NERV tries again alone: nothing for the owner to do
     this.addNotice(
       repo,
       prs,
