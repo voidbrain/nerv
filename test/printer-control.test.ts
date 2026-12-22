@@ -20,13 +20,27 @@ import {
 } from '../src/printer-control.ts';
 import { controlPrinter, readBasePrinter, writePrinterAccessCode } from '../src/printer-lan.ts';
 import { answerPrinterAsk, askRemotePrinter } from '../src/printer-status.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { Runtime } from '../src/runtime.ts';
+import { RuntimeApprovals } from '../src/runtime-approvals.ts';
+import { RuntimeChat } from '../src/runtime-chat.ts';
 import { remoteOutcomeText } from '../src/runtime-api.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { CODE, fakePrinter, PRINTER, type FakeOptions } from './fixtures/fake-printer.ts';
 
-const FULL = { mc_percent: 42, mc_remaining_time: 70, layer_num: 120, total_layer_num: 300, print_error: 0, hms: [] };
+const FULL = {
+  mc_percent: 42,
+  mc_remaining_time: 70,
+  layer_num: 120,
+  total_layer_num: 300,
+  print_error: 0,
+  hms: [],
+  subtask_name: 'nerv-neutral.gcode.3mf',
+  gcode_file: 'nerv-neutral.gcode.3mf',
+  gcode_start_time: '1900000000',
+};
 const RUNNING: FakeOptions = { state: 'RUNNING', report: FULL, controlled: 'PAUSE' };
+const BOTH: FakeOptions = { ...RUNNING, controlled: (command) => (command === 'pause' ? 'PAUSE' : 'RUNNING') };
 const PAUSED: FakeOptions = { state: 'PAUSE', report: FULL, controlled: 'RUNNING' };
 const at = { now: new Date('2030-03-02T16:30:00Z'), timeZone: 'Europe/Rome' };
 const control = (command: 'pause' | 'resume', printer: ReturnType<typeof fakePrinter>, confirmMs = 2_000) =>
@@ -505,3 +519,208 @@ it('F-087-T16: on the base with the printer, resume runs only once its card is a
       ['resume'],
     );
   }));
+
+/** The owner's chat over a store with the fake A1, without processes; `answers` gets what went on as ordinary chat. */
+function ownerChat(store: Store, answers: string[] = []) {
+  const nervous = {
+    call: async (method: string, params: Record<string, unknown>) => {
+      if (method === 'printer.pause')
+        return store.pausePrinter(params as { words: string }).catch(() => {
+          throw new RpcFault(-32603, 'Internal error.');
+        });
+      return method === 'misato.question' ? store.ledger.question(params.conversation as string) : undefined;
+    },
+  };
+  const approvals = new RuntimeApprovals({ home: store.home, nervous } as never);
+  return new RuntimeChat({
+    home: store.home,
+    nervous,
+    requestQueue: { enqueue: async ({ title }: { title: string }) => (answers.push(title), { reply: 'ordinary' }) },
+    pausePrinter: (words: string, conversation?: string, id?: string) =>
+      approvals.pausePrinter(words, conversation ? { conversation } : {}, id),
+  } as never);
+}
+const PAUSE_IT = 'metti in pausa la stampa';
+
+describe('F-087-T16, review of #2387', () => {
+  it('a failure after the command went out is never "not paused"', () =>
+    withStore(BOTH, async (store, printer) => {
+      store.ledger.finished = () => {
+        throw new Error('disk full');
+      };
+      const it = (await ownerChat(store).chat(PAUSE_IT)).reply!;
+      assert.equal(printer.commands.length, 1);
+      assert.match(it, /non so se la stampa è in pausa\. Guarda la stampante/);
+      assert.doesNotMatch(it, /Non ho messo|Internal|disk/);
+      printer.set('RUNNING');
+      const en = (await ownerChat(store).chat('pause the print')).reply!;
+      assert.match(en, /I do not know whether the print is paused\. Check the printer/);
+    }));
+
+  it('a printer connection that breaks while the command is sent is not known either', async () => {
+    const printer = fakePrinter(RUNNING);
+    const r = await controlPrinter('pause', {
+      config: PRINTER,
+      accessCode: CODE,
+      confirmMs: 500,
+      connect: async (port) => {
+        const socket = await printer.connect(port);
+        const write = socket.write.bind(socket);
+        socket.write = ((bytes: Buffer) => {
+          const more = write(bytes);
+          if (bytes.includes('"pause"')) throw new Error('broken pipe');
+          return more;
+        }) as typeof socket.write;
+        return socket;
+      },
+    });
+    assert.deepEqual([r.sent, r.confirmed], [true, false]);
+  });
+
+  it('a real refusal gives its reason in the language of the request', () =>
+    withStore(BOTH, async (store, printer) => {
+      const ledger = store.ledger as unknown as { policy: { deny: string[] } };
+      ledger.policy = { ...ledger.policy, deny: ['printer.pause'] };
+      assert.match(
+        (await ownerChat(store).chat(PAUSE_IT)).reply!,
+        /Non ho messo in pausa niente\. Le regole di sicurezza di NERV/,
+      );
+      assert.match(
+        (await ownerChat(store).chat('pause the print')).reply!,
+        /I did not pause anything\. NERV's safety rules/,
+      );
+      assert.equal(printer.ports.length, 0);
+    }));
+
+  it('the reply names the printer, never its address or serial', () =>
+    withStore(BOTH, async (store) => {
+      const reply = (await ownerChat(store).chat(PAUSE_IT)).reply!;
+      assert.match(reply, /^A1 \(NERV-01\): Fatto/);
+      assert.ok(!reply.includes(PRINTER.host) && !reply.includes(PRINTER.serial));
+    }));
+
+  const card = async (store: Store) => {
+    const { print } = await readBasePrinter(store.home!, store.printerConnect);
+    const sortie = store.ledger.openSortie(OWNER_SOURCE, 'riprendi la stampa', 'trusted');
+    const args = { print: print!.name, id: print!.id };
+    const asked = await settledOutcome(store.runAction(sortie, { tool: 'printer.resume', stage: 'production', args }));
+    assert.equal(asked.outcome, 'approval');
+    return asked.approvalId!;
+  };
+  const approve = async (store: Store, id: string) => {
+    const decided = store.decide(id, 'approve', 'telegram');
+    return { ...decided, ...(await decided.pending) } as { result?: PrinterControl & { line: string } };
+  };
+
+  it('the resume card names the print, asks to check for hands, and lasts 10 minutes', () =>
+    withStore(PAUSED, async (store, printer) => {
+      const id = await card(store);
+      const row = store.db.prepare('SELECT card FROM approvals WHERE id=?').get(id) as { card: string };
+      const shown = JSON.parse(row.card) as { args: { print: string }; reason: string; expires: string };
+      assert.equal(shown.args.print, 'nerv-neutral.gcode.3mf');
+      assert.match(shown.reason, /nerv-neutral\.gcode\.3mf.*nobody has hands in the machine/i);
+      const left = Date.parse(shown.expires) - Date.now();
+      assert.ok(left > 9 * 60_000 && left <= 10 * 60_000, String(left));
+      assert.equal(printer.commands.length, 0);
+    }));
+
+  it('an old card never resumes another print, another file, another pause, or a print it does not name', () =>
+    withStore({ ...BOTH, state: 'PAUSE' }, async (store, printer) => {
+      for (const changed of [
+        { subtask_name: 'other.gcode.3mf' },
+        { gcode_file: 'other.gcode.3mf' },
+        { gcode_start_time: '1900009999' },
+        { layer_num: 121 },
+      ]) {
+        const id = await card(store);
+        printer.set('PAUSE', changed);
+        const r = await approve(store, id);
+        assert.equal(r.result!.sent, false, JSON.stringify(changed));
+        assert.match(r.result!.line, /^Non ho ripreso la stampa\..*non è più/);
+      }
+      assert.equal(printer.commands.length, 0);
+      // The same print at the same layer, but resumed and paused again since the card.
+      const [first, second] = [await card(store), await card(store)];
+      assert.equal((await approve(store, first)).result!.confirmed, true);
+      assert.equal(((await store.pausePrinter({ words: PAUSE_IT })).result as PrinterControl).confirmed, true);
+      assert.equal((await approve(store, second)).result!.sent, false);
+      assert.deepEqual(
+        printer.commands.map((c) => c.command),
+        ['resume', 'pause'],
+      );
+      const sortie = store.ledger.openSortie(OWNER_SOURCE, 'riprendi la stampa', 'trusted');
+      assert.throws(
+        () => store.runAction(sortie, { tool: 'printer.resume', stage: 'production', args: {} }),
+        /names no print/,
+      );
+    }));
+
+  it('a pause phrase while a question is open asks once; the owner then says which', () =>
+    withStore(BOTH, async (store, printer) => {
+      const sortie = store.ledger.openSortie(MISATO_SOURCE, 'a request', 'trusted');
+      store.ledger.ask(sortie, 'Che faccio con la stampa?', 'dashboard');
+      const answers: string[] = [];
+      const chat = ownerChat(store, answers);
+      const say = async (text: string, requestId?: string) =>
+        (await chat.chat(text, 'dashboard', requestId ? { requestId } : undefined)).reply!;
+      const asked = await say(PAUSE_IT, 'r-1');
+      assert.match(asked, /Metto in pausa la stampa adesso, o è la risposta alla domanda\?/);
+      assert.equal(await say(PAUSE_IT, 'r-1'), asked, 'a retry is not a second request');
+      assert.equal(printer.commands.length, 0);
+      assert.equal(await say('è la risposta'), 'ordinary');
+      assert.deepEqual(answers, [PAUSE_IT]);
+      assert.match(await say('pause the print'), /Do I pause the print now, or is that the answer to the question\?/);
+      assert.equal(printer.commands.length, 0);
+      assert.match(await say('now'), /Done, the printer confirms it/);
+      assert.equal(printer.commands.length, 1);
+      assert.equal(await say('now'), 'ordinary');
+      // Another conversation has no open question: it is answered at once.
+      assert.match((await chat.chat(PAUSE_IT, 'cli')).reply!, /La stampa è in pausa/);
+    }));
+
+  it('a request sent twice acts once, also after a resume and a restart', () =>
+    withStore(BOTH, async (store, printer) => {
+      const once = { requestId: 'r-1' };
+      const chat = ownerChat(store);
+      const [a, b] = await Promise.all([chat.chat(PAUSE_IT, 'cli', once), chat.chat(PAUSE_IT, 'cli', once)]);
+      assert.equal(a.reply, b.reply);
+      assert.equal(printer.commands.length, 1);
+      printer.set('RUNNING');
+      await chat.chat(PAUSE_IT, 'cli', once);
+      const late = await ownerChat(store).chat(PAUSE_IT, 'cli', once);
+      assert.match(late.reply!, /già ricevuto questa richiesta/);
+      assert.equal(printer.commands.length, 1);
+      assert.match((await chat.chat(PAUSE_IT, 'cli', { requestId: 'r-2' })).reply!, /Fatto/);
+      assert.equal(printer.commands.length, 2);
+    }));
+
+  it('stop and cancel get a fixed answer and send nothing', () =>
+    withStore(BOTH, async (store, printer) => {
+      const answers: string[] = [];
+      const chat = ownerChat(store, answers);
+      for (const words of ['ferma la stampa', 'annulla la stampa', 'blocca la stampante', 'interrompi la stampa'])
+        assert.match((await chat.chat(words)).reply!, /^A1 \(NERV-01\): .*metterla in pausa.*schermo/, words);
+      for (const words of ['stop the print', 'cancel the print', 'abort print'])
+        assert.match((await chat.chat(words)).reply!, /^A1 \(NERV-01\): .*can pause it.*screen/, words);
+      assert.deepEqual([answers, printer.ports], [[], []]);
+    }));
+
+  it('over the line: a refusal before sending has its reason; anything else is not known', async () => {
+    const id = 'a'.repeat(32);
+    const lost = await answerPrinterPause({ words: PAUSE_IT, id }, async () => {
+      throw new Error('disk full');
+    });
+    assert.deepEqual(lost, { status: 200, value: { printer: { state: 'UNKNOWN', sent: false, confirmed: false } } });
+    assert.equal((await answerPrinterPause({ words: PAUSE_IT }, async () => assert.fail())).status, 400);
+    const said = async (ask: () => Promise<unknown>) =>
+      printerControlText('pause', await askRemotePause('NERV-02', ask), 'it', at);
+    const refused = (code: string) => async () => ({
+      printer: { state: 'REFUSED', refused: code, sent: false, confirmed: false },
+    });
+    assert.match(await said(refused('peer')), /^Non ho messo.*prints\.accept/);
+    assert.match(await said(refused('x')), /non so se/);
+    const status = (n: number) => () => Promise.reject(Object.assign(new Error('x'), { code: 'EREFUSED', status: n }));
+    assert.match(await said(status(403)), /^Non ho messo.*prints\.accept/);
+    assert.match(await said(status(500)), /non so se/);
+  });
+});

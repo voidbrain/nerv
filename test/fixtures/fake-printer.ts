@@ -16,7 +16,7 @@ export interface FakeOptions {
   /** More fields of the full status report (progress, layers, temperatures, errors). */
   report?: Record<string, unknown>;
   /** The state after a pause or resume command; none: it never reports one. */
-  controlled?: string;
+  controlled?: string | ((command: string) => string);
   /** The broker drops the connection when the file service is asked to store. */
   dropOnStore?: boolean;
 }
@@ -29,6 +29,8 @@ export interface FakePrinter {
   commands: Record<string, unknown>[];
   files: Map<string, Buffer>;
   logins: string[];
+  /** Someone at the printer changes what it does or prints. */
+  set: (state: string, report?: Record<string, unknown>) => void;
 }
 
 function mqttPacket(type: number, body: Buffer): Buffer {
@@ -113,7 +115,9 @@ export function fakePrinter(options: FakeOptions = {}): FakePrinter {
             commands.push(message.print);
             // A partial update that says nothing of the state comes first.
             report(server, { nozzle_temper: 219 });
-            if (options.controlled) report(server, { gcode_state: (state = options.controlled) });
+            const next = options.controlled;
+            if (next)
+              report(server, { gcode_state: (state = typeof next === 'string' ? next : next(message.print.command)) });
           }
         }
       }
@@ -163,6 +167,10 @@ export function fakePrinter(options: FakeOptions = {}): FakePrinter {
     commands,
     files,
     logins,
+    set: (now, more) => {
+      state = now;
+      if (more) options = { ...options, report: { ...options.report, ...more } };
+    },
     connect: async (port) => {
       ports.push(port);
       const [client, server] = duplexPair();
