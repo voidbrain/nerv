@@ -75,19 +75,25 @@ async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClai
 export interface WaitingJobCard {
   approval: string;
   job: string;
+  /** The owner approved it, and its push runs or waits in line. */
+  opening?: boolean;
 }
 
 /**
  * B-516-T03: the steps (repo:ID) whose job ended with a commit and whose `coding.push_pr` card is still open: work that
- * is only on this Mac, which GitHub cannot name. A rejected or expired card holds nothing. The repository is the
+ * is only on this Mac, which GitHub cannot name. B-436-T03: also an approved one whose push has not answered yet (its
+ * grant is used, no result recorded). A rejected or expired card holds nothing. The repository is the
  * folder the job's worktree belongs to.
  */
 export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, WaitingJobCard> {
   const rows = db
     .prepare(
-      "SELECT a.id AS id, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.decision IS NULL AND a.expires > ? AND x.tool = 'coding.push_pr'",
+      `SELECT a.id AS id, a.decision AS decision, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id
+   WHERE x.tool = 'coding.push_pr' AND ((a.decision IS NULL AND a.expires > ?) OR (a.decision = 'approve'
+    AND EXISTS (SELECT 1 FROM grants g WHERE g.action_id = x.id AND g.used IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id = x.sortie_id AND e.action_id = x.id AND e.kind IN ('action.done','action.failed'))))`,
     )
-    .all(now.toISOString()) as { id: string; args: string }[];
+    .all(now.toISOString()) as { id: string; decision: string | null; args: string }[];
   const cards = new Map<string, WaitingJobCard>();
   for (const r of rows) {
     const { branch, worktreePath } = JSON.parse(r.args) as { branch: string; worktreePath: string };
@@ -95,7 +101,11 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
     // A card for a folder that is no job's worktree names no repository.
     if (!step || !/\.worktrees\/job-[^/]+$/.test(worktreePath)) continue;
     const repo = basename(jobRepoPath(worktreePath)).toLowerCase();
-    cards.set(`${repo}:${step}`, { approval: r.id, job: branch.slice('coding/'.length) });
+    cards.set(`${repo}:${step}`, {
+      approval: r.id,
+      job: branch.slice('coding/'.length),
+      ...(r.decision ? { opening: true } : {}),
+    });
   }
   return cards;
 }

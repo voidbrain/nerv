@@ -81,7 +81,7 @@ export interface QueueSkip {
   /** The claim's owner (kind 'claim'), when known. */
   by?: string;
   /** B-516-T03: the finished job's Open PR card (kind 'card'). */
-  card?: { approval: string; job: string };
+  card?: { approval: string; job: string; opening?: boolean };
 }
 
 export interface NextInQueue {
@@ -408,7 +408,7 @@ export function nextInQueue(
     /** B-516-T01: for the claim's lease (live-index liveClaim). */
     now?: Date;
     /** B-516-T03: the steps whose finished job waits on its Open PR card (step-taken waitingJobCards). */
-    cards?: ReadonlyMap<string, { approval: string; job: string }>;
+    cards?: ReadonlyMap<string, { approval: string; job: string; opening?: boolean }>;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
