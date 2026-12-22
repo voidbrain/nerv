@@ -25,7 +25,10 @@
     "docs/work/tasks/F-241-T08.json",
     "docs/work/tasks/F-238-T08.json",
     "src/landing-board.ts",
-    "test/landing-board.test.ts"
+    "test/landing-board.test.ts",
+    "web/src/river-view.ts",
+    "web/src/forecast-store.ts",
+    "web/src/live-index-card.ts"
   ],
   "capabilities": [
     "bounded-edit"
