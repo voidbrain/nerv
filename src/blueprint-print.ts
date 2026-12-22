@@ -142,8 +142,13 @@ const ALIASES: Record<string, string> = {
 const ARM_GUARD = /\barm\s+guards?\b/gu;
 /** "entrambi", "tutti e due", "both": the left and the right part. */
 const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
-/** F-121-T06: "una coppia di", "un paio di", "a pair of": one left and one right part. */
-const PAIR = /(?:^|\s)(?:coppia|paio|pair)\s+(?:di|of)(?=\s|$)/gu;
+/**
+ * F-121-T06: "una coppia di", "due coppie di", "un paio di", "due paia di", "a pair of": one left and one right part
+ * each. B-481-T01: only these words mean a pair; a count on a plural word ("due piedini") counts single parts.
+ */
+const PAIR = /(?:^|\s)(?:coppia|coppie|paio|paia|pair|pairs)\s+(?:di|of)(?=\s|$)/gu;
+/** B-481-T01: a singular article: the piece is one, whatever count the piece before it had. */
+const SINGULAR = new Set(['il', 'lo', 'la']);
 /** B-455-T01: a plural part word ("piedini", "braccetti", "feet"): with no side, the left and right pair. */
 const plural = (word: string) => word === 'feet' || (word.length > 3 && /[is]$/u.test(word));
 /** "sx e dx", "left and right", "un piedino sx, uno dx". */
@@ -165,6 +170,8 @@ interface Wanted {
   count?: number;
   /** B-455-T01: a pair was asked ("i piedini", "una coppia di"): one of each side unless a count says more. */
   pair?: boolean;
+  /** B-481-T01: the piece began with a singular article ("la pinna"): it does not take the count before it. */
+  single?: boolean;
 }
 
 /**
@@ -186,6 +193,7 @@ export function wantedParts(text: string, one = false): Wanted[] {
       else if (word === '@pair') Object.assign(item, { side: 'both', pair: true });
       else if (SIDES[word]) item.side = SIDES[word];
       else if (count !== undefined && item.count === undefined && !item.words.length) item.count = count;
+      else if (SINGULAR.has(word) && !item.words.length) item.single = true;
       else if (!FILLER.has(word)) item.words.push(word);
     }
     return item;
@@ -194,7 +202,10 @@ export function wantedParts(text: string, one = false): Wanted[] {
   wanted.forEach((item, i) => {
     if (!item.words.length)
       item.words = [...wanted.slice(0, i).reverse(), ...wanted.slice(i + 1)].find((w) => w.words.length)?.words ?? [];
-    if (item.count === undefined && i > 0) item.count = wanted[i - 1]!.count;
+    if (item.count === undefined && i > 0) {
+      const before = wanted[i - 1]!.count;
+      item.count = item.single && before !== undefined ? 1 : before;
+    }
   });
   return wanted;
 }
@@ -357,6 +368,14 @@ async function preparePlate(
   }
 }
 
+const described = (parts: PartFile[]) =>
+  parts
+    .map(
+      (m) =>
+        `${m.name} (${[m.side !== 'none' ? m.side : '', m.positions.join(' ')].filter(Boolean).join(', ') || m.part})`,
+    )
+    .join(', ');
+
 /** The printed parts one wanted item names: its words, else their aliases; 'none', or the several it could be. */
 async function pickParts(
   printed: PrintedPart[],
@@ -387,20 +406,20 @@ async function pickParts(
     words.some(plural) &&
     details.some((d) => d.side === 'left') &&
     details.some((d) => d.side === 'right')
-  )
+  ) {
+    // B-481-T01: "due piedini" counts single parts, split left and right; an odd count asks which side.
+    if (item.count !== undefined) {
+      if (item.count % 2) return described(details);
+      item.count /= 2;
+    }
     Object.assign(item, { side: 'both', pair: true });
+  }
   const sides = item.side === 'both' ? (['left', 'right'] as const) : [item.side];
   const picked: PartFile[] = [];
   for (const side of sides) {
     const matches = details.filter((d) => !side || d.side === side);
     if (!matches.length) return 'none';
-    if (matches.length > 1)
-      return matches
-        .map(
-          (m) =>
-            `${m.name} (${[m.side !== 'none' ? m.side : '', m.positions.join(' ')].filter(Boolean).join(', ') || m.part})`,
-        )
-        .join(', ');
+    if (matches.length > 1) return described(matches);
     picked.push(matches[0]!);
   }
   return picked;
