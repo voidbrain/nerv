@@ -40,6 +40,8 @@ export interface EgressProxyOptions {
   readonly allowedDestinations: readonly string[];
   readonly lookup?: (host: string) => Promise<readonly EgressLookupResult[]>;
   readonly loopback?: EgressLoopback;
+  /** F-265-T10: ports refused on every host, next to NERV's own, whatever the allowlist says. */
+  readonly deniedPorts?: readonly number[];
   readonly onDecision?: (decision: EgressDecision) => void;
 }
 
@@ -50,7 +52,6 @@ export interface EgressProxyHandle {
   readonly close: () => Promise<void>;
 }
 
-const DENIED_PORTS = new Set(EVA_DENIED_LOCAL_PORTS);
 /** B-378-T04: the user name in the proxy URL; the token is the password. */
 const PROXY_USER = 'nerv';
 const HOP_BY_HOP_HEADERS = [
@@ -78,13 +79,17 @@ export async function resolveAndValidateEgressTarget(
   allowlist: readonly EgressDestination[],
   lookup: (host: string) => Promise<readonly EgressLookupResult[]> = defaultLookup,
   loopback: EgressLoopback = 'explicit',
+  deniedPorts: readonly number[] = [],
 ): Promise<ResolvedTarget> {
   const normalized = host.replace(/^\[|\]$/g, '').toLowerCase();
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     return { ok: false, reason: `Invalid port: ${port}` };
   }
-  if (DENIED_PORTS.has(port)) {
+  if (EVA_DENIED_LOCAL_PORTS.includes(port)) {
     return { ok: false, reason: `NERV admin port ${port} is always denied.` };
+  }
+  if (deniedPorts.includes(port)) {
+    return { ok: false, reason: `Port ${port} belongs to an app on this machine.` };
   }
   if (!isEgressDestinationAllowed(normalized, port, allowlist)) {
     return { ok: false, reason: `Destination ${normalized}:${port} is not in Scrolls egressAllow.` };
@@ -164,6 +169,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
   const allowlist = options.allowedDestinations.map(parseEgressDestination);
   const lookup = options.lookup ?? defaultLookup;
   const loopback = options.loopback ?? 'explicit';
+  const deniedPorts = options.deniedPorts ?? [];
   const sockets = new Set<Socket>();
   // B-378-T04: a token for this run only, in memory: a coding job's code on the same loopback cannot use the proxy.
   const token = randomBytes(32).toString('base64url');
@@ -196,7 +202,14 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       return;
     }
     const port = target.port ? Number(target.port) : 80;
-    const resolved = await resolveAndValidateEgressTarget(target.hostname, port, allowlist, lookup, loopback);
+    const resolved = await resolveAndValidateEgressTarget(
+      target.hostname,
+      port,
+      allowlist,
+      lookup,
+      loopback,
+      deniedPorts,
+    );
     if (!resolved.ok) {
       decide(false, target.hostname, port, resolved.reason);
       denyHttp(res, resolved.reason);
@@ -246,6 +259,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
               allowlist,
               lookup,
               loopback,
+              deniedPorts,
             );
             if (!rCheck.ok) {
               upRes.destroy();
@@ -313,7 +327,14 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
         clientSocket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
         return;
       }
-      const resolved = await resolveAndValidateEgressTarget(parsed.host, parsed.port, allowlist, lookup, loopback);
+      const resolved = await resolveAndValidateEgressTarget(
+        parsed.host,
+        parsed.port,
+        allowlist,
+        lookup,
+        loopback,
+        deniedPorts,
+      );
       if (clientSocket.destroyed) return;
       if (!resolved.ok) {
         decide(false, parsed.host, parsed.port, resolved.reason);
@@ -363,9 +384,9 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       });
     });
     port = (server.address() as { port: number }).port;
-    if (!DENIED_PORTS.has(port)) break;
+    if (![...EVA_DENIED_LOCAL_PORTS, ...deniedPorts].includes(port)) break;
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    if (attempt === 4) throw new Error('Unable to bind egress proxy outside NERV reserved ports.');
+    if (attempt === 4) throw new Error('Unable to bind egress proxy outside the ports of NERV and the apps.');
   }
 
   return {

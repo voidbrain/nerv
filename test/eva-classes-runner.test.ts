@@ -1,6 +1,6 @@
 // F-049-T07: EVA-00, EVA-01 and EVA-02 on the runner, each class's profile proved against its own limits, and each
 // limit shown to fail through a sandbox-exec that drops the profile (test/fixtures/eva/unconfined-sandbox-exec).
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
@@ -18,6 +18,8 @@ import type { EvaClass } from '../src/pilots.ts';
 const isDarwinWithSandbox = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec');
 const UNCONFINED = join(import.meta.dirname, 'fixtures', 'eva', 'unconfined-sandbox-exec');
 const scratch = (name: string) => realpathSync(mkdtempSync(join(tmpdir(), `nerv-class-${name}-`)));
+const NERV_HOME = scratch('nerv-home');
+after(() => rmSync(NERV_HOME, { recursive: true, force: true }));
 async function listener(host = '127.0.0.1'): Promise<{ server: Server; port: number; heard: () => number }> {
   let n = 0;
   const server = createServer((s) => {
@@ -51,7 +53,8 @@ async function probe(
     timeoutMs: 15_000,
     ...(opts.unconfined ? { sandboxExecPath: UNCONFINED } : {}),
     ...(opts.writablePaths ? { writablePaths: opts.writablePaths } : {}),
-    ...(opts.egress ? { egress: opts.egress } : {}),
+    // F-265-T10: a job with a network names NERV's home, whose apps.json closes the apps' ports.
+    ...(opts.egress ? { egress: opts.egress, nervStateDir: NERV_HOME } : {}),
     onEvent: (e) => events.push(e),
   });
   assert.equal(result.exitCode, 0, result.stderr);

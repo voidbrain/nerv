@@ -137,15 +137,30 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 An app has no sign-in: whoever reaches its port can read and change what its page can. That is so today for Hobo's server and FPVBuddy's tools service.
 
-| Who | Today | Under this contract |
+| Who | Before F-265-T10 | Under this contract |
 |---|---|---|
 | Another device | No: loopback only | No |
 | A web page of another site, in the owner's browser | Depends on the app | No: the app refuses it |
 | A program that runs as the owner without a sandbox | Yes; it can also read the files | Yes. Not something a port can prevent |
-| NERV's EVA jobs | Yes: only 4317 and 4319 are blocked (`src/policy.ts`) | No: F-265-T10 |
-| Claude coding jobs, whose sandbox allows loopback (`src/job-commands.ts`) | Yes, while the app runs, although they cannot read its files | No, as far as the sandbox can block a port: F-265-T10 |
+| NERV's EVA jobs | EVA-03, the only class NERV starts today: no, it has no network. EVA-01 and EVA-02: yes, when granted the port | No: neither directly nor through the job's proxy |
+| Claude and claude-sdk coding jobs (`src/job-commands.ts`) | Yes, while the app runs, although they cannot read its files | **Yes: a limit**, see below |
+| Codex and Antigravity coding jobs | No, unless the owner's own Codex settings open its network | No |
+| OpenCode coding jobs, which have no sandbox | Yes | **Yes: a limit**, as for any program without a sandbox |
 
-F-265-T10 blocks the ports of every registered app, and FPVBuddy's 8787, for NERV's jobs. It comes before the first app with the owner's data is registered. Where an agent's sandbox cannot block single ports, that agent is named here as a limit.
+F-265-T10 closes the ports of every registered app, and FPVBuddy's 8787, to NERV's jobs where the job's sandbox can. It comes before the first app with the owner's data is registered.
+
+**What each sandbox can block**, measured 2026-12-22 on macOS 27.2 with two servers of the test's own on 127.0.0.1, one on a registered port (4390) and one on a free port, and a third the job itself starts:
+
+| Job | Registered port | Free port | Its own server | One port alone can be closed |
+|---|---|---|---|---|
+| EVA-01 and EVA-02 (`sandbox-exec`) | refused | reached when granted | not tried: its classes take no incoming connection | Yes: one deny line in a profile that allows the rest closed 4390 and nothing else |
+| Claude 2.1.355, with NERV's job settings | reached | reached | reached | No: `allowLocalBinding` opens every local port or none. `deniedDomains` with the address and port changed nothing; without `allowLocalBinding` all three were refused, also with `allowLocalPorts` naming the free port |
+| Codex 0.171, `workspace-write` | refused | refused | cannot start one | No: its network setting opens all or none; NERV keeps it closed |
+| Antigravity 1.6.2, `--sandbox` | refused | refused | starts, but cannot be reached | Not needed |
+
+- **EVA**: the sandbox denies the ports after every allow, the proxy refuses them although Scrolls allows them, and a job that asks for one is not started. `apps.json` is read when the job starts: an app registered later is closed to the next job. When it cannot be read, no job with a network starts.
+- **Claude, the limit**: a job's own tests start servers and must reach them, so NERV cannot close all local ports. NERV cannot put its own sandbox around Claude's either: macOS refuses one inside another. So a Claude job could read and change an app's data through its port while the app runs. What holds it back is only that its commands follow the job command list and that it has no other way out to the network than its model. The app being Off, its usual state, closes the way.
+- **Codex**: NERV now passes `sandbox_workspace_write.network_access=false` itself. Without it, an owner's Codex settings that open the network for his own sessions would open every local port to a job too (measured).
 
 ## The states and what proves them
 
@@ -249,7 +264,7 @@ Each file is changed by one step at a time. "Then" waits for the step before to 
 |---|---|---|---|
 | 1 | **T03** registration and state | `src/app-row.ts` (the row the page shows, no Node imports), `src/apps-plist.ts` (reads the launchd file), `src/apps.ts` (read, check, pin, `apps.json`), `src/apps-state.ts` (the questions and the table above), `src/apps-cli.ts` (`add`, `add-site`, `list`, `remove`), `src/apps-api.ts` (`GET /api/apps`), `test/fixtures/stand-in-app/`, `test/apps.test.ts` | `src/server.ts` (one option and one line after the owner check, which hands `/api/apps` to `apps-api.ts`), `src/cli.ts` (one line that passes it), `src/cli-commands.ts` and `src/cli-help.ts` (one entry each) |
 | 2, then | **T04** start, stop, the lock | `src/apps-launchd.ts`, `src/apps-lock.ts`, `test/apps-start.test.ts` | `src/apps-api.ts` (`POST /api/apps/<id>/start` and `/stop`), `src/apps-state.ts` and `src/app-row.ts` (a start that failed, and the app's own log), `src/apps.ts` and `src/apps-cli.ts` (one shared log line), `src/cli.ts` (the same line) |
-| 2, beside T04 | **T10** jobs cannot reach the apps | `test/apps-job-ports.test.ts` | `src/policy.ts`, `src/egress-proxy.ts`, `src/eva-runner.ts`, `src/job-commands.ts` |
+| 2, beside T04 | **T10** jobs cannot reach the apps | `test/apps-job-ports.test.ts` | `src/apps.ts` (the ports), `src/egress-proxy.ts`, `src/eva-runner.ts`, `src/coding-agents.ts` (Codex) |
 | 3, then | **T05** the page | `web/src/apps-page.ts`, `test/apps-page.browser.mjs` | `web/src/app.ts` (route), `web/src/dashboard/shell.ts` (link), `web/src/i18n.ts`, `docs/STYLE-GUIDE.md` |
 | 3, beside T05 | **T06** idle stop | `src/apps-idle.ts`, `test/apps-idle.test.ts` | `src/apps-cli.ts` (`nerv apps idle <id> <minutes>\|always`), `src/cli.ts` (starts and ends the timer with the service) |
 | 4, then | **T07** Update | `src/apps-update.ts`, `test/apps-update.test.ts` | `src/apps-api.ts` (`/update`, `/back`), `src/apps-cli.ts` (the job's own entry), `web/src/apps-page.ts`, `web/src/i18n.ts` |

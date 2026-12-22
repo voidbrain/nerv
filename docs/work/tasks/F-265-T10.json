@@ -15,10 +15,10 @@
     "F-265-T03"
   ],
   "resources": [
-    "src/policy.ts",
+    "src/apps.ts",
     "src/egress-proxy.ts",
     "src/eva-runner.ts",
-    "src/job-commands.ts",
+    "src/coding-agents.ts",
     "test/apps-job-ports.test.ts"
   ],
   "capabilities": [

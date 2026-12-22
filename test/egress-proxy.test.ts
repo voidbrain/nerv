@@ -499,6 +499,7 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
           command: process.execPath,
           args: ['-e', script],
           timeoutMs: 15_000,
+          nervStateDir: home,
           scrollsEgressAllow: scrolls.policy.egressAllow,
         });
         assert.equal(confined.exitCode, 0, confined.stderr);
@@ -523,6 +524,7 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
           args: ['-e', script],
           timeoutMs: 15_000,
           sandboxExecPath: UNCONFINED,
+          nervStateDir: home,
           scrollsEgressAllow: scrolls.policy.egressAllow,
         });
         assert.equal(unconfined.exitCode, 0, unconfined.stderr);
