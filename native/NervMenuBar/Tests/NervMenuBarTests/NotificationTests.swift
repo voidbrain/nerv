@@ -174,7 +174,7 @@ extension NotificationTests {
             XCTAssertEqual(storage.checkpoint, page.next)
         }
     }
-    // B-535: one item the app cannot use is skipped; before, it stopped every later notification.
+    // B-543: one item the app cannot use is skipped; before, it stopped every later notification.
     func testMalformedApprovalMetadataIsSkippedAndTheRestGoesOn() async throws {
         let (sink, storage) = try await consumed([
             InboxEntry(sequence: 1, id: UUID().uuidString, message: "No approval data", created: "x", kind: "approval"),
@@ -209,7 +209,7 @@ extension NotificationTests {
     }
 }
 
-/// B-535: every kind the inbox feed holds, and what the app shows for it. Invented texts.
+/// B-543: every kind the inbox feed holds, and what the app shows for it. Invented texts.
 extension NotificationTests {
     private func consumed(_ items: [InboxEntry]) async throws -> (FakeNotifications, MemoryCheckpoint) {
         let storage = MemoryCheckpoint(), sink = FakeNotifications(), engine = NotificationEngine(storage: storage)
@@ -267,7 +267,7 @@ extension FakeNotifications: NotificationCenterSink {
     func allowed() async -> Bool { true }
     func requestPermission() async throws -> Bool { true }
 }
-/// B-535-T04: what the app reads in one refresh; a part it rejects never holds back the banners. Invented data.
+/// B-543-T04: what the app reads in one refresh; a part it rejects never holds back the banners. Invented data.
 extension NotificationTests {
     private static let reminders = #"[{"id":"r1","title":"Water the plants","due":"2030-01-01T09:00:00Z"}]"#
     @MainActor private func refreshed(reminders: String = NotificationTests.reminders, approvals: String) async throws -> (Companion, FakeNotifications) {
@@ -305,7 +305,7 @@ extension NotificationTests {
     }
 }
 
-/// B-535-T04 review: what the panel says after a failed, a cancelled and a later good read.
+/// B-543-T04 review: what the panel says after a failed, a cancelled and a later good read.
 extension NotificationTests {
     private static let on = "Notifiche attive: nuovi messaggi e richieste di revisione"
     @MainActor private func companion() throws -> Companion {

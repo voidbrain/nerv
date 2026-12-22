@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "id": "B-535-T02",
-  "parent": "B-535",
+  "id": "B-543-T02",
+  "parent": "B-543",
   "title": "Owner: install the new Mac app build once, with notifications off, then turn them on",
   "goal": "Owner: install the new Mac app build once, with notifications off, then turn them on",
   "status": "planned",
   "acceptance": [
-    "The owner follows native/README.md, 'Update the installed app', once, after F-249-T02, B-535-T01 and B-535-T04 are all on main; a reminder set for two minutes later shows one banner, and banners still show the day after the daily digest"
+    "The owner follows native/README.md, 'Update the installed app', once, after F-249-T02, B-543-T01 and B-543-T04 are all on main; a reminder set for two minutes later shows one banner, and banners still show the day after the daily digest"
   ],
   "dependsOn": [
-    "B-535-T01",
-    "B-535-T04"
+    "B-543-T01",
+    "B-543-T04"
   ],
   "resources": [
     "native/README.md"

@@ -156,7 +156,7 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
         } catch { status = error.localizedDescription; updateStatus = nil; reminders = []; approvals = []; approvalsLoaded = false }
     }
     /// What the paired NERV holds for the owner, once its identity is checked. `get` reads one path.
-    /// B-535-T04: each part is read on its own, so one the app rejects never holds back the others or the banners.
+    /// B-543-T04: each part is read on its own, so one the app rejects never holds back the others or the banners.
     /// A cancelled read changes nothing more.
     func read(runtime: String, get: (String) async throws -> Data) async {
         do {
