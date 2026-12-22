@@ -81,7 +81,7 @@ with `extensions.worktreeConfig` is refused, and NERV commits only when the job'
 tip NERV adopted after the run (B-392), then moves the branch from that tip to the WIP commit. B-409: git's ref store follows a `commondir` file in `GIT_DIR` even when `GIT_COMMON_DIR` is set, so while `<repo>/.git/commondir` exists every ref write through the repository's environment (`repositoryGitEnv`, and the job environments built on it) is refused by git itself (`GIT_QUARANTINE_PATH` set: "ref updates forbidden inside quarantine environment"), and the push, the push's branch delete and adoptJobCommits' branch move (`refWriteGitEnv`) refuse before git starts, so the push reaches no remote; NERV writes nothing then, and reads still ignore the file. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
-fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`; with a planted `commondir` there the push is refused, B-409) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; `diff.ignoreSubmodules=all` keeps git from running a submodule the job wrote into the index. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
+fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`; with a planted `commondir` there the push is refused, B-409) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; `diff.ignoreSubmodules=all` keeps git from running a submodule the job wrote into the index. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is the registered admin folder `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`; while the job runs it stays at the start commit, B-452-T03, so git about a running job sees its commits as uncommitted files) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
 
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
@@ -104,7 +104,7 @@ that fails blocks the command.
      | Command | Allowed form |
      |---|---|
      | tests and checks | `npm test`, `npm run <script> [args]`, with no npm option before `--` (the repository's own scripts: checks, build, a pack it defines) |
-     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox) |
+     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox). The worktree starts without `node_modules`, so while the lockfile lists packages and `node_modules` is missing, `npm test` and `npm run` are refused with that install command (B-524) |
      | node | `node <file in the worktree> [args]`, `node --test [test files]`; no node option (`-e`, `--import`, `-r`, `--inspect`, …) |
      | git, local only | `git status`, `diff`, `add`, `commit`, `log`, `show`, `restore`, `rm`, `mv`, `ls-files`, `rev-parse` as the second word; never `--ext-diff`, `--textconv`, `-S`, `--gpg-sign`, `--output`, `--template`, `--exec` |
 
@@ -114,11 +114,29 @@ that fails blocks the command.
 2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
    (`strictAllowlist`); writes: the worktree and, in the repository's Git folder, only what `git add`
-   and `git commit` there write, all in the job's admin folder `worktrees/job-<id>/` (B-390, B-392): its `index`,
-   `HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG` and `logs/`, its own ref tables `reftable/` in a reftable repository (which NERV now refuses, below), and its
-   objects in `objects/` there: the job's git gets `GIT_OBJECT_DIRECTORY` naming that folder, with the repository's
+   and `git commit` there write, all in the job's **run folder** `nerv-runs/job-<id>/` (B-390, B-392, B-452-T03): its
+   `index`, `HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG` and `logs/`, and its objects in `objects/` there: the job's git gets `GIT_OBJECT_DIRECTORY` naming that folder, with the repository's
    objects as alternates. Nothing in the shared Git folder is the job's: no object, no ref (its own branch included),
-   made before the run or during it. NERV never writes through a file the job can write in its admin folder, since
+   made before the run or during it. **The run folder** (B-452-T03, `openJobRun`): git lists a repository's worktrees from
+   `.git/worktrees/` and reads the HEAD, index and log of each in every fetch, gc and `rev-list --all`, so while a job's
+   HEAD there named a commit whose objects are only in the job's private folder, every `git fetch` in the repository
+   failed. Before each run NERV makes the run folder outside that list, from the job layout: `HEAD` at the job branch's
+   tip, a copy of the registered index, a `commondir` naming the common folder, empty `objects/` and `logs/`; and points
+   the worktree's `.git` file at it by renaming. The registered admin folder `worktrees/job-<id>/` stays at the start
+   commit for the whole run and the job cannot write it. After the run NERV takes the objects (below), and only then
+   moves the registered index and `HEAD` to the job's, drops the registered log, moves the branch, points `.git` back
+   and deletes the run folder. The registered index is made new from the tree of what the job staged, which `git
+   write-tree --ignore-cache-tree` builds only when the repository has every object it names (git otherwise trusts the
+   tree cache in the index, which the job wrote; review of #2365); when it does not, or git does not know the option, the
+   index is the commit's and the job's result says that staged work may be lost. `HEAD` is read up to 1 KiB and the index up to 64 MiB (the rebuilt one too), checked on the open file. Both, and
+   every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
+   (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
+   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A failed
+   cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
+   folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
+   uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
+   never runs git in the run folder: it reads `HEAD` and the index there as plain files, never through a link.
+   Every runner gets the run folder, not only the Claude ones; a Codex job is given no `GIT_OBJECT_DIRECTORY`. NERV never writes through a file the job can write in its Git folder, since
    it may be a link to a file elsewhere (B-376): it writes `HEAD` and `index` there only by renaming a file of its own
    over them, writes no reflog line there (`core.logAllRefUpdates=false`, `HEAD` replaced, not updated by git), and
    never runs `git commit` there (no `COMMIT_EDITMSG`). A repository with `extensions.refStorage` (reftable) is
@@ -133,17 +151,17 @@ that fails blocks the command.
    that every object the job's `HEAD` needs is there, and moves the branch to it (`adoptJobCommits`). The folder may
    hold only loose objects as regular files: a FIFO (which would block git), a link, a pack or an `info/alternates`
    the job put there by renaming folders refuses the run's commits, and so does a `HEAD` that names a branch; the
-   import runs as child processes with a ten-minute limit, never blocking NERV. A refusal puts the job's `HEAD` and
-   index back at its start commit and drops its `HEAD` log, so the work stays as uncommitted files and no worktree
+   import runs as child processes with a ten-minute limit, never blocking NERV. A refusal leaves the job's registered `HEAD` and
+   index at its start commit, so the work stays as uncommitted files and no worktree
    `HEAD` names an object the repository lacks, which failed every `git fetch` in it on 2026-12-18 (B-452); the job's
    git runs with `maintenance.auto=false` and `gc.auto=0`, so it does not pack its own objects (`gc.auto=0` alone
    still let a commit's automatic maintenance repack on git 2.54). Claude Code by
    itself lets a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every entry
    of each folder on the way (the shared `objects/`, `refs/`, `logs/`, `packed-refs` and `reftable/` among them), as
    it stands when the job starts, and the names git follows even before they exist (`commondir`, `config`,
-   `config.worktree`, `gitdir`, `hooks`, `info`, `modules`, `rr-cache`, `lfs`, `objects/info` of the job's own folder,
+   `config.worktree`, `gitdir`, `hooks`, `info`, `modules`, `rr-cache`, `lfs`, `objects/info` and `reftable` of the job's run folder,
    a rebase or merge in progress). Another worktree's admin folder made while the job runs is refused by Claude Code itself (checked
-   2026-12-14). A linked worktree outside the job layout, or one whose `.git` file no longer names its own admin
+   2026-12-14). A linked worktree outside the job layout, or one whose `.git` file does not name its own run
    folder (Claude Code allows the Git folder that file names), gets no sandbox at all. Left: an owner-configured
    filter or diff driver still runs when a `.gitattributes`
    the job wrote names it; reads (B-378-T02, `jobSandbox` in `src/job-commands.ts`): the home folder is denied whole,
@@ -165,7 +183,7 @@ that fails blocks the command.
    allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
    reads, could (this machine has none, 2026-12-14). Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
-   write outside the worktree or into the Git hooks, and `ps` was refused; its code could not write `commondir`, `config.worktree`, `gitdir`, another worktree's admin folder, `refs/heads/main` (kept only in `packed-refs`), `packed-refs` or `refs/replace`, and its commit still landed (B-390); it could not swap a shared object, write `objects/info/alternates` directly, or write a branch, a job branch or another job's `HEAD` made while it ran, and in a reftable repository it committed and could not write the shared `reftable/tables.list` (B-392). Linux needs `bubblewrap` and `socat`
+   write outside the worktree or into the Git hooks, and `ps` was refused; its code could not write `commondir`, `config.worktree`, `gitdir`, another worktree's admin folder, `refs/heads/main` (kept only in `packed-refs`), `packed-refs` or `refs/replace`, and its commit still landed (B-390); it could not swap a shared object, write `objects/info/alternates` directly, or write a branch, a job branch or another job's `HEAD` made while it ran, and in a reftable repository it committed and could not write the shared `reftable/tables.list` (B-392). Repeated for the run folder on 2026-12-22 (B-452-T03, macOS; the SDK's bundled CLI in the test, and the `claude` runner with CLI 2.1.355 by hand): the job committed, and could not write its registered `HEAD`, `index`, log, `commondir` or `gitdir`, the run folder's `commondir`, `config`, `config.worktree`, `gitdir` or `objects/info/alternates`, another job's run folder (made before the run or during it), or any shared object or ref. Its code could not rewrite its `.git` file; the Write tool could (tried with the SDK runner), and with `.git` naming the registered folder the same writes stayed refused and its commit failed. Linux needs `bubblewrap` and `socat`
    (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
    job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. B-378-T02's real test
    (2026-12-15, macOS) runs a fixture repository with the worktree inside a temporary home folder: `npm ci --offline`,
@@ -186,8 +204,7 @@ repository's own Git folder is outside it, so what contains the job's Git is a *
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
-folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts
-them in the job's admin folder, takes the commits as B-392 does, deletes the folder and points `.git` back.
+folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back.
 `allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
 deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
 job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP

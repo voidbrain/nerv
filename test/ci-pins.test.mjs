@@ -83,3 +83,11 @@ test('the plan job forces full checks on merge_group and never on a plain pull r
   const planner = readFileSync('tools/plan-verification.mjs', 'utf8');
   assert.match(planner, /NERV_FULL_CHECKS==='true'.*args\.push\('--full'\)/, 'the env var becomes --full');
 });
+
+// B-509-T01: the lander's trains run as pull_request on train/* branches, so the event name alone left the full suite off.
+test('a pull request from a train/* branch forces full checks; a job branch does not (B-509-T01)', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const line = /^ {10}NERV_FULL_CHECKS: (.+)$/m.exec(ci)?.[1] ?? '';
+  assert.match(line, /startsWith\(github\.head_ref, 'train\/'\)/, 'a train branch requests the full suite');
+  assert.doesNotMatch(line, /startsWith\(github\.head_ref, '(?!train\/)/, 'no other branch prefix forces it');
+});

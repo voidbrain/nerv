@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-505-T01",
+  "parent": "B-505",
+  "title": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
+  "goal": "River completion times count only step estimates: landing trains, the PR limit and repository locks are left out",
+  "status": "closed",
+  "acceptance": [
+    "The River's completion time for a batch includes the landing time of its steps' PRs (measured from recent trains) and the waits it already knows with a known end (PR limit, repository lock); drain and Stuck moved to B-505-T02 (2026-12-21, review of #2276); a failing test first in the batch-river tests.",
+    "Reuse F-170-T24's measured landing time per repository (as the Landing zone's expected merge and F-170-T19's forecast do), never a new estimate; related open steps: F-191-T04 (Timeline), F-238-T05 (landing read covers every shown PR)",
+    "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)",
+    "2026-12-21 implemented on #2276 (failing tests 7846b77aa, then the fix): riverTimes (src/batch-river.ts) returns each batch's own end, its PRs' landing included (repoLanding: the repository's F-170-T31 median, else F-170-T24's; the Landing zone's expected merge shares it), and the River band says it ('lands ~22:40'); knownWaitEnds holds a queue that GET /api/queues/health says waits on the PR limit or a repository lock until the first in-flight train's expected merge. Tests: test/batch-river.test.ts. Not verified on the live service.",
+    "2026-12-22 (sweep #2391): closed: #2276 merged on green CI (run 50809671007); wired on main: web/src/river-view.ts calls knownWaitEnds and riverTimes; drain and Stuck are B-505-T02."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed, with the known waits. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2269,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2298,
+      "note": "ready"
+    },
+    {
+      "pr": 2276,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

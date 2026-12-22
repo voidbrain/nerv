@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { LandingZoneReader } from '../src/landing-zone.ts';
 import { makeServer } from '../src/server.ts';
-import { batchLanding, landingParts } from '../src/batch-landing.ts';
+import { batchLanding, landingParts, stepPrLine } from '../src/batch-landing.ts';
 import { prLandings, stepLandings, type PrLanding } from '../src/step-landing.ts';
 import { messages } from '../web/src/i18n.ts';
 import { Store } from '../src/store.ts';
@@ -118,16 +118,74 @@ describe('F-238-T01 the landing of each done queue step', () => {
     );
   });
 
+  // F-238-T05: the list holds each repository's newest 30; a PR a batch names beyond them is read on its own.
+  it('reads a named PR outside the newest 30 with gh pr view: merged reads merged, a failed read is kept briefly', async () => {
+    const calls: string[][] = [];
+    let now = at.getTime();
+    const old = pr(5, { state: 'MERGED', mergedAt: '2030-01-07T06:00:00Z', statusCheckRollup: [] });
+    const reader = new LandingZoneReader(
+      (args) => {
+        calls.push(args);
+        if (args[0] === 'pr' && args[1] === 'view') {
+          if (args[2] === '404') throw new Error('no such PR');
+          return JSON.stringify(old);
+        }
+        return args[0] === 'pr' ? JSON.stringify(LIST) : '[]';
+      },
+      () => now,
+    );
+    const repos = { allowlist: () => ['alpha'], solution: async () => ['alpha'] };
+    const named = [
+      { repo: 'alpha', pr: 5 },
+      { repo: 'alpha', pr: 11 },
+      { repo: 'alpha', pr: 404 },
+      { repo: 'gamma', pr: 6 },
+    ];
+    const zone = await reader.read(repos, named);
+    assert.equal(zone.state, 'ready');
+    const got = stepLandings(
+      named.map((n) => ({ step: `${n.repo}:F-1-T${n.pr}`, state: 'done', pr: n.pr })),
+      zone.state === 'ready' ? zone.prs : [],
+    );
+    assert.deepEqual(
+      got.map((s) => [s.pr, s.landing.status]),
+      [
+        [5, 'merged'],
+        [11, 'pending'],
+        [404, 'unknown'],
+        [6, 'unknown'],
+      ],
+    );
+    // Only the PRs the list lacks, of the repositories read, are asked for.
+    const views = () => calls.filter((c) => c[1] === 'view').map((c) => c[2]);
+    assert.deepEqual(views(), ['5', '404']);
+    // A failed read is kept a minute, as a failed list is; a merged PR never changes and is kept.
+    now += 30_000;
+    await reader.read(repos, named);
+    assert.deepEqual(views(), ['5', '404']);
+    now += 31_000;
+    await reader.read(repos, named);
+    assert.deepEqual(views(), ['5', '404', '404']);
+    now += 10 * 60_000;
+    await reader.read(repos, named);
+    assert.deepEqual(views(), ['5', '404', '404', '404']);
+  });
+
   it('is served across the queue store and the Landing zone: GET /api/live-index/step-landings', async () => {
     const store = new Store(':memory:');
     store.queues().freeze(1, ['alpha:F-001-T01', 'alpha:F-001-T02'], at);
     store.queues().progress(1, 'alpha:F-001-T01', { state: 'done', pr: 13 }, at);
+    // F-238-T05: a step whose PR is outside the repository's newest 30, merged earlier in the day.
+    store.queues().progress(1, 'alpha:F-001-T02', { state: 'done', pr: 5 }, at);
+    const old = pr(5, { state: 'MERGED', mergedAt: '2030-01-07T06:00:00Z', statusCheckRollup: [] });
     const reader = new LandingZoneReader(
-      (args) => (args[0] === 'pr' ? JSON.stringify(LIST) : '[]'),
+      (args) =>
+        args[0] === 'pr' && args[1] === 'view' ? JSON.stringify(old) : args[0] === 'pr' ? JSON.stringify(LIST) : '[]',
       () => at.getTime(),
     );
     Object.assign(store, {
-      landingZone: () => reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] }),
+      landingZone: (named?: readonly { repo: string; pr: number }[]) =>
+        reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] }, named),
     });
     const token = 'f'.repeat(32);
     const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
@@ -151,6 +209,19 @@ describe('F-238-T01 the landing of each done queue step', () => {
               checks: { passed: 1, total: 2 },
               failed: ['unit'],
               mergedAt: null,
+              train: null,
+            },
+          },
+          {
+            step: 'alpha:F-001-T02',
+            pr: 5,
+            landing: {
+              repo: 'alpha',
+              number: 5,
+              status: 'merged',
+              checks: { passed: 0, total: 0 },
+              failed: [],
+              mergedAt: '2030-01-07T06:00:00Z',
               train: null,
             },
           },
@@ -281,5 +352,39 @@ describe('F-238-T02 a batch card: its steps finished apart from its landing', ()
     assert.deepEqual([l.finished, landingParts(l, words('en'))], [true, ['1 merged']]);
     // A step of another repository matches only its own repository's PR.
     assert.equal(batchLanding([{ step: 'beta:F-002-T01', state: 'done', pr: 12 }], prs), null);
+  });
+});
+
+describe("F-238-T03 a tick's hover: the step's PR and its state", () => {
+  const pr = (status: PrLanding['status'], checks = { passed: 9, total: 14 }): PrLanding => ({
+    repo: 'alpha',
+    number: 18,
+    status,
+    checks,
+    failed: [],
+    mergedAt: null,
+    train: null,
+  });
+
+  it('names the PR and its state in English and Italian', () => {
+    const said = (
+      ['pending', 'green', 'draft', 'failed', 'conflict', 'behind', 'closed', 'merged', 'fork'] as const
+    ).map((status) => [stepPrLine(18, pr(status), messages.en), stepPrLine(18, pr(status), messages.it)]);
+    assert.deepEqual(said, [
+      ['PR #18: checks 9/14', 'PR #18: controlli 9/14'],
+      ['PR #18: checks passed', 'PR #18: controlli superati'],
+      ['PR #18: sent back', 'PR #18: da rifare'],
+      ['PR #18: checks failed', 'PR #18: controlli falliti'],
+      ['PR #18: in conflict', 'PR #18: in conflitto'],
+      ['PR #18: behind main', 'PR #18: indietro rispetto a main'],
+      ['PR #18: closed unmerged', 'PR #18: chiusa senza unione'],
+      ['PR #18: merged', 'PR #18: in main'],
+      ['PR #18: from a fork', 'PR #18: da un fork'],
+    ]);
+  });
+
+  it('says checks waiting before a PR has any, and only the PR when it was not read', () => {
+    assert.equal(stepPrLine(18, pr('pending', { passed: 0, total: 0 }), messages.en), 'PR #18: checks waiting');
+    assert.equal(stepPrLine(18, undefined, messages.en), 'PR #18');
   });
 });

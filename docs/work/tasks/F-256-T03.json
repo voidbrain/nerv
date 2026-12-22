@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
+  "id": "F-256-T03",
+  "title": "Schedule store and runner with a fake clock, inside the job limits",
+  "goal": "Schedule store and runner with a fake clock, inside the job limits",
+  "status": "planned",
+  "acceptance": [
+    "A failing test committed first with a fake clock: a daily and a weekly schedule start their job at the set Europe/Rome time across a DST change; a run past the 90 % share or the 5-dollar day does not start and says why; a missed run follows the approved rule; deleting or pausing a schedule stops its next run",
+    "Schedules live in SQLite through a validated interface, with tests for invalid input (bad time, unknown job kind, empty name)",
+    "As docs/design/F-256.md says, for requests and checks: a one-time or weekly run missed at 23:55 by a sleeping Mac still runs once; a scheduled request that tries a write is still refused; schedules and watches run only on the active main base. docs/guides/channels-and-watches.md says that watches of a base that is not the main one stop, and that after a takeover the new main base runs the watches in its own config.json. Code jobs start in F-256-T11"
+  ],
+  "dependsOn": [
+    "F-256-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "concurrency-control",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-21 at 3 h; 3.5 h on 2026-12-22 with the main-base check for watches. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3.5
+  }
+}

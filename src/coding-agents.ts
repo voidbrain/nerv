@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
+import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 
 /**
@@ -60,6 +60,20 @@ export function limitResetOf(text: string): number | undefined {
   return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
 }
 
+/** B-512-T01: the usage-limit message of a codex exec JSON stream (an `error` or `turn.failed` event), if it has one. */
+function codexLimitMessage(stdout: string): string | undefined {
+  for (const line of stdout.split('\n')) {
+    try {
+      const event = JSON.parse(line) as { type?: unknown; message?: unknown; error?: { message?: unknown } };
+      const message = event.type === 'error' ? event.message : event.type === 'turn.failed' ? event.error?.message : '';
+      if (typeof message === 'string' && /usage limit/i.test(message)) return message;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
 const DEFAULT_BIN: Record<CodingAgentKind, string> = {
   claude: 'claude',
   codex: 'codex',
@@ -95,7 +109,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       '--settings',
       jobCliSettings(input.worktree),
       '--append-system-prompt',
-      JOB_RULES,
+      jobSystemRules(input.worktree),
     );
     // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
     if (input.queueMcp)
@@ -129,7 +143,14 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
     // MCP server is not passed: agy takes MCP servers only from its saved config.
     const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
-    const args = ['-p', `${JOB_RULES}\n\n${input.prompt}`, '--output-format', 'stream-json', '--sandbox'];
+    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
+    const args = [
+      '-p',
+      `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
+      '--output-format',
+      'stream-json',
+      '--sandbox',
+    ];
     args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
     if (input.gitDir) args.push('--add-dir', input.gitDir);
     if (input.model) args.push('--model', input.model);
@@ -280,20 +301,20 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return (worktree, prompt, signal, onOutput) =>
-    new Promise((resolve, reject) => {
-      // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
-      if (platform === 'win32')
-        return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
-      // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
-      let lent: ReturnType<typeof lendJobGitFolder> | undefined;
-      try {
-        if (kind === 'antigravity' && existsSync(join(worktree, '.git'))) lent = lendJobGitFolder(worktree);
-      } catch (e) {
-        return reject(
-          new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`),
-        );
-      }
+  return async (worktree, prompt, signal, onOutput) => {
+    // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
+    if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
+    // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+    // B-491-T01: so does an opencode job, which has no sandbox of its own.
+    // B-436-T05: made with child processes the nervous event loop does not wait for.
+    let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
+    try {
+      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+        lent = await lendJobGitFolder(worktree);
+    } catch (e) {
+      throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
+    }
+    return new Promise((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
@@ -381,6 +402,9 @@ export function createAgentRunner(
             /* not JSON: reported by the exit code below */
           }
         }
+        // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
+        const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
+        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${tail(codexLimit)}`));
         if (code !== 0) {
           return resolve({
             testPassed: false,
@@ -411,4 +435,5 @@ export function createAgentRunner(
         }
       });
     });
+  };
 }

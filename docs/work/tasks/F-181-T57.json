@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-181-T57",
+  "parent": "F-181",
+  "title": "NERV adopts Bricks 0.39.0 from npm (replaces the next-1d3ba61 pin)",
+  "goal": "package.json asks for ^0.39.0 from npm in place of the next-1d3ba61 tarball F-181-T50 pinned, before check:bricks-pin's 3-day limit fails main.",
+  "status": "closed",
+  "acceptance": [
+    "Due before 2026-12-24 14:00 (CET): the next-1d3ba61 pin (F-181-T50, #2301) passes check:bricks-pin for 3 days, so main fails around 2026-12-24 14:10",
+    "package.json asks for ^0.39.0 and package-lock.json resolves 0.39.0 from registry.npmjs.org; check:bricks-pin says a release",
+    "the River's train jobs meter still passes test/workshop-river-train-jobs-meter.browser.mjs (en, it, 1440 and 390 px, axe) and test/river-train-jobs-meter.test.ts; build, typecheck and check:fast pass",
+    "2026-12-21: waits on the Bricks 0.39.0 npm release (started 2026-12-21 by another agent, includes bricks#538); externalMet stays empty until that release is checked on npm",
+    "2026-12-21: implemented by #2325 (B-518-T01, merged 21:32 UTC), which did this step's work after the next-1d3ba61 tarball was pruned and broke npm ci repo-wide: package.json ^0.39.0, lockfile resolved from registry.npmjs.org, check:bricks-pin says a release, and all 19 CI checks passed including the River train-jobs meter browser tests. B-518-T01 and this step are the same change.",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: package.json asks for ^0.39.0, package-lock.json resolves 0.39.0 from https://registry.npmjs.org/@voidbrain/bricks/-/bricks-0.39.0.tgz, npm run check:bricks-pin says \"a release\" on this branch; the train-jobs meter tests passed with every other check in CI run 50901119366 of #2325"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed: a version bump of a pin. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2301,
+      "note": "recorded"
+    },
+    {
+      "pr": 2325,
+      "note": "implemented: ^0.39.0 from npm, lockfile from registry.npmjs.org (B-518-T01)"
+    },
+    {
+      "pr": 2336,
+      "note": "marked implemented"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

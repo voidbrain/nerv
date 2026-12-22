@@ -230,6 +230,7 @@
         "test/timeline-providers.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
+        "test/timeline-landings.browser.mjs",
         "test/graph-problems.browser.mjs",
         "test/panel-history.browser.mjs",
         "test/workshop-river-blockers.browser.mjs",
@@ -353,7 +354,8 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/workshop-counts.browser.mjs"
+        "test/workshop-counts.browser.mjs",
+        "test/workshop-river-carried.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -374,6 +376,8 @@
         "test/push-opened.browser.mjs",
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
+        "test/base-offer.browser.mjs",
+        "test/base-switcher.browser.mjs",
         "test/surface-join.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/reminders-inbox.browser.mjs",
@@ -398,9 +402,8 @@
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-queue-menu.browser.mjs",
-        "test/workshop-river-past.browser.mjs",
-        "test/workshop-river-carried.browser.mjs",
-        "test/workshop-river-carried-card.browser.mjs"
+        "test/workshop-river-carried-card.browser.mjs",
+        "test/workshop-river-now-next.browser.mjs"
       ],
       "families": [
         "workshop-river",
@@ -449,7 +452,8 @@
         "test/updater-status.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
-        "test/river-queue-health.browser.mjs"
+        "test/river-queue-health.browser.mjs",
+        "test/workshop-river-past.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -489,6 +493,32 @@
         "workshop-river",
         "dashboard-operator",
         "waiting-state"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-l",
+      "files": [
+        "test/workshop-river-landing-board.browser.mjs",
+        "test/workshop-river-landing-read.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-m",
+      "files": [
+        "test/workshop-river-returns.browser.mjs",
+        "test/workshop-river-steady.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
       ],
       "minimumTests": 2
     },

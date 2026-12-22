@@ -327,6 +327,43 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  it(
+    'B-512-T01: a codex run that ends on its usage limit fails with the limit named, not a completed exit 1',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-b512-home-'));
+      const work = mkdtempSync(join(tmpdir(), 'nerv-b512-work-'));
+      try {
+        const bin = join(home, '.local', 'bin');
+        (await import('node:fs')).mkdirSync(bin, { recursive: true });
+        // An invented codex exec JSON stream: a thread, then the error and the failed turn.
+        const events = [
+          { type: 'thread.started', thread_id: 'invented' },
+          { type: 'turn.started' },
+          { type: 'error', message: 'You have hit your usage limit. Try again later.' },
+          { type: 'turn.failed', error: { message: 'You have hit your usage limit. Try again later.' } },
+        ];
+        writeFileSync(
+          join(bin, 'codex'),
+          `#!/bin/sh\n${events.map((e) => `echo '${JSON.stringify(e)}'`).join('\n')}\nexit 1\n`,
+        );
+        chmodSync(join(bin, 'codex'), 0o755);
+        const dirs = toolDirs(home).filter((d) => d.startsWith(home));
+        await assert.rejects(
+          createAgentRunner('codex', { timeoutMs: 10000, env: { PATH: '/usr/bin:/bin', HOME: home }, toolDirs: dirs })(
+            work,
+            'p',
+            new AbortController().signal,
+          ),
+          /codex exit 1: usage limit/,
+        );
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+        rmSync(work, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('refuses to run on Windows with a named setup error', async () => {
     await assert.rejects(
       createAgentRunner('claude', { timeoutMs: 1000 }, 'win32')('/w', 'p', new AbortController().signal),
@@ -374,7 +411,8 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     const settings = JSON.parse(agy.args[agy.args.indexOf('--settings') + 1]!);
     assert.deepEqual(agy.args, [
       '-p',
-      `${JOB_RULES}\n\ndo X`,
+      // B-523-T01 (review of #2344): agy is told to read AGENTS.md first, a deliberate change of this expectation.
+      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
       '--output-format',
       'stream-json',
       '--sandbox',

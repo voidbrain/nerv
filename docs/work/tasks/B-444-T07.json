@@ -4,9 +4,10 @@
   "parent": "B-444",
   "title": "A queue card's id is bound before the card is shown, and orphaned pending queue cards are cancelled",
   "goal": "A queue card's id is bound before the card is shown, and orphaned pending queue cards are cancelled",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "For queue.allow and queue.allow_night the card id is bound to the grant before the card is shown, so an approval in the gap can only match its own card; a stale pending card with the same terms can no longer bind a new grant (the night 'until' shared within a night included); pending queue cards left without a grant (queue-supervisor.ts around the batch-end and night paths) are cancelled; failing tests first for each; from the #2036 and #2083 reviews"
+    "For queue.allow and queue.allow_night the card id is bound to the grant before the card is shown, so an approval in the gap can only match its own card; a stale pending card with the same terms can no longer bind a new grant (the night 'until' shared within a night included); pending queue cards left without a grant (queue-supervisor.ts around the batch-end and night paths) are cancelled; failing tests first for each; from the #2036 and #2083 reviews",
+    "2026-12-22: closed: #2335 merged on green CI (run 50912362646) and is wired on main (the grant id in both cards, cancelOrphans); the security review after the merge is APPROVE at feafe8135efa20ca227f73080707233895b07eca (posted on #2335). Its should-fix items are B-444-T09 (a card without a grant id), B-444-T10 (the source of a cancelled card) and B-536 (a Reject that runs an approved action after a stop)."
   ],
   "dependsOn": [
     "B-444-T04"
@@ -26,16 +27,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 2.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-22. No actual: the queue job's start time is not in this record.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2080,
       "note": "step recorded"
+    },
+    {
+      "pr": 2335,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

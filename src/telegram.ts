@@ -10,6 +10,7 @@ import type { ChannelState } from './channel-state.ts';
 import type { Approval } from './ledger.ts';
 import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
+import { startColourText } from './print-colour.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import type { AuthFailures } from './auth-failures.ts';
@@ -36,9 +37,13 @@ const STALE_SECONDS = 600;
 interface Update {
   update_id: number;
   message?: {
+    message_id?: number;
     date: number;
     text?: string;
     caption?: string;
+    /** Set by Telegram when the owner forwards a message someone else (or a bot) wrote. */
+    forward_origin?: unknown;
+    via_bot?: unknown;
     photo?: { file_id: string; file_size?: number; width: number; height: number }[];
     chat: { id: number; type: string };
     from?: { id: number };
@@ -248,6 +253,7 @@ export function card(a: Approval): { text: string; buttons: Button[][] } {
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
     detail,
+    ...[startColourText(c.tool, c.args, 'en') ?? []].flat(),
     `Effect: ${c.effect}. Sync ${c.sync.value}%.`,
     `Why it stopped: ${c.reason}`,
     ...peerLine(c.verdicts),
@@ -898,6 +904,8 @@ export class TelegramChannel {
     }
     if (!m.text) return;
     const text = m.text.trim();
+    // F-087-T16: a forwarded message is text the owner read, not his own words.
+    const quoted = m.forward_origin !== undefined || m.via_bot !== undefined;
     if (text === '/start') {
       await this.sendLocal('Aoba here. Write what you need; actions that need you arrive with buttons.');
       return;
@@ -968,6 +976,9 @@ export class TelegramChannel {
     try {
       const reply = await this.store.chat(text.slice(0, 4000), `telegram:${this.chatId}`, {
         signal: this.stopping.signal,
+        // F-087-T16: a message Telegram delivers again is the same request.
+        ...(m.message_id !== undefined ? { requestId: `telegram-${m.message_id}` } : {}),
+        ...(quoted ? { quoted } : {}),
         onQueued: (ahead) => {
           void this.sendLocal(formatQueuedMessage(ahead, lang));
         },

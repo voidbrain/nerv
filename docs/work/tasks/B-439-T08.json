@@ -4,9 +4,11 @@
   "parent": "B-439",
   "title": "Screenshot of the usage rings beside herdr's",
   "goal": "Screenshot of the usage rings beside herdr's",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A screenshot of the header's S and W rings (B-439-T02: used %, '↻ 5d 14h', full date on hover) taken beside herdr's reading of the same window at the same time; the used % and the time left agree, or the difference is recorded as a defect. A unit or browser test does not replace it."
+    "A screenshot of the header's S and W rings (B-439-T02: used %, '↻ 5d 14h', full date on hover) taken beside herdr's reading of the same window at the same time; the used % and the time left agree, or the difference is recorded as a defect. A unit or browser test does not replace it.",
+    "2026-12-21: ready (B-439-T02 closed); owner in chat: Q-05 (Codex) paused at its usage limit, its open steps go to a Claude agent. Records PR #2304.",
+    "2026-12-21 (claude-b439): closed: the comparison was made. NERV's header on the live service (/full, headless Chrome, 15:16 UTC) beside Claude Code's /usage on the same machine (15:17 UTC): docs/design/B-439-T08/side-by-side.png, ring crop docs/design/B-439-T08/rings.png. herdr itself was not running (no server since 3 Dec) and has no usage reading of its own: the figure the owner saw in herdr on 2026-12-17 was Claude Code's, shown in a herdr pane, so the reading compared is Claude Code's /usage, the same source. Agree: week used 65% on both (W ring's title and aria-label 'Claude week: 65% used, 81% expected by now, resets Wednesday, 23 December 2026 at 01:00'; /usage 'Current week (all models) 65% used'); reset 23 Dec at 01:00 Europe/Rome on both (/api/usage resetsAt 2026-12-23T00:00:00Z); time left '↻ 1d 8h' = 1d 8h 44m left, cut to whole hours; 81% expected matches day 6 of 7 (5d 15h of 7d = 80.5%). No S ring: the reading has no five_hour window, and /usage lists no current session either, so that agrees too. The ring's arc is drawn at 65 (stroke-dasharray 65 100) with the expected tick at 81%, yet its light track makes it look almost full at the header's size: that is B-515, not fixed here. Codex shows 'source stopped, no reading since 11 Nov' (Q-05 paused); its rings were not compared. The right-hand panel is the /usage screen's text, read from a terminal and set as text, not a pixel capture."
   ],
   "dependsOn": [
     "B-439-T02"
@@ -26,13 +28,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21: about 15 minutes from the claim to the PR, stated by the agent; the lander's merge wait is not counted.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "actualAgentHours": 0.25,
+    "actualSource": "stated"
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2311,
+      "note": "evidence"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

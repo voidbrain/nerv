@@ -4,9 +4,11 @@
   "parent": "B-459",
   "title": "Failing test first: find what overlaps the River elements during axe in CI and settle it",
   "goal": "Failing test first: find what overlaps the River elements during axe in CI and settle it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The overlapping element is named (a sticky header, a tooltip, a band) and the test waits for a settled layout or scrolls the element clear before axe, or the River stops overlapping it; ten CI runs of browser-extended without the failure; no axe rule disabled"
+    "The overlapping element is named (a sticky header, a tooltip, a band) and the test waits for a settled layout or scrolls the element clear before axe, or the River stops overlapping it; ten CI runs of browser-extended without the failure; no axe rule disabled",
+    "2026-12-21: ready (owner: close the River first; River agents claim it)",
+    "2026-12-22 (sweep #2391): closed: #2273 merged on green CI (run 50776574359); the overlapping element is named (the River's lines SVG); since the merge the unbatched test is in no failed job, with 17 browser-extended-2 jobs green in a row (runs 50934643863 to 51001044033); no axe rule disabled."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,16 +26,28 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1992,
       "note": "recorded"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2273,
+      "note": "axeRun matches accepted scopes by the element axe measured; the unbatched test waits for the River's lines"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

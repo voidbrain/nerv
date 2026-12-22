@@ -46,7 +46,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # F-239-T03: a pull request (a job PR included) gets the quick, affected-only selection; the lander's train
           # (merge_group) always runs the full suite, because the planner alone selects by changed files, not by event.
-          NERV_FULL_CHECKS: ${{ github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+          # B-509-T01: the lander's trains also run as pull requests from train/* branches, so that head ref is full too.
+          NERV_FULL_CHECKS: ${{ github.event_name == 'merge_group' || startsWith(github.head_ref, 'train/') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
       # B-139: a pull request that changes only these paths starts no Windows runner. Docs-only means every changed file
       # is under docs/ (records, tasks, generated backlog views, guides, archives), a Markdown file at the repository
       # root, or LICENSE. Any other path, and every push, merge-queue, manual and scheduled run, is not.
@@ -276,7 +277,7 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  # B-403-T03: the browser groups run on two runners in parallel (A-D and I, E-H and J-K since B-369-T02); the browser-extended job only
+  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H and J-K); the browser-extended job only
   # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
   browser-extended-1:
     needs: plan
@@ -311,6 +312,14 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-i
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-i
+      - name: Extended Workshop browser acceptance (group L)
+        run: node tools/evaluate.mjs --only=browser-workshop-l
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-l
+      - name: Extended Workshop browser acceptance (group M)
+        run: node tools/evaluate.mjs --only=browser-workshop-m
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-m
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

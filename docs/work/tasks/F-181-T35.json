@@ -4,12 +4,13 @@
   "parent": "F-181",
   "title": "The River's tools join the Workshop's panel head, as in the mock",
   "goal": "One toolbar row above the River, as the mock draws it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by F-181-T33 (Queue A batch 56) comparing the built River with docs/design/river-v2/mock2-1440.png: while the River shows, the Workshop's view and highlight icons still take a row above the River's toolbar; the mock draws one row in the panel head (WORK ACROSS PROJECTS · STEPS ▸ RIVER, then Find a step, Zoom, Stack all, Now, + Queue)",
     "The River shows one toolbar row at 1440 px with a way back to the other views; the 390 px toolbar stays as the phone mock; Italian and English; axe clean",
     "2026-12-13 (Queue A batch 57): while the River shows, the Workshop panel's head reads \"Work across projects · Steps ▸ River\" with the River's one toolbar row (Find a step, Zoom, Stack all, ↓ Now, + Queue, and the dependency lines switch of F-181-T29) on the same line; the Workshop's icon row, its tabs and the side column are not drawn, and Steps leads back to the view picked before the River. On a phone Stack all, the lines switch and + Queue sit behind ⋯ (mock2-390.png). Tests: workshop-river-mock (zone 1, en and it, axe), workshop-toolbar, workshop-zoom, workshop-river-budget, workshop-river-phone-side, workshop-river (the side column's case on the River removed: the River draws none now).",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock, phone"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock, phone",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence, with the owner's B-381 change (2026-12-14: the view tabs stay in the head instead of the mock's \"· Steps ▸ River\"): at 1440 px one head row holds the tabs, All projects, Find a step, Zoom, Stack all, Now, the lines switches and + Queue, and Steps leads back to the other views (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png); at 390 px one toolbar row Find, Zoom, Now, Plan, ⋯ as mock2-390 (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390.png beside docs/design/river-v2/mock2-390.png). Tests: workshop-river-mock zone 1 (en, it, axe), workshop-river-phone-height, workshop-toolbar; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -41,6 +42,10 @@
     {
       "pr": 1581,
       "note": "Queue A batch 57"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

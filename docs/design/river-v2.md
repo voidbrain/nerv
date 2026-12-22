@@ -1,8 +1,53 @@
 # Batch river v2 (F-181-T12, F-181-T20)
 
-Status: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
+Status: the landing area and the right column are **approved** as drawn on 2026-12-22 (next two sections). The rest: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
 
 v2 **replaces** the river (owner decision 2026-12-10: one version of each thing). In the owner's words: "basically it is dropping nite zones for a dedicated panel, the rest should be the same". Layout A ([batch-river.md](batch-river.md)) stays: past on top, now in the middle, the future below.
+
+## Approved: the landing matrix (2026-12-22)
+
+**APPROVED** by the owner on 2026-12-22 in chat ("i like it"): the reference for 𖣂 NERV:F-238-T04. It replaces the Landing zone of the second mock (mock2-1440.png); the rest of that mock stays the reference. Invented data; source [matrix.html](river-v2/matrix.html).
+
+![The River with trains above landers above the queues, at 1440 px](river-v2/matrix-1440.png)
+
+From the bottom up:
+
+1. The future steps, not in a batch yet.
+2. The queue columns: waiting batches, then the running batch, with their step cards.
+3. The now line.
+4. One row of lander cards, one per repository. A card is as wide as a queue column, never full width.
+5. Each repository's trains, directly above its lander; the train nearest landing is on top.
+6. The past.
+
+Arrows go up: queue to lander (many to many), lander to train. The old Landing zone goes. "No train yet" says why. A repository with no lander and no train shows nothing.
+
+Stacked (**APPROVED**, owner 2026-12-22, "nice"; 𖣂 NERV:F-238-T07; source [compact.html](river-v2/compact.html)): landers and trains get the batches' Stack button, and Stack all switches all of them.
+
+![The River with batches, landers and trains stacked](river-v2/compact-1440.png)
+
+Return lines (**APPROVED**, owner 2026-12-22, "yep"; every line 2 px, close dots, a dot only where lines join: the ones at the drawing's corners mean nothing; 𖣂 NERV:F-238-T08; source [return-lines.html](river-v2/return-lines.html)): a red dashed line with an arrow from work sent back to the batch that fixes it, an amber dotted one for a carried step. With no batch on it the card says who is, or "nobody on it"; when NERV cannot tell, nothing.
+
+![Return lines from a PR sent back and a failed train to the batches fixing them](river-v2/return-lines-1440.png)
+
+On the phone (**APPROVED**, owner 2026-12-22, "approve"), one repository shows at a time, with a tab for each:
+
+![The River on the phone](river-v2/river-phone.png)
+
+## Approved: the right column's panels (2026-12-22)
+
+**APPROVED** by the owner on 2026-12-22 in chat ("approve"): the reference for 𖣂 NERV:F-261. Invented data; source [panels-and-phone.html](river-v2/panels-and-phone.html). It replaces the second mock's right column, about 400 px wide.
+
+![The right column at 320 px: Run, Calendar, Planned and Unplanned as panels](river-v2/panels-default-1440.png)
+
+![A step and a batch open as panels in the column, with Planned dragged out and floating](river-v2/panels-open-1440.png)
+
+- One column, 320 px, whatever it shows.
+- Every panel folds, resizes, reorders by dragging, floats when dragged out and snaps back. Everything also works by keyboard.
+- A batch or a step opens as a panel in that column; the page does not move.
+- Planned gets the free height. The arrangement is remembered.
+- The phone keeps full-screen panels.
+
+For both, a real screenshot with several repositories is compared side by side with the drawing before any PR is marked ready.
 
 ## Today's page
 
@@ -240,3 +285,40 @@ Changed: each stacked card's second line says its kind, state, hours and expecte
 | Queue heads | ⋯ menu | F-181-T39 |
 | Milestones | Which are key points | F-181-T36 (owner) |
 | 390 px | As on 2026-12-13: the page header takes about 200 px above the panel | — |
+
+## Built against the mock (2026-12-21)
+
+The F-181 closing sweep ([#2343](https://github.com/voidbrain/nerv/pull/2343)): main 1b3c46a02 on 🧱 Bricks 0.39.0, the mock suite's fixture (`test/fixtures/river-mock.mjs`, invented data, clock pinned to Monday 7 Dec 11:00), dark theme, built on the left, the approved mock on the right.
+
+![1440 px, English](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png)
+
+![1440 px, Italian](river-v2/side-by-side-2026-12-21-sweep-it-dark-1440.png)
+
+![1440 px, scrolled to Not in a batch yet and Unplanned](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-pool.png)
+
+![1440 px, a past train opened](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png)
+
+![1440 px, a batch panel with the Run line on top](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-panel.png)
+
+![1440 px, What if: +1 agent now](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-whatif.png)
+
+![1440 px, a queue head's menu](river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-menu.png)
+
+![390 px](river-v2/side-by-side-2026-12-21-sweep-en-dark-390.png)
+
+![390 px, Plan full screen](river-v2/side-by-side-2026-12-21-sweep-en-dark-390-plan.png)
+
+![Landing PR chips, 2×](river-v2/built-2026-12-21-landing-chips.png)
+
+Now matching: the head row (with the owner's B-381 view tabs), the past by train, Landing chips (state icon, project, plain link, " · state"), queue heads with ⋯, the stacked band's done fold and four cards, card times from NERV's batches, the pool's flow, Run, the calendar (night and session side by side, today picked), quiet cards. Differences left, mock → built:
+
+| Zone | What is left | Step |
+|---|---|---|
+| First screen | Q-02's next waiting band, the rail's day line and the pool's head are below the fold at 1440 × 1036; at 390 × 667 the app and Workshop heads fill the first screen | F-181-T56 |
+| Band and card heads | The running band's head is cut ("3/10 done · 7…"); cards are three lines, the mock's two | F-181-T45 |
+| Calendar (Italian) | "Week" and "Month" stay English | F-181-T13 after 🧱 Bricks:F-029-T15 |
+| Planned, picked day | Slot chips have no area colour or project icon; slot cards do not say the night's model or "1 check done" | F-181-T38 |
+| What if | Kept bands drawn at the same time read "starts 6 h earlier" and more; queue heads shift by one runner | B-520 |
+| Run, Planned, Unplanned titles | 14 px through an interim rule | F-181-T54 after 🧱 Bricks:F-033-T46 |
+| Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
+| Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |

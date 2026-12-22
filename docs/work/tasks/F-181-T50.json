@@ -4,10 +4,14 @@
   "parent": "F-181",
   "title": "River train head passes the train's CI jobs as segments to the existing bx-meter (N/M done, running or failed job)",
   "goal": "NERV passes segments to Bricks' existing bx-meter in the train head, with en/it words",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner asked 2026-12-18 in chat: should the train say 7/8 done, running this, or a progress bar like GitHub's (green done, red failed, running)? Bricks first: bricks:F-033-T40. Related, not duplicated: F-191-T03/T13 (closed: the train band with each job's state in words; NERV already reads the jobs), F-181-T46 (#1949, chip 'checks 4 of 6'), F-238",
-    "NERV passes each train's CI jobs (state per job, from the F-191-T13 read) as segments to the existing bx-meter (no new component), beside the merged-PRs meter, with the words 'N/M done · running: <job>' / '· failed: <job>' in English and Italian; browser test failing first at 1440 and 390 px; picture compared to the mock where one exists (docs/design/river-v2/mock2-1440.png); axe clean"
+    "NERV passes each train's CI jobs (state per job, from the F-191-T13 read) as segments to the existing bx-meter (no new component), beside the merged-PRs meter, with the words 'N/M done · running: <job>' / '· failed: <job>' in English and Italian; browser test failing first at 1440 and 390 px; picture compared to the mock where one exists (docs/design/river-v2/mock2-1440.png); axe clean",
+    "2026-12-21: owner in chat: \"nerv can adopt bricks even if not release\". bricks:F-033-T40 merged (bricks#538, merge 3278833) and ships in the Bricks next build next-1d3ba61 (GitHub pre-release, tarball voidbrain-bricks-0.38.0.tgz, \"pin the tarball URL of this release\"); adopt that tarball now, move back to the npm release when it ships",
+    "2026-12-21: #2301 pins @voidbrain/bricks to the next-1d3ba61 tarball (npm 0.38.0 predates bricks#538) and passes the en/it words (rvJobsDone, rvJobsRunning, rvJobsFailed) to bx-river, whose train head draws the segmented bx-meter from the jobs NERV already reads; tests test/river-train-jobs-meter.test.ts and test/workshop-river-train-jobs-meter.browser.mjs (1440 and 390 px, en/it, axe). The mock (docs/design/river-v2/mock2-1440.png) draws no jobs meter, so no side-by-side. Left: F-181-T57, NERV adopts Bricks 0.39.0 from npm (replaces the next-1d3ba61 pin) before 2026-12-24 14:00",
+    "2026-12-21: implemented by #2301 (merged 18:20 UTC), the train head passes its CI jobs as segments to bx-meter. Its Bricks next-1d3ba61 pin was pruned later the same day and replaced by the npm release ^0.39.0 in #2325 (B-518-T01, F-181-T57); the train-jobs meter browser test passes on main with 0.39.0. Owner check of the meter on live data is still open.",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: #2301 passes the train jobs to bx-meter with rvJobsDone, rvJobsRunning, rvJobsFailed (en, it); test/workshop-river-train-jobs-meter.browser.mjs (1440 and 390 px, en, it, axe) and test/river-train-jobs-meter.test.ts passed on Bricks 0.39.0 in CI run 50901119366 of #2325; the mock draws no jobs meter, so there is no picture to compare. A look at the meter on live data, which no acceptance line asks for, is in F-181-T59"
   ],
   "dependsOn": [
     "bricks:F-033-T40"
@@ -27,19 +31,38 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1955,
       "note": "recorded"
+    },
+    {
+      "pr": 2289,
+      "note": "ready"
+    },
+    {
+      "pr": 2301,
+      "note": "ready: jobs meter words, Bricks next-1d3ba61 pin"
+    },
+    {
+      "pr": 2336,
+      "note": "marked implemented"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "bricks:F-033-T40"
   ]
 }

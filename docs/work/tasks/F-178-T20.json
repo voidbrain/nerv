@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-178-T20",
+  "parent": "F-178",
+  "title": "The Bricks-first check does not count a menu button as a disclosure",
+  "goal": "A button that opens bx-menu can say it is open without an interim line",
+  "status": "ready",
+  "acceptance": [
+    "Found 2026-12-22 on #2247: the disclosure pattern of test/bricks-first.test.ts is any `aria-expanded`, so the base switcher's menu button failed it. Taking the attribute away passed the check and lost the only sign that the menu is open (review: CHANGES), so it is back with an interim line in F-178.md.",
+    "Failing test first: a button with `aria-haspopup=\"menu\"` and `aria-expanded` passes; the same button without `aria-haspopup`, and a `<details>`, are still found, also when a menu button is in the same file.",
+    "The interim line of web/src/base-switcher.ts leaves F-178.md in the same change."
+  ],
+  "dependsOn": [
+    "F-163-T01"
+  ],
+  "resources": [
+    "test/bricks-first.test.ts",
+    "docs/work/records/F-178.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

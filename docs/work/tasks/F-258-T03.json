@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-258-T03",
+  "parent": "F-258",
+  "title": "Token totals for every runner's queue jobs: claude, claude-sdk, agy, codex, opencode-local",
+  "goal": "Token totals for every runner's queue jobs: claude, claude-sdk, agy, codex, opencode-local",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"agy, codex or opencode … they will write their tokens\". job:tokens today reads only Claude Code transcripts of queue jobs",
+    "A per-runner section: jobs, median and p90 tokens (input, output, cache read and write where the runner reports them) for each runner NERV queues. First source: NERV's own per-job usage, read only: the work-usage store that F-166-T27 fills (Claude and Codex runs, from parseAgentOutput in src/coding-agents.ts; not repeated here). Fallback where NERV records none: codex ~/.codex/sessions/**/*.jsonl event_msg token_count (info.total_token_usage: input, cached input, cache write, output, reasoning; seen 2026-12-22, 9 job sessions), opencode ~/.local/share/opencode/opencode.db table session_v2 (tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, directory; seen 2026-12-22, 2 job sessions; opened read-only), agy ~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl (input_tokens, output_tokens, cache_read_tokens per step; seen 2026-12-22; how a brain folder maps to a job is unverified: if it cannot be matched, the report says agy jobs are not attributed). A runner with no source is named with 'no token source', never a zero",
+    "Formats verified again on real files before coding; fixtures invented; aggregates and names only (no message text, no paths). Not F-199-T04 (an import into the work-usage store for the service): this stays an on-demand report; B-492-T01 (agy quota) is about limits, not tokens"
+  ],
+  "dependsOn": [
+    "F-258-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

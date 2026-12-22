@@ -46,11 +46,21 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
+import { nearWhen } from './dates.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
-import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
+import {
+  QueueStore,
+  VERIFY_BRIEF,
+  type QueueBatch,
+  type QueueControl,
+  type QueueNext,
+  type StuckReason,
+} from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
+import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
+import { TakenUnread, withTaken, type TakenSteps } from './step-taken.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -75,6 +85,8 @@ export interface QueueSupervisorDeps {
   note(ref: string): string | undefined;
   /** A card's decision and expiry; null when there is no such card. */
   approval(id: string): { decision: string | null; expires: string } | null;
+  /** B-444-T07: declines a pending queue card whose grant is gone (absent: such cards wait for their expiry). */
+  cancelCard?(id: string): Promise<unknown>;
   /** The approvals path (`runtime.act`, as `/api/actions` uses). */
   act(action: {
     request: string;
@@ -98,7 +110,13 @@ export interface QueueSupervisorDeps {
   stopJob?(queue: number): Promise<unknown>;
   /** F-185-T11: a repository's open PR count (absent: not checked). */
   openPrs?(repo: string): OpenPrCount;
+  /** B-516-T01: a repository's open PRs and claims as GitHub has them now; rejects when unread (absent: not asked). */
+  taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
+  /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
+  waitingChecks?(repos: readonly string[]): Promise<Waiting>;
+  /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
+  waitingChecksLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
   notify?(message: string): void;
   /**
@@ -120,6 +138,10 @@ export interface QueueSupervisorDeps {
   sweep?(repo: string): Promise<void>;
   /** B-441-T12: starts the repository's lander for its green, reviewed PRs and names the failing ones (absent: none). */
   landGreen?(repo: string): Promise<LandGreenResult>;
+  /** F-240-T02: the lander's rows (src/lander.ts), to see which PRs a train landed (absent: no verify job starts). */
+  landings?(): readonly { id: number; repo: string; pr: number; state: string }[];
+  /** F-240-T02: starts the verify job (docs/decisions/verify-job.md) for the steps of a landed train, one repository. */
+  startVerify?(job: { repo: string; steps: string[] }): Promise<void>;
   /** B-441-T12: one line in the queue log (absent: none is written). */
   log?(line: string): void;
   /** B-449-T03: whether a process of the runner runs on this machine (absent: an outside claim never times out). */
@@ -201,10 +223,29 @@ const WORDS = {
     parked: 'parked',
     verification: 'awaiting verification',
     verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
+    // B-516-T01: a batch step the queue will not start now, said on the River.
+    inPrWait: (step: string, pr: number) =>
+      `${step} is already in PR #${pr}: it does not start again until that PR merges or its fix lands`,
+    claimedWait: (step: string, by: string | undefined) =>
+      `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
+    notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
+    githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
+    githubBusyLong: (since: string, n: number, oldest: string) =>
+      `The queues start nothing since ${since}: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
+    takenUnread: (repo: string, e: unknown) =>
+      `the open PRs and claims of ${repo} cannot be read: ${
+        e instanceof TakenUnread && e.timedOut
+          ? 'GitHub did not answer in time'
+          : e instanceof TakenUnread && e.status
+            ? `GitHub answered HTTP ${e.status}`
+            : 'GitHub could not be asked'
+      }`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
-        : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
+        : w.draftCap !== undefined
+          ? `${w.repo} has ${w.drafts} draft PRs (cap ${w.draftCap}): fix or close some`
+          : `${w.repo} has ${w.open} ready PRs (limit ${w.limit})`,
     tried: 'job ended, step still open: waits for you',
     unreported: (letter: string, step: string) =>
       `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
@@ -246,6 +287,7 @@ const WORDS = {
         : `${steps} is in ${letter}'s batch: it is free once ${letter} is done with it or stops.`,
     inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
     night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
+    releaseWait: (step: string, on: string) => `${step} waits for a release with ${on}`,
     release: (step: string, on: string) =>
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
@@ -284,10 +326,29 @@ const WORDS = {
     parked: 'parcheggiato',
     verification: 'in attesa di verifica',
     verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
+    // B-516-T01: un passo del lotto che la coda non avvia ora, detto sulla River.
+    inPrWait: (step: string, pr: number) =>
+      `${step} è già nella PR #${pr}: non riparte finché quella PR non è unita o non arriva la sua correzione`,
+    claimedWait: (step: string, by: string | undefined) =>
+      `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
+    notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
+    githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
+    githubBusyLong: (since: string, n: number, oldest: string) =>
+      `Le code non avviano nulla da ${since}: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
+    takenUnread: (repo: string, e: unknown) =>
+      `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
+        e instanceof TakenUnread && e.timedOut
+          ? 'GitHub non ha risposto in tempo'
+          : e instanceof TakenUnread && e.status
+            ? `GitHub ha risposto HTTP ${e.status}`
+            : 'non è stato possibile interrogare GitHub'
+      }`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
-        : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
+        : w.draftCap !== undefined
+          ? `${w.repo} ha ${w.drafts} PR in bozza (tetto ${w.draftCap}): sistemane o chiudine`
+          : `${w.repo} ha ${w.open} PR pronte (limite ${w.limit})`,
     tried: 'job finito, passo ancora aperto: aspetta te',
     unreported: (letter: string, step: string) =>
       `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
@@ -329,6 +390,7 @@ const WORDS = {
         : `${steps} è nel lotto di ${letter}: si libera quando ${letter} lo ha finito o si ferma.`,
     inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
     night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
+    releaseWait: (step: string, on: string) => `${step} aspetta un rilascio con ${on}`,
     release: (step: string, on: string) =>
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
@@ -380,6 +442,12 @@ export class QueueSupervisor {
   private diskLow = false;
   /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
   private diskSaid = false;
+  /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
+  private busyRead: Promise<Waiting | null> | undefined;
+  private busy = false;
+  private busyUnread = '';
+  /** F-260-T01: the hold the queues wait in: since when, when a queue last waited in it, and whether it was said. */
+  private busyHold: { since: number; seen: number; said: boolean } | undefined;
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
@@ -499,7 +567,9 @@ export class QueueSupervisor {
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
+    this.busyRead = undefined;
     this.nightlySweep(now);
+    await this.cancelOrphans(now);
     const lowGB = this.checkDisk(now);
     if (lowGB === null) await this.proposeNight(now, settings, count);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
@@ -581,7 +651,9 @@ export class QueueSupervisor {
       await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
     await this.lateSweep(now, graph);
+    await this.verifyLanded();
     this.trackHolds(out, now);
+    this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
       st.state = queueState({
         paused: st.control !== null || (st.held !== null && !st.heldStuck),
@@ -672,6 +744,35 @@ export class QueueSupervisor {
     }
     const report = this.store.closing(queue, b.batch)?.report;
     if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
+  }
+
+  /**
+   * F-240-T02: after a train landed, one verify job per repository starts for the queue steps whose PRs it merged
+   * (docs/decisions/verify-job.md). Each lander row is handled once, kept across restarts; a merged row whose PR belongs
+   * to no queue step is marked with the rest and starts nothing. A job that fails to start leaves its rows unmarked,
+   * so the next pass tries again.
+   */
+  private async verifyLanded(): Promise<void> {
+    const { landings, startVerify } = this.deps;
+    if (!landings || !startVerify) return;
+    const seen = this.store.verifiedLandings();
+    const byRepo = new Map<string, { id: number; pr: number }[]>();
+    for (const l of landings())
+      if (l.state === 'merged' && !seen.has(l.id)) byRepo.set(l.repo, [...(byRepo.get(l.repo) ?? []), l]);
+    for (const [repo, rows] of byRepo) {
+      const steps = this.store.doneStepsOfPrs(
+        repo,
+        rows.map((r) => r.pr),
+      );
+      try {
+        if (steps.length) await startVerify({ repo, steps });
+        this.store.markVerified(rows.map((r) => r.id));
+      } catch (e) {
+        console.error(
+          `Verify job for ${repo} did not start: ${e instanceof Error ? e.message : String(e)}; tried again.`,
+        );
+      }
+    }
   }
 
   /**
@@ -801,6 +902,19 @@ export class QueueSupervisor {
     }
   }
 
+  /** B-441-T01: a queue with nothing to run whose last freeze left steps out for a release waits for that release. */
+  private nameReleaseWaits(out: QueueStatus[]): void {
+    for (const st of out) {
+      if (st.control || st.wait !== (st.batch === null ? this.words.noBatch : this.words.done(st.batch))) continue;
+      const waits = this.store
+        .keptStuck(st.queue)
+        .flatMap((r) => (r.kind === 'release' ? [this.words.releaseWait(r.step, r.on)] : []));
+      if (!waits.length) continue;
+      st.wait = waits.join('; ');
+      st.causes = ['release'];
+    }
+  }
+
   /**
    * B-440-T01: the free space when it is under the minimum, else null. The first pass of a low spell sweeps every
    * repository and says it once in the inbox; a pass with space back ends the spell. Review of #1932: the notice is
@@ -872,13 +986,52 @@ export class QueueSupervisor {
   }
 
   /**
+   * F-260-T01: the checks waiting on GitHub while the queues hold for them, else null: held above the limit, let go at
+   * RESUME_SHARE of it. Read once a pass, for all queues. An unknown count holds nothing: the rule only spares GitHub,
+   * and a GitHub that is down already stops every start (the open PRs and claims cannot be read either).
+   */
+  private githubBusy(): Promise<Waiting | null> {
+    return (this.busyRead ??= (async () => {
+      const limit = this.deps.waitingChecksLimit ?? WAITING_CHECKS_LIMIT;
+      if (!this.deps.waitingChecks || limit === 0) return null;
+      let waiting: Waiting | null = null;
+      let unread = '';
+      try {
+        waiting = await this.deps.waitingChecks(this.deps.repos());
+        if (waiting.unread.length)
+          unread = `The checks waiting on GitHub cannot be read for ${waiting.unread.join(', ')}: they are not counted.`;
+      } catch (e) {
+        unread = `The checks waiting on GitHub cannot be read (${e instanceof Error ? e.message : String(e)}): the queues do not wait for them.`;
+      }
+      if (unread && unread !== this.busyUnread) this.deps.log?.(unread);
+      this.busyUnread = unread;
+      this.busy = !!waiting && waiting.count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
+      if (this.busy) return waiting;
+      this.busyHold = undefined;
+      return null;
+    })());
+  }
+
+  /** F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. */
+  private sayBusy(waiting: Waiting, now: Date): void {
+    const t = now.getTime();
+    if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t, said: false };
+    const hold = this.busyHold;
+    hold.seen = t;
+    if (hold.said || t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
+    hold.said = true;
+    const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
+    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)));
+  }
+
+  /**
    * B-441-T12: a queue over its repository's open-PR limit asks for the repository's lander (green, reviewed,
    * non-draft PRs) in the background, at most once per LAND_EVERY_MS per repository; the one line (what started, what
    * fails) goes to the queue log, and to the inbox unless NERV is quiet. A count that cannot be read lands nothing.
    */
   private landOverLimit(queue: number, wait: PrWait, now: Date): void {
     const land = this.deps.landGreen;
-    if (!land || wait.open === null) return;
+    if (!land || wait.open === null || wait.draftCap !== undefined) return;
     const last = this.landAsked.get(wait.repo);
     if (last !== undefined && now.getTime() - last < LAND_EVERY_MS) return;
     this.landAsked.set(wait.repo, now.getTime());
@@ -889,7 +1042,11 @@ export class QueueSupervisor {
         this.deps.log?.(line);
         if (!this.deps.quiet?.(now)) this.deps.notify?.(line);
       })
-      .catch(() => console.error(`Lander start for ${wait.repo} failed.`));
+      .catch((error: unknown) =>
+        console.error(
+          `Lander start for ${wait.repo} failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
   }
 
   /**
@@ -1240,7 +1397,8 @@ export class QueueSupervisor {
       if (s) claimed.push({ id: s.id, queue, runner: c.runner, model: c.model, until });
     }
     if (!claimed.length) return;
-    const queues = claimed.map(({ queue, runner, model, until }) => ({ queue, runner, model, until }));
+    // B-444-T07: each queue's entry carries its grant's id, so an approval can only match this card's own grants.
+    const queues = claimed.map(({ id, queue, runner, model, until }) => ({ queue, runner, model, until, grant: id }));
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
@@ -1253,6 +1411,46 @@ export class QueueSupervisor {
     } catch (e) {
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
+    }
+  }
+
+  /**
+   * B-444-T07: a pending queue.allow or queue.allow_night card whose grant is no longer proposed (Pause, Stop, its end, a
+   * new card replacing it) is declined at once, so the owner is not left a card that can approve nothing. A card names its
+   * grants (`grant`), so one still waiting for its card id is not mistaken for an orphan; a card from before the grant id
+   * is left to expire.
+   */
+  private async cancelOrphans(now: Date): Promise<void> {
+    if (!this.deps.cancelCard) return;
+    let rows: { id: string; tool: string; args: string }[];
+    try {
+      rows = this.deps.db
+        .prepare(
+          "SELECT a.id AS id, x.tool AS tool, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.decision IS NULL AND a.expires > ? AND x.tool IN ('queue.allow', 'queue.allow_night')",
+        )
+        .all(now.toISOString()) as typeof rows;
+    } catch {
+      return;
+    }
+    for (const r of rows) {
+      let grants: string[];
+      try {
+        const args = JSON.parse(r.args) as { grant?: unknown; queues?: { grant?: unknown }[] };
+        grants = (r.tool === 'queue.allow' ? [args.grant] : (args.queues ?? []).map((q) => q.grant)).filter(
+          (g): g is string => typeof g === 'string',
+        );
+      } catch {
+        continue;
+      }
+      if (!grants.length) continue;
+      if (grants.some((id) => this.store.grants.standingById(id)?.state === 'proposed')) continue;
+      try {
+        await this.deps.cancelCard(r.id);
+      } catch (e) {
+        console.error(
+          `A queue card without a grant could not be cancelled; the next pass retries: ${e instanceof Error ? e.message : e}`,
+        );
+      }
     }
   }
 
@@ -1278,6 +1476,8 @@ export class QueueSupervisor {
       model: choice.model,
       ...(choice.until ? { until: choice.until } : {}),
       ...(choice.steps !== null ? { steps: choice.steps } : {}),
+      // B-444-T07: bound to the grant claimed above before the card is shown.
+      grant: s.id,
     };
     const timeZone = this.deps.timeZone?.();
     try {
@@ -1516,7 +1716,7 @@ export class QueueSupervisor {
       else if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
       else candidates.push(s.step);
     }
-    const running = this.locks();
+    let running = this.locks();
     const batches = new Map(this.store.batches());
     batches.set(queue, candidates);
     // gh runs only for free repositories: nextInQueue skips a held one before it reads its count.
@@ -1527,14 +1727,57 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
-    const next = nextInQueue(queue, nodes, {
-      batches,
-      running,
-      // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
-      verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
-      ...(openPrs ? { openPrs } : {}),
-      ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
-    });
+    const pick = (from: readonly WorkGraphNode[]) =>
+      nextInQueue(queue, from, {
+        batches,
+        running,
+        // F-252-T01: a verify-and-close step awaiting verification starts (a verify queue's, or a B-445-T02 brief).
+        verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
+        ...(openPrs ? { openPrs } : {}),
+        ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
+        now: ctx.now,
+      });
+    let next = pick(nodes);
+    // F-260-T01: a step could start, and too many checks wait on GitHub: only a verify step that ends in a records-only
+    // PR goes on. A retry waits as well: its session pushes.
+    const busyGithub = next.step ? await this.githubBusy() : null;
+    const { waiting } = next;
+    if (busyGithub) {
+      const recordsOnly = open.filter((s) => s.brief?.startsWith(VERIFY_BRIEF) && !retry.has(s.step));
+      batches.set(
+        queue,
+        candidates.filter((c) => recordsOnly.some((s) => s.step === c)),
+      );
+      next = pick(nodes);
+    }
+    // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
+    // there gives way to the next. Unread is unknown ownership: nothing starts.
+    if (this.deps.taken) {
+      const taken = new Map<string, TakenSteps>();
+      const asked = new Set<string>();
+      let live = nodes;
+      while (next.step && !asked.has(next.step)) {
+        const step = next.step;
+        const repo = step.slice(0, step.indexOf(':'));
+        try {
+          if (!taken.has(repo)) taken.set(repo, await this.deps.taken(repo));
+        } catch (e) {
+          st.waiting = next.waiting;
+          st.causes = ['other'];
+          return void (st.wait = this.words.takenUnread(repo, e));
+        }
+        asked.add(step);
+        live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
+        running = this.locks();
+        next = pick(live);
+      }
+    }
+    if (busyGithub && !next.step) {
+      st.waiting = waiting;
+      st.causes = ['github-busy'];
+      this.sayBusy(busyGithub, ctx.now);
+      return void (st.wait = this.words.githubBusy(busyGithub.count));
+    }
     st.waiting = next.waiting;
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
@@ -1603,6 +1846,20 @@ export class QueueSupervisor {
     for (const r of busy) {
       waits.push(w.busy(r));
       causes.add('repo-held');
+    }
+    // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
+    // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".
+    for (const s of next.skipped) {
+      if (s.kind === 'pr') {
+        waits.push(w.inPrWait(s.step, s.pr!));
+        causes.add('in-pr');
+      } else if (s.kind === 'claim') {
+        waits.push(w.claimedWait(s.step, s.by));
+        causes.add('claimed');
+      } else {
+        waits.push(w.notReadyWait(s.step));
+        causes.add('not-ready');
+      }
     }
     if (open.some((s) => tried.has(s.step))) {
       waits.push(w.tried);

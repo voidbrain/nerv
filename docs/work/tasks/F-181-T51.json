@@ -4,13 +4,15 @@
   "parent": "F-181",
   "title": "NERV adopts Bricks 0.38.0",
   "goal": "NERV's web app runs on @voidbrain/bricks 0.38.0 and its River keeps today's stacking after the breaking bx-river stacked change of 0.37.0 (F-033-T31).",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "package.json asks for ^0.38.0 and package-lock.json resolves 0.38.0",
     "bx-river's stacked gets the batch ids of the queues shown as cards and a band's Stack toggle stacks or folds its whole queue, so behaviour stays as today (the per-band toggle itself is F-181-T45)",
     "NERV's styles and tests that reached Bricks internals by the old generic class names (B-016-T01: bx-card head and title, chart icon, form field, data-table cells, calendar planner, sortable list, listbox, stat, ring meter) use the prefixed names; a stacked band drawing no note (F-033-T30) is read folded",
     "the River sets [stackedNote]=\"true\" on bx-river so stacked bands keep their notes (owner 2026-12-19 \"keep the band notes\")",
-    "build, typecheck, affected unit and River and Workshop browser tests and check:fast pass; the PR lists the changelog items NERV gets and any visual change to look at"
+    "build, typecheck, affected unit and River and Workshop browser tests and check:fast pass; the PR lists the changelog items NERV gets and any visual change to look at",
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the River mock check (in progress elsewhere); the PR lists visual changes to look at.",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: #2075 merged on green CI (bump, stacked ids, band toggle, prefixed class names, [stackedNote]=\"true\"); the version pin is superseded by ^0.39.0 (#2325, F-181-T57). The River check it left is done (F-181-T33, side-by-side pictures of 2026-12-21)"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,16 +30,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2075,
       "note": "bump to ^0.38.0; stacked by batch ids, a band toggle folds its queue; stackedNote keeps the band notes; prefixed Bricks class names in styles and tests"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

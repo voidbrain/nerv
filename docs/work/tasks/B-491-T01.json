@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-491-T01",
   "parent": "B-491",
-  "title": "Contain an opencode job's Git writes to a folder of its own, with a test",
-  "goal": "Contain an opencode job's Git writes to a folder of its own, with a test",
-  "status": "planned",
+  "title": "An opencode job's git writes go to a Git folder of its own, with a test",
+  "goal": "An opencode job's git writes go to a Git folder of its own, with a test",
+  "status": "closed",
   "acceptance": [
-    "An opencode job cannot write the repository's shared Git folder (a sandbox, or a Git folder of its own like F-232-T01), with a test that a planted hook and ref do not reach it."
+    "An opencode job's git commands write a Git folder of its own (lendJobGitFolder, as agy), never the repository's shared .git, with a test (owner 2026-12-21 in chat narrowed this step to what it does; containing opencode's own file writes is B-491-T02)",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2238 merged on green CI (run 50759141324)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,13 +25,22 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-20",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2238 merged on green CI (run 50759141324). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2238,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

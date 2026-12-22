@@ -4,11 +4,16 @@
   "parent": "F-181",
   "title": "River: adopt Bricks' stacked band: done steps folded first, the next four cards, a waiting batch folded so the next batch and the pool show",
   "goal": "At 1440 px the River's first screen shows each queue's running batch, its next waiting batch and the head of the pool, as the mock does",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-14 by F-181-T33 (Queue A batch 58) comparing built-2026-12-13-1440.png with the approved docs/design/river-v2/mock2-1440.png: the mock folds B·7's done steps into \"✓ 6 done ▸\" and shows its next four cards; B·8 waiting is one line \"8 steps ▸ · 16 h\" with \"waits on A·14\"; A·15 waiting 07:30 sits below A·14 with the day line \"Fri 12\" on the rail, and \"Not in a batch yet\" (Flow | List) starts in the first screen. Built: a stacked batch lists every open step as a full card (B·1 ten cards), so the rail's day lines, the next waiting batch of each queue and the pool fall below the fold of a 1440 × 1036 window. The time, the day lines and \"waits on\" are already drawn (F-181-T33 zone 6); only the height hides them",
     "On 🧱 Bricks:F-033-T26: NERV passes the done steps as cards too (folded first), the open-card limit and the fold's words in Italian and English; the mock suite (test/workshop-river-mock.browser.mjs) asserts at 1440 × 1036 that the done fold, at most four open cards, each queue's next waiting batch with its time and the pool's head are inside the first screen; browser test failing first, en and it; axe clean; screenshots beside the mock",
-    "Owner 2026-12-19 in chat: \"folded line\": the done fold (\"✓ N done ▸\") always shows in a stacked band, also with Show done off; Show done off still hides done cards elsewhere (F-166-T37)"
+    "Owner 2026-12-19 in chat: \"folded line\": the done fold (\"✓ N done ▸\") always shows in a stacked band, also with Show done off; Show done off still hides done cards elsewhere (F-166-T37)",
+    "2026-12-21: ready (owner: close the River first; River agents claim it)",
+    "2026-12-21: external prerequisite bricks:F-033-T26 met: closed in Bricks",
+    "Implemented 2026-12-21 (#2287): the stacked band gets every step as a card, done ones with state done, so 🧱 Bricks folds them first (\"✓ 3 done\", also with Show done off; src/batch-river.ts shownSteps removed), then at most four open cards and \"+ N more\"; a waiting band folds to \"10 steps · 10 h\"; the fold words in Italian and English (rvBandMore, rvPoolSteps, rvPoolHours). test/workshop-river-mock.browser.mjs zone 12 at 1440 × 1036, committed failing first (en, it, axe clean): the done fold first, four open cards, \"+ 3 more\", Q-01's next waiting band with its time inside the first screen. Side-by-side with the mock picture docs/design/river-v2/mock2-1440.png: docs/design/river-v2/side-by-side-2026-12-21-t41-en-dark-1440.png, -en-light-, -it-dark-, -it-light-, and -past-en-dark-1440.png (train #71 opened: its PRs and the past batch Q-01·12 under it, Q-02·6 under \"Not in a train\"; the Landing zone's \"↑ lands with the next train\" arrows, for F-181-T31). Differences left: Q-02's next waiting band and the pool's head are below the first screen, so they are not asserted: NERV's app header and the Workshop's second toolbar row (B-381, owner 2026-12-14) take about 115 px the mock has not, and the fixture holds two more future batches per queue before the pool; the stacked band's Stack toggle row (🧱 Bricks 0.37.0) adds height; Italian reads \"✓ 3 fatto\" (Bricks uses one done word for the tick and the fold). Open question for the owner: with done cards always folded, the River's own Show done switch changes nothing on a stacked band (it still saves the Workshop's Show done for the other views). Supersedes #2277 (same core; its mock and river browser tests failed in CI).",
+    "2026-12-21 (#2287 review CHANGES): what this step does not deliver moves to F-181-T56, with no claim left here: at 1440 × 1036 only Q-01's next waiting band is inside the first screen; Q-02's next band, the pool's head and the rail's day line (\"Fri 12\") are below it, and at 390 × 667 the app and Workshop heads fill the first screen before the River (side-by-side docs/design/river-v2/side-by-side-2026-12-21-t41-en-dark-390.png beside mock2-390.png). The waiting band's head on one line (mock \"07:30 waiting · 10 steps · 18 h\" with \"waits on A·14\"; built \"18:00 · 0/10 done\" with the fold on a second line) and the running band's head cut off (\"3/10 done · 7…\") go to F-181-T45 (the band head whole).",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every claim left on this step has evidence (the rest moved to F-181-T56 and F-181-T45 in #2287's review): docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png: \"✓ 3 done ›\" first, four open cards, \"+ 3 more\", Q-01·2 waiting folded to \"10 steps · 10 h\" with its time inside the first screen; test/workshop-river-mock.browser.mjs zone 12 (en, it, axe); every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence. Italian reads \"✓ 3 fatto\": B-522. The owner's question (the River's Show done switch changes nothing on a stacked band) is in F-181-T58"
   ],
   "dependsOn": [
     "F-181-T40",
@@ -29,19 +34,38 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1614,
       "note": "Queue A batch 58"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2275,
+      "note": "externalMet or status"
+    },
+    {
+      "pr": 2287,
+      "note": "done fold first, four open cards, fold words; side-by-side evidence"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "bricks:F-033-T26"
   ]
 }

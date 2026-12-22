@@ -76,6 +76,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
+import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
 import {
   ghViewer,
   landGreenPrs,
@@ -107,7 +108,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LEDGER_SCHEMA, Ledger, type Decision, type Proposal } from './ledger.ts';
-import { ORCHESTRATION_SCHEMA, OrchestrationStore } from './orchestration-store.ts';
+import { ORCHESTRATION_SCHEMA, OrchestrationStore, upgradeOrchestrationSchema } from './orchestration-store.ts';
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
@@ -144,7 +145,7 @@ import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { runnerLastStarts } from './queue-grants.ts';
+import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
@@ -152,7 +153,7 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties } from './store-sorties.ts';
+import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -260,7 +261,7 @@ export class Store {
   readonly resumeIntents: ResumeIntentStore;
   readonly sessionLimits: SessionLimitResumes;
   readonly lists: ListStore;
-  /** F-193-T02: durable orchestration runs; F-193-T03 runs them and calls `recover()` at the service's start. */
+  /** F-193-T02: durable orchestration runs; F-193-T03's runner runs them. Nothing calls `recover()` at the service's start yet (F-193.md, 2026-12-21). */
   readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
@@ -385,6 +386,12 @@ export class Store {
    */
   prNotNamed(naming: PrNaming, error: string): void {
     this.prThreads.notNamed(this.prThreads.watch(naming.prUrl), naming, error);
+  }
+  /** B-511-T01: the PR NERV opened on a queue job's branch names that job's step. */
+  jobPrOpened(branch: string, prUrl: string): void {
+    const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
+    const jobId = /^coding\/(.+)$/.exec(branch.trim())?.[1];
+    if (jobId && Number.isSafeInteger(pr) && pr > 0) this.queues().jobPr(jobId, pr);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
@@ -920,6 +927,7 @@ export class Store {
     this.db.exec(SESSION_LIMIT_SCHEMA);
     this.db.exec(LISTS_SCHEMA);
     // F-193-T02, additive: orchestration runs, their pieces and handoffs; no version change.
+    upgradeOrchestrationSchema(this.db);
     this.db.exec(ORCHESTRATION_SCHEMA);
     step('feature stores');
     this.ledger = new Ledger(this.db, { policy: scrolls.policy, tools: builtinTools });
@@ -1392,17 +1400,18 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts.
+    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
+    // whose approval never ran and is withdrawn here (B-536).
     const packageCard =
       decision === 'reject'
         ? (this.db
             .prepare(
-              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND x.tool='coding.install_package'",
+              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND (a.decision IS NULL OR a.decision='approve') AND x.tool='coding.install_package'",
             )
             .get(id) as { args: string } | undefined)
         : undefined;
     const out = this.sortiesController.decide(id, decision, source, options);
-    if (packageCard) {
+    if (packageCard && out.decision !== 'approve') {
       const card = JSON.parse(packageCard.args) as PackageCard;
       this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });
     }
@@ -1480,6 +1489,22 @@ export class Store {
       if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
       throw e;
     }
+  }
+  /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    if (ask.from === undefined)
+      try {
+        this.assertActiveCoordinator();
+      } catch {
+        const refused = { sortieId: '', actionId: '', outcome: 'reject', refused: 'standby' } as const;
+        return { ...refused, reason: 'This base is not the active coordinator.' };
+      }
+    return this.sortiesController.pausePrinter(ask);
+  }
+  /** F-087-T16: the owner's card to resume the print, from his own words (StoreSorties.resumePrinter). */
+  async resumePrinter(ask: Parameters<StoreSorties['resumePrinter']>[0]): Promise<ResumeAsked> {
+    this.assertActiveCoordinator();
+    return this.sortiesController.resumePrinter(ask);
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
@@ -1847,11 +1872,24 @@ export class Store {
       params,
     );
   }
+  /** B-441-T13: the flaky tests the records list, and what re-runs one once (it remembers the runs it decided). */
+  private readonly knownFlakes = readKnownFlakes(
+    fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
+  );
+  private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
-    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander, viewer: ghViewer });
+    return landGreenPrs(repo, {
+      lander,
+      list: readOpenPrList,
+      outside: outsideLander,
+      viewer: ghViewer,
+      flakes: this.knownFlakes.flakes,
+      aggregates: Object.keys(this.knownFlakes.aggregates),
+      rerun: (target) => this.flakeRerunner.rerun(target),
+    });
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),
@@ -1884,6 +1922,10 @@ export class Store {
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
     return runnerLastStarts(this.db);
+  }
+  /** B-512-T01: the newest Codex queue job's usage-limit failure, for /api/usage. */
+  codexLimitHit() {
+    return codexLimitHit(this.db);
   }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {

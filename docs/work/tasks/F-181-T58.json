@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-181-T58",
+  "parent": "F-181",
+  "title": "Owner: final acceptance of the River against the approved mock (mock2-1440.png, mock2-390.png)",
+  "goal": "Owner: final acceptance of the River against the approved mock (mock2-1440.png, mock2-390.png)",
+  "status": "planned",
+  "acceptance": [
+    "Recorded 2026-12-21 (closing sweep 2026-12-21 #2343): the approved-mock rule's last owner step (BACKLOG-RULES, feature plans, \"Final owner acceptance\"); F-181 closes only after it. Starts once the open UI steps it depends on are done",
+    "Step 1: open docs/design/river-v2.md, section \"Built against the mock (2026-12-21)\" (or the newest such section), and look at each side-by-side picture (built left, mock right). Expected: each zone matches or its row names the step that changes it",
+    "Step 2, on the Mac: open http://127.0.0.1:4317/workshop, press Batch river, and compare with docs/design/river-v2/mock2-1440.png zone by zone (head row, past by train, Landing, queue heads, running and waiting bands, time rail, Not in a batch yet, Run, calendar, Planned, Unplanned). Then on the phone, beside mock2-390.png, and press Plan",
+    "Questions to answer at the same time: (a) the Workshop's icon row and the app header take about 115 px the mock has not (B-381, owner 2026-12-14): keep? (b) with done cards always folded on a stacked band, the River's Show done switch changes nothing there (F-181-T41): keep the switch, or hide it on the River? (c) the waiting PR chip shows a clock where the mock draws ⏳ (F-181-T46): fine?",
+    "Answer in chat: \"River accepted\", or the zones that differ (each becomes a step)",
+    "2026-12-22: two zones of mock2 are replaced by newer approved drawings and are not compared here: Landing by matrix-1440.png (F-238-T06), and the right column (Run, calendar, Planned, Unplanned) by panels-default-1440.png (F-261-T03)"
+  ],
+  "dependsOn": [
+    "F-181-T13",
+    "F-181-T14",
+    "F-181-T15",
+    "F-181-T21",
+    "F-181-T38",
+    "F-181-T45",
+    "F-181-T54",
+    "F-181-T56"
+  ],
+  "resources": [
+    "docs/work/records/F-181.md",
+    "docs/design/river-v2.md",
+    "docs/design/river-v2/mock2-1440.png",
+    "docs/design/river-v2/mock2-390.png"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The owner answers in chat; the answer and its date go in this step and in F-181 notes"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h owner",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.5,
+    "ownerKind": "procedure",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "category": "owner-check",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2343,
+      "note": "recorded in the closing sweep 2026-12-21"
+    },
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "ownerLink": "docs/acceptance/river-live-checks.md#part-b"
+}

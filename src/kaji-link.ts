@@ -2,6 +2,8 @@ import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
+import { plainHttpsOrigin } from './pairing-address.ts';
+
 import { sanitizePilotOffers, type PilotOffer } from './pilots.ts';
 import { verifyOperatorEntry, type SignedOperatorEntry } from './operator-directory.ts';
 import type { KeyObject } from 'node:crypto';
@@ -42,6 +44,10 @@ export const MAX_BACKUP_BODY = 64 * 1024 * 1024;
 /** F-121-T04: a part file for the slicing base (up to 64 MB, base64 in JSON) may be as large as a backup copy's. */
 export const MAX_PART_TRANSFER_BODY = Math.ceil((64 * 1024 * 1024) / 3) * 4 + 64 * 1024;
 const PART_TIMEOUT_MS = 300_000;
+/** F-087-T11: longer than the longest printer read (printer.status, src/executors.ts). */
+const PRINTER_TIMEOUT_MS = 60_000;
+/** F-087-T16: longer than printer.pause's own bound (src/executors.ts). */
+const PAUSE_TIMEOUT_MS = 90_000;
 const BACKUP_TIMEOUT_MS = 120_000;
 /** At most this many owner-signed records in one epoch push. */
 const MAX_EPOCH_PUSH_RECORDS = 1000;
@@ -110,8 +116,10 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
  * gets only gcode3mfPath and material, which an older printer.start accepts.
  */
 export const PRINT_LABELS_FEATURE = 'print-labels-v1';
+/** B-497-T05: this base's printer.start takes the colour label too. */
+export const PRINT_COLOUR_FEATURE = 'print-colour-v1';
 /** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
-export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE];
+export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE];
 /** B-497-T01: a base said `feature` in a heartbeat heard within the online window. */
 export const featureHeard = (
   heard: { features: string[]; at: number } | undefined,
@@ -212,6 +220,9 @@ const head = (records: SignedRecord[]) => ({
   count: records.length,
   serial: records.reduce((m, r) => Math.max(m, r.body.serial), 0),
 });
+/** F-163-T01: a dashboard origin announced on the line is kept only as a plain https origin a phone could open. */
+export const sanitizeDashboard = plainHttpsOrigin;
+
 export class KajiLink {
   readonly baseId: string;
   readonly key: KeyObject;
@@ -284,6 +295,9 @@ export class KajiLink {
     log?: (line: string) => void;
     channel?: () => ChannelState;
     onChannel?: (baseId: string, channel: HeardChannel | null) => void;
+    /** F-163-T01: this base's own dashboard origin (said in every heartbeat) and a peer's, first-hand: null when malformed. */
+    dashboard?: () => string | undefined;
+    onDashboard?: (baseId: string, origin: string | null) => void;
     health?: () => Promise<BaseHealth>;
     onHealth?: (baseId: string, health: HeardHealth) => void;
     /**
@@ -317,6 +331,10 @@ export class KajiLink {
     onPartTransfer?: (from: string, body: unknown) => Promise<{ status: number; value: unknown }>;
     /** F-121-T04: refuses a part transfer before its body is read (claimed sender, declared size). */
     admitPartTransfer?: (claimedFrom: string, declaredBytes: number) => { status: number; error: string } | undefined;
+    /** F-087-T11: this base's printer for another base (`POST /kaji/printer`), read only; the answer is signed back. */
+    onPrinterAsk?: (from: string) => Promise<{ status: number; value: unknown }>;
+    /** F-087-T16: the main base passes on the owner's words to pause this base's print (`POST /kaji/printer/pause`). */
+    onPrinterPause?: (from: string, body: unknown) => Promise<{ status: number; value: unknown }>;
     /** F-016-T04: applies an incremental coordinator replication batch on a standby base. */
     onReplicate?: (from: string, batch: ReplicationBatch) => Promise<ApplyReplicationBatchResult>;
     /** F-016-T20: one frame of a signed seed snapshot from the main, applied as this base's standby store. */
@@ -351,6 +369,8 @@ export class KajiLink {
     this.log = options.log ?? ((l) => console.error(l));
     this.channel = options.channel;
     this.onChannel = options.onChannel;
+    this.dashboard = options.dashboard;
+    this.onDashboard = options.onDashboard;
     this.health = options.health;
     this.alive = options.alive;
     this.onHealth = options.onHealth;
@@ -359,6 +379,8 @@ export class KajiLink {
     this.onBackup = options.onBackup;
     this.onPartTransfer = options.onPartTransfer;
     this.admitPartTransfer = options.admitPartTransfer;
+    this.onPrinterAsk = options.onPrinterAsk;
+    this.onPrinterPause = options.onPrinterPause;
     this.onReplicate = options.onReplicate;
     this.onSeed = options.onSeed;
     this.standbyFeedFrom = options.standbyFeedFrom;
@@ -413,6 +435,19 @@ export class KajiLink {
     const c = sanitizeChannel(value);
     this.onChannel?.(from, c ? { ...c, receivedAt: new Date().toISOString() } : null);
   }
+  private readonly dashboard: (() => string | undefined) | undefined;
+  private readonly onDashboard: ((baseId: string, origin: string | null) => void) | undefined;
+  private ownDashboard() {
+    try {
+      return sanitizeDashboard(this.dashboard?.());
+    } catch {
+      return undefined;
+    }
+  }
+  private heardDashboard(from: string, value: unknown) {
+    // none said (an older base, or one that has just started and does not know its address yet): the last one stays
+    if (value !== undefined) this.onDashboard?.(from, sanitizeDashboard(value) ?? null);
+  }
   private readonly onVerdict: ((from: string, ask: VerdictAsk) => Promise<PeerVerdict | null>) | undefined;
   private readonly offers: (() => string[]) | undefined;
   private readonly onOffers: ((baseId: string, offers: string[]) => void) | undefined;
@@ -463,6 +498,9 @@ export class KajiLink {
     ((from: string, body: unknown) => Promise<{ status: number; value: unknown }>) | undefined;
   private readonly admitPartTransfer:
     ((claimedFrom: string, declaredBytes: number) => { status: number; error: string } | undefined) | undefined;
+  private readonly onPrinterAsk: ((from: string) => Promise<{ status: number; value: unknown }>) | undefined;
+  private readonly onPrinterPause:
+    ((from: string, body: unknown) => Promise<{ status: number; value: unknown }>) | undefined;
   private readonly onReplicate:
     ((from: string, batch: ReplicationBatch) => Promise<ApplyReplicationBatchResult>) | undefined;
   private readonly onSeed: ((from: string, frame: string) => Promise<SeedReply>) | undefined;
@@ -776,6 +814,7 @@ export class KajiLink {
           features?: unknown;
           pilots?: unknown;
           channel?: unknown;
+          dashboard?: unknown;
           operator?: unknown;
           reachable?: unknown;
           usage?: unknown;
@@ -787,6 +826,7 @@ export class KajiLink {
         this.heardFeatures(from, hb.features);
         this.heardPilots(from, hb.pilots);
         this.heardChannel(from, hb.channel);
+        this.heardDashboard(from, hb.dashboard);
         this.heardOperator(from, hb.operator, bases);
         this.heardReachable(from, hb.reachable, bases);
         this.heardUsage(from, hb.usage);
@@ -795,6 +835,7 @@ export class KajiLink {
         const offers = this.offers?.();
         const pilots = this.pilotOffers?.();
         const channel = this.ownChannel();
+        const dashboard = this.ownDashboard();
         const operator = this.ownOperator?.();
         const reachable = this.ownReachable(bases);
         this.onReachable?.(this.baseId, reachable);
@@ -810,6 +851,7 @@ export class KajiLink {
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
+          ...(dashboard ? { dashboard } : {}),
           ...(operator ? { operator } : {}),
         });
         return;
@@ -877,6 +919,21 @@ export class KajiLink {
         const answer = this.onPartTransfer
           ? await this.onPartTransfer(from, JSON.parse(body))
           : { status: 403, value: { error: 'this base does not slice parts' } };
+        reply(answer.status, answer.value);
+        return;
+      }
+      // F-087-T11: how this base's printer is, for a base it prints for.
+      if (req.method === 'POST' && req.url === '/kaji/printer') {
+        const answer = this.onPrinterAsk
+          ? await this.onPrinterAsk(from)
+          : { status: 403, value: { error: 'this base has no printer to show' } };
+        reply(answer.status, answer.value);
+        return;
+      }
+      if (req.method === 'POST' && req.url === '/kaji/printer/pause') {
+        const answer = this.onPrinterPause
+          ? await this.onPrinterPause(from, JSON.parse(body))
+          : { status: 403, value: { error: 'this base has no printer to pause' } };
         reply(answer.status, answer.value);
         return;
       }
@@ -1200,15 +1257,25 @@ export class KajiLink {
    * F-121-T04: sends a part message to the slicing base and resolves with its signed answer. Rejects with code EREFUSED
    * (the HTTP status and the base's own reason as the message) or EUNREACHABLE.
    */
-  async sendPartTransfer(peerId: string, message: unknown): Promise<unknown> {
+  sendPartTransfer(peerId: string, message: unknown): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/print', message, PART_TIMEOUT_MS);
+  }
+  /** F-087-T11: asks the base with the printer how it is; rejects as sendPartTransfer does. */
+  askPrinter(peerId: string): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/printer', {}, PRINTER_TIMEOUT_MS);
+  }
+  /** F-087-T16: passes the owner's words to the base with the printer, once; rejects as sendPartTransfer does. */
+  pausePrinter(peerId: string, words: string, id: string): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/printer/pause', { words, id }, PAUSE_TIMEOUT_MS);
+  }
+  private async askPeer(peerId: string, path: string, message: unknown, timeoutMs: number): Promise<unknown> {
     const peer = (await this.bases()).find((b) => b.baseId === peerId && b.status === 'enrolled');
     if (!peer) throw Object.assign(new Error(`${peerId} is not an enrolled base`), { code: 'EREFUSED', status: 404 });
     try {
-      return await this.call(peer, 'POST', '/kaji/print', message, PART_TIMEOUT_MS);
+      return await this.call(peer, 'POST', path, message, timeoutMs);
     } catch (e) {
       const refused = e as { status?: unknown; text?: unknown };
-      if (typeof refused.status !== 'number')
-        throw Object.assign(new Error('part not delivered'), { code: 'EUNREACHABLE' });
+      if (typeof refused.status !== 'number') throw Object.assign(new Error('not delivered'), { code: 'EUNREACHABLE' });
       let reason = `refused (${refused.status})`;
       try {
         const error = (JSON.parse(String(refused.text)) as { error?: unknown }).error;
@@ -1596,6 +1663,7 @@ export class KajiLink {
         const offers = this.offers?.();
         const pilots = this.pilotOffers?.();
         const channel = this.ownChannel();
+        const dashboard = this.ownDashboard();
         const operator = this.ownOperator?.();
         const ownReach = this.ownReachable(bases);
         this.onReachable?.(this.baseId, ownReach);
@@ -1610,6 +1678,7 @@ export class KajiLink {
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
+          ...(dashboard ? { dashboard } : {}),
           ...(operator ? { operator } : {}),
         })) as {
           head: { count: number; serial: number };
@@ -1619,6 +1688,7 @@ export class KajiLink {
           features?: unknown;
           pilots?: unknown;
           channel?: unknown;
+          dashboard?: unknown;
           operator?: unknown;
           reachable?: unknown;
           settings?: unknown;
@@ -1632,6 +1702,7 @@ export class KajiLink {
         this.heardFeatures(peer.baseId, r.features);
         this.heardPilots(peer.baseId, r.pilots);
         this.heardChannel(peer.baseId, r.channel);
+        this.heardDashboard(peer.baseId, r.dashboard);
         this.heardOperator(peer.baseId, r.operator, bases);
         this.heardReachable(peer.baseId, r.reachable, bases);
         this.heardUsage(peer.baseId, r.usage);

@@ -9,10 +9,16 @@ import type { DateLanguage } from './dates.ts';
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
   | 'pr-limit'
+  // F-260-T01: too many check jobs wait on GitHub.
+  | 'github-busy'
   | 'repo-held'
   | 'prerequisite'
   | 'verification'
   | 'pr-check'
+  // B-516-T01: the step itself has an open PR from an earlier job, another agent holds its claim, or it is no longer ready.
+  | 'in-pr'
+  | 'claimed'
+  | 'not-ready'
   | 'owner'
   | 'release'
   | 'card'
@@ -60,11 +66,15 @@ export interface QueueHealth {
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
+    'github-busy': 'starts again by itself once fewer checks wait',
     'repo-held': "starts once the repository's job or lander ends",
     prerequisite: 'starts once the prerequisite is done or merged',
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
     verification: 'starts once the prerequisite is verified',
     'pr-check': "starts once the prerequisite's PR passes its checks",
+    'in-pr': 'starts again once that PR merges or its fix lands',
+    claimed: 'starts the next step; this one is held by another agent',
+    'not-ready': "starts once the step's record is ready for the queue again",
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -77,10 +87,14 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
   it: {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
+    'github-busy': 'riparte da sola quando i controlli in attesa calano',
     'repo-held': 'avvia quando il job o il lander del repository finisce',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
     'pr-check': 'avvia quando la PR del prerequisito passa i controlli',
+    'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
+    claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
+    'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
@@ -93,9 +107,17 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
 };
 
-/** Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run, no job. */
+/**
+ * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
+ * no job. F-260-T01: one that waits while GitHub is busy waits as it should, however long.
+ */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
-  s.control === null && (!s.held || !!s.heldStuck) && s.queue <= count && s.batch !== null && !s.job;
+  s.control === null &&
+  (!s.held || !!s.heldStuck) &&
+  s.queue <= count &&
+  s.batch !== null &&
+  !s.job &&
+  !s.causes.includes('github-busy');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.

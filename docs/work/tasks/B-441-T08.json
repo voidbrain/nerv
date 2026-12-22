@@ -4,10 +4,11 @@
   "parent": "B-441",
   "title": "Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency",
   "goal": "Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Evidence 2026-12-18 ~19:20 CET: Queue 3 showed 'working' with no job since 12:46 UTC (src/queue-idle.ts:98 returns working whenever no idle-since is recorded); Queue 2 showed 'idle, other'. Both waited because their next step depends on an implemented (merged, not verified) step: Q2 F-185-T35 on F-185-T34; Q3 F-181-T41 on F-181-T40 and bricks:F-033-T26. Health reports 'working' only when the queue has a running job; otherwise idle or waiting with the cause 'waits for <step> to be verified (merged in #N)', naming each blocking step and its repo. Tests: a batch with no running job and no idle-since is not working; a next step blocked by an implemented dependency names it; F-240's verify job is the fix the action names when built",
-    "Review of #2000 (2026-12-19): a wait on a merged-but-unverified prerequisite has its own cause 'verification' and action 'starts once the prerequisite is verified' (B-449-T01's test changed from 'prerequisite' to 'verification', a deliberate requirement change); NERV's hold names each cause: 'prerequisite' (another repository), 'verification', 'pr-check' (a failing PR check), 'owner' (an owner step or block). 'working' fully: only while a job runs; a queue paused, stopped, above the count, without a batch or on its first pass waits (B-441-T01's 'need not work is working' test changed, deliberately)"
+    "Review of #2000 (2026-12-19): a wait on a merged-but-unverified prerequisite has its own cause 'verification' and action 'starts once the prerequisite is verified' (B-449-T01's test changed from 'prerequisite' to 'verification', a deliberate requirement change); NERV's hold names each cause: 'prerequisite' (another repository), 'verification', 'pr-check' (a failing PR check), 'owner' (an owner step or block). 'working' fully: only while a job runs; a queue paused, stopped, above the count, without a batch or on its first pass waits (B-441-T01's 'need not work is working' test changed, deliberately)",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2000 merged on green CI (run 50410553731)."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2000 merged on green CI (run 50410553731). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +40,10 @@
     {
       "pr": 2000,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

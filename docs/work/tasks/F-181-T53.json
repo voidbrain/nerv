@@ -4,15 +4,20 @@
   "parent": "F-181",
   "title": "The River keeps band notes while stacked (owner 2026-12-19)",
   "goal": "The River keeps band notes while stacked (owner 2026-12-19)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"keep the band notes\". Bricks 0.37.0 (bricks:F-033-T30) draws no note on a stacked bx-batch-band, and NERV stacks every band by default, so notes such as 'Steps finished · …' and 'waiting for review · …' show only on folded queues",
     "NERV's River sets bx-river's new stackedNote input (bricks:F-033-T45, bricks#543), so every stacked band keeps its note line under its head; it takes Bricks' next build pinned as F-178-T18 allows (tools/check-bricks-pin.mjs: at most 3 days, the release reconciles it) or the next Bricks release, adopted after F-181-T51 (Bricks 0.37.0, NERV#2075)",
     "A browser test that a stacked band shows its note (a failing test first); a screenshot of the live River with stacked bands and their notes",
-    "Do not build until NERV#2075 (F-181-T51) lands. F-181-T51 is not on main yet, so dependsOn cannot name it (work-items check refuses an unknown local step): add F-181-T51 to dependsOn when #2075 lands"
+    "Do not build until NERV#2075 (F-181-T51) lands. F-181-T51 is not on main yet, so dependsOn cannot name it (work-items check refuses an unknown local step): add F-181-T51 to dependsOn when #2075 lands",
+    "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)",
+    "2026-12-21: external prerequisite bricks:F-033-T45 met: shipped in Bricks 0.38.0 (bricks#543), which NERV uses",
+    "2026-12-21: implemented. The code shipped in F-181-T51 (NERV#2075: [stackedNote]=\"true\" on bx-river, Bricks 0.38.0) without a test; this step adds it: test/workshop-river-batch-landing.browser.mjs checks, with every band stacked by default, that queue B's band keeps its note line (en and it, at 1440 px; the test's axe and 390 px runs come after every band is unstacked, so they do not cover the stacked note). Not failing first on main, the code being there already; it fails with [stackedNote] removed (checked locally). Screenshot of the River with stacked bands and their notes: river-adopt-1440.png (local, mock fixture). Not verified on the owner's live River. F-181-T51 is not added to dependsOn: it is implemented, not closed, and the code this step needed is in it",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): the code and its test have evidence (test/workshop-river-batch-landing.browser.mjs, stacked band keeps its note, en and it; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence; on the fixture each stacked band keeps its note line, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png). Left: the acceptance's screenshot of the live River with stacked bands and their notes: owner check in F-181-T59"
   ],
   "dependsOn": [
-    "bricks:F-033-T45"
+    "bricks:F-033-T45",
+    "F-181-T59"
   ],
   "resources": [
     "AGENTS.md"
@@ -31,7 +36,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
+    "reviewed": "2026-12-21",
     "agentHours": 1
   },
   "category": "code",
@@ -39,9 +44,28 @@
     {
       "pr": 2081,
       "note": "records (draft)"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2275,
+      "note": "externalMet or status"
+    },
+    {
+      "pr": 2291,
+      "note": "stacked-note browser test; implemented"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, live screenshot"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "bricks:F-033-T45"
   ]
 }

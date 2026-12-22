@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { CLOUD_MODELS, type CloudModel } from './cloud-models.ts';
+import { CLOUD_MODELS, DEFAULT_OPUS, type CloudModel } from './cloud-models.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
@@ -66,11 +66,13 @@ export interface CloudRoute {
   effort?: Effort;
 }
 export { CLOUD_MODELS, type CloudModel } from './cloud-models.ts';
-/** F-154-T05: the evidence-based default effort per cloud model (Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high). */
+/** F-154-T05: the evidence-based default effort per cloud model (Haiku 5.5 and Opus 5.5 medium, Sonnet 5.5 high).
+    F-259-T01: Opus 5.6 medium, its documented API default. */
 export const DEFAULT_EFFORT: Record<CloudModel, Effort> = {
   'claude-haiku-5-5': 'medium',
   'claude-sonnet-5-5': 'high',
   'claude-opus-5-5': 'medium',
+  'claude-opus-5-6': 'medium',
 };
 /** The effort a cloud call uses: the owner's choice, else the model's default. */
 export function effortFor(model: string, configured?: Effort): Effort {
@@ -418,7 +420,7 @@ export function validateModels(value: unknown): Models {
       throw new Error(`Invalid models.cloud.effort: one of ${EFFORT_LEVELS.join(', ')}.`);
     out.cloud = {
       provider: 'anthropic',
-      model: (c.model as string | undefined) ?? 'claude-opus-5-5',
+      model: (c.model as string | undefined) ?? DEFAULT_OPUS,
       enabled: c.enabled,
       ...(c.monthlyLimitEur !== undefined ? { monthlyLimitEur: c.monthlyLimitEur as number } : {}),
       ...(c.eurPerUsd !== undefined ? { eurPerUsd: c.eurPerUsd as number } : {}),

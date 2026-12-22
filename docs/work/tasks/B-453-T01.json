@@ -4,9 +4,10 @@
   "parent": "B-453",
   "title": "Failing test first: an older settings save's reply never overwrites a newer change",
   "goal": "Failing test first: an older settings save's reply never overwrites a newer change",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A failing browser or unit test first: two settings saves whose replies arrive out of order leave the newer change in place; then the store applies only the reply to its newest save (or serialises saves)."
+    "A failing browser or unit test first: two settings saves whose replies arrive out of order leave the newer change in place; then the store applies only the reply to its newest save (or serialises saves).",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2061 merged on green CI (run 50479792980)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2061 merged on green CI (run 50479792980). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2061,
       "note": "recorded"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

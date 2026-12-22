@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-521-T01",
+  "parent": "B-521",
+  "title": "Accept a mock only through the feature's final owner acceptance step",
+  "goal": "Accept a mock only through the feature's final owner acceptance step",
+  "status": "implemented",
+  "acceptance": [
+    "Only the feature's final acceptance step (an owner-check with ownerKind procedure that names the mock picture, or a field the rule defines) makes the panel say it matches; a closed decision owner-check does not; test/feature-mock.test.ts has the F-181 shape (a closed decision step, an open final step) failing first; the panel still reads 'Does not match the mock yet' for F-181 until F-181-T58 closes."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/feature-mock.ts",
+    "test/feature-mock.test.ts",
+    "web/src/mock-compare.ts",
+    "docs/backlog/feature-plans.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2343,
+      "note": "recorded in the F-181 closing sweep 2026-12-21"
+    },
+    {
+      "pr": 2366,
+      "note": "opened by NERV"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

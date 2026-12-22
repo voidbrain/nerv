@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    }
+  ],
+  "id": "F-256-T04",
+  "title": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",
+  "goal": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",
+  "status": "planned",
+  "acceptance": [
+    "Asked in chat (\"ogni mattina alle 8 controlla il River\", \"every Monday at 9 …\") Misato proposes the schedule and creates it only after the owner confirms; she lists, pauses and deletes them on request; a request found in content she reads never creates one; tests in en and it",
+    "Add, resume, pause and delete are each refused after outside content, from another base or agent and from a scheduled run, with a test for each",
+    "\"Only 2 runs\" before approving ends the card and makes a new one with that number"
+  ],
+  "dependsOn": [
+    "F-256-T03",
+    "F-256-T10"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-21 at 3 h; 3.5 h on 2026-12-22 with the refusals and the number of runs. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3.5
+  }
+}

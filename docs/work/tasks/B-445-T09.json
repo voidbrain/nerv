@@ -4,10 +4,12 @@
   "parent": "B-445",
   "title": "Freeze notes: an owner-named step done by the same queue says so; a failed open-PR read has a test",
   "goal": "Freeze notes: an owner-named step done by the same queue says so; a failed open-PR read has a test",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Review of #2051 (should-fix 2 and 3): a step the owner names on the run that the same queue already did is refused with that reason, not 'taken by another queue or a night draft' (src/queues.ts:245); a test proves a failed open-PR read lets the freeze go ahead with the note that the PRs could not be read (src/runtime-tools.ts:578)",
-    "Notes, not this step: the open-PR read sees the 50 newest open PRs; a docs step named only by a docs-only open PR can still be frozen again"
+    "Notes, not this step: the open-PR read sees the 50 newest open PRs; a docs step named only by a docs-only open PR can still be frozen again",
+    "2026-12-21, implemented (job on queue 1, batch 245): test/queue-closing-join.test.ts (committed first, failing) now expects a step this queue already did, named again, to be refused with where it was taken (namedSteps doneHere, src/queues.ts; src/queue-store.ts); test/queue-verify-close-join.test.ts proves a failed open-PR read freezes anyway with the note that the PRs could not be read. The PR number is added once NERV opens it.",
+    "2026-12-22 (sweep #2391): closed: #2338 merged on green CI (run 50909127961); wired on main: namedSteps doneHere (src/queues.ts, src/queue-store.ts) and the unread open-PR note (src/runtime-tools.ts); test/queue-closing-join.test.ts, test/queue-verify-close-join.test.ts."
   ],
   "dependsOn": [
     "B-445-T05"
@@ -27,15 +29,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2055
+    },
+    {
+      "pr": 2338,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-258-T01",
+  "parent": "F-258",
+  "title": "tools/job-tokens.mjs and npm run job:tokens, with tests on invented transcripts",
+  "goal": "tools/job-tokens.mjs and npm run job:tokens, with tests on invented transcripts",
+  "status": "ready",
+  "acceptance": [
+    "npm run job:tokens (optional --days N, default 14, and --json) prints one report (per-job totals with median/mean/p90, share of jobs that opened each rule or procedure file, top 10% vs rest with tool-output sources, format and check:fast runs with the failing step), read-only, aggregates only: step IDs, repository folder names, tool names, file basenames, check and script names; never transcript text, prompts, command arguments or paths. Tests on invented transcripts prove the numbers and the privacy.",
+    "Ports the logic of the 2026-12-21 ad-hoc analysis (per-job totals with assistant usage deduplicated by message id; procedure reopens; top 10% vs rest; format and check:fast runs with the failing step); the throwaway scripts are not committed. Tool-output tokens are estimated as characters/4. Default window 14 days by transcript modification time; one transcript is one job.",
+    "Cross-reference: 𖣂 NERV:B-523-T02 (the re-measure after the job-rules fix, due 2026-12-28) should run npm run job:tokens -- --days 7 before and after; B-523 was then on open PR #2344; once on main (train #2357), B-523-T02 gained the line (F-258-T02 PR). Relates to F-199-T04 (a service import of per-session token counts into the work-usage store), which this on-demand report does not replace.",
+    "2026-12-22: implemented tools/job-tokens.mjs, npm run job:tokens and test/job-tokens.test.mjs (invented transcripts in a temporary HOME: numbers, window, deduplication, the failing check:fast step, and no prompt text, arguments or paths in text or JSON output). package.json (an adapted harness file) gains one project-only script line. Real data, 14 days, 514 transcripts: first context median 19,826; per job total median 779,650, mean 1,084,231, p90 2,727,108; 79% of jobs opened AGENTS.md by hand; top 10% (52 jobs) use 35% of all tokens; check:fast 524 runs, 222 failed, most on format:check (93) and check:gauntlet-ledger (68)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/job-tokens.mjs",
+    "test/job-tokens.test.mjs",
+    "package.json",
+    "docs/work/records/F-258.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "structured-tools",
+    "regression-design"
+  ],
+  "privacy": "Invented transcripts only in tests; the tool prints aggregates, step IDs, repository folder names, tool names, file basenames and check or script names, never transcript text, prompts, command arguments or paths.",
+  "validation": [
+    "npm run check:fast",
+    "node --test test/job-tokens.test.mjs",
+    "npm run job:tokens"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2348,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

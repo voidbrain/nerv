@@ -20,6 +20,7 @@ import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
+import { JobEventParser, JobEvents, parseRunnerEvents, type JobEventsView } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
@@ -200,7 +201,7 @@ export class CodingJobs {
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
-  private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput }>();
+  private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput; events: JobEvents }>();
   private readonly deps: CodingJobDeps;
   private readonly packageRestarts = new Map<string, number>();
   /** F-228-T05: finished runs whose unknown package waits for the owner's card, by run id (in memory). */
@@ -222,6 +223,17 @@ export class CodingJobs {
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
+  }
+
+  /**
+   * F-216-T01: a run's typed actions, bounded and redacted; a runner whose stream is not parsed has none, with the
+   * reason, and its raw output stays.
+   */
+  jobEvents(runId: string): (JobEventsView & { reason?: string }) | undefined {
+    const job = this.recent.get(runId);
+    if (!job) return undefined;
+    const { reason } = parseRunnerEvents(job.summary.agent, []);
+    return { ...job.events.read(), ...(reason ? { reason } : {}) };
   }
 
   /** F-090-T14: local model slots held by running coding jobs, per model. */
@@ -415,6 +427,8 @@ export class CodingJobs {
       if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(runId);
     };
     const output = new JobOutput();
+    const events = new JobEvents();
+    const parser = new JobEventParser();
     const actor = codingJobActor({
       agent: input.agent,
       model: input.model ?? null,
@@ -434,7 +448,7 @@ export class CodingJobs {
       state: 'running',
       actor,
     };
-    this.recent.set(runId, { summary, output });
+    this.recent.set(runId, { summary, output, events });
     for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
       this.recent.delete(old);
     const controller = new AbortController();
@@ -442,6 +456,7 @@ export class CodingJobs {
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
+      for (const e of parser.finish()) events.add(e);
       this.controllers.delete(runId);
     };
     let reported = false;
@@ -504,6 +519,9 @@ export class CodingJobs {
     }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
+      onMessage: (message: unknown) => {
+        for (const e of parser.feedMessage(message)) events.add(e);
+      },
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };
@@ -513,7 +531,7 @@ export class CodingJobs {
         return input.stepped
           ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, routed)
           : runCodingJobInWorktree(
-              { repoId: repo.id, jobId, prompt: input.prompt },
+              { repoId: repo.id, jobId, prompt: input.prompt, ...(input.stepId ? { stepId: input.stepId } : {}) },
               this.deps.allowlist(),
               runner,
               routed,

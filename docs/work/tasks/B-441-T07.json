@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "Queue health names the standing approval's step limit when it has been used up, not 'other'",
   "goal": "Queue health names the standing approval's step limit when it has been used up, not 'other'",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Failing test first: a queue whose standing approval has used its step limit (10 of 10) reports a cause naming the approval limit and what the owner does (approve a new queue card or raise the limit), not 'other'. Evidence: queue 3 sat idle all night on 2026-12-17/18 with 10 of 10 steps used and health said 'other'."
+    "Failing test first: a queue whose standing approval has used its step limit (10 of 10) reports a cause naming the approval limit and what the owner does (approve a new queue card or raise the limit), not 'other'. Evidence: queue 3 sat idle all night on 2026-12-17/18 with 10 of 10 steps used and health said 'other'.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #1999 merged on green CI (run 50428946848)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 0.75
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1999 merged on green CI (run 50428946848). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 1999,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

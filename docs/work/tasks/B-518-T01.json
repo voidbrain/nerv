@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "parent": "B-518",
+  "id": "B-518-T01",
+  "title": "Reconcile the @voidbrain/bricks pin from the pruned next-build tarball to the npm release ^0.39.0",
+  "goal": "Repair npm ci repo-wide by pinning @voidbrain/bricks to the published npm release range ^0.39.0 and re-resolving the lockfile from the npm registry",
+  "status": "closed",
+  "category": "code",
+  "capabilities": [
+    "typescript",
+    "dependency-reconcile"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "package.json",
+    "package-lock.json",
+    "docs/work/records/B-518.md",
+    "generated:backlog-views"
+  ],
+  "privacy": "Dependency metadata only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm ci",
+    "npm run check:bricks-pin",
+    "npm run typecheck",
+    "npm run build",
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "If NERV used a Bricks component or API that exists only in the next-1d3ba61 prebuild and not in npm 0.38.0, stop and ask the owner to approve a proper Bricks npm release instead of pinning to another prunable next-build"
+  ],
+  "areas": [
+    "frontend"
+  ],
+  "acceptance": [
+    "main pinned @voidbrain/bricks to the Bricks next build https://github.com/voidbrain/bricks/releases/download/next-1d3ba61/voidbrain-bricks-0.38.0.tgz (commit 310cf2126, F-181-T50). That GitHub prerelease was pruned and now 404s, so npm ci failed on every CI runner (Windows shards and local installs). This blocked all NERV landing.",
+    "npm view @voidbrain/bricks version returned 0.38.0 when this was recorded (the dead prebuild carried 0.38.0 too); Bricks 0.39.0 was published to npm the same evening (bricks#574) and is now latest.",
+    "Fix (done by #2325): package.json pins @voidbrain/bricks to ^0.39.0; package-lock.json re-resolved so @voidbrain/bricks resolves from https://registry.npmjs.org/ (not the GitHub tarball). npm ci now succeeds, which proves the 404 is gone.",
+    "Verified on the npm 0.39.0 release: npm run typecheck, npm run build (web build included, which consumes Bricks), npm run check:bricks-pin (a release range is valid), npm run check:fast and all 19 CI checks on #2325 pass. Correction 2026-12-21 (review of #2325): an earlier wording said NERV used no Bricks API that lived only in the prebuild. That was false: the River's segmented train-jobs meter (F-181-T50) needs bx-meter segments that shipped only in 0.39.0, which is why ^0.38.0 failed CI and the pin moved to ^0.39.0; the escalation did apply.",
+    "Bricks 0.39.0 folds in F-033-T39 (asked for by B-356-T01; changed in bricks#569, shipped in the 0.39.0 release bricks#574; bricks#513 only recorded it): bx-icon-button shows its tooltip on hover and keyboard focus (a key-up on the button), never on focus by script. test/workshop-list-controls.browser.mjs's touch variants focused wg-menu by script and timed out waiting for the tooltip; they now focus it and send a key-up (Shift), as Bricks' own e2e does. The requirement checked (B-398 tooltip readable, B-402 inside the page) is unchanged; only the trigger follows Bricks.",
+    "2026-12-21, review: Review: design-reviewer (Opus, fresh context), retroactive after merge (the review rule for a P1 was missed before #2325 merged), verdict CHANGES on records only, posted on #2325 (comment 7928424287). Code and test sound: lockfile resolves 0.39.0 from registry.npmjs.org with matching integrity, nothing else moved, 0.39.0 has npm provenance and no install scripts; the Shift key-up trigger keeps B-398 and B-402 proven on touch (any key-up but Escape/Enter/Space shows the tooltip); a real tap fires mouseenter, so touch users see tooltips, no regression. The three wrong record facts are corrected here.",
+    "2026-12-22 (sweep #2391): closed: #2325 merged on green CI (run 50901119366); package.json pins ^0.39.0, the lockfile resolves it from registry.npmjs.org, and every CI job since installs with it; its retroactive review asked only for record corrections, made in #2342."
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "One dependency line plus a lockfile re-resolve and the standard checks. Estimated 2026-12-21 at agent speed, not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 2325,
+      "note": "done by #2325"
+    },
+    {
+      "pr": 2342,
+      "note": "recorded"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ]
+}

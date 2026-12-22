@@ -1,3 +1,4 @@
+import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
@@ -75,13 +76,28 @@ export function withRemoteResults(reply: string, results: string[], lang: 'it' |
   if (unsure) return `${words.unsure}\n${results.join('\n')}\n\n${reply}`;
   return `${reply}\n\n${results.join('\n')}`;
 }
+/**
+ * F-087-T16: a resume on the base with the printer. That base says in words what the printer confirmed; a refusal keeps
+ * its reason; anything else may have reached the printer.
+ */
+function resumeOutcomeText(base: string, result: Record<string, unknown>, language: 'it' | 'en'): string {
+  const words = printerControlWords(language);
+  const line = (result.result as { line?: unknown } | undefined)?.line;
+  const refused = result.refused ?? (result.outcome === 'reject' && !result.error ? result.reason : undefined);
+  if (typeof refused === 'string') return `A1 (${base}): ${words.not.resume} ${refused.slice(0, 300)}`;
+  if (result.outcome === 'grant' && typeof line === 'string') return `A1 (${base}): ${line.slice(0, 600)}`;
+  return `A1 (${base}): ${words.unknown.resume}`;
+}
+
 /** What the owner reads when another base answered a kaji.run (F-036 slice 3b). */
 export function remoteOutcomeText(
   base: string,
   tool: string,
   result: Record<string, unknown>,
   args: Record<string, unknown> = {},
+  language: 'it' | 'en' = 'en',
 ): string {
+  if (tool === 'printer.resume' && result.outcome !== 'approval') return resumeOutcomeText(base, result, language);
   if (typeof result.refused === 'string') return `${base} did not run ${tool}: ${result.refused}.`;
   const o = result.outcome;
   // In plain words (B-011): the item's title or text, from the result or the action's arguments, never raw JSON.
@@ -293,10 +309,12 @@ export interface StoreApi {
   queuesRan?(): number;
   /** B-439-T06: each runner's newest queue job start, so /api/usage can say a usage source stopped. */
   runnerLastStarts?(): Map<string, string>;
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
+  codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
-  landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
+  landingZone?(named?: readonly { repo: string; pr: number }[]): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
   /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
@@ -469,6 +487,8 @@ export interface StoreApi {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
+      quoted?: boolean;
     },
   ): Promise<ChatReply>;
   queueStatus?(): QueueSnapshot;
@@ -533,6 +553,8 @@ export interface StoreApi {
   changeModels?(change: ModelChange): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   /** Kaji bases with their live status (F-036): online when heard from within the last 90 s. */
   bases?(): Promise<(BaseEntry & { lastSeen: string | null; online: boolean; self: boolean })[]>;
+  /** F-163-T01: this base's id and the other enrolled bases' dashboard origins, the last known, at once. */
+  dashboards?(): { self?: string; origins: string[] };
   /** F-070: authenticated public operator directory (no private channel IDs). */
   operators?(): Promise<PublicOperatorInfo[]>;
   resolveOperator?(query: string): Promise<OperatorResolution>;

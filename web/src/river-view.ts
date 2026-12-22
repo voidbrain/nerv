@@ -17,17 +17,21 @@ import {
 } from '@angular/core';
 import {
   BxIconButton,
+  BxLandingBoard,
   BxRiver,
-  BxSelect,
   BxToolbar,
   BxToolbarOverflow,
   BxToolbarGroup,
   BxTrainPanel,
   workGraphAreaStyle,
+  type LandingBoardLabels,
+  type LandingLander,
   type RiverBatch,
   type RiverChange,
+  type RiverGroupBy,
   type RiverPoolView,
   type RiverQueue,
+  type RiverReturn,
   type RiverTrain,
   type RiverWhatIf,
   type RiverWhatIfView,
@@ -41,7 +45,8 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
-  shownSteps,
+  knownWaitEnds,
+  repoLanding,
   heldSkipSteps,
   laneStatus,
   laneRuns,
@@ -53,7 +58,6 @@ import {
   type KeptStep,
   type PastBatchInput,
   type RiverStepTime,
-  type PoolZoom,
   type RiverFound,
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
@@ -61,8 +65,10 @@ import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
-import type { LandingTrainView } from '../../src/landing-zone.ts';
-import { batchLanding, landingParts, type BatchLanding } from '../../src/batch-landing.ts';
+import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
+import { landingBoard, prQueues } from '../../src/landing-board.ts';
+import { riverReturns } from '../../src/river-returns.ts';
+import { batchLanding, landingParts, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
 import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
@@ -98,11 +104,19 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
+import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
-const FOLD_KEY = 'nerv.river.folded';
-const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
+/**
+ * F-238-T07 (compact-1440.png): the cards opened on this device, batches by their label ("Q-01·14"), landers and trains
+ * by their River id; every other card is compact.
+ */
+const OPEN_CARDS_KEY = 'nerv.river.openCards';
+/** F-238-T04: how long the River waits for its first landing read, so that the landers have their place from the start. */
+const FIRST_READ_MS = 1000;
+/** The same for a later read, before the River says that its landers are old. */
+const SLOW_READ_MS = 5000;
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
@@ -118,13 +132,12 @@ function storedOpenGroups(): string[] | null {
   }
 }
 
-/** B-338: the queues folded to their counts on this device, by number. */
-function storedFolds(): number[] {
+function storedOpenCards(): string[] {
   try {
-    // The queues stacked as cards before B-338 made the cards the default: that choice no longer applies.
-    localStorage.removeItem('nerv.river.stacked');
-    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
+    // The choices kept before the River opened compact: they said which cards were folded.
+    localStorage.removeItem('nerv.river.folded');
+    const v = JSON.parse(localStorage.getItem(OPEN_CARDS_KEY) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
   }
@@ -147,7 +160,7 @@ function storedFlag(key: string): boolean {
  * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
  * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
- * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is left out with its
+ * B-352: the Now button sits on the River's toolbar; bx-river's own tools row is left out with its
  * `tools` input (🧱 Bricks:B-054, B-352-T02) and Now calls its toNow(). B-353: the Find field drops the page's base label margins.
  * B-435-T03: until 🧱 Bricks:B-076 fixes its pool (B-435-T05 drops this), the River passes no milestone of a collapsed group and wraps a time label
  * longer than the pool's time column.
@@ -157,9 +170,9 @@ function storedFlag(key: string): boolean {
   imports: [
     AssignMenu,
     BxIconButton,
+    BxLandingBoard,
     BxRiver,
     NgTemplateOutlet,
-    BxSelect,
     BxToolbar,
     BxToolbarOverflow,
     BxToolbarGroup,
@@ -194,18 +207,7 @@ function storedFlag(key: string): boolean {
               />
             </form>
           </bx-toolbar-group>
-          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is left out), + Queue. -->
-          <bx-toolbar-group>
-            <span class="rv-field rv-zoom"
-              ><span aria-hidden="true">{{ t().rvZoom }}:</span>
-              <bx-select
-                data-testid="rv-zoom"
-                [options]="zoomOptions()"
-                [ariaLabel]="t().rvZoom"
-                [value]="zoom()"
-                (valueChange)="setZoom($event)"
-            /></span>
-          </bx-toolbar-group>
+          <!-- The mock's one row: Find a step, Stack all, Now (bx-river's own row is left out), + Queue; no Zoom. -->
           <bx-toolbar-group>
             @if (wide()) {
               <ng-container [ngTemplateOutlet]="stackAll" />
@@ -225,7 +227,7 @@ function storedFlag(key: string): boolean {
               <ng-container [ngTemplateOutlet]="lines" />
             </bx-toolbar-group>
           } @else {
-            <!-- On a phone (mock2-390.png) the row is Find, Zoom, Now, Plan and ⋯: Stack all, the lines switch and
+            <!-- On a phone (mock2-390.png) the row is Find, Now, Plan and ⋯: Stack all, the lines switch and
                  + Queue wait behind ⋯ (🧱 Bricks bx-toolbar-overflow). -->
             <bx-toolbar-group>
               <bx-toolbar-overflow data-testid="rv-more" [label]="t().rvMore">
@@ -282,6 +284,10 @@ function storedFlag(key: string): boolean {
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       <nerv-queue-menu (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
+      <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
+      @if (!opened()) {
+        <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
+      } @else {
       <bx-river
         class="rv-river"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
@@ -290,6 +296,7 @@ function storedFlag(key: string): boolean {
         [trains]="trains()"
         [nowLabel]="nowLabel()"
         [nowTime]="nowTime()"
+        [next]="t().rvNextBand"
         [(poolView)]="poolView"
         [poolRowLimit]="5"
         [blockers]="blockers()"
@@ -300,7 +307,9 @@ function storedFlag(key: string): boolean {
         [stacked]="stackedBatches()"
         [stackedNote]="true"
         [openGroups]="openGroups()"
-        [(zoom)]="zoom"
+        [(groupBy)]="groupBy"
+        [allLines]="dependencyLines()"
+        [returns]="returns()"
         [tools]="false"
         (openGroupsChange)="keepOpenGroups($event)"
         [changes]="whatIfView().changes"
@@ -315,7 +324,22 @@ function storedFlag(key: string): boolean {
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
-      />
+      >
+        <!-- Above the now line, in place of bx-river's Landing zone. -->
+        <bx-landing-board
+          bx-river-landing
+          data-testid="rv-board"
+          [headingLevel]="3"
+          [landers]="board()"
+          [labels]="boardLabels()"
+          [trainDetails]="true"
+          [stackable]="true"
+          [stacked]="stackedCards()"
+          (stackToggle)="cardStackToggle($event)"
+          (trainOpen)="openTrain($event)"
+        />
+      </bx-river>
+      }
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
@@ -412,10 +436,6 @@ function storedFlag(key: string): boolean {
       }
     </div>
   `,
-  // B-458-T01: Bricks cuts a stacked card's second line with an ellipsis, so a carried step's reason pushed its hours
-  // and finish out of view; the styles let that line wrap, so it always ends with them and the reason stays readable.
-  // An override of Bricks' internal classes (.bx-sc-two .bx-sc-meta-text) until 🧱 Bricks:B-077-T02 adds a wrap option
-  // (docs/design/ui-families.md).
   styles: `
     .rv-wrap {
       display: grid;
@@ -428,7 +448,7 @@ function storedFlag(key: string): boolean {
       font-size: 0.85rem;
       color: var(--text);
       /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
-         Bricks resolve its component tokens (the Zoom select's colours) from these instead of its light base. */
+         Bricks resolve its component tokens (the plan's selects) from these instead of its light base. */
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
@@ -442,15 +462,20 @@ function storedFlag(key: string): boolean {
       --bx-ok: var(--ok);
       --bx-warn: var(--warn);
       --bx-danger: var(--danger);
+      /* The arrows of the landing board and the areas' colours, on the workspace's series tokens. */
+      --bx-series-blue: var(--blue);
+      --bx-series-green: var(--green);
+      --bx-series-orange: var(--orange);
+      --bx-series-violet: var(--eva01);
     }
     @media (min-width: 900px) {
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
-      /* The plan column has the mock's width (mock2-1440.png: about 400 px), so its calendar's Week | Month, Nights and
-         Me keep to one row whatever the system font. */
+      /* 370 px leaves the River its four queues at 1440 px, a line back to a batch between them too; 320 px, the drawing's,
+         waits for the panels to be Bricks' dock. */
       .rv-wrap:has(.rv-plan) {
-        grid-template-columns: minmax(0, 1fr) 400px;
+        grid-template-columns: minmax(0, 1fr) 370px;
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
@@ -536,6 +561,8 @@ function storedFlag(key: string): boolean {
     }
     .rv-river {
       min-inline-size: 0;
+      /* As drawn, a batch's status leaves its count and hours whole in a narrow column. */
+      --bx-badge-padding: 2px var(--bx-space-1);
     }
     /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
        label wraps inside the column instead (see the class comment). */
@@ -544,11 +571,16 @@ function storedFlag(key: string): boolean {
       text-wrap: balance;
       text-align: end;
     }
-    /* A stacked card's second line wraps, not cut (see the comment above the styles). */
+    /* The page's own paragraph size is not the board's: a lander's and a train's name are the size of their card. */
+    .rv-river ::ng-deep bx-landing-board p {
+      font-size: inherit;
+    }
+    /* A stacked card's second line is one line: what the step is gives way, its finish never. */
+    .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-row-state {
+      flex: 0 1 auto;
+    }
     .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-meta-text {
-      white-space: normal;
-      overflow-wrap: anywhere;
-      text-align: end;
+      flex: none;
     }
     /* The arrow is drawn, not read: the button's name stays its word. */
     .rv-now::before {
@@ -565,6 +597,30 @@ function storedFlag(key: string): boolean {
       margin: 0;
     }
     .rv-found {
+      color: var(--muted);
+    }
+    /* Its line is always kept free over the River, so that saying it moves nothing. */
+    .rv-wrap {
+      position: relative;
+      padding-block-start: 1.5rem;
+    }
+    /* From 900 px the grid's own gap gives most of that room, unless a search answer has its line there. */
+    @media (min-width: 900px) {
+      .rv-wrap:has(> .rv-found:empty) {
+        padding-block-start: 0.5rem;
+      }
+    }
+    .rv-unread {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      margin: 0;
+      color: var(--warn);
+      line-height: 1.5rem;
+      white-space: nowrap;
+    }
+    .rv-reading {
+      margin: 0;
       color: var(--muted);
     }
     .rv-found:empty {
@@ -602,10 +658,32 @@ function storedFlag(key: string): boolean {
       color: var(--text);
       font: inherit;
     }
+    /* The mock's Find field, about 150 px (mock2-1440.png). */
     .rv-input {
       margin: 0;
-      inline-size: 12rem;
+      inline-size: 9.5rem;
       max-inline-size: 100%;
+    }
+    /* From 900 px the Find field gives up its width first (to 5rem) and only then does the row wrap: every
+       box sizes for Find at 5rem, then grows; the room left widens Find to the mock's width. */
+    @media (min-width: 900px) {
+      .rv-tools {
+        flex-grow: 1;
+        justify-content: flex-end;
+      }
+      .rv-tools bx-toolbar {
+        flex-grow: 1;
+        justify-content: flex-end;
+      }
+      .rv-tools bx-toolbar-group:first-child {
+        flex: 1 1 auto;
+        inline-size: 5rem;
+        max-inline-size: 9.5rem;
+      }
+      .rv-find,
+      .rv-input {
+        inline-size: 100%;
+      }
     }
     .rv-btn[aria-pressed='true'] {
       border-color: var(--accent);
@@ -626,8 +704,7 @@ function storedFlag(key: string): boolean {
     .rv-tools {
       letter-spacing: normal;
     }
-    /* On a phone the mock's one row: Find, Zoom, Now, Plan and ⋯, close together with no separators; the zoom
-       select keeps its name (its label is drawn on a wide screen only). */
+    /* On a phone the mock's one row: Find, Now, Plan and ⋯, close together with no separators. */
     @media (max-width: 899px) {
       .rv-tools {
         --bx-toolbar-gap: var(--bx-space-1);
@@ -645,12 +722,6 @@ function storedFlag(key: string): boolean {
       .rv-find,
       .rv-input {
         inline-size: 100%;
-      }
-      .rv-zoom > span {
-        display: none;
-      }
-      .rv-zoom bx-select {
-        inline-size: 4.5rem;
       }
     }
     /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */
@@ -703,12 +774,15 @@ export class RiverView {
   readonly repos = input<readonly RepoName[]>([]);
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
-  /** F-181-T29: whether the dependency lines are drawn; the order lines (one batch to the next in a queue) always are. */
-  readonly dependencyLines = model(true);
+  /**
+   * F-181-T29: whether every dependency and order line is drawn; off (the approved drawing), only those of the card
+   * picked, focused or under the pointer.
+   */
+  readonly dependencyLines = model(false);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
-  /** F-191-T13: scroll the Landing zone into view once, as soon as a train in flight is drawn. */
+  /** F-191-T13: scroll the landing board into view once, as soon as a train in flight is drawn. */
   readonly atLanding = input(false);
 
   private readonly lang = inject(Language);
@@ -779,20 +853,31 @@ export class RiverView {
       if (this.selected() !== null) this.openedTrain.set(null);
     });
     void this.viewsStore.read();
-    // F-191-T13: the agenda's train line: once a train in flight is drawn, its Landing zone scrolls into view.
+    // F-191-T13: the agenda's train line: once a train in flight is drawn, the landing board scrolls into view.
     let landed = false;
+    // Once the reader has scrolled or pressed a key, the view is theirs: a late read never moves it.
+    const acted = () => (landed = true);
+    const left = new AbortController();
+    this.destroyRef.onDestroy(() => left.abort());
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown'])
+      document.addEventListener(type, acted, { capture: true, once: true, signal: left.signal });
     effect(() => {
-      if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
+      if (landed || !this.atLanding() || !this.opened() || !this.trains().some((x) => !x.landed)) return;
       landed = true;
       afterNextRender(
-        () =>
-          this.host.nativeElement.querySelector('bx-river [data-zone="landing"]')?.scrollIntoView({ block: 'start' }),
+        () => this.host.nativeElement.querySelector('[data-testid="rv-board"]')?.scrollIntoView({ block: 'start' }),
         { injector: this.injector },
       );
     });
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
+    const media = matchMedia('(min-width: 900px)');
     afterNextRender(() => {
-      const media = matchMedia('(min-width: 900px)');
+      const widen = () => this.wide.set(media.matches);
+      media.addEventListener('change', widen);
+      widen();
+      this.destroyRef.onDestroy(() => media.removeEventListener('change', widen));
+    });
+    const measure = () => {
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
       this.scrollBox.set(box);
@@ -845,18 +930,25 @@ export class RiverView {
       const swaps = new MutationObserver(fit);
       const river = this.host.nativeElement.querySelector('bx-river');
       if (river) swaps.observe(river, { childList: true });
+      // On a phone the box's max height is written after the river's tabs moved, and changes no size by itself.
+      if (box) swaps.observe(box, { attributeFilter: ['style'] });
       fit();
-      const widen = () => this.wide.set(media.matches);
-      media.addEventListener('change', widen);
-      widen();
       this.destroyRef.onDestroy(() => {
         sizes.disconnect();
         removeEventListener('resize', fit);
         swaps.disconnect();
         if (box) box.style.overflow = '';
-        media.removeEventListener('change', widen);
       });
+    };
+    // Measured once the River is drawn, after its first landing read.
+    let measured = false;
+    effect(() => {
+      if (measured || !this.river()) return;
+      measured = true;
+      afterNextRender(measure, { injector: this.injector });
     });
+    const waited = setTimeout(() => this.opened.set(true), FIRST_READ_MS);
+    this.destroyRef.onDestroy(() => clearTimeout(waited));
     // The full-screen plan is modal: the view behind it does not scroll while it is open.
     effect(() => {
       const box = this.scrollBox();
@@ -936,16 +1028,111 @@ export class RiverView {
         );
       })
       .catch(() => this.prLandings.set(null));
+    // A read that fails, or is slow, keeps the last good landers and trains, and the line over the River says so.
+    const slow = setTimeout(() => this.unread.set(true), this.opened() ? SLOW_READ_MS : FIRST_READ_MS);
     void this.session
       .request('landing-zone')
-      .then((r) => this.landing.set((r as { trains?: LandingTrainView[] }).trains ?? []))
-      .catch(() => {
-        /* not read: the Landing zone stays empty */
+      .then((r) => {
+        const view = r as LandingZoneView;
+        this.unread.set(view.state !== 'ready');
+        if (view.state !== 'ready') return;
+        this.zone.set(view);
+        this.landing.set(view.trains);
+        this.landersReadAt.set(Date.now());
+      })
+      .catch(() => this.unread.set(true))
+      .finally(() => {
+        clearTimeout(slow);
+        this.opened.set(true);
       });
   }
 
-  /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
+  /**
+   * F-238-T04 (owner 2026-12-22): the River is drawn with its landers in place: after the first landing read, or
+   * FIRST_READ_MS. From then on nothing that arrives moves the now line (🧱 Bricks:B-096-T01).
+   */
+  protected readonly opened = signal(false);
+  /** F-191-T03: the merge trains from gh, for the landing board (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
+  /** F-238-T04: whether the last landing read failed or is late, and when one last answered. */
+  private readonly unread = signal(false);
+  private readonly landersReadAt = signal<number | null>(null);
+  protected readonly unreadWords = computed(() => {
+    const at = this.landersReadAt();
+    if (!this.unread()) return '';
+    return at === null ? this.t().rvUnread : this.t().rvUnreadKept.replace('{time}', this.clock(at));
+  });
+  private readonly zone = signal<Extract<LandingZoneView, { state: 'ready' }> | null>(null);
+  /** F-238-T04: the landing board: each repository's lander with what it waits on, its queues and its trains. */
+  protected readonly board = computed((): LandingLander[] => {
+    const zone = this.zone();
+    if (!zone) return [];
+    const t = this.t();
+    const check = (c: { name: string; url: string }) => (c.url ? { name: c.name, href: c.url } : c.name);
+    const failed = new Map(
+      zone.prs.map((p) => {
+        const runs = new Map(p.runs?.map((r) => [r.name, r.url]));
+        return [`${p.repo}#${p.number}`, p.failed.map((name) => check({ name, url: runs.get(name) ?? '' }))];
+      }),
+    );
+    return landingBoard(zone, this.storeSteps(), t).map((l) => {
+      const { mark, name } = repoMark(this.repos(), l.repo);
+      const link = (pr: number) => ({
+        label: `#${pr}`,
+        href: `https://github.com/voidbrain/${l.repo}/pull/${pr}`,
+        from: from(pr),
+        failedChecks: failed.get(`${l.repo}#${pr}`) ?? [],
+      });
+      const from = (pr: number) => (l.queuesOf.get(pr) ?? []).map((q) => this.queueName(q)).join(', ');
+      return {
+        id: l.repo,
+        // On a phone it is its tab's name too, "🧱 Bricks" as drawn, so that the tabs keep to one row.
+        repository: this.river()?.narrow() ? name : t.rvLbName.replace('{project}', name),
+        ...(mark === name ? {} : { mark }),
+        queues: l.queues.map((q) => this.queueName(q)),
+        waiting: l.waiting.map((w) => ({ ...link(w.number), why: w.why, state: w.state })),
+        trains: l.trains.map((x) => ({
+          ...this.drawnTrain(x, false),
+          // The card is its repository's and each PR says its own state: no project, check or count is said twice.
+          label: t.rvTrain.replace('{project}', '').replace('{n}', String(x.number)),
+          expectedMerge: this.mergesAt(x),
+          failedChecks: x.failed.map(check),
+          prs: x.prs.map((p) => ({ ...link(p.number), state: p.checks ?? x.checks, merged: p.merged })),
+        })),
+        noTrain: t.rvLbNoTrain,
+        noTrainReason: l.noTrainReason,
+      };
+    });
+  });
+  protected readonly boardLabels = computed((): Partial<LandingBoardLabels> => {
+    const t = this.t();
+    return {
+      board: t.rvLbBoard,
+      landers: t.rvLbLander,
+      trains: t.rvLbTrains,
+      fedBy: t.rvLbFedBy,
+      waitingOn: t.rvLbWaitingOn,
+      waitingCount: t.rvLbCount,
+      states: { passed: t.rvJobPassed, running: t.rvJobRunning, failed: t.rvJobFailed, waiting: t.rvPrWaiting },
+      checksOf: t.rvLbChecks,
+      failedChecks: t.rvLbFailed,
+      checkFailed: t.rvLbFailedOne,
+      checksFailed: t.rvLbFailedMany,
+      newTab: t.rvNewTab,
+      details: t.rvLbDetails,
+      more: t.rvLbMore,
+      less: t.rvLbLess,
+      needsWork: t.rvLbNeedsWork,
+      needWork: t.rvLbNeedWork,
+      prCount: t.rvLbPr,
+      prsCount: t.rvLbPrs,
+      from: t.rvLbFedBy,
+      stack: t.rvStack,
+      // F-238-T08: a return line in words, on the card it leaves.
+      fixedIn: t.rvReturnFixedIn,
+      nobody: t.rvReturnNobody,
+    };
+  });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
   private readonly prLandings = signal<readonly PrLanding[] | null>(null);
   /**
@@ -961,6 +1148,20 @@ export class RiverView {
       if (l) out.set(id, l);
     };
     for (const b of this.plan()) if (b.zone === 'running' && b.status === 'done') add(b.id, kept.get(b.queue) ?? []);
+    for (const b of [...this.pastKept(), ...this.closedKept()]) add(`q${b.queue}-p${b.batch}`, b.steps);
+    return out;
+  });
+  /** F-238-T03: each done step's PR and its state in words, by its batch's River id and its own, for its tick. */
+  private readonly tickDetails = computed(() => {
+    const t = this.t();
+    const byKey = new Map((this.prLandings() ?? []).map((p) => [`${p.repo}#${p.number}`, p]));
+    const out = new Map<string, string>();
+    const add = (id: string, steps: readonly { step: string; state: string; pr?: number | null }[]) => {
+      for (const s of steps)
+        if (s.state === 'done' && typeof s.pr === 'number')
+          out.set(`${id} ${s.step}`, stepPrLine(s.pr, byKey.get(`${s.step.split(':')[0]}#${s.pr}`), t));
+    };
+    for (const [queue, steps] of this.kept()) add(`q${queue}-b1`, steps);
     for (const b of [...this.pastKept(), ...this.closedKept()]) add(`q${b.queue}-p${b.batch}`, b.steps);
     return out;
   });
@@ -994,92 +1195,121 @@ export class RiverView {
     return l ? this.landingLine(l) : null;
   });
   protected readonly trains = computed((): RiverTrain[] => {
-    const t = this.t();
+    // The past goes down to now, whatever its repository; the reader's lists come one repository at a time.
+    const landed = this.landing()
+      .filter((x) => x.landed)
+      .sort((a, b) => (a.mergedAt ?? '').localeCompare(b.mergedAt ?? ''));
+    // A lander with no train PR yet is its card on the landing board, not a train.
+    const open = this.landing().filter((x) => !x.landed && x.number !== null);
+    return [...landed, ...open].map((x) => this.drawnTrain(x, this.several()));
+  });
+  /** A train names its project only when trains of more than one project are drawn; each PR cell always does. */
+  private readonly several = computed(() => new Set(this.landing().map((x) => x.repo)).size > 1);
+  /** The past's count, today's trains only (🧱 Bricks:B-096-T01 folds the past to its last train and opens it). */
+  private readonly landedToday = computed(() => {
+    const n = this.landing().filter((x) => x.landed && isoDay(Date.parse(x.mergedAt!)) === this.today).length;
+    return this.t().rvPastToday.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n));
+  });
+  /** "~11:20" on a train's card, the day too when it is not today; none for a failed train, or one later than that. */
+  private mergesAt(x: LandingTrainView): string | undefined {
+    const at = x.checks === 'failed' ? null : expectedMerge(x, this.repoHours(x.repo));
+    if (at === null || at < Date.now()) return undefined;
     const lang = this.language();
-    const time = (at: string | null) => (at ? formatDate(at, lang).time : '');
-    // A train names its project only when trains of more than one project are drawn; each PR cell always does.
-    const several = new Set(this.landing().map((x) => x.repo)).size > 1;
-    return this.landing().map((x) => {
-      const { mark, name } = repoMark(this.repos(), x.repo);
-      // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
-      const run = x.failed.find((c) => c.url)?.url;
-      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet; F-191-T13: NERV's own landing too.
-      const train = (
-        x.nerv ? t.rvNervLanding : x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number))
-      )
-        .replace('{project}', several ? name : '')
-        .trim();
-      // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
-      const hours = this.store.landingRepos()?.[x.repo] ?? this.store.landingHours();
-      const expected =
-        !x.landed && x.startedAt && typeof hours === 'number'
-          ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, this.now, lang))
-          : null;
-      // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
-      const head =
-        x.landed && x.mergedAt ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt)) : train;
-      return {
-        id: `${x.repo}#${x.number ?? 'lander'}`,
-        label: x.failed.length ? `${head} · ${x.failed.map((c) => c.name).join(', ')}` : head,
-        state: x.checks,
-        // The mock's cells: project icon, "NERV#1473", the PR's title and its own checks in words (🧱 Bricks 0.31.0).
-        prs: x.prs.map((p) => ({
-          label: `${name}#${p.number}`,
-          state: p.checks ?? x.checks,
-          href: run ?? `https://github.com/voidbrain/${x.repo}/pull/${p.number}`,
-          merged: p.merged,
-          ...(mark === name ? {} : { projectMark: mark }),
-          ...(p.title ? { title: p.title } : {}),
-          // F-181-T46: a running PR says its checks done of total (the train's jobs, when the store has them).
-          ...(x.jobs?.length && (p.checks ?? x.checks) === 'running'
-            ? { checksDone: x.jobs.filter((j) => j.state === 'passed').length, checksTotal: x.jobs.length }
-            : {}),
-        })),
-        ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
-        // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
-        ...(x.jobs?.length
-          ? { jobs: x.jobs.map((j) => ({ name: j.name, state: j.state, ...(j.url ? { href: j.url } : {}) })) }
-          : {}),
-        ...(x.reruns ? { reruns: x.reruns } : {}),
-        ...(expected ? { expectedMerge: expected } : {}),
-        ...(!x.landed && x.startedAt ? { started: time(x.startedAt) } : {}),
-      };
+    const today = isoDay(at) === this.today;
+    return `~${today ? formatDate(new Date(at).toISOString(), lang).time : nearWhen(at, this.now, lang)}`;
+  }
+  private drawnTrain(x: LandingTrainView, several: boolean, panel = false): RiverTrain {
+    const { mark, name } = repoMark(this.repos(), x.repo);
+    const train = riverTrain(x, {
+      t: this.t(),
+      lang: this.language(),
+      repos: this.repos(),
+      hours: this.repoHours(x.repo),
+      now: this.now,
+      several,
+      panel,
+    });
+    // F-238-T04 (owner 2026-12-22): every train shows its project's icon, its name for the hover and a screen reader.
+    const marked = { ...train, ...(mark === name ? {} : { mark, project: name }) };
+    if (!x.landed) return marked;
+    // The past's line (matrix-1440.png): ✓, the queues its batches came from, and its day only when it is not today.
+    const t = this.t();
+    const from = prQueues(this.storeSteps(), x.repo, x.members).map((q) => this.queueName(q));
+    return {
+      ...marked,
+      label: [
+        '✓ ' +
+          t.rvTrainLanded
+            .replace(
+              '{train}',
+              t.rvTrain
+                .replace('{project}', mark === name ? name : '')
+                .replace('{n}', String(x.number))
+                .trim(),
+            )
+            .replace('{time}', formatDate(x.mergedAt!, this.language()).time),
+        ...(from.length ? [`${t.rvLbFedBy} ${from.join(', ')}`] : []),
+      ].join(' · '),
+      ...(isoDay(Date.parse(x.mergedAt!)) === this.today ? { day: undefined } : {}),
+    };
+  }
+  /** F-238-T08: the lines of work that goes back down the River, only where both ends are known (src/river-returns.ts). */
+  protected readonly returns = computed((): RiverReturn[] => {
+    const repos = this.repos();
+    const kept = new Map([...this.kept()].map(([q, steps]) => [q, new Map(steps.map((s) => [s.step, s]))]));
+    const plan = [...(this.whatIfPlan()?.plan ?? this.plan())].sort((a, b) => a.round - b.round);
+    const end = (id: string) => {
+      const b = plan.find((x) => x.id === id);
+      return { id, label: b ? this.label(b) : id };
+    };
+    const batches = plan.map((b) => ({
+      id: b.id,
+      steps: b.steps.map((s) => {
+        const of =
+          b.zone === 'running' ? (kept.get(b.queue)?.get(s.id) as { pr?: number | null } | undefined) : undefined;
+        return { id: s.id, done: s.done, skipped: s.skipped, pr: of?.pr ?? null };
+      }),
+    }));
+    return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs()).map((r): RiverReturn => {
+      const repo = r.kind === 'fix' ? r.repo : r.step.slice(0, r.step.indexOf(':'));
+      const { mark, name } = repoMark(repos, repo);
+      const marked = mark === name ? {} : { mark };
+      if (r.kind === 'carry')
+        return {
+          kind: 'carry',
+          what: this.cardIds().get(r.step) ?? refName(repos, r.step),
+          ...marked,
+          from: end(r.from),
+          to: end(r.to),
+        };
+      const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
+      return { kind: 'fix', what: `#${r.pr}`, ...marked, from: { id: `${r.repo}#${r.train}`, label }, to: end(r.to) };
     });
   });
+  /** The store's batches with their steps' PRs: the running ones, then the past. */
+  private readonly storeSteps = computed(() => [
+    ...[...this.kept()].map(([queue, steps]) => ({ queue, steps })),
+    ...this.pastKept(),
+    ...this.closedKept(),
+  ]);
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
   private readonly river = viewChild(BxRiver);
+  private readonly landers = viewChild(BxLandingBoard);
   /** B-356-T01: the open train with its project and the batches it carried. */
   protected readonly trainPanel = computed(() => {
     const id = this.openedTrain();
-    const train = this.trains().find((x) => x.id === id);
-    if (!train) return null;
-    const { mark, name } = repoMark(this.repos(), train.id.split('#')[0]);
+    const x = this.landing().find((l) => trainId(l) === id);
+    if (!x) return null;
+    const train = this.drawnTrain(x, this.several(), true);
+    const { mark, name } = repoMark(this.repos(), x.repo);
     return {
       train,
       project: mark === name ? name : `${mark} ${name}`,
       batches: this.batches().filter((b) => b.train === train.id),
     };
   });
-  protected readonly trainLabels = computed(() => {
-    const t = this.t();
-    return {
-      close: t.rvTpClose,
-      checks: t.rvTpChecks,
-      started: t.rvTpStarted,
-      merge: t.rvTpMerge,
-      prs: t.rvTpPrs,
-      batches: t.rvTpBatches,
-      newTab: t.rvNewTab,
-      checksOf: t.rvChecksOf,
-      states: {
-        passed: t.rvCheckPassed,
-        running: t.rvCheckRunning,
-        failed: t.rvCheckFailed,
-        waiting: t.rvCheckWaiting,
-      },
-    };
-  });
+  protected readonly trainLabels = computed(() => trainPanelLabels(this.t()));
   /**
    * B-356-T01: a train's head opens its panel in the column (the batch panel makes way) and takes the focus. Review of
    * #1925: on its heading (tabindex -1), not its close button, whose tooltip then covered the facts below it, until
@@ -1103,7 +1333,8 @@ export class RiverView {
     const id = this.openedTrain();
     if (id === null) return;
     this.openedTrain.set(null);
-    this.river()?.focusTrain(id);
+    const landed = this.trains().find((x) => x.id === id)?.landed;
+    (landed ? this.river() : this.landers())?.focusTrain(id);
   }
   protected readonly selected = signal<string | null>(null);
   /**
@@ -1351,6 +1582,10 @@ export class RiverView {
     const word = ownerKindWord(kind, this.t());
     return word && `${ownerFace(kind)} ${word}`;
   }
+  /** B-505-T01: a repository's measured landing hours (F-170-T24/T31), for the trains' expected merge and the times. */
+  private repoHours(repo: string): number | null {
+    return repoLanding(repo, this.store.landingRepos(), this.store.landingHours());
+  }
   private eta(at: number): string {
     const day = isoDay(at);
     return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
@@ -1366,7 +1601,6 @@ export class RiverView {
     times: ReadonlyMap<string, RiverStepTime>,
   ): { note?: string } {
     const t = this.t();
-    const repos = this.repos();
     const land = this.landings().get(b.id);
     if (land) return { note: this.landingNote(land) };
     if (b.zone === 'running') {
@@ -1383,6 +1617,8 @@ export class RiverView {
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
+      // F-238-T07 (compact-1440.png): the IDs without their project, which each step's tick names in full.
+      const short = (id: string) => id.slice(id.indexOf(':') + 1);
       const parts = [
         // F-185-T12: the queue takes no new step while merging catches up, or while the count cannot be read.
         ...(wait ? [wait] : []),
@@ -1390,9 +1626,9 @@ export class RiverView {
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(!wait && why ? [why] : []),
-        ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
+        ...(now ? [t.rvRunStepNow.replace('{step}', short(now))] : []),
         ...(next && at !== undefined && at !== null
-          ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
+          ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
           : []),
       ];
       return parts.length ? { note: parts.join(' · ') } : {};
@@ -1464,6 +1700,7 @@ export class RiverView {
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     const carries = this.carries();
     const landings = this.landings();
+    const details = this.tickDetails();
     return this.pastList().map((b) => ({
       id: b.id,
       label: `${queueName(b.queue)}·${b.batch}`,
@@ -1488,6 +1725,7 @@ export class RiverView {
             s.state === 'done' ? ('done' as const) : s.state === 'skipped' ? ('skipped' as const) : ('todo' as const),
           ...(s.reason ? { reason: s.reason } : {}),
           ...(to ? { carriedTo: { id: to, label: this.carryLabel(to) } } : {}),
+          ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
         };
       }),
     }));
@@ -1506,29 +1744,42 @@ export class RiverView {
   );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
-    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds());
+    // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
+    // queue held by the PR limit or a repository lock starts once the first train in flight lands.
+    const repoIds = new Set(
+      plan.flatMap((b) => b.steps.flatMap((s) => (s.id.includes(':') ? [s.id.split(':')[0]!] : []))),
+    );
+    const landingHours = new Map(
+      [...repoIds].flatMap((r) => {
+        const h = this.repoHours(r);
+        return h === null ? [] : [[r, h] as const];
+      }),
+    );
+    const holds = knownWaitEnds([...this.health().values()], this.landing(), (r) => this.repoHours(r), this.now);
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), { landing: landingHours, holds });
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
-    const landing = this.trains().some((x) => !x.landed);
     const kinds = stepCategoryWords(t);
     const carries = this.carries();
+    const details = this.tickDetails();
     return plan.map((b) => {
       // F-185-T19: a step its queue carried from an earlier batch says from where, and why it was skipped there.
       const from = (id: string) => carries.get(b.id)?.get(id)?.from;
-      // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
-      // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
-      const folded = this.folded().includes(b.queue);
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
-      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
-      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
-      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
-        ...(start === null ? {} : { start, time: this.clock(start), day: dayLabel(isoDay(start), this.language()) }),
+        // F-238-T04 (matrix-1440.png): a running batch's head is its count and hours; its start is in its panel.
+        ...(start === null
+          ? {}
+          : {
+              start,
+              ...(b.zone === 'running' ? {} : { time: this.clock(start) }),
+              day: dayLabel(isoDay(start), this.language()),
+            }),
         ...this.note(b, plan, times.steps),
         queue: this.queueNames()[b.queue - 1]!,
         zone: b.zone,
@@ -1537,99 +1788,112 @@ export class RiverView {
         hoursLeft: b.hoursLeft,
         // F-238-T02: Finished only when every PR merged; while one waits, Waiting and its landing line say why.
         status: this.landings().get(b.id)?.finished === false ? 'waiting' : laneStatus(b.status, this.runs().has(b.id)),
-        steps: folded
-          ? b.steps.map((s) => ({
-              id: refName(repos, s.id),
-              area: workGraphAreaStyle(s.area, this.areas()),
-              waiting: s.waiting,
-              state: tickState(s, active.get(b.id)),
-              ...(s.reason ? { reason: s.reason } : {}),
-              owner: s.owner,
-              waitsOnOwner: !s.owner && s.waitsOnOwner,
-              ...(from(s.id)
-                ? { carriedFrom: { id: from(s.id)!.batch, label: this.carryLabel(from(s.id)!.batch) } }
-                : {}),
-            }))
-          : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
-            // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line, and listed too with Show done on (F-166-T37).
-            steps.map((s) => {
-              const area = workGraphAreaStyle(s.area, this.areas());
-              const repoId = s.id.slice(0, s.id.indexOf(':'));
-              // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-              // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
-              // the finish is the batch's own time when its queue runs, else the forecast's.
-              const kind = s.category ?? (s.owner ? 'owner-check' : null);
-              // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
-              const face = s.owner ? this.ownerWords(s.ownerKind) : null;
-              const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
-              return {
-                id: refName(repos, s.id),
-                area,
-                // bx-batch-band edges a card in its step's category style: the area's colour.
-                category: area,
-                waiting: s.waiting,
-                // B-435-T02: a skipped step is counted skipped ("1 done, 3 skipped of 5"); no icon on a stacked band.
-                ...(s.skipped ? { state: 'skipped' as const } : {}),
-                card: {
-                  id: refName(repos, s.id),
-                  title: s.title,
-                  projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-                  projectLabel: repoMark(repos, repoId).name,
-                  areaStyle: area,
-                  // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
-                  meta: [
-                    ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
-                    // F-185-T19: a carried step's card says from where and why it was skipped there.
-                    // B-435-T02: "skipped in A·1: why".
-                    ...(from(s.id)
-                      ? [
-                          t.rvCarriedFrom.replace('{batch}', this.carryLabel(from(s.id)!.batch)) +
-                            (from(s.id)!.reason ? `: ${from(s.id)!.reason}` : ''),
-                        ]
-                      : []),
-                    // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel;
-                    // B-435-T02: a skipped one says skipped and why.
-                    ...(s.done
-                      ? [t.rvBandDone]
-                      : s.skipped
-                        ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
-                        : [
-                            active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
-                            ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                            // F-185-T07: the step's brief from the freeze, on the running batch's card; B-458-T01:
-                            // before the hours and finish, which end every card's line.
-                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
-                            ...(s.hours === null ? [] : [s.hours + ' h']),
-                            ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                          ]),
-                  ].join(' · '),
-                },
-              };
-            }),
-        dependsOn: this.dependencyLines() ? b.dependsOn : [],
-        // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
-        ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),
+        // Compact (compact-1440.png), a band draws one icon per step: done, running now, to do, the owner's, a "you" mark
+        // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
+        // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), at most four open ones, the rest in
+        // "+ N more"; B-435-T02: a skipped step is counted skipped.
+        steps: b.steps.map((s) => {
+          const area = workGraphAreaStyle(s.area, this.areas());
+          const repoId = s.id.slice(0, s.id.indexOf(':'));
+          // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
+          // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
+          // the finish is the batch's own time when its queue runs, else the forecast's.
+          const kind = s.category ?? (s.owner ? 'owner-check' : null);
+          // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
+          const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
+          const name = refName(repos, s.id);
+          // F-185-T19, B-435-T02: a carried step's card says from where and why it was skipped there.
+          const carried = from(s.id);
+          // F-166-T37: a done card says done in place of its waits and finish, as the group panel; B-435-T02: a
+          // skipped one says skipped and why.
+          const words = [
+            ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+            ...(carried
+              ? [
+                  t.rvCarriedFrom.replace('{batch}', this.carryLabel(carried.batch)) +
+                    (carried.reason ? `: ${carried.reason}` : ''),
+                ]
+              : []),
+            ...(s.done
+              ? [t.rvBandDone]
+              : s.skipped
+                ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
+                : [
+                    active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
+                    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                  ]),
+          ].join(' · ');
+          const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
+          // F-185-T07: the step's brief from the freeze, on the running batch's card.
+          const brief = b.zone === 'running' && !s.done && !s.skipped ? this.briefs().get(s.id) : undefined;
+          return {
+            id: name,
+            area,
+            // bx-batch-band edges a card in its step's category style: the area's colour.
+            category: area,
+            waiting: s.waiting,
+            state: tickState(s, active.get(b.id)),
+            ...(s.reason ? { reason: s.reason } : {}),
+            owner: s.owner,
+            waitsOnOwner: !s.owner && s.waitsOnOwner,
+            ...(carried ? { carriedFrom: { id: carried.batch, label: this.carryLabel(carried.batch) } } : {}),
+            ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
+            // F-238-T04 (matrix-1440.png): the icon stands for the project, whose name the card's accessible name
+            // and hover say; the second line is what the step is on the left, its finish on the right.
+            card: {
+              id: this.cardIds().get(s.id) ?? name,
+              title: s.title,
+              projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+              projectLabel: repoMark(repos, repoId).name,
+              areaStyle: area,
+              stateWord: words,
+              ...(finish ? { meta: finish } : {}),
+              tooltip: [`${name} ${s.title}`, words, brief, s.hours === null ? '' : `${s.hours} h`, finish]
+                .filter((w) => w)
+                .join(' · '),
+            },
+          };
+        }),
+        dependsOn: b.dependsOn,
       };
     });
   }
-  /**
-   * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as
-   * cards (bx-river's stacked look), and All steps shows every queue's.
-   */
-  private readonly folded = signal<readonly number[]>(storedFolds());
-  protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
-  /**
-   * F-181-T51: 🧱 Bricks 0.37.0 stacks bands by batch id (F-033-T31): the bands of the queues shown as cards, so a queue
-   * still stacks as a whole until F-181-T45 redoes the per-band toggle.
-   */
-  protected readonly stackedBatches = computed(() => {
-    const shown = new Set(this.shownNames());
-    return this.batches()
-      .filter((b) => shown.has(b.queue))
-      .map((b) => b.id);
+  /** F-238-T07: the batches, landers and trains opened (OPEN_CARDS_KEY); a card opens on its own button. */
+  private readonly openCards = signal<readonly string[]>(storedOpenCards());
+  protected readonly stackedBatches = computed(() =>
+    this.batches()
+      .filter((b) => this.openCards().includes(b.label))
+      .map((b) => b.id),
+  );
+  private readonly boardCards = computed(() => this.board().flatMap((l) => [l.id, ...l.trains.map((x) => x.id)]));
+  protected readonly stackedCards = computed(() => this.boardCards().filter((id) => this.openCards().includes(id)));
+  /** Stack all is pressed once every batch under the now line, lander and train is open. */
+  protected readonly shownAll = computed(() => {
+    const cards = [...this.queueLabels(null), ...this.boardCards()];
+    return cards.length > 0 && cards.every((id) => this.openCards().includes(id));
   });
-  protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
+  /** The labels of a queue's batches (every queue's: null) under the now line. */
+  private queueLabels(queue: string | null): string[] {
+    return this.batches()
+      .filter((b) => b.zone !== 'past' && (queue === null || b.queue === queue))
+      .map((b) => b.label);
+  }
+  /** A batch or train that is gone is forgotten; a lander is kept, it comes back with its repository's next PR. */
+  private keepOpenCards(ids: readonly string[]): void {
+    const drawn = new Set([...this.batches().map((b) => b.label), ...this.boardCards()]);
+    const kept = ids.filter((id) => drawn.has(id) || this.repos().some((r) => r.id === id));
+    this.openCards.set(kept);
+    try {
+      localStorage.setItem(OPEN_CARDS_KEY, JSON.stringify(kept));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
+  protected cardStackToggle(id: string): void {
+    const now = this.openCards();
+    this.keepOpenCards(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
+  }
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
   protected keepPlanWide(on: boolean): void {
@@ -1650,24 +1914,19 @@ export class RiverView {
       /* Private mode: the choice lasts this page. */
     }
   }
-  private keepFolds(queues: readonly number[]): void {
-    this.folded.set(queues);
-    try {
-      localStorage.setItem(FOLD_KEY, JSON.stringify(queues));
-    } catch {
-      /* Private mode: the choice lasts this page. */
-    }
-  }
+  /** The queue menu's Stack: opens every batch of the queue, or folds them all. */
   protected stackToggle(name: string): void {
-    const q = this.queueNames().indexOf(name) + 1;
-    if (!q) return;
-    const now = this.folded();
-    this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+    const cards = this.queueLabels(name);
+    const others = this.openCards().filter((id) => !cards.includes(id));
+    this.keepOpenCards(this.queueOpen(name) ? others : [...others, ...cards]);
   }
-  /** F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) stacks or folds its whole queue, as the queue head's did. */
+  private queueOpen(name: string): boolean {
+    const cards = this.queueLabels(name);
+    return cards.length > 0 && cards.every((id) => this.openCards().includes(id));
+  }
   protected bandStackToggle(batch: string): void {
-    const queue = this.batches().find((b) => b.id === batch)?.queue;
-    if (queue) this.stackToggle(queue);
+    const label = this.batches().find((b) => b.id === batch)?.label;
+    if (label) this.cardStackToggle(label);
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
@@ -1683,7 +1942,7 @@ export class RiverView {
         .find((a) => a.queue === queue)?.run ?? null;
     this.queueMenu()?.openAt(
       name,
-      later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded',
+      later ? 'later' : this.queueOpen(name) ? 'stacked' : 'folded',
       x,
       y,
       preview ? null : queueControls(settings, queue, this.now, this.store.controls()),
@@ -1713,7 +1972,7 @@ export class RiverView {
     else void this.store.control(n, action);
   }
   protected showAll(on: boolean): void {
-    this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
+    this.keepOpenCards(on ? [...this.batches().map((b) => b.label), ...this.boardCards()] : []);
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
@@ -1753,32 +2012,45 @@ export class RiverView {
    * its chips read with their project's name, as the bands' steps do (B-295), and open the step by its node id.
    */
   private readonly poolPlan = computed(() =>
-    riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? [], this.zoom()),
+    riverPool(
+      this.nodes(),
+      this.plan(),
+      this.forecast().items,
+      this.now,
+      this.positions().parked ?? [],
+      this.groupBy(),
+    ),
   );
-  /** B-351: bx-river's Zoom level; the pool groups by its span (src/batch-river.ts). */
-  protected readonly zoom = signal<PoolZoom>('day');
-  protected readonly zoomOptions = computed(() => {
-    const t = this.t();
-    const words: Record<PoolZoom, string> = {
-      day: t.rvDay,
-      week: t.rvWeek,
-      month: t.rvMonth,
-      '3m': t.rv3m,
-      '6m': t.rv6m,
-      all: t.rvAll,
-    };
-    return ZOOMS.map((z) => ({ value: z, label: words[z] }));
-  });
-  protected setZoom(value: string): void {
-    const zoom = ZOOMS.find((z) => z === value);
-    if (zoom) this.zoom.set(zoom);
-  }
+  /** F-238-T09: how the work in no batch is grouped (src/batch-river.ts), picked on its own head. */
+  protected readonly groupBy = signal<RiverGroupBy>('day');
   /** B-352, F-181-T35 (the mock): the toolbar's Now button, always on the row, scrolls the now line into view. */
   protected toNow(): void {
     this.river()?.toNow();
   }
   /** The shown ID of every step (Alpha:F-001-T03, refName) back to its own: pool chips, Parked rows, band cards. */
-  private readonly stepIds = computed(() => new Map(this.nodes().map((n) => [refName(this.repos(), n.id), n.id])));
+  private readonly stepIds = computed(
+    () =>
+      new Map([
+        ...this.nodes().map((n) => [refName(this.repos(), n.id), n.id] as const),
+        ...[...this.cardIds()].map(([id, shown]) => [shown, id] as const),
+      ]),
+  );
+  /**
+   * F-238-T04: the ID on a step's card with no project, which its icon says. A card opens its step by this ID, so two
+   * drawn steps with the same one, or a project with no icon, keep the project's name.
+   */
+  private readonly cardIds = computed(() => {
+    const drawn = [...new Set((this.whatIfPlan()?.plan ?? this.plan()).flatMap((b) => b.steps.map((s) => s.id)))];
+    const short = (id: string) => id.slice(id.indexOf(':') + 1);
+    const count = new Map<string, number>();
+    for (const id of drawn) count.set(short(id), (count.get(short(id)) ?? 0) + 1);
+    const marked = new Set(this.repos().flatMap((r) => (r.emoji ? [r.id] : [])));
+    return new Map(
+      drawn
+        .filter((id) => count.get(short(id)) === 1 && marked.has(id.slice(0, id.indexOf(':'))))
+        .map((id) => [id, short(id)]),
+    );
+  });
   /** F-181-T24: bx-river's stepOpen, from a pool chip, a Parked row or a stacked band's step card (🧱 Bricks:B-041). */
   protected openPoolStep(id: string): void {
     this.stepOpen.emit(this.stepIds().get(id) ?? id);
@@ -1787,7 +2059,7 @@ export class RiverView {
   /** B-435-T03: a collapsed group hides its milestones (🧱 Bricks draws them under it; see the class comment). */
   protected readonly milestones = computed(() => {
     const p = this.whatIfPlan()?.pool ?? this.poolPlan();
-    const shown = new Set(openMilestones(p.milestones, p.groups, this.openGroups(), this.zoom()).map((m) => m.id));
+    const shown = new Set(openMilestones(p.milestones, p.groups, this.openGroups(), this.groupBy()).map((m) => m.id));
     return this.pool().milestones.filter((m) => shown.has(m.id));
   });
   private toPool(p: ReturnType<typeof riverPool>) {
@@ -1808,19 +2080,15 @@ export class RiverView {
                 ? t.rvPoolWeek.replace('{day}', dayLabel(g.day!, lang))
                 : g.bucket === 'month'
                   ? monthLabel(g.day!, lang)
-                  : g.bucket === 'months'
-                    ? t.rvPoolMonths
-                        .replace('{from}', monthLabel(g.day!, lang))
-                        .replace('{to}', monthLabel(g.until!, lang))
-                    : g.bucket === 'all'
-                      ? t.rvPoolAll
-                      : t.rvPoolLater;
+                  : g.bucket === 'all'
+                    ? t.rvPoolAll
+                    : t.rvPoolLater;
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     return {
       groups: p.groups.map((g) => ({
         id: g.id,
         label: label(g),
-        // B-351: a day line over a day's group only; a week's or months' group names its span itself.
+        // B-351: a day line over a day's group only; a week's or month's group names its span itself.
         ...(g.day === null || g.until !== null ? {} : { day: dayLabel(g.day, lang) }),
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
@@ -1836,7 +2104,7 @@ export class RiverView {
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
             meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
             owner: s.owner,
-            dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
+            dependsOn: s.dependsOn.map((d) => refName(repos, d)),
           };
         }),
       })),
@@ -1870,7 +2138,7 @@ export class RiverView {
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
     const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
     const plan = this.planFor(this.lanes() + this.extra(), fc);
-    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
+    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.groupBy());
     return { fc, plan, pool };
   });
   /**
@@ -1976,11 +2244,18 @@ export class RiverView {
     const t = this.t();
     return {
       past: t.rvPast,
+      pastCount: this.landedToday(),
+      pastOpen: t.rvPastOpen,
+      pastClose: t.rvPastClose,
+      // F-238-T08: the return lines in words, on the batches they join.
+      fixing: t.rvReturnFixing,
+      carriedFrom: t.rvReturnFrom,
+      carriedTo: t.rvReturnTo,
       // F-181-T33: the past by train, the pool's flow (🧱 Bricks 0.32.0, F-033-T19, F-033-T22).
-      pastBy: t.rvPastBy,
       pr: t.rvPr,
       prs: t.rvPrs,
-      trainChecks: t.rvTrainChecks,
+      // A landed train passed its checks: its line starts with ✓.
+      trainChecks: '',
       poolView: t.rvPoolView,
       flow: t.rvFlow,
       list: t.rvList,
@@ -1994,8 +2269,9 @@ export class RiverView {
       blocked: t.rvBlocked,
       planned: t.rvPlanned,
       unplanned: t.rvUnplanned,
-      zoom: t.rvZoom,
-      zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
+      // F-238-T09: over the list it regroups.
+      groupBy: t.rvGroupBy,
+      groupLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, all: t.rvAll },
       stack: t.rvStack,
       // F-181-T39: each queue head's ⋯ is named for its queue ("Actions for Q-01").
       more: t.rvQueueMore,
@@ -2025,11 +2301,16 @@ export class RiverView {
         of: t.rvBandOf,
         from: t.rvBandFrom,
         to: t.rvBandTo,
+        // F-181-T41 (🧱 Bricks:F-033-T26): the folds' words, "+ 3 more" and a waiting band's "10 steps · 10 h".
+        more: t.rvBandMore,
+        stepCount: t.rvPoolSteps,
+        hours: t.rvPoolHours,
       },
       // B-368: a store batch with every step done or skipped reads Finished until its sweep.
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
-      done: t.rvDone,
-      hoursLeft: t.rvHoursLeft,
+      // The head's "3/10", as drawn; a batch with skipped steps needs the word ("1 done, 3 skipped of 5").
+      done: this.plan().some((b) => b.steps.some((s) => s.skipped)) ? t.rvDone : '',
+      hoursLeft: t.rvHoursLeftShort,
       landing: t.rvLanding,
       started: t.rvTrainStarted,
       // F-181-T21: the what-if's summary line and the A/B split (🧱 Bricks F-033-T12).
@@ -2048,6 +2329,10 @@ export class RiverView {
         waiting: t.rvPrWaiting,
       },
       checksOf: t.rvChecksOf,
+      // F-181-T50: the train head's CI jobs meter, beside the merged one (🧱 Bricks F-033-T40).
+      jobsDone: t.rvJobsDone,
+      jobsRunning: t.rvJobsRunning,
+      jobsFailed: t.rvJobsFailed,
       // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
       jobs: {
         queued: t.rvJobQueued,
