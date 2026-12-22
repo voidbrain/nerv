@@ -12,6 +12,7 @@ import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import { jobGitEnv } from '../src/job-commands.ts';
 import { QueueGrants } from '../src/queue-grants.ts';
+// @ts-expect-error a plain ES module tool without types
 import { sweep } from '../tools/worktree-sweep.mjs';
 
 it('.harness.json names the database NERV keeps its jobs in', () => {
