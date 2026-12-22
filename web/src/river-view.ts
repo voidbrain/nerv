@@ -17,7 +17,6 @@ import {
 } from '@angular/core';
 import {
   BxIconButton,
-  BxLandingBoard,
   BxRiver,
   BxSelect,
   BxToolbar,
@@ -163,7 +162,6 @@ function storedFlag(key: string): boolean {
   imports: [
     AssignMenu,
     BxIconButton,
-    BxLandingBoard,
     BxRiver,
     NgTemplateOutlet,
     BxSelect,
@@ -323,19 +321,7 @@ function storedFlag(key: string): boolean {
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
-      >
-        @if (board().landers.length) {
-          <bx-landing-board
-            bx-river-landing
-            class="rv-board"
-            data-testid="rv-board"
-            [headingLevel]="3"
-            [queues]="board().queues"
-            [landers]="board().landers"
-            [labels]="boardLabels()"
-          />
-        }
-      </bx-river>
+      />
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
