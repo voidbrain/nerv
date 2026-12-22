@@ -6,7 +6,6 @@ import { promisify } from 'node:util';
 import {
   closeSync,
   constants,
-  copyFileSync,
   createReadStream,
   existsSync,
   fstatSync,
@@ -493,12 +492,61 @@ function copyIndex(from: string, to: string): void {
 const MAX_HEAD_BYTES = 1024;
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 
+/** macOS: an open fails when any part of the path is a link (sys/fcntl.h; Node names no constant for it). */
+const O_NOFOLLOW_ANY = 0x20000000;
+/** Linux: an open that only names a folder, for the next step of a walk (Node names no constant for it). */
+const O_PATH = 0x200000;
+
+/**
+ * B-493-T05: opens a file by its real path with no link followed anywhere in it, so a process the job left running that
+ * swaps an entry, or a folder above it, for a link after a check gains nothing: `O_NOFOLLOW` alone guards only the last
+ * name. Linux has no such flag, so each folder is opened from the one before it (`/proc/self/fd`). Never waits on a FIFO.
+ * Elsewhere (Windows, where no coding agent runs) the open is a plain one.
+ */
+function openNoLinks(path: string): number {
+  const read = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+  if (process.platform === 'darwin') return openSync(path, read | O_NOFOLLOW_ANY);
+  if (process.platform !== 'linux') return openSync(path, read | (constants.O_NOFOLLOW ?? 0));
+  const names = path.split('/').filter(Boolean);
+  const last = names.pop()!;
+  const folder = O_PATH | constants.O_DIRECTORY | constants.O_NOFOLLOW;
+  let at = openSync('/', folder);
+  try {
+    for (const name of names) {
+      const next = openSync(`/proc/self/fd/${at}/${name}`, folder);
+      closeSync(at);
+      at = next;
+    }
+    return openSync(`/proc/self/fd/${at}/${last}`, read | constants.O_NOFOLLOW);
+  } finally {
+    closeSync(at);
+  }
+}
+
+/** Copies a plain file the job could have swapped (`openNoLinks`) to a new file, in pieces: an object can be large. */
+function copyJobFile(from: string, to: string): void {
+  const source = openNoLinks(from);
+  try {
+    if (!fstatSync(source).isFile()) throw new Error(`${from} is not a regular file.`);
+    const target = openSync(to, 'wx', 0o444);
+    try {
+      const piece = Buffer.alloc(1024 * 1024);
+      for (let n; (n = readSync(source, piece, 0, piece.length, null)) > 0;)
+        writeFileSync(target, piece.subarray(0, n));
+    } finally {
+      closeSync(target);
+    }
+  } finally {
+    closeSync(source);
+  }
+}
+
 /**
  * A file the job could have replaced, read without following a link or waiting on a FIFO, and never past `max` bytes:
  * checked on the open file before the read, which stops at the size checked even if the file grows meanwhile.
  */
 function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mtime: Date } {
-  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  const fd = openNoLinks(path);
   try {
     const stat = fstatSync(fd);
     const { size, atime, mtime } = stat;
@@ -558,9 +606,12 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
  * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
  * loose objects as files, puts them in the job's run folder (`openJobRun`) for `adoptJobCommits` (B-392), with its index,
- * then deletes the folder and points the worktree's `.git` file at the run folder again.
+ * then deletes the folder and points the worktree's `.git` file at the run folder again. B-493-T05: a process the job left
+ * running can still write the folder, so each file is opened with no link followed anywhere in its path (`openNoLinks`).
  */
 export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: string; giveBack: () => void }> {
+  if (process.platform === 'win32')
+    throw new Error('No Git folder is lent on Windows: a link in it could be followed.');
   // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
   const worktree = realpathSync.native(worktreePath);
   const { repoPath, run } = jobGitDirs(worktree);
@@ -602,7 +653,9 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   const giveBack = () => {
     if (given) return;
     given = true;
-    const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
+    const id = (p: string) =>
+      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES).data.toString('utf8').trim() : '';
+    let failed: unknown;
     try {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
@@ -617,9 +670,9 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
         }
       };
       plain(gitDir);
-      let head = file(join(gitDir, 'HEAD')).trim();
+      let head = id(join(gitDir, 'HEAD'));
       const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
-      if (ref && !ref.split('/').includes('..')) head = file(join(gitDir, ref)).trim();
+      if (ref && !ref.split('/').includes('..')) head = id(join(gitDir, ref));
       const objects = join(gitDir, 'objects');
       for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
@@ -631,15 +684,27 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
             lstatSync(join(objects, dir, name)).isFile() &&
             !existsSync(to)
           )
-            copyFileSync(join(objects, dir, name), to);
+            copyJobFile(join(objects, dir, name), to);
         }
       }
       if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
       if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run);
-    } finally {
-      pointGitFile(worktree, run);
-      rmSync(gitDir, { recursive: true, force: true });
+    } catch (e) {
+      failed = e;
     }
+    // Each cleanup step runs whatever failed before it, and its error is added to the first one, never put in its place.
+    const cleanup: string[] = [];
+    for (const step of [() => pointGitFile(worktree, run), () => rmSync(gitDir, { recursive: true, force: true })])
+      try {
+        step();
+      } catch (e) {
+        cleanup.push(e instanceof Error ? e.message : String(e));
+      }
+    if (cleanup.length) {
+      const first = failed ? `${failed instanceof Error ? failed.message : String(failed)} ` : '';
+      throw new Error(`${first}NERV could not clean up the job's own Git folder (${cleanup.join('; ')}).`);
+    }
+    if (failed) throw failed;
   };
   return { gitDir, giveBack };
 }

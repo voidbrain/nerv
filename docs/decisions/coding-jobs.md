@@ -128,7 +128,10 @@ that fails blocks the command.
    and deletes the run folder. The registered index is made new from the tree of what the job staged, which `git
    write-tree --ignore-cache-tree` builds only when the repository has every object it names (git otherwise trusts the
    tree cache in the index, which the job wrote; review of #2365); when it does not, or git does not know the option, the
-   index is the commit's. `HEAD` is read up to 1 KiB and the index up to 64 MiB, checked on the open file. A failed
+   index is the commit's. `HEAD` is read up to 1 KiB and the index up to 64 MiB, checked on the open file. Both, and
+   every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
+   (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
+   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
