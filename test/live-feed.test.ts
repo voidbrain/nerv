@@ -393,8 +393,9 @@ async function busySession(busy: number, value: unknown = { ok: true }) {
       },
       pause: async (ms) => {
         waits.push(ms);
-        await new Promise((done) => setImmediate(done));
+        // At the start of the pause: a sign-out or another page clears the line at once.
         if (waits.length === 1) assert.equal(session.waiting(), true, 'the page can say that it waits');
+        await new Promise((done) => setImmediate(done));
       },
     }),
   );
