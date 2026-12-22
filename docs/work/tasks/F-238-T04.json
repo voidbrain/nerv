@@ -23,7 +23,9 @@
     "2026-12-22: a first trial with the board under the queues was built and the owner rejected it (\"should have been a matrix\"); its data code stays (branch feat/f238-t04-landing-board, no PR). Back to planned: waits for the rework of bricks#600"
   ],
   "dependsOn": [
-    "bricks:F-033-T43"
+    "bricks:F-033-T43",
+    "bricks:F-033-T49",
+    "bricks:F-033-T50"
   ],
   "resources": [
     "AGENTS.md"
