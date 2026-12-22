@@ -449,8 +449,6 @@ export class QueueSupervisor {
   private busyRead: Promise<Waiting | null> | undefined;
   private busy = false;
   private busyUnread = '';
-  /** F-260-T01: the hold the queues wait in: since when, when a queue last waited in it, and whether it was said. */
-  private busyHold: { since: number; seen: number; said?: NoticeLevel } | undefined;
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
@@ -1016,7 +1014,8 @@ export class QueueSupervisor {
       this.busyUnread = unread;
       this.busy = !!waiting && waiting.count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
       if (this.busy) return waiting;
-      this.busyHold = undefined;
+      // An unread count does not end the hold: after a restart the first read can fail. BUSY_GAP_MS ends it then.
+      if (waiting && this.store.busyHold()) this.store.setBusyHold(null);
       return null;
     })());
   }
@@ -1028,16 +1027,16 @@ export class QueueSupervisor {
    */
   private sayBusy(waiting: Waiting, now: Date): void {
     const t = now.getTime();
-    if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t };
-    const hold = this.busyHold;
-    hold.seen = t;
+    const kept = this.store.busyHold();
+    const hold = kept && t - kept.seen <= BUSY_GAP_MS ? { ...kept, seen: t } : { since: t, seen: t, said: null };
+    this.store.setBusyHold(hold);
     if (t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify) return;
     const level = t - hold.since >= QUEUE_HOLD_STUCK_MS ? 'important' : 'info';
     if (hold.said === 'important' || hold.said === level) return;
     if (this.deps.quiet?.(now) && !(level === 'important' && this.store.nightCovers(now))) return;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
     this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level);
-    hold.said = level;
+    this.store.setBusyHold({ ...hold, said: level });
   }
 
   /**

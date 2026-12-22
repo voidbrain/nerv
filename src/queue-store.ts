@@ -201,6 +201,12 @@ function checkQueue(queue: number): void {
     throw new Error(`A queue is a whole number from 1 to ${MAX_QUEUES}.`);
 }
 
+export interface BusyHold {
+  since: number;
+  seen: number;
+  said: 'info' | 'important' | null;
+}
+
 export class QueueStore {
   private readonly db: DatabaseSync;
   /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
@@ -247,7 +253,10 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, ' +
         'reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT);' +
         // F-240-T02: a lander row whose merged PRs started their verify job.
-        'CREATE TABLE IF NOT EXISTS queue_verified_landings(landing INTEGER PRIMARY KEY)',
+        'CREATE TABLE IF NOT EXISTS queue_verified_landings(landing INTEGER PRIMARY KEY);' +
+        // F-260-T03: the hold the queues wait in while GitHub is busy (ms), so a restart of NERV carries it on.
+        'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
+        "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
     this.grants = new QueueGrants(db);
   }
@@ -381,6 +390,20 @@ export class QueueStore {
     if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?').run(queue, step);
     return this.drafts(queue);
+  }
+
+  /** F-260-T03: the GitHub hold: since when, when a queue last waited in it, and at which level it was said. */
+  busyHold(): BusyHold | undefined {
+    return this.db.prepare('SELECT since, seen, said FROM queue_busy_hold').get() as BusyHold | undefined;
+  }
+
+  /** Keeps the hold as it is now; null: it has ended. */
+  setBusyHold(hold: BusyHold | null): void {
+    if (!hold) this.db.prepare('DELETE FROM queue_busy_hold').run();
+    else
+      this.db
+        .prepare('INSERT OR REPLACE INTO queue_busy_hold(id, since, seen, said) VALUES(1, ?, ?, ?)')
+        .run(hold.since, hold.seen, hold.said);
   }
 
   /** B-441-T02: a night queue with a confirmed batch, in its night now: the owner's allow to hear at night that work stands still. */
