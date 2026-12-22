@@ -38,6 +38,8 @@ const WORDS = {
   },
 };
 
+const PHONE = { width: 390, height: 844, deviceScaleFactor: 1, mobile: true };
+
 // The page's POSTs to the queue controls: held until released, or answered with an error.
 const HOLD = `(() => {
   const real = window.fetch.bind(window);
@@ -69,6 +71,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       clock: CLOCK,
       setup: (s) => {
         store = s;
+        // A third queue that runs now and holds no batch yet: the River draws its planned ones.
+        s.forecastSettings().save({
+          queues: 3,
+          hoursPerDay: 4,
+          runs: ['claude', 'antigravity', 'claude'].map((runner) => ({ runner, model: 'default', start: 'now' })),
+        });
         // The supervisor's health: paused while the control is stored, then a queue card waits for the owner.
         Object.assign(s, {
           queueHealth: () => [
@@ -84,6 +92,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                   action: null,
                   approval: 'invented-card',
                 },
+            {
+              queue: 3,
+              state: 'waiting',
+              batch: null,
+              wait: 'waits for your queue card',
+              causes: ['card'],
+              since: null,
+              action: null,
+              approval: 'invented-card-3',
+            },
           ],
         });
       },
@@ -91,6 +109,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const river = `document.querySelector('[data-testid="wg-river"]')`;
     const items = `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')]`;
     const head = `(${river}.querySelector('.bx-rv-head')?.textContent ?? '').replace(/\\s+/g, ' ')`;
+    const notes = `[...${river}.querySelectorAll('.bx-bb-note')].map((e) => e.textContent).join(' ')`;
+    // Whether a card's line shows these words whole: the line may be cut only after them.
+    const shown = `(words) => [...${river}.querySelectorAll('.bx-bb-note')].some((e) => {
+      const text = [...e.childNodes].find((n) => n.nodeType === 3 && words.test(n.data));
+      if (!text || !e.checkVisibility()) return false;
+      const m = words.exec(text.data);
+      const range = document.createRange();
+      range.setStart(text, m.index);
+      range.setEnd(text, m.index + m[0].length);
+      const said = range.getBoundingClientRect();
+      const line = e.getBoundingClientRect();
+      return said.width > 0 && said.left >= line.left - 1 && said.right <= line.right + 1 && line.right <= innerWidth;
+    })`;
     try {
       await browser(async (b) => {
         const { evaluate, until, page } = b;
@@ -196,25 +227,38 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(now.includes(w.resume), JSON.stringify(now));
         });
 
-        await t.test(
-          "on a phone, with no queue head, the running batch's card says the queue waits for approval",
-          async () => {
-            store?.queues().setControl(1, null);
-            await page('Emulation.setDeviceMetricsOverride', {
-              width: 390,
-              height: 844,
-              deviceScaleFactor: 1,
-              mobile: true,
-            });
-            await fixture.open(b);
+        await t.test('on a phone, with no queue head, the first card of a queue says what it waits for', async () => {
+          store?.queues().setControl(1, null);
+          await fixture.open(b);
+          // The wide window says it in the heads only, as approved.
+          await until(`${w.approval}.test(${head})`, 5000);
+          assert.equal(await evaluate(`${w.approval}.test(${notes})`), false, 'no card repeats the head');
+          await page('Emulation.setDeviceMetricsOverride', PHONE);
+          try {
             await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
-            await until(
-              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] *')].some((e) => !e.children.length && ${w.approval}.test(e.textContent) && e.checkVisibility() && e.scrollWidth <= e.clientWidth + 1)`,
-              5000,
+            const seen = (/** @type {RegExp} */ words) => until(`(${shown})(${words})`, 5000);
+            await seen(w.approval);
+            // Q-03 has no running batch: its first waiting one says it, and only that one.
+            await evaluate(
+              `[...${river}.querySelectorAll('[role="tab"]')].find((e) => /Q-03/.test(e.textContent)).click()`,
             );
+            await until(`/Q-03·/.test(${river}.querySelector('bx-batch-band')?.textContent ?? '')`, 5000);
+            await seen(w.approval);
+            const cards = `[...${river}.querySelectorAll('bx-batch-band')].filter((e) => ${w.approval}.test(e.textContent)).length`;
+            assert.equal(await evaluate(cards), 1);
+            // Resume pressed, the answer still on its way.
             await page('Emulation.clearDeviceMetricsOverride');
-          },
-        );
+            store?.queues().setControl(1, 'paused');
+            await fixture.open(b);
+            await mode('hold');
+            await choose(w.resume);
+            await page('Emulation.setDeviceMetricsOverride', PHONE);
+            await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+            await seen(w.resuming);
+          } finally {
+            await page('Emulation.clearDeviceMetricsOverride');
+          }
+        });
 
         await t.test('controls that cannot be read are said, never drawn as running', async () => {
           store?.queues().setControl(1, 'stopped');
