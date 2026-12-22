@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-497-T07",
+  "parent": "B-497",
+  "title": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
+  "goal": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
+  "status": "ready",
+  "acceptance": [
+    "A proposed tool that is neither built in nor a granted MCP tool of this base is refused before the owner sees a card: printer.<U+200B>start, a Cyrillic letter, printer_start, kaji.run<U+200B>, another case or a space; inside kaji.run the action must have the shape of an offered name. Granted MCP tools, kaji.run of another base's own MCP tool and built-in tools keep their cards. Failing test first."
+  ],
+  "dependsOn": [
+    "B-497-T01"
+  ],
+  "resources": [
+    "src/store-sorties.ts",
+    "src/ledger.ts",
+    "test/unknown-tool-card.test.ts",
+    "test/seat-pool.test.ts",
+    "test/provenance.test.ts",
+    "docs/work/tasks/B-497-T07.json",
+    "docs/work/records/B-497.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
