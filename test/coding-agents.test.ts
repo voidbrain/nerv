@@ -475,10 +475,10 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
       dirs.push(agy.dir, home, work);
       const out = await createAgentRunner('antigravity', {
         bin: agy.bin,
-        timeoutMs: 10000,
+        timeoutMs: 40000,
         env: { PATH: process.env.PATH ?? '', HOME: home, NERV_SECRET: 'no' },
       })(work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 420, costUsd: 0 });
+      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 530, costUsd: 0 });
       const rec = JSON.parse(readFileSync(join(work, 'env.json'), 'utf8')) as {
         argv: string[];
         env: Record<string, string>;
@@ -512,7 +512,7 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
       dirs.push(agy.dir, home, work);
       const out = await createAgentRunner('antigravity', {
         bin: agy.bin,
-        timeoutMs: 10000,
+        timeoutMs: 40000,
         env: { PATH: process.env.PATH ?? '', HOME: home },
       })(work, 'p', new AbortController().signal);
       assert.equal(out.testPassed, false);

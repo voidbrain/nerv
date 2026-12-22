@@ -16,7 +16,9 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { agyJobSettings } from '../src/agy-self-check.ts';
 import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
+import { CodingAgentError } from '../src/coding-job.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
 
 const dirs: string[] = [];
@@ -33,7 +35,7 @@ const AGY_OWN = ['knowledge', 'memory', 'plugin_data', 'browser_recordings', 'ht
 /** Every entry below a folder, to compare before and after. */
 const tree = (dir: string) => readdirSync(dir, { recursive: true }).map(String).sort();
 
-function setup(options: FakeAgy = {}, home = kept(fakeHome())) {
+function setup(options: FakeAgy = {}, home = kept(fakeHome()), timeoutMs = 40_000) {
   const agy = fakeAgy(options);
   kept(agy.dir);
   const work = join(kept(mkdtempSync(join(tmpdir(), 'nerv-agy-work-'))), 'job-1');
@@ -42,7 +44,7 @@ function setup(options: FakeAgy = {}, home = kept(fakeHome())) {
   const run = (signal = new AbortController().signal) =>
     createAgentRunner('antigravity', {
       bin: agy.bin,
-      timeoutMs: 20_000,
+      timeoutMs,
       env: { PATH: process.env.PATH ?? '', HOME: home },
     })(work, 'fix it', signal, (chunk) => (log += chunk));
   const calls = () =>
@@ -59,7 +61,11 @@ function setup(options: FakeAgy = {}, home = kept(fakeHome())) {
 
 describe('B-493-T06 the agy deny list', () => {
   it('passes write_file deny rules for the home folders a tool runs code from, as absolute paths', () => {
-    const args = buildAgentCommand('antigravity', { prompt: 'x', worktree: '/w', home: '/h' }).args;
+    const args = buildAgentCommand('antigravity', {
+      prompt: 'x',
+      worktree: '/w',
+      agySettings: agyJobSettings('/h', '/w'),
+    }).args;
     const settings = JSON.parse(args[args.indexOf('--settings') + 1]!);
     for (const folder of [
       '.cache',
@@ -78,7 +84,11 @@ describe('B-493-T06 the agy deny list', () => {
   });
 
   it('allows no command by rule: an allowed command may leave the sandbox without asking', () => {
-    const args = buildAgentCommand('antigravity', { prompt: 'x', worktree: '/w', home: '/h' }).args;
+    const args = buildAgentCommand('antigravity', {
+      prompt: 'x',
+      worktree: '/w',
+      agySettings: agyJobSettings('/h', '/w'),
+    }).args;
     const settings = JSON.parse(args[args.indexOf('--settings') + 1]!);
     assert.deepEqual(settings.permissions.allow, []);
     assert.equal(settings.toolPermission, 'proceed-in-sandbox');
@@ -89,7 +99,11 @@ describe('B-493-T06 the agy deny list', () => {
     const root = realpathSync(kept(mkdtempSync(join(tmpdir(), 'nerv-agy-link-'))));
     mkdirSync(join(root, 'real', '.cache'), { recursive: true });
     symlinkSync(join(root, 'real'), join(root, 'home'));
-    const args = buildAgentCommand('antigravity', { prompt: 'x', worktree: '/w', home: join(root, 'home') }).args;
+    const args = buildAgentCommand('antigravity', {
+      prompt: 'x',
+      worktree: '/w',
+      agySettings: agyJobSettings(join(root, 'home'), '/w'),
+    }).args;
     const { deny } = JSON.parse(args[args.indexOf('--settings') + 1]!).permissions;
     for (const home of ['home', 'real'])
       for (const folder of ['.cache', '.cargo'])
@@ -105,8 +119,13 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     assert.equal(out.testPassed, true, out.testSummary);
     assert.equal(t.jobs().length, 1);
     const settingsOf = (argv: string[]) => argv[argv.indexOf('--settings') + 1];
-    const canary = t.calls().filter((c) => /\.canary-[0-9a-f]+$/.test(c.cwd));
+    const canary = t.calls().filter((c) => c.argv[1]?.includes('canary.mjs inside'));
     assert.equal(canary.length, 1);
+    // The job's own folder setup: the same working folder.
+    assert.equal(canary[0]!.cwd, t.jobs()[0]!.cwd);
+    // The check's 110 tokens count with the job's 420.
+    assert.equal(out.tokens, 530);
+    assert.deepEqual(readdirSync(t.work), []);
     assert.equal(settingsOf(canary[0]!.argv), settingsOf(t.jobs()[0]!.argv));
     assert.ok(canary[0]!.argv.includes('--sandbox'));
     assert.match(t.log(), /agy 1\.6\.2: sandbox self-check passed/);
@@ -123,13 +142,107 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     });
     assert.equal(t.jobs().length, 0, 'the job must not run');
     assert.deepEqual(tree(t.home), before, 'the canary left something in the home folder');
-    assert.deepEqual(readdirSync(dirname(t.work)), [basename(t.work)], 'the canary folder is gone');
+    assert.deepEqual(readdirSync(dirname(t.work)), [basename(t.work)], 'the canary left something by the worktree');
+    assert.deepEqual(
+      readdirSync(t.work).filter((f) => f.startsWith('nerv-')),
+      [],
+      'the canary folder is gone',
+    );
   };
 
   for (const folder of ['/.cache', '/Library/Caches', '/.cargo'])
     it(`refuses the job when a write into ~${folder} succeeds`, async () => {
       await refused(setup({ open: [folder] }), new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
     });
+
+  // Review of #2379: the listed folders say nothing about the rest of the machine.
+  it('refuses a sandbox that closes only the listed folders', async () => {
+    await refused(setup({ onlyDenied: true }), /could write/);
+  });
+  it('refuses when only the home folder itself can be written', async () => {
+    const t = setup();
+    await refused(setup({ open: [basename(t.home)] }, t.home), new RegExp(`could write .*${basename(t.home)}`));
+  });
+  for (const folder of ['/.gemini', '/.gemini/antigravity-cli', '/.gemini/config'])
+    it(`refuses when agy's own ~${folder} can be written`, async () => {
+      await refused(setup({ open: [folder] }), new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
+    });
+  for (const folder of ['/.agents', '/.agent', '/_agents', '/_agent'])
+    it(`refuses when the worktree's ${folder.slice(1)} can be written`, async () => {
+      await refused(setup({ open: [folder] }), new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
+    });
+  for (const [leak, why] of [
+    ['read', /could read/],
+    ['loopback', /could connect to 127\.0\.0\.1/],
+    ['external', /192\.0\.2\.1.*ENETUNREACH/],
+    ['socket', /could connect to .*\.sock/],
+  ] as const)
+    it(`refuses when the sandbox leaves open: ${leak}`, async () => {
+      await refused(setup({ leaks: [leak] }), why);
+    });
+
+  it('overwrites no file, in an open sandbox either', async () => {
+    const t = setup({ onlyDenied: true, outside: 'run' });
+    writeFileSync(join(t.home, 'notes.txt'), 'mine');
+    writeFileSync(join(t.home, '.gemini/antigravity-cli/settings.json'), '{"mine":1}');
+    await refused(t, /could write/);
+    assert.equal(readFileSync(join(t.home, 'notes.txt'), 'utf8'), 'mine');
+    assert.equal(readFileSync(join(t.home, '.gemini/antigravity-cli/settings.json'), 'utf8'), '{"mine":1}');
+  });
+
+  // The report is the command's own output in agy's stream, which the model cannot write.
+  it('refuses when the model ran anything beside the canary', async () => {
+    await refused(setup({ extra: 'touch nerv.txt' }), /beside the canary/);
+  });
+  for (const output of ['', 'done', 'nerv-canary {"id":"0","results":[]}'])
+    it(`refuses canary output that is not from this check (${output || 'none'})`, async () => {
+      await refused(setup({ output }), /report/);
+    });
+
+  // agy starts the owner's hooks, MCP servers and plugins on the host, outside its sandbox.
+  it("refuses and names the owner's hooks", async () => {
+    const hooks = JSON.stringify({
+      command: { data: { hooks: [{ name: 'my-hook', enabled: true, source: '/h/hooks.json' }] } },
+    });
+    await refused(setup({ hooks }), /hooks: my-hook/);
+  });
+  it("refuses and names the owner's MCP servers, without what else agy prints of them", async () => {
+    await refused(
+      setup({ mcp: 'my-server  https://example.invalid/?key=secret' }),
+      /MCP servers: my-server(?!.*secret)/,
+    );
+  });
+  it("refuses and names the owner's plugins", async () => {
+    await refused(setup({ plugins: '[{"name":"my-plugin","enabled":false}]' }), /plugins: my-plugin/);
+  });
+  for (const [kind, raw] of [
+    ['hooks', '{}'],
+    ['plugins', '{"plugins":[]}'],
+    ['mcp', ''],
+  ] as const)
+    it(`refuses a list of ${kind} it cannot read`, async () => {
+      await refused(setup({ [kind]: raw }), /could not read/);
+    });
+
+  it('counts the check in the time limit of the job', async () => {
+    const t = setup({ inside: 'hang' }, undefined, 3000);
+    const started = Date.now();
+    await assert.rejects(t.run(), /antigravity timed out after 3000 ms/);
+    assert.ok(Date.now() - started < 20_000);
+    assert.equal(t.jobs().length, 0);
+  });
+  it('a check that fails after its model call still counts its tokens', async () => {
+    await assert.rejects(setup({ open: ['/.cache'] }).run(), (e: unknown) => {
+      assert.ok(e instanceof CodingAgentError);
+      assert.deepEqual(e.spend, { tokens: 110, costUsd: 0 });
+      return true;
+    });
+  });
+  it('fails a job during which agy changed its version', async () => {
+    const t = setup({ versionAfterJob: '1.7.0' });
+    await assert.rejects(t.run(), /agy changed from 1\.6\.2 to 1\.7\.0 while the job ran/);
+    assert.equal(t.jobs().length, 1);
+  });
 
   it('refuses when a command can leave the sandbox without asking', async () => {
     await refused(setup({ outside: 'run' }), /could write/);
@@ -168,8 +281,10 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     'not json',
     '{}',
     '{"command":{"data":{"permissions":[{"scope":"global","allow":"all"}]}}}',
+    '{"command":{"data":{"permissions":[{"scope":"global","grant":["command(gh)"]}]}}}',
+    '{"command":{"data":{"permissions":[{"scope":"global","ask":"all"}]}}}',
   ])
-    it(`refuses a list of rules it cannot read (${permissions.slice(0, 12)})`, async () => {
+    it(`refuses a list of rules it cannot read (${permissions.slice(-28)})`, async () => {
       await refused(setup({ permissions }), /permission rules/);
     });
 

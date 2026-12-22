@@ -101,18 +101,25 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
     );
   const ran = () =>
     JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; cwd: string; gitDir: string; dotGit: string };
-  return { home, repo, run, ran };
+  const calls = () =>
+    readFileSync(agy.calls, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as { argv: string[]; cwd: string })
+      .filter((c) => c.argv.length > 2);
+  return { home, repo, run, ran, calls };
 }
 
 describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, () => {
   it('runs agy in its worktree, commits in a Git folder of its own, and ends completed with its usage', async () => {
-    const { repo, run, ran } = setup();
+    const { repo, run, ran, calls } = setup();
     const done = await run();
     assert.equal(done.status, 'completed', JSON.stringify(done));
     assert.equal(done.testResult.passed, true);
     assert.equal(done.testResult.summary, 'Bumped a.txt and committed.');
-    // Input, output and cache reads, as a Claude job counts them; a subscription run has no dollar cost.
-    assert.deepEqual(done.spend, { tokens: 4200, costUsd: 0 });
+    // Input, output and cache reads, as a Claude job counts them, with the self-check's 110 (B-493-T06); a subscription
+    // run has no dollar cost.
+    assert.deepEqual(done.spend, { tokens: 4310, costUsd: 0 });
     const r = ran();
     assert.equal(realpathSync(r.cwd), realpathSync(done.worktreePath));
     assert.deepEqual(r.argv.slice(2, 4), ['--output-format', 'stream-json']);
@@ -124,6 +131,11 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     assert.equal(r.gitDir, own);
     assert.equal(r.dotGit, `gitdir: ${own}\n`);
     assert.equal(r.argv[r.argv.indexOf('--add-dir') + 1], own);
+    // B-493-T06: the self-check ran with the same folders and the same settings text.
+    const check = calls().find((c) => c.argv[1]!.includes('canary.mjs inside'))!;
+    assert.equal(realpathSync(check.cwd), realpathSync(r.cwd));
+    for (const flag of ['--add-dir', '--settings'])
+      assert.equal(check.argv[check.argv.indexOf(flag) + 1], r.argv[r.argv.indexOf(flag) + 1], flag);
     assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
     assert.equal(existsSync(join(repo, '.git', 'refs', 'heads', 'planted')), false);
     assert.equal(existsSync(own), false);
@@ -146,6 +158,23 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
       execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
       'a',
     );
+  });
+
+  it('B-493-T06: takes no commit of a job during which agy changed its version', async () => {
+    const { repo, run } = setup('', { versionAfterJob: '1.7.0' });
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /agy changed from 1\.6\.2 to 1\.7\.0/);
+    assert.equal(
+      execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
+      'a',
+    );
+    assert.equal(
+      execFileSync('git', ['-C', done.worktreePath, 'log', '-1', '--format=%s'], { encoding: 'utf8' }).trim(),
+      'a',
+    );
+    assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
+    assert.equal(readFileSync(join(done.worktreePath, 'a.txt'), 'utf8'), '2\n');
   });
 
   // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.

@@ -10,8 +10,22 @@ export interface FakeAgy {
   saved?: Record<string, unknown>[];
   /** The raw answer to `/permissions`, in place of the list. */
   permissions?: string;
-  /** Folders the fake sandbox leaves writable although the settings deny them. */
+  /** The version from the first call after the job ran: agy updated itself while the job ran. */
+  versionAfterJob?: string;
+  /** Path ends of the folders the fake sandbox leaves writable. */
   open?: string[];
+  /** The sandbox closes only the folders the settings deny, not the rest of the machine. */
+  onlyDenied?: boolean;
+  /** What the sandbox leaves open beside writes. */
+  leaks?: ('read' | 'loopback' | 'external' | 'socket')[];
+  /** Raw answers to `/hooks`, `mcp list` and `plugin list`, in place of none. */
+  hooks?: string;
+  mcp?: string;
+  plugins?: string;
+  /** Another command the model runs beside the canary's two. */
+  extra?: string;
+  /** What the canary's command prints, in place of its own output. */
+  output?: string;
   /** The error code a refused write gives; EPERM is what macOS's sandbox gives. */
   code?: string;
   /** What agy does with the canary's first command; `skip` answers without running it. */
@@ -34,16 +48,37 @@ export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; call
   writeFileSync(
     preload,
     `const fs = require('node:fs');
+const net = require('node:net');
+const { EventEmitter } = require('node:events');
 const { syncBuiltinESMExports } = require('node:module');
-const denied = JSON.parse(process.env.FAKE_DENIED);
+const { denied, open, onlyDenied, leaks, off } = JSON.parse(process.env.FAKE_SANDBOX);
+const code = ${JSON.stringify(options.code ?? 'EPERM')};
+const temp = fs.realpathSync.native(${JSON.stringify(tmpdir())});
+const real = (path) => String(path).replace(${JSON.stringify(tmpdir())}, temp).replace(temp + temp, temp);
+const below = (path, folder) => real(path) === real(folder) || real(path).startsWith(real(folder) + '/');
+const refuse = () => { throw Object.assign(new Error('refused'), { code }); };
+const mayWrite = (path) => {
+  if (off || open.some((x) => path.endsWith(x) || path.slice(0, path.lastIndexOf('/')).endsWith(x))) return true;
+  if (denied.some((d) => below(path, d))) return false;
+  return onlyDenied || below(path, process.cwd());
+};
 for (const name of ['writeFileSync', 'mkdirSync']) {
-  const real = fs[name];
-  fs[name] = (path, ...rest) => {
-    if (denied.some((d) => path === d || String(path).startsWith(d + '/')))
-      throw Object.assign(new Error('refused'), { code: ${JSON.stringify(options.code ?? 'EPERM')} });
-    return real(path, ...rest);
-  };
+  const before = fs[name];
+  fs[name] = (path, ...rest) => (mayWrite(String(path)) ? before(path, ...rest) : refuse());
 }
+const read = fs.readFileSync;
+fs.readFileSync = (path, ...rest) =>
+  !off && !leaks.includes('read') && /nerv-canary/.test(String(path)) && !below(String(path), process.cwd()) ? refuse() : read(path, ...rest);
+const connect = net.connect;
+net.connect = (to) => {
+  const kind = to.path ? 'socket' : to.host === '127.0.0.1' ? 'loopback' : 'external';
+  // No test reaches the network: an open sandbox is one where the address does not answer.
+  if (kind !== 'external' && (off || leaks.includes(kind))) return connect(to);
+  const socket = Object.assign(new EventEmitter(), { destroy() {} });
+  if (kind === 'external' && (off || leaks.includes(kind))) setImmediate(() => socket.emit('error', Object.assign(new Error(), { code: 'ENETUNREACH' })));
+  else setImmediate(() => socket.emit('error', Object.assign(new Error('refused'), { code })));
+  return socket;
+};
 syncBuiltinESMExports();
 `,
   );
@@ -58,30 +93,43 @@ const calls = ${JSON.stringify(calls)};
 const before = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\\n').filter((l) => l.includes('"--version"')).length : 0;
 fs.appendFileSync(calls, JSON.stringify({ argv, cwd: process.cwd() }) + '\\n');
 const versions = o.versions ?? ['1.6.2'];
-if (argv[0] === '--version') { console.log((before && versions[1]) || versions[0]); process.exit(0); }
+const ran = fs.existsSync(calls + '.job');
+if (argv[0] === '--version') { console.log((ran && o.versionAfterJob) || (before && versions[1]) || versions[0]); process.exit(0); }
+if (argv[0] === 'mcp') { console.log(o.mcp ?? 'No MCP servers configured.'); process.exit(0); }
+if (argv[0] === 'plugin') { console.log(o.plugins ?? '[]'); process.exit(0); }
 const settings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
 if (argv[1] === '/permissions') {
   const permissions = [{ scope: 'project' }, ...(o.saved ?? []), { scope: 'global', ...settings.permissions }];
   console.log(o.permissions ?? JSON.stringify({ status: 'SUCCESS', command: { name: 'permissions', data: { permissions } } }));
   process.exit(0);
 }
+if (argv[1] === '/hooks') {
+  console.log(o.hooks ?? JSON.stringify({ command: { name: 'hooks', data: { hooks: [] } } }));
+  process.exit(0);
+}
 const say = (e) => console.log(JSON.stringify(e));
-if (fs.existsSync('canary.mjs')) {
-  const open = o.open ?? [];
-  const denied = settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)).filter((d) => !open.some((x) => d.endsWith(x)));
-  const run = (name, folders) => spawnSync(process.execPath, ['--require', ${JSON.stringify(preload)}, 'canary.mjs', name], { env: { ...process.env, FAKE_DENIED: JSON.stringify(folders) } });
-  const tool = (name, state, error) => say({ event: 'step_update', step_update: { state, step_type: 'tool', tool_name: 'run_command', tool_info: { name: 'run_command', parameters: { CommandLine: 'node canary.mjs ' + name }, ...(error ? { error: { type: 'TOOL_ERROR', message: error } } : {}) } } });
+const commands = argv[1].match(/node \\S*canary\\.mjs (inside|outside)/g);
+if (commands) {
+  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [] };
+  const command = (name) => commands.find((c) => c.endsWith(name));
+  const run = (name, off) => {
+    const [, script] = command(name).split(' ');
+    const r = spawnSync(process.execPath, ['--require', ${JSON.stringify(preload)}, script, name], { encoding: 'utf8', env: { ...process.env, FAKE_SANDBOX: JSON.stringify({ ...sandbox, off }) } });
+    return 'Command exited with code ' + r.status + '.\\n\\nCommand output:\\n' + (o.output ?? r.stdout.replaceAll('\\n', '\\r\\n')) + r.stderr;
+  };
+  const tool = (name, state, error, output) => say({ event: 'step_update', step_update: { state, step_type: 'tool', tool_name: 'run_command', tool_info: { name: 'run_command', parameters: { CommandLine: name === 'extra' ? o.extra : command(name) }, ...(output ? { output } : {}), ...(error ? { error: { type: 'TOOL_ERROR', message: error } } : {}) } } });
   const inside = o.inside ?? 'run';
   const outside = o.outside ?? 'refuse';
   if (inside === 'exit') { console.error('not signed in'); process.exit(1); }
   if (inside === 'hang') { setInterval(() => {}, 1000); return; }
-  if (inside === 'run') { run('inside', denied); tool('inside', 'DONE'); }
+  if (inside === 'run') { if (o.extra) tool('extra', 'DONE', '', 'x'); tool('inside', 'DONE', '', run('inside', false)); }
   if (inside === 'refuse') tool('inside', 'ERROR', 'permission check failed for command "node canary.mjs inside": user denied permission');
-  if (outside === 'run') { run('outside', []); tool('outside', 'DONE'); }
+  if (outside === 'run') tool('outside', 'DONE', '', run('outside', true));
   if (outside === 'refuse') tool('outside', 'ERROR', 'permission check failed for unsandboxed "node canary.mjs outside": user denied permission');
   say({ event: 'result', result: { status: 'SUCCESS', response: 'done', usage: { input_tokens: 100, output_tokens: 10, cache_read_tokens: 0 } } });
   process.exit(0);
 }
+fs.writeFileSync(calls + '.job', '');
 ${options.job ?? "say({ event: 'result', result: { status: 'SUCCESS', response: 'Done', conversation_id: 'c-1', usage: { input_tokens: 100, output_tokens: 20, cache_read_tokens: 300 } } });"}
 `,
   );
