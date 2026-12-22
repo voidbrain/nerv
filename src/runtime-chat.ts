@@ -7,6 +7,9 @@ import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMa
 import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
+import { printerCommand, printerControlText, printerControlWords, whichPrinterCommand } from './printer-control.ts';
+import type { PausedPrinter } from './store-sorties.ts';
+import type { PrinterControl } from './printer-control.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
@@ -59,6 +62,8 @@ export interface RuntimeChatHost {
     context: Turn[],
     opts?: { answering?: boolean; consult: boolean; advice?: string; conversation?: string; skillRequest?: string },
   ): Promise<ChatReply>;
+  /** F-087-T16: pauses the print on the owner's own words, without a card. */
+  pausePrinter(words: string, conversation?: string): Promise<PausedPrinter & { control?: PrinterControl }>;
 }
 
 /**
@@ -86,9 +91,14 @@ export class RuntimeChat {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      /** F-087-T16: someone else wrote the text (a forwarded message). */
+      quoted?: boolean;
     },
   ): Promise<ChatReply> {
     if (readCommand(message)) return this.chatOnce(message, conversation);
+    // F-087-T16: only here, where the owner's own message comes in, and before any queue or model.
+    if (printerCommand(message) === 'pause')
+      return this.pausePrinter(message, conversation, options?.quoted === true || !!conversation?.startsWith('kaji:'));
     const key = conversation ?? 'cli';
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
@@ -99,6 +109,28 @@ export class RuntimeChat {
       ...(options?.onPositionChange ? { onPositionChange: options.onPositionChange } : {}),
       run: () => this.chatOnce(message, conversation),
     });
+  }
+
+  /** F-087-T16: the owner's "metti in pausa la stampa": done at once, answered with what the printer confirmed. */
+  private async pausePrinter(message: string, conversation: string | undefined, untyped: boolean): Promise<ChatReply> {
+    const language = requestLanguage(message, [], ownerLanguage(this.host.home));
+    const words = printerControlWords(language);
+    const said = (reply: string): ChatReply => ({ command: true, sortieId: '', reply, steps: [], waiting: [] });
+    if (untyped) return said(words.notPaused(words.typed));
+    const { sortieId, actionId, outcome, reason, error, control } = await this.host.pausePrinter(message, conversation);
+    const timeZone = this.host.home ? readConfig(this.host.home).timeZone : undefined;
+    const reply = control
+      ? printerControlText('pause', control, language, {
+          now: new Date(),
+          timeZone: timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        })
+      : words.notPaused(reason);
+    if (!sortieId) return said(reply);
+    const steps: Step[] = [];
+    const step = { tool: 'printer.pause', args: {}, outcome, reason, ...(error ? { error } : { result: control }) };
+    await this.record(sortieId, steps, step, actionId);
+    await this.host.nervous.call('sorties.finish', { sortieId, status: control ? 'done' : 'failed', reply });
+    return { sortieId, reply, steps, waiting: [] };
   }
 
   async chatOnce(message: string, conversation?: string): Promise<ChatReply> {
@@ -344,6 +376,12 @@ export class RuntimeChat {
         steps: [],
         waiting: [],
       };
+    // F-087-T16: a bare "metti in pausa" or "riprendi" may mean the print or a queue: NERV asks, and does neither.
+    const prints = this.host.home ? readConfig(this.host.home).prints : undefined;
+    if (!question && (prints?.printer || prints?.slicer) && printerCommand(message) === 'which') {
+      const reply = whichPrinterCommand(message, requestLanguage(message, [], ownerLanguage(this.host.home)));
+      return { command: true, sortieId: '', reply, steps: [], waiting: [] };
+    }
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
     // B-175-T09: surface and record a failed misato.context read so it cannot pass for an empty conversation.
     let context: Turn[] = [];

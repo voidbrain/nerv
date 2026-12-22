@@ -39,6 +39,9 @@ interface Update {
     date: number;
     text?: string;
     caption?: string;
+    /** Set by Telegram when the owner forwards a message someone else (or a bot) wrote. */
+    forward_origin?: unknown;
+    via_bot?: unknown;
     photo?: { file_id: string; file_size?: number; width: number; height: number }[];
     chat: { id: number; type: string };
     from?: { id: number };
@@ -898,6 +901,8 @@ export class TelegramChannel {
     }
     if (!m.text) return;
     const text = m.text.trim();
+    // F-087-T16: a forwarded message is text the owner read, not his own words.
+    const quoted = m.forward_origin !== undefined || m.via_bot !== undefined;
     if (text === '/start') {
       await this.sendLocal('Aoba here. Write what you need; actions that need you arrive with buttons.');
       return;
@@ -968,6 +973,7 @@ export class TelegramChannel {
     try {
       const reply = await this.store.chat(text.slice(0, 4000), `telegram:${this.chatId}`, {
         signal: this.stopping.signal,
+        ...(quoted ? { quoted } : {}),
         onQueued: (ahead) => {
           void this.sendLocal(formatQueuedMessage(ahead, lang));
         },

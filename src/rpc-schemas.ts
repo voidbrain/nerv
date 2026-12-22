@@ -1129,6 +1129,17 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
+  'printer.pause': {
+    type: 'object',
+    required: ['words'],
+    properties: {
+      words: { type: 'string', minLength: 1, maxLength: 80 },
+      conversation: { type: 'string', minLength: 1, maxLength: 100 },
+      from: { type: 'string', pattern: '^[A-Z0-9-]{2,16}$' },
+    },
+    additionalProperties: false,
+  },
   'actions.act': {
     type: 'object',
     required: ['sortieId', 'tool', 'args', 'stage'],

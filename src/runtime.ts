@@ -217,6 +217,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
+import type { PrinterControl } from './printer-control.ts';
 import type { PrinterReading } from './printer-status.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
@@ -637,8 +638,17 @@ export class Runtime implements StoreApi {
     this.approvalsController.useRemotePrint(send);
   }
   /** F-087-T11: how this base reads the printer of its slicing base; serve wires the Kaji line. */
-  useRemotePrinter(read: (base: string) => Promise<PrinterReading>): void {
-    this.approvalsController.useRemotePrinter(read);
+  useRemotePrinter(
+    read: (base: string) => Promise<PrinterReading>,
+    pause?: (base: string, words: string) => Promise<PrinterControl>,
+  ): void {
+    this.approvalsController.useRemotePrinter(read, pause);
+  }
+  /** F-087-T16: the main base's owner asked to pause this base's print; the store checks who asks and the words. */
+  async pausePrinterFor(from: string, words: string): Promise<PrinterControl> {
+    const r = await this.approvalsController.pausePrinter(words, { from });
+    if (!r.control) throw new Error(r.reason);
+    return r.control;
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
   useRemoteConsultant(consultant: RemoteConsultant | undefined): void {
@@ -727,6 +737,8 @@ export class Runtime implements StoreApi {
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      pausePrinter: (words, conversation) =>
+        this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}),
     }));
   }
   language(): 'it' | 'en' {
@@ -740,6 +752,7 @@ export class Runtime implements StoreApi {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      quoted?: boolean;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);

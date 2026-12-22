@@ -5,6 +5,7 @@ import type { Duplex } from 'node:stream';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
+import { commandRefused, type PrinterCommand, type PrinterControl } from './printer-control.ts';
 import { printerReading, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
@@ -577,16 +578,81 @@ export async function readPrinter(printer: LanPrinter): Promise<PrinterReading> 
   }
 }
 
-/** F-087-T11: the reading of this base's printer (`prints.printer`), or the state that says why there is none. */
-export async function readBasePrinter(home: string, connect?: PrinterConnect): Promise<PrinterReading> {
+/** The printers a command is going to now: a second one at the same moment sends nothing. */
+const commanding = new Set<string>();
+/** Past this the executor may already be recorded as failed (LATE_EXECUTOR_MS): nothing is sent. */
+const COMMAND_BY_MS = 50_000;
+
+/**
+ * F-087-T16: pauses or resumes the print. Reads the state first and sends nothing unless the print runs (pause), or is
+ * paused with no error reported (resume). The command goes out once; `confirmed` only when the printer then reports the
+ * new state. The commands are the community's record of the local protocol (docs/decisions/bambu-print-handoff.md).
+ */
+export async function controlPrinter(
+  command: PrinterCommand,
+  printer: LanPrinter & { confirmMs?: number },
+): Promise<PrinterControl> {
+  const { serial } = printer.config;
+  if (commanding.has(serial)) throw new Error('Another command to the printer is under way: nothing was sent.');
+  commanding.add(serial);
+  const sendBy = Date.now() + COMMAND_BY_MS;
+  try {
+    const { reader, publish, close } = await openPrinter(printer);
+    try {
+      const report = await fullReport(reader, publish);
+      const reading = printerReading(word(report.gcode_state), report);
+      if (commandRefused(command, reading)) return { ...reading, sent: false, confirmed: false };
+      if (!reader.open || Date.now() > sendBy)
+        throw new Error('The printer answered too late or the connection dropped: nothing was sent.');
+      publish({ print: { sequence_id: '2', command, param: '' } });
+      // Sent once. Watching for the new state never sends it again.
+      const wanted = command === 'pause' ? 'PAUSE' : 'RUNNING';
+      const until = Date.now() + (printer.confirmMs ?? 20_000);
+      try {
+        for (;;) {
+          const next = await reader.report(until);
+          if (typeof next.gcode_state === 'string' && word(next.gcode_state) === wanted)
+            return { ...reading, state: wanted, sent: true, confirmed: true };
+        }
+      } catch {
+        return { ...reading, sent: true, confirmed: false };
+      }
+    } finally {
+      close();
+    }
+  } finally {
+    commanding.delete(serial);
+  }
+}
+
+/** This base's printer (`prints.printer`) for `use`, or the state that says why there is none or it cannot be used. */
+async function withBasePrinter<T>(
+  home: string,
+  connect: PrinterConnect | undefined,
+  use: (printer: LanPrinter) => Promise<T>,
+): Promise<T | PrinterReading> {
   const config = readConfig(home).prints?.printer;
   if (!config) return { state: 'NONE' };
   const accessCode = readPrinterAccessCode(home);
   if (!accessCode) return { state: 'NOCODE' };
   try {
-    return await readPrinter({ config, accessCode, connect: connect ?? tlsPrinterConnect(config) });
+    return await use({ config, accessCode, connect: connect ?? tlsPrinterConnect(config) });
   } catch (error) {
     if (error instanceof PrinterOffline) return { state: 'OFFLINE' };
     return { state: 'UNREADABLE', why: (error instanceof Error ? error.message : 'unknown error').slice(0, 300) };
   }
+}
+
+/** F-087-T11: the reading of this base's printer, or the state that says why there is none. */
+export const readBasePrinter = (home: string, connect?: PrinterConnect): Promise<PrinterReading> =>
+  withBasePrinter(home, connect, readPrinter);
+
+/** F-087-T16: the command to this base's printer. An error here always came before the command was sent. */
+export async function controlBasePrinter(
+  home: string,
+  command: PrinterCommand,
+  connect?: PrinterConnect,
+): Promise<PrinterControl> {
+  const result = await withBasePrinter(home, connect, (printer) => controlPrinter(command, printer));
+  return 'sent' in result ? result : { ...result, sent: false, confirmed: false };
 }

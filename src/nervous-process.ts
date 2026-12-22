@@ -631,6 +631,8 @@ process.on('message', (value: unknown) => {
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
         return store.ledger.preview(params.sortieId as string, params.tool as string);
+      case 'printer.pause':
+        return store.pausePrinter(params as { words: string; conversation?: string; from?: string });
       case 'actions.act':
         store.ledger.setExternal(external());
         return store

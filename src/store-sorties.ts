@@ -1,3 +1,4 @@
+import { printerCommand } from './printer-control.ts';
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -21,7 +22,14 @@ import { suggestSpellingFix } from './memory.ts';
 import { finishPrintPart, isPendingRemotePrint } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { OWNER_SOURCE, type ActResult, type DecideResult, type RunOutcome, type Store } from './store.ts';
+import {
+  MISATO_SOURCE,
+  OWNER_SOURCE,
+  type ActResult,
+  type DecideResult,
+  type RunOutcome,
+  type Store,
+} from './store.ts';
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
 import { plantedInstruction } from './attack-alerts.ts';
@@ -51,6 +59,16 @@ const outsideReader = (tool: string): boolean => builtinTools.some((t) => t.name
  * on a relayed card. The admin API, the dashboard and the CLI decide with their own fixed sources.
  */
 const ownerTap = (source: string): boolean => source === 'telegram' || /^peer:[A-Za-z0-9._-]{1,64}$/.test(source);
+
+/** F-087-T16: what a pause on the owner's words came to; `result` is a PrinterControl, or names the base to ask. */
+export interface PausedPrinter {
+  sortieId: string;
+  actionId: string;
+  outcome: 'grant' | 'reject';
+  reason: string;
+  result?: unknown;
+  error?: string;
+}
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -518,6 +536,42 @@ export class StoreSorties {
     return base;
   }
 
+  /**
+   * F-087-T16: the one physical action without an approval card (owner, 2026-12-22: "yes, pause without card, resume
+   * with card"). It takes the owner's words, never a tool or arguments: they must say to pause the print and nothing
+   * more, typed in this base's own chat or CLI (RuntimeChat.chat), or passed on by the main base in `prints.accept`
+   * (`from`, over the authenticated Kaji line). It opens its own sortie, so nothing NERV read is in it. The gate still
+   * votes and may refuse; its card is approved by those words (source owner-words) and is never sent to the owner.
+   */
+  async pausePrinter(ask: { words: string; conversation?: string; from?: string }): Promise<PausedPrinter> {
+    const { words, conversation, from } = ask;
+    if (printerCommand(words) !== 'pause') throw new Error('This is not a request to pause the print.');
+    if (from !== undefined) this.assertPausePeer(from);
+    else if (conversation?.startsWith('kaji:')) throw new Error('Asked on another base: nothing was sent.');
+    const { ledger } = this.host;
+    const title = from ? `From ${from}: ${words}` : words;
+    const sortieId = ledger.openSortie(MISATO_SOURCE, title, 'trusted');
+    ledger.note(sortieId, 'misato.request', { text: words, ...(conversation ? { conversation } : {}) });
+    const tool = 'printer.pause';
+    const { actionId, ballot, approvalId } = ledger.propose(sortieId, { tool, args: {}, stage: 'production' });
+    const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', 'owner-words') : { grantId: undefined };
+    let ran: RunOutcome | undefined;
+    if (ballot.outcome !== 'reject' && grantId)
+      ran = await this.run(sortieId, actionId, grantId, tool, {}, { deferRemote: true, ownerApproved: true });
+    // Its own chat finishes the sortie with the reply; one asked by the main base ends here.
+    if (from) ledger.close(sortieId, ran && 'result' in ran ? 'done' : 'failed');
+    return { sortieId, actionId, outcome: ran ? 'grant' : 'reject', reason: ballot.reason, ...ran };
+  }
+
+  /** Only the main base, enrolled and named in this base's `prints.accept`, passes on the owner's pause. */
+  private assertPausePeer(from: string): void {
+    const config = this.host.home ? readConfig(this.host.home) : undefined;
+    if (!config?.prints?.accept?.includes(from)) throw new Error(`${from} is not in prints.accept: nothing was sent.`);
+    const registry = new Registry(this.host.db, config.kaji?.root);
+    if (registry.main() !== from || !registry.bases().some((b) => b.baseId === from && b.status === 'enrolled'))
+      throw new Error(`${from} is not the main base: nothing was sent.`);
+  }
+
   private run(
     sortieId: string,
     actionId: string,
@@ -627,7 +681,11 @@ export class StoreSorties {
         result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
       };
     }
-    if (deferRemote && 'result' in outcome && isPendingPrinterStatus(outcome.result)) return outcome;
+    if ('result' in outcome && isPendingPrinterStatus(outcome.result)) {
+      if (deferRemote) return outcome;
+      // F-087-T16: a pause approved on a card has no coordinator waiting to ask the other base.
+      outcome = { error: 'The printer is on another base: ask for the pause in chat. Nothing was sent.' };
+    }
     this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
   }

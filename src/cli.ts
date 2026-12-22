@@ -47,6 +47,7 @@ import { backupCommand } from './backup-cli.ts';
 import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
 import { readBasePrinter } from './printer-lan.ts';
+import { answerPrinterPause, askRemotePause } from './printer-control.ts';
 import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
@@ -1074,6 +1075,8 @@ try {
               }),
             // F-087-T11: how this base's printer is, for the bases it slices and prints for.
             onPrinterAsk: (from) => answerPrinterAsk(live().prints?.accept ?? [], from, () => readBasePrinter(home)),
+            // F-087-T16: the owner's words from the main base; Runtime and the store check the sender and the words.
+            onPrinterPause: (from, body) => answerPrinterPause(body, (words) => runtime.pausePrinterFor(from, words)),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,
@@ -1134,7 +1137,10 @@ try {
                 runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
               ),
             );
-            runtime.useRemotePrinter((base) => askRemotePrinter(base, () => link.askPrinter(base)));
+            runtime.useRemotePrinter(
+              (base) => askRemotePrinter(base, () => link.askPrinter(base)),
+              (base, words) => askRemotePause(base, () => link.pausePrinter(base, words)),
+            );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>
                 link.inspectSortie(baseId, sortieId) as Promise<{

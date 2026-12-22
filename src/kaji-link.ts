@@ -44,6 +44,8 @@ export const MAX_PART_TRANSFER_BODY = Math.ceil((64 * 1024 * 1024) / 3) * 4 + 64
 const PART_TIMEOUT_MS = 300_000;
 /** F-087-T11: longer than the longest printer read (printer.status, src/executors.ts). */
 const PRINTER_TIMEOUT_MS = 60_000;
+/** F-087-T16: longer than printer.pause's own bound (src/executors.ts). */
+const PAUSE_TIMEOUT_MS = 90_000;
 const BACKUP_TIMEOUT_MS = 120_000;
 /** At most this many owner-signed records in one epoch push. */
 const MAX_EPOCH_PUSH_RECORDS = 1000;
@@ -321,6 +323,8 @@ export class KajiLink {
     admitPartTransfer?: (claimedFrom: string, declaredBytes: number) => { status: number; error: string } | undefined;
     /** F-087-T11: this base's printer for another base (`POST /kaji/printer`), read only; the answer is signed back. */
     onPrinterAsk?: (from: string) => Promise<{ status: number; value: unknown }>;
+    /** F-087-T16: the main base passes on the owner's words to pause this base's print (`POST /kaji/printer/pause`). */
+    onPrinterPause?: (from: string, body: unknown) => Promise<{ status: number; value: unknown }>;
     /** F-016-T04: applies an incremental coordinator replication batch on a standby base. */
     onReplicate?: (from: string, batch: ReplicationBatch) => Promise<ApplyReplicationBatchResult>;
     /** F-016-T20: one frame of a signed seed snapshot from the main, applied as this base's standby store. */
@@ -364,6 +368,7 @@ export class KajiLink {
     this.onPartTransfer = options.onPartTransfer;
     this.admitPartTransfer = options.admitPartTransfer;
     this.onPrinterAsk = options.onPrinterAsk;
+    this.onPrinterPause = options.onPrinterPause;
     this.onReplicate = options.onReplicate;
     this.onSeed = options.onSeed;
     this.standbyFeedFrom = options.standbyFeedFrom;
@@ -469,6 +474,8 @@ export class KajiLink {
   private readonly admitPartTransfer:
     ((claimedFrom: string, declaredBytes: number) => { status: number; error: string } | undefined) | undefined;
   private readonly onPrinterAsk: ((from: string) => Promise<{ status: number; value: unknown }>) | undefined;
+  private readonly onPrinterPause:
+    ((from: string, body: unknown) => Promise<{ status: number; value: unknown }>) | undefined;
   private readonly onReplicate:
     ((from: string, batch: ReplicationBatch) => Promise<ApplyReplicationBatchResult>) | undefined;
   private readonly onSeed: ((from: string, frame: string) => Promise<SeedReply>) | undefined;
@@ -894,6 +901,13 @@ export class KajiLink {
         reply(answer.status, answer.value);
         return;
       }
+      if (req.method === 'POST' && req.url === '/kaji/printer/pause') {
+        const answer = this.onPrinterPause
+          ? await this.onPrinterPause(from, JSON.parse(body))
+          : { status: 403, value: { error: 'this base has no printer to pause' } };
+        reply(answer.status, answer.value);
+        return;
+      }
       if (req.method === 'POST' && req.url === '/kaji/relay') {
         const relay = sanitizeRelay(JSON.parse(body));
         if (!relay) {
@@ -1220,6 +1234,10 @@ export class KajiLink {
   /** F-087-T11: asks the base with the printer how it is; rejects as sendPartTransfer does. */
   askPrinter(peerId: string): Promise<unknown> {
     return this.askPeer(peerId, '/kaji/printer', {}, PRINTER_TIMEOUT_MS);
+  }
+  /** F-087-T16: passes the owner's words to the base with the printer, once; rejects as sendPartTransfer does. */
+  pausePrinter(peerId: string, words: string): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/printer/pause', { words }, PAUSE_TIMEOUT_MS);
   }
   private async askPeer(peerId: string, path: string, message: unknown, timeoutMs: number): Promise<unknown> {
     const peer = (await this.bases()).find((b) => b.baseId === peerId && b.status === 'enrolled');

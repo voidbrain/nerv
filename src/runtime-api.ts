@@ -84,6 +84,9 @@ export function remoteOutcomeText(
 ): string {
   if (typeof result.refused === 'string') return `${base} did not run ${tool}: ${result.refused}.`;
   const o = result.outcome;
+  // F-087-T16: the base with the printer already says in words what the printer confirmed.
+  const said = (result.result as { line?: unknown } | undefined)?.line;
+  if (tool === 'printer.resume' && o === 'grant' && typeof said === 'string') return `${base}: ${said.slice(0, 600)}`;
   // In plain words (B-011): the item's title or text, from the result or the action's arguments, never raw JSON.
   const r = result.result as Record<string, unknown> | undefined;
   const about = [r?.title, r?.text, args.title, args.text].find(
@@ -468,6 +471,8 @@ export interface StoreApi {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
+      quoted?: boolean;
     },
   ): Promise<ChatReply>;
   queueStatus?(): QueueSnapshot;

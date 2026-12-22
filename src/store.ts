@@ -1488,6 +1488,11 @@ export class Store {
       throw e;
     }
   }
+  /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
+  async pausePrinter(ask: { words: string; conversation?: string; from?: string }) {
+    if (ask.from === undefined) this.assertActiveCoordinator();
+    return this.sortiesController.pausePrinter(ask);
+  }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
     sortieId: string,

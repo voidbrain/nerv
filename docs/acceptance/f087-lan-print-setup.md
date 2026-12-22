@@ -116,3 +116,22 @@ After both bases run a version with F-087-T11. During a real print, paste each l
 After the print: `stato stampante` says "L'ultima stampa è finita; ora la stampante non sta stampando." With the printer off: "La stampante non risponde: è spenta o non è in rete." With Tabgha off: "NERV-02, la base della stampante, non risponde: non so come sta la stampante."
 
 Pass if the numbers match the screen (the time within a few minutes). If an error code is shown, note it and what the screen says.
+
+## Pause and resume the print (F-087-T16, F-087-T17)
+
+After both bases run a version with F-087-T16. Once, on Tabgha, add `printer.resume` to its offers: `nerv kaji offer` prints them; run it again with the same names plus `printer.resume`.
+
+Do this during a real print you can afford to lose, standing at the printer. Paste each line in NERV chat (dashboard or Telegram), in this order.
+
+| Paste | Expected |
+|---|---|
+| `metti in pausa` | A question: "Che cosa metto in pausa: la stampa o una coda? …". The printer goes on. |
+| `metti in pausa la stampa` | No card. Within about 30 s: "Fatto, lo conferma la stampante. La stampa è in pausa: 42%, strato 120 di 300, …". The A1 stops and parks the nozzle. |
+| `metti in pausa la stampa` (again) | "Non ho messo in pausa niente. La stampa è in pausa: …". |
+| `riprendi la stampa` | "La stampa è in pausa: … Per riprenderla approva la card." and one approval card. The printer stays paused. |
+| Approve the card | "Tabgha: Fatto, lo conferma la stampante. La stampante sta stampando: …" and the A1 prints again. |
+| `pause the print`, then `resume the print` | The same in English: "Done, the printer confirms it. The print is paused: …", then the card. Approve it. |
+
+After the print: `metti in pausa la stampa` says "Non ho messo in pausa niente. L'ultima stampa è finita; …" and `riprendi la stampa` says "Non ho ripreso la stampa. L'ultima stampa è finita; …", with no card.
+
+If an answer says the printer "non ha confermato" or "non so se la stampa è in pausa", look at the printer before asking again. Pass if every answer matches what the printer does and nothing moves before the card. NERV cannot stop or cancel a print: use the printer's screen.

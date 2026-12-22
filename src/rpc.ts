@@ -162,6 +162,7 @@ export const communicationGraph = [
       'sorties.remoteResults',
       'actions.preview',
       'actions.act',
+      'printer.pause',
       'misato.note',
       'misato.resumable',
       'misato.interrupted',

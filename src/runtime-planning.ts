@@ -38,7 +38,8 @@ import { callGrantedMcp } from './runtime-tools.ts';
 import type { OperatorResolution } from './operator-directory.ts';
 import { canRunRemotePilot, chooseAdvisers, rankPilots, type Chosen, type Pilot, type PilotOffer } from './pilots.ts';
 import { TAINTED_ISOLATION, defaultPolicy, isolationRefusalReply } from './policy.ts';
-import { isPrinterStatusAsk } from './printer-status.ts';
+import { commandRefused, printerCommand, printerControlText, printerControlWords } from './printer-control.ts';
+import { isPrinterStatusAsk, printerStatusText, type PrinterReading } from './printer-status.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -274,6 +275,51 @@ export class RuntimePlanning {
       const { outcome = 'invalid', reason, error, result } = r;
       await record(sortieId, steps, { tool: 'printer.status', args: {}, outcome, reason, error, result }, r.actionId);
       if (line) return finish('done', line);
+    }
+    // F-087-T16: "riprendi la stampa": the state first, then the owner's card (as printer.start), then the printer's
+    // own answer: no model proposes the action or writes the reply.
+    if (!proactive && printerCommand(message) === 'resume') {
+      const words = printerControlWords(lang());
+      const config = this.host.home ? readConfig(this.host.home) : undefined;
+      const at = { now: new Date(), timeZone: config?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone };
+      const decided = steps.findLast(
+        (s) => s.outcome !== 'approval' && (s.tool === 'printer.resume' || s.args?.tool === 'printer.resume'),
+      );
+      if (decided) {
+        const how = ownerDeclined(decided);
+        if (how) return finish('done', declinedReply(lang() === 'it', 'printer.resume', how));
+        const said = decided.result as { line?: string; to?: string } | undefined;
+        const reply = said?.line ?? (said?.to ? words.approved(said.to) : undefined);
+        if (reply && !decided.error) return finish('done', reply);
+        return finish('failed', undefined, decided.error ?? decided.reason);
+      }
+      const gate = async (tool: string, args: Record<string, unknown>) => {
+        const r: Partial<ActReply> = await this.host
+          .gate(sortieId, { request: message, tool, args })
+          .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The printer could not be asked.' }));
+        const { outcome = 'invalid', reason, error, result } = r;
+        await record(sortieId, steps, { tool, args, outcome, reason, error, result }, r.actionId);
+        return r;
+      };
+      const read = await gate('printer.status', {});
+      const reading = read.result as PrinterReading | undefined;
+      if (!reading) return finish('failed', undefined, read.error ?? read.reason);
+      if (commandRefused('resume', reading))
+        return finish('done', printerControlText('resume', { ...reading, sent: false, confirmed: false }, lang(), at));
+      const slicer = config?.prints?.printer ? undefined : config?.prints?.slicer;
+      if (
+        slicer &&
+        !(await this.host.remoteOffers()).some((o) => o.base === slicer && o.tools.includes('printer.resume'))
+      )
+        return finish('done', words.notOffered(slicer));
+      const [tool, args] = slicer
+        ? (['kaji.run', { base: slicer, tool: 'printer.resume', args: {} }] as const)
+        : (['printer.resume', {}] as const);
+      const asked = await gate(tool, args);
+      if (asked.outcome !== 'approval' || !asked.approvalId)
+        return finish('failed', undefined, asked.error ?? asked.reason);
+      waiting.push({ approvalId: asked.approvalId, tool, reason: asked.reason ?? '' });
+      return finish('done', `${printerStatusText(reading, lang(), at)} ${words.card}`);
     }
     // F-025: a consultant's advice, once per request before the first step (not again on a resume); no vote, no action.
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).

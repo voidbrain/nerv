@@ -50,7 +50,7 @@ export function printerFaults(report: Record<string, unknown>): string[] | undef
 
 /** The reading of a full status report, whose state is already a clean word. */
 export function printerReading(state: string, report: Record<string, unknown>): PrinterReading {
-  return checked({
+  return checkedReading({
     state,
     percent: report.mc_percent,
     minutesLeft: report.mc_remaining_time,
@@ -63,7 +63,7 @@ export function printerReading(state: string, report: Record<string, unknown>): 
 }
 
 /** A reading with only its known fields, in range; undefined when it names no state. */
-function checked(value: unknown): PrinterReading | undefined {
+export function checkedReading(value: unknown): PrinterReading | undefined {
   const v = value as Record<string, unknown> | null | undefined;
   if (!v || typeof v !== 'object' || typeof v.state !== 'string' || !STATE.test(v.state)) return undefined;
   const numbers = {
@@ -101,7 +101,12 @@ export async function answerPrinterAsk(
 export async function askRemotePrinter(base: string, ask: () => Promise<unknown>): Promise<PrinterReading> {
   try {
     const answer = (await ask()) as { printer?: unknown } | undefined;
-    return checked(answer?.printer) ?? { state: 'UNREADABLE', why: `${base} gave an answer NERV does not understand.` };
+    return (
+      checkedReading(answer?.printer) ?? {
+        state: 'UNREADABLE',
+        why: `${base} gave an answer NERV does not understand.`,
+      }
+    );
   } catch (error) {
     const e = error as { code?: string; status?: number; message?: string };
     if (e.code !== 'EREFUSED') return { state: 'BASE_OFFLINE', base };
@@ -110,7 +115,7 @@ export async function askRemotePrinter(base: string, ask: () => Promise<unknown>
   }
 }
 
-/** printer.status's result on a base whose printer is on another one: the coordinator asks that base (`remote`). */
+/** The result of printer.status, or of printer.pause, on a base whose printer is on another one: the coordinator asks that base (`remote`). */
 export interface PendingPrinterStatus {
   state: 'ASKING';
   line: string;

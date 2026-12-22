@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-087-T17",
+  "parent": "F-087",
+  "title": "Owner check: pause and resume a real print from chat",
+  "goal": "The owner confirms pause without a card and resume with one on a real print",
+  "status": "planned",
+  "acceptance": [
+    "During a real print, standing at the printer, follow docs/acceptance/f087-lan-print-setup.md, \"Pause and resume the print\": paste \"metti in pausa\", \"metti in pausa la stampa\", \"riprendi la stampa\", then the English pair. Pass if the pause needs no card, the resume sends nothing before the card, and each answer matches what the printer does. This is also the first proof of the community-documented commands on the real A1"
+  ],
+  "dependsOn": [
+    "F-087-T16"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "owner-check",
+  "areas": [
+    "assistant-skills"
+  ]
+}

@@ -5,6 +5,7 @@ import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
+import { printerControlResult, type PrinterCommand } from './printer-control.ts';
 import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
@@ -30,6 +31,7 @@ import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
 import {
+  controlBasePrinter,
   readBasePrinter,
   readPrinterAccessCode,
   startLanPrint,
@@ -319,6 +321,10 @@ export const builtinTools: Tool[] = [
   // F-087-T08: starting a print moves a machine: always the owner's card (Blue). The owner's chat or CLI command is not
   // the approval: Misato reads the command, and the card shows the exact file, material and printer to approve.
   { name: 'printer.start', effect: 'physical', owner: true },
+  // F-087-T16 (owner 2026-12-22, "yes, pause without card, resume with card"): both keep the class and the card of
+  // printer.start here. The one pause that runs without a card is StoreSorties.pausePrinter, on the owner's own words.
+  { name: 'printer.pause', effect: 'physical', owner: true },
+  { name: 'printer.resume', effect: 'physical', owner: true },
   // F-087-T11: reads the printer's own report; it controls nothing.
   { name: 'printer.status', effect: 'read' },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
@@ -436,6 +442,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.approve_pr': 'agency',
   'bambu.handoff': 'agency',
   'printer.start': 'agency',
+  'printer.pause': 'agency',
+  'printer.resume': 'agency',
   'printer.status': 'agency',
   'browser.click': 'browser',
   'github.update_branch': 'agency',
@@ -976,12 +984,18 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
  * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
- * and printer.status (F-087-T11), and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
+ * and the printer.status, printer.pause and printer.resume tools (F-087-T11, F-087-T16), and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   // F-087-T11: NERV answers the owner's question itself (isPrinterStatusAsk); Misato's docs have no room (B-420-T02).
   'printer.status': {
     about: "Reads the LAN printer's state now: progress, time left, layer, temperatures and errors. Controls nothing.",
+    args: 'none, {}',
+  },
+  // F-087-T16: only the owner's own words start these (printerCommand); no planner proposes them.
+  'printer.pause': { about: "Pauses the LAN printer's running print, once.", args: 'none, {}' },
+  'printer.resume': {
+    about: "Resumes the LAN printer's paused print, once, after the owner's card.",
     args: 'none, {}',
   },
   // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
@@ -1120,6 +1134,9 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'printer.start': 180_000,
   // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report.
   'printer.status': 50_000,
+  // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
+  'printer.pause': 80_000,
+  'printer.resume': 80_000,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -2050,18 +2067,30 @@ function executeRaw(
         { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
       );
     }
+    case 'printer.pause':
+    case 'printer.resume':
     case 'printer.status': {
       only(args, []);
       const home = backend.home;
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
-      // The printer is on the slicing base: the coordinator asks it (RuntimeApprovals.completeRemote).
-      if (slicer && slicer !== config.base.id && !config.prints?.printer)
+      // The printer is on the slicing base: the coordinator asks it (RuntimeApprovals.completeRemote, RuntimeChat).
+      if (slicer && slicer !== config.base.id && !config.prints?.printer) {
+        if (tool === 'printer.resume')
+          throw new Error(`The printer is on ${slicer}: ask in chat to resume the print. Nothing was sent.`);
         return { state: 'ASKING', line: `Asking ${slicer}.`, remote: slicer } satisfies PendingPrinterStatus;
+      }
       const defaults = backend.reminderDefaults?.() ?? { timeZone: 'Europe/Rome', language: 'en' as const };
       const title = (context.sortieId && backend.sortie?.(context.sortieId)?.title) || '';
-      return (home ? readBasePrinter(home, backend.printerConnect) : Promise.resolve({ state: 'NONE' })).then(
-        (reading) => printerStatusResult(reading, requestLanguage(title, [], defaults.language), defaults.timeZone),
+      const language = requestLanguage(title, [], defaults.language);
+      if (tool === 'printer.status')
+        return (home ? readBasePrinter(home, backend.printerConnect) : Promise.resolve({ state: 'NONE' })).then(
+          (reading) => printerStatusResult(reading, language, defaults.timeZone),
+        );
+      const command: PrinterCommand = tool === 'printer.pause' ? 'pause' : 'resume';
+      if (!home) throw new Error('No printer is configured on this base.');
+      return controlBasePrinter(home, command, backend.printerConnect).then((r) =>
+        printerControlResult(command, r, language, defaults.timeZone),
       );
     }
     case 'browser.click': {

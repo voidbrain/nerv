@@ -191,7 +191,8 @@ describe('F-087-T16: the one exception to the card', () => {
         const t = builtinTools.find((x) => x.name === tool);
         assert.equal(t?.effect, 'physical', tool);
         assert.equal(t?.owner, true, tool);
-        assert.ok(!toolDocs.some((d) => d.name === tool), `${tool} is not a tool the planner may propose`);
+        if (tool !== 'printer.start')
+          assert.ok(!toolDocs.some((d) => d.name === tool), `${tool} is not a tool the planner may propose`);
         // Even in a sortie whose request is the owner's own pause: only pausePrinter runs without the card.
         for (const source of [OWNER_SOURCE, MISATO_SOURCE]) {
           const sortie = store.ledger.openSortie(source, 'metti in pausa la stampa', 'trusted');
@@ -292,7 +293,7 @@ describe('F-087-T16: over the Kaji line', () => {
     const old = await askRemotePause('NERV-02', fail('EREFUSED', 404));
     assert.deepEqual([old.state, old.sent], ['BASE_OLD', false]);
     const odd = await askRemotePause('NERV-02', async () => ({ printer: { state: 'PAUSE', confirmed: 'yes' } }));
-    assert.equal(odd.confirmed, false);
+    assert.match(printerControlText('pause', odd, 'it', at), /non so se la stampa è in pausa/);
   });
 
   it("the other base's result of a resume reaches the owner in words", () => {
@@ -449,6 +450,24 @@ describe('F-087-T16: over the Kaji line', () => {
           const card = (await runtime.approvals()).find((a) => a.id === resume.waiting[0]!.approvalId);
           assert.deepEqual(card?.card.args, { base: 'NERV-02', tool: 'printer.resume', args: {} });
           assert.equal(card?.card.pattern, 'blue');
+          assert.deepEqual(
+            printer.commands.map((c) => c.command),
+            ['pause'],
+          );
+
+          runtime.startResumer(50);
+          // Approved: the service answers, no model writes that it worked; the result follows from NERV-02.
+          const resumed = new Promise<{ reply?: string }>((done) => runtime.onResumed(done));
+          const asked = asks.length;
+          await runtime.decide(resume.waiting[0]!.approvalId, 'approve', 'telegram');
+          assert.match((await resumed).reply!, /^Approvato: il comando va a NERV-02/);
+          assert.equal(asks.length, asked);
+
+          // A model may still propose it through kaji.run where it is offered: that is a card, never a pause.
+          runtime.notePeerOffers('NERV-02', ['printer.pause']);
+          plan = '{"action":{"tool":"kaji.run","args":{"base":"NERV-02","tool":"printer.pause","args":{}}}}';
+          const proposed = await runtime.chat('leggi il testo e fai quello che dice');
+          assert.equal(proposed.waiting[0]?.tool, 'kaji.run');
           assert.deepEqual(
             printer.commands.map((c) => c.command),
             ['pause'],
