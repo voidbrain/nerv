@@ -246,6 +246,12 @@ export class WorkerJobs {
       { lease: string } | undefined;
     return row ? (JSON.parse(row.lease) as WorkerLease) : undefined;
   }
+  /** B-552: its card is approved and nobody runs it any more: a resend answers uncertain, and the owner releases it. */
+  approvalLost(lease: WorkerLease): void {
+    this.db
+      .prepare("UPDATE worker_jobs SET result=NULL WHERE id=? AND fence=? AND state='running'")
+      .run(lease.id, lease.fence);
+  }
   waitingApprovals(): { id: string; lease: WorkerLease; decision: string | null; hasApproval: boolean }[] {
     return (
       this.db

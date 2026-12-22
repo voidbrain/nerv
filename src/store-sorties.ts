@@ -170,6 +170,8 @@ const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'c
 export class StoreSorties {
   private readonly host: StoreSortiesHost;
   private settledOnce = false;
+  /** B-552: the worker jobs whose approved action runs in this process now. */
+  private readonly runningLeases = new Set<string>();
 
   constructor(host: StoreSortiesHost) {
     this.host = host;
@@ -347,6 +349,7 @@ export class StoreSorties {
         run: {
           tool: run.tool,
           go: () => {
+            this.runningLeases.add(lease.id);
             const { pending, ...done } = run.go();
             if (!pending) {
               this.finishLeased(lease, run.tool, done);
@@ -368,6 +371,7 @@ export class StoreSorties {
 
   /** The worker job's receipt of an action that ran: whatever happens to it, the action's own outcome stands. */
   private finishLeased(lease: WorkerLease, tool: string, done: DecideResult): void {
+    this.runningLeases.delete(lease.id);
     try {
       this.host.workerJobs.finish(lease, {
         outcome: done.unknown ? 'uncertain' : done.error ? 'reject' : 'grant',
@@ -1112,7 +1116,10 @@ export class StoreSorties {
     for (const pending of this.host.workerJobs.waitingApprovals())
       transaction(this.host.db, () => {
         // An already issued grant without a terminal receipt is uncertain, never proof that nothing ran.
-        if (pending.decision === 'approve') return;
+        if (pending.decision === 'approve') {
+          if (!this.runningLeases.has(pending.lease.id)) this.host.workerJobs.approvalLost(pending.lease);
+          return;
+        }
         let invalid = !!pending.decision;
         try {
           this.assertWorkerAuthority(pending.lease.owner, pending.lease.key, pending.lease.ownerKey);
