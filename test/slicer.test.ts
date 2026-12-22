@@ -379,6 +379,69 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
       /names no printer_model.*point slicer-profiles\.json at Bambu Studio's profile folder/s,
     );
   });
+
+  // B-517: Bambu Studio's own presets are Windows-authored and can carry a UTF-8 BOM; it must not make a preset unreadable.
+  it('B-517: a machine preset written with a UTF-8 BOM flattens to the same merged preset as the BOM-less file', () => {
+    const dir = makeDir();
+    // Both the preset and its parent carry a leading BOM, as a Windows-authored Bambu Studio preset does.
+    writeFileSync(join(dir, 'fdm_machine_common.json'), '\uFEFF' + JSON.stringify({ gcode_flavor: 'marlin' }), 'utf8');
+    writeFileSync(
+      join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+      '\uFEFF' +
+        JSON.stringify({
+          name: 'Bambu Lab A1 0.4 nozzle',
+          inherits: 'fdm_machine_common',
+          printer_model: 'Bambu Lab A1',
+          machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+          machine_end_gcode: ';===== A1 end =====',
+        }),
+      'utf8',
+    );
+    assert.deepEqual(machineSlice(dir), {
+      gcode_flavor: 'marlin',
+      name: 'Bambu Lab A1 0.4 nozzle',
+      printer_model: 'Bambu Lab A1',
+      machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+      machine_end_gcode: ';===== A1 end =====',
+    });
+  });
+
+  it('B-517: the A1 start-gcode check reads a BOM-prefixed preset without refusing it as unreadable', () => {
+    // A valid A1 preset with no inherits/include is passed as it is, so refuseForeignStartGcode reads the BOM file itself.
+    const dir = makeDir();
+    profiles(dir, { 'material.json': {}, 'process.json': {} });
+    const inputPath = join(dir, 'foot.stl');
+    const outputPath = join(dir, 'foot.gcode.3mf');
+    writeFileSync(inputPath, 'solid foot\nendsolid foot\n', 'utf8');
+    writeFileSync(
+      join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+      '\uFEFF' +
+        JSON.stringify({
+          name: 'Bambu Lab A1 0.4 nozzle',
+          printer_model: 'Bambu Lab A1',
+          machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+          machine_end_gcode: ';===== A1 end =====',
+        }),
+      'utf8',
+    );
+    assert.doesNotThrow(() =>
+      sliceModelWithProfile(
+        { inputPath, outputPath, profileName: 'TPU' },
+        [
+          {
+            name: 'TPU',
+            machineProfile: join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+            processProfile: join(dir, 'process.json'),
+            materialProfile: join(dir, 'material.json'),
+          },
+        ],
+        () => {
+          writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+          return '';
+        },
+      ),
+    );
+  });
 });
 
 describe('F-087-T03 hand off to Bambu Connect with the owner checklist', () => {
@@ -506,6 +569,13 @@ describe('F-121-T07: Bambu Studio slices with a process preset and is found with
       );
       assert.throws(() => readSlicerProfiles(dir), /processProfile/);
     }
+  });
+
+  it('B-517: a slicer-profiles.json written with a UTF-8 BOM parses to the same profiles as the BOM-less file', () => {
+    const dir = makeDir();
+    // A Windows-authored profiles file can start with a UTF-8 BOM; it must load like the BOM-less file.
+    writeFileSync(join(dir, 'slicer-profiles.json'), '\uFEFF' + JSON.stringify(ALLOWLIST), 'utf8');
+    assert.deepEqual(readSlicerProfiles(dir), ALLOWLIST);
   });
 
   it('the slicer is prints.slicerBin, else bambu-studio on PATH, else the platform default install', () => {

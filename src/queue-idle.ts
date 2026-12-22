@@ -13,6 +13,10 @@ export type QueueCause =
   | 'prerequisite'
   | 'verification'
   | 'pr-check'
+  // B-516-T01: the step itself has an open PR from an earlier job, another agent holds its claim, or it is no longer ready.
+  | 'in-pr'
+  | 'claimed'
+  | 'not-ready'
   | 'owner'
   | 'release'
   | 'card'
@@ -65,6 +69,9 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
     verification: 'starts once the prerequisite is verified',
     'pr-check': "starts once the prerequisite's PR passes its checks",
+    'in-pr': 'starts again once that PR merges or its fix lands',
+    claimed: 'starts the next step; this one is held by another agent',
+    'not-ready': "starts once the step's record is ready for the queue again",
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -81,6 +88,9 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
     'pr-check': 'avvia quando la PR del prerequisito passa i controlli',
+    'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
+    claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
+    'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',

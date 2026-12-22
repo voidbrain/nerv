@@ -49,6 +49,10 @@
     {
       "pr": 2316,
       "note": "step recorded"
+    },
+    {
+      "pr": 2324,
+      "note": "fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason"
     }
   ]
 }
