@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ManualUpdateResult } from './manual-update.ts';
-import { resultText } from './update-scheduler.ts';
+import type { NoticeLevel } from './notice-levels.ts';
+import { resultLevel, resultText } from './update-scheduler.ts';
+import type { AutoUpdateEvaluation } from './update-policy.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath } from './config.ts';
 import { recordUpdate } from './milestones.ts';
@@ -30,7 +32,7 @@ export function writeUpdaterResult(home: string, result: ManualUpdateResult): vo
 /** Reports a pending updater result through `notify`; true when something was reported. Never throws on a bad file. */
 export async function reportUpdaterResult(
   home: string,
-  notify: (message: string) => void | Promise<void>,
+  notify: (message: string, level: NoticeLevel) => void | Promise<void>,
   language: 'en' | 'it',
   timeZone: string,
 ): Promise<boolean> {
@@ -44,21 +46,24 @@ export async function reportUpdaterResult(
     return false;
   }
   let message: string;
+  let level: NoticeLevel;
   try {
     const { result, at } = JSON.parse(readFileSync(claimed, 'utf8')) as { result: ManualUpdateResult; at: string };
     if (!result || typeof result.outcome !== 'string') throw Error('no outcome');
+    const evaluation: AutoUpdateEvaluation = {
+      outcome: result.outcome,
+      enabled: true,
+      target: 'local',
+      channel: result.channel,
+      revision: result.revision,
+      ...(result.planDigest ? { planDigest: result.planDigest } : {}),
+      reasons: result.reasons ?? [],
+      recovery: result.recovery ?? [],
+      ...(result.receipt ? { receipt: result.receipt } : {}),
+    };
+    level = resultLevel(evaluation);
     message = resultText(
-      {
-        outcome: result.outcome,
-        enabled: true,
-        target: 'local',
-        channel: result.channel,
-        revision: result.revision,
-        ...(result.planDigest ? { planDigest: result.planDigest } : {}),
-        reasons: result.reasons ?? [],
-        recovery: result.recovery ?? [],
-        ...(result.receipt ? { receipt: result.receipt } : {}),
-      },
+      evaluation,
       { revision: result.revision ?? '', channel: result.channel, applyAt: at },
       undefined,
       timeZone,
@@ -79,12 +84,13 @@ export async function reportUpdaterResult(
       }
     }
   } catch {
+    level = 'important';
     message =
       language === 'it'
         ? '⚠️ Il risultato dell’aggiornamento non si è potuto leggere: controlla ~/.nerv/updater.log.'
         : '⚠️ The updater result could not be read: check ~/.nerv/updater.log.';
   }
-  await notify(message);
+  await notify(message, level);
   rmSync(claimed, { force: true });
   return true;
 }

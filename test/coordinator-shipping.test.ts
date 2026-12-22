@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { NoticeLevels } from '../src/notice-levels.ts';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -944,6 +945,54 @@ describe('F-191-T18: a stall said before a coordinator hand-over is not said aga
         promoted.close();
       }
       assert.equal(said.length, 2, 'neither stall is said again');
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe('F-249-T02: a digest told before a coordinator hand-over is not told again by the new main', () => {
+  it('levels, marks and digest days reach the standby by seed and by batch', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      const send = (db: DatabaseSync, now: string) => {
+        const told: string[] = [];
+        new NoticeLevels(db, () => 'important').digest(
+          {
+            at: '08:00',
+            timeZone: 'UTC',
+            language: 'en',
+            send: (m) => {
+              told.push(m);
+              db.prepare("INSERT INTO deliveries(id,reminder_id,kind,message,created) VALUES(?,NULL,'brief',?,?)").run(
+                `digest-${now}`,
+                m,
+                now,
+              );
+              return `digest-${now}`;
+            },
+          },
+          new Date(now),
+        );
+        return told;
+      };
+      const info = (text: string) => x.store.addBrief(text, new Date(), undefined, { level: 'info' });
+      info('INFO told');
+      assert.equal(send(x.store.db, '2030-03-04T08:00:00Z').length, 1);
+      assert.match(await kaji(x.home, x.store, ['standby', B]), /Seeded NERV-02/);
+      info('INFO waiting');
+      await x.lease.shipper(x.link).tick();
+      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
+      const promoted = new DatabaseSync(join(b.home, STANDBY_DB_FILE));
+      try {
+        assert.deepEqual(send(promoted, '2030-03-04T09:00:00Z'), [], 'the day is already told');
+        assert.deepEqual(send(promoted, '2030-03-05T08:00:00Z'), [
+          'Notices since the last digest (1):\n• INFO waiting',
+        ]);
+      } finally {
+        promoted.close();
+      }
     } finally {
       await t.close();
     }
