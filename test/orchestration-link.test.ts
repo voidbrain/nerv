@@ -169,6 +169,7 @@ test('F-193-T13: an abort that arrives before its call stops it; a cloud pilot s
       cloud: { provider: 'anthropic', model: 'invented-cloud', enabled: true },
     },
   });
+  writeFileSync(join(home, 'scrolls.json'), JSON.stringify({ localOnly: ['docs.show'] }));
   writeFileSync(join(home, 'anthropic-key'), 'invented-key-for-tests-only', { mode: 0o600 });
   const brain = new ProcessClient(new URL('../src/brain-process.ts', import.meta.url), [home], 'brain', 10_000);
   const turn = async (params: object) =>
@@ -181,7 +182,7 @@ test('F-193-T13: an abort that arrives before its call stops it; a cloud pilot s
     assert.match(limited.error, /no monthly limit is set/);
     assert.equal(limited.cloudLimit, true);
     for (const [tool, why] of [
-      ['memory.recall', /Scrolls forbid "memory\.recall" leaving the machine/],
+      ['docs.show', /Scrolls keep tool "docs\.show" on the machine/],
       ['weather.forecast', /tool results may not be sent/],
     ] as const) {
       const kept = await turn({ callId: `c-${tool}`, pilot, used: [{ tool, tainted: false }] });

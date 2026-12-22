@@ -18,7 +18,7 @@ import { readConfig, readModelKey, readScrolls } from './config.ts';
 import { defaultPersonas, type PersonaConfig } from './persona.ts';
 import { resolvePilotInference, type Stage } from './pilots.ts';
 import type { PieceModelAsk, PieceModelReply } from './orchestration-turns.ts';
-import { defaultPolicy, type Effect } from './policy.ts';
+import { defaultPolicy } from './policy.ts';
 import {
   complete,
   describe,
@@ -56,7 +56,7 @@ import {
   type ToolDoc,
   type Turn,
 } from './misato.ts';
-import { builtinTools, toolDocs } from './executors.ts';
+import { toolDocs } from './executors.ts';
 import type { AppliedSkill } from './skills.ts';
 import { compactToolCatalogue } from './tool-index.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -204,13 +204,13 @@ async function pieceTurn(ask: Omit<PieceModelAsk, 'sortieId'>, signal: AbortSign
     const policy = home ? readScrolls(home).policy : defaultPolicy;
     const pilot = { ...ask.pilot, model: ask.pilot.model || models.local?.model || '' };
     const trust = ask.tainted ? 'tainted' : 'trusted';
-    const route = (used: { tool?: string; effect?: Effect }) =>
+    const route = (used: { tool?: string }) =>
       resolvePilotInference(pilot, models, policy, { trust, privacy: 'any', hasCloudKey: Boolean(key), ...used });
     const resolved = route({});
     if (!resolved.allowed || !resolved.models) return { error: resolved.reason ?? 'Pilot route disallowed.' };
     if (resolved.route === 'cloud') {
       for (const { tool } of ask.used) {
-        const kept = route({ tool, effect: builtinTools.find((t) => t.name === tool)?.effect ?? 'irreversible' });
+        const kept = route({ tool });
         if (!kept.allowed) return { error: kept.reason ?? 'Pilot route disallowed.' };
       }
       cloudStepInput({ history: ask.used.map((u) => ({ ...u, args: {} })) }, resolved.models.cloud);
