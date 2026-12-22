@@ -1824,6 +1824,10 @@ export class QueueSupervisor {
       if (reply.state === 'running') {
         st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
         st.wait = null;
+      } else if (reply.state === 'held') {
+        // B-516-T05: another queue took the repository in the same moment.
+        st.wait = this.words.busy(entry.repo);
+        st.causes = ['repo-held'];
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
