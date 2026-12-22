@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-547-T01",
+  "parent": "B-547",
+  "title": "Busy answers 503 with a plain sentence, and the page tries again",
+  "goal": "Busy answers 503 with a plain sentence, and the page tries again",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first across the server and a store read that throws RpcFault -32004: 503 with Retry-After, not 400",
+    "Only 'nothing was sent' counts as busy (-32004); a timeout whose outcome is unknown (-32001) stays its own answer, and a write is never repeated by the page",
+    "The pages say in Italian and English that NERV is busy and tries again; a read is asked again by itself after Retry-After, and the sentence goes once it answers",
+    "The bound of 32 waiting calls stays (F-013)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/server.ts",
+    "web/src/session.ts",
+    "web/src/live-feed.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/B-547.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "B-436-T04",
+      "kind": "distinct",
+      "why": "B-436-T04 retries Telegram and Kaji calls inside the service; B-547-T01 is the answer to a page"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-546-T01",
+  "parent": "B-546",
+  "title": "The Workshop draws before the module list answers",
+  "goal": "The Workshop draws before the module list answers",
+  "status": "planned",
+  "acceptance": [
+    "A failing browser test first: with /api/modules held open, /workshop draws its views and reads their data; with the coordinator module off, it says so once the list answers",
+    "The page waits for no list it needs only to hide something: a module is on until the list says otherwise, as after a failed read today",
+    "The list is asked again after a failed read (today a failure is final until a reload)",
+    "The last saved data with its age stays F-254-T02"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/dashboard/shell.ts",
+    "web/src/modules-panel.ts",
+    "test/**",
+    "docs/work/records/B-546.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-254-T02",
+      "kind": "distinct",
+      "why": "F-254-T02 saves and shows the last data offline; B-546-T01 lets the page draw while one list is late"
+    }
+  ]
+}

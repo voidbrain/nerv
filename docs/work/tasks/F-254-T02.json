@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Built to docs/decisions/pwa-offline.md (F-254-T01): each view the owner opened saves its last data on the phone; with no base reachable the PWA shows it with its age and an offline mark; nothing that the decision keeps off the phone is stored",
-    "A committed failing browser test first (an invented base goes away, the view still shows the saved data and its age)"
+    "A committed failing browser test first (an invented base goes away, the view still shows the saved data and its age)",
+    "Owner 2026-12-22 in chat, with the Workshop page empty while the service was too busy: \"NOT REALLY working offline btw\". A base that is reachable but busy (503, a timeout) counts as away here: the Workshop shows its last data with its age and tries again by itself. Today nothing is saved: web/ngsw-config.json caches only the app's own files, and no view keeps its last answer"
   ],
   "dependsOn": [
     "F-254-T01"
