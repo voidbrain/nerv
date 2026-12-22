@@ -104,11 +104,13 @@ export function firstFinding(body: string): string | null {
     // A quoted secret may have spaces: with a quote still open, up to that quote.
     if (start.split('"').length % 2 === 0) start = start.slice(0, start.lastIndexOf('"'));
   }
+  // No "<" is left from here on, so nothing taken out below can leave a piece of HTML behind.
   const text = redactOutput(start)
     .replace(/\p{Cf}/gu, '')
+    .replace(/</g, '‹')
     .replace(/[^\S\n]+/g, ' ')
     .replace(/ ?\n(?: ?\n)+/g, '\n\n')
-    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/‹!--[\s\S]*?-->/g, '')
     .replace(/^\s*(?:Review verdict:.*|head\s+[0-9a-f]{40}|Reviewer:.*|Findings:?)\s*$/gm, '')
     .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '');
   const item = /^\s*(?:\d+[.)]|[-*+])\s+(\S[^\n]*(?:\n(?!\s*(?:\d+[.)]|[-*+])\s|\s*\n)[^\n]+)*)/m.exec(text)?.[1];
@@ -120,11 +122,10 @@ export function firstFinding(body: string): string | null {
           ? part.slice(1, -1)
           : part
               .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-              .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?>/gi, '')
+              .replace(/‹\/?[a-z][\w-]*(?:\s[^‹>]*)?>/gi, '')
               .replace(/\*+|~~|^\s*[#>]+\s*/gm, ''),
       )
       .join('')
-      .replace(/</g, '‹')
       .replace(/(‹[^‹>]*)>/g, '$1›')
       .replace(/[\p{Cc}\s]+/gu, ' ')
       .trim(),
