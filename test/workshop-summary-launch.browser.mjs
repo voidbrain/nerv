@@ -36,7 +36,7 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Summary',
       overdue: 'overdue',
       kind: 'Keep the rules working', // F-166-T09 (deliberate): reviews named by what they do
-      auditName: 'Audit',
+      auditName: 'Health check', // F-166-T09: the audit review's name
       result: 'Open result',
       close: 'Close',
       launch: 'Launch',
@@ -51,7 +51,7 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Riepilogo',
       overdue: 'in ritardo',
       kind: 'Regole in ordine',
-      auditName: 'Audit',
+      auditName: 'Controllo generale',
       result: 'Apri risultato',
       close: 'Chiudi',
       launch: 'Avvia',
