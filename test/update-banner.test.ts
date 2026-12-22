@@ -67,7 +67,7 @@ async function base() {
     });
     const says = (language: 'en' | 'it' = 'en') => {
       const b = updateBanner(watch.seen(), page.now, language);
-      return b && [b.text, ...b.lines].join('\n');
+      return b && [b.text, ...b.lines, b.command ?? ''].join('\n');
     };
     return { page, session, watch, says };
   };
@@ -157,7 +157,12 @@ test('F-267-T03: an update that ends without the new version says so until it is
     markUpdaterRunning(b.home, RUN);
     const { page, watch, says } = await b.open();
     await watch.look();
-    markUpdaterFinished(b.home, { outcome: 'refused', ...RUN, reasons: ['An invented reason.'], recovery: [] } as never);
+    markUpdaterFinished(b.home, {
+      outcome: 'refused',
+      ...RUN,
+      reasons: ['An invented reason.'],
+      recovery: [],
+    } as never);
     await watch.look();
     await watch.look();
     assert.match(says()!, /^Update refused · bbbbbbb\nAn invented reason\./);
@@ -224,7 +229,11 @@ test('F-267-T03: a page behind a proxy that answers 502 while NERV is off waits 
 
 test('F-267-T03: the dashboard stream says when the update moves, so no page has to ask more often', async () => {
   let state: unknown = null;
-  const feed = new DashboardFeed(() => '1:1', undefined, () => state);
+  const feed = new DashboardFeed(
+    () => '1:1',
+    undefined,
+    () => state,
+  );
   const writes: string[] = [];
   const res = {
     writableLength: 0,
@@ -245,7 +254,10 @@ test('F-267-T03: the dashboard stream says when the update moves, so no page has
     assert.equal(moved(), 1);
     await tick();
     assert.equal(moved(), 1, 'unchanged: nothing is sent');
-    const read = readStream('', writes.find((w) => w.startsWith('event: updater'))!);
+    const read = readStream(
+      '',
+      writes.find((w) => w.startsWith('event: updater'))!,
+    );
     assert.deepEqual(read, { pending: '', parts: [], updater: true });
   } finally {
     feed.close();
