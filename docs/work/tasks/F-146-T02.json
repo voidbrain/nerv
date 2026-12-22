@@ -4,14 +4,15 @@
   "parent": "F-146",
   "title": "Weather read tool with a cached forecast",
   "goal": "NERV can read tomorrow's or Saturday's forecast for a spot, read-only",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"y\" to the skills panel and pre-flight skill plan (earlier: \"pre flight check, ok\", real data).",
     "A failing test (committed first) calls the tool through the tool index with an injected fetch returning an invented forecast and expects wind, gusts, rain chance and temperature for the day, in the F-146-T01 wording; no real network call in any test",
     "The tool is registered with effect read, is hidden while the owner has not enabled it (F-146-T01), refuses non-finite or out-of-range coordinates and a date more than the source's forecast range ahead, answers from a short cache for the same spot and day, and returns a clear \"meteo non disponibile\" result when the source is down, never a guess",
     "The tool index and the planner's offered tools list it (test/tool-index.test.ts pattern); docs list its network use",
     "2026-12-15, implemented on branch queue/nx-1215 (Queue NX, PR opened later by the coordinator): src/weather.ts WeatherForecast (injected fetch; the default refuses under the test runner) and the Weather pack, off by default (PackManifest.defaultOff; nerv modules on weather writes packs.weather: true); weather.forecast is a read tool in subject weather with a declared result shape; Open-Meteo daily maxima for the spot rounded to 2 decimals; refuses out-of-range or non-numeric coordinates and a day outside today … today + 15; one-hour cache per rounded spot, day and language; \"meteo non disponibile\" when the source is down. Tests, failing first: test/weather-forecast.test.ts. Changed deliberately: test/tool-index.test.ts used \"weather\" as its unknown subject (now \"astronomy\"); test/modules.test.ts lists the new Weather row; the nerv-planner Gauntlet pack is rebuilt (tools.read names the weather subject), so its cases are pending until the next real-model run. docs/decisions/weather-source.md, \"Built\", lists the network use. Not verified: a real Open-Meteo answer.",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, closed (closing sweep #2390): #1764 merged on green CI; weather.forecast is a read tool in src/executors.ts over src/weather.ts, off until the Weather module is on; test/weather-forecast.test.ts covers the wording, bad coordinates, the date range, the cache and a source that is down. A real answer is first used by F-146-T04 to T07."
   ],
   "dependsOn": [
     "F-146-T01"
@@ -41,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: one tool with an injected fetch, a cache and refusal tests on the existing tool-index pattern. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one tool with an injected fetch, a cache and refusal tests on the existing tool-index pattern. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -56,6 +57,10 @@
     {
       "pr": 1764,
       "note": "recorded"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }
