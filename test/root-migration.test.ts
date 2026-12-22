@@ -431,6 +431,58 @@ test('concurrent root activation processes cannot acquire two resources or appen
   }
 });
 
+// Linux lets two sockets bind one port (libuv sets SO_REUSEADDR) and marks each listening before it checks for the other,
+// so two listen() calls at the same moment are both refused (inet_csk_listen_start, "There is race window here"; 13 of
+// 20000 paired calls on Linux 6.8). The preload stretches that moment: a listen that meets another one still open in
+// its window is refused, and so is the other; one alone goes on to the real listen.
+test('two activations that reserve the port at the same moment are never both refused', async () => {
+  const f = await fixture();
+  try {
+    const { spawn } = await import('node:child_process');
+    const path = join(f.root, 'plan.json'),
+      windows = join(f.root, 'listening'),
+      preload = join(f.root, 'listen-window.mjs');
+    mkdirSync(windows);
+    writeFileSync(path, JSON.stringify(f.plan), { mode: 0o600 });
+    writeFileSync(
+      preload,
+      `import {Server} from 'node:net';import {readdirSync,rmSync,writeFileSync} from 'node:fs';
+const dir=${JSON.stringify(windows)},mine=dir+'/'+process.pid,listen=Server.prototype.listen;
+Server.prototype.listen=function(...args){
+  writeFileSync(mine,'');
+  const end=Date.now()+1500,timer=setInterval(()=>{
+    if(readdirSync(dir).length>1){clearInterval(timer);this.emit('error',Object.assign(Error('listen EADDRINUSE'),{code:'EADDRINUSE'}));}
+    else if(Date.now()>end){clearInterval(timer);const closed=()=>rmSync(mine,{force:true});this.once('listening',closed);this.once('error',closed);listen.apply(this,args);}
+  },10);
+  return this;
+};`,
+    );
+    const script = `import {readFileSync} from 'node:fs';import {applyRootMigration} from ${JSON.stringify(pathToFileURL(resolve('src/root-migration.ts')).href)};const p=JSON.parse(readFileSync(process.argv[1],'utf8'));try{console.log(JSON.stringify(await applyRootMigration(p,{confirm:p.digest,confirmedStopped:true,backupConfirmed:true})));}catch(e){console.error(e.message);process.exitCode=2;}`;
+    const run = () =>
+      new Promise<{ status: number | null; out: string; err: string }>((done, fail) => {
+        const child = spawn(
+          process.execPath,
+          ['--import', pathToFileURL(preload).href, '--input-type=module', '-e', script, path],
+          { stdio: ['ignore', 'pipe', 'pipe'] },
+        );
+        let out = '',
+          err = '';
+        child.stdout.on('data', (chunk) => (out += chunk));
+        child.stderr.on('data', (chunk) => (err += chunk));
+        child.once('error', fail);
+        child.once('close', (status) => done({ status, out, err }));
+      });
+    const results = await Promise.all([run(), run()]);
+    assert.ok(
+      results.some((r) => r.status === 0 && JSON.parse(r.out).state === 'completed'),
+      JSON.stringify(results),
+    );
+    assert.equal(rootMigrationStatus(f.home, f.plan.digest).state, 'completed');
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test('review regression: a rotated-away historically revoked key cannot be re-enrolled under another base ID', async () => {
   const f = await fixture();
   try {
