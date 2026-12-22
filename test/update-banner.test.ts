@@ -11,7 +11,16 @@ import { readStream } from '../src/dashboard-view.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { updateBanner } from '../src/update-banner.ts';
-import { UPDATE_STEPS, markUpdaterFinished, markUpdaterRunning, markUpdaterStep } from '../src/updater-status.ts';
+import {
+  UPDATE_STEPS,
+  markUpdaterFinished,
+  markUpdaterRunning,
+  markUpdaterStep,
+  readUpdaterStatus,
+  withUpdaterSteps,
+} from '../src/updater-status.ts';
+import { outsideUpdaterDeps } from '../src/nerv-update.ts';
+import { LiveFeed } from '../web/src/live-feed.ts';
 import { RequestError, Session } from '../web/src/session.ts';
 import { UpdateWatch } from '../web/src/update-watch.ts';
 
@@ -89,7 +98,7 @@ test('F-267-T03: a page says the running step, waits while NERV is off and reloa
     markUpdaterRunning(b.home, RUN);
     markUpdaterStep(b.home, UPDATE_STEPS.en.stop);
     await watch.look();
-    assert.match(says()!, /^NERV is updating to bbbbbbb: Stopping the service\n/);
+    assert.match(says()!, /^NERV is updating: Stopping the service\n/);
 
     await b.off();
     await watch.look();
@@ -113,7 +122,7 @@ test('F-267-T03: a page says the running step, waits while NERV is off and reloa
     await b.on();
     await read;
     await watch.look();
-    assert.match(says()!, /^NERV is updating to bbbbbbb: Checking that NERV answers\n/, 'back, not finished yet');
+    assert.match(says()!, /^NERV is updating: Checking that NERV answers\n/, 'back, not finished yet');
     assert.equal(page.reloads, 0);
 
     markUpdaterFinished(b.home, { outcome: 'completed', ...RUN } as never);
@@ -142,7 +151,7 @@ test('F-267-T03: while the owner is writing the page offers Reload instead', asy
     await watch.look();
     await watch.look();
     assert.equal(page.reloads, 0);
-    assert.match(says()!, /^NERV is updated to bbbbbbb\./);
+    assert.match(says()!, /^NERV is updated\./);
     assert.equal(updateBanner(watch.seen(), page.now, 'en')?.action, 'reload');
     await watch.reload();
     assert.equal(page.reloads, 1, 'the owner presses Reload');
@@ -262,4 +271,105 @@ test('F-267-T03: the dashboard stream says when the update moves, so no page has
   } finally {
     feed.close();
   }
+});
+
+test('F-267-T03: the line names the version a person knows, once the install folder can count it', async () => {
+  const b = await base();
+  try {
+    const asked: string[] = [];
+    const answers: Record<string, string> = { '--is-shallow-repository': 'false', '--count': '1748' };
+    const deps = withUpdaterSteps(
+      b.home,
+      outsideUpdaterDeps({
+        host: { context: { source: '/invented', home: b.home } } as never,
+        git: async (args) => {
+          asked.push(args.join(' '));
+          return { status: 0, out: Object.entries(answers).find(([k]) => args.includes(k))?.[1] ?? '', err: '' };
+        },
+      }),
+    );
+    const { watch, says } = await b.open();
+    markUpdaterRunning(b.home, RUN);
+    await deps.fetchRevision!(B);
+    markUpdaterStep(b.home, UPDATE_STEPS.en.plan);
+    await watch.look();
+    assert.match(says()!, /^NERV is updating to v1\.1748: Checking the update plan/);
+    assert.ok(asked.includes(`rev-list --first-parent --count ${B}`));
+    markUpdaterFinished(b.home, { outcome: 'refused', ...RUN, reasons: [], recovery: [] } as never);
+    await watch.look();
+    assert.match(says()!, /^Update refused · v1\.1748/, 'the outcome keeps it');
+
+    answers['--is-shallow-repository'] = 'true';
+    markUpdaterRunning(b.home, RUN);
+    await deps.fetchRevision!(B);
+    assert.equal(readUpdaterStatus(b.home)?.release, undefined, 'a shallow folder cannot count: no made-up number');
+  } finally {
+    await b.close();
+  }
+});
+
+/** A page's feed over invented answers; `doctor` and `status` are what the service says now. */
+async function feedWith(doctor: object) {
+  const says = { doctor, status: 200, asked: 0 };
+  const session = new Session({
+    fetch: async (input) => {
+      const path = String(input);
+      if (path.includes('/doctor')) return Response.json(says.doctor);
+      if (path.includes('/agenda')) {
+        says.asked++;
+        return Response.json(says.status === 200 ? { state: 'ready' } : { error: 'nervous timed out' }, {
+          status: says.status,
+        });
+      }
+      return Response.json(path.includes('/history') ? { delivered: 0, pending: 0, brief: null } : []);
+    },
+    appStorage: () => undefined,
+    tabStorage: () => undefined,
+    installed: false,
+    userAgent: 'test',
+    pause: () => new Promise((done) => setTimeout(done, 5)),
+  });
+  await session.signIn(TOKEN);
+  const feed = new LiveFeed(session, fetch, { set: () => null, clear: () => {} }, '2030-01-01T00:00:00.000Z');
+  await feed.refresh();
+  return { says, session, feed };
+}
+const WELL = { processes: { nervous: true, brainAlive: true }, degraded: [] };
+const DOWN = { processes: { nervous: true, brainAlive: false }, degraded: ['Brain process is not alive.'] };
+
+test('F-267-T03: a process that stops or starts for the update is no Health issue; one that was down before stays one', async () => {
+  const { says, session, feed } = await feedWith(WELL);
+  assert.equal(feed.health(), 'ok');
+  session.updating.set(true);
+  says.doctor = DOWN;
+  await feed.refresh();
+  assert.equal(feed.health(), 'ok');
+  assert.deepEqual(feed.degraded(), []);
+  session.updating.set(false);
+  await feed.refresh();
+  assert.equal(feed.health(), 'issue', 'still down after the update: a real issue');
+
+  const before = await feedWith(DOWN);
+  before.session.updating.set(true);
+  await before.feed.refresh();
+  assert.equal(before.feed.health(), 'issue');
+  before.says.doctor = WELL;
+  await before.feed.refresh();
+  assert.equal(before.feed.health(), 'ok', 'better news is shown at once');
+});
+
+test('F-267-T03: a section whose read NERV cannot answer while it stops waits; what NERV does not have is said', async () => {
+  const { says, session } = await feedWith(WELL);
+  session.updating.set(true);
+  says.status = 400;
+  let answered: unknown;
+  const read = session.request('agenda').then((r) => (answered = r));
+  await new Promise((done) => setTimeout(done, 30));
+  assert.equal(answered, undefined);
+  assert.ok(says.asked > 1, 'it asks again');
+  says.status = 200;
+  await read;
+  assert.deepEqual(answered, { state: 'ready' });
+  says.status = 404;
+  await assert.rejects(session.request('agenda'), RequestError);
 });
