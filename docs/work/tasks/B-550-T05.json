@@ -4,7 +4,7 @@
   "parent": "B-550",
   "title": "The live output hides a value on the line after its name, and a JSON value with a quote in it to its end",
   "goal": "The live output hides a value on the line after its name, and a JSON value with a quote in it to its end",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, invented values: `password:`, `Bearer`, `token`, `TOKEN=` and `\"token\":` at the end of a line with the value on the next, line by line, show no part of the value; so does a line break before the colon or equals sign, or the limit is recorded",
     "A JSON value that holds a quote is hidden to its closing quote, and what follows it stays",

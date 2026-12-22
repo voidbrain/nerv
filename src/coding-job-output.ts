@@ -58,9 +58,9 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]*:)[^\s/"'`]+(@)/gi,
 ];
 
-/** The text ends after a secret's name: its value may come with the next line. */
-const NAME_LAST =
-  /(?:\b(?:Bearer|token)\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}(?:\s{0,200}[=:]|\\*"\s{0,200}:\s{0,200}\\*"?))\s{0,200}$/i;
+/** A secret's name up to where its value starts, which may come with the next line. */
+const NAME =
+  /(?:\bBearer\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}\\*"?)\s{0,200}(?:[=:]\s{0,200}(?:\\*"\s{0,200})?)?/gi;
 const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
 const QUOTE = '\\\\*["\'`]';
 const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
@@ -72,9 +72,10 @@ const KEY_BEGIN = new RegExp(
   String.raw`${KEY_LINE}(?!\\*["'` + '`' + String.raw`)/\]](?!${GAP},${GAP}${QUOTE}(?:[A-Za-z0-9+/=]{16}|Proc-Type)))`,
 );
 const KEY_END = /-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/;
-/** The text ends before it says which of the two a first line is. */
+/** A first line up to where the text says which of the two it is. */
 const KEY_UNDECIDED = new RegExp(
-  String.raw`${KEY_LINE}\\*(?:${QUOTE}${GAP}(?:,${GAP}(?:\\*|${QUOTE}[A-Za-z0-9+/=-]{0,15}))?)?$`,
+  String.raw`${KEY_LINE}\\*(?:${QUOTE}${GAP}(?:,${GAP}(?:\\*|${QUOTE}[A-Za-z0-9+/=-]{0,15}))?)?`,
+  'g',
 );
 const KEY_MARKER = /-----(?:BEGIN|END) [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/g;
 /** Longer than a key's first or last line and than any name or prefix above: with this much after it, each is seen. */
@@ -82,24 +83,23 @@ const HELD_BACK = 512;
 
 /**
  * B-550-T02: where `text` can be let go, at `cut` or before: never within a secret, which neither half would show to
- * be one, and never after a secret's name, or a key's
- * first line, before what follows is seen.
+ * be one, and never after a secret's name, or a key's first line, before what follows is seen (B-550-T05). Each
+ * pattern reads the text once: this runs on every chunk a job prints.
  */
 function safeCut(text: string, cut: number): number {
   let at = cut;
-  for (let moved = true; moved;) {
-    const undecided = KEY_UNDECIDED.exec(text.slice(0, at)) ?? NAME_LAST.exec(text.slice(0, at));
-    moved = !!undecided;
-    if (undecided) at = undecided.index;
-    for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
-      for (const m of text.matchAll(pattern)) {
-        if (m.index >= at) break;
-        if (m.index + m[0].length <= at) continue;
-        at = m.index;
-        moved = true;
-        break;
-      }
+  // One name back is enough: a name before that one is followed by a name, not by its value.
+  for (const m of text.matchAll(NAME)) {
+    if (m.index >= cut) break;
+    if (m.index + m[0].length >= cut) at = m.index;
   }
+  const spans: { from: number; to: number }[] = [];
+  for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
+    for (const m of text.matchAll(pattern)) spans.push({ from: m.index, to: m.index + m[0].length - 1 });
+  for (const m of text.matchAll(KEY_UNDECIDED)) spans.push({ from: m.index, to: m.index + m[0].length });
+  // From the last to the first: a step back can only land in one that starts earlier.
+  spans.sort((a, b) => b.from - a.from);
+  for (const { from, to } of spans) if (from < at && at <= to) at = from;
   return at;
 }
 
