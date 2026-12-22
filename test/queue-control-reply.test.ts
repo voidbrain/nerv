@@ -29,6 +29,8 @@ it('B-545: Resume answers once its control is stored, while the supervisor still
     const reply = store.queueControl(1, 'resume');
     const first = await Promise.race([reply, new Promise<'late'>((done) => setTimeout(() => done('late'), 2_000))]);
     assert.deepEqual(store.queues().controls(), [], 'the pause is gone at once');
+    // The answer may come before the pass gets to the card: wait for it.
+    for (const end = Date.now() + 2_000; !asked && Date.now() < end;) await new Promise((done) => setTimeout(done, 10));
     assert.ok(asked, 'the pass makes the card');
     answer();
     await reply;
