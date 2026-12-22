@@ -248,4 +248,17 @@ extension NotificationTests {
         XCTAssertEqual(sink.bodies, [String(repeating: "é", count: 499) + "…"])
         XCTAssertEqual(storage.checkpoint?.sequence, 1)
     }
+    func testSkippedItemIsLoggedWithoutItsText() async throws {
+        let storage = MemoryCheckpoint(), id = UUID().uuidString
+        var logged: [String] = []
+        let engine = NotificationEngine(storage: storage, log: { logged.append($0) })
+        try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let last = InboxCheckpoint(sequence: 1, id: id)
+        let page = InboxPage(items: [InboxEntry(sequence: 1, id: id, message: "private text", created: "x", kind: "approval")], head: last, next: last, reset: false)
+        _ = try await engine.consume(runtime: runtime, page: page, sink: FakeNotifications())
+        XCTAssertEqual(logged, ["Inbox item 1 skipped: its approval data is missing, not valid or repeated."])
+    }
+    func testAnIdThatWouldChangeTheRequestIsRefused() {
+        for id in ["", "a&limit=20", "a/../b", "a b", "a\n", String(repeating: "a", count: 65)] { XCTAssertFalse(InboxCheckpoint(sequence: 1, id: id).valid, id) }
+    }
 }

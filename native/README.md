@@ -33,6 +33,21 @@ The app has no Dock window. Open its menu-bar icon (the seven-eye triangle), pas
 
 The build script creates a local **ad-hoc signed** app. It is not Developer ID signed or notarized, and a downloaded CI artifact is not a production installer. The macOS CI job (`native-macos` in `.github/workflows/native.yml`, after each merge to `main`, nightly and on request; not a pull request check, B-272) builds/tests Swift against a real temporary Node HTTPS fixture, then packages an app ZIP as an Actions artifact. Keychain prompts, menu interaction, accessibility and actual service login/logout still require target-host acceptance. Running Swift tests without the fixture skips that one network integration case explicitly; schema tests still run.
 
+## Update the installed app
+
+The app does not update with NERV: after a change under `native/` is on `main`, build it again. These steps are for the copy in `~/Applications/NERV.app`.
+
+1. In the menu-bar app choose **Turn notifications off**, then **Quit companion**. Off first: an app that had stopped would otherwise show every notice it missed.
+2. In Terminal (the build takes a few minutes; it ends with `Built dist/NERV.app`):
+
+   ```bash
+   cd ~/Projects/NERV/NERV && git pull --ff-only && sh native/build-app.sh && ditto dist/NERV.app ~/Applications/NERV.app && open ~/Applications/NERV.app
+   ```
+
+3. If macOS asks to let NERV Agency use its Keychain item, enter the Mac password and choose **Always Allow**: each local build has a new signature.
+4. In the app choose **Enable notifications from now**. Expected: "Notifications on: new messages and review requests".
+5. In any NERV chat write `remind me in 2 minutes to check the Mac app`. Expected: one banner two minutes later. The next day, after the daily digest, a second reminder shows a banner too.
+
 ## Prepare a distribution build
 
 The ordinary `sh native/build-app.sh` command remains ad-hoc only. It also accepts one output app path for isolated local package checks. The release command builds committed native source into a new output directory, signs with the selected Developer ID Application certificate, enables the hardened runtime and secure timestamp, and verifies the signature. It rejects an existing output directory and uncommitted native changes.
@@ -86,9 +101,9 @@ The companion uses pinned HTTPS REST in this step. The existing JSON-RPC endpoin
 
 Click **Attiva notifiche da ora / Enable notifications from now** to request macOS permission. After permission and authenticated connection succeed, NERV Agency records the current inbox head: old messages are not announced on first enable. Later launches catch up from the saved position. Re-enabling after turning notifications off starts from the current head again, deliberately skipping notifications missed while disabled. The inbox remains authoritative and retains those messages.
 
-The companion reads bounded pages and submits at most five notifications per refresh. The local checkpoint is an atomic private file at `~/Library/Application Support/NERV Agency/notification-checkpoints.json`, with runtime IDs/delivery IDs/sequence only, no tokens or message text. It advances after OS submission or reconciliation with an existing pending/delivered notification of the same deterministic identifier. Failures preserve the unfinished position. Permission denial is displayed; retry requires allowing notifications in macOS settings. Focus/Do Not Disturb, OS settings and a sleeping Mac can delay or suppress banners even when submission succeeds.
+The companion reads bounded pages and submits at most five notifications per refresh. A text over 500 characters is cut; the whole one is in the inbox. An inbox-only item shows no banner. An approval item without usable data is skipped and logged by position (`log show --predicate 'subsystem == "io.nerv.companion"'`), so one item never stops the ones after it (B-533). The local checkpoint is an atomic private file at `~/Library/Application Support/NERV Agency/notification-checkpoints.json`, with runtime IDs/delivery IDs/sequence only, no tokens or message text. It advances after OS submission or reconciliation with an existing pending/delivered notification of the same deterministic identifier. Failures preserve the unfinished position. Permission denial is displayed; retry requires allowing notifications in macOS settings. Focus/Do Not Disturb, OS settings and a sleeping Mac can delay or suppress banners even when submission succeeds.
 
-This is best-effort duplicate suppression, not an exactly-once banner guarantee: if the app crashes after OS acceptance but before its checkpoint is saved, and the user dismisses that notification before reconciliation, a later submission can repeat it. A checkpoint whose sequence/UUID no longer matches a restored database is reset to the current head with a warning, avoiding a flood of historical notifications; review the inbox for missing banners. Corrupt local checkpoint files fail visibly rather than replaying history automatically.
+This is best-effort duplicate suppression, not an exactly-once banner guarantee: if the app crashes after OS acceptance but before its checkpoint is saved, and the user dismisses that notification before reconciliation, a later submission can repeat it. A checkpoint whose sequence/ID no longer matches a restored database is reset to the current head with a warning, avoiding a flood of historical notifications; review the inbox for missing banners. Corrupt local checkpoint files fail visibly rather than replaying history automatically.
 
 ## Start/stop and login
 
