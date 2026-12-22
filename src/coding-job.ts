@@ -2025,8 +2025,8 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
 const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /** B-476-T01: records and prose, which may go in either commit. */
 const NOT_SOURCE = /^docs\/|\.md$/;
-/** B-551-T01: the backlog's own files, which are never a fix; a guide or another document can be one. */
-const RECORD_FILE = /^docs\/(work|archive)\/|^docs\/BACKLOG\.md$/;
+/** B-551-T01: the backlog's own files and the changelog, never a fix; a guide or another document can be one. */
+const RECORD_FILE = /^docs\/(work|archive)\/|^docs\/BACKLOG\.md$|^changelog\/|(^|\/)CHANGELOG\.md$/;
 
 /**
  * B-551-T01: whether a step's `resources` say its task is only a test (a flaky test made steady, a missing test
