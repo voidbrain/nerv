@@ -193,6 +193,7 @@ export const UPDATE_STEPS = {
     check: 'Checking for a new version',
     fetch: (rev: string) => `Fetching ${rev} into the install folder`,
     plan: 'Checking the update plan',
+    space: 'Checking the free disk space',
     stop: 'Stopping the service',
     install: (rev: string) => `Installing ${rev} and starting it`,
     backup: 'Backing up the data',
@@ -206,6 +207,7 @@ export const UPDATE_STEPS = {
     check: 'Cerco una nuova versione',
     fetch: (rev: string) => `Scarico ${rev} nella cartella di installazione`,
     plan: 'Controllo il piano di aggiornamento',
+    space: 'Controllo lo spazio libero su disco',
     stop: 'Fermo il servizio',
     install: (rev: string) => `Installo ${rev} e lo avvio`,
     backup: 'Faccio una copia dei dati',
@@ -238,6 +240,16 @@ export function withUpdaterSteps(
           fetchRevision: (revision: string) => {
             step(w.fetch(short(revision)));
             return deps.fetchRevision!(revision);
+          },
+        }
+      : {}),
+    // B-555-T02: a step only when it refuses, so that the plan's own step is not the one shown as failed.
+    ...(deps.shortOfSpace
+      ? {
+          shortOfSpace: () => {
+            const full = deps.shortOfSpace!();
+            if (full) step(w.space);
+            return full;
           },
         }
       : {}),
