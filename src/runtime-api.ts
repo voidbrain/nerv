@@ -577,6 +577,8 @@ export interface StoreApi {
         stoodDown: number;
         happened: { actionId: string; tool: string; inverse: string | null }[];
       } | null>;
+  /** F-257-T01: re-sends a failed sortie's action as a new attempt linked to it; null for an unknown ID. */
+  retrySortie?(id: string): { sortieId: string; attempt: number; repeat: boolean } | null;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;
   sorties(limit?: number, before?: string, q?: string): SortieSummary[] | Promise<SortieSummary[]>;
   closedSince?(

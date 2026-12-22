@@ -53,6 +53,14 @@ describe('F-257-T01: re-send a failed sortie by id', () => {
     });
   });
 
+  it('refuses a second re-send of the same failed sortie', async () => {
+    await withStore(async (store) => {
+      const first = await failedSortie(store, 'SMTP refused the message.');
+      store.retrySortie(first);
+      assert.throws(() => store.retrySortie(first), /already re-sent/);
+    });
+  });
+
   it('counts attempts along the chain', async () => {
     await withStore(async (store) => {
       const first = await failedSortie(store, 'SMTP refused the message.');

@@ -1539,6 +1539,11 @@ export class Store {
   sortie(id: string) {
     return this.sortiesController.sortie(id);
   }
+  /** F-257-T01: re-sends a failed sortie's action as a new, linked attempt; null for an unknown ID. */
+  retrySortie(id: string) {
+    this.assertActiveCoordinator();
+    return this.sortiesController.retry(id);
+  }
   closedSince(since: string) {
     return this.sortiesController.closedSince(since);
   }

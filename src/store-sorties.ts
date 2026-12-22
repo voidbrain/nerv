@@ -791,6 +791,46 @@ export class StoreSorties {
     return outcome;
   }
 
+  /**
+   * F-257-T01: re-sends the action a failed sortie ended on, as a new sortie linked to it by `sortie.retried`. It goes
+   * through the gate again (same tool and arguments). A failed sortie is re-sent once (a second call is refused);
+   * a failed retry is retried in its turn. `repeat` is set when the first attempt may have taken effect
+   * (an executor that never answered): the owner decided to allow that, marked (assumption, F-257.md).
+   */
+  retry(sortieId: string): (ActResult & { attempt: number; repeat: boolean }) | null {
+    const db = this.host.db;
+    const sortie = db.prepare('SELECT source,title,trust,status FROM sorties WHERE id=?').get(sortieId) as
+      { source: string; title: string; trust: 'trusted' | 'tainted'; status: string } | undefined;
+    if (!sortie) return null;
+    if (sortie.status !== 'failed') throw new Error('Sortie not failed: only a failed sortie can be re-sent.');
+    const failure = db
+      .prepare(
+        "SELECT action_id,payload FROM events WHERE sortie_id=? AND kind='action.failed' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(sortieId) as { action_id: string; payload: string } | undefined;
+    const action = failure
+      ? (db.prepare('SELECT tool,args FROM actions WHERE id=?').get(failure.action_id) as
+          { tool: string; args: string } | undefined)
+      : undefined;
+    if (!failure || !action) throw new Error('Sortie not failed on an action: nothing to re-send.');
+    // Guard against a double effect: a failed sortie is re-sent once; a second click or call is refused.
+    if (db.prepare("SELECT 1 FROM events WHERE kind='sortie.retried' AND json_extract(payload,'$.of')=?").get(sortieId))
+      throw new Error('Sortie already re-sent: retry the newer attempt instead.');
+    const earlier = db
+      .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='sortie.retried'")
+      .get(sortieId) as { payload: string } | undefined;
+    const attempt = (earlier ? (JSON.parse(earlier.payload) as { attempt: number }).attempt : 1) + 1;
+    const repeat = (JSON.parse(failure.payload) as { error?: string }).error?.includes('outcome unknown') ?? false;
+    const id = this.host.ledger.openSortie(sortie.source, sortie.title, sortie.trust);
+    this.host.ledger.retried(id, { of: sortieId, attempt, repeat });
+    const acted = this.runAction(id, {
+      tool: action.tool,
+      args: JSON.parse(action.args) as Record<string, unknown>,
+      stage: 'production',
+    });
+    return { ...acted, attempt, repeat };
+  }
+
   private settle(sortieId: string, status: 'done' | 'failed') {
     const sortie = this.host.db.prepare('SELECT source FROM sorties WHERE id=?').get(sortieId) as
       { source: string } | undefined;

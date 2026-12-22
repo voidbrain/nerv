@@ -230,6 +230,10 @@ export class Ledger {
       return id;
     });
   }
+  /** F-257-T01: links a new sortie to the failed one it re-sends. */
+  retried(sortieId: string, link: EventPayloads['sortie.retried'], now = new Date()): void {
+    this.event(sortieId, null, 'sortie.retried', link, now);
+  }
   /** Scheduler-owned proactive limits are frozen at admission, outside planner arguments. */
   openProactive(
     trigger: string,
