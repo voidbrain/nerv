@@ -101,6 +101,31 @@ describe('F-238-T04 the landing board', () => {
     assert.equal(it!.noTrainReason, '1 PR aspetta i controlli');
   });
 
+  it('leaves a merged PR out of what a lander waits on, its lock keeping the list it started with', async () => {
+    const merged = { state: 'MERGED', mergedAt: '2030-01-07T08:50:00Z' };
+    const view = await read({ alpha: [pr(11, merged), pr(12, { statusCheckRollup: RUNNING })] }, { alpha: [11, 12] });
+    // A status this page does not know is not a failure.
+    view.prs.push({ ...view.prs.find((p) => p.number === 12)!, number: 13, status: 'queued' as never });
+    view.landers!.find((l) => l.repo === 'alpha')!.prs.push(13);
+    assert.deepEqual(
+      landingBoard(view, [], messages.en)[0]!.waiting.map((w) => [w.number, w.why, w.state]),
+      [
+        [12, 'checks 1/2', 'running'],
+        [13, 'not read', 'waiting'],
+      ],
+    );
+  });
+
+  it('says the lander is making a train only while one runs', async () => {
+    const view = await read({ alpha: [pr(11)] }, { alpha: [11] });
+    const own = { ...view.trains[0]!, repo: 'alpha', number: null, members: [11], landed: false };
+    const why = (t: (typeof messages)['en']) =>
+      landingBoard({ ...view, landers: [], trains: [own] }, [], t)[0]!.noTrainReason;
+    assert.equal(landingBoard(view, [], messages.en)[0]!.noTrainReason, 'the lander is making it');
+    assert.equal(why(messages.en), 'no lander is running');
+    assert.equal(why(messages.it as unknown as (typeof messages)['en']), 'nessun lander in funzione');
+  });
+
   it('puts every open train under its lander, a carried PR out of what it waits on', async () => {
     const view = await read(
       {
