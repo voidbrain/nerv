@@ -49,6 +49,7 @@ async function pass(
   github: Github,
   language: 'en' | 'it' = 'en',
   taken?: QueueSupervisorDeps['taken'],
+  prLimit?: number,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-taken-'));
   const bin = join(home, 'bin');
@@ -86,6 +87,7 @@ else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
     const supervisor = new QueueSupervisor({
       ...real,
       ...(taken ? { taken } : {}),
+      ...(prLimit !== undefined ? { prLimit } : {}),
       db,
       settings: () => ({ queues: 1 }),
       nodes: async () => steps.map(node),
@@ -218,21 +220,22 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     assert.deepEqual((await pass([T(1)], {})).started, [T(1)]);
   });
 
+  // The queue's own limit of ready PRs (10) holds it long before; these run with that limit raised.
   const others = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ ...jobPr, number: 3000 - i, title: `Invented ${i}`, headRefName: 'x' }));
 
   it('B-516-T04: a step only the 51st open PR names is not started', async () => {
-    const r = await pass([T(1)], { prs: [...others(50), jobPr] });
+    const r = await pass([T(1)], { prs: [...others(50), jobPr] }, 'en', undefined, 1000);
     assert.deepEqual(r.started, []);
     assert.match(r.wait, /F-001-T01 is already in PR #582/);
   });
 
   it('B-516-T04: a list cut at 200 starts nothing there, and the queue says that it was cut, in en and it', async () => {
-    const en = await pass([T(1)], { prs: others(201) });
+    const en = await pass([T(1)], { prs: others(201) }, 'en', undefined, 1000);
     assert.deepEqual(en.started, []);
     assert.match(en.wait, /alpha has more than 200 open PRs and the list was cut/);
     assert.doesNotMatch(en.wait, /cannot be read|could not be asked/);
-    const it = await pass([T(1)], { prs: others(201) }, 'it');
+    const it = await pass([T(1)], { prs: others(201) }, 'it', undefined, 1000);
     assert.deepEqual(it.started, []);
     assert.match(it.wait, /alpha ha più di 200 PR aperte e l.elenco è tagliato/);
     assert.doesNotMatch(it.wait, /non si leggono/);
