@@ -1,3 +1,4 @@
+import type { NoticeLevel } from './notice-levels.ts';
 import { backup, DatabaseSync } from 'node:sqlite';
 import {
   chmodSync,
@@ -116,7 +117,7 @@ export function startSnapshots(
   backup: () => BackupConfig | undefined = () => undefined,
   send?: SendCopy,
   now: () => Date = () => new Date(),
-  notify: (message: string) => void = () => {},
+  notify: (message: string, level: NoticeLevel) => void = () => {},
   freeBytes: (path: string) => number = (path) => {
     const fs = statfsSync(path);
     return fs.bavail * fs.bsize;
@@ -145,7 +146,7 @@ export function startSnapshots(
           ? "The disk holding NERV's data is nearly full (under 1 GB free): the nightly snapshot waits until space is freed."
           : "The disk holding NERV's data has room again: the nightly snapshot runs.";
         log(line);
-        notify(line);
+        notify(line, low ? 'important' : 'info');
       }
       const zone = timeZone(),
         date = snapshotDue(now(), zone, snapshotDates(dir)[0]);

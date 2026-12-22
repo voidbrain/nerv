@@ -7,8 +7,9 @@ private final class FixtureCheckpoint: CheckpointStorage {
 }
 private final class FixtureNotificationSink: NotificationSink {
     var delivered: Set<String> = []
+    var bodies: [String] = []
     func existingIdentifiers() async -> Set<String> { delivered }
-    func deliver(identifier: String, body: String) async throws { delivered.insert(identifier) }
+    func deliver(identifier: String, body: String) async throws { delivered.insert(identifier); bodies.append(body) }
 }
 final class PairingTests: XCTestCase {
     func encoded(_ value: Invitation) throws -> String { try JSONEncoder().encode(value).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
@@ -45,8 +46,8 @@ extension PairingTests {
         }
         let unchanged = try NativeApproval.page(await connection.request("/api/approvals?limit=5", token: claim.token))
         XCTAssertEqual(unchanged.map(\.id), cards.map(\.id))
-        let inbox = try JSONDecoder().decode(InboxPage.self, from: await connection.request("/api/inbox/page?after=0&limit=5", token: claim.token))
-        XCTAssertEqual(inbox.head.sequence, 1)
+        let inbox = try JSONDecoder().decode(InboxPage.self, from: await connection.request("/api/inbox/page?after=0&limit=1", token: claim.token))
+        XCTAssertEqual(inbox.items.count, 1)
         let notice = try XCTUnwrap(inbox.items.first)
         XCTAssertEqual(notice.kind, "approval")
         XCTAssertEqual(notice.approval?.id, card.id)
@@ -60,6 +61,15 @@ extension PairingTests {
         _ = try await consumer.consume(runtime: claim.runtimeId, page: inbox, sink: sink)
         XCTAssertEqual(sink.delivered, [NotificationEngine.identifier(runtime: claim.runtimeId, delivery: notice.id)])
         XCTAssertEqual(try NotificationEngine(storage: storage).checkpoint(claim.runtimeId), inbox.next)
+        // B-543: the notices the service really writes, read page by page as the app does: none of them stops the others.
+        sink.bodies = []
+        for _ in 0..<3 {
+            let at = try consumer.checkpoint(claim.runtimeId), after = try XCTUnwrap(at.id)
+            let page = try JSONDecoder().decode(InboxPage.self, from: await connection.request("/api/inbox/page?after=\(at.sequence)&afterId=\(after)&limit=5", token: claim.token))
+            _ = try await consumer.consume(runtime: claim.runtimeId, page: page, sink: sink)
+        }
+        XCTAssertEqual(try consumer.checkpoint(claim.runtimeId), inbox.head)
+        XCTAssertEqual(sink.bodies.map { String($0.prefix(30)) }, ["Grover: soil dry", "Coding job f-001-t01 failed.", "Long " + String(repeating: "x", count: 25), "After them all"])
         do { _ = try await connection.request("/api/reminders", token: claim.token, body: ["title":"forbidden", "due":"2099-01-01T00:00:00Z"]); XCTFail("Read-only client mutated state") } catch { }
         let wrong = NativeConnection(port: invitation.port, fingerprint: String(repeating: "0", count: 64))
         do { _ = try await wrong.request("/api/doctor", token: claim.token); XCTFail("Different certificate pin accepted") } catch { }
