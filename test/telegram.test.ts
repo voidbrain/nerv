@@ -674,6 +674,8 @@ test(
     const config = {
       timeZone: 'UTC',
       models: { local: { baseUrl: model.url, model: 'm' } },
+      // F-249-T02: a watch's result is info; this test is about quiet hours, so it sends every level.
+      notices: { telegramLevel: 'all' },
       watch: {
         triggers: [
           {
@@ -1135,7 +1137,9 @@ test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with
   const token = 'tg-b450-token';
   const tg = await fakeTelegram(token);
   const home = mkdtempSync(join(tmpdir(), 'nerv-tg-b450-'));
-  const store = new Store(join(home, 'nerv.sqlite'));
+  // F-249-T02: a finished job is info; this test is about how each outcome reads, so it sends every level.
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ notices: { telegramLevel: 'all' } }));
+  const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
   let quietNow = false;
   const apiStore = {
     inboxPage: store.inboxPage.bind(store),

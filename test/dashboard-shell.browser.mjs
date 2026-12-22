@@ -344,6 +344,25 @@ test(
         await until(`${line}?.textContent.includes('NERV è occupato: questa pagina aspetta il suo turno')`);
         full = false;
         await until(`!${line} && !!document.querySelector('nerv-live-index-card')`, 30000);
+        // Leaving the page: a read only the Workshop makes still waits, and the home page, which waits for nothing,
+        // does not say it.
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `{
+            const real = window.fetch;
+            window.refused = 0;
+            window.fetch = (input, init) =>
+              new URL(input instanceof Request ? input.url : input, location.href).pathname === '/api/live-index'
+                ? (window.refused++, Promise.resolve(Response.json({ error: 'Process queue is full.', waiting: true }, { status: 503 })))
+                : real(input, init);
+          }`,
+        });
+        await page('Page.navigate', { url: origin + '/workshop' });
+        await until(`!!${line} && window.refused > 0`, 30000);
+        await evaluate(`document.querySelector('a.dash-brand').click()`);
+        await until(`location.pathname === '/' && !!document.querySelector('a.full-link')`, 30000);
+        const before = await evaluate('window.refused');
+        await until(`window.refused > ${before}`, 30000);
+        assert.equal(await evaluate(`!!${line}`), false, 'the home page does not say what the Workshop waits for');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

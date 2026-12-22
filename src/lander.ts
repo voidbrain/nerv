@@ -6,6 +6,7 @@
  * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
  */
+import type { NoticeLevel } from './notice-level.ts';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -108,7 +109,7 @@ export interface LanderDeps {
   db: DatabaseSync;
   /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
   checkout(repo: string): string | undefined;
-  notify(message: string): void;
+  notify(message: string, level: NoticeLevel): void;
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
   /**
@@ -289,7 +290,7 @@ export class Lander {
       this.deps.db
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
         .run(reason, new Date().toISOString(), r.id);
-      this.deps.notify(landingNotice({ repo, pr: r.pr, reason }, null));
+      this.deps.notify(landingNotice({ repo, pr: r.pr, reason }, null), 'info');
     }
   }
 
@@ -381,7 +382,7 @@ export class Lander {
   private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
     const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
     for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
-    this.deps.notify(`${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`);
+    this.deps.notify(`${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`, 'important');
   }
 
   private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
@@ -393,7 +394,10 @@ export class Lander {
     if (code === 10) {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
       if (!this.held.has(repo))
-        this.deps.notify(`Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`);
+        this.deps.notify(
+          `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`,
+          'debug',
+        );
       this.held.add(repo);
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
@@ -405,6 +409,7 @@ export class Lander {
       this.deps.notify(
         `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
           `Delete that branch, then land ${rows.map((r) => `#${r.pr}`).join(', ')} again.`,
+        'important',
       );
       return;
     }
@@ -428,9 +433,9 @@ export class Lander {
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);
-        this.deps.notify(landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job));
+        this.deps.notify(landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job), 'info');
       }
     }
-    this.deps.notify(runNotice(repo, code, landed, back));
+    this.deps.notify(runNotice(repo, code, landed, back), 'info');
   }
 }
