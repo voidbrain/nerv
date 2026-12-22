@@ -20,32 +20,39 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const SHOTS = process.env.NERV_SHOTS ?? '';
 const STEP = 'alpha:F-001-T01';
 const WORDS = {
-  en: { fresh: 'New conversation', asks: ['what is this step?', 'and what waits on me?', 'which job is that?'] },
-  it: { fresh: 'Nuova conversazione', asks: ['che passo è questo?', 'e cosa aspetta me?', 'che lavoro è?'] },
+  en: {
+    you: 'You',
+    fresh: 'New conversation',
+    asks: ['what is this step?', 'and what waits on me?', 'which job is that?'],
+  },
+  it: { you: 'Tu', fresh: 'Nuova conversazione', asks: ['che passo è questo?', 'e cosa aspetta me?', 'che lavoro è?'] },
 };
 
 /** A local model that answers Misato's turns "Answer 1", "Answer 2"… and keeps the prompts it was sent. */
 async function model() {
   /** @type {{ request: string, earlier?: { request: string, reply: string }[] }[]} */
   const turns = [];
+  /** @type {{ hold?: Promise<void> }} */
+  const gate = {};
   const server = createServer((req, res) => {
     let body = '';
     req
       .on('data', (c) => (body += c))
-      .on('end', () => {
+      .on('end', async () => {
         // NERV also asks the model server what it has: only a planning turn carries a request.
         const { messages } = JSON.parse(body || '{}');
         const turn = JSON.parse(/^\{/.test(messages?.at(-1).content ?? '') ? messages.at(-1).content : '{}');
         if (!turn.request) return void res.writeHead(404).end('{}');
         turns.push(turn);
-        res.setHeader('content-type', 'application/json');
         const content = JSON.stringify({ reply: `Answer ${turns.length}.` });
+        await gate.hold;
+        res.setHeader('content-type', 'application/json');
         res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }));
       });
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
-  return { turns, url: `http://127.0.0.1:${port}/v1`, close: () => server.close() };
+  return { turns, gate, url: `http://127.0.0.1:${port}/v1`, close: () => server.close() };
 }
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -115,6 +122,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const comms = `[...document.querySelectorAll('nerv-comms-panel bx-message')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`;
     const about = `(${chat}?.querySelector('.bx-chat-context')?.innerText.replace(/\\s+/g, ' ').trim() ?? '')`;
     const onTop = `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)').getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('nerv-workshop-chat'); })()`;
+    const apart = `(document.querySelector('.wg-sheet dialog').getBoundingClientRect().left - document.querySelector('.bx-chat-panel').getBoundingClientRect().right)`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const size = (/** @type {number} */ width) =>
@@ -145,6 +153,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
           assert.equal(await evaluate(`${chat}.querySelector('bx-composer :is(input, textarea)').value`), '');
         };
+        /** A finger on the middle of a control: it reaches what is on top there. */
+        const tap = async (/** @type {string} */ selector) => {
+          await new Promise((done) => setTimeout(done, 300));
+          const at = await evaluate(
+            `(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
+          );
+          await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+          await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
         const axe = async (/** @type {string} */ where) =>
           assert.deepEqual(await evaluate(axeRun('nerv-workshop-chat')), { violations: [], undecided: [] }, where);
 
@@ -161,8 +178,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
         await until(`${about}.includes(${JSON.stringify(`Workshop · ${STEP}`)})`, 10000);
         await ask(w.asks[0], 1);
-        // The step's panel is open on the same side: the chat stays on top of it, where it can be used.
-        assert.ok(await evaluate(onTop), 'nothing covers the chat');
+        // B-321: the step's panel is open on the same side, and the chat opens beside it: neither covers the other.
+        for (const width of [1440, 1024]) {
+          await size(width);
+          await until(`${apart} >= 0`, 5000);
+          assert.ok(await evaluate(onTop), `nothing covers the chat at ${width}`);
+        }
+        await size(1440);
         assert.equal(m.turns[0].request, `About: Workshop · ${STEP}\n${w.asks[0]}`);
         await evaluate(AXE_SOURCE);
         await shots('workshop');
@@ -170,7 +192,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // On a phone the step's panel fills the screen: the chat is still there to ask about it.
         await size(390);
         assert.ok(await evaluate(onTop), 'nothing covers the chat on a phone');
+        // A tap closes it there and a tap opens it again, with the step's panel open under it.
+        await tap('[data-testid="wc-close"] button');
+        await until(`!${chat}`, 5000);
+        assert.ok(
+          await evaluate(`document.activeElement?.matches('.bx-chat-fab')`),
+          'the focus is on the round button',
+        );
+        await tap('nerv-workshop-chat .bx-chat-fab');
+        await until(`!!${chat}`, 5000);
         await size(1440);
+        assert.ok(!(await evaluate(`document.querySelector('[data-testid="wc-close"]').checkVisibility()`)));
 
         // The Dashboard: the same chat, still open, and Comms shows the same messages.
         await evaluate(`document.querySelector('[data-testid="ws-back"]').click()`);
@@ -225,11 +257,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
         }
 
-        // A reload: what Misato still remembers is shown, without the About lines.
+        // A reload: what Misato still remembers is shown, in the words it was asked. A failed read says so, with a retry.
+        const read = runtime.chatHistory.bind(runtime);
+        runtime.chatHistory = async () => {
+          throw new Error('Not now.');
+        };
         await page('Page.reload', {});
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-fab')`, 30000);
         await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+        await until(`!!document.querySelector('[data-testid="wc-unread"] button')`, 10000);
+        runtime.chatHistory = read;
+        await evaluate(`document.querySelector('[data-testid="wc-unread"] button').click()`);
         await until(`${said}.length === 6`, 10000);
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="wc-unread"]')`), false);
         const kept = await evaluate(said);
         assert.ok(kept[0].endsWith(w.asks[0]) && kept[5].endsWith('Answer 3.'), kept.join('\n'));
         assert.ok(!kept.some((/** @type {string} */ l) => l.includes('About:')), kept.join('\n'));
@@ -250,6 +290,32 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`document.querySelector('[data-testid="wc-new"]').innerText.trim()`), w.fresh);
         await ask(w.asks[0], 4);
         assert.equal(m.turns[3].earlier, undefined, 'a clean start');
+
+        // Signed out (401) while she answers, then in again: the chat reads back what she said, once.
+        let answer = () => {};
+        m.gate.hold = new Promise((done) => (answer = () => done()));
+        await evaluate(
+          `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); b.value = 'late?'; b.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+        );
+        await new Promise((done) => setTimeout(done, 100));
+        await evaluate(`${chat}.querySelector('bx-composer form').requestSubmit()`);
+        while (m.turns.length < 5) await new Promise((done) => setTimeout(done, 50));
+        await evaluate(
+          `(() => { const real = window.fetch; window.back = () => (window.fetch = real); window.fetch = async (...a) => new Response('{}', { status: 401 }); document.dispatchEvent(new Event('visibilitychange')); })()`,
+        );
+        await until(`!!document.querySelector('nerv-sign-in input')`, 60000);
+        assert.equal(await evaluate(`!!document.querySelector('nerv-workshop-chat')`), false);
+        answer();
+        await new Promise((done) => setTimeout(done, 1500));
+        await evaluate(
+          `(() => { window.back(); const i = document.querySelector('nerv-sign-in input'); i.value = ${JSON.stringify(token)}; i.dispatchEvent(new Event('input', { bubbles: true })); i.form.requestSubmit(); })()`,
+        );
+        await until(`${said}.some((l) => l.includes('Answer 5.'))`, 20000);
+        await new Promise((done) => setTimeout(done, 500));
+        assert.deepEqual(
+          (await evaluate(said)).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' ')),
+          [w.asks[0].split(' ').slice(-2).join(' '), 'Answer 4.', `${w.you} late?`, 'Answer 5.'],
+        );
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

@@ -2235,19 +2235,38 @@ test('an answer to the planner question keeps the skill of the original request,
     reminderSkill(true),
   );
 });
-test('F-250-T01: GET /api/chat reads back what Misato still sees of one conversation, its words only', async () => {
-  await agent(['{"reply":"First."}', '{"reply":"Second."}'], async (_r, m, base, headers) => {
+test('F-250-T01: the page goes beside the words: Misato reads both, everything stored has the words only', async () => {
+  const script = ['{"reply":"First."}', '{"reply":"Second."}', '{"ask":"Which one?"}', '{"reply":"Third."}'];
+  await agent(script, async (r, m, base, headers) => {
     const read = (query: string, sent: Record<string, string> = headers) =>
       fetch(`${base}/api/chat${query}`, { headers: sent });
-    const say = (message: string, conversation: string) =>
-      fetch(`${base}/api/chat`, { method: 'POST', headers, body: JSON.stringify({ message, conversation }) });
-    await say('About: Workshop\none?', 'dashboard:a1');
-    await say('two?', 'dashboard:b2');
+    const post = (body: object) => fetch(`${base}/api/chat`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const about = 'Workshop · alpha:F-001-T01';
+    const first = (await (await post({ message: 'one?', conversation: 'dashboard:a1', about })).json()) as {
+      sortieId: string;
+    };
+    await post({ message: 'two?', conversation: 'dashboard:a1', about: 'Dashboard' });
+    const asked = m.asked.map((a) => JSON.parse(a.prompt) as { request: string; earlier?: { request: string }[] });
+    assert.equal(asked[0]!.request, `About: ${about}\none?`);
+    assert.equal(asked[1]!.request, 'About: Dashboard\ntwo?');
+    assert.equal(asked[1]!.earlier![0]!.request, `About: ${about}\none?`, 'she still knows what "one" was about');
+    // GET /api/chat: what she still sees of this conversation, its words only.
     assert.deepEqual(await (await read('?conversation=dashboard:a1')).json(), {
-      exchanges: [{ request: 'About: Workshop\none?', reply: 'First.' }],
+      exchanges: [
+        { request: 'one?', reply: 'First.' },
+        { request: 'two?', reply: 'Second.' },
+      ],
     });
     assert.deepEqual(await (await read('?conversation=dashboard:none')).json(), { exchanges: [] });
-    assert.equal(m.asked.length, 2, 'reading asks no model');
+    assert.equal((await r.sorties()).find((s) => s.id === first.sortieId)?.title, 'one?');
+    // An answer to her question is stored as it was written.
+    const open = (await (await post({ message: 'three?', conversation: 'dashboard:b2', about })).json()) as {
+      sortieId: string;
+    };
+    await post({ message: 'the red one', conversation: 'dashboard:b2', about: 'Dashboard' });
+    const events = (await r.events(open.sortieId)) as { kind: string; payload: { text?: string } }[];
+    assert.equal(events.find((e) => e.kind === 'misato.answered')?.payload.text, 'the red one');
+    assert.equal(m.asked.length, 4, 'reading asks no model');
     for (const bad of [
       '',
       '?conversation=',
@@ -2258,5 +2277,8 @@ test('F-250-T01: GET /api/chat reads back what Misato still sees of one conversa
     ])
       assert.equal((await read(bad)).status, 400, bad);
     assert.equal((await read('?conversation=dashboard:a1', {})).status, 401);
+    for (const about of ['', 7, 'two\nlines', 'x'.repeat(301)])
+      assert.equal((await post({ message: 'x', conversation: 'dashboard:a1', about })).status, 400, String(about));
+    assert.equal(m.asked.length, 4, 'a refused request asks no model');
   });
 });

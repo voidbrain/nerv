@@ -88,20 +88,12 @@ test('the conversation id: a kept one is reused only when valid; a new one is da
   assert.equal(savedConversation(id), id);
 });
 
-test('F-250-T01: what Misato still sees reads as it was said, without the About line', () => {
-  assert.deepEqual(
-    rememberedLines({
-      exchanges: [
-        { request: 'About: Workshop · nerv:F-1\nwhen?\nAbout: this too', reply: 'Soon.' },
-        { request: 'thanks' },
-      ],
-    }),
-    [
-      { who: 'you', text: 'when?\nAbout: this too', tone: 'none' },
-      { who: 'misato', text: 'Soon.', tone: 'ok' },
-      { who: 'you', text: 'thanks', tone: 'none' },
-    ],
-  );
+test('F-250-T01: what Misato still sees reads as it was said', () => {
+  assert.deepEqual(rememberedLines({ exchanges: [{ request: 'when?', reply: 'Soon.' }, { request: 'thanks' }] }), [
+    { who: 'you', text: 'when?', tone: 'none' },
+    { who: 'misato', text: 'Soon.', tone: 'ok' },
+    { who: 'you', text: 'thanks', tone: 'none' },
+  ]);
   assert.deepEqual(rememberedLines(null), []);
 });
 
@@ -111,5 +103,4 @@ test('F-164-T57: the Workshop chat sends the selected step as an About line befo
     'About: nerv:F-164-T49\nwhen will the fix be on?',
   );
   assert.equal(withContext('what step is the counter panel?', ''), 'what step is the counter panel?');
-  assert.equal(withContext('/help', 'nerv:F-164-T49'), '/help');
 });

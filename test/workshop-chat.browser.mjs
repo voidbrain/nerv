@@ -68,8 +68,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-        chat: async (/** @type {string} */ message, /** @type {string | undefined} */ conversation) => {
-          asked.push({ message, conversation });
+        chat: async (
+          /** @type {string} */ message,
+          /** @type {string | undefined} */ conversation,
+          /** @type {{ about?: string } | undefined} */ options,
+        ) => {
+          asked.push({ message, conversation, about: options?.about });
           return { sortieId: 'S-0001', reply: 'It is alpha:F-001-T01, planned.', steps: [], waiting: [] };
         },
       });
@@ -109,7 +113,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await until(`(${text('[data-testid="wc-chat"]')}).includes('It is alpha:F-001-T01, planned.')`, 10000);
           assert.equal(asked.length, 1);
-          assert.equal(asked[0].message, 'About: Workshop · alpha:F-001-T01\nwhen will the fix be on?');
+          assert.equal(asked[0].message, 'when will the fix be on?');
+          assert.equal(asked[0].about, 'Workshop · alpha:F-001-T01');
           assert.match(String(asked[0].conversation), /^dashboard:/);
 
           // A phone: the open chat fits the width.
