@@ -77,6 +77,9 @@ export function failedChecks(pr: PrState, raw: unknown): { name: string; url: st
   });
 }
 
+/** B-538: how the reason of a PR that did not land begins when its own checks were green: the landing sent it back. */
+export const NOT_LANDED_GREEN = 'still not landed with its own checks green';
+
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
 export function landingOutcome(
   pr: PrState,
@@ -94,7 +97,8 @@ export function landingOutcome(
       state: 'failed',
       reason: `check failed: ${checks.map((c) => (c.url ? `${c.name} (${c.url})` : c.name)).join(', ')}`,
     };
-  return { state: 'not-ready', reason: `still not landed${lastLine ? `: ${lastLine}` : ''}` };
+  const how = pr.checks === 'passed' ? NOT_LANDED_GREEN : 'still not landed';
+  return { state: 'not-ready', reason: `${how}${lastLine ? `: ${lastLine}` : ''}` };
 }
 
 /** The inbox line for a PR that did not land: the coding job whose PR it is (or none), and why. */

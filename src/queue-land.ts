@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
-import { exitWords } from './lander.ts';
+import { exitWords, NOT_LANDED_GREEN } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
 
@@ -138,20 +138,28 @@ export function outsideLander(
 
 /** What the landing needs of NERV's lander: its rows (the lock) and a request. */
 export interface LanderLike {
-  rows(): { repo: string; pr: number; state: string; head?: string; exit_code?: number | null }[];
+  rows(): {
+    repo: string;
+    pr: number;
+    state: string;
+    head?: string;
+    exit_code?: number | null;
+    reason?: string | null;
+  }[];
   request(target: { repo: string; pr: number; head: string }, mode: 'one'): unknown;
 }
 
 /**
- * B-538: why a green PR is not asked for again: its last landing, on this same head, sent it back though its own checks
- * pass (its train failed, it conflicts with the train, a leftover train branch, a full run no train could give). Asking
- * again would only repeat that run every few minutes. Null when it may be asked for; the owner can always ask.
+ * B-538: why a green PR is not asked for again: its last landing, on this same head, sent it back while its own checks
+ * were green (its train failed or conflicts, or it needs a full run no train could give). Asking again would only
+ * repeat that run every few minutes. Null when it may be asked for (a leftover train branch, exit 9, says nothing about
+ * the head); the owner can always ask.
  */
 function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
   const last = rows.filter((r) => r.repo === repo && r.pr === pr.pr).at(-1);
-  const code = last?.exit_code;
-  if (!last || last.head !== pr.head || !code) return null;
-  if (code !== 9 && !(last.state === 'not-ready' && [3, 8, 11].includes(code))) return null;
+  if (last?.head !== pr.head || !last.reason?.startsWith(NOT_LANDED_GREEN)) return null;
+  const code = last.exit_code ?? 0;
+  if (![3, 8, 11].includes(code)) return null;
   return `did not land: ${exitWords(code)}; NERV does not try it again until its head changes`;
 }
 
