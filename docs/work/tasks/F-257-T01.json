@@ -37,7 +37,16 @@
   "resources": [
     "src/store-sorties.ts",
     "src/ledger.ts",
+    "src/events.ts",
+    "src/rpc.ts",
+    "src/rpc-schemas.ts",
+    "src/nervous-process.ts",
+    "src/runtime-api.ts",
+    "src/store.ts",
+    "src/runtime.ts",
+    "src/server.ts",
     "test/sortie-retry.test.ts",
+    "docs/architecture/runtime.md",
     "docs/work/records/F-257.md"
   ],
   "capabilities": [
