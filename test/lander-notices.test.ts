@@ -28,7 +28,7 @@ const setup = (folder = dir) => {
   const db = new DatabaseSync(':memory:');
   const notices: string[] = [];
   const levels: string[] = [];
-  const now = { quiet: false, merged: false, folder };
+  const now = { quiet: false, merged: false, unread: false, folder };
   const tool = join(dir, 'tool.mjs');
   const pr = {
     number: 7,
@@ -53,6 +53,10 @@ const setup = (folder = dir) => {
       },
       quiet: () => now.quiet,
       quietEveryMs: 20,
+      readVerdict: async () => {
+        if (now.unread) throw new Error('invented: gh did not answer');
+        return { verdict: 'APPROVE', head: HEAD };
+      },
       readPr: () => ({ ...pr, state: now.merged ? 'MERGED' : 'OPEN' }),
       tool,
     });
@@ -277,6 +281,34 @@ describe('B-538-T02 the answer to a landing the owner asks for, when it needs hi
     assert.equal(notices.length, 1, notices.join('\n'));
     assert.match(notices[0]!, /Delete that branch/);
     assert.deepEqual(levels, ['important']);
+  });
+
+  // Review of 13422bd5: the last thing he read was that NERV would try again.
+  for (const quiet of [true, false])
+    for (const [what, unread] of [
+      ['GitHub did not answer', false],
+      ['the review verdict could not be read', true],
+    ] as const)
+      it(`after a wait on another lander: ${what}, ${quiet ? 'in' : 'out of'} quiet hours`, async () => {
+        const { notices, levels, now, ask, restart } = setup();
+        now.quiet = quiet;
+        await ask([7], 10, 'another lander (PID 42) is landing #5');
+        writeFileSync(join(dir, 'tool.mjs'), 'process.exit(1);');
+        now.unread = unread;
+        restart();
+        await until(() => notices.some((n) => n.includes('did not land')));
+        assert.match(notices.at(-1) ?? '', new RegExp(`did not land: .*${what}`));
+        assert.equal(levels.at(-1), 'important');
+        assert.equal(notices.length, quiet ? 1 : 2, notices.join('\n'));
+      });
+
+  it("the queue's own PR stays said once after a wait on another lander: the queue asks again", async () => {
+    const { notices, ask, restart } = setup();
+    await ask([7], 10, 'another lander (PID 42) is landing #5', 'queue');
+    writeFileSync(join(dir, 'tool.mjs'), 'process.exit(1);');
+    restart();
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(notices.length, 1, notices.join('\n'));
   });
 
   it('a lander stopped by a signal without a word says so', { skip: process.platform === 'win32' }, async () => {
