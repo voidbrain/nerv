@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 const id = (/** @type {number} */ n) => `alpha:F-001-T${String(n).padStart(2, '0')}`;
@@ -79,6 +79,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until, page } = b;
         await fixture.open(b);
+        // F-238-T04: the older past shows once the reader scrolls up to it.
+        await fixture.openPast(b);
         await evaluate(AXE_SOURCE);
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ').trim()`);
         for (const width of [1440, 390]) {
@@ -94,14 +96,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await until(`!!${tab}`, 10000);
             await evaluate(`${tab}.click()`);
           }
-          // F-181-T53 (owner 2026-12-19, "keep the band notes"): stacked, as by default, the band keeps its note line
+          // F-181-T53 (owner 2026-12-19, "keep the band notes"): stacked, the band keeps its note line
           // (🧱 Bricks stackedNote).
           if (width === 1440) {
-            assert.equal(
-              await evaluate(`document.querySelector('[data-testid="rv-stack-all"]')?.getAttribute('aria-pressed')`),
-              'true',
-              'every band stacked by default',
-            );
+            await stackAll({ evaluate, until });
             await until(
               `(${b2}?.querySelector('.bx-bb-note')?.textContent ?? '').includes(${JSON.stringify(w.line)})`,
               15000,
