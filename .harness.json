@@ -883,6 +883,7 @@
   },
   "verification": {
     "enabled": true,
+    "level": "groups",
     "workflow": "ci.yml",
     "fullJob": "full-suite",
     "days": 7,
@@ -1112,6 +1113,9 @@
     },
     "repository": "voidbrain/nerv",
     "categoryRequired": true
+  },
+  "worktreeSweep": {
+    "jobsDatabase": "~/.nerv/nerv.sqlite"
   },
   "workUsage": {
     "enabled": true,
