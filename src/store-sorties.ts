@@ -720,7 +720,8 @@ export class StoreSorties {
     return registry.main() === from && registry.bases().some((b) => b.baseId === from && b.status === 'enrolled');
   }
 
-  /** Runs an action its ballot granted and closes its sortie. An error thrown here comes after the grant was used. */
+  /** Runs an action its ballot granted and closes its sortie. An error here is told as "may have run", also the rare one
+   *  before it (the grant is refused): the safe side. */
   private runGranted(
     base: ActResult,
     grantId: string,

@@ -8,6 +8,7 @@ import {
 } from '../../src/workshop-positions.ts';
 import type { AreaEditRequest } from '../../src/area-edit.ts';
 import { Language } from './language.ts';
+import { oneAtATime } from './one-at-a-time.ts';
 import { Session } from './session.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 
@@ -167,7 +168,7 @@ export class PositionsDraft {
       if (act.outcome === 'approval' && act.approvalId) {
         this.pending = { sortieId: act.sortieId, actionId: act.actionId, approvalId: act.approvalId, after: 0, done };
         this.state.set('waiting');
-        this.pollTimer = setInterval(() => void this.poll(), 3000);
+        this.pollTimer = setInterval(() => void this.pollOnce(), 3000);
         return;
       }
       this.fail(act.reason ?? 'the change was refused');
@@ -176,6 +177,7 @@ export class PositionsDraft {
     }
   }
 
+  private readonly pollOnce = oneAtATime(() => this.poll());
   private async poll(): Promise<void> {
     const p = this.pending;
     if (!p) return;
@@ -186,6 +188,7 @@ export class PositionsDraft {
         actionId: string | null;
         payload: unknown;
       }[];
+      if (this.pending !== p) return;
       if (events.length) p.after = Math.max(...events.map((e) => e.sequence));
       const outcome = reorderOutcome(events, p.actionId, p.approvalId);
       const result = (
