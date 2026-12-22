@@ -4,14 +4,15 @@
   "parent": "F-090",
   "title": "Design: headless coding jobs (agents, gate, sandbox, budget)",
   "goal": "A written design the stage 1 steps build on",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner direction 2026-11-27 (chat, PR #889): coding agents run \"all in NERV\"; stages 1 and 2 first, web terminals later; planned after Claude's weekly reset (done 2026-12-02).",
     "docs/decisions/coding-jobs.md: the three adapters and their exact command lines (`claude -p` with JSON output, `codex exec`, `opencode run` on a local Ollama model); they use the owner's existing CLI logins, NERV stores no keys; the job prompt comes from a backlog step (task JSON) or the owner's words; the agent works only in the job's fresh worktree (F-084), never pushes (push and PR stay `coding.push_pr`, Orange); environment scrubbed to an allowlist; wall-clock and token limits; cancel; how cost and tokens are read back; gate class of starting a job (owner approval card before start) and of a local-model job; what is logged in the ledger",
     "Reviewed against docs/agents/areas.md (Local core) and the MAGI gate; a change of gate class goes to the owner",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
     "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): no implementing PR found by its ID in the commits on main; name the PR, or reopen it"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): no implementing PR found by its ID in the commits on main; name the PR, or reopen it",
+    "2026-12-22, closed (closing sweep #2390): the design is docs/decisions/coding-jobs.md, merged with #906: adapters and command lines, logins, prompt, worktree, no push, limits, cancel, cost, gate and ledger. It changes no gate class (starting a job is an owner card, coding.push_pr stays Orange), so nothing went to the owner; F-090-T06 to T12 and T14 are built on it. The implementing PR the 2026-12-16 sweep missed is #906."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -47,6 +48,10 @@
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

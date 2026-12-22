@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-138-T04",
+  "parent": "F-138",
+  "title": "Agent live look: credentials list and the Doctor's Credentials row on the running service",
+  "goal": "F-138's Check is seen on the live base, not only in tests",
+  "status": "planned",
+  "acceptance": [
+    "On the Mac running NERV: `nerv credentials list` prints admin, Telegram, cloud, Gmail and Web Push with place and last rotation, never a value; the Doctor view on /full shows the same credentials in its Credentials row with their ages and names a refused one, if any. Read only: nothing is rotated or revoked",
+    "The result (words only, no value, no token) is recorded here; what is wrong becomes a B- record"
+  ],
+  "dependsOn": [
+    "F-138-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.25
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 2390,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

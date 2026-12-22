@@ -4,11 +4,12 @@
   "parent": "F-166",
   "title": "The project panel's Launch and Open result buttons name their procedure and project",
   "goal": "The project panel's Launch and Open result buttons name their procedure and project",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Review of F-166-T24 (2026-12-14): the panel table's actions are Bricks action cells whose accessible name is the visible label only, so a screen reader hears several identical Launch buttons; before F-166-T24 each was named 'Launch · <procedure> · <project>'. With 🧱 Bricks:F-044-T04 (an action's accessible name apart from its label) each action is named again",
     "Italian and English; axe; browser test committed failing first",
-    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-044-T04 met: closed (bricks#310, #416), shipped in Bricks v0.37.0 (CHANGELOG: TableActionItem.name); NERV pins ^0.38.0"
+    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-044-T04 met: closed (bricks#310, #416), shipped in Bricks v0.37.0 (CHANGELOG: TableActionItem.name); NERV pins ^0.38.0",
+    "2026-12-22, closed (closing sweep #2390): #2330 merged 2026-12-22 on green CI (train #2359); test/workshop-summary-launch.browser.mjs asserts the names with procedure and project, en and it, axe, committed failing first (484e7a62d), in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since)."
   ],
   "dependsOn": [
     "bricks:F-044-T04"
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +47,10 @@
     {
       "pr": 2330,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "The Workshop is the one planning page: Charts, Summary and Evaluations become its tabs",
   "goal": "Everything for planning in one place",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Charts (F-149), Summary (F-166-T02) and Evaluations (F-166-T05) are Workshop tabs beside Graph, List and Calendar; the live index card keeps a short status and a link to the Workshop",
     "Routes and deep links keep working (old tab links redirect); Italian and English; axe clean; phone width",
@@ -13,7 +13,8 @@
     "Owner 2026-12-03 (\"ok but maybe better enlarge the area\", on the Tree view after one-line rows): the Workshop page fills the window: every view (Tree, Graph, Matrix, List, Calendar, Charts) uses the full width and the height below the page bar, scrolling inside the view rather than the page; on the phone the same, below the tabs. Today the Workshop is one card inside the long dashboard, below the at-a-glance tiles and approvals",
     "Built 2026-12-04: /workshop is the Workshop page, in the same signed-in shell (sign-in, language, theme), titled \"NERV · Workshop\", with a link back to the dashboard; its tabs are Steps (Graph · List · Tree, formerly \"Workshop · graph\"), Order and Charts; the view fills the width and the height below the page bar (measured from the view's top to the window's bottom, at least 320 px) and scrolls inside, on the Mac and the phone; on the phone the open task panel hides the page under it. The dashboard card keeps the snapshot age, the index screen link, the unreadable projects and an Open the Workshop link, and reads nothing else. No old tab link existed to redirect: /full keeps working. Summary (F-166-T02) and Evaluations (F-166-T05) are not built yet: each lands as a Workshop tab, recorded in their acceptance",
     "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index, phone; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index, phone; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-22, closed (closing sweep #2390): #1018 merged on green CI; Summary (F-166-T02) and the evaluations (F-166-T05) are in the Workshop since, both closed; test/workshop-page.browser.mjs, test/workshop-summary.browser.mjs (axe, 390 px) pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since)."
   ],
   "dependsOn": [
     "F-164-T23"
@@ -44,10 +45,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, the page fills the window.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +0.5 h, the page fills the window. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 3
   },
@@ -59,6 +60,10 @@
     {
       "pr": 1018,
       "note": "page"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

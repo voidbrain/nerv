@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 3 | 34 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 6 | 34 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -17342,6 +17342,114 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### F-195
+
+**Closing sweep: Open records whose every step is implemented**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2390 closing sweep: all five parts merged (#1412, #1441) on green CI; every record they closed is in the archive and every one they kept has its follow-up step.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "what to do with all is Open with no open step?". The Gap review's 'No next step' rows are Open records whose steps are all implemented (merged, not yet verified and closed): 2026-12-09 on main, 53 in NERV (B-076 … F-182), 2 in Coordinator (B-018, B-020) and 7 in Bricks (B-010, B-011, F-011, F-030, F-032, F-034, F-035). The rule (coordinator src/gap-review.mjs) counts implemented as done, so these rows mean 'verify and close', not 'add a step'. |
+| **Reproduce** | Summary, Gap review, filter No next step: the rows above. |
+| **Check** | F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2390 closing sweep: all five parts merged (#1412, #1441) on green CI; every record they closed is in the archive and every one they kept has its follow-up step. 2026-12-10: F-195-T02 to T05 implemented (Queue A): 41 records closed, 20 kept with their missing piece as a step (live looks, CI verify steps after B-256, two owner decisions, one owner phone check). 2026-12-10: split into five steps of about 15 records (76 on main now): F-195-T01 to F-195-T05; F-195-T01 implemented in Queue B batch 3 (4 records closed, 11 wait on a live check step). 2026-12-09: opened; first step F-195-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### F-169
+
+**Search across all records and steps, and owner notes on an item**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2390 closing sweep: all 15 steps closed; the last two (F-169-T05 #1064, F-169-T10 #1135) pass in CI run 50951403943, full suite and all browser groups green.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners: search across all records and steps is "interesting"; comments on an item, asked whether worth it: planned as owner notes that reach the agent, not threaded discussion. |
+| **Reproduce** | The Workshop has filters only; there is no text search and no way to leave a remark on a step. |
+| **Check** | A search box finds records and steps across every repository by id, title and text (results in queue order, opening the task panel); an owner note on a step is saved and shown on the card, and becomes evidence in the record through the batched order/decision PR and an input for the next agent working on it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2390 closing sweep: all 15 steps closed; the last two (F-169-T05 #1064, F-169-T10 #1135) pass in CI run 50951403943, full suite and all browser groups green. 2026-12-09: F-169-T14 implemented: the search is a bx-search-popover (rows by kind, each opening its page, field and project toggles shared with the views); see the step. 2026-12-07: the owner's search popover (results by kind, best page, field toggles, project icon toggles) is F-169-T14. 2026-12-06: F-169-T13 closed: #1167 merged on green CI (run 47630268657); its acceptance is automated (test/step-recap.test.ts, test/live-index-record.test.ts, test/workshop-recap.browser.mjs: Italian and English, axe, 390 px) and none of those failed in the last 100 CI runs. 2026-12-06: F-169-T13 implemented: every step's task panel opens with a status recap (`src/step-recap.ts`): its state in words, each prerequisite not done with where it stands (a click opens it) or the block its chain reaches, and the record's latest next action with its day (read with the record, GET /api/live-index/record `nextAction`); the same line is the card's hover title and follows a List row's title where it fits. "Waiting until <date>" is not shown: the work graph serves no date yet (coordinator:F-033-T15, F-164-T71). Unit, join and browser tests (test/workshop-recap.browser.mjs, Italian and English, axe, phone) committed failing first. 2026-12-06: F-169-T13 added from the owner's chat: every step's panel opens with a status recap (state, what it waits on, next action). 2026-12-06: F-169-T08 implemented: the search box, its scope chips and the filters show on Steps and Your turn only; on Order and Summary they are hidden, not removed, so a query is kept for the way back (the acceptance's first option; Summary does not filter by the query; cheap to change). test/workshop-search-tabs.browser.mjs committed failing first. 2026-12-06: F-169-T12 implemented: `searchMarks` (src/live-index.ts) marks a query word only where a word of the text starts and a "quoted phrase" only where its words stand together in order, as the index matches since coordinator:B-015-T01; `isIdQuery` unchanged. Unit tests committed failing first; the Workshop browser search test still passes. 2026-12-06 F-169-T11 implemented: an Ideas chip; idea hits list the records they name and open the idea; tests committed failing first. 2026-12-06 F-169-T10 implemented: the Workshop top in fewer lines (one header line with the snapshot and Refresh, tabs on the title line, search and filters on one line) and the longest chain as one sentence on Summary; tests committed failing first. 2026-12-05: F-169-T09's style comments named the step inside style strings, which the B-102 test (no backlog ID in a shown string) refuses on main; the comments no longer name it. 2026-12-05: F-169-T09 implemented: search box, scope chips, status and the main tabs on one line at 1440 px, no label line (the box keeps its accessible name), tighter gaps from the Bricks spacing scale; the steps view starts 40 px or more higher (test/workshop-header.browser.mjs). 2026-12-05: F-169-T09 also holds the three main tabs (workshop-v2, "Page layout", owner 2026-12-05). 2026-12-05: F-169-T07 implemented: a search that finds nothing offers New record, one PR to the picked project behind the Orange card. 2026-12-05: F-169-T06 implemented: Explain on owner steps, local model only, kept until the sources change. F-169-T03 done by the agent on a development NERV reading the real live index (search and a note). 2026-12-05: F-169-T04 implemented: notes go into their steps' records as dated owner evidence, one PR per repository behind the Orange card; a committed note leaves NERV. 2026-12-05: F-169-T05 implemented: the search filters the Workshop views and areas in place, marks the query words, lists what the graph has no card for, scope chips and ID lists; New record split to F-169-T07. 2026-12-05: F-169-T05 changed by the owner: search filters the Workshop views and areas in place, no popover. 2026-12-05: F-169-T06 added from the owner (Explain on owner steps and procedures). 2026-12-05: F-169-T05 added from the owner's search feedback (icon, area, hours, state, marked words, hover, scopes, New record when nothing is found). 2026-12-05: F-169-T02 implemented: notes saved in NERV, shown on the card and in the panel, and passed to a coding job's prompt; committing them into the record split to F-169-T04. 2026-12-04: F-169-T01 implemented (search box over every repository through coordinator:F-036's `search`; queue order; opens the task panel; join and browser tests); the owner grants `coordinator/search` once; next F-169-T02 (owner notes). 2026-12-03: planned at the owner's request. 2026-12-05: F-169-T08 added: the search box only on the tabs it acts on; F-169-T09 added: a compact header, search and chips on one line. 2026-12-05: F-169-T04 implemented: notes go into their steps' records as dated owner evidence, one PR per repository behind the Orange card; a committed note leaves NERV. 2026-12-05: F-169-T05 implemented: the search filters the Workshop views and areas in place, marks the query words, lists what the graph has no card for, scope chips and ID lists; New record split to F-169-T07. 2026-12-05: F-169-T05 changed by the owner: search filters the Workshop views and areas in place, no popover. 2026-12-05: F-169-T06 added from the owner (Explain on owner steps and procedures). 2026-12-05: F-169-T05 added from the owner's search feedback (icon, area, hours, state, marked words, hover, scopes, New record when nothing is found). 2026-12-05: F-169-T02 implemented: notes saved in NERV, shown on the card and in the panel, and passed to a coding job's prompt; committing them into the record split to F-169-T04. 2026-12-04: F-169-T01 implemented (search box over every repository through coordinator:F-036's `search`; queue order; opens the task panel; join and browser tests); the owner grants `coordinator/search` once; next F-169-T02 (owner notes). 2026-12-03: planned at the owner's request. Estimates before the JSON migration (F-190-T01): 🟡 Medium, estimated 2026-12-03: 4.0 h agent (T01 2.0, T02 2.0) + 0.25 h owner (T03). Not a measurement. PR / evidence: Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1069](https://github.com/voidbrain/nerv/pull/1069); [#1079](https://github.com/voidbrain/nerv/pull/1079); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1116](https://github.com/voidbrain/nerv/pull/1116); [#1119](https://github.com/voidbrain/nerv/pull/1119); [#1123](https://github.com/voidbrain/nerv/pull/1123); [#1124](https://github.com/voidbrain/nerv/pull/1124); [#1135](https://github.com/voidbrain/nerv/pull/1135); [#1137](https://github.com/voidbrain/nerv/pull/1137); [#1145](https://github.com/voidbrain/nerv/pull/1145); [#1151](https://github.com/voidbrain/nerv/pull/1151); [#1166](https://github.com/voidbrain/nerv/pull/1166); [#1167](https://github.com/voidbrain/nerv/pull/1167); [#1184](https://github.com/voidbrain/nerv/pull/1184); [#1282](https://github.com/voidbrain/nerv/pull/1282)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### F-208
+
+**Step details say what the owner must do or decide first; Needs and Waits on go, Acceptance folds; the placement is the owner choice**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2390 closing sweep: F-208-T01 (#1741) passes in CI run 50951403943 and F-208-T02 is the owner's choice A; the side sheet it chose is built in F-178-T04, which keeps its own owner look.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 (~18:40): "the dialog details still not convince me at 100%. not really clear. probably we can dump Needs and waits no it since already Depends on and Unlocks. Acceptance if this is useful for you, not really for me. anyway the to do and decide cards details dont clearly tell what the problem is and what to do / decide. even the bottom 40% probably not the best." The details are the bottom sheet of F-164-T90 (full width, 40% high); Needs and Waits on it are the branch tree of F-164-T78; Depends on and Unlocks come from B-237 |
+| **Reproduce** | Workshop, Graph: open an owner to-do or decide step: the sheet shows Depends on, Unlocks, Needs, Waits on it and the full Acceptance list; what to do or decide is not the first thing |
+| **Check** | F-208-T01: Needs and Waits on it removed with their state, helpers and tests; Acceptance folded (closed by default) for the owner; an owner step opens with what the problem is and what to do or decide (and the options for a decision) on top; F-208-T02: the owner picks the placement from two options |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2390 closing sweep: F-208-T01 (#1741) passes in CI run 50951403943 and F-208-T02 is the owner's choice A; the side sheet it chose is built in F-178-T04, which keeps its own owner look. 2026-12-15: F-208-T01 implemented on queue/nb-1215 (#1741); the side-sheet placement (F-208-T02, A) is built in F-178-T04. 2026-12-11: opened; first step F-208-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
 
 </details>
 

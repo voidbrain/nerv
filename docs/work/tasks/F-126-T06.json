@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Night run: gemma4:26b with a larger reply cap and without thinking on coding, embedded and cad-3d",
   "goal": "The owner sees whether gemma4:26b loses to gemma4:12b on coding, embedded and cad-3d because of the reply cap and thinking, not the model",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-11-27: \"Keep 26b, test more\". On 2026-11-27 gemma4:26b used the whole reply on 3 of 4 coding cases (3,072 tokens) and stopped cad-3d on its first case at 2,048 tokens; the per-case time is now 120 s (180 s for these runner packs, F-120-T19)",
     "Two profiles next to evals/gauntlet/profiles/gemma4-26b.json: gemma4-26b-out4096.json (maxOutputTokens 4096, thinking on) and gemma4-26b-nothink.json (2,048 tokens, think false); `node tools/gauntlet.mjs model-plan --pack=<pack> --profile=<profile>` accepts both for coding, embedded and cad-3d",
@@ -14,7 +14,8 @@
     "The next morning: node tools/gauntlet.mjs ledger --report=<report> --pack=<pack> for each report that validates, in a PR; results added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and F-126 next to gemma4:12b",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: in a night; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, closed (closing sweep #2390): the 2026-11-29 night ran both profiles (evals/gauntlet/profiles/gemma4-26b-out4096.json and -nothink.json); ledger rows of that date and the table in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md, merged in #893 on green CI. The cad-3d build cases were not graded (adapter error, said in the report); cad-3d reruns are F-126-T05."
   ],
   "dependsOn": [
     "F-126-T02"
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-27: up to 108 minutes of model time overnight, then the ledger and report lines in the morning. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27: up to 108 minutes of model time overnight, then the ledger and report lines in the morning. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
@@ -52,6 +53,10 @@
     {
       "pr": 893,
       "note": "night 2026-11-29"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

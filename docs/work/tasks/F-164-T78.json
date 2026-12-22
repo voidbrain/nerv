@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Task panel: the step's branches as a small tree",
   "goal": "The owner sees the whole flow a step belongs to without scrolling the graph",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-164-T46 on 2026-12-05: the branch extract is NERV's data and wiring; the kept focus waits on bricks:F-017-T09",
     "Owner 2026-12-04 in chat (\"like an extract of the tree branch(es)\"): the panel shows the step's branches as a small tree, what it needs above and what waits on it below, each row a link that scrolls to and focuses that card",
@@ -12,7 +12,8 @@
     "2026-12-05, implemented: Needs and Waits on it lists in the task panel, each step once, nested by level, at most 24 rows with the rest counted; a row scrolls to its card and focuses it (on the phone it opens that step); test/workshop-branches.test.ts and test/workshop-branches.browser.mjs",
     "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
     "2026-12-11, owner: \"probably we can dump Needs and waits no it since already Depends on and Unlocks\": the Needs and Waits on it lists are removed by F-208-T01",
-    "2026-12-12 (closing sweep #1536): kept implemented: the 2026-12-06 sweep kept it for a phone or device check, not done; its lists are being removed by F-208-T01"
+    "2026-12-12 (closing sweep #1536): kept implemented: the 2026-12-06 sweep kept it for a phone or device check, not done; its lists are being removed by F-208-T01",
+    "2026-12-22, closed (closing sweep #2390): superseded, not verified: the owner dropped the Needs and Waits on lists on 2026-12-11 and F-208-T01 (#1741) removed them; branchRows and their tests are gone from the code. Depends on and Unlocks replace them."
   ],
   "dependsOn": [],
   "resources": [
@@ -41,10 +42,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Split from F-164-T46 on 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Split from F-164-T46 on 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -60,6 +61,10 @@
     {
       "pr": 1536,
       "note": "closing sweep: kept"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

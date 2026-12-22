@@ -16,7 +16,8 @@
     "Runner choice, owner ok 2026-12-19: pay order is credit that expires first (use it or lose it), then subscriptions within their limits (Claude, Codex), then the pay-per-token API; among runners, choose by measured results per job kind (B-467-T02 merged/no-result counts and Gauntlet), and give Codex, Antigravity and local Qwen a trial batch each before they get real work (none ran a queue job by 2026-12-19; Codex waits on B-199)",
     "2026-12-21: ready; owner in chat: Q-05 (Codex) paused at its usage limit, its open steps go to a Claude agent (\"take them, close queue or assign to a claude agent\"). Records PR #2304.",
     "2026-12-21 (Claude agent, from Q-05; PR #2310): written. docs/design/F-248.md maps the nine keeper parts (seven code checks, two model jobs: review and fix-back), the tier per job kind and per runner, the runner choice with step-down, override, a daily paid-API money limit, the daily token budget (estimate, F-192-T07 measures it) and the owner cards; fresh-context design review GO WITH CHANGES, six changes applied. docs/decisions/coordinator-session.md records the owner answers (1 and 3 answered; 2 inferred; 4 an assumption, 80 %). F-192-T06 now depends on F-241-T05 and F-241-T06 (review: unreviewed PRs would join NERV-started trains).",
-    "Owner 2026-12-21 in chat (records update on PR #2310): question 4 answered, \"is past 90%\": a keeper job does not start on a subscription past 90 % of its five-hour window; the 5 dollar daily paid-API limit approved (\"5$ day ok\"). Cadence (question 2) stays an inferred assumption: each keeper job is a fresh job started by an event (a PR ready for review, a failing check to fix back, the daily sweep); the owner asked how often they run and has not confirmed."
+    "Owner 2026-12-21 in chat (records update on PR #2310): question 4 answered, \"is past 90%\": a keeper job does not start on a subscription past 90 % of its five-hour window; the 5 dollar daily paid-API limit approved (\"5$ day ok\"). Cadence (question 2) stays an inferred assumption: each keeper job is a fresh job started by an event (a PR ready for review, a failing check to fix back, the daily sweep); the owner asked how often they run and has not confirmed.",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms question 2 (each keeper job a fresh job started by an event, no standing session); the rest is written and answered."
   ],
   "dependsOn": [],
   "resources": [
@@ -58,6 +59,10 @@
     {
       "pr": 2310,
       "note": "keeper design F-248.md and owner answers"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

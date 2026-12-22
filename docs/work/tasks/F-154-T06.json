@@ -4,11 +4,12 @@
   "parent": "F-154",
   "title": "Agent check: the role and model picker at phone width",
   "goal": "Agent check: the role and model picker at phone width",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "On a development NERV built from main (as F-167-T02), the Models picker shows the roles and the three cloud models with prices at 390 px with no sideways scroll, Plain and Eva; evidence is the screenshots",
     "2026-12-15, done by the agent (Queue MX, branch queue/mx-1215) on a development NERV built from that branch (main ec3d063c5 plus the queue's commits, which leave the Models picker unchanged): a throwaway home, 127.0.0.1:4398, Ollama pointed at an unused port, an invented model-prices.json (three cloud snapshots, example.com source); the owner's service and token were not used. At 390 px in Plain and Eva the Models panel shows the roles Misato, Casper and Consultant, and the Misato picker lists the three cloud models claude-haiku-5-5, claude-opus-5-5 and claude-sonnet-5-5, each with its price (in and out per million tokens) and 'cloud off', above the local models with their Gauntlet strength; no sideways scroll (scrollWidth 390 in both). Screenshots: docs/design/models-picker/built-2026-12-15-picker-plain-390.png and built-2026-12-15-picker-eva-390.png. Without a price snapshot the cloud rows show 'cloud off' only, as F-154-T03 intends",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22, closed (closing sweep #2390): docs/design/models-picker/built-2026-12-15-picker-plain-390.png and built-2026-12-15-picker-eva-390.png, read again in this sweep: the three cloud models with their prices above the local ones, inside the width. The picker became bx-combobox on 2026-12-22 (F-130-T25, open for its look); test/models-panel.browser.mjs checks prices and no sideways scroll at 320 px in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since)."
   ],
   "dependsOn": [
     "F-154-T03"
@@ -28,16 +29,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "research",
   "prs": [
     {
       "pr": 1767,
       "note": "recorded"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [
