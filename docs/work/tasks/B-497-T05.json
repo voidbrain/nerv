@@ -9,7 +9,7 @@
     "finishPrintPart gives printer.start the bare material (TPU) the sliced file names, not the material with the drone's colour (src/blueprint-print.ts makes 'TPU, black'), so an approved print of a drone with a colour starts on the fake printer; the colour still shows in the reply; the B-497-T01 test that expects 'TPU, black' changes with the reason said."
   ],
   "dependsOn": [
-    "B-497-T03"
+    "B-497-T01"
   ],
   "resources": [
     "src/blueprint-print.ts",
