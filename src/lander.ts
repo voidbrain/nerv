@@ -14,7 +14,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { gitCommandEnv } from './coding-job.ts';
 import type { PrTarget } from './github-actions.ts';
-import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
+import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export type LandingMode = 'one' | 'train';
 export type LandingState =
@@ -63,17 +63,6 @@ export function exitWords(code: number | null): string {
 export function jobOfBranch(branch: string): string | null {
   const m = /^coding\/([A-Za-z0-9._-]{1,80})$/.exec(branch);
   return m ? m[1]! : null;
-}
-
-/** Each failed check with its log link, from the same `gh pr view` answer. */
-export function failedChecks(pr: PrState, raw: unknown): { name: string; url: string }[] {
-  const rollup = (raw as { statusCheckRollup?: unknown } | null)?.statusCheckRollup;
-  const list = Array.isArray(rollup) ? (rollup as Record<string, unknown>[]) : [];
-  return pr.failed.map((name) => {
-    const c = list.find((x) => x && String(x.name ?? x.context ?? '') === name);
-    const url = String(c?.detailsUrl ?? c?.targetUrl ?? '');
-    return { name, url: /^https:\/\/\S+$/.test(url) ? url : '' };
-  });
 }
 
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */

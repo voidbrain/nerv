@@ -13,7 +13,12 @@ export interface BoardLander {
   queues: number[];
   /** The same, for each PR it holds or carries. */
   queuesOf: Map<number, number[]>;
-  waiting: { number: number; title: string | null; why: string; state: 'waiting' | 'running' | 'failed' }[];
+  waiting: {
+    number: number;
+    title: string | null;
+    why: string;
+    state: 'waiting' | 'running' | 'failed' | 'sent-back';
+  }[];
   /** Its trains in flight, the one nearest landing first. */
   trains: LandingTrainView[];
   /** Why no train is in flight, said while `trains` is empty. */
@@ -33,9 +38,19 @@ export interface BoardWords extends PrStateWords {
 
 const distinct = (queues: number[]) => [...new Set(queues)].sort((a, b) => a - b);
 
+type StepPrs = readonly { queue: number; steps: readonly { step: string; pr?: number | null }[] }[];
+
+/** The numbers of the queues whose steps opened these PRs of a repository. */
+export const prQueues = (batches: StepPrs, repo: string, prs: readonly number[]): number[] =>
+  distinct(
+    batches
+      .filter((b) => b.steps.some((s) => s.pr != null && prs.includes(s.pr) && s.step.split(':')[0] === repo))
+      .map((b) => b.queue),
+  );
+
 export function landingBoard(
   view: Extract<LandingZoneView, { state: 'ready' }>,
-  batches: readonly { queue: number; steps: readonly { step: string; pr?: number | null }[] }[],
+  batches: StepPrs,
   words: BoardWords,
 ): BoardLander[] {
   const read = new Map(view.prs.map((p) => [`${p.repo}#${p.number}`, p]));
@@ -57,14 +72,7 @@ export function landingBoard(
     const carried = new Set(trains.flatMap((x) => x.members));
     const waits = prs.filter((n) => !carried.has(n));
     const queuesOf = new Map(
-      [...new Set([...prs, ...carried])]
-        .sort((a, b) => a - b)
-        .map((n) => [
-          n,
-          distinct(
-            batches.filter((b) => b.steps.some((s) => s.pr === n && s.step.split(':')[0] === repo)).map((b) => b.queue),
-          ),
-        ]),
+      [...new Set([...prs, ...carried])].sort((a, b) => a - b).map((n) => [n, prQueues(batches, repo, [n])]),
     );
     const checks = waits.filter((n) => read.get(`${repo}#${n}`)?.status === 'pending').length;
     const ready = waits.some((n) => {
@@ -87,11 +95,13 @@ export function landingBoard(
             state:
               p.status === 'pending' && p.checks.total
                 ? ('running' as const)
-                : p.status === 'pending' || p.status === 'behind'
-                  ? ('waiting' as const)
-                  : ('failed' as const),
+                : p.status === 'draft'
+                  ? ('sent-back' as const)
+                  : p.status === 'pending' || p.status === 'behind'
+                    ? ('waiting' as const)
+                    : ('failed' as const),
           };
-        if (p.review === 'changes') return { number, title, why: words.rvPrChanges, state: 'failed' as const };
+        if (p.review === 'changes') return { number, title, why: words.rvPrChanges, state: 'sent-back' as const };
         return {
           number,
           title,

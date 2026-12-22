@@ -18,7 +18,7 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
  *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
  *   `landers` (the running ones), `trains` (in place of the two below), `repos` (the first is alpha; each other has 20
- *   steps), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
+ *   steps, of F-002, F-003 and so on), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
  *   turn), `later` (false: no queue set for later).
  */
 export async function riverMock({
@@ -65,17 +65,21 @@ export async function riverMock({
         ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
         : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
   );
-  for (const { id: repo } of repos.slice(1))
-    for (let n = 1; n <= 20; n++)
+  for (const [i, { id: repo }] of repos.slice(1).entries())
+    for (let n = 1; n <= 20; n++) {
+      const stepId = id(n).replace('F-001', `F-00${i + 2}`);
       nodes.push(
         node(n, {
-          id: `${repo}:${id(n)}`,
+          id: `${repo}:${stepId}`,
+          stepId,
+          parent: `F-00${i + 2}`,
           repo,
           category: 'code',
-          source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
+          source: { file: `docs/work/tasks/${stepId}.json`, url: null },
           ...(n === 3 ? { claim } : {}),
         }),
       );
+    }
   if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
@@ -179,6 +183,15 @@ export async function riverMock({
       await until(`document.documentElement.lang === '${language}'`, 10000);
       await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
       await until(`!!document.querySelector('[data-testid="wg-river"] bx-river bx-batch-band')`, 10000);
+    },
+    /**
+     * F-238-T04: scrolls up to the past, folded to the last landed train until then.
+     * @param {{ evaluate: Function }} b
+     */
+    async openPast({ evaluate }) {
+      await evaluate(
+        `document.querySelector('[data-testid="wg-river"] .bx-rv-scroll').dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }))`,
+      );
     },
     /** F-164-T93: the queues' stored controls, without their times. */
     controls() {

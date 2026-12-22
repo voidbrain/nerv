@@ -164,3 +164,14 @@ export class PrStateReader {
     return view;
   }
 }
+
+/** Each failed check with its log link, from the same `gh pr view` answer. */
+export function failedChecks(pr: PrState, raw: unknown): { name: string; url: string }[] {
+  const rollup = (raw as { statusCheckRollup?: unknown } | null)?.statusCheckRollup;
+  const list = Array.isArray(rollup) ? (rollup as Record<string, unknown>[]) : [];
+  return pr.failed.map((name) => {
+    const c = list.find((x) => x && String(x.name ?? x.context ?? '') === name);
+    const url = String(c?.detailsUrl ?? c?.targetUrl ?? '');
+    return { name, url: /^https:\/\/\S+$/.test(url) ? url : '' };
+  });
+}

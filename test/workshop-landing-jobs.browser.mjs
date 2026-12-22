@@ -1,6 +1,7 @@
 // @ts-check
-// F-191-T13, F-238-T04: the panel of a train in flight names each CI job with its state in words, its reruns so far and
-// its expected merge time (its start plus the measured landing time, F-170-T24); the PR of NERV's own landing waits on
+// F-191-T13, F-238-T04: a train in flight names its failed CI job, a link to its run, on the landing board, and in
+// its panel its expected merge time (its start plus the measured landing time, F-170-T24); its other jobs and reruns
+// come back to the panel with F-238-T09; the PR of NERV's own landing waits on
 // its repository's lander card; the home Agenda card has one line per train in flight, and the line opens the Workshop's
 // river at the landing board. Italian and English; axe clean. In Chrome (run `npm run build`
 // first). Neutral invented data.
@@ -18,24 +19,12 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/9/job/10';
 const WORDS = {
   en: {
-    jobs: ['lint passed', 'browser (it) failed', 'test rerun', 'native-macos cancelled with no runner', 'docs queued'],
-    reruns: '2 reruns',
     expected: 'merge expected',
-    nerv: 'NERV landing',
     agenda: 'Train #101',
     progress: 'In progress',
   },
   it: {
-    jobs: [
-      'lint superato',
-      'browser (it) fallito',
-      'test rilanciato',
-      'native-macos annullato senza runner',
-      'docs in coda',
-    ],
-    reruns: '2 rilanci',
     expected: 'merge previsto',
-    nerv: 'Atterraggio NERV',
     agenda: 'Treno #101',
     progress: 'In corso',
   },
@@ -43,7 +32,7 @@ const WORDS = {
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `a train's panel names CI jobs, reruns and the expected merge; the Agenda opens the landing board (${language})`,
+    `a train names its failed CI job, its panel the expected merge; the Agenda opens the landing board (${language})`,
     {
       timeout: 180000,
     },
@@ -116,13 +105,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 checks: 'failed',
                 merged: false,
               })),
-              jobs: [
-                { name: 'lint', state: 'passed', url: '' },
-                { name: 'browser (it)', state: 'failed', url: RUN },
-                { name: 'test', state: 'rerun', url: '' },
-                { name: 'native-macos', state: 'cancelled', url: '' },
-                { name: 'docs', state: 'queued', url: '' },
-              ],
               reruns: 2,
             },
           ],
@@ -183,13 +165,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const panel = '[data-testid="wg-river"] bx-train-panel';
           await until(`!!${q(panel)}`, 10000);
           const landing = await evaluate(text(panel));
-          for (const job of w.jobs) assert.ok(landing.includes(job), `${job} in ${landing}`);
-          assert.ok(landing.includes(w.reruns), landing);
           assert.ok(landing.includes(w.expected), landing);
           assert.ok(landing.includes('Invented PR 11'), 'a PR cell names its title');
           assert.equal(
             await evaluate(
-              `[...document.querySelectorAll(${JSON.stringify(panel + ' a')})].find((a) => a.textContent.trim() === 'browser (it)')?.href ?? null`,
+              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.trim().startsWith('browser (it)'))?.href ?? null`,
             ),
             RUN,
             'the failed job opens its run',

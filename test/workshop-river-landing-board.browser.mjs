@@ -31,7 +31,8 @@ const TITLES = [
   'Confirm the new layout',
   'Index keeps the past batches',
 ];
-const step = (/** @type {string} */ repo, /** @type {number} */ n) => `${repo}:F-001-T${String(n).padStart(2, '0')}`;
+const step = (/** @type {string} */ repo, /** @type {number} */ n) =>
+  `${repo}:F-00${REPOS.findIndex((r) => r.id === repo) + 1}-T${String(n).padStart(2, '0')}`;
 const pr = (/** @type {string} */ repo, /** @type {number} */ number, /** @type {string} */ status, over = {}) => ({
   repo,
   number,
@@ -48,7 +49,10 @@ const PRS = [
   pr('alpha', 67, 'green', { review: 'required' }),
   pr('beta', 11, 'pending', { checks: { passed: 5, total: 11 } }),
   pr('beta', 13, 'green'),
-  pr('beta', 17, 'failed', { failed: ['browser 3'] }),
+  pr('beta', 17, 'failed', {
+    failed: ['browser 3'],
+    runs: [{ name: 'browser 3', url: 'https://github.com/voidbrain/beta/actions/runs/7/job/8' }],
+  }),
   pr('gamma', 68, 'pending', { checks: { passed: 2, total: 4 } }),
   pr('gamma', 70, 'pending', { checks: { passed: 1, total: 4 } }),
 ];
@@ -124,6 +128,8 @@ const WORDS = {
     ],
   },
 };
+
+const FAILED_SAID = { en: 'failed checks:', it: 'controlli falliti:' };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
@@ -202,12 +208,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             w.trains,
           );
           assert.equal(await evaluate(`!!document.querySelector('[data-zone="landing"]')`), false, 'no Landing zone');
-          // Each PR opens on GitHub; a failed one names its check.
+          // Each PR opens on GitHub; a failed one names its check, which opens its run.
           assert.deepEqual(
             await evaluate(
-              `(() => { const li = ${board}.querySelector('[data-repo="beta"] [data-row="trains"] li:last-child'); return [li.querySelector('a').href, li.querySelector('.bx-lb-word').title]; })()`,
+              `(() => { const li = ${board}.querySelector('[data-repo="beta"] [data-row="trains"] li:last-child'); return [li.querySelector('a').href, li.querySelector('.bx-lb-word').title, li.querySelector('.bx-lb-word a').href]; })()`,
             ),
-            ['https://github.com/voidbrain/beta/pull/17', 'browser 3'],
+            [
+              'https://github.com/voidbrain/beta/pull/17',
+              FAILED_SAID[language] + ' browser 3',
+              'https://github.com/voidbrain/beta/actions/runs/7/job/8',
+            ],
           );
           // Its meter counts the train's CI jobs.
           assert.deepEqual(

@@ -154,7 +154,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // 🧱 Bricks 0.34.0 (B-055-T01): a PR link opens a new tab and says so in the page's words.
           assert.deepEqual(
             await evaluate(
-              `(() => { const a = document.querySelector(${JSON.stringify(zone + ' li a')}); return [a.href, a.target, a.querySelector('.bx-sr-only').textContent.trim()]; })()`,
+              `(() => { const a = document.querySelector(${JSON.stringify(zone + ' li a[href*="/pull/"]')}); return [a.href, a.target, a.querySelector('.bx-sr-only').textContent.trim()]; })()`,
             ),
             ['https://github.com/voidbrain/alpha/pull/11', '_blank', w.newTab],
           );

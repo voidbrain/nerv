@@ -45,6 +45,8 @@ const read = async (
 };
 const row = (repo: string, n: number) => ({ step: `${repo}:F-001-T${n}`, pr: n });
 
+const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
+
 describe('F-238-T04 the landing board', () => {
   it('names each PR a lander waits on with its reason, and why no train runs yet, en and it', async () => {
     const view = await read(
@@ -54,7 +56,9 @@ describe('F-238-T04 the landing board', () => {
           pr(12, { statusCheckRollup: RUNNING }),
           pr(13, { isDraft: true }),
           pr(14, { mergeable: 'CONFLICTING' }),
-          pr(15, { statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }] }),
+          pr(15, {
+            statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: RUN }],
+          }),
           pr(16, { reviewDecision: 'REVIEW_REQUIRED' }),
           pr(17, { reviewDecision: 'CHANGES_REQUESTED' }),
         ],
@@ -68,14 +72,15 @@ describe('F-238-T04 the landing board', () => {
       [
         [11, 'ready', 'waiting'],
         [12, 'checks 1/2', 'running'],
-        [13, 'sent back', 'failed'],
+        [13, 'sent back', 'sent-back'],
         [14, 'in conflict', 'failed'],
         [15, 'checks failed', 'failed'],
         [16, 'in review', 'waiting'],
-        [17, 'changes requested', 'failed'],
+        [17, 'changes requested', 'sent-back'],
         [99, 'not read', 'waiting'],
       ],
     );
+    assert.deepEqual(view.prs.find((p) => p.number === 15)?.runs, [{ name: 'unit', url: RUN }], 'its run');
     assert.equal(en!.waiting[0]!.title, 'Invented 11');
     assert.deepEqual(en!.trains, []);
     assert.equal(en!.noTrainReason, '1 PR waits for its checks');
