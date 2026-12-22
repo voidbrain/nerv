@@ -2078,7 +2078,7 @@ export const messages = {
     wcSend: 'Send',
     wcClose: 'Close',
     wcUnread: 'The earlier messages did not load.',
-    wcPlaceholder: 'Ask Misato about a step or project',
+    wcPlaceholder: 'Ask Misato about a step',
     wcStart: 'Ask Misato: write below and press Send. The page and what you selected go with the message.',
     agDone: 'Done today',
     agDoneNone: 'Nothing yet today.',
