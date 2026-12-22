@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "B-444-T12",
+  "parent": "B-444",
+  "title": "Failing test first: two processes opening the same new database at once can fail with 'duplicate column name'",
+  "goal": "Every column the Store adds is looked for and added in one write transaction, so two processes can open one database at once",
+  "status": "planned",
+  "acceptance": [
+    "Measured on main's Store on 2026-12-22 (macOS): two processes opening the same new database at once, 12 rounds: 1 of 24 openings failed with 'duplicate column name: receipt' (src/delivery-state.ts); on the B-444-T11 branch before its transaction, 1 of 24 failed with 'duplicate column name: tainted' (src/memory.ts). Each reads table_info, then runs ALTER TABLE outside a transaction; src/store.ts does the same for events.v and push_subscriptions.device_id. The process that loses cannot open its database and a new start works. A failing test first, as B-444-T11's in test/startup-tables.test.ts, for each such column; then one write transaction around the look and the ALTER"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ]
+}
