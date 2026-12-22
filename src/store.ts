@@ -154,7 +154,13 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
+import {
+  StoreSorties,
+  type PauseAsk,
+  type PausedPrinter,
+  type ResumeAsked,
+  type RetriedSortie,
+} from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -246,6 +252,8 @@ const DIGEST_LABEL = 'The daily digest of notices';
 /** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
 const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 export const OWNER_SOURCE = 'owner';
+/** F-169-T02: what comes before the owner's note in a coding job's prompt. */
+export const STEP_NOTE = "\n\nThe owner's note on this step (";
 /** Sorties Misato plans hold several actions; the coordinator closes them when the loop ends. */
 export const MISATO_SOURCE = 'misato';
 export class Store {
@@ -1555,7 +1563,7 @@ export class Store {
           ...proposal,
           args: {
             ...proposal.args,
-            prompt: `${proposal.args.prompt}\n\nThe owner's note on this step (${note.updated.slice(0, 10)}): ${note.text}`,
+            prompt: `${proposal.args.prompt}${STEP_NOTE}${note.updated.slice(0, 10)}): ${note.text}`,
           },
         };
     }
@@ -1616,6 +1624,14 @@ export class Store {
   }
   sortie(id: string) {
     return this.sortiesController.sortie(id);
+  }
+  /** F-257-T01: sends a failed sortie's action again, through the same checks as any action; null for an unknown ID. */
+  async retrySortie(id: string): Promise<RetriedSortie | null> {
+    this.assertActiveCoordinator();
+    const failed = this.sortiesController.failedAction(id);
+    if (!failed) return null;
+    const { tool, args } = failed;
+    return this.sortiesController.retry(id, await this.prepareProposal({ tool, args, stage: 'production' }));
   }
   closedSince(since: string) {
     return this.sortiesController.closedSince(since);

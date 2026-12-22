@@ -22,6 +22,7 @@ import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
 import { ProcessClient } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
@@ -518,6 +519,15 @@ export class Runtime implements StoreApi {
       // Resume the sorties waiting on this card even when the call timed out or failed.
       this.approvalsController.sweepIfResuming();
     }
+  }
+  /** F-257-T01: sends a failed sortie's action again on a new card; null for an unknown ID. */
+  async retrySortie(id: string) {
+    // A browser click is bound to the open tab first: as long as any action may take.
+    return (await this.nervous.call(
+      'sorties.retry',
+      { id },
+      gateCallTimeoutMs('browser.click'),
+    )) as RetriedSortie | null;
   }
   /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
   async spear(id: string, reason: string) {

@@ -61,6 +61,8 @@ export interface Proposal {
   approvalTtlMs?: number;
   /** B-447-T01: why this card asks although a standing approval might cover it; set only by NERV's own callers. */
   askReason?: string;
+  /** F-257-T01: the owner decides this one on a card, even where the gate would grant it; set only by NERV's own callers. */
+  alwaysAsk?: true;
   /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
   votesOnly?: true;
 }
@@ -236,6 +238,10 @@ export class Ledger {
       return id;
     });
   }
+  /** F-257-T01: links a new sortie to the failed one it re-sends. */
+  retried(sortieId: string, link: EventPayloads['sortie.retried'], now = new Date()): void {
+    this.event(sortieId, null, 'sortie.retried', link, now);
+  }
   /** Scheduler-owned proactive limits are frozen at admission, outside planner arguments. */
   openProactive(
     trigger: string,
@@ -397,7 +403,8 @@ export class Ledger {
           p = { ...p, args };
         }
       }
-      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
+      if (p.alwaysAsk && result.outcome === 'grant')
+        Object.assign(result, { outcome: 'approval', reason: 'The owner decides.' });
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
@@ -405,6 +412,7 @@ export class Ledger {
             ? 'Reject limit reached; the owner decides.'
             : `Reject limit reached (${result.reason}); the owner decides.`,
         });
+      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
       const actionId = randomUUID();
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')

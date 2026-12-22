@@ -27,6 +27,7 @@ import type { QueueSnapshot } from './request-queue.ts';
 import type { ListItem, ListView, OwnerList } from './lists.ts';
 import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
@@ -580,6 +581,8 @@ export interface StoreApi {
         stoodDown: number;
         happened: { actionId: string; tool: string; inverse: string | null }[];
       } | null>;
+  /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
+  retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;
   sorties(limit?: number, before?: string, q?: string): SortieSummary[] | Promise<SortieSummary[]>;
   closedSince?(

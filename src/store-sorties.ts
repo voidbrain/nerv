@@ -35,6 +35,7 @@ import { transaction } from './sqlite-transaction.ts';
 import {
   MISATO_SOURCE,
   OWNER_SOURCE,
+  STEP_NOTE,
   type ActResult,
   type DecideResult,
   type RunOutcome,
@@ -109,6 +110,31 @@ const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
  * would carry the proposer's words. Only `pausePrinter` and `resumePrinter` make them, from the owner's own message.
  */
 const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
+
+/** F-257-T01: the action a failed sortie ended on. */
+interface FailedAction {
+  title: string;
+  trust: 'trusted' | 'tainted';
+  tool: string;
+  args: Record<string, unknown>;
+  attempt: number;
+  repeat: boolean;
+}
+
+/** F-257-T01: what sending a failed sortie again came to: a card, or the gate's refusal in `reason`. */
+export interface RetriedSortie extends Pick<ActResult, 'sortieId' | 'outcome' | 'reason' | 'approvalId'> {
+  attempt: number;
+  repeat: boolean;
+}
+
+/** F-257-T01: a recorded action's arguments without what Store.prepareProposal added, which it adds again. */
+function asProposed(tool: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (tool === 'browser.click') return { control: args.control };
+  if (tool === 'desktop.replay') return { id: args.id };
+  if (tool === 'coding.start_job' && typeof args.prompt === 'string')
+    return { ...args, prompt: args.prompt.split(STEP_NOTE)[0] };
+  return args;
+}
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -880,6 +906,74 @@ export class StoreSorties {
     }
     this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
+  }
+
+  /**
+   * F-257-T01: the action the failed sortie ended on, as it was proposed, or why it cannot be sent again; null for an
+   * unknown sortie. `repeat`: true unless the action only reads. An executor's error never proves that nothing happened
+   * (a mail can go before the connection breaks), so no error text clears it.
+   */
+  failedAction(sortieId: string): FailedAction | null {
+    const { db } = this.host;
+    const sortie = db.prepare('SELECT source,title,trust,status FROM sorties WHERE id=?').get(sortieId) as
+      { source: string; title: string; trust: 'trusted' | 'tainted'; status: string } | undefined;
+    if (!sortie) return null;
+    if (sortie.source !== OWNER_SOURCE && sortie.source !== MISATO_SOURCE)
+      throw new Error('Only your own requests can be sent again; NERV tries its own work again by itself.');
+    if (sortie.status !== 'failed') throw new Error('Only a failed sortie can be sent again.');
+    const last = db
+      .prepare(
+        `SELECT e.kind,x.tool,x.args FROM events e JOIN actions x ON x.id=e.action_id
+         WHERE e.sortie_id=? AND e.kind IN ('action.done','action.failed') ORDER BY e.sequence DESC LIMIT 1`,
+      )
+      .get(sortieId) as { kind: string; tool: string; args: string } | undefined;
+    if (last?.kind !== 'action.failed') throw new Error('This sortie did not end on a failed action.');
+    // The coordinator makes these calls itself: nothing would run after the new card's approval.
+    if (!hasExecutor(last.tool)) throw new Error(`${last.tool} runs outside NERV: ask for it again in chat.`);
+    // A retry counts while it waits, once it ran, and while its approval can still run it (NERV stopped in between);
+    // one that was refused, rejected or expired never did anything.
+    const newer = db
+      .prepare(
+        `SELECT 1 FROM events e JOIN sorties s ON s.id=e.sortie_id
+         WHERE e.kind='sortie.retried' AND json_extract(e.payload,'$.of')=? AND (s.status='open' OR EXISTS(
+           SELECT 1 FROM grants g JOIN actions x ON x.id=g.action_id WHERE x.sortie_id=s.id
+           AND (g.used IS NOT NULL OR (g.revoked IS NULL AND g.expires>?))))`,
+      )
+      .get(sortieId, new Date().toISOString());
+    if (newer) throw new Error('This sortie was already sent again: look at the newer attempt.');
+    const link = db.prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='sortie.retried'").get(sortieId) as
+      { payload: string } | undefined;
+    return {
+      title: sortie.title,
+      trust: sortie.trust,
+      tool: last.tool,
+      args: asProposed(last.tool, JSON.parse(last.args) as Record<string, unknown>),
+      attempt: (link ? (JSON.parse(link.payload) as { attempt: number }).attempt : 1) + 1,
+      repeat: builtinTools.find((t) => t.name === last.tool)?.effect !== 'read',
+    };
+  }
+
+  /**
+   * F-257-T01: sends `proposal` (the failed action after Store.prepareProposal) as a new sortie linked to `sortieId`,
+   * in one transaction: a retry that cannot be proposed leaves nothing behind. It always waits on its own card, which
+   * says that it is a repeat. The new sortie is the owner's, whoever planned the first, so it closes with its card.
+   */
+  retry(sortieId: string, proposal: Proposal): RetriedSortie {
+    return transaction(this.host.db, () => {
+      // Read again: another call may have sent it while this one was prepared.
+      const { title, trust, tool, attempt, repeat } = this.failedAction(sortieId)!;
+      const id = this.host.ledger.openSortie(OWNER_SOURCE, title, trust);
+      this.host.ledger.retried(id, { of: sortieId, attempt, repeat });
+      const known = repeat
+        ? `NERV does not know whether ${tool} took effect the first time: check before you approve.`
+        : `${tool} only reads, so the first try changed nothing.`;
+      const { outcome, reason, approvalId } = this.runAction(id, {
+        ...proposal,
+        alwaysAsk: true,
+        askReason: `Repeat: attempt ${attempt} of S-${sortieId.slice(0, 4).toUpperCase()}, which failed. ${known}`,
+      });
+      return { sortieId: id, attempt, repeat, outcome, reason, ...(approvalId ? { approvalId } : {}) };
+    });
   }
 
   private settle(sortieId: string, status: 'done' | 'failed') {
