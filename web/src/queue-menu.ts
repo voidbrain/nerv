@@ -28,8 +28,6 @@ export interface QueueChoice {
 export interface MenuControls extends QueueControls {
   /** Whether the service said them; unknown, neither Pause, Resume nor Stop is offered. */
   known: boolean;
-  /** A Pause, Stop or Resume waits for its answer: the menu shows the new state, not to be pressed. */
-  busy: boolean;
   /** The queue waits for the owner's approval: the menu opens the card. */
   card: boolean;
 }
@@ -142,8 +140,8 @@ export class QueueMenu {
           ...model,
           ...(c.known
             ? [
-                { value: c.control ? 'resume' : 'pause', label: c.control ? t.rvResume : t.rvPause, disabled: c.busy },
-                ...(c.stop ? [{ value: 'stop', label: t.rvStop, disabled: c.busy }] : []),
+                { value: c.control ? 'resume' : 'pause', label: c.control ? t.rvResume : t.rvPause },
+                ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
               ]
             : []),
         ]

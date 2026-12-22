@@ -113,6 +113,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const now = await menu();
           assert.ok(!now.includes(w.resume) && now.includes(w.pause), JSON.stringify(now));
           assert.match(await evaluate(head), w.resuming);
+          // Pressed while Resume still waits, Pause goes after it: neither is lost.
+          await evaluate(`${items}.find((i) => i.textContent.trim() === ${JSON.stringify(w.pause)}).click()`);
+          assert.equal(await evaluate('window.__controls.held.length'), 1, 'Pause waits for Resume');
+          await mode('pass');
+          await evaluate('window.__controls.held.forEach((go) => go())');
+          await until(`/paus/.test(${head}) && !/(pausing|va in pausa)/.test(${head})`, 5000);
+          assert.equal(store?.queues().control(1), 'paused');
         });
 
         await t.test('a queue that needs a card says so, and its menu opens the card', async () => {

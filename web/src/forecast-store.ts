@@ -214,22 +214,39 @@ export class ForecastStore {
     }
   }
 
+  /** B-545: each queue's last change asked for: the next one waits for it, so the service sees them in order. */
+  private readonly asked = new Map<number, Promise<void>>();
+
   /**
    * F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93). B-545: `pending` until the
    * service answers; without an answer the controls are read, and a change that did not happen goes into `failed`.
    */
-  async control(queue: number, action: QueueControlAction): Promise<void> {
-    if (this.pending().has(queue)) return;
-    this.controlChanges++;
+  control(queue: number, action: QueueControlAction): Promise<void> {
     this.failed.update((m) => without(m, queue));
     this.pending.update((m) => new Map(m).set(queue, action));
+    const mine: Promise<void> = (this.asked.get(queue) ?? Promise.resolve())
+      .then(() => this.sendControl(queue, action))
+      .then((done) => {
+        // A newer change of this queue waits: it says how it ends.
+        if (this.asked.get(queue) !== mine) return;
+        this.asked.delete(queue);
+        if (!done) this.failed.update((m) => new Map(m).set(queue, action));
+        this.pending.update((m) => without(m, queue));
+      });
+    this.asked.set(queue, mine);
+    return mine;
+  }
+
+  /** B-545: whether the queue holds the control the action asked for, as far as the service says. */
+  private async sendControl(queue: number, action: QueueControlAction): Promise<boolean> {
+    const want = CONTROL_AFTER[action];
+    this.controlChanges++;
     let answered = true;
     try {
       await this.session.request('queues/controls', { method: 'POST', body: JSON.stringify({ queue, action }) });
-      const control = CONTROL_AFTER[action];
       this.controls.update((all) => [
         ...all.filter((c) => c.queue !== queue),
-        ...(control ? [{ queue, control }] : []),
+        ...(want ? [{ queue, control: want }] : []),
       ]);
     } catch {
       answered = false;
@@ -237,9 +254,7 @@ export class ForecastStore {
     this.controlChanges++;
     await this.readControls();
     const now = this.controls().find((c) => c.queue === queue)?.control ?? null;
-    if (!answered && !(this.controlsRead() && now === CONTROL_AFTER[action]))
-      this.failed.update((m) => new Map(m).set(queue, action));
-    this.pending.update((m) => without(m, queue));
+    return answered || (this.controlsRead() === true && now === want);
   }
 
   /** B-545: the owner closed a queue's failure. */

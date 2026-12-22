@@ -293,21 +293,25 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- B-545: what a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false) {
-        <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
-      }
-      @for (f of failedControls(); track f.queue) {
-        <bx-alert tone="danger" announce="assertive" data-testid="rv-control-failed">
-          {{ f.words }}
-          <span bx-alert-actions>
-            <bx-button size="sm" data-testid="rv-control-again" (pressed)="control(f.queue, f.action)">{{
-              t().rvTryAgain
-            }}</bx-button>
-            <bx-button size="sm" variant="ghost" data-testid="rv-control-dismiss" (pressed)="store.dismissFailed(f.queue)">{{
-              t().rvDismiss
-            }}</bx-button>
-          </span>
-        </bx-alert>
+      @if (store.controlsRead() === false || failedControls().length) {
+        <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
+          @if (store.controlsRead() === false) {
+            <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
+          }
+          @for (f of failedControls(); track f.queue) {
+            <bx-alert tone="danger" announce="assertive" data-testid="rv-control-failed">
+              {{ f.words }}
+              <span bx-alert-actions>
+                <bx-button size="sm" data-testid="rv-control-again" (pressed)="control(f.queue, f.action)">{{
+                  t().rvTryAgain
+                }}</bx-button>
+                <bx-button size="sm" variant="ghost" data-testid="rv-control-dismiss" (pressed)="store.dismissFailed(f.queue)">{{
+                  t().rvDismiss
+                }}</bx-button>
+              </span>
+            </bx-alert>
+          }
+        </div>
       }
       @if (!opened()) {
         <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
@@ -633,6 +637,14 @@ function storedFlag(key: string): boolean {
       .rv-wrap:has(> .rv-found:empty) {
         padding-block-start: 0.5rem;
       }
+    }
+    .rv-alerts {
+      display: grid;
+      gap: var(--bx-space-2);
+    }
+    /* The landers' line lies over the wrapper's top: the alerts start under it. */
+    .rv-alerts-under {
+      margin-block-start: 1rem;
     }
     .rv-unread {
       position: absolute;
@@ -2031,7 +2043,6 @@ export class RiverView {
     return {
       ...queueControls(settings, queue, this.now, controls),
       known: this.store.controlsRead() === true || pending.has(queue),
-      busy: pending.has(queue),
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
   }
