@@ -40,7 +40,11 @@ after(() => {
 });
 
 /** Tabgha (NERV-02) with `main` as the main base, or never enrolled; no `coordinator_state` row in any case. */
-async function base(main: 'NERV-01' | 'NERV-02' | undefined, use: (b: Runtime, count: Count) => Promise<void>) {
+async function base(
+  main: 'NERV-01' | 'NERV-02' | undefined,
+  use: (b: Runtime, count: Count) => Promise<void>,
+  scrolls?: object,
+) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-local-answer-'));
   writeFileSync(
     join(home, 'config.json'),
@@ -50,6 +54,7 @@ async function base(main: 'NERV-01' | 'NERV-02' | undefined, use: (b: Runtime, c
       models: { local: { baseUrl: `http://127.0.0.1:${(model.address() as AddressInfo).port}/v1`, model: 'test' } },
     }),
   );
+  if (scrolls) writeFileSync(join(home, 'scrolls.json'), JSON.stringify(scrolls), { mode: 0o600 });
   const file = join(home, 'nerv.sqlite');
   const b = new Runtime(file, undefined, home);
   try {
@@ -110,6 +115,24 @@ describe('B-537: a base that answers while the main one does not', { timeout: 60
       assert.deepEqual([count('grants'), count('reminders')], [0, 0], JSON.stringify(r));
       assert.match(r.reply ?? '', /^NERV-01 .*on its own/);
     }));
+
+  it('makes nothing after the owner approves a read that the Scrolls put on a card', () =>
+    base(
+      'NERV-01',
+      async (b, count) => {
+        const resumed = new Promise<string | undefined>((done) => b.onResumed((x) => done(x.reply)));
+        plans = [act('reminders.list', {}), REMINDER];
+        const asked = await b.chat(`Which reminders do I have? Then ${ASK_REMINDER}`, 'dashboard');
+        const card = asked.waiting[0];
+        assert.equal(card?.tool, 'reminders.list', JSON.stringify(asked));
+        await b.decide(card.approvalId, 'approve', 'dashboard');
+        void b.sweep();
+        const reply = await resumed;
+        assert.equal(count('reminders'), 0, reply);
+        assert.match(reply ?? '', /^NERV-01 .*on its own/);
+      },
+      { blue: ['reminders.list'] },
+    ));
 
   it('still reads and answers, and says what it is, in the language of the request', () =>
     base('NERV-01', async (b) => {
