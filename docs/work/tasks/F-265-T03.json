@@ -16,6 +16,7 @@
   ],
   "resources": [
     "src/app-row.ts",
+    "src/apps-plist.ts",
     "src/apps.ts",
     "src/apps-state.ts",
     "src/apps-cli.ts",

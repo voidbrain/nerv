@@ -24,7 +24,7 @@ Read in the repositories' `origin/main` and in this Mac's launchd files on 2026-
 
 ## The parts of an installed app
 
-**The id** is 2 to 20 small letters and digits, starting with a letter; no dash, so `com.voidbrain.fpvbuddy-mcp` (FPVBuddy's live tools service) or `~/.nerv-app` can never be an app. `nerv`, `coordinator` and `agent` are reserved. Registration also refuses an id when:
+**The id** is 2 to 20 small letters and digits, starting with a letter; no dash, so `com.voidbrain.fpvbuddy-mcp` (FPVBuddy's live tools service) or `~/.nerv-app` can never be an app. `nerv`, `coordinator` and `agent` are reserved, and so are `node`, `dyld`, `openssl` and `ssl`: their variables (`NODE_OPTIONS`) would steer the program itself. Registration also refuses an id when:
 
 - another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`;
 - the label is loaded in launchd from another file than the app's own;
@@ -56,7 +56,7 @@ An app `<id>` has:
 }
 ```
 
-- `address` is exactly `http://127.0.0.1:<port>`: no name, path or trailing slash. `runs` is `on-demand` or `always`. `data` is `own` (in `~/.<id>/data`, and only this app writes there) or `elsewhere`. `build` is a file inside the version folder that builds the next version ("Update"), or absent. An unknown field, a missing one or another `contract` number is refused, with the field named.
+- `address` is exactly `http://127.0.0.1:<port>`: no name, path or trailing slash. `runs` is `on-demand` or `always`. `data` is `own` (in `~/.<id>/data`, and only this app writes there) or `elsewhere`. `build` is a file inside the version folder that builds the next version ("Update"), or absent. In `versions/<commit>` the `source.commit` is that commit. An unknown field, a missing one or another `contract` number is refused, with the field named.
 - **A health answer**: `GET /app/health` on its address, without a sign-in, `Cache-Control: no-store` and no CORS header:
 
 ```json
@@ -103,7 +103,7 @@ Limit: this stops mistakes and sandboxed jobs, which cannot write NERV's data ho
 |---|---|
 | `/bin/launchctl` | `print`, `bootstrap`, `bootout` of the app's own label and file |
 | `/usr/sbin/lsof` | Who listens on the app's port |
-| `/usr/bin/git` | The update mark: `rev-parse`, `merge-base --is-ancestor` and `log -g -1` in the registered checkout. Read only: no fetch, with `GIT_OPTIONAL_LOCKS=0`, `GIT_NO_LAZY_FETCH=1`, no prompt, no pager, hooks and `fsmonitor` switched off, 5 seconds at most |
+| `/usr/bin/git` | The update mark: `rev-parse`, `merge-base --is-ancestor` and `log -g -1` in the registered checkout. Read only: no fetch, with `GIT_OPTIONAL_LOCKS=0`, `GIT_NO_LAZY_FETCH=1`, no prompt, no pager, hooks and `fsmonitor` and signature checks switched off, 5 seconds at most |
 | `/bin/ps` | When a process started, for the lock |
 | NERV's own Node | The app's `build` file, inside the update job ("Update") |
 
@@ -111,13 +111,14 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 **What the launchd file may hold.** Checked at registration and again before each start:
 
-- Its program is a Node binary by absolute path, followed by one file inside the version folder. No shell, `env`, `osascript` or other program, no Node flag before that file.
+- Its program is a Node binary by absolute path (a package manager's link to it is allowed; the program itself is the owner's or the system's and not writable by others), followed by one file inside the version folder and nothing else. No shell, `env`, `osascript` or other program, no Node flag before that file.
 - Only these keys: `Label`, `ProgramArguments`, `WorkingDirectory`, `EnvironmentVariables`, `RunAtLoad`, `KeepAlive`, `StandardOutPath`, `StandardErrorPath`, `Umask`, `ThrottleInterval`, `ExitTimeOut`, `ProcessType`. `KeepAlive` is only true or false. `ExitTimeOut` is absent or 1 to 20.
 - `WorkingDirectory` is `~/.<id>` or inside it. `StandardOutPath` and `StandardErrorPath` are files directly in `~/.<id>/logs`. Otherwise an app's output could be added to a file such as a shell profile.
+- It is plain XML with only the types these keys need. A comment, a character code, a control character or a repeated key is refused, so NERV and launchd cannot read one file in two ways.
 - Variables by allowlist: `PATH`, `LANG`, `TZ`, and names that begin with the id in capitals and `_` (`HOBO_PORT`). `add` prints the names and never the values, which can be keys.
 - The files, the app's folder and their parents belong to the owner, are not writable by others, and no part of a path is a link.
 
-**What is pinned.** Registration keeps a fingerprint of the launchd file, with the current version folder's path (whole, or followed by `/`) replaced by a mark, and of every field of `app.json` except `version` and `source.commit`. So a switch made by NERV changes nothing in it, and a launchd file that names any other folder than the recorded one shows as Changed. When it no longer matches, the card says "Changed: register it again" and **NERV** starts and updates nothing. For an always-on app that is all NERV can do: launchd still starts it at login, changed or not. Stop works. Limit: the app's own code is not pinned; a program that can write in the owner's home folder can change it.
+**What is pinned.** Registration keeps a fingerprint of the launchd file's content, with the current version folder's path (whole, or followed by `/`) replaced by a mark, and of every field of `app.json` except `version` and `source.commit`. So a switch made by NERV changes nothing in it, and a launchd file that names any other folder than the recorded one shows as Changed. When it no longer matches, the card says "Changed: register it again" and **NERV** starts and updates nothing. For an always-on app that is all NERV can do: launchd still starts it at login, changed or not. Stop works. Limit: the app's own code is not pinned; a program that can write in the owner's home folder can change it.
 
 **Who may start, stop or update.** The signed-in owner, by a tap: the same sign-in the modules switches need (the owner's browser, a paired phone or the base's own token). The bearer travels in a header, so another site's page cannot send it. The request carries the app's id and nothing else. The native companion, another base, a coding job and Misato cannot; Misato opening an app is F-265-T09, with an approval card. NERV does one thing without a tap: the idle stop.
 
@@ -163,6 +164,8 @@ While the phase is `switch` or `try`, the version folder that the rows below che
 | 8 | Starting | Loaded, and NERV started it less than 60 seconds ago | Stop |
 | 9 | Not answering | Loaded with a process that fits no row above, or an always-on app that is loaded without a process (launchd is restarting it after a crash) | Stop |
 | 10 | Off | Nothing above: not loaded, or an on-demand app that ended; the port is free | Open, Update |
+
+**If launchd or `lsof` gives no answer at all**, nothing is proven: the card says Not answering, without a button.
 
 **A copy started elsewhere**, in a terminal or by a job, is row 6 even when its health answer names the right app. An answer proves nothing: any program can take port 4310 and say it is Clay. So there is no Open there; the owner opens a copy of his own from where he started it.
 
@@ -237,7 +240,7 @@ Each file is changed by one step at a time. "Then" waits for the step before to 
 
 | Order | Step | New files, its own | Existing files it changes |
 |---|---|---|---|
-| 1 | **T03** registration and state | `src/app-row.ts` (the row the page shows, no Node imports), `src/apps.ts` (read, check, pin, `apps.json`), `src/apps-state.ts` (the questions and the table above), `src/apps-cli.ts` (`add`, `add-site`, `list`, `remove`), `src/apps-api.ts` (`GET /api/apps`), `test/fixtures/stand-in-app/`, `test/apps.test.ts` | `src/server.ts` (one option and one line after the owner check, which hands `/api/apps` to `apps-api.ts`), `src/cli.ts` (one line that passes it), `src/cli-commands.ts` and `src/cli-help.ts` (one entry each) |
+| 1 | **T03** registration and state | `src/app-row.ts` (the row the page shows, no Node imports), `src/apps-plist.ts` (reads the launchd file), `src/apps.ts` (read, check, pin, `apps.json`), `src/apps-state.ts` (the questions and the table above), `src/apps-cli.ts` (`add`, `add-site`, `list`, `remove`), `src/apps-api.ts` (`GET /api/apps`), `test/fixtures/stand-in-app/`, `test/apps.test.ts` | `src/server.ts` (one option and one line after the owner check, which hands `/api/apps` to `apps-api.ts`), `src/cli.ts` (one line that passes it), `src/cli-commands.ts` and `src/cli-help.ts` (one entry each) |
 | 2, then | **T04** start, stop, the lock | `src/apps-launchd.ts`, `src/apps-lock.ts`, `test/apps-start.test.ts` | `src/apps-api.ts` (`POST /api/apps/<id>/start` and `/stop`) |
 | 2, beside T04 | **T10** jobs cannot reach the apps | `test/apps-job-ports.test.ts` | `src/policy.ts`, `src/egress-proxy.ts`, `src/eva-runner.ts`, `src/job-commands.ts` |
 | 3, then | **T05** the page | `web/src/apps-page.ts`, `test/apps-page.browser.mjs` | `web/src/app.ts` (route), `web/src/dashboard/shell.ts` (link), `web/src/i18n.ts`, `docs/STYLE-GUIDE.md` |

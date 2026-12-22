@@ -120,6 +120,7 @@ import {
   type McpTool,
 } from './mcp.ts';
 import { listModules, setModuleOn, type ServerListing } from './modules.ts';
+import { appsTerminal, runApps } from './apps-cli.ts';
 import { formatRegrantLines, parseServerTool, regrantChangedTools } from './tools-regrant.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
@@ -1259,6 +1260,9 @@ export async function tryRunCliCommand(
           : `${m.name} is on: its tools are offered again as granted, no new grant needed.`,
       );
     } else throw new Error(usage);
+  } else if (command === 'apps') {
+    // F-265-T03: the apps the owner registered (docs/decisions/app-contract.md).
+    await runApps(args, appsTerminal(home));
   } else if (command === 'pilots') {
     // F-045: the owner's permanent agents. Slice 1: they advise Misato before it plans, by domain keywords.
     const [sub, id, ...rest] = args;

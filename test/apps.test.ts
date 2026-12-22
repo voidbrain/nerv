@@ -2,7 +2,7 @@
 // no test loads, starts or stops a service. The stand-in app is test/fixtures/stand-in-app.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -21,15 +21,12 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { installStandIn, standInAgent } from './fixtures/stand-in-app/install.mjs';
+import { installStandIn, standInAgent } from './fixtures/stand-in-app/install.ts';
 import { parseAgentFile } from '../src/apps-plist.ts';
 import { APPS_FILE, inspectApp, readApps, writeApps, type AppsPlace } from '../src/apps.ts';
 import { appRows, readHealth, stateOf, type AppFacts, type AppWork, type Probes } from '../src/apps-state.ts';
 import { runApps, type AppsTerminal } from '../src/apps-cli.ts';
-import { appsApi } from '../src/apps-api.ts';
-import { makeServer } from '../src/server.ts';
 import type { AppRow } from '../src/app-row.ts';
-import { Store } from '../src/store.ts';
 
 // The rules on owners, modes and launchd files are a Mac's; Windows has neither.
 const posix = { skip: process.platform === 'win32' ? 'POSIX file owners and modes' : false };
@@ -191,12 +188,17 @@ test('F-265-T03: add refuses without a terminal, and an app needs a Mac', posix,
 test('F-265-T03: a file changed while the question waits is not registered', posix, async (t) => {
   const p = place(t);
   installStandIn(p.userHome);
-  const io = terminal(p, 'standin', {}, {
-    ask: async () => {
-      installStandIn(p.userHome, { app: { name: 'Another' } });
-      return 'standin';
+  const io = terminal(
+    p,
+    'standin',
+    {},
+    {
+      ask: async () => {
+        installStandIn(p.userHome, { app: { name: 'Another' } });
+        return 'standin';
+      },
     },
-  });
+  );
   await assert.rejects(runApps(['add', 'standin'], io.io), /changed while/);
   assert.ok(!existsSync(join(p.home, APPS_FILE)));
 });
@@ -420,12 +422,7 @@ test('F-265-T03: the first row of the table that fits is the state', () => {
     ['loaded from another file', { ...good, loaded: { ...loaded, path: '/x.plist' } }, 'not-answering', ['stop']],
     ['runs another version', { ...good, loaded: { ...loaded, args: ['/n/node', '/x'] } }, 'not-answering', ['stop']],
     ['on every address', { ...good, listeners: [{ ...ours, address: '*:4390' }] }, 'not-answering', ['stop']],
-    [
-      'on two addresses',
-      { ...good, listeners: [ours, { ...ours, address: '[::1]:4390' }] },
-      'not-answering',
-      ['stop'],
-    ],
+    ['on two addresses', { ...good, listeners: [ours, { ...ours, address: '[::1]:4390' }] }, 'not-answering', ['stop']],
     ['no health', { ...good, health: null }, 'not-answering', ['stop']],
     ['starting', { loaded, justStarted: true }, 'starting', ['stop']],
     ['always, restarting', { always: true, loaded: { path: agent, args } }, 'not-answering', ['stop']],
@@ -478,26 +475,32 @@ test('F-265-T03: the update mark is late, never early, and git only reads', posi
   }
 });
 
-test('F-265-T03: a changed launchd file or app.json suspends the app until it is registered again', posix, async (t) => {
-  const p = place(t);
-  const agent = installStandIn(p.userHome);
-  await add(p);
-  const loaded = { path: agent, pid: PID };
-  installStandIn(p.userHome, { app: { version: '1.3.0', source: { checkout: '/invented/stand-in', commit: NEWER } } });
-  assert.equal((await row(p, {})).state, 'off', 'version and commit may change');
-  installStandIn(p.userHome, { app: { name: 'Another' } });
-  assert.deepEqual([(await row(p, {})).state, (await row(p, { loaded })).buttons], ['changed', ['stop']]);
-  installStandIn(p.userHome, { keys: { Umask: '<integer>18</integer>' } });
-  assert.equal((await row(p, {})).state, 'changed');
-  installStandIn(p.userHome, { keys: { Label: '<string>com.voidbrain.x</string>' } });
-  assert.match((await row(p, {})).why ?? '', /Label/);
-  await rmSync(agent);
-  assert.equal((await row(p, {})).state, 'not-installed');
-  installStandIn(p.userHome);
-  assert.equal((await row(p, {})).state, 'off');
-  rmSync(join(p.userHome, '.standin/app/app.json'));
-  assert.equal((await row(p, {})).state, 'not-installed');
-});
+test(
+  'F-265-T03: a changed launchd file or app.json suspends the app until it is registered again',
+  posix,
+  async (t) => {
+    const p = place(t);
+    const agent = installStandIn(p.userHome);
+    await add(p);
+    const loaded = { path: agent, pid: PID };
+    installStandIn(p.userHome, {
+      app: { version: '1.3.0', source: { checkout: '/invented/stand-in', commit: NEWER } },
+    });
+    assert.equal((await row(p, {})).state, 'off', 'version and commit may change');
+    installStandIn(p.userHome, { app: { name: 'Another' } });
+    assert.deepEqual([(await row(p, {})).state, (await row(p, { loaded })).buttons], ['changed', ['stop']]);
+    installStandIn(p.userHome, { keys: { Umask: '<integer>18</integer>' } });
+    assert.equal((await row(p, {})).state, 'changed');
+    installStandIn(p.userHome, { keys: { Label: '<string>com.voidbrain.x</string>' } });
+    assert.match((await row(p, {})).why ?? '', /Label/);
+    await rmSync(agent);
+    assert.equal((await row(p, {})).state, 'not-installed');
+    installStandIn(p.userHome);
+    assert.equal((await row(p, {})).state, 'off');
+    rmSync(join(p.userHome, '.standin/app/app.json'));
+    assert.equal((await row(p, {})).state, 'not-installed');
+  },
+);
 
 test('F-265-T03: another version folder is Changed, unless this update put it there', posix, async (t) => {
   const p = place(t);
@@ -571,35 +574,22 @@ test('F-265-T03: the stand-in app answers its health and ends on SIGTERM', posix
   }
 });
 
-test('F-265-T03: the list is the signed-in owner’s, and no request can add an app', posix, async (t) => {
+test('F-265-T03: the nerv command lists, and refuses to register without a terminal', posix, async (t) => {
   const p = place(t);
   installStandIn(p.userHome);
-  await add(p);
-  const token = 'a'.repeat(32);
-  const store = new Store(':memory:');
-  const server = makeServer(store, token, { apps: appsApi(p, probes(p, {}), 'darwin') }).listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => {
-    server.close();
-    store.close();
-  });
-  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/apps`;
-  const headers = { Authorization: `Bearer ${token}` };
-  assert.equal((await fetch(at)).status, 401);
-  const answer = (await (await fetch(at, { headers })).json()) as { mac: boolean; apps: AppRow[] };
-  assert.equal(answer.mac, true);
-  assert.deepEqual(
-    answer.apps.map((a) => [a.id, a.state]),
-    [['standin', 'off']],
-  );
-  assert.equal((await fetch(at + '?x=1', { headers })).status, 400);
-  assert.equal((await fetch(at + '/standin', { headers })).status, 404);
-  for (const method of ['POST', 'PUT', 'DELETE'])
-    assert.equal((await fetch(at, { method, headers, body: '{}' })).status, 405, method);
-  writeFileSync(join(p.home, APPS_FILE), '{');
-  const broken = await fetch(at, { headers });
-  assert.equal(broken.status, 500);
-  assert.match(((await broken.json()) as { error: string }).error, /apps\.json/);
+  const nerv = (...args: string[]) =>
+    spawnSync(process.execPath, [join(import.meta.dirname, '../src/cli.ts'), ...args], {
+      env: { PATH: process.env.PATH, HOME: p.userHome, NERV_HOME: p.home },
+      input: 'standin\n',
+      encoding: 'utf8',
+    });
+  const add = nerv('apps', 'add', 'standin');
+  assert.equal(add.status, 1);
+  assert.match(add.stderr, /in a terminal/);
+  assert.ok(!existsSync(join(p.home, APPS_FILE)));
+  const list = nerv('apps');
+  assert.equal(list.status, 0, list.stderr);
+  assert.match(list.stdout, /No apps registered/);
 });
 
 test('F-265-T03: inspect reads the folder the launchd file names', posix, (t) => {

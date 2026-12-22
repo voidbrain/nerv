@@ -5,11 +5,19 @@ import { join } from 'node:path';
 
 const FILES = ['app.json', 'server.mjs'];
 
+interface StandIn {
+  runs?: 'on-demand' | 'always';
+  /** The version folder under ~/.standin. */
+  folder?: string;
+  app?: Record<string, unknown>;
+  keys?: Record<string, string | null>;
+}
+
 /** The launchd file's text; `keys` replaces or adds raw XML values by key, null leaves a key out. */
-export function standInAgent(home, { runs = 'on-demand', folder = 'app', keys = {} } = {}) {
+export function standInAgent(home: string, { runs = 'on-demand', folder = 'app', keys = {} }: StandIn = {}): string {
   const base = join(home, '.standin');
-  const text = (v) => `<string>${v.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</string>`;
-  const all = {
+  const text = (v: string) => `<string>${v.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</string>`;
+  const all: Record<string, string | null> = {
     Label: text('com.voidbrain.standin'),
     ProgramArguments: `<array>${text(process.execPath)}${text(join(base, folder, 'server.mjs'))}</array>`,
     WorkingDirectory: text(base),
@@ -32,7 +40,10 @@ ${Object.entries(all)
 }
 
 /** Installs it under `home`; `app` changes fields of app.json. Returns the launchd file's path. */
-export function installStandIn(home, { runs = 'on-demand', folder = 'app', app = {}, keys = {} } = {}) {
+export function installStandIn(
+  home: string,
+  { runs = 'on-demand', folder = 'app', app = {}, keys = {} }: StandIn = {},
+): string {
   const base = join(home, '.standin');
   const version = join(base, folder);
   for (const dir of [version, join(base, 'logs'), join(home, 'Library/LaunchAgents')])
@@ -41,7 +52,7 @@ export function installStandIn(home, { runs = 'on-demand', folder = 'app', app =
     cpSync(join(import.meta.dirname, file), join(version, file));
     chmodSync(join(version, file), 0o644);
   }
-  const manifest = { ...JSON.parse(readFileSync(join(version, 'app.json'), 'utf8')), runs, ...app };
+  const manifest = { ...(JSON.parse(readFileSync(join(version, 'app.json'), 'utf8')) as object), runs, ...app };
   writeFileSync(join(version, 'app.json'), JSON.stringify(manifest, null, 2), { mode: 0o644 });
   const agent =
     runs === 'always' ? join(home, 'Library/LaunchAgents/com.voidbrain.standin.plist') : join(base, 'agent.plist');

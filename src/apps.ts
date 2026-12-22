@@ -1,0 +1,424 @@
+import { createHash } from 'node:crypto';
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
+import { parseAgentFile, type AgentValue } from './apps-plist.ts';
+
+/**
+ * F-265-T03: the apps the owner registered, by docs/decisions/app-contract.md. This file reads an installed app, checks
+ * it by the contract's safety rules, pins it, and keeps `apps.json` in NERV's home. It never starts anything.
+ */
+export const APPS_FILE = 'apps.json';
+export const IDLE_MINUTES = 30;
+
+/** Where things are on this machine; tests give a scratch home. */
+export interface AppsPlace {
+  userHome: string;
+  /** NERV's data home, where `apps.json` lives. */
+  home: string;
+  /** NERV's install folders. */
+  installs: string[];
+  uid: number;
+  /** The folders launchd reads by itself. */
+  launchdFolders: string[];
+}
+export function appsPlace(home: string): AppsPlace {
+  const userHome = realpathSync(homedir());
+  return {
+    userHome,
+    home,
+    installs: [resolve(import.meta.dirname, '..'), join(userHome, '.nerv-app')],
+    uid: process.getuid?.() ?? -1,
+    launchdFolders: [join(userHome, 'Library/LaunchAgents'), '/Library/LaunchAgents', '/Library/LaunchDaemons'],
+  };
+}
+
+export interface AppManifest {
+  contract: 1;
+  id: string;
+  name: string;
+  icon: string;
+  what: { en: string; it: string };
+  version: string;
+  source: { checkout: string; commit: string };
+  address: string;
+  runs: 'on-demand' | 'always';
+  data: 'own' | 'elsewhere';
+  build?: string;
+}
+export interface MacApp {
+  kind: 'mac';
+  id: string;
+  /** app.json as registered; its version and commit are those of that day. */
+  app: AppManifest;
+  /** The current version folder under `~/.<id>`: `app` or `versions/<commit>`. */
+  current: string;
+  previous?: string;
+  fingerprint: string;
+  /** The owner's own idle time; null: never. Absent: 30 minutes on demand, never when always on. */
+  idleMinutes?: number | null;
+}
+export interface SiteApp {
+  kind: 'site';
+  id: string;
+  name: string;
+  address: string;
+}
+export type AppEntry = MacApp | SiteApp;
+
+const ID = /^[a-z][a-z0-9]{1,19}$/;
+/** NERV's own names, programs whose folder is theirs, and ids whose variables (`NODE_…`) would steer the program. */
+const RESERVED = new Set(
+  'nerv coordinator agent ssh gnupg aws config cache claude codex docker npm git node dyld openssl ssl'.split(' '),
+);
+/** The contract's port table: one port per app; the others belong to NERV, development servers and FPVBuddy's tools. */
+const APP_PORTS: Record<number, string> = {
+  4310: 'clay',
+  4330: 'hobo',
+  4340: 'blueprints',
+  4350: 'fpvbuddy',
+  4360: 'bricks',
+  4390: 'standin',
+};
+const TAKEN_PORTS = [4200, 4317, 4318, 4319, 4320, 8787];
+const FOLDER = /^(?:app|versions\/[0-9a-f]{40})$/;
+const AGENT_KEYS = new Set([
+  'Label',
+  'ProgramArguments',
+  'WorkingDirectory',
+  'EnvironmentVariables',
+  'RunAtLoad',
+  'KeepAlive',
+  'StandardOutPath',
+  'StandardErrorPath',
+  'Umask',
+  'ThrottleInterval',
+  'ExitTimeOut',
+  'ProcessType',
+]);
+
+export const appLabel = (id: string) => `com.voidbrain.${id}`;
+export const appBase = (place: AppsPlace, id: string) => join(place.userHome, `.${id}`);
+export const appPort = (address: string) => Number(address.slice(address.lastIndexOf(':') + 1));
+/** The launchd file: launchd reads the first folder at every login; it never reads the second by itself. */
+export const agentPath = (place: AppsPlace, id: string, runs: AppManifest['runs']) =>
+  runs === 'always'
+    ? join(place.userHome, 'Library/LaunchAgents', `${appLabel(id)}.plist`)
+    : join(appBase(place, id), 'agent.plist');
+
+export function checkAppId(id: string | undefined): asserts id is string {
+  if (!id || !ID.test(id))
+    throw new Error('An app id has 2 to 20 small letters and digits, starts with a letter and has no dash.');
+  if (RESERVED.has(id)) throw new Error(`The id ${id} is reserved: another program uses that name.`);
+}
+
+const isText = (v: unknown, max: number): v is string =>
+  typeof v === 'string' && v.trim() !== '' && v.length <= max && !/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(v);
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isPlainPath = (v: unknown): v is string => isText(v, 1000) && isAbsolute(v) && normalize(v) === v;
+function onlyKeys(v: unknown, required: string[], optional: string[], where: string): Record<string, unknown> {
+  if (!isRecord(v)) throw new Error(`${where} is not an object.`);
+  for (const key of required) if (!(key in v)) throw new Error(`${where} has no ${key}.`);
+  for (const key of Object.keys(v))
+    if (!required.includes(key) && !optional.includes(key)) throw new Error(`${where} has an unknown field: ${key}.`);
+  return v;
+}
+
+function checkManifest(value: unknown, id: string): AppManifest {
+  const m = onlyKeys(
+    value,
+    ['contract', 'id', 'name', 'icon', 'what', 'version', 'source', 'address', 'runs', 'data'],
+    ['build'],
+    'app.json',
+  );
+  const bad = (field: string, rule: string) => new Error(`app.json: ${field} ${rule}.`);
+  if (m.contract !== 1) throw bad('contract', 'must be 1');
+  if (m.id !== id) throw bad('id', `must be ${id}`);
+  if (!isText(m.name, 40)) throw bad('name', 'must be 1 to 40 characters');
+  if (!isText(m.icon, 16)) throw bad('icon', 'must be one icon');
+  const what = onlyKeys(m.what, ['en', 'it'], [], 'app.json: what');
+  if (!isText(what.en, 120) || !isText(what.it, 120)) throw bad('what', 'must be 1 to 120 characters per language');
+  if (!isText(m.version, 40)) throw bad('version', 'must be 1 to 40 characters');
+  const source = onlyKeys(m.source, ['checkout', 'commit'], [], 'app.json: source');
+  if (!isPlainPath(source.checkout)) throw bad('source.checkout', 'must be a full path');
+  if (typeof source.commit !== 'string' || !/^[0-9a-f]{40}$/.test(source.commit))
+    throw bad('source.commit', 'must be a full commit id');
+  if (
+    typeof m.address !== 'string' ||
+    !/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(m.address) ||
+    appPort(m.address) < 1024 ||
+    appPort(m.address) > 65535
+  )
+    throw bad('address', 'must be http://127.0.0.1:<port>, with a port from 1024 and nothing after it');
+  if (m.runs !== 'on-demand' && m.runs !== 'always') throw bad('runs', 'must be on-demand or always');
+  if (m.data !== 'own' && m.data !== 'elsewhere') throw bad('data', 'must be own or elsewhere');
+  if (
+    'build' in m &&
+    (!isText(m.build, 200) || !/^[\w.-]+(?:\/[\w.-]+)*$/.test(m.build) || m.build.split('/').includes('..'))
+  )
+    throw bad('build', 'must be a file inside the version folder');
+  return value as AppManifest;
+}
+
+/** The app cannot be registered or shown because a file of it is not there. */
+export class NotInstalled extends Error {}
+
+/** Every part from the owner's home to `path`: the owner's, not writable by others, no link. A missing part ends it. */
+function checkOwned(place: AppsPlace, path: string, mayMiss = false): void {
+  if (path !== place.userHome && !path.startsWith(place.userHome + sep))
+    throw new Error(`${path} is outside the owner's home folder.`);
+  const parts = path.slice(place.userHome.length).split(sep).filter(Boolean);
+  for (let i = 0; i <= parts.length; i++) {
+    const part = join(place.userHome, ...parts.slice(0, i));
+    const s = lstatSync(part, { throwIfNoEntry: false });
+    if (!s) {
+      if (mayMiss) return;
+      throw new NotInstalled(`${part} is not there.`);
+    }
+    if (s.isSymbolicLink()) throw new Error(`${part} is a link.`);
+    if (s.uid !== place.uid) throw new Error(`${part} belongs to another user.`);
+    if (s.mode & 0o022) throw new Error(`${part}: others can write it.`);
+    if (i < parts.length && !s.isDirectory()) throw new Error(`${part} is not a folder.`);
+    if (i === parts.length && !s.isFile() && !s.isDirectory()) throw new Error(`${part} is not a plain file.`);
+  }
+}
+
+/** Node by absolute path. A package manager's link is followed; the program itself must not be writable by others. */
+function checkNode(place: AppsPlace, program: AgentValue | undefined): string {
+  if (typeof program !== 'string' || !isPlainPath(program) || basename(program) !== 'node')
+    throw new Error('The launchd file must run Node by its full path.');
+  const s = statSync(program, { throwIfNoEntry: false });
+  if (!s?.isFile()) throw new Error(`Node is not at ${program}.`);
+  if ((s.uid !== 0 && s.uid !== place.uid) || s.mode & 0o022)
+    throw new Error(`Node at ${program} can be changed by others.`);
+  return program;
+}
+
+export interface InstalledApp {
+  agent: string;
+  app: AppManifest;
+  current: string;
+  args: string[];
+  /** Names of the launchd file's variables, never their values. */
+  variables: string[];
+  fingerprint: string;
+}
+
+/**
+ * The app as it is on the disk now, checked by every rule that needs only its own files. `runs` says which launchd file
+ * to read; without it (registration) exactly one of the two may exist.
+ */
+export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['runs']): InstalledApp {
+  const base = appBase(place, id);
+  const found = (runs ? [runs] : (['on-demand', 'always'] as const)).filter((r) => existsSync(agentPath(place, id, r)));
+  if (!found.length) throw new NotInstalled(`${id} is not installed: it has no launchd file.`);
+  if (found.length > 1) throw new Error(`${id} has two launchd files: keep one.`);
+  const agent = agentPath(place, id, found[0]!);
+  checkOwned(place, agent);
+  const file = parseAgentFile(readFileSync(agent, 'utf8'));
+  const bad = (key: string, rule: string) => new Error(`The launchd file: ${key} ${rule}.`);
+  for (const key of Object.keys(file)) if (!AGENT_KEYS.has(key)) throw bad(key, 'is not allowed');
+  if (file.Label !== appLabel(id)) throw bad('Label', `must be ${appLabel(id)}`);
+
+  const args = file.ProgramArguments;
+  if (!Array.isArray(args) || args.length !== 2)
+    throw bad('ProgramArguments', 'must be Node and one file, nothing else');
+  const node = checkNode(place, args[0]);
+  const program = args[1];
+  const inside = typeof program === 'string' && program.startsWith(base + sep) ? program.slice(base.length + 1) : '';
+  const current = /^(app|versions\/[^/]+)\/./.exec(inside)?.[1] ?? '';
+  if (!isPlainPath(program) || !FOLDER.test(current))
+    throw bad('ProgramArguments', `must run a file in a version folder of ${base}`);
+  const folder = join(base, current);
+
+  const work = file.WorkingDirectory;
+  if (!isPlainPath(work) || (work !== base && !work.startsWith(base + sep)))
+    throw bad('WorkingDirectory', `must be ${base} or inside it`);
+  for (const key of ['StandardOutPath', 'StandardErrorPath']) {
+    const log = file[key];
+    if (!isPlainPath(log) || dirname(log) !== join(base, 'logs')) throw bad(key, `must be a file in ${base}/logs`);
+    checkOwned(place, log, true);
+  }
+  const variables = file.EnvironmentVariables ?? {};
+  if (!isRecord(variables)) throw bad('EnvironmentVariables', 'must be a list of names and values');
+  for (const [name, v] of Object.entries(variables))
+    if (
+      typeof v !== 'string' ||
+      (!['PATH', 'LANG', 'TZ'].includes(name) && !new RegExp(`^${id.toUpperCase()}_[A-Z0-9_]+$`).test(name))
+    )
+      throw bad(`the variable ${name}`, 'is not allowed');
+  if (file.RunAtLoad !== true) throw bad('RunAtLoad', 'must be true');
+  if (found[0] === 'always' ? file.KeepAlive !== true : (file.KeepAlive ?? false) !== false)
+    throw bad('KeepAlive', found[0] === 'always' ? 'must be true for an always-on app' : 'must be absent on demand');
+  const exit = file.ExitTimeOut;
+  if (exit !== undefined && (typeof exit !== 'number' || exit < 1 || exit > 20))
+    throw bad('ExitTimeOut', 'must be 1 to 20');
+
+  checkOwned(place, work);
+  checkOwned(place, program);
+  checkOwned(place, join(folder, 'app.json'));
+  let read: unknown;
+  try {
+    read = JSON.parse(readFileSync(join(folder, 'app.json'), 'utf8'));
+  } catch {
+    throw new Error('app.json is not JSON.');
+  }
+  const app = checkManifest(read, id);
+  if (app.runs !== found[0])
+    throw new Error(`app.json says ${app.runs}, and its launchd file is the one of an app that is ${found[0]}.`);
+  if (current !== 'app' && current !== `versions/${app.source.commit}`)
+    throw new Error('app.json: source.commit is not the commit its version folder is named after.');
+  if (app.build) checkOwned(place, join(folder, app.build));
+
+  // What is pinned: everything except the version folder's own path, `version` and `source.commit`.
+  const mark = (v: AgentValue): AgentValue => {
+    if (typeof v === 'string')
+      return v === folder || v.startsWith(folder + sep) ? '<version folder>' + v.slice(folder.length) : v;
+    if (Array.isArray(v)) return v.map(mark);
+    return typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mark(x)])) : v;
+  };
+  const pinned = {
+    file: mark(file),
+    app: [
+      app.contract,
+      app.id,
+      app.name,
+      app.icon,
+      app.what.en,
+      app.what.it,
+      app.source.checkout,
+      app.address,
+      app.runs,
+      app.data,
+      app.build ?? null,
+    ],
+  };
+  return {
+    agent,
+    app,
+    current,
+    args: [node, program],
+    variables: Object.keys(variables),
+    fingerprint: createHash('sha256').update(JSON.stringify(pinned)).digest('hex'),
+  };
+}
+
+const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path));
+const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + sep);
+
+/**
+ * The rules of a registration that look beyond the app's own files: folder, port and other launchd files. Returns the
+ * launchd files that could not be read, for the owner to know.
+ */
+export function checkRoom(
+  place: AppsPlace,
+  installed: InstalledApp,
+  apps: Map<string, AppEntry>,
+  nervPorts: number[],
+): string[] {
+  const { id, address } = installed.app;
+  const base = real(appBase(place, id));
+  for (const own of [place.home, ...place.installs].map(real))
+    if (holds(base, own) || holds(own, base)) throw new Error(`${base} and NERV's own folder ${own} overlap.`);
+
+  const port = appPort(address);
+  const holder = APP_PORTS[port];
+  if ((holder && holder !== id) || TAKEN_PORTS.includes(port) || nervPorts.includes(port))
+    throw new Error(`Port ${port} belongs to ${holder ?? 'NERV or a development server'}.`);
+  for (const other of apps.values())
+    if (other.kind === 'mac' && other.id !== id && appPort(other.app.address) === port)
+      throw new Error(`Port ${port} is the one of ${other.id}.`);
+
+  const unread: string[] = [];
+  for (const folder of place.launchdFolders) {
+    if (!existsSync(folder)) continue;
+    for (const name of readdirSync(folder)) {
+      const path = join(folder, name);
+      if (!name.endsWith('.plist') || path === installed.agent) continue;
+      let text: string;
+      try {
+        text = readFileSync(path, 'latin1').replaceAll('\0', '');
+      } catch {
+        unread.push(path);
+        continue;
+      }
+      // A binary file has no clear end of a word, so there a longer name counts too.
+      const end = text.startsWith('bplist') ? '' : '(?![A-Za-z0-9._-])';
+      if (new RegExp(`(?:com\\.voidbrain\\.|/\\.)${id}${end}`).test(text))
+        throw new Error(`${path} uses the label or the folder of ${id}.`);
+    }
+  }
+  return unread;
+}
+
+export function checkSite(id: string, name: string, url: string): SiteApp {
+  checkAppId(id);
+  if (!isText(name, 40)) throw new Error('A website needs a name of 1 to 40 characters.');
+  const u = URL.canParse(url) ? new URL(url) : undefined;
+  if (!u || u.protocol !== 'https:' || u.username || u.password || u.href.length > 500)
+    throw new Error('A website needs an https address without a sign-in in it.');
+  return { kind: 'site', id, name, address: u.href };
+}
+
+function checkEntry(value: unknown): AppEntry {
+  if (!isRecord(value)) throw new Error('an entry is not an object.');
+  if (value.kind === 'site') {
+    const s = onlyKeys(value, ['kind', 'id', 'name', 'address'], [], 'a website');
+    return checkSite(String(s.id), String(s.name), String(s.address));
+  }
+  const e = onlyKeys(value, ['kind', 'id', 'app', 'current', 'fingerprint'], ['previous', 'idleMinutes'], 'an app');
+  const id = String(e.id);
+  checkAppId(id);
+  checkManifest(e.app, id);
+  const idle = e.idleMinutes;
+  if (
+    e.kind !== 'mac' ||
+    ![e.current, e.previous ?? 'app'].every((f) => typeof f === 'string' && FOLDER.test(f)) ||
+    typeof e.fingerprint !== 'string' ||
+    !/^[0-9a-f]{64}$/.test(e.fingerprint) ||
+    !(idle === undefined || idle === null || (Number.isInteger(idle) && Number(idle) >= 1 && Number(idle) <= 1440))
+  )
+    throw new Error(`${id} has a wrong value.`);
+  return value as unknown as MacApp;
+}
+
+/** The registered apps by id. A file that cannot be read is an error, never an empty list. */
+export function readApps(home: string): Map<string, AppEntry> {
+  const path = join(home, APPS_FILE);
+  if (!existsSync(path)) return new Map();
+  try {
+    const v = onlyKeys(JSON.parse(readFileSync(path, 'utf8')), ['version', 'apps'], [], 'the file');
+    if (v.version !== 1 || !Array.isArray(v.apps)) throw new Error('it is of another version.');
+    const apps = new Map(v.apps.map(checkEntry).map((e) => [e.id, e]));
+    if (apps.size !== v.apps.length) throw new Error('an app is in it twice.');
+    return apps;
+  } catch (e) {
+    throw new Error(`NERV cannot read ${APPS_FILE}, so it starts no app: ${e instanceof Error ? e.message : ''}`);
+  }
+}
+
+/** Replaced whole and flushed, so a reader or a power cut never meets half a file. */
+export function writeApps(home: string, apps: Map<string, AppEntry>): void {
+  const path = join(home, APPS_FILE);
+  const temporary = `${path}.${process.pid}.tmp`;
+  const file = openSync(temporary, 'w', 0o600);
+  try {
+    writeFileSync(file, JSON.stringify({ version: 1, apps: [...apps.values()] }, null, 2) + '\n');
+    fsyncSync(file);
+  } finally {
+    closeSync(file);
+  }
+  renameSync(temporary, path);
+}
