@@ -140,7 +140,10 @@ Use a print that may be lost, and stand next to the printer the whole time. Past
 | `pause the print` | "Done, the printer confirms it. The print is paused: …". |
 | `pause the print` (again) | "I did not pause anything. The print is paused: …". |
 | `resume the print`, and leave the card. Resume on the printer's screen, wait one layer, pause there, then approve the card | "I did not resume the print. It is no longer the print on the card, or no longer the same pause: ask again." The A1 stays paused. |
-| `resume the print`, then approve the new card | The A1 prints again. |
+| `resume the print`, wait 5 minutes with the A1 paused, then approve the new card | The A1 prints again: the printer's line number stayed still during the pause. |
+| `pause the print`, `resume the print`, and leave the card. Resume on the printer's screen, pause there again within a few seconds, before the layer changes, then approve the card | "It is no longer the print on the card, or no longer the same pause: ask again.": the line number moved while it printed. If the A1 resumes instead, it does not report the line number: note it in F-087-T17. |
+| `resume the print` if it is paused, then approve the new card | The A1 prints again. |
+| `pause the print?` | "Do I pause the print now? Write "now"." The printer goes on. |
 
 After the print: `metti in pausa la stampa` says "Non ho messo in pausa niente. L'ultima stampa è finita; …" and `riprendi la stampa` says "Non ho ripreso la stampa. L'ultima stampa è finita; …", with no card.
 

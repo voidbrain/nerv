@@ -6,7 +6,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
 import { commandRefused, type PrinterCommand, type PrinterControl, type RefusedCode } from './printer-control.ts';
-import { printerReading, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
+import { printerReading, type PausedPrint, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
 /**
@@ -545,6 +545,8 @@ export async function startLanPrint(
     if (Date.now() > t0 + SEND_BY_MS) throw new Error('The upload took too long; the print was not started.');
     if (!reader.open)
       throw new Error('The connection to the printer dropped during the upload; the print was not started.');
+    // F-087-T16: a new print, so a resume card of an earlier pause no longer holds, even for the same file.
+    writeLog(input.home, { turn: randomUUID() });
     publish({
       print: {
         sequence_id: '2',
@@ -614,13 +616,13 @@ const COMMAND_BY_MS = 50_000;
 
 /**
  * F-087-T16: pauses or resumes the print. Reads the state first and sends nothing unless the print runs (pause), or is
- * paused with no error reported and is still the print of the card (resume, `print`: PausedPrint.id). The command goes
+ * paused with no error reported and is still the print of the card (resume, `print`). The command goes
  * out once; `confirmed` only when the printer then reports the new state. `onSend` runs just before it goes out. The
  * commands are the community's record of the local protocol (docs/decisions/bambu-print-handoff.md).
  */
 export async function controlPrinter(
   command: PrinterCommand,
-  printer: LanPrinter & { confirmMs?: number; print?: string; onSend?: () => void },
+  printer: LanPrinter & { confirmMs?: number; print?: PausedPrint; onSend?: () => void },
 ): Promise<PrinterControl> {
   const { serial } = printer.config;
   const refused = (why: RefusedCode, reading: PrinterReading = { state: 'REFUSED' }): PrinterControl => ({
@@ -639,7 +641,11 @@ export async function controlPrinter(
       const reading = printerReading(word(report.gcode_state), report, printer.turn);
       if (commandRefused(command, reading)) return { ...reading, sent: false, confirmed: false };
       if (command === 'resume' && !reading.print) return refused('unnamed', reading);
-      if (command === 'resume' && reading.print?.id !== printer.print) return refused('changed', reading);
+      if (
+        command === 'resume' &&
+        (reading.print?.id !== printer.print?.id || reading.print?.name !== printer.print?.name)
+      )
+        return refused('changed', reading);
       if (!reader.open || Date.now() > sendBy) return refused('late');
       try {
         printer.onSend?.();
@@ -722,7 +728,7 @@ export const readBasePrinter = (home: string, connect?: PrinterConnect): Promise
 export async function controlBasePrinter(
   home: string,
   command: PrinterCommand,
-  options: { connect?: PrinterConnect; request?: string; print?: string } = {},
+  options: { connect?: PrinterConnect; request?: string; print?: PausedPrint } = {},
 ): Promise<PrinterControl> {
   const { connect, request, print } = options;
   const none = { sent: false, confirmed: false };

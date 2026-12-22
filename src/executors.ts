@@ -5,7 +5,7 @@ import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
-import { printerControlResult, type PrinterCommand } from './printer-control.ts';
+import { printerControlResult, promptArgs, type PrinterCommand } from './printer-control.ts';
 import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
@@ -1245,7 +1245,7 @@ function executeRaw(
         shortId: 'S-' + a.card.sortieId.slice(0, 4).toUpperCase(),
         title: (backend.sortie ? backend.sortie(a.card.sortieId)?.title : undefined) ?? '',
         tool: a.card.tool,
-        args: a.card.args,
+        args: promptArgs(a.card.tool, a.card.args),
         effect: a.card.effect,
         pattern: a.card.pattern,
         reason: a.card.reason,
@@ -2092,7 +2092,7 @@ function executeRaw(
       const id = args.id === undefined ? undefined : text(args, 'id');
       return controlBasePrinter(home, command, {
         ...(backend.printerConnect ? { connect: backend.printerConnect } : {}),
-        ...(id ? (command === 'pause' ? { request: id } : { print: id }) : {}),
+        ...(id ? (command === 'pause' ? { request: id } : { print: { name: text(args, 'print'), id } }) : {}),
       }).then((r) => printerControlResult(command, r, language, defaults.timeZone));
     }
     case 'browser.click': {

@@ -31,7 +31,7 @@ export const unknownControl = (): PrinterControl => ({ ...UNKNOWN });
 
 const IT_PRINT = String.raw`(?:la\s+)?stampa(?:nte)?`;
 const EN_PRINT = String.raw`(?:the\s+|my\s+)?(?:3d\s+)?print(?:er|ing)?`;
-type Asked = PrinterCommand | 'which' | 'stop';
+type Asked = PrinterCommand | 'pause?' | 'which' | 'stop';
 const COMMANDS: [Asked, RegExp][] = [
   ['pause', new RegExp(`^(?:metti\\s+in\\s+pausa|sospendi|pausa)\\s+${IT_PRINT}$`, 'u')],
   ['pause', new RegExp(`^metti\\s+${IT_PRINT}\\s+in\\s+pausa$`, 'u')],
@@ -46,18 +46,23 @@ const COMMANDS: [Asked, RegExp][] = [
 /**
  * The whole message asks to pause or resume the print, or says only "pausa" or "riprendi", which may also mean one of
  * NERV's queues (`which`: NERV asks), or asks to stop it (`stop`: a fixed answer, NERV has no such command). Anything
- * more, a quote or a queue's name is none of them.
+ * more, a quote or a queue's name is none of them. A pause written as a question is `pause?`: NERV asks first.
  */
 export function printerCommand(message: string): Asked | undefined {
   if (message.length > 80) return undefined;
   const ask = plainAsk(message);
-  return COMMANDS.find(([, words]) => words.test(ask))?.[0];
+  const asked = COMMANDS.find(([, words]) => words.test(ask))?.[0];
+  return asked === 'pause' && message.includes('?') ? 'pause?' : asked;
 }
 
-/** The owner's answer to "now, or is that the answer?" (`WORDS.now`): anything else is an ordinary message. */
-export function pauseChoice(message: string): 'pause' | 'answer' | undefined {
+/**
+ * The owner's reply to "now?" (`WORDS.sure`) or, with a question `open`, to "now, or is that the answer?" (`WORDS.now`):
+ * anything else is an ordinary message.
+ */
+export function pauseChoice(message: string, open: boolean): 'pause' | 'answer' | undefined {
   const said = plainAsk(message);
   if (printerCommand(message) === 'pause') return 'pause';
+  if (!open) return /^(?:s[iì]|ok|yes|adesso|ora|subito|now)$/u.test(said) ? 'pause' : undefined;
   if (/^(?:adesso|ora|subito|pausa|in pausa|metti(?:la)? in pausa|now|pause|pause it|pause (?:it )?now)$/u.test(said))
     return 'pause';
   return /^(?:(?:è |e' )?(?:la )?risposta|(?:it's |that's |it is |that is )?(?:the )?answer)$/u.test(said)
@@ -98,11 +103,12 @@ const WORDS = {
       log: 'NERV non riesce a scrivere il suo registro dei comandi: controlla lo spazio su disco.',
       changed: 'La stampa non è più quella della card, o non è più la stessa pausa: chiedilo di nuovo.',
       unnamed: 'La stampante non dice quale stampa è in pausa: riprendila dal suo schermo.',
-      words: 'Il messaggio non chiede solo di mettere in pausa la stampa.',
+      words: 'Scrivilo da solo, in un messaggio nuovo.',
       peer: 'La base della stampante lo accetta solo dalla base principale, se è in prints.accept.',
       standby: 'Questa base adesso non è quella principale: scrivilo alla base principale.',
       rules: 'Le regole di sicurezza di NERV non lo permettono.',
     },
+    sure: 'Metto in pausa la stampa adesso? Scrivi «adesso».',
     now: 'Metto in pausa la stampa adesso, o è la risposta alla domanda? Scrivi «adesso» o «è la risposta».',
     stop: 'NERV non può fermare o annullare una stampa: può metterla in pausa («metti in pausa la stampa»). Per fermarla usa lo schermo della stampante.',
     noErrorField: 'La stampante non dice se ha errori: controllala prima.',
@@ -138,11 +144,12 @@ const WORDS = {
       log: 'NERV cannot write its log of printer commands: check the disk space.',
       changed: 'It is no longer the print on the card, or no longer the same pause: ask again.',
       unnamed: 'The printer does not say which print is paused: resume it on its own screen.',
-      words: 'The message does not only ask to pause the print.',
+      words: 'Write it alone, in a new message.',
       peer: "The printer's base takes it only from the main base, when prints.accept lists it.",
       standby: 'This base is not the main one now: write it to the main base.',
       rules: "NERV's safety rules do not allow it.",
     },
+    sure: 'Do I pause the print now? Write "now".',
     now: 'Do I pause the print now, or is that the answer to the question? Write "now" or "that\'s the answer".',
     stop: 'NERV cannot stop or cancel a print: it can pause it ("pause the print"). To stop it, use the printer\'s own screen.',
     noErrorField: 'The printer does not say whether it has errors: check it first.',
@@ -187,10 +194,21 @@ export function printerControlText(
   return `${status} ${r.faults ? w.faulty : w.noErrorField}`;
 }
 
-/** printer.pause's and printer.resume's result: what happened and the line the owner reads. */
+/**
+ * What a model may see of an action's arguments: a resume without the id that ties its card to the print (review of
+ * #2387). The id is for the card and the printer's base only.
+ */
+export function promptArgs(tool: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (tool === 'printer.resume') return { print: args.print };
+  return tool === 'kaji.run' && args.tool === 'printer.resume'
+    ? { ...args, args: { print: (args.args as { print?: unknown } | undefined)?.print } }
+    : args;
+}
+
+/** printer.pause's and printer.resume's result: what happened and the line the owner reads, without the print's id. */
 export const printerControlResult = (
   command: PrinterCommand,
-  r: PrinterControl,
+  { print: _print, ...r }: PrinterControl,
   language: DateLanguage,
   timeZone: string,
 ) => ({ ...r, line: printerControlText(command, r, language, { now: new Date(), timeZone }) });

@@ -309,8 +309,12 @@ export function printerStatusText(
   ].join(' ');
 }
 
-/** printer.status's result: the reading and the line the owner reads. */
-export const printerStatusResult = (reading: PrinterReading, language: DateLanguage, timeZone: string) => ({
+/** printer.status's result, which a model may read: the reading without the paused print, and the owner's line. */
+export const printerStatusResult = (
+  { print: _print, ...reading }: PrinterReading,
+  language: DateLanguage,
+  timeZone: string,
+) => ({
   ...reading,
   line: printerStatusText(reading, language, { now: new Date(), timeZone }),
 });

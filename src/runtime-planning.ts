@@ -1,3 +1,4 @@
+import type { ResumeAsked } from './store-sorties.ts';
 import { ownerLanguage, readConfig, readScrolls } from './config.ts';
 import { toolDocs } from './executors.ts';
 import { TOOL_INDEX_READ, freeReadTurns } from './tool-index.ts';
@@ -45,7 +46,7 @@ import {
   printerControlWords,
   printerName,
 } from './printer-control.ts';
-import { isPrinterStatusAsk, printerStatusText, type PrinterReading } from './printer-status.ts';
+import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -100,6 +101,8 @@ export interface RuntimePlanningHost {
   chatOnce(message: string, conversation?: string): Promise<ChatReply>;
   gate(sortieId: string, action: OwnerAction, askCasper?: boolean, worker?: WorkerLease): Promise<ActReply>;
   toolsProcess(): ProcessClient;
+  /** F-087-T16: the owner's card for his own "riprendi la stampa", or why there is none. */
+  resumePrinter(sortieId: string): Promise<ResumeAsked & { notOffered?: string }>;
 }
 
 /** F-021: the reason recorded when the gate refuses an action's shape outright; the schema-rejected site below matches it. */
@@ -300,39 +303,24 @@ export class RuntimePlanning {
         // Approved, and it failed: the command may have gone out.
         return finish('done', `${name}${reply && !decided.error ? reply : words.unknown.resume}`);
       }
-      const gate = async (tool: string, args: Record<string, unknown>) => {
-        const r: Partial<ActReply> = await this.host
-          .gate(sortieId, { request: message, tool, args })
-          .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The printer could not be asked.' }));
-        const { outcome = 'invalid', reason, error, result } = r;
-        await record(sortieId, steps, { tool, args, outcome, reason, error, result }, r.actionId);
-        return r;
-      };
-      const read = await gate('printer.status', {});
-      const reading = read.result as PrinterReading | undefined;
-      if (!reading) return finish('failed', undefined, read.error ?? read.reason);
-      const { print } = reading;
-      if (commandRefused('resume', reading) || !print) {
-        const why = commandRefused('resume', reading) ? {} : ({ refused: 'unnamed' } as const);
-        const control = { ...reading, ...why, sent: false, confirmed: false };
+      const asked = await this.host.resumePrinter(sortieId).catch(() => undefined);
+      if (!asked) return finish('failed', undefined, 'The printer could not be asked.');
+      const { reading, card, notOffered } = asked;
+      if (notOffered) return finish('done', `${name}${words.notOffered(notOffered)}`);
+      if (!card || !reading?.print) {
+        const read = reading ?? { state: 'REFUSED' };
+        const why = asked.refused ?? (commandRefused('resume', read) ? undefined : 'unnamed');
+        const control = { ...read, ...(why ? { refused: why } : {}), sent: false, confirmed: false };
         return finish('done', `${name}${printerControlText('resume', control, lang(), at)}`);
       }
-      const slicer = config?.prints?.printer ? undefined : config?.prints?.slicer;
-      if (
-        slicer &&
-        !(await this.host.remoteOffers()).some((o) => o.base === slicer && o.tools.includes('printer.resume'))
-      )
-        return finish('done', `${name}${words.notOffered(slicer)}`);
-      // The card is for this print and this pause only: the printer's base reads it again before it resumes.
-      const card = { print: print.name, id: print.id };
-      const [tool, args] = slicer
-        ? (['kaji.run', { base: slicer, tool: 'printer.resume', args: card }] as const)
-        : (['printer.resume', card] as const);
-      const asked = await gate(tool, args);
-      if (asked.outcome !== 'approval' || !asked.approvalId)
-        return finish('failed', undefined, asked.error ?? asked.reason);
-      waiting.push({ approvalId: asked.approvalId, tool, reason: asked.reason ?? '' });
-      return finish('done', `${name}${printerStatusText(reading, lang(), at)} ${words.card(print.name)}`);
+      const { outcome, reason = '', approvalId, actionId } = card;
+      const tool = config?.prints?.printer ? 'printer.resume' : 'kaji.run';
+      const print = { print: reading.print.name };
+      const args = tool === 'kaji.run' ? { base: config?.prints?.slicer, tool: 'printer.resume', args: print } : print;
+      await record(sortieId, steps, { tool, args, outcome, reason }, actionId);
+      if (outcome !== 'approval' || !approvalId) return finish('failed', undefined, reason);
+      waiting.push({ approvalId, tool, reason });
+      return finish('done', `${name}${printerStatusText(reading, lang(), at)} ${words.card(reading.print.name)}`);
     }
     // F-025: a consultant's advice, once per request before the first step (not again on a resume); no vote, no action.
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).

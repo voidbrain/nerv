@@ -634,6 +634,8 @@ process.on('message', (value: unknown) => {
         return store.ledger.preview(params.sortieId as string, params.tool as string);
       case 'printer.pause':
         return store.pausePrinter(params as unknown as PauseAsk);
+      case 'printer.resume':
+        return store.resumePrinter(params as unknown as Parameters<typeof store.resumePrinter>[0]);
       case 'actions.act':
         store.ledger.setExternal(external());
         return store

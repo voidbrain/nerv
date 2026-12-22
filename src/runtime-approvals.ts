@@ -38,10 +38,10 @@ import {
   type PendingBlueprintPrint,
 } from './blueprint-print.ts';
 import { randomBytes } from 'node:crypto';
-import { unknownControl, type PrinterControl } from './printer-control.ts';
+import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
 import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
-import type { PausedPrinter } from './store-sorties.ts';
+import type { PausedPrinter, ResumeAsked } from './store-sorties.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 
@@ -202,6 +202,31 @@ export class RuntimeApprovals {
       })
       .catch(() => undefined);
     return { ...acted, result: control, control };
+  }
+
+  /**
+   * F-087-T16: the owner's own "riprendi la stampa" (StoreSorties.resumePrinter checks it is his, and makes the card).
+   * A printer on another base is read there first; no card while that base does not offer the resume.
+   */
+  async resumePrinter(
+    sortieId: string,
+    offers: (base: string) => Promise<boolean>,
+  ): Promise<ResumeAsked & { notOffered?: string }> {
+    const ask = (remote?: object) =>
+      this.host.nervous.call(
+        'printer.resume',
+        { sortieId, ...(remote ? { remote } : {}) },
+        gateCallTimeoutMs('printer.status'),
+      ) as Promise<ResumeAsked>;
+    const asked = await ask();
+    if (!asked.askBase) return asked;
+    const base = asked.askBase;
+    const reading: PrinterReading = this.remotePrinter
+      ? await this.remotePrinter(base)
+      : { state: 'BASE_OFFLINE', base };
+    if (commandRefused('resume', reading) || !reading.print) return { reading };
+    if (!(await offers(base))) return { reading, notOffered: base };
+    return { ...(await ask({ base, print: reading.print })), reading };
   }
 
   /**
@@ -421,6 +446,7 @@ export class RuntimeApprovals {
       const bases = askIntent && action.tool === 'kaji.run' ? await this.host.baseNames() : [];
       // The other bases' Casper (F-036 phase 2) is asked at the same time: veto-only seats, shadow until the owner trusts them.
       // F-052: the gate waits for Casper and the veto seats only; a shadow vote not in by then is recorded when it comes.
+      const shown = promptArgs(action.tool, action.args);
       const casperT0 = performance.now();
       const asking = askIntent
         ? (this.host
@@ -430,7 +456,7 @@ export class RuntimeApprovals {
                 sortieId,
                 request: action.request,
                 tool: action.tool,
-                args: action.args,
+                args: shown,
                 effect,
                 ...(bases.length ? { bases } : {}),
                 ...(action.earlier?.length
@@ -449,7 +475,7 @@ export class RuntimeApprovals {
             error?: string;
           }>)
         : Promise.resolve({ verdict: null } as { verdict: Verdict | null; error?: string });
-      const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: action.args, effect };
+      const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: shown, effect };
       const seatT0 = performance.now();
       const peerList =
         askIntent && this.peerSeats ? await this.peerSeats(verdictAsk).catch(() => [] as PeerSeat[]) : [];

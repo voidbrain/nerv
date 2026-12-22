@@ -85,8 +85,8 @@ export class RuntimeChat {
 
   /** F-087-T16: the answers to pause requests by request id: a request sent again gets the same one. */
   private readonly pauses = new Map<string, Promise<ChatReply>>();
-  /** F-087-T16: a pause phrase written while a question was open; the owner is asked once which he meant. */
-  private readonly pauseAsked = new Map<string, { words: string; until: number }>();
+  /** F-087-T16: a pause phrase written as a question, or while a question was open: the owner is asked once. */
+  private readonly pauseAsked = new Map<string, { words: string; until: number; open: boolean }>();
 
   constructor(host: RuntimeChatHost) {
     this.host = host;
@@ -117,10 +117,22 @@ export class RuntimeChat {
     if (answered) return answered;
     const asked = own ? this.pauseAsked.get(key) : undefined;
     if (own) this.pauseAsked.delete(key);
-    const choice = asked && asked.until > Date.now() ? pauseChoice(message) : undefined;
+    const choice = asked && asked.until > Date.now() ? pauseChoice(message, asked.open) : undefined;
     if (choice === 'answer') message = asked!.words;
-    else if (choice === 'pause' || printerCommand(message) === 'pause' || printerCommand(message) === 'stop') {
-      const reply = this.pausePrinter(choice ? asked!.words : message, conversation, own, !!choice, request);
+    const command = printerCommand(message);
+    // A resume goes on as a request, but only the owner's own: anyone else's gets the fixed refusal here.
+    if (
+      choice !== 'answer' &&
+      (choice === 'pause' || (command === 'resume' ? !own : command !== undefined && command !== 'which'))
+    ) {
+      // Confirmed: his words as a statement, for the store, which reads them again.
+      const reply = this.pausePrinter(
+        choice ? asked!.words.replaceAll('?', '') : message,
+        conversation,
+        own,
+        !!choice,
+        request,
+      );
       if (request) {
         this.pauses.set(request, reply);
         if (this.pauses.size > 200) this.pauses.delete(this.pauses.keys().next().value!);
@@ -155,11 +167,14 @@ export class RuntimeChat {
     const name = printerName(config);
     const said = (reply: string): ChatReply => ({ command: true, sortieId: '', reply, steps: [], waiting: [] });
     if (printerCommand(message) === 'stop') return said(`${name}${words.stop}`);
-    if (!own) return said(`${words.not.pause} ${words.typed}`);
+    if (!own) return said(`${words.not[printerCommand(message) === 'resume' ? 'resume' : 'pause']} ${words.typed}`);
     const key = conversation ?? 'cli';
-    if (!chosen && (await this.host.nervous.call('misato.question', { conversation: key }).catch(() => null))) {
-      this.pauseAsked.set(key, { words: message, until: Date.now() + 5 * 60_000 });
-      return said(words.now);
+    if (!chosen) {
+      const open = !!(await this.host.nervous.call('misato.question', { conversation: key }).catch(() => null));
+      if (open || printerCommand(message) === 'pause?') {
+        this.pauseAsked.set(key, { words: message, until: Date.now() + 5 * 60_000, open });
+        return said(open ? words.now : words.sure);
+      }
     }
     const id = request ? createHash('sha256').update(request).digest('hex').slice(0, 32) : undefined;
     const done = await this.host.pausePrinter(message, conversation, id);

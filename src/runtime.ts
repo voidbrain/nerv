@@ -800,6 +800,10 @@ export class Runtime implements StoreApi {
       spear: (id, reason) => this.spear(id, reason),
       chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
+      resumePrinter: (sortieId) =>
+        this.approvalsController.resumePrinter(sortieId, async (base) =>
+          (await this.remoteOffers()).some((o) => o.base === base && o.tools.includes('printer.resume')),
+        ),
       toolsProcess: () => this.toolsProcess(),
     }));
   }
