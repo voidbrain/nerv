@@ -468,6 +468,36 @@ test('F-265-T03: comment and CDATA marks in another launchd file hide nothing', 
   assert.doesNotMatch(fine.text(), /Not checked/, 'a comment names nothing that runs');
 });
 
+test('F-265-T13: a comment mark that is no comment is found or told', posix, async (t) => {
+  const p = place(t);
+  installStandIn(p.userHome);
+  const other = join(p.userHome, 'daemons/other.plist');
+  const label = '<string>com.voidbrain.standin</string>';
+  for (const text of [
+    `<?a <!-- ?>${label}<string>--></string>`,
+    `<!DOCTYPE plist PUBLIC "<!--" "y">${label}<string>--></string>`,
+    `<!DOCTYPE plist PUBLIC ">" "<!--">${label}<string>--></string>`,
+    `<string a="<!--">x</string>${label}<string a="-->">x</string>`,
+    `<string a='> <!--'>x</string>${label}<string>--></string>`,
+    '<key>a</key><?xml version="1.0"?><string>x</string>',
+  ]) {
+    writeFileSync(other, text);
+    const told = terminal(p, 'standin');
+    await runApps(['add', 'standin'], told.io).then(
+      () => assert.match(told.text(), /Not checked.*other\.plist/, text),
+      (e: Error) => assert.match(e.message, /other\.plist/, text),
+    );
+  }
+  // What ordinary files hold is no reason to ask the owner.
+  writeFileSync(
+    other,
+    `<?xml version='1.0' encoding='utf-8'?>\n<!DOCTYPE plist SYSTEM "file://localhost/System/Library/DTDs/PropertyList.dtd">\n<plist version="1.0"><dict><!-- <a> & "b" --><key>A</key><true /><key>B</key><string>x > "y"</string></dict></plist>`,
+  );
+  const fine = terminal(p, 'standin');
+  await runApps(['add', 'standin'], fine.io);
+  assert.doesNotMatch(fine.text(), /Not checked/);
+});
+
 test("F-265-T03: a variable must begin with the id's own name", posix, async (t) => {
   const p = place(t);
   const variable = (name: string) =>
