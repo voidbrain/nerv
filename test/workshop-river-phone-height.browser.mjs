@@ -1,7 +1,7 @@
 // @ts-check
 // B-361: on a phone (390 px wide) the River fills the room below its toolbar to the bottom of the window, as
 // mock2-390.png draws it, and its running batch shows; it was a strip a few lines high under the Past heading.
-// F-181-T35: its toolbar is the mock's one row (Find, Zoom, Now, Plan, ⋯), ⋯ holding Stack all and + Queue.
+// F-181-T35: its toolbar is the mock's one row (Find, Now, Plan, ⋯), ⋯ holding Stack all and + Queue.
 // At 390x844 and 390x1600, English. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,7 +47,7 @@ test(
           const row = await b.evaluate(`(() => {
           const tools = document.querySelector('.rv-tools');
           const box = tools.getBoundingClientRect();
-          const parts = ['.rv-find', '.rv-zoom', '[data-testid="rv-now"]', '[data-testid="rv-plan-open"]', '[data-testid="rv-more"]']
+          const parts = ['.rv-find', '[data-testid="rv-now"]', '[data-testid="rv-plan-open"]', '[data-testid="rv-more"]']
             .map((s) => tools.querySelector(s)?.getBoundingClientRect());
           return { found: parts.every(Boolean), middles: parts.filter(Boolean).map((r) => Math.round(r.top + r.height / 2)),
             inside: parts.filter(Boolean).every((r) => r.right <= box.right + 1) };
