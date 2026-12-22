@@ -1,4 +1,4 @@
-// F-260-T01: a queue starts no new step while more than 20 check jobs wait on GitHub (a setting), counted once for all
+// F-260-T01: a queue starts no new step while more than 40 check jobs wait on GitHub (a setting), counted once for all
 // queues across the coding repositories. The joins: the GraphQL answer read by the reader, the supervisor that holds its
 // queues on it, and what the River and the stall notices say. Invented repositories and steps only.
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import { queueHealthHead, queueHealthWait } from '../src/queue-idle.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
-import { QueueStore } from '../src/queue-store.ts';
+import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { scanStalls } from '../src/stall-notices.ts';
 
@@ -40,16 +40,24 @@ const node = (id: string): WorkGraphNode =>
 
 const commit = (oid: string, ...queued: number[]) => ({
   oid,
-  checkSuites: { nodes: queued.map((totalCount) => ({ checkRuns: { totalCount } })) },
+  checkSuites: {
+    nodes: queued.map((totalCount) => ({ createdAt: '2030-01-08T08:20:00Z', checkRuns: { totalCount } })),
+  },
 });
 /** The GraphQL answer: each repository's open PR heads and its newest main commits, with their queued check runs. */
-const answer = (repos: Record<string, { prs?: unknown[]; main?: unknown[] } | null>, errors?: unknown[]) =>
+const answer = (
+  repos: Record<string, { prs?: unknown[]; main?: unknown[]; next?: string } | null>,
+  errors?: unknown[],
+) =>
   JSON.stringify({
     data: Object.fromEntries(
       Object.values(repos).map((r, i) => [
         `r${i}`,
         r && {
-          pullRequests: { nodes: (r.prs ?? []).map((c) => ({ commits: { nodes: [{ commit: c }] } })) },
+          pullRequests: {
+            pageInfo: { hasNextPage: !!r.next, endCursor: r.next ?? null },
+            nodes: (r.prs ?? []).map((c) => ({ commits: { nodes: [{ commit: c }] } })),
+          },
           defaultBranchRef: { target: { history: { nodes: r.main ?? [] } } },
         },
       ]),
@@ -68,7 +76,7 @@ describe('F-260-T01 the reader counts the check jobs that wait', () => {
         beta: { main: [commit('c', 4)] },
       });
     });
-    assert.equal(await reader.read(['alpha', 'beta']), 10);
+    assert.equal((await reader.read(['alpha', 'beta'])).count, 10);
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0]!.slice(0, 2), ['api', 'graphql']);
     assert.match(calls[0]!.join(' '), /name:"alpha".*name:"beta"/s);
@@ -85,9 +93,9 @@ describe('F-260-T01 the reader counts the check jobs that wait', () => {
       },
       () => now,
     );
-    for (let i = 0; i < 15; i++, now += 10_000) assert.equal(await reader.read(['alpha', 'beta']), 1);
+    for (let i = 0; i < 15; i++, now += 10_000) assert.equal((await reader.read(['alpha', 'beta'])).count, 1);
     now = 3 * 60_000;
-    assert.equal(await reader.read(['alpha', 'beta']), 2);
+    assert.equal((await reader.read(['alpha', 'beta'])).count, 2);
   });
 
   it('a repository GitHub does not know counts none; any other error is an unread count', async () => {
@@ -95,7 +103,7 @@ describe('F-260-T01 the reader counts the check jobs that wait', () => {
       throw Object.assign(new Error('Command failed: gh api graphql'), { stdout, stderr: 'gh: invented' });
     };
     const known = answer({ alpha: { prs: [commit('a', 7)] }, beta: null }, [{ type: 'NOT_FOUND' }]);
-    assert.equal(await new WaitingChecks(fails(known)).read(['alpha', 'beta']), 7);
+    assert.equal((await new WaitingChecks(fails(known)).read(['alpha', 'beta'])).count, 7);
     const limited = answer({ alpha: null, beta: null }, [{ type: 'RATE_LIMITED' }]);
     await assert.rejects(new WaitingChecks(fails(limited)).read(['alpha', 'beta']), /invented/);
   });
@@ -110,17 +118,83 @@ describe('F-260-T01 the reader counts the check jobs that wait', () => {
       },
       () => now,
     );
-    assert.equal(await reader.read(['alpha', 'beta']), 63);
+    assert.equal((await reader.read(['alpha', 'beta'])).count, 63);
     down = true;
     now = 9 * 60_000;
-    assert.equal(await reader.read(['alpha', 'beta']), 63);
+    assert.equal((await reader.read(['alpha', 'beta'])).count, 63);
     now = 13 * 60_000;
     await assert.rejects(reader.read(['alpha', 'beta']), /invented outage/);
+  });
+
+  const FIVE = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'];
+  /** The repositories one call names, and its answer: `count` checks waiting in each. */
+  const named = (args: string[]) => [...args.join(' ').matchAll(/name:"([a-z]+)"/g)].map((m) => m[1]!);
+  const each = (args: string[], count: (repo: string) => number) =>
+    answer(Object.fromEntries(named(args).map((r) => [r, { prs: [commit(r, count(r))] }])));
+
+  it('asks in calls of two repositories, all in the one shared read', async () => {
+    const calls: string[][] = [];
+    const reader = new WaitingChecks(async (args) => {
+      calls.push(named(args));
+      return each(args, () => 10);
+    });
+    assert.equal((await reader.read(FIVE)).count, 50);
+    assert.equal((await reader.read(FIVE)).count, 50);
+    assert.deepEqual(calls, [['alpha', 'beta'], ['gamma', 'delta'], ['epsilon']]);
+  });
+
+  it('a failed part keeps its last good count for 10 minutes, then the read names what it does not count', async () => {
+    let now = 0;
+    let down = false;
+    const reader = new WaitingChecks(
+      async (args) => {
+        // GitHub answers part of the data beside this error: it is no count.
+        if (down && named(args).includes('gamma'))
+          throw Object.assign(new Error('failed'), {
+            stdout: answer({ gamma: { prs: [commit('gamma', 1)] }, delta: null }, [
+              { type: 'RESOURCE_LIMITS_EXCEEDED' },
+            ]),
+            stderr: 'gh: Resource limits for this query exceeded.',
+          });
+        return each(args, () => (down ? 1 : 10));
+      },
+      () => now,
+    );
+    assert.equal((await reader.read(FIVE)).count, 50);
+    down = true;
+    now = 9 * 60_000;
+    assert.deepEqual(await reader.read(FIVE), { count: 23, oldest: Date.parse('2030-01-08T08:20:00Z'), unread: [] });
+    now = 12 * 60_000;
+    const later = await reader.read(FIVE);
+    assert.equal(later.count, 3);
+    assert.deepEqual(later.unread, ['gamma', 'delta']);
+  });
+
+  it('reads the open PRs beyond the first page', async () => {
+    const calls: string[] = [];
+    const reader = new WaitingChecks(async (args) => {
+      calls.push(args.join(' '));
+      return calls.length === 1
+        ? answer({ alpha: { prs: [commit('a', 3)], next: 'invented-cursor' }, beta: { prs: [commit('b', 1)] } })
+        : answer({ alpha: { prs: [commit('c', 5)] } });
+    });
+    assert.equal((await reader.read(['alpha', 'beta'])).count, 9);
+    assert.equal(calls.length, 2);
+    assert.match(calls[1]!, /after:"invented-cursor"/);
+    assert.doesNotMatch(calls[1]!, /"beta"/);
   });
 });
 
 /** Two queues with an approved batch each, over the real store; `gh` answers the count the test sets. */
-async function queues(options: { limit?: number; language?: 'en' | 'it'; start?: number } = {}) {
+async function queues(
+  options: {
+    limit?: number;
+    language?: 'en' | 'it';
+    start?: number;
+    first?: string[];
+    briefs?: Record<string, string>;
+  } = {},
+) {
   const db = new DatabaseSync(':memory:');
   const store = new QueueStore(db);
   const at = { now: Date.parse('2030-01-08T09:00:00Z') };
@@ -138,7 +212,8 @@ async function queues(options: { limit?: number; language?: 'en' | 'it'; start?:
   const started: string[] = [];
   const notes: string[] = [];
   const log: string[] = [];
-  const nodes = [node(A), node(B)];
+  const quiet = { on: false };
+  const nodes = [...(options.first ?? [A]), B].map(node);
   const supervisor = new QueueSupervisor({
     db,
     settings: () => ({ queues: 2 }),
@@ -165,11 +240,13 @@ async function queues(options: { limit?: number; language?: 'en' | 'it'; start?:
     },
     notify: (m: string) => notes.push(m),
     log: (m: string) => log.push(m),
+    quiet: () => quiet.on,
+    timeZone: () => 'UTC',
     now: () => new Date(at.now),
     waitingChecks: (repos: readonly string[]) => reader.read(repos),
     ...(options.limit !== undefined ? { waitingChecksLimit: options.limit } : {}),
   } as unknown as QueueSupervisorDeps);
-  store.freeze(1, [A]);
+  store.freeze(1, options.first ?? [A], new Date(at.now), { briefs: options.briefs ?? {} });
   store.freeze(2, [B]);
   await supervisor.tick();
   cards.forEach((c, i) => {
@@ -185,7 +262,7 @@ async function queues(options: { limit?: number; language?: 'en' | 'it'; start?:
     await supervisor.tick();
   };
   const health = () => supervisor.health(new Date(at.now));
-  return { supervisor, store, github, started, notes, log, nodes, tick, health, at };
+  return { supervisor, store, github, started, notes, log, nodes, tick, health, at, quiet };
 }
 
 const words = {
@@ -198,7 +275,7 @@ const words = {
 };
 
 describe('F-260-T01 the queues wait while GitHub is busy', () => {
-  it('above 20 nothing starts and every queue says why on the River, from one read', async () => {
+  it('above 40 nothing starts and every queue says why on the River, from one read', async () => {
     const h = await queues({ start: 63 });
     await h.tick();
     assert.deepEqual(h.started, []);
@@ -215,21 +292,21 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     assert.match(queueHealthWait(h.health()[0]!)!, /^GitHub è occupato: 63 controlli in attesa · riparte/);
   });
 
-  it('at 20 the queues start', async () => {
-    const h = await queues({ start: 20 });
+  it('at 40 the queues start', async () => {
+    const h = await queues({ start: 40 });
     await h.tick();
     assert.deepEqual(h.started, [A, B]);
   });
 
-  it('once held, the queues start again at 15, not as soon as the count is back at the limit', async () => {
-    const h = await queues({ start: 21 });
+  it('once held, the queues start again at 30, not as soon as the count is back at the limit', async () => {
+    const h = await queues({ start: 41 });
     await h.tick();
-    for (const count of [20, 16]) {
+    for (const count of [40, 31]) {
       h.github.count = count;
       await h.tick(3);
       assert.deepEqual(h.started, [], `${count} waiting`);
     }
-    h.github.count = 15;
+    h.github.count = 30;
     await h.tick(3);
     assert.deepEqual(h.started, [A, B]);
   });
@@ -243,31 +320,104 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     assert.ok(h.health().every((q) => q.state === 'working'));
   });
 
-  it('is no alarm: hours later no queue is idle, no notice is sent and no stall is found', async () => {
+  it('is no alarm: hours later no queue is idle', async () => {
     const h = await queues({ start: 63 });
     for (let i = 0; i < 40; i++) await h.tick(5);
     assert.deepEqual(h.started, []);
-    assert.deepEqual(h.notes, []);
     assert.ok(h.health().every((q) => q.state === 'waiting'));
-    const scan = (queueRows: ReturnType<typeof h.health>) =>
+  });
+
+  it('after 60 minutes of one hold one notice goes out, with the count and the oldest wait', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    for (let i = 0; i < 11; i++) await h.tick(5);
+    assert.deepEqual(h.notes, [], '55 minutes');
+    for (let i = 0; i < 40; i++) await h.tick(5);
+    assert.equal(h.notes.length, 1, 'one for both queues, never again in this hold');
+    assert.match(h.notes[0]!, /since .*09:00.*63 checks.*oldest.*08:20/);
+  });
+
+  it('a new hold is said again, after its own 60 minutes', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    for (let i = 0; i < 13; i++) await h.tick(5);
+    assert.equal(h.notes.length, 1);
+    // No queue waits for 15 minutes (the owner paused both): the next hold needs its own 60 minutes.
+    h.github.count = 10;
+    await h.supervisor.control(1, 'pause');
+    await h.supervisor.control(2, 'pause');
+    await h.tick(15);
+    h.github.count = 63;
+    await h.supervisor.control(1, 'resume');
+    await h.supervisor.control(2, 'resume');
+    await h.tick(5);
+    for (let i = 0; i < 11; i++) await h.tick(5);
+    assert.equal(h.notes.length, 1);
+    await h.tick(5);
+    assert.equal(h.notes.length, 2);
+  });
+
+  it('quiet hours hold the notice; it is said after them if the hold goes on', async () => {
+    const h = await queues({ start: 63, language: 'it' });
+    h.quiet.on = true;
+    await h.tick();
+    for (let i = 0; i < 20; i++) await h.tick(5);
+    assert.deepEqual(h.notes, []);
+    h.quiet.on = false;
+    await h.tick(5);
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /63 controlli/);
+  });
+
+  it('silences its own late notices, never those of a queue that is not held', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    await h.tick(20);
+    const night = (queue: number) => ({ queue, from: '07:00', to: '15:00', batch: { steps: [A] } });
+    const scan = (rows: ReturnType<typeof h.health>, settings: object) =>
       scanStalls({
         now: new Date(h.at.now),
-        timeZone: 'Europe/Rome',
+        timeZone: 'UTC',
         nodes: h.nodes,
         jobs: [],
         queueAgents: [],
         green: new Map(),
         landers: new Set(),
         landCards: new Set(),
-        settings: { runs: [{ start: h.at.now - 2 * 3_600_000, agents: [] }] } as never,
+        settings: settings as never,
         health: [],
-        queues: queueRows,
+        queues: rows,
       });
-    assert.ok(scan([]).stalls.length > 0, 'the same state without the wait is a stall');
-    const busy = scan(h.health());
-    assert.deepEqual(busy.stalls, []);
-    for (const key of ['idle', 'queue:', 'night:', 'idle:queue:1'])
-      assert.ok(busy.unread.includes(key), `${key} is left as it was: no "moves again" line`);
+    const keys = (s: ReturnType<typeof scan>) => s.stalls.map((x) => x.key);
+    const nights = { nights: [night(1), night(3)] };
+    const day = '2030-01-08';
+    assert.deepEqual(keys(scan([], nights)), [`night:1:${day}`, `night:3:${day}`], 'without the hold both are late');
+    const held = scan(h.health(), nights);
+    assert.deepEqual(keys(held), [`night:3:${day}`]);
+    for (const key of ['idle', 'night:1:', 'idle:queue:1'])
+      assert.ok(held.unread.includes(key), `${key} is left as it was: no "moves again" line`);
+    assert.ok(!held.unread.includes('night:') && !held.unread.includes('night:3:'));
+    // A queue set for a time is none of the queues the supervisor holds.
+    const start = h.at.now - 2 * 3_600_000;
+    assert.deepEqual(keys(scan(h.health(), { runs: [{ start }] })), [`queue:${start}`]);
+    // The ready work held queues leave is no stall.
+    assert.deepEqual(keys(scan(h.health(), {})), []);
+  });
+
+  it('a verify step that ends in a records-only PR starts; one that may still write code waits', async () => {
+    const h = await queues({ start: 63, briefs: { [A]: `${VERIFY_BRIEF} #7 merged; confirm it` } });
+    await h.tick();
+    assert.deepEqual(h.started, [A]);
+    const code = await queues({ start: 63, briefs: { [A]: 'verify and close: #7 names it; do whatever is not' } });
+    await code.tick();
+    assert.deepEqual(code.started, []);
+  });
+
+  it('a verify step behind a coding step is picked while GitHub is busy', async () => {
+    const C = 'alpha:F-003-T01';
+    const h = await queues({ start: 63, first: [A, C], briefs: { [C]: `${VERIFY_BRIEF} #8 merged; confirm it` } });
+    await h.tick();
+    assert.deepEqual(h.started, [C]);
   });
 
   it('a count GitHub never gave holds nothing, and the log says so once', async () => {
@@ -290,7 +440,7 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
   });
 
   it('the limit is a setting', async () => {
-    const h = await queues({ start: 21, limit: 100 });
+    const h = await queues({ start: 41, limit: 100 });
     await h.tick();
     assert.deepEqual(h.started, [A, B]);
   });
