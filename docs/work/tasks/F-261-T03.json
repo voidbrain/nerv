@@ -43,5 +43,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-238-T06",
+      "kind": "distinct",
+      "why": "F-238-T06 accepts the landing area on the left (landers, trains, return lines) once F-238 is built; this one accepts the right column's panels, which wait for a Bricks dock and come later."
+    }
   ]
 }

@@ -374,7 +374,7 @@
   if (v === 'main') {
     const q = document.getElementById('queues'), a = document.getElementById('a14').getBoundingClientRect(), b = document.getElementById('b8').getBoundingClientRect(), o = q.getBoundingClientRect();
     const x1 = a.right - o.left, y1 = a.bottom - o.top - 16, x2 = b.left - o.left, y2 = b.top - o.top + 14;
-    q.insertAdjacentHTML('beforeend', `<svg class="links" width="${o.width}" height="${o.height}" aria-hidden="true"><path d="M${x1} ${y1} C ${x1 + 10} ${y1}, ${x2 - 10} ${y2}, ${x2} ${y2}" stroke="var(--muted)" stroke-width="1.5" fill="none" stroke-dasharray="4 3"/><circle cx="${x2}" cy="${y2}" r="3" fill="var(--muted)"/></svg>`);
+    q.insertAdjacentHTML('beforeend', `<svg class="links" width="${o.width}" height="${o.height}" aria-hidden="true"><path d="M${x1} ${y1} C ${x1 + 10} ${y1}, ${x2 - 10} ${y2}, ${x2} ${y2}" stroke="var(--muted)" stroke-width="2" fill="none" stroke-dasharray="4 3"/><circle cx="${x2}" cy="${y2}" r="3" fill="var(--muted)"/></svg>`);
   }
 </script>
 <script>(function(){
@@ -391,8 +391,8 @@ const T=[...m.querySelectorAll('.tcard:not(.none)')];T.forEach((t,i)=>{t.querySe
 s.setAttribute('width',o.width);s.setAttribute('height',o.height);const L=[...m.querySelectorAll('.lcard')],Q=[...m.querySelectorAll('.mcol')],T=[...m.querySelectorAll('[data-t]')];
 const links={NERV:['Q-01','Q-02','Q-03','Q-04'],Bricks:['Q-02'],Harness:['Q-01','Q-03']},col=['var(--accent)','var(--blue)','var(--info)'];const base=Math.max(...L.map(l=>r(l).y+r(l).h));let h='<defs>'+col.map((c,i)=>`<marker id="m${i}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:${c}"/></marker>`).join('')+'</defs>';
 const nl=document.querySelector('#mx .nowline');
-L.forEach((l,i)=>{const b=r(l),x=b.x+b.w/2,y=base+42-i*13,c=col[i],xs=[x];links[l.dataset.l].forEach(n=>{const q=Q.find(e=>e.dataset.q===n),k=r(q),px=k.x+k.w/2+(i-1)*16;xs.push(px);h+=`<path d="M${px} ${k.y}V${y}" style="stroke:${c};fill:none;stroke-width:1.5"/><circle cx="${px}" cy="${y}" r="2.5" style="fill:${c}"/>`});
-h+=`<path d="M${Math.min(...xs)} ${y}H${Math.max(...xs)}" style="stroke:${c};fill:none;stroke-width:1.5"/><path d="M${x} ${y}V${b.y+b.h+1}" marker-end="url(#m${i})" style="stroke:${c};fill:none;stroke-width:1.5"/>`;const t=r(T[i]);h+=`<path d="M${x} ${b.y}V${t.y+t.h+1}" marker-end="url(#m${i})" style="stroke:${c};fill:none;stroke-width:1.5"/>`});s.innerHTML=h})()</script><script>(function(){
+L.forEach((l,i)=>{const b=r(l),x=b.x+b.w/2,y=base+42-i*13,c=col[i],xs=[x];links[l.dataset.l].forEach(n=>{const q=Q.find(e=>e.dataset.q===n),k=r(q),px=k.x+k.w/2+(i-1)*16;xs.push(px);h+=`<path d="M${px} ${k.y}V${y}" style="stroke:${c};fill:none;stroke-width:2"/><circle cx="${px}" cy="${y}" r="2.5" style="fill:${c}"/>`});
+h+=`<path d="M${Math.min(...xs)} ${y}H${Math.max(...xs)}" style="stroke:${c};fill:none;stroke-width:2"/><path d="M${x} ${y}V${b.y+b.h+1}" marker-end="url(#m${i})" style="stroke:${c};fill:none;stroke-width:2"/>`;const t=r(T[i]);h+=`<path d="M${x} ${b.y}V${t.y+t.h+1}" marker-end="url(#m${i})" style="stroke:${c};fill:none;stroke-width:2"/>`});s.innerHTML=h})()</script><script>(function(){
 const v=new URLSearchParams(location.search).get('d')||'a';
 const P=(t,sub,body,o={})=>`<div class="pn ${body?'open':''} ${o.c||''}" style="${o.s||''}"><div class="pb"><span class="grip">⠿</span><span>${t}</span><span class="ell">${sub}</span><span class="x">${body?'▾':'▸'}</span>${o.x?'<span class="x">✕</span>':''}</div>${body?`<div class="pc" style="${o.h?'height:'+o.h+'px;overflow:hidden':''}">${body}</div><div class="hz"></div>`:''}</div>`;
 const wk='<div class="wk">'+['Thu','Fri','Sat','Sun','Mon','Tue','Wed'].map(d=>`<span class="muted">${d}</span>`).join('')+[[11,'🌙🧑'],[12,'🌙'],[13,'🌙🧑'],[14,''],[15,'🌙'],[16,'🧑'],[17,'']].map((d,i)=>`<b class="${i?'':'t'}">${d[0]}<small>${d[1]}</small></b>`).join('')+'</div>';
@@ -411,8 +411,8 @@ const L=[...m.querySelectorAll('.lcard')].map(r),T=[...m.querySelectorAll('.tcar
 B[4].insertAdjacentHTML('beforeend','<div class="fixn">↩ fixing 𖣂 #1965</div>');B[2].insertAdjacentHTML('beforeend','<div class="fixn">↩ fixing 🧱 #507</div>');B[1].insertAdjacentHTML('beforeend','<div class="sub" style="color:var(--warn)">↩ F-171-T05 carried from Q-01·14</div>');
 const b=B.map(r),R=7;
 const path=p=>{let d=`M${p[0][0]} ${p[0][1]}`;for(let i=1;i<p.length;i++){const[a,c,n]=[p[i-1],p[i],p[i+1]];if(!n){d+=`L${c[0]} ${c[1]}`;continue}const u=(f,t)=>{const l=Math.hypot(t[0]-f[0],t[1]-f[1]),k=Math.min(R,l/2)/l;return[f[0]+(t[0]-f[0])*k,f[1]+(t[1]-f[1])*k]};const q=u(c,a),w=u(c,n);d+=`L${q[0]} ${q[1]}Q${c[0]} ${c[1]} ${w[0]} ${w[1]}`}return d};
-const st=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="4.5" style="fill:var(--bg);stroke:${c};stroke-width:2.5"/>`;
-const line=(p,c,d='9 5')=>`<path d="${path(p)}" style="fill:none;stroke:var(--bg);stroke-width:7"/><path d="${path(p)}" style="fill:none;stroke:${c};stroke-width:3;stroke-linejoin:round;stroke-dasharray:${d};stroke-linecap:${d[0]=='0'?'round':'butt'}"/>`+st(...p[0],c)+((e,q)=>{const k=Math.sign(e[0]-q[0]);return `<path d="M${e[0]+k*2} ${e[1]}L${e[0]-k*9} ${e[1]-6}V${e[1]+6}Z" style="fill:${c};stroke:var(--bg);stroke-width:1.5"/>`})(p[p.length-1],p[p.length-2]);
+const st=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="4.5" style="fill:var(--bg);stroke:${c};stroke-width:2"/>`;
+const line=(p,c,d='9 5')=>`<path d="${path(p)}" style="fill:none;stroke:var(--bg);stroke-width:6"/><path d="${path(p)}" style="fill:none;stroke:${c};stroke-width:2;stroke-linejoin:round;stroke-dasharray:${d};stroke-linecap:${d[0]=='0'?'round':'butt'}"/>`+st(...p[0],c)+((e,q)=>{const k=Math.sign(e[0]-q[0]);return `<path d="M${e[0]+k*2} ${e[1]}L${e[0]-k*9} ${e[1]-6}V${e[1]+6}Z" style="fill:${c};stroke:var(--bg);stroke-width:1.5"/>`})(p[p.length-1],p[p.length-2]);
 const now=r(m.querySelector('.nowline')),yl=now.y-3,red='var(--danger)';const g1=L[0].r+13,g2=L[1].r;
 let h='';
 h+=line([[T[2].r,T[2].y+20],[g2+17,T[2].y+20],[g2+17,b[2].y+16],[b[2].r,b[2].y+16]],red);
