@@ -54,7 +54,7 @@ import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
-import { ActionStillRunning, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   guardActionDuplicates,
   type ActReply,
@@ -121,13 +121,9 @@ function gateFailure(e: unknown, isRead: boolean): string {
   // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
   if (e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE) return e.message;
   if (e instanceof ActionStillRunning || e instanceof ActionOutcomeUnknown) return isRead ? READ_LOST : GATE_UNKNOWN;
-  // Before the action was sent: timed out, queue full, not ready, or the process is gone (process-client.ts). Any other
-  // plain error is the gate refusing the action's shape, which may ask the cloud (F-155-T03).
-  const notStarted =
-    e instanceof RpcFault
-      ? [-32001, -32004, -32006].includes(e.code)
-      : e instanceof Error && e.message.endsWith(' process unavailable.');
-  if (notStarted) return GATE_NOT_STARTED;
+  // Before the action was sent: timed out, queue full, not ready, or the process is gone. Any other error is the gate
+  // refusing the action's shape, which may ask the cloud (F-155-T03).
+  if (e instanceof RpcFault && [-32001, -32004, -32006, PROCESS_GONE].includes(e.code)) return GATE_NOT_STARTED;
   return GATE_MALFORMED;
 }
 /** The recorded error of an answer that was not one JSON action, question or reply: its repeat is invalid-after-repair. */
