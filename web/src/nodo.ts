@@ -165,7 +165,12 @@ export class Nodo {
     if (!d || d.refused) return;
     const res = (await this.request('voice/confirm', {
       method: 'POST',
-      body: JSON.stringify({ transcript: d.transcript, confirmed: tapped, language: d.language, requestId: this.pttRequest }),
+      body: JSON.stringify({
+        transcript: d.transcript,
+        confirmed: tapped,
+        language: d.language,
+        requestId: this.pttRequest,
+      }),
     })) as { result?: { reply?: string; text?: string } };
     this.pttDraft.set(null);
     this.pttTranscript.set('');
