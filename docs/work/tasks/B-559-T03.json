@@ -2,13 +2,14 @@
   "version": 1,
   "id": "B-559-T03",
   "parent": "B-559",
-  "title": "The browser tests close Chrome themselves instead of ending it with a signal",
+  "title": "The browser tests leave no Chrome folders: Playwright's headless shell where it can be used, else Chrome closed properly",
   "goal": "A browser test leaves nothing in the temporary folder, so there is nothing to clean up",
   "status": "planned",
   "acceptance": [
-    "Test failing first: after a run of test/fixtures/browser.mjs the socket folder its Chrome made (found through the profile's own SingletonSocket link, so other runs do not count) is gone. Skipped where no Chrome is installed",
-    "One shared way to close, used by test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs and test/diyfpv-read.browser.mjs: the DevTools command Browser.close, then SIGTERM after a few seconds without an exit, then SIGKILL; a test that fails halfway or loses its connection still ends its Chrome. tools/render-icons.mjs lets Chrome end by itself and needs no change",
-    "2026-12-22 (clay-agent), why, one run each with Chrome in temporary folders of my own: SIGTERM and SIGKILL left the socket folder, Browser.close left none, after 0.1 to 0.3 seconds; Playwright's own Chrome for Testing the same. The option of B-559-T01 stays: a test killed from outside cannot close its Chrome"
+    "First, ten runs each of a short and a long browser test on the Mac with: the installed Chrome closed by the DevTools command Browser.close, and Playwright's headless shell (through CHROME_BIN). Recorded: folders left, time, and whether every browser test still passes. The one that leaves nothing is taken; if the headless shell, the step says how a Mac without it gets it or falls back",
+    "Test failing first: after a run of test/fixtures/browser.mjs the socket folder its Chrome made (found through the profile's own SingletonSocket link, so other runs do not count) is gone, or none was made",
+    "One shared way to start and end the browser, used by test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs and test/diyfpv-read.browser.mjs; a test that fails halfway or loses its connection still ends its browser: SIGTERM after a few seconds, then SIGKILL",
+    "2026-12-22 (clay-agent), why, few runs, in temporary folders of my own: SIGTERM or SIGKILL left the socket folder each time (4 of 4). Browser.close left nothing after 12 or 100 seconds (3 of 3), but 2 seconds after the start it left the folders (3 of 3; two took 10 seconds and exited with 2). Playwright's headless shell made none, ended either way (one run each); its Chrome for Testing makes the same folder. The option of B-559-T01 stays"
   ],
   "dependsOn": [
     "B-559-T01"
@@ -31,10 +32,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "2.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "agentHours": 2.5
   },
   "category": "code",
   "prs": [],
