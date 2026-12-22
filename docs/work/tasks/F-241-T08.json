@@ -29,7 +29,8 @@
     "web/src/forecast-store.ts",
     "web/src/live-index-card.ts",
     "test/workshop-river-returns.browser.mjs",
-    "test/fixtures/river-mock.mjs"
+    "test/fixtures/river-mock.mjs",
+    "docs/work/tasks/F-241-T03.json"
   ],
   "capabilities": [
     "bounded-edit"

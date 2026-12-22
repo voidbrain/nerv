@@ -2,13 +2,13 @@
   "version": 1,
   "id": "F-241-T03",
   "parent": "F-241",
-  "title": "NERV reads review state and shows it on the River PR chip and batch landing line",
-  "goal": "NERV reads review state and shows it on the River PR chip and batch landing line",
+  "title": "NERV reads review state and shows it on the River landing board's PR line and the batch landing line",
+  "goal": "NERV reads review state and shows it on the River landing board's PR line and the batch landing line",
   "status": "planned",
   "acceptance": [
-    "A failing test first: NERV reads each PR's review class, the marker verdicts and GitHub's reviewDecision (added to PR_VIEW_FIELDS in src/pr-state.ts), across the PR reader and the River data",
-    "The River PR chip and the batch landing line say needs review, review running, approved ✓, changes ✋, or outdated when the head moved after the review; browser tests en and it, axe, 390 and 1440 px",
-    "Bricks first: bx-river's RiverPrCell (Bricks 0.36.0) has label, state, checks and merged but no review field, so the chip waits on 🧱 Bricks:F-033-T42"
+    "A failing test first: NERV reads each PR's review class and the marker verdicts' other states (sent back is read since F-241-T08), across the PR reader and the River data",
+    "The PR line on the River's landing board and the batch landing line say needs review, review running, approved ✓, changes ✋, or outdated when the head moved after the review; browser tests en and it, axe, 390 and 1440 px",
+    "Bricks first: the landing board's PR line says approved, review running and outdated in the host's words with 🧱 Bricks:F-033-T42 (rewritten 2026-12-22: the River no longer draws the PR cell the first text named)"
   ],
   "dependsOn": [
     "F-241-T01",

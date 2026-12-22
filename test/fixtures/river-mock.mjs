@@ -96,7 +96,8 @@ export async function riverMock({
         }),
       );
     }
-  for (const n of nodes) if (openPrs[n.id]) n.prs = openPrs[n.id].map((number) => ({ number, state: 'open', ci: null }));
+  for (const n of nodes)
+    Object.assign(n, { prs: (openPrs[n.id] ?? []).map((number) => ({ number, state: 'open', ci: null })) });
   if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
