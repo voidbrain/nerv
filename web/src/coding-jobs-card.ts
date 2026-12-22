@@ -348,13 +348,13 @@ export class CodingJobsCard {
     }
   }
 
-  /** Open PR: the existing coding.push_pr card with the job's branch; merging stays merge-when-green. */
   /** B-565: that the diff hides secret values: said beside it and on the PR's card, so nobody approves unaware. */
   protected hiddenNote(v: JobView): string {
     const t = this.t();
     return v.hidden ? (v.hidden === 1 ? t.cjHiddenOne : t.cjHidden.replace('{n}', String(v.hidden))) : '';
   }
 
+  /** Open PR: the existing coding.push_pr card with the job's branch; merging stays merge-when-green. */
   protected openPr(job: CodingJobSummary, v: JobView): void {
     void this.act(
       'coding.push_pr',

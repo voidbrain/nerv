@@ -209,24 +209,25 @@ export function redactDiff(diff: string): { text: string; hidden: number } {
     if (shown !== lines[at]) hidden++;
     lines[at] = shown;
     if (!head) continue;
-    // The counts say where the hunk ends: a removed line can look like a file's header ("--- x").
+    // The counts say where the hunk ends: a removed line can look like a file's header ("--- x"). An unchanged empty
+    // line can come without its space (diff.suppressBlankEmpty).
     let old = Number(head[1] ?? 1);
     let now = Number(head[2] ?? 1);
     const start = at + 1;
     while (at + 1 < lines.length && (old > 0 || now > 0 || lines[at + 1]!.startsWith('\\'))) {
       const sign = lines[++at]![0];
-      if (sign === '-' || sign === ' ') old--;
-      if (sign === '+' || sign === ' ') now--;
+      if (sign !== '+' && sign !== '\\') old--;
+      if (sign !== '-' && sign !== '\\') now--;
     }
     const hunk = lines.slice(start, at + 1);
     const found = hunk.map((): [number, number][] => []);
     for (const side of ['-', '+']) {
-      const own = hunk.flatMap((line, i) => (line[0] === side || line[0] === ' ' ? [i] : []));
+      const own = hunk.flatMap((line, i) => ([side, ' ', undefined].includes(line[0]) ? [i] : []));
       const spans = secretSpans(own.map((i) => hunk[i]!.slice(1)).join('\n'));
       let from = 0;
       let first = 0;
       for (const i of own) {
-        const size = hunk[i]!.length - 1;
+        const size = hunk[i]!.slice(1).length;
         while (first < spans.length && spans[first]![1] <= from) first++;
         for (let s = first; s < spans.length && spans[s]![0] < from + size; s++) {
           const span: [number, number] = [Math.max(spans[s]![0] - from, 0), Math.min(spans[s]![1] - from, size)];
