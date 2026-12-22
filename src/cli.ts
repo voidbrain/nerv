@@ -97,7 +97,7 @@ import {
 import { composeBrief, gatherBrief } from './brief.ts';
 import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { KajiLink, PRINT_LABELS_FEATURE } from './kaji-link.ts';
+import { KajiLink, PRINT_COLOUR_FEATURE, PRINT_LABELS_FEATURE } from './kaji-link.ts';
 import {
   coordinatorChannelAuthority,
   coordinatorLeaseService,
@@ -1176,6 +1176,7 @@ try {
                 (base, message) => link.sendPartTransfer(base, message),
                 content,
                 runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
+                runtime.peerHasFeature(pending.base, PRINT_COLOUR_FEATURE),
               ),
             );
             runtime.useRemotePrinter(

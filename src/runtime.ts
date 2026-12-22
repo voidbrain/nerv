@@ -190,8 +190,8 @@ import {
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
-import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
@@ -485,7 +485,7 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
+    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
     const pending = await this.approvals(20).catch(() => []);
@@ -1942,6 +1942,11 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return runnerLastStarts(this.healthDb!);
   }
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage. */
+  codexLimitHit(): CodexLimitHit | null {
+    this.orderDrafts();
+    return codexLimitHit(this.healthDb!);
+  }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
     this.orderDrafts();
@@ -2047,8 +2052,9 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would.
-      cancelCard: (id) => this.decide(id, 'reject', 'api'),
+      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
+      // its own source, so the ledger does not say someone declined it.
+      cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
       coverBatch: (params) =>

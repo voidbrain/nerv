@@ -1193,6 +1193,13 @@ export class QueueStore {
     return reasons;
   }
 
+  /** B-441-T01: why the queue's last freeze found nothing to run, as kept; none when it is in no stuck spell. */
+  keptStuck(queue: number): StuckReason[] {
+    const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
+      { reasons: string } | undefined;
+    return row ? (JSON.parse(row.reasons) as StuckReason[]) : [];
+  }
+
   /** B-435-T04: forgets the queue's stuck spell, said or not. */
   dropStuck(queue: number): void {
     this.db.prepare('DELETE FROM queue_stuck WHERE queue = ?').run(queue);

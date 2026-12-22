@@ -116,8 +116,10 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
  * gets only gcode3mfPath and material, which an older printer.start accepts.
  */
 export const PRINT_LABELS_FEATURE = 'print-labels-v1';
+/** B-497-T05: this base's printer.start takes the colour label too. */
+export const PRINT_COLOUR_FEATURE = 'print-colour-v1';
 /** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
-export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE];
+export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE];
 /** B-497-T01: a base said `feature` in a heartbeat heard within the online window. */
 export const featureHeard = (
   heard: { features: string[]; at: number } | undefined,
