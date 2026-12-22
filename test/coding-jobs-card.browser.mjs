@@ -39,11 +39,13 @@ test('the Coding jobs card streams a running job’s redacted output until it en
   let say = () => {};
   /** @type {() => void} */
   let finish = () => {};
+  let jobFolder = '';
   const finished = new Promise((r) => (finish = () => r(undefined)));
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-    runnerFor: () => async (_w, _p, _s, onOutput) => {
+    runnerFor: () => async (folder, _p, _s, onOutput) => {
+      jobFolder = folder;
       say = (t) => onOutput?.(t);
       await finished;
       return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
@@ -165,6 +167,20 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         `!!document.querySelector('${row} .toggle') && document.querySelector('${row} .toggle').getAttribute('aria-expanded') === 'false'`,
         30000,
       );
+      // B-565: a commit with an invented token; the job view and the PR's card say that a value is hidden.
+      writeFileSync(join(jobFolder, 'b.txt'), 'shown\nghp_inventedINVENTED0123456789ABCD\n');
+      execFileSync('git', ['-C', jobFolder, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        jobFolder,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'b',
+      ]);
       await evaluate(`document.querySelector('${row} .toggle').click()`);
       await until(
         `document.querySelector('${row} [data-testid="cj-output"]')?.textContent.includes('installing')`,
@@ -175,6 +191,10 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       // Ended, no PR: Open PR (the coding.push_pr card) and Ask for changes; never a merge button.
       await until(`!!document.querySelector('${row} [data-testid="cj-open-pr"]')`, 10000);
       assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /no PR yet/);
+      assert.match(
+        await evaluate(`document.querySelector('${row} [data-testid="cj-hidden"]').textContent`),
+        /1 secret value hidden in these changes/,
+      );
       assert.equal(
         await evaluate(
           `[...document.querySelectorAll('nerv-coding-jobs-card button')].some((b) => /merge/i.test(b.textContent))`,
@@ -187,6 +207,8 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         10000,
       );
       assert.ok(pendingTools().includes('coding.push_pr'));
+      const cards = store.db.prepare("SELECT args FROM actions WHERE tool = 'coding.push_pr'").all();
+      assert.match(JSON.stringify(cards), /1 secret value hidden in these changes/);
       await evaluate(
         `(() => { const t = document.querySelector('${row} [data-testid="cj-change-text"]'); t.value = 'rename the helper'; })()`,
       );

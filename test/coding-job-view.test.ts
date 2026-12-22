@@ -147,6 +147,78 @@ describe('F-090-T11 coding job view data', () => {
     }
   });
 
+  // B-565, review: the owner approves the diff the page shows, so what is hidden never takes other lines with it.
+  /** A job whose files change from `before` to `after`, as the page sees it. */
+  function viewOf(before: Record<string, string>, after: Record<string, string>, gh: GhRunner = () => '{}') {
+    const { repoPath, worktree, jobId } = makeJob();
+    for (const files of [before, after]) {
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(worktree, name), text);
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', 'files');
+      if (files === before) git(repoPath, 'merge', '-q', '--ff-only', `coding/${jobId}`);
+    }
+    return readCodingJobView(findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!, gh);
+  }
+  const KEY_LINES = Array.from({ length: 9 }, (_, i) => `Inv${i}ented`.padEnd(64, 'aB3+/xY9'));
+
+  it('a private key with no last line hides no other file, and no code after it in its own', () => {
+    const view = viewOf(
+      { 'README.txt': 'Start\n' },
+      {
+        'a.txt': 'Text naming the line -----BEGIN PRIVATE KEY----- only\nafter the name\n',
+        'k.txt': `-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\nafter the key\n`,
+        'z.ts': 'export const shown = 1;\n',
+      },
+    );
+    assert.match(view.diff, /\+after the name\n/);
+    assert.match(view.diff, /\+after the key\n/);
+    assert.match(view.diff, /\+\+\+ b\/z\.ts\n@@ .*\n\+export const shown = 1;/);
+    assert.doesNotMatch(view.diff, /Inv\dented/);
+    assert.equal(view.hidden, 2);
+  });
+
+  it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
+    const yml = 'password:\n  hunter1INVENTED\nkept: 1\n';
+    const json = '{\n  "password":\n    "hunter1INVENTED"\n}\n';
+    const view = viewOf(
+      { 'c.yml': yml, 'c.json': json },
+      { 'c.yml': yml.replace('1I', '2I'), 'c.json': json.replace('1I', '2I') },
+    );
+    assert.doesNotMatch(view.diff, /INVENTED/);
+    assert.match(view.diff, / password:\n-  \[redacted\]\n\+  \[redacted\]\n kept: 1\n/);
+    assert.match(view.diff, / {3}"password":\n- {4}"\[redacted\]"\n\+ {4}"\[redacted\]"\n \}/);
+    assert.equal(view.hidden, 4);
+    assert.equal(viewOf({ 'a.txt': '1\n' }, { 'a.txt': '[redacted]\n' }).hidden, 0);
+  });
+
+  it('hides a part of a private key whose first line the diff does not show, not a list of hashes', () => {
+    const file = (changed: string) =>
+      ['-----BEGIN PRIVATE KEY-----', ...KEY_LINES.with(4, changed), '-----END PRIVATE KEY-----', ''].join('\n');
+    const hashes = (n: string) => Array.from({ length: 9 }, (_, i) => (i === 4 ? n : String(i)).repeat(64)).join('\n');
+    const view = viewOf(
+      { 'k.pem': file(KEY_LINES[4]!), 'sums.txt': hashes('a') },
+      { 'k.pem': file('Changed'.padEnd(64, 'aB3+/xY9')), 'sums.txt': hashes('b') },
+    );
+    assert.doesNotMatch(view.diff, /Inv\dented|Changed/);
+    assert.match(view.diff, /-\[redacted\]\n\+\[redacted\]\n/);
+    assert.match(view.diff, /-a{64}\n\+b{64}\n/);
+  });
+
+  it('reads a removed line that looks like a file header as a line of its hunk', () => {
+    const view = viewOf({ 'q.sql': '-- password:\n-- x\nselect 1;\n' }, { 'q.sql': 'select 1;\n' });
+    assert.match(view.diff, /\n--- password:\n/);
+    assert.match(view.diff, /\n select 1;\n/);
+  });
+
+  it('hides a secret in the name of a check, and says when a document was cut', () => {
+    const secret = 'ghp_inventedINVENTED0123456789ABCD';
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'long.md': 'word '.repeat(60_000) }, () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', statusCheckRollup: [{ name: secret, status: 'x' }] }),
+    );
+    assert.equal(view.checks[0]!.name, '[redacted]');
+    assert.match(view.docs.find((d) => d.path === 'long.md')!.html, /\[document truncated\]/);
+  });
+
   it('reports no PR when gh finds none', () => {
     const { repoPath, jobId } = makeJob();
     const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
