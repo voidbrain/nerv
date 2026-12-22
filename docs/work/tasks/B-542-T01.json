@@ -4,13 +4,19 @@
   "parent": "B-542",
   "title": "A gate timeout is recorded as an unknown outcome, never as malformed",
   "goal": "A gate timeout is recorded as an unknown outcome, never as malformed",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
-    "A gate call with an unknown outcome is recorded as such (or its recorded action is read back), never as malformed, and the planner does not repeat it; an error before the action was sent says so; failing test first with a stalled nervous process, en and it."
+    "A gate call with an unknown outcome is recorded as such (or its recorded action is read back), never as malformed, and the planner does not repeat it; an error before the action was sent says so; failing test first with a stalled nervous process, en and it.",
+    "2026-12-22: touches the approval gate, so a security review follows before it lands (coordinator)."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/runtime-planning.ts",
+    "src/runtime-approvals.ts",
+    "src/misato.ts",
+    "src/rpc.ts",
+    "test/gate-unknown-outcome.test.ts",
+    "docs/work/tasks/B-542-T01.json"
   ],
   "capabilities": [
     "bounded-edit"
