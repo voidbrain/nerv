@@ -2002,3 +2002,44 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
     assert.equal(h.agents.length, 2);
   });
 });
+
+
+// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run.
+describe('B-479 a queue count change asks only for the queue it adds', { skip: process.platform === 'win32' }, () => {
+  it('two approved queues keep their approval when a third is added and removed again', async () => {
+    const h = setup();
+    const s = h.store.forecastSettings();
+    s.save({
+      queues: 2,
+      runs: [
+        { runner: 'claude', model: 'default', start: 'now' },
+        { runner: 'codex', model: 'default', start: 'now' },
+      ],
+    });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    h.hold();
+    await h.supervisor.tick();
+    for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
+      h.store.decide(card.approvalId, 'approve', 'telegram');
+    const grants = () =>
+      h.store.db
+        .prepare("SELECT queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
+        .all()
+        .map((g) => ({ ...g }));
+    const both = [
+      { queue: 1, runner: 'claude' },
+      { queue: 2, runner: 'codex' },
+    ];
+    assert.deepEqual(grants(), both);
+    const cards = h.of('queue.allow').length;
+
+    for (const queues of [3, 2]) {
+      s.save({ ...s.get(), queues });
+      await h.supervisor.settingsSaved(false);
+      await h.supervisor.tick();
+      assert.deepEqual(grants(), both, `with ${queues} queues both approvals hold`);
+      assert.equal(h.of('queue.allow').length, cards, `with ${queues} queues nothing is asked again`);
+    }
+  });
+});
