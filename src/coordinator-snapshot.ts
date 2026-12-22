@@ -37,6 +37,9 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'alert_episodes',
   'alert_reads',
   'daily_briefs',
+  // F-249-T02: each notice's level and the days a digest went out, so a new main repeats none.
+  'delivery_levels',
+  'notice_digests',
   'approval_deliveries',
   'kaji_outbox',
   'kaji_outbox_pilots',
