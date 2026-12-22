@@ -44,6 +44,8 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
     @Published var serviceBusy = false
     @Published var controlStatus = ""
     lazy var notifications: NotificationCenterSink = SystemNotifications()
+    /// The warning stays until notifications are turned on again, also after a failed read in between.
+    private var historyChanged = false
     var notificationEngine = NotificationEngine(storage: CheckpointFile())
     private let login: LoginItemControlling = SystemLoginItem()
     var service = UserServiceController()
@@ -90,7 +92,7 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
             guard doctor.runtimeId == credential.runtimeId else { throw NativeError.identityMismatch }
             let page = try JSONDecoder().decode(InboxPage.self, from: await connection.request("/api/inbox/page?after=0&limit=1", token: credential.token))
             try notificationEngine.baseline(credential.runtimeId, head: page.head)
-            notificationsEnabled = true; notificationStatus = "Notifiche attive: nuovi messaggi e richieste di revisione"
+            historyChanged = false; notificationsEnabled = true; notificationStatus = "Notifiche attive: nuovi messaggi e richieste di revisione"
         } catch { notificationStatus = error.localizedDescription; notificationsEnabled = false }
     }
     func errorMessage(_ error: Error) -> String {
@@ -110,7 +112,7 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
             NativeError.expired.message(language: "it"): NativeError.expired.message(language: "en"),
         ]
         if let translated = nativeMap[text] { return translated }
-        return ["Rinnova abbinamento":"Renew pairing", "Rinnovo non confermato. Controlla i client; usa un nuovo invito per recuperare l’abbinamento.":"Renewal not confirmed. Inspect clients; use a new invitation to recover pairing.", "NERV non connesso":"NERV disconnected", "NERV abbinato":"NERV paired", "NERV connesso":"NERV connected", "Promemoria non disponibili. Aggiorna per riprovare.":"Reminders unavailable. Refresh to retry.", "Abbinamento locale rimosso":"Local pairing removed", "Genera un invito con npm start -- pair e incollalo qui.":"Generate an invitation with npm start -- pair and paste it here.", "Invito privato":"Private invitation", "Abbina NERV":"Pair NERV", "Apri spazio web":"Open workspace", "Aggiorna stato":"Refresh status", "Rimuovi abbinamento locale":"Forget local pairing", "Chiudere questa app lascia NERV in esecuzione.":"Quitting this app leaves NERV running.", "Esci dal companion":"Quit companion", "Ora locale del Mac":"Mac local time", "Servizio NERV di questo Mac":"NERV service on this Mac", "Il servizio locale non corrisponde al NERV abbinato.":"The local service does not match the paired NERV.", "Notifiche disattivate":"Notifications off", "Notifiche attive: nuovi messaggi e richieste di revisione":"Notifications on: new messages and review requests", "Disattiva notifiche":"Turn notifications off", "Attiva notifiche da ora":"Enable notifications from now", "Cronologia cambiata: controlla la casella":"History changed: check the inbox", "Servizio caricato":"Service loaded", "Servizio non caricato o non accessibile":"Service not loaded or unavailable", "Avvia NERV":"Start NERV", "Ferma NERV…":"Stop NERV…", "Ferma NERV":"Stop NERV", "Annulla":"Cancel", "Avvio al login attivo":"Launch at login enabled", "Avvio al login: approvazione richiesta":"Launch at login requires approval", "Avvio al login non attivo":"Launch at login not enabled", "Disattiva avvio al login":"Disable launch at login", "Avvia companion al login":"Launch companion at login", "Apri impostazioni login":"Open login settings", "Fermare il servizio NERV? I promemoria attendono il riavvio.":"Stop the NERV service? Reminders will wait until it restarts."][text] ?? text
+        return ["Rinnova abbinamento":"Renew pairing", "Rinnovo non confermato. Controlla i client; usa un nuovo invito per recuperare l’abbinamento.":"Renewal not confirmed. Inspect clients; use a new invitation to recover pairing.", "NERV non connesso":"NERV disconnected", "NERV abbinato":"NERV paired", "NERV connesso":"NERV connected", "Promemoria non disponibili. Aggiorna per riprovare.":"Reminders unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare.":"Approval cards unavailable. Refresh to retry.", "Schede di approvazione e promemoria non disponibili. Aggiorna per riprovare.":"Approval cards and reminders unavailable. Refresh to retry.", "Abbinamento locale rimosso":"Local pairing removed", "Genera un invito con npm start -- pair e incollalo qui.":"Generate an invitation with npm start -- pair and paste it here.", "Invito privato":"Private invitation", "Abbina NERV":"Pair NERV", "Apri spazio web":"Open workspace", "Aggiorna stato":"Refresh status", "Rimuovi abbinamento locale":"Forget local pairing", "Chiudere questa app lascia NERV in esecuzione.":"Quitting this app leaves NERV running.", "Esci dal companion":"Quit companion", "Ora locale del Mac":"Mac local time", "Servizio NERV di questo Mac":"NERV service on this Mac", "Il servizio locale non corrisponde al NERV abbinato.":"The local service does not match the paired NERV.", "Notifiche disattivate":"Notifications off", "Notifiche attive: nuovi messaggi e richieste di revisione":"Notifications on: new messages and review requests", "Disattiva notifiche":"Turn notifications off", "Attiva notifiche da ora":"Enable notifications from now", "Cronologia cambiata: controlla la casella":"History changed: check the inbox", "Servizio caricato":"Service loaded", "Servizio non caricato o non accessibile":"Service not loaded or unavailable", "Avvia NERV":"Start NERV", "Ferma NERV…":"Stop NERV…", "Ferma NERV":"Stop NERV", "Annulla":"Cancel", "Avvio al login attivo":"Launch at login enabled", "Avvio al login: approvazione richiesta":"Launch at login requires approval", "Avvio al login non attivo":"Launch at login not enabled", "Disattiva avvio al login":"Disable launch at login", "Avvia companion al login":"Launch companion at login", "Apri impostazioni login":"Open login settings", "Fermare il servizio NERV? I promemoria attendono il riavvio.":"Stop the NERV service? Reminders will wait until it restarts."][text] ?? text
     }
     func pair() async {
         guard !busy else { return }; busy = true; defer { busy = false }
@@ -150,27 +152,38 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
                 updateStatus = doctor.update
             }
             await read(runtime: credential.runtimeId) { try await connection.request($0, token: credential.token) }
+        } catch is CancellationError {
         } catch { status = error.localizedDescription; updateStatus = nil; reminders = []; approvals = []; approvalsLoaded = false }
     }
     /// What the paired NERV holds for the owner, once its identity is checked. `get` reads one path.
     /// B-535-T04: each part is read on its own, so one the app rejects never holds back the others or the banners.
+    /// A cancelled read changes nothing more.
     func read(runtime: String, get: (String) async throws -> Data) async {
-        var problem: String?
         do {
             approvals = try NativeApproval.page(await get("/api/approvals?limit=5")); approvalsLoaded = true
-        } catch { approvals = []; approvalsLoaded = false; problem = error.localizedDescription }
+        } catch is CancellationError { return
+        } catch { approvals = []; approvalsLoaded = false }
+        var remindersLoaded = true
         do {
             let values = try JSONDecoder().decode([Reminder].self, from: await get("/api/reminders/pending"))
             reminders = Array(values.filter { $0.cancelled == nil && $0.delivered == nil }.prefix(5))
-        } catch { reminders = []; problem = "Promemoria non disponibili. Aggiorna per riprovare." }
-        status = problem ?? "NERV connesso"
+        } catch is CancellationError { return
+        } catch { reminders = []; remindersLoaded = false }
+        switch (approvalsLoaded, remindersLoaded) {
+        case (true, true): status = "NERV connesso"
+        case (false, true): status = "Schede di approvazione non disponibili. Aggiorna per riprovare."
+        case (true, false): status = "Promemoria non disponibili. Aggiorna per riprovare."
+        case (false, false): status = "Schede di approvazione e promemoria non disponibili. Aggiorna per riprovare."
+        }
         guard notificationsEnabled else { return }
         do {
             guard await notifications.allowed() else { throw NativeEventError.denied }
             let checkpoint = try notificationEngine.checkpoint(runtime)
             let suffix = checkpoint.id.map { "&afterId=\($0)" } ?? ""
             let page = try JSONDecoder().decode(InboxPage.self, from: await get("/api/inbox/page?after=\(checkpoint.sequence)\(suffix)&limit=5"))
-            if try await notificationEngine.consume(runtime: runtime, page: page, sink: notifications, language: language) { notificationStatus = "Cronologia cambiata: controlla la casella" }
+            if try await notificationEngine.consume(runtime: runtime, page: page, sink: notifications, language: language) { historyChanged = true }
+            notificationStatus = historyChanged ? "Cronologia cambiata: controlla la casella" : "Notifiche attive: nuovi messaggi e richieste di revisione"
+        } catch is CancellationError {
         } catch { notificationStatus = error.localizedDescription }
     }
     func forget() { do { try CredentialStore.forget(); credential = nil; paired = false; renewing = false; invitation = ""; serviceMatchesRuntime = nil; updateStatus = nil; reminders = []; approvals = []; approvalsLoaded = false; notificationsEnabled = false; pollTask?.cancel(); pollTask = nil; status = "Abbinamento locale rimosso" } catch { status = error.localizedDescription } }
