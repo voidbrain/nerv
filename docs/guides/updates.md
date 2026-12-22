@@ -28,11 +28,13 @@ On a base that is behind, NERV:
 1. fetches origin/main into the install folder and previews the update;
 2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched);
 3. stops the service, backs up the data, rehearses the update, builds, starts and verifies the new revision;
-4. starts the previous revision again when a step after the stop refuses.
+4. starts the previous revision again when the update is refused after the stop and nothing was changed.
 
 While it works, `nerv update` shows each step with its time: checking for a new version, waiting for coding jobs, fetching, checking the plan, stopping, copying the data, trying the new version on that copy, dependencies, build, start, health check. In a terminal the running step moves; in a log, with `--background` and in the updater's own log each step is a plain line when it starts and when it ends. `NO_COLOR` leaves out the colours. The Health page shows the same steps in the same words, in the language NERV is set to.
 
 It ends with `NERV is updated: <old> → <new>.`, or with the outcome, `Why:` and `Next:` lines that say what to do. When NERV was only slow to answer its health check, the first line says that nothing changed and to try again in a minute. The result also reaches the inbox once.
+
+When the outcome is `uncertain`, NERV may be stopped: follow the `Next:` lines. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
 
 ### A stop that did not finish
 
