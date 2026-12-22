@@ -7,6 +7,7 @@ import { afterEach, describe, it } from 'node:test';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 import { databasePath, readConfig } from '../src/config.ts';
 import { drainNotices } from '../src/drain-notices.ts';
+import { failingNow, FAILURES_FILE } from '../src/failure-tracker.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -261,6 +262,57 @@ describe('F-249-T02 the daily digest', () => {
     store.tick(at(2, '08:03'));
     assert.ok(messages(store).some((m) => m.includes('• INFO one')));
   });
+
+  for (const broken of ['table', 'config'] as const)
+    it(`failing for a whole day (${broken}) is one important notice and a line on Health, across restarts, until it works`, () => {
+      const home = makeHome();
+      const failures = join(home, FAILURES_FILE);
+      const config = join(home, 'config.json');
+      const healthy = readFileSync(config, 'utf8');
+      const run = (...times: Date[]) => {
+        const store = new Store(databasePath(home), undefined, { home });
+        try {
+          for (const t of times)
+            try {
+              store.tick(t);
+            } catch {
+              // An unreadable config stops the rest of the tick, as before.
+            }
+          return messages(store).filter((m) => m.startsWith('The daily digest'));
+        } finally {
+          store.close();
+        }
+      };
+      const error = console.error;
+      console.error = () => {};
+      try {
+        run(at(1, '09:00'));
+        if (broken === 'config') writeFileSync(config, '{');
+        const failing = (...times: Date[]) => {
+          if (broken === 'config') return run(...times);
+          const store = new Store(databasePath(home), undefined, { home });
+          store.db.exec('DROP TABLE notice_digests');
+          try {
+            for (const t of times) store.tick(t);
+            return messages(store).filter((m) => m.startsWith('The daily digest'));
+          } finally {
+            store.close();
+          }
+        };
+        assert.deepEqual(failing(at(2, '08:00'), at(2, '08:01'), at(2, '23:59')), []);
+        assert.deepEqual(failing(at(3, '00:01'), at(3, '07:59')), [], 'a new date is not a whole day');
+        assert.deepEqual(failingNow(failures), []);
+        const told = failing(at(3, '08:01'), at(3, '08:02'), at(3, '20:00'));
+        assert.equal(told.length, 1);
+        assert.match(told[0]!, /^The daily digest of notices failed for a whole day \(.+\); .*inbox/);
+        assert.equal(failingNow(failures).length, 1, 'on Health');
+        if (broken === 'config') writeFileSync(config, healthy);
+        assert.equal(run(at(4, '08:01')).length, 2, 'and once that it works again');
+        assert.deepEqual(failingNow(failures), []);
+      } finally {
+        console.error = error;
+      }
+    });
 
   it('keeps a closing sweep’s result, and says where the rest of a longer notice is', () => {
     const home = makeHome();
