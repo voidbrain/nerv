@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-555-T01",
+  "parent": "B-555",
+  "title": "readConfig takes an absolute path of its own platform, and the tests skipped for it run on Windows",
+  "goal": "readConfig takes an absolute path of its own platform, and the tests skipped for it run on Windows",
+  "status": "planned",
+  "acceptance": [
+    "On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
