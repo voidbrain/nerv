@@ -55,6 +55,9 @@ export interface MemoryCard {
 
 export type NeedCard = SingleCard | MemoryCard;
 
+/** The cards src/store-sorties.ts approves only by a tap in Telegram: a lane (F-223-T09), a queue card (B-545). */
+const TELEGRAM_ONLY = new Set(['lane.approve', 'queue.allow', 'queue.allow_night']);
+
 const WORDS = {
   en: {
     seats: { melchior: 'RULES', balthasar: 'PROTECT', casper: 'INTENT' } as Record<string, string>,
@@ -180,7 +183,7 @@ export function needCards(
       reason: a.reason,
       expires: a.expires,
       fix: a.tool === 'memory.remember' ? fixOf(a.args) : null,
-      approveOnlyIn: a.tool === 'lane.approve' ? w.approveInTelegram : null,
+      approveOnlyIn: TELEGRAM_ONLY.has(a.tool) ? w.approveInTelegram : null,
       land: a.tool === 'github.land_pr' && Number.isSafeInteger(a.args.pr) ? Number(a.args.pr) : null,
     };
   });

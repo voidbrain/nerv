@@ -24,6 +24,7 @@ import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
+import type { NoticeLevel } from './notice-levels.ts';
 import { landFailure } from './queue-land.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
@@ -85,7 +86,7 @@ try {
 const prPoller = new PrPoller(store.prThreads, undefined, {
   name: (naming) => nameOpenedPrAsync(naming),
   transient: transientPushError,
-  notify: (message) => store.addCodingJobNotice(message),
+  notify: (message) => store.addCodingJobNotice(message, undefined, undefined, 'info'),
 });
 prPoller.start();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
@@ -118,7 +119,9 @@ const resumeLimited = () => {
   resuming = true;
   void runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
-    notify: (message) => store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message).id,
+    notify: (message, level) =>
+      store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message, new Date(), undefined, { level })
+        .id,
   })
     .catch(() => console.error('Session-limit resume pass failed.'))
     .finally(() => {
@@ -326,6 +329,7 @@ process.on('message', (value: unknown) => {
         return store.addBrief(params.message as string, new Date(), params.day as string | undefined, {
           beforeStop: params.beforeStop === true,
           inboxOnly: params.inboxOnly === true,
+          ...(params.level ? { level: params.level as NoticeLevel } : {}),
         });
       case 'inbox.lastBrief':
         return store.lastBrief();

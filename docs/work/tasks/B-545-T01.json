@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "id": "B-545-T01",
+  "parent": "B-545",
+  "title": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
+  "goal": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
+  "status": "ready",
+  "acceptance": [
+    "Failing tests first, committed 2026-12-22: test/queue-control-reply.test.ts (fails: the answer waits for the supervisor's pass) and test/workshop-river-queue-feedback.browser.mjs (on #2392's River: all five cases fail in English and in Italian, each for its own reason)",
+    "Pause, Stop and Resume answer once the control is stored; the supervisor's pass goes on by itself",
+    "The menu changes at the click; the queue's head says NERV works on it until the service answers; a failure is said and the menu goes back",
+    "The controls follow the service: read again with the River's other live state (every 30 s) and after a change, so another tab, another device or the service itself shows without a reload",
+    "Controls that cannot be read are said, never drawn as a running queue; Pause and Stop are not offered on an unknown state",
+    "A queue whose queue.allow card waits carries the cause 'card' and the card's id in GET /api/queues/health; its head says it waits for the owner's approval and its menu opens the card. A link in the head itself needs a 🧱 Bricks part (bx-river draws a head's words as text): search Bricks first, a step there if none",
+    "The opened card says a queue card is approved in Telegram: src/needs-view.ts sets approveOnlyIn for lane.approve only, while src/store-sorties.ts refuses queue.allow and queue.allow_night outside Telegram, so the dashboard's Approve is offered and then refused",
+    "Italian and English, axe clean",
+    "2026-12-22: built locally on #2392's River; the review and the PR are open"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/i18n.ts",
+    "web/src/forecast-store.ts",
+    "web/src/queue-menu.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-idle.ts",
+    "src/needs-view.ts",
+    "test/queue-control-reply.test.ts",
+    "test/workshop-river-queue-feedback.browser.mjs",
+    "docs/work/records/B-545.md",
+    ".github/workflows/ci.yml",
+    "docs/test-capability-index.md",
+    "evals/gauntlet/runners.json",
+    "test/evaluation-runner.test.mjs",
+    "test/gauntlet.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed from the code read. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2436,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-221-T04",
+      "kind": "distinct",
+      "why": "F-221-T04 adds buttons and states to the River and the graph; B-545-T01 makes the existing menu tell the truth"
+    },
+    {
+      "step": "B-430-T01",
+      "kind": "distinct",
+      "why": "B-430-T01 fixes a test that reads too early; B-545-T01 changes what the page shows"
+    },
+    {
+      "step": "F-185-T43",
+      "kind": "distinct",
+      "why": "F-185-T43 removes an idle queue from the River"
+    }
+  ]
+}
