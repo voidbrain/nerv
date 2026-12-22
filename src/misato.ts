@@ -258,6 +258,14 @@ export function doneReply(language: 'it' | 'en', ran: { tool: string; args: Reco
     .join(', ');
   return language === 'it' ? `Fatto: ${what}.` : `Done: ${what}.`;
 }
+/** B-542: what the owner reads when an action's answer was lost and the model proposes that tool again: it is not run. */
+export function unknownReply(language: 'it' | 'en', tool: string, args: Record<string, unknown>): string {
+  const about = toolAboutText(tool, args);
+  const what = tool + (about ? ` (“${about.slice(0, 120)}”)` : '');
+  return language === 'it'
+    ? `Non so se ${what} è andata a buon fine: la risposta non è arrivata. Non la ripeto; controlla prima di chiederla di nuovo.`
+    : `I do not know whether ${what} was done: no answer came back. I will not repeat it; check before you ask again.`;
+}
 /** B-176: a read the model ran twice without answering: the owner gets its result, shortened to fit, never a bare Done. */
 export function readResultReply(language: 'it' | 'en', tool: string, result: unknown): string {
   const head = language === 'it' ? `Ecco il risultato di ${tool}:` : `Here is the result of ${tool}:`;
