@@ -93,6 +93,36 @@ describe('B-132: executors that answer later', () => {
     });
   });
 
+  it('B-436-T03: any executor that never answers leaves its outcome unknown, in the trace and for the other base', async () => {
+    await withStore(async (store) => {
+      store.executorTimeoutMs = 50;
+      Object.assign(store, { gmail: fakeGmail(() => new Promise(() => {})) });
+      (
+        store as unknown as { sortiesController: { assertWorkerAuthority: () => void } }
+      ).sortiesController.assertWorkerAuthority = () => {};
+      const session = randomUUID();
+      const { epoch } = store.workerJobs.open('NERV-01', session);
+      const { lease } = store.workerJobs.claim(
+        'NERV-01',
+        { id: randomUUID(), request: 'send it', tool: 'gmail.send', args: {} },
+        { session, epoch, expires: Date.now() + 60_000 },
+      ) as { lease: Parameters<Store['workerJobs']['finish']>[0] };
+      const sortie = store.ledger.openSortie(OWNER_SOURCE, 'send the invoice mail', 'trusted');
+      const card = store.runAction(sortie, {
+        tool: 'gmail.send',
+        stage: 'production',
+        args: { to: 'someone@example.test', subject: 'Invoice', body: 'Neutral.' },
+      });
+      store.workerJobs.bindApproval(lease, card.approvalId!, card);
+      await settle(store.decide(card.approvalId!, 'approve', 'owner'));
+      assert.equal(finishedPayload(store, sortie)?.unknown, true);
+      const { result } = store.db.prepare('SELECT result FROM worker_jobs WHERE id=?').get(lease.id) as {
+        result: string;
+      };
+      assert.equal((JSON.parse(result) as { outcome: string }).outcome, 'uncertain');
+    });
+  });
+
   it('a worker-bound card finishes its worker job with the settled outcome; a job released meanwhile is no error, another failure is logged', async (t) => {
     const logged = t.mock.method(console, 'error', () => {});
     for (const mode of ['ok', 'released', 'broken'] as const) {
