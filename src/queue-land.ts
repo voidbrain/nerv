@@ -98,8 +98,14 @@ export function prSentBack(row: Record<string, unknown>): { reason: string | nul
  */
 export function firstFinding(body: string): string | null {
   // Cut first: hiding secrets alone takes seconds on 60,000 characters made for it.
-  const start = body.length > READ ? body.slice(0, body.slice(0, READ).search(/\s\S*$/) + 1) : body;
+  let start = body;
+  if (body.length > READ) {
+    start = body.slice(0, body.slice(0, READ).search(/\s\S*$/) + 1);
+    // A quoted secret may have spaces: with a quote still open, up to that quote.
+    if (start.split('"').length % 2 === 0) start = start.slice(0, start.lastIndexOf('"'));
+  }
   const text = redactOutput(start)
+    .replace(/[^\S\n]*\n(?:[^\S\n]*\n)+/g, '\n\n')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^\s*(?:Review verdict:.*|head\s+[0-9a-f]{40}|Reviewer:.*|Findings:?)\s*$/gm, '')
     .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '');
