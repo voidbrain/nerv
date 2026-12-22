@@ -47,7 +47,7 @@ const TITLE = 300;
 /** Files and failing tests listed per action. */
 const LISTED = 20;
 /** One part of a read, in bytes: within what the processes pass on (64 KB) and what the page holds (readOutputEvents). */
-const PART = 32 * 1024;
+export const ACTIONS_PART = 32 * 1024;
 const TEST_COMMAND = /\b(?:npm (?:run )?test|node --test|pytest|jest|vitest|cargo test|go test)\b/;
 const SEARCH_TOOLS = new Set(['Grep', 'Glob']);
 
@@ -310,7 +310,7 @@ export class JobEvents {
     let listed = LISTED;
     let clean = redactEvent(event, listed);
     // A part holds at least one action whole: one too large for it, with its odd characters, lists fewer.
-    while (size(clean) > PART && listed) clean = redactEvent(event, (listed >>= 1));
+    while (size(clean) > ACTIONS_PART && listed) clean = redactEvent(event, (listed >>= 1));
     const bytes = size(clean);
     const known = id === undefined ? undefined : this.kept.find((k) => k.id === id);
     if (known) {
@@ -334,11 +334,18 @@ export class JobEvents {
 
   /** F-216-T02: what is new or changed after `cursor`, oldest change first, up to one part. */
   since(cursor: number): JobActionsRead {
+    const { changes: _, ...read } = this.changesSince(cursor);
+    return read;
+  }
+
+  /** `since`, with the number of each action's last change, for the store: a reader's cursor goes on from it. */
+  changesSince(cursor: number): JobActionsRead & { changes: number[] } {
     const changed = this.kept.filter((k) => k.change > cursor).sort((a, b) => a.change - b.change);
     let total = 0;
-    const part = changed.filter((k) => (total += k.bytes) <= PART);
+    const part = changed.filter((k) => (total += k.bytes) <= ACTIONS_PART);
     return {
       actions: part.map((k) => ({ seq: k.seq, ...k.event })),
+      changes: part.map((k) => k.change),
       cursor: part.at(-1)?.change ?? cursor,
       earlier: this.earlier,
       more: part.length < changed.length,

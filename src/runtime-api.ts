@@ -520,6 +520,10 @@ export interface StoreApi {
   /** F-090-T10: the newest coding jobs this service ran. */
   codingJobList?():
     import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;
+  /** F-216-T08: a page of every coding job's runs, newest first. */
+  codingRuns?(
+    query: import('./coding-job-history.ts').CodingRunsQuery,
+  ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,

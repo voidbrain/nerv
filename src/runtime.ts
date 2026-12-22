@@ -1877,6 +1877,10 @@ export class Runtime implements StoreApi {
   async codingJobList() {
     return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
   }
+  /** F-216-T08: a page of every coding job's runs. */
+  async codingRuns(query: import('./coding-job-history.ts').CodingRunsQuery) {
+    return (await this.nervous.call('coding.runs', { ...query })) as import('./coding-job-history.ts').CodingRunsPage;
+  }
   async codingJobOutput(jobId: string, after: number) {
     return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
       import('./coding-job-output.ts').OutputRead | undefined;

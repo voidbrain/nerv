@@ -142,6 +142,22 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'coding.runs': {
+    type: 'object',
+    properties: {
+      q: { type: 'string', maxLength: 200 },
+      project: { type: 'string', maxLength: 200 },
+      agent: { type: 'string', maxLength: 200 },
+      result: { enum: ['running', 'finished', 'no-changes', 'failed', 'stopped'] },
+      by: { enum: ['queue', 'hand'] },
+      queue: { type: 'integer', minimum: 0, maximum: 99 },
+      since: { type: 'string', maxLength: 40 },
+      until: { type: 'string', maxLength: 40 },
+      limit: { type: 'integer', minimum: 1, maximum: 50 },
+      before: { type: 'string', maxLength: 200 },
+    },
+    additionalProperties: false,
+  },
   'coding.output': {
     type: 'object',
     required: ['jobId', 'after'],

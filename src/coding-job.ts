@@ -2021,6 +2021,28 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
   };
 }
 
+/**
+ * F-216-T08: what a job's branch came to, for the history: its commit, how many it has beyond its base and how many
+ * files they change. Git runs as in `jobBranchCommits`, without waiting on the event loop.
+ */
+export async function jobBranchWork(
+  repo: AllowedCodingRepo,
+  branch: string,
+): Promise<{ head: string; commits: number; files: number }> {
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = async (...args: string[]) =>
+    (await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env })).stdout.trim();
+  const remote = `refs/remotes/origin/${repo.defaultBranch}`;
+  const base = (await run('for-each-ref', '--format=%(refname)', remote)) || `refs/heads/${repo.defaultBranch}`;
+  const head = await run('rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+  const files = await run('diff', '--shortstat', '--no-ext-diff', '--no-textconv', `${base}...${head}`);
+  return {
+    head,
+    commits: Number(await run('rev-list', '--count', `${base}..${head}`)),
+    files: Number(/^(\d+) files? changed/.exec(files)?.[1] ?? 0),
+  };
+}
+
 /** B-476-T01: a test file: under a test folder, or named `*.test.*` / `*.spec.*`. */
 const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /** B-476-T01: records and prose, which may go in either commit. */

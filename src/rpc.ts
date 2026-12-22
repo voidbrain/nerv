@@ -104,6 +104,7 @@ export const communicationGraph = [
       'usage.cloudSpend',
       'coding.modelLeases',
       'coding.list',
+      'coding.runs',
       'coding.output',
       'coding.actions',
       'lanes.next',

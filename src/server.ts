@@ -35,6 +35,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { codingRunsQuery } from './coding-job-history.ts';
 import { validCodingJobId } from './coding-job-view.ts';
 import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
@@ -1536,6 +1537,18 @@ export function makeServer(
             ...(store.outsideAgentJobs?.() ?? []),
           ],
         });
+      } else if (req.method === 'GET' && path === '/api/coding/runs') {
+        // F-216-T08: every run NERV keeps, a page at a time, newest first, with search and filters.
+        let query: ReturnType<typeof codingRunsQuery> | undefined;
+        try {
+          query = codingRunsQuery(url.searchParams);
+        } catch (e) {
+          reply(400, { error: (e as Error).message });
+        }
+        if (query) {
+          if (store.codingRuns) reply(200, await store.codingRuns(query));
+          else reply(503, { error: 'Coding jobs unavailable.' });
+        }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
         // F-216-T02: and its actions, all that are kept on connect, then each new or changed one.

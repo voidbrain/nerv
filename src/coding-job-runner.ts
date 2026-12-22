@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchCommits,
+  jobBranchWork,
   runCodingJobInWorktree,
   isTestOnlyStep,
   testFirstRefusal,
@@ -15,6 +16,7 @@ import {
 } from './coding-job.ts';
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
+import { CodingJobHistory, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -189,6 +191,8 @@ function stepResources(repoPath: string, stepId: string): string[] {
 
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
+/** F-216-T06: how often a running job's new actions and output are written: a stop loses at most this. */
+const WRITE_EVERY_MS = 5000;
 
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
 const ON_BEHALF_OF = /^(owner|queue \d{1,2})$/;
@@ -207,9 +211,38 @@ function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined
   return {};
 }
 
+/** F-216-T08: what a run came to, for its row in the history. */
+function jobCameTo(
+  res: CodingJobResult,
+  detail: string,
+  sentBack: string | null,
+  work: { head: string; commits: number; files: number } | undefined,
+  /** The commit the job's run before this one left. */
+  before: string | undefined,
+): CodingRunEnd {
+  const idle = work && (!work.commits || work.head === before) && res.diffSummary === '(no changes)';
+  const result =
+    res.limit || res.status === 'cancelled'
+      ? 'stopped'
+      : res.status !== 'completed' || sentBack || !res.testResult.passed
+        ? 'failed'
+        : idle
+          ? 'no-changes'
+          : 'finished';
+  return {
+    state: res.limit ? 'failed' : res.status,
+    result,
+    detail: res.limit ? `Usage limit. ${detail}` : (sentBack ?? detail),
+    tokens: res.spend.tokens,
+    costUsd: res.spend.costUsd,
+    ...(work ? { filesChanged: work.files, head: work.head } : {}),
+  };
+}
+
 export class CodingJobs {
   private readonly jobs: EvaJobs;
   private readonly plans: CodingJobSteps;
+  private readonly history: CodingJobHistory;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
@@ -232,6 +265,7 @@ export class CodingJobs {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
     this.plans = new CodingJobSteps(deps.db);
+    this.history = new CodingJobHistory(deps.db);
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
@@ -243,7 +277,8 @@ export class CodingJobs {
    */
   actions(runId: string, after: number): JobActionsRead | undefined {
     const job = this.recent.get(runId);
-    if (!job) return undefined;
+    // F-216-T06: one from before this start, or older than the newest: what was kept of it.
+    if (!job) return this.history.actions(runId, after);
     const { reason } = parseRunnerEvents(job.summary.agent, []);
     return { ...job.events.since(after), ...(reason ? { reason } : {}) };
   }
@@ -466,6 +501,8 @@ export class CodingJobs {
       this.recent.delete(old);
     const controller = new AbortController();
     this.controllers.set(runId, controller);
+    const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
+    const record = this.keepRun(repo, input, summary, output, events, queue);
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
@@ -484,7 +521,6 @@ export class CodingJobs {
         ...outcome,
       });
     };
-    const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
     // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
     const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
       const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
@@ -529,6 +565,7 @@ export class CodingJobs {
       freeLease();
       ended('failed');
       void closeUsage(undefined, 'failed');
+      record({ state: 'failed', result: 'failed', detail: e instanceof Error ? e.message : String(e) });
       this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
       throw e;
     }
@@ -571,6 +608,8 @@ export class CodingJobs {
               ? res.testResult.summary
               : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
                 `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
+          const before = this.kept(() => this.history.headOf(jobId));
+          const work = await jobBranchWork(repo, res.branch).catch(() => undefined);
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
@@ -581,6 +620,7 @@ export class CodingJobs {
               ? this.testFirst(repo, input.stepId, res.branch)
               : null;
           const sentBack = refusal?.reason ?? null;
+          record(jobCameTo(res, detail, sentBack, work, before));
           this.jobEnded(
             runId,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
@@ -681,6 +721,7 @@ export class CodingJobs {
           ended('failed');
           await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
+          record({ state: 'failed', result: 'failed', detail: why });
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
           this.deps.notify(
@@ -696,6 +737,7 @@ export class CodingJobs {
         // B-410-T01: a throw in the success handler (handOff, notify, proposePr) still reports the job's end to its lane.
         const why = err instanceof Error ? err.message : String(err);
         console.error(`Coding job ${runId}: its end handling threw: ${why}`);
+        record({ state: 'failed', result: 'failed', detail: why });
         if (!reported) end({ error: why });
         return undefined;
       });
@@ -918,14 +960,65 @@ export class CodingJobs {
     return this.deps.allowlist().find((r) => r.id === repoId)?.localPath;
   }
 
-  /** F-090-T10: the newest jobs, newest first. */
+  /** F-090-T10: the newest jobs, newest first; F-216-T06: those of before this start too, with what is kept of each. */
   list(): CodingJobSummary[] {
-    return [...this.recent.values()].map((r) => ({ ...r.summary })).reverse();
+    const kept = new Map((this.kept(() => this.history.newest(KEEP_RECENT)) ?? []).map((r) => [r.jobId, r]));
+    const own = [...this.recent.entries()].map(([id, r]) => ({ ...kept.get(id), ...r.summary })).reverse();
+    return [...own, ...[...kept.values()].filter((r) => !this.recent.has(r.jobId))].slice(0, KEEP_RECENT);
+  }
+
+  /** F-216-T06: a history that cannot be read or written is said in the log and never changes a job. */
+  private kept<T>(work: () => T): T | undefined {
+    try {
+      return work();
+    } catch (e) {
+      console.error(`Coding job history: ${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    }
+  }
+
+  /** F-216-T06, T08: keeps a run's row, and its actions and output as they come; gives what writes its end, once. */
+  private keepRun(
+    repo: AllowedCodingRepo,
+    input: CodingJobStart,
+    summary: CodingJobSummary,
+    output: JobOutput,
+    events: JobEvents,
+    queue: string | undefined,
+  ): (end: CodingRunEnd) => void {
+    const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
+    this.kept(() =>
+      this.history.begin(summary, {
+        ...(title ? { title } : {}),
+        ...(queue === undefined ? {} : { queue: Number(queue) }),
+        ...(input.laneId ? { lane: input.laneId } : {}),
+      }),
+    );
+    const log = this.history.log(summary.jobId, events, () => output.read(0));
+    let flushing = true;
+    const flush = () => {
+      // After one failure (a closed database) nothing more is tried until the end.
+      if (flushing) flushing = this.kept(() => (log.flush(), true)) ?? false;
+    };
+    const timer = setInterval(flush, WRITE_EVERY_MS);
+    timer.unref();
+    let ended = false;
+    return (end) => {
+      if (ended) return;
+      ended = true;
+      clearInterval(timer);
+      this.kept(() => log.flush());
+      const tests = events
+        .read()
+        .events.map((e) => e.result)
+        .findLast((r) => r?.testsPassed !== undefined || r?.testsFailed !== undefined);
+      this.kept(() => this.history.end(summary.jobId, { ...end, ...(tests ? { tests } : {}) }));
+    };
   }
 
   /** F-090-T10: a job's redacted output after an offset, or undefined for a job this service does not know. */
   output(jobId: string, after: number): OutputRead | undefined {
-    return this.recent.get(jobId)?.output.read(after);
+    return this.recent.get(jobId)?.output.read(after) ?? this.history.output(jobId, after);
   }
 
   /** Resolves when the job has ended (tests and the CLI wait on it). */

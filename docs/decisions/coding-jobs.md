@@ -334,6 +334,31 @@ match keep the owner's card. Nothing merges: the lander does, after CI and revie
   has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
   again in the job's own worktree and branch (`coding.followup_job`); Stop is `coding.stop_job`.
 
+## What NERV keeps of a job
+
+F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
+
+- **One row a run** (`coding_runs`): job, repository, agent, model, step and its title, queue or lane, who acted, start
+  and end, result, what it came to (600 characters), tokens and cost, tests, files changed, PR. It is written when the
+  run starts and completed when it ends. A follow-up is a run of its own on the first run's job. The result is one of
+  `running`, `finished`, `no-changes` (it ended well and left no commit of its own and no change), `failed` (also
+  refused before its agent ran, or sent back) and `stopped` (by the owner, at a usage limit, or cut off, then marked
+  `interrupted`). Tokens are kept for subscription jobs too.
+- **Its actions and output** (`coding_run_actions`, `coding_run_logs`), for the newest runs: written every 5 seconds
+  while it runs and at its end, so a stop loses 5 seconds at most. The live stream reads them after a restart as before.
+- **Limits:** a run keeps what the live view keeps, 256 KB of actions and 64 K characters of output. Of these the newest
+  200 runs stay, for 90 days and 32 MB in all: at their most 200 runs would take about 64 MB, and the database is copied
+  into every snapshot. Rows are small (under 5 KB, usually well under 1 KB): 10,000 stay, for two years. The oldest go
+  first, a running job never.
+- **Secrets** are hidden before anything is written, never on reading.
+- **Unknown is absent:** a count, a cost or tokens the runner did not report are left out, never 0. Tests are the counts
+  of the last test report among the actions, so only runners whose actions are parsed have them. Files are those the
+  job's branch changes against its base. How the PR stands comes from the PR poller.
+- **Older jobs** (before this history) are read once from their receipts (`eva_jobs`) and queue rows when the database
+  opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
+- `GET /api/coding/runs` gives a page, newest first: `q`, `project`, `agent`, `result`, `by` (`queue` or `hand`),
+  `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before).
+
 ## Out of scope
 
 Web terminals (stage 3), jobs on other bases, and automatic job selection by a pilot (after coordinator:F-019).

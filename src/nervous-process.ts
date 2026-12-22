@@ -213,6 +213,9 @@ process.on('message', (value: unknown) => {
       case 'coding.list':
         // F-090-T10: the newest coding jobs and their live output, read-only.
         return store.codingJobs?.list() ?? [];
+      case 'coding.runs':
+        // F-216-T08: a page of every run, newest first, read-only.
+        return store.codingRuns(params as import('./coding-job-history.ts').CodingRunsQuery);
       case 'coding.output':
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'coding.actions':

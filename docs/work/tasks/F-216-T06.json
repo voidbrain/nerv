@@ -4,19 +4,27 @@
   "parent": "F-216",
   "title": "A finished job keeps its actions after a restart or an update",
   "goal": "Open a finished coding job and read its actions, also after NERV restarted",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-22 while planning F-216: NERV keeps the output and actions of its newest 20 jobs in memory only (CodingJobs.recent, KEEP_RECENT in src/coding-job-runner.ts), so a restart or update empties them and a finished job opens with nothing. The coordinator asked for this step the same day",
     "The finished job's header (step, repository, agent, model, state, start, end) and its actions are stored when it ends, and a job cut off by a stop keeps what it had, marked as interrupted",
     "Bounded: a cap per job (the 256 KB of the live list) and a cap on the jobs kept, oldest removed first; both caps written in the record with their reason",
     "Secrets are hidden before anything is stored (redactOutput), never on reading: a test reads the database file itself for an invented secret",
-    "A failing test first, across the runner, the store and the HTTP API: a job ends, the Store is closed and opened again, and the job's list entry and actions are the same"
+    "A failing test first, across the runner, the store and the HTTP API: a job ends, the Store is closed and opened again, and the job's list entry and actions are the same",
+    "2026-12-23, implemented: failing tests first in their own commit (ded8dcbc1, test/coding-job-history.test.ts). A run's actions and output are written every 5 seconds while it runs and at its end (src/coding-job-history.ts), so after a restart the job list, the live stream's actions and the output are the same; a job cut off keeps what it had, state cancelled and marked `interrupted`. The raw output is kept too, for the runners whose actions are not parsed",
+    "2026-12-23, the caps and why: per run what the live view keeps (256 KB of actions, 64 K characters of output); of these the newest 200 runs, for 90 days and 32 MB in all, because 200 runs at their most would take about 64 MB and the database is copied into every snapshot. Oldest first, a running job never",
+    "2026-12-23: Ask for changes on a job from before the restart is still refused, in words (CodingJobs.followUp); finding its folder from the kept row is F-216-T11"
   ],
   "dependsOn": [
     "F-216-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job-history.ts",
+    "src/coding-job-runner.ts",
+    "src/job-events.ts",
+    "src/store.ts",
+    "test/coding-job-history.test.ts",
+    "docs/decisions/coding-jobs.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
