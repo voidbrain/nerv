@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-545",
+  "kind": "bug",
+  "title": "The River does not follow Pause, Stop and Resume: no feedback, old menu, failures unsaid",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

@@ -2,6 +2,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
+import { shippedSteps } from './queues.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -180,6 +181,8 @@ export const GH_MISSING =
 /** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
 const PUSH_TIMEOUT_MS = 120_000;
 const GH_TIMEOUT_MS = 60_000;
+/** B-516-T02: the look for another PR of the step holds the nervous loop too, so it gives up soon. */
+const OTHER_PR_TIMEOUT_MS = 10_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
 function timedOut(what: string, ms: number, e: unknown): unknown {
@@ -213,6 +216,84 @@ export function defaultPrOpener(
     if (open) return open;
     throw timedOut('gh pr create', timeoutMs, e);
   }
+}
+
+/** B-516-T02: whether a push's error says that another PR has the job's step (refuseStepInOtherPr): a retry says it again. */
+export const inOtherPr = (error: string): boolean => /^PR #\d+ already has /.test(error);
+
+/** The step a queue job's branch names (`coding/<id>-<8 hex>`), or undefined. */
+export const branchStep = (branch: string) =>
+  /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+
+/**
+ * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
+ * began (one the approved commit already holds was there at the start). A PR of records only does no step's work.
+ * When GitHub does not answer the push goes on: a second PR costs less than a finished job that cannot be opened.
+ */
+function refuseStepInOtherPr(repoPath: string, branch: string, head: string): void {
+  const step = branchStep(branch);
+  if (!step) return;
+  type Listed = {
+    number: number;
+    title: string;
+    state: string;
+    headRefName: string;
+    mergeCommit: { oid: string } | null;
+    files: { path: string }[];
+  };
+  let prs: Listed[];
+  try {
+    // A title by the record, since it may shorten its later IDs ("B-516-T01, T02"), or another job's branch of the step.
+    const search = `"${step.replace(/-T\d+$/, '')}" in:title OR head:coding/${step.toLowerCase()}-`;
+    prs = JSON.parse(
+      execFileSync(
+        'gh',
+        [
+          ...['pr', 'list', '--state', 'all', '--limit', '50', '--search', search],
+          ...['--json', 'number,title,state,headRefName,mergeCommit,files'],
+        ],
+        {
+          cwd: repoPath,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          encoding: 'utf8',
+          env: repositoryGitEnv(repoPath),
+          timeout: OTHER_PR_TIMEOUT_MS,
+        },
+      ),
+    ) as Listed[];
+  } catch (e) {
+    console.error(
+      `${branch}: other PRs of ${step} not checked: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+    );
+    return;
+  }
+  const atStart = (oid: string) => {
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', oid, head], {
+        cwd: repoPath,
+        stdio: 'ignore',
+        env: repositoryGitEnv(repoPath),
+      });
+      return true;
+    } catch {
+      return false; // not in the job's history, or a commit this repository does not have yet
+    }
+  };
+  const repo = basename(repoPath);
+  const other = prs.find(
+    (p) =>
+      p.headRefName !== branch &&
+      (p.state === 'OPEN' || (p.state === 'MERGED' && !(p.mergeCommit && atStart(p.mergeCommit.oid)))) &&
+      !(p.files.length && p.files.every((f) => /^docs\/(work|archive)\//.test(f.path))) &&
+      shippedSteps(
+        [`${repo}:${step}`],
+        [{ repo, ref: `PR #${p.number}`, text: `${p.title}\n${p.headRefName.toUpperCase()}` }],
+      ).size > 0,
+  );
+  if (other)
+    throw new Error(
+      `PR #${other.number} already has ${step} (${other.state === 'OPEN' ? 'open' : 'merged'}): nothing was pushed and no PR was opened. This job's work stays on ${branch}.`,
+    );
 }
 
 /** B-376: the repository a coding job's worktree belongs to, from its path (`<repo>.worktrees/job-<id>`). */
@@ -961,6 +1042,7 @@ export function pushBranchAndOpenPr(
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
+  refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
@@ -1075,7 +1157,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
   const { head, remote } = naming;
   const branch = request.branch.trim();
-  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const step = branchStep(branch);
   const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
   const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;

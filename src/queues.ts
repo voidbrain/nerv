@@ -75,11 +75,13 @@ export function prWaitText(
  */
 export interface QueueSkip {
   step: string;
-  kind: 'pr' | 'claim' | 'not-ready';
+  kind: 'pr' | 'claim' | 'not-ready' | 'card';
   /** The open PR's number (kind 'pr'). */
   pr?: number;
   /** The claim's owner (kind 'claim'), when known. */
   by?: string;
+  /** B-516-T03: the finished job's Open PR card (kind 'card'). */
+  card?: { approval: string; job: string };
 }
 
 export interface NextInQueue {
@@ -176,7 +178,22 @@ export function shippedSteps(steps: readonly string[], sources: readonly Shipped
       const own = repo.toLowerCase();
       return p === own || own.endsWith(`-${p}`) || COMMIT_TYPES.has(p);
     };
-    const source = sources.find((s) => s.repo === repo && [...s.text.matchAll(named)].some((m) => here(m[1])));
+    // B-516-T03: a title may shorten the later IDs of one record ("B-516-T01, T02 and T03"): each names its step.
+    const parts = /^(.+-T)(\d+)$/.exec(id);
+    const shortened = parts
+      ? new RegExp(
+          `(?<![A-Za-z0-9-])(?:([A-Za-z0-9-]+):)?${parts[1]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d+((?:\\s*(?:,\\s*(?:and|&)?|/|&|\\+|and)\\s*T\\d+)+)(?![A-Za-z0-9])`,
+          'g',
+        )
+      : null;
+    const namesShortened = (text: string) =>
+      !!shortened &&
+      [...text.matchAll(shortened)].some(
+        (m) => here(m[1]) && [...m[2]!.matchAll(/T(\d+)/g)].some((t) => t[1] === parts![2]),
+      );
+    const source = sources.find(
+      (s) => s.repo === repo && ([...s.text.matchAll(named)].some((m) => here(m[1])) || namesShortened(s.text)),
+    );
     if (source) found.set(step, source.ref);
   }
   return found;
@@ -378,6 +395,7 @@ export function nextInQueue(
     prLimit = OPEN_PR_LIMIT,
     verify = new Set(),
     now = new Date(),
+    cards = new Map(),
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
@@ -389,6 +407,8 @@ export function nextInQueue(
     verify?: ReadonlySet<string>;
     /** B-516-T01: for the claim's lease (live-index liveClaim). */
     now?: Date;
+    /** B-516-T03: the steps whose finished job waits on its Open PR card (step-taken waitingJobCards). */
+    cards?: ReadonlyMap<string, { approval: string; job: string }>;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -414,6 +434,11 @@ export function nextInQueue(
     }
     const busy = running.get(n.repo);
     if (busy && busy.step !== id && !(busy.docsOnly && n.category === 'docs')) continue;
+    const card = cards.get(id);
+    if (card) {
+      skipped.push({ step: id, kind: 'card', card });
+      continue;
+    }
     // B-516-T01: a step frozen into the batch may since have gained an open PR (an earlier job ended open and NERV
     // opened its PR), a task claim from another agent, or lost its readiness. Starting a job on it would repeat work
     // (Q3 ran bricks:B-078-T01 twice) or step on a claim (queue 2 ran project-harness:F-155-T02 under a Claude claim),
