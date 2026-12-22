@@ -310,6 +310,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await ask(w.asks[0], 4);
         assert.equal(m.turns[3].earlier, undefined, 'a clean start');
 
+        // A read that fails after New conversation was pressed says nothing in the new conversation.
+        let fail = () => {};
+        runtime.chatHistory = () => new Promise((_, no) => (fail = () => no(new Error('Not now.'))));
+        await page('Page.reload', {});
+        await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-fab')`, 30000);
+        await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+        await until(`!!document.querySelector('[data-testid="wc-new"] button')`, 5000);
+        await evaluate(`document.querySelector('[data-testid="wc-new"] button').click()`);
+        await until(`${said}.length === 1`, 5000);
+        fail();
+        await new Promise((done) => setTimeout(done, 1000));
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="wc-unread"]')`), false);
+        runtime.chatHistory = read;
+
         // Signed out (401) while she answers, then in again: the chat reads back what she said, once.
         let answer = () => {};
         m.gate.hold = new Promise((done) => (answer = () => done()));
