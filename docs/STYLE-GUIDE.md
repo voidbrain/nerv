@@ -112,7 +112,7 @@ The Angular workspace (`web/src`) draws these with 🧱 Bricks parts where Brick
 |---|---|---|---|
 | Step or item | Bricks `bx-step-card` (in `bx-work-graph` and `bx-river`) | `row` | — |
 | Panel | `nerv-panel` (`web/src/ui.ts`, titled section) | — | Local until its Bricks component replaces `ui.ts` (F-130-T20) |
-| Select or combobox | `nerv-combobox` (`web/src/combobox.ts`) | — | Local copy of `bx-combobox`, swapped in F-130-T25 |
+| Select or combobox | Bricks `bx-combobox` | — | — |
 | Mock compare | `web/src/mock-compare.ts` | — | Local until Bricks ships `bx-mock-compare` (F-178) |
 | Group of steps | Bricks `bx-group-panel` | — | — |
 | Collapsible section | Bricks `bx-disclosure` | — | — |

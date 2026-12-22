@@ -141,7 +141,7 @@ test(
         // Under the control, at control width.
         const geometry = await evaluate(`(() => {
           const input = document.querySelector('${MISATO} input').getBoundingClientRect();
-          const popup = document.querySelector('${MISATO} .popup').getBoundingClientRect();
+          const popup = document.querySelector('${MISATO} .bx-combobox-popup').getBoundingClientRect();
           return { input: { bottom: input.bottom, left: input.left, width: input.width }, popup: { top: popup.top, left: popup.left, width: popup.width, bottom: popup.bottom } };
         })()`);
         assert.ok(
@@ -158,14 +158,14 @@ test(
         // elementFromPoint sees only the viewport: bring the open popup on screen first (the sections above the
         // models panel grow as the old dashboard moves to /full, F-130).
         const paints = await evaluate(`(() => {
-          const popup = document.querySelector('${MISATO} .popup');
+          const popup = document.querySelector('${MISATO} .bx-combobox-popup');
           popup.scrollIntoView({ block: 'center' });
           const p = popup.getBoundingClientRect();
           const b = document.querySelector('nerv-models-panel [data-role="casper"] input').getBoundingClientRect();
           const y = b.top + b.height / 2;
           if (y < p.top || y > p.bottom) return 'no-overlap';
           const el = document.elementFromPoint(p.left + p.width / 2, y);
-          return el && el.closest('.popup') === popup ? 'above' : String(el && (el.className || el.tagName));
+          return el && el.closest('.bx-combobox-popup') === popup ? 'above' : String(el && (el.className || el.tagName));
         })()`);
         assert.equal(paints, 'above', 'the popup paints above the row it overlaps');
 
@@ -186,11 +186,11 @@ test(
         );
         // Enter picks whichever option is active (groups order the flat list, so read it, don't assume it).
         const activeLabel = await evaluate(
-          `document.getElementById(document.querySelector('${MISATO} input').getAttribute('aria-activedescendant'))?.querySelector('.opt-label')?.textContent.trim()`,
+          `document.getElementById(document.querySelector('${MISATO} input').getAttribute('aria-activedescendant'))?.querySelector('.bx-listbox-label')?.textContent.trim()`,
         );
         assert.ok(activeLabel && activeLabel !== 'aurora:12b', 'ArrowDown left the preselected option');
         await evaluate(key(`${MISATO} input`, 'Enter'));
-        await until(`!document.querySelector('${MISATO} .popup')`, 10000);
+        await until(`!document.querySelector('${MISATO} .bx-combobox-popup')`, 10000);
         await until(`document.querySelector('${MISATO} input').value === ${JSON.stringify(activeLabel)}`, 10000);
         // The panel saves the choice asynchronously after Enter: wait for the saved value, do not read it at once.
         const saved = Date.now() + 10000;
@@ -214,7 +214,7 @@ test(
         for (const sel of BELOW) reopened.push(await evaluate(rect(sel)));
         assert.deepEqual(reopened, settled, 're-opening the popup moves nothing below it');
         await evaluate(key(`${MISATO} input`, 'Escape'));
-        await until(`!document.querySelector('${MISATO} .popup')`, 5000);
+        await until(`!document.querySelector('${MISATO} .bx-combobox-popup')`, 5000);
         const closed = [];
         for (const sel of BELOW) closed.push(await evaluate(rect(sel)));
         assert.deepEqual(closed, settled, 'closing the popup moves nothing below it');
@@ -225,7 +225,7 @@ test(
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the popup open');
         await evaluate(key(`${MISATO} input`, 'Escape'));
-        await until(`!document.querySelector('${MISATO} .popup')`, 5000);
+        await until(`!document.querySelector('${MISATO} .bx-combobox-popup')`, 5000);
         assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, 'axe closed measures the controls the popup covered');
         await evaluate(reopen(`${MISATO} input`));
         await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
