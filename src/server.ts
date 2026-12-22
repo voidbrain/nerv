@@ -1766,6 +1766,12 @@ export function makeServer(
         }
         const result = await store.reloadModels();
         reply(result.error ? 400 : 200, result);
+      } else if (req.method === 'GET' && path === '/api/chat') {
+        // F-250-T01: admin only, as the POST: what Misato still sees of a chat's own conversation.
+        const conversation = url.searchParams.get('conversation');
+        if ([...url.searchParams.keys()].length !== 1 || !validChatConversation(conversation))
+          throw new Error('Conversation is required: a short lowercase name or dashboard:<id>.');
+        reply(200, { exchanges: (await store.chatHistory?.(conversation)) ?? [] });
       } else if (req.method === 'POST' && path === '/api/chat') {
         // Admin only: a request to Misato, who plans and proposes actions through the gate.
         if (!store.chat) {

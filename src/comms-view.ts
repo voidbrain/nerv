@@ -79,7 +79,7 @@ export function isCommand(text: string): boolean {
   return /^\/|^ask .*\/status[.!?]?$/i.test(text.trim());
 }
 
-/** F-164-T57: the Workshop chat's message with the selected step as an About line first; a command goes as typed. */
+/** F-164-T57: the floating chat's message with its page and selection as an About line first; a command goes as typed. */
 export function withContext(message: string, context: string): string {
   return context && !isCommand(message) ? `About: ${context}\n${message}` : message;
 }
@@ -115,6 +115,21 @@ export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[]
   return lines;
 }
 
+/** A request as the owner wrote it: without the About line withContext put first. */
+export const withoutAbout = (request: string): string => request.replace(/^About: [^\n]*\n/, '');
+
+/** GET /api/chat: the exchanges Misato still sees, as they were said, without the About line. */
+export function rememberedLines(body: unknown): CommsLine[] {
+  const list = (body as { exchanges?: unknown } | null)?.exchanges;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((e: { request?: unknown; reply?: unknown }): CommsLine[] => [
+    ...(typeof e.request === 'string'
+      ? [{ who: 'you' as const, text: withoutAbout(e.request), tone: 'none' as const }]
+      : []),
+    ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const }] : []),
+  ]);
+}
+
 /** The request failed before an answer (the service was not reached or refused it). */
 export function failureLine(message: string, language: CommsLanguage): CommsLine {
   return { who: 'misato', text: `${WORDS[language].failed} ${message}`, tone: 'danger' };
@@ -127,9 +142,9 @@ export function freshLine(language: CommsLanguage): CommsLine {
 
 const SAVED = /^dashboard:[a-z0-9]{1,30}$/;
 
-/** The conversation kept for this tab, or the default dashboard one. */
-export function savedConversation(value: string | null): string {
-  return value && SAVED.test(value) ? value : 'dashboard';
+/** The conversation kept for this tab, or null: a new tab starts one of its own (F-250-T01). */
+export function savedConversation(value: string | null): string | null {
+  return value && SAVED.test(value) ? value : null;
 }
 
 /** A fresh conversation id from random bytes, as live.js makes it. */

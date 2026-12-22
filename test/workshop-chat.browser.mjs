@@ -99,7 +99,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await until(`(${text('[data-testid="wc-chat"]')}).includes('It is alpha:F-001-T01, planned.')`, 10000);
           assert.equal(asked.length, 1);
-          assert.equal(asked[0].message, 'About: alpha:F-001-T01\nwhen will the fix be on?');
+          assert.equal(asked[0].message, 'About: Workshop · alpha:F-001-T01\nwhen will the fix be on?');
           assert.match(String(asked[0].conversation), /^dashboard:/);
 
           // A phone: the open chat fits the width.

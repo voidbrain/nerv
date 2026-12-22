@@ -488,6 +488,8 @@ export interface StoreApi {
       quoted?: boolean;
     },
   ): Promise<ChatReply>;
+  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
+  chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];

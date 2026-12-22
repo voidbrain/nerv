@@ -109,11 +109,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             lines.some((l) => l.startsWith('misato:') && l.includes('Summary ready.')),
             lines.join('\n'),
           );
-          assert.deepEqual(
-            asked.map((a) => a.conversation),
-            ['dashboard', 'dashboard'],
-            'the tab starts in the dashboard conversation',
-          );
+          // F-250-T01: a tab starts a conversation of its own, never one it shares with another device.
+          const own = String(asked[0]?.conversation);
+          assert.match(own, /^dashboard:[a-z0-9]{1,30}$/);
+          assert.equal(asked[1]?.conversation, own, 'and stays in it');
 
           // New conversation: Maya says so, and the next request goes to a fresh dashboard:<id> conversation.
           await evaluate(`${panel}.querySelector('[data-testid="cm-new"]').click()`);
@@ -121,6 +120,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(send('and the calendar'));
           await until(`${said}.filter((l) => l.includes('Summary ready.')).length === 2`, 10000);
           assert.match(String(asked.at(-1)?.conversation), /^dashboard:[a-z0-9]{1,30}$/);
+          assert.notEqual(asked.at(-1)?.conversation, own);
           assert.equal(
             await evaluate(`sessionStorage.getItem('nerv.dashboard.conversation')`),
             asked.at(-1)?.conversation,

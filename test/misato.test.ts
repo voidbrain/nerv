@@ -2235,3 +2235,28 @@ test('an answer to the planner question keeps the skill of the original request,
     reminderSkill(true),
   );
 });
+test('F-250-T01: GET /api/chat reads back what Misato still sees of one conversation, its words only', async () => {
+  await agent(['{"reply":"First."}', '{"reply":"Second."}'], async (_r, m, base, headers) => {
+    const read = (query: string, sent: Record<string, string> = headers) =>
+      fetch(`${base}/api/chat${query}`, { headers: sent });
+    const say = (message: string, conversation: string) =>
+      fetch(`${base}/api/chat`, { method: 'POST', headers, body: JSON.stringify({ message, conversation }) });
+    await say('About: Workshop\none?', 'dashboard:a1');
+    await say('two?', 'dashboard:b2');
+    assert.deepEqual(await (await read('?conversation=dashboard:a1')).json(), {
+      exchanges: [{ request: 'About: Workshop\none?', reply: 'First.' }],
+    });
+    assert.deepEqual(await (await read('?conversation=dashboard:none')).json(), { exchanges: [] });
+    assert.equal(m.asked.length, 2, 'reading asks no model');
+    for (const bad of [
+      '',
+      '?conversation=',
+      '?conversation=Dashboard:A',
+      '?conversation=telegram:1',
+      '?conversation=dashboard:a1&limit=9',
+      '?conversation=dashboard:a1&conversation=dashboard:b2',
+    ])
+      assert.equal((await read(bad)).status, 400, bad);
+    assert.equal((await read('?conversation=dashboard:a1', {})).status, 401);
+  });
+});

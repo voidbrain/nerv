@@ -10,6 +10,7 @@ import {
   newConversationId,
   pendingLine,
   replyLines,
+  rememberedLines,
   savedConversation,
   speaker,
   withContext,
@@ -79,12 +80,29 @@ test('failures, a fresh conversation and the speakers in both languages', () => 
 
 test('the conversation id: a kept one is reused only when valid; a new one is dashboard:<base36>', () => {
   assert.equal(savedConversation('dashboard:ab12'), 'dashboard:ab12');
-  assert.equal(savedConversation('dashboard:AB'), 'dashboard');
-  assert.equal(savedConversation('telegram:1'), 'dashboard');
-  assert.equal(savedConversation(null), 'dashboard');
+  assert.equal(savedConversation('dashboard:AB'), null);
+  assert.equal(savedConversation('telegram:1'), null);
+  assert.equal(savedConversation(null), null);
   const id = newConversationId(new Uint8Array([0, 35, 255]));
   assert.equal(id, 'dashboard:000z73');
   assert.equal(savedConversation(id), id);
+});
+
+test('F-250-T01: what Misato still sees reads as it was said, without the About line', () => {
+  assert.deepEqual(
+    rememberedLines({
+      exchanges: [
+        { request: 'About: Workshop · nerv:F-1\nwhen?\nAbout: this too', reply: 'Soon.' },
+        { request: 'thanks' },
+      ],
+    }),
+    [
+      { who: 'you', text: 'when?\nAbout: this too', tone: 'none' },
+      { who: 'misato', text: 'Soon.', tone: 'ok' },
+      { who: 'you', text: 'thanks', tone: 'none' },
+    ],
+  );
+  assert.deepEqual(rememberedLines(null), []);
 });
 
 test('F-164-T57: the Workshop chat sends the selected step as an About line before the message, a command as typed', () => {

@@ -58,6 +58,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     writeFileSync(
       join(home, 'config.json'),
       JSON.stringify({
+        language,
         models: {
           local: { baseUrl: m.url, model: 'gemma4:12b' },
           roles: { misato: { route: 'local', model: 'gemma4:12b' } },
@@ -113,6 +114,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const said = `[...(${chat}?.querySelectorAll('bx-message') ?? [])].map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`;
     const comms = `[...document.querySelectorAll('nerv-comms-panel bx-message')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`;
     const about = `(${chat}?.querySelector('.bx-chat-context')?.innerText.replace(/\\s+/g, ' ').trim() ?? '')`;
+    const onTop = `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)').getBoundingClientRect(); return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('nerv-workshop-chat'); })()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const size = (/** @type {number} */ width) =>
@@ -136,9 +138,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const ask = async (/** @type {string} */ text, /** @type {number} */ n) => {
           await until(`!${chat}.querySelector('bx-composer :is(input, textarea)').disabled`, 10000);
           await evaluate(
-            `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); b.value = ${JSON.stringify(text)}; b.dispatchEvent(new Event('input', { bubbles: true })); ${chat}.querySelector('bx-composer form').requestSubmit(); })()`,
+            `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); b.value = ${JSON.stringify(text)}; b.dispatchEvent(new Event('input', { bubbles: true })); })()`,
           );
+          await new Promise((done) => setTimeout(done, 100));
+          await evaluate(`${chat}.querySelector('bx-composer form').requestSubmit()`);
           await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
+          assert.equal(await evaluate(`${chat}.querySelector('bx-composer :is(input, textarea)').value`), '');
         };
         const axe = async (/** @type {string} */ where) =>
           assert.deepEqual(await evaluate(axeRun('nerv-workshop-chat')), { violations: [], undecided: [] }, where);
@@ -156,10 +161,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
         await until(`${about}.includes(${JSON.stringify(`Workshop · ${STEP}`)})`, 10000);
         await ask(w.asks[0], 1);
+        // The step's panel is open on the same side: the chat stays on top of it, where it can be used.
+        assert.ok(await evaluate(onTop), 'nothing covers the chat');
         assert.equal(m.turns[0].request, `About: Workshop · ${STEP}\n${w.asks[0]}`);
         await evaluate(AXE_SOURCE);
-        await axe('on the Workshop');
         await shots('workshop');
+        await axe('on the Workshop');
+        // On a phone the step's panel fills the screen: the chat is still there to ask about it.
+        await size(390);
+        assert.ok(await evaluate(onTop), 'nothing covers the chat on a phone');
         await size(1440);
 
         // The Dashboard: the same chat, still open, and Comms shows the same messages.
@@ -174,6 +184,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'Comms is the same conversation',
         );
         assert.equal(await evaluate(`document.querySelectorAll('nerv-workshop-chat').length`), 1);
+        const titles = `[...document.querySelectorAll('nerv-sorties-panel .so-title')].map((x) => x.textContent.trim())`;
+        await until(`${titles}.includes(${JSON.stringify(w.asks[0])})`, 10000);
         await ask(w.asks[1], 2);
         assert.equal(m.turns[1].request, `About: Dashboard\n${w.asks[1]}`);
         assert.deepEqual(
@@ -181,8 +193,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ['Answer 1.'],
           'her second turn has the first',
         );
-        await axe('on the Dashboard');
         await shots('dashboard');
+        await axe('on the Dashboard');
         await size(1440);
 
         // The Coding page: the open job goes as the About line.
@@ -196,8 +208,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ['Answer 1.', 'Answer 2.'],
           'and the third has both',
         );
-        await axe('on the Coding page');
         await shots('coding');
+        await axe('on the Coding page');
         for (const width of [390, 1440]) {
           await size(width);
           assert.ok(
@@ -220,8 +232,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'no message text is kept in the browser',
         );
 
+        // Comms on the Dashboard shows them once: its trace has them already.
+        await evaluate(`document.querySelector('[data-testid="ws-back"]').click()`);
+        await until(`${comms}.some((l) => l.includes('Answer 3.'))`, 20000);
+        assert.equal((await evaluate(comms)).filter((/** @type {string} */ l) => l.includes('Answer 3.')).length, 1);
+
         // New conversation: the chat empties to Maya's line, and Misato's next turn has nothing earlier.
-        await evaluate(`document.querySelector('[data-testid="wc-new"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="wc-new"] button').click()`);
         await until(`${said}.length === 1`, 5000);
         assert.equal(await evaluate(`document.querySelector('[data-testid="wc-new"]').innerText.trim()`), w.fresh);
         await ask(w.asks[0], 4);

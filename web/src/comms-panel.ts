@@ -1,23 +1,10 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
+import { composerCommands, failureLine, speaker } from '../../src/comms-view.ts';
 import {
-  composerCommands,
-  failureLine,
-  freshLine,
-  isCommand,
-  newConversationId,
-  pendingLine,
-  replyLines,
-  savedConversation,
-  speaker,
-  type CommsLine,
-} from '../../src/comms-view.ts';
-import {
-  cancelledLine,
   filterLabel,
   filterTrace,
-  queuedLine,
   TRACE_FILTERS,
   traceEmpty,
   traceLines,
@@ -29,16 +16,9 @@ import { TRACE_KEEP } from '../../src/trace-event.ts';
 import { shortId } from '../../src/dashboard-view.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Language } from './language.ts';
-import { RequestError, Session } from './session.ts';
+import { MisatoChat, type Said } from './misato-chat.ts';
+import { Session } from './session.ts';
 import { Panel } from './ui.ts';
-
-/** B-175: the conversation is kept for this tab, under the same key as the old dashboard, so a reload stays in it. */
-const CONVERSATION = 'nerv.dashboard.conversation';
-
-/** A line said in this tab; a queued request's line offers Cancel until it is used. */
-interface Said extends TraceLine {
-  cancel?: string;
-}
 
 /**
  * F-130-T26: the trace of Misato and Maya (the live feed's sortie events, src/comms-trace.ts) joins the chat lines in
@@ -46,8 +26,9 @@ interface Said extends TraceLine {
  * request queued behind others says how many are ahead, with Cancel.
  *
  * F-130-T08: the Comms chat on /full, moved from the old dashboard: the composer with its slash-command menu
- * (GET /api/commands), a request to Misato or a command to Maya (POST /api/chat, the tab's conversation), New
- * conversation, and the answers in a polite log. The words come from src/comms-view.ts, shared with its tests.
+ * (GET /api/commands), a request to Misato or a command to Maya, New conversation, and the
+ * answers in a polite log. The words come from src/comms-view.ts, shared with its tests. The conversation is the
+ * floating chat's (F-250-T01, misato-chat.ts): what is said in one shows in the other.
  */
 @Component({
   selector: 'nerv-comms-panel',
@@ -74,7 +55,7 @@ interface Said extends TraceLine {
             [attr.data-sortie]="m.sortie || null"
             >{{ m.text }}
             @if (m.cancel) {
-              <button type="button" class="fresh" data-testid="cm-cancel" (click)="cancel(m)">{{ t().cmCancel }}</button>
+              <button type="button" class="fresh" data-testid="cm-cancel" (click)="chat.cancel($any(m))">{{ t().cmCancel }}</button>
             }
             @if (m.surface) {
               <bx-surface [surface]="m.surface" (checklistToggle)="toggle($event)" />
@@ -92,7 +73,7 @@ interface Said extends TraceLine {
         [commandsLabel]="t().cmCommands"
         (send)="send($event)"
       >
-        <button bx-composer-actions type="button" class="fresh" data-testid="cm-new" [title]="t().cmNewWhat" (click)="fresh()">
+        <button bx-composer-actions type="button" class="fresh" data-testid="cm-new" [title]="t().cmNewWhat" (click)="chat.fresh()">
           {{ t().cmNew }}
         </button>
       </bx-composer>
@@ -202,17 +183,17 @@ export class CommsPanel {
   readonly sortie = input<string | null>(null);
   protected readonly filters = TRACE_FILTERS;
   protected readonly filter = signal<TraceFilter>('all');
-  /** What was said in this tab, in the order it was said. */
-  private readonly said = signal<readonly Said[]>([]);
-  private readonly all = computed<readonly Said[]>(() =>
-    [...traceLines(this.feed.trace(), this.lang()), ...this.said()].sort((a, b) => a.at - b.at).slice(-TRACE_KEEP),
+  protected readonly chat = inject(MisatoChat);
+  // The lines kept from before a reload are in the trace already.
+  private readonly all = computed<readonly (TraceLine & Partial<Said>)[]>(() =>
+    [...traceLines(this.feed.trace(), this.lang()), ...this.chat.said().filter((l) => !l.kept)]
+      .sort((a, b) => a.at - b.at)
+      .slice(-TRACE_KEEP),
   );
   protected readonly lines = computed(() =>
     filterTrace(this.all(), this.filter(), this.sortie() ? shortId(this.sortie()!) : ''),
   );
   protected readonly empty = computed(() => traceEmpty(this.filter(), this.lang()));
-  private conversation = savedConversation(this.kept());
-  private seq = 0;
 
   constructor() {
     this.session
@@ -244,50 +225,10 @@ export class CommsPanel {
   }
 
   protected async send(text: string): Promise<void> {
-    const message = text.trim();
-    if (!message) return;
-    const lang = this.lang();
-    this.add({ who: 'you', text: message, tone: 'none' }, pendingLine(message, lang));
-    const requestId = crypto.randomUUID();
-    let settled = false;
-    // As live.js: a request still unanswered shortly after it went says how many requests wait ahead of it.
-    const queueTimer = isCommand(message)
-      ? null
-      : setTimeout(async () => {
-          const queued = await this.session
-            .request('queue')
-            .then((q) => queuedLine(q, requestId, lang))
-            .catch(() => null);
-          if (queued && !settled) this.add({ who: 'misato', text: queued, tone: 'warn', cancel: requestId });
-        }, 60);
-    try {
-      const reply = await this.session.request('chat', {
-        method: 'POST',
-        body: JSON.stringify({ message, conversation: this.conversation, requestId }),
-      });
-      this.add(...replyLines(reply, lang));
-      const sortieId = (reply as { sortieId?: unknown } | null)?.sortieId;
-      if (typeof sortieId === 'string' && sortieId) void this.feed.follow(sortieId);
-    } catch (e) {
-      this.add(failureLine(e instanceof RequestError ? e.message : String(e), lang));
-    } finally {
-      settled = true;
-      if (queueTimer) clearTimeout(queueTimer);
-      void this.feed.refresh();
-    }
-  }
-
-  /** Cancel on a queued request's line: DELETE /api/queue/<id>, and the trace says how it went. */
-  protected async cancel(line: Said): Promise<void> {
-    const id = line.cancel;
-    if (!id) return;
-    this.said.update((all) => all.map((l) => (l === line ? { ...l, cancel: undefined } : l)));
-    try {
-      await this.session.request('queue/' + encodeURIComponent(id), { method: 'DELETE' });
-      this.add({ who: 'misato', ...cancelledLine(this.lang()) });
-    } catch (e) {
-      this.add({ who: 'misato', ...cancelledLine(this.lang(), e instanceof Error ? e.message : String(e)) });
-    }
+    if (!text.trim()) return;
+    const sortieId = await this.chat.send(text);
+    if (sortieId) void this.feed.follow(sortieId);
+    void this.feed.refresh();
   }
 
   /** A tick on a reply's checklist: POST /api/lists/toggle, as live.js; the card shows the tick at once. */
@@ -298,33 +239,7 @@ export class CommsPanel {
         body: JSON.stringify({ itemId: change.itemId, done: change.done }),
       });
     } catch (e) {
-      this.add(failureLine(e instanceof Error ? e.message : String(e), this.lang()));
-    }
-  }
-
-  protected fresh(): void {
-    this.conversation = newConversationId(crypto.getRandomValues(new Uint8Array(8)));
-    try {
-      sessionStorage.setItem(CONVERSATION, this.conversation);
-    } catch {
-      // a private window keeps it until the reload
-    }
-    this.add(freshLine(this.lang()));
-  }
-
-  private add(...lines: (CommsLine & { cancel?: string })[]): void {
-    const at = Date.now();
-    this.said.update((shown) => [
-      ...shown,
-      ...lines.map((l) => ({ ...l, at, key: `tab:${this.seq++}`, sortie: '', chat: true })),
-    ]);
-  }
-
-  private kept(): string | null {
-    try {
-      return sessionStorage.getItem(CONVERSATION);
-    } catch {
-      return null;
+      this.chat.say(failureLine(e instanceof Error ? e.message : String(e), this.lang()));
     }
   }
 }

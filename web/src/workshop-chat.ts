@@ -1,44 +1,42 @@
-import { Component, computed, effect, inject, model, signal, untracked } from '@angular/core';
-import { BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
-import {
-  failureLine,
-  newConversationId,
-  replyLines,
-  speaker,
-  withContext,
-  type CommsLine,
-} from '../../src/comms-view.ts';
-import { ChatOpen } from './chat-open.ts';
+import { Component, computed, inject } from '@angular/core';
+import { BxButton, BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
+import { speaker, type CommsWho } from '../../src/comms-view.ts';
 import { Language } from './language.ts';
-import { RequestError, Session } from './session.ts';
+import { MisatoChat } from './misato-chat.ts';
 
 /**
- * F-164-T57: talk to Misato from the Workshop. A floating button opens a chat popover (bx-chat-popover with bx-chat)
- * that sends to the admin /api/chat, the same Misato and gate as the dashboard chat; the selected card is the context
- * chip and goes with the message as an About line. One conversation per page load, not kept.
+ * F-164-T57, F-250-T01: talk to Misato from any page of the signed-in shell. A floating button opens a chat popover
+ * (bx-chat-popover with bx-chat) on the tab's one conversation (misato-chat.ts), so its messages and whether it is open
+ * follow from page to page; the page and what is selected there are the context chip and go with the message as an About
+ * line. New conversation starts fresh.
  */
 @Component({
   selector: 'nerv-workshop-chat',
-  imports: [BxChat, BxChatPopover],
+  // Bricks' own component colours (the message list's) follow the tokens below only under a marked host.
+  host: { 'data-bx-host': '' },
+  imports: [BxButton, BxChat, BxChatPopover],
   template: `
-    <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="open">
-      @if (!lines().length) {
+    <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="chat.open">
+      <bx-button class="wc-new" size="sm" variant="secondary" data-testid="wc-new" [attr.title]="t().cmNewWhat" (pressed)="chat.fresh()">{{
+        t().cmNew
+      }}</bx-button>
+      @if (!chat.lines().length) {
         <p class="wc-start">{{ t().wcStart }}</p>
       }
       <bx-chat
         data-testid="wc-chat"
         [label]="t().wcTitle"
         [messages]="messages()"
-        [pending]="pending()"
+        [pending]="chat.pending()"
         [pendingText]="t().wcPending"
-        [context]="context()"
+        [context]="chat.about()"
         [contextLabel]="t().wcAbout"
         [clearContextLabel]="t().wcClearContext"
         [composerLabel]="t().wcMessage"
         [placeholder]="t().wcPlaceholder"
         [sendLabel]="t().wcSend"
-        (send)="send($event)"
-        (contextClear)="context.set('')"
+        (send)="chat.send($event, chat.about())"
+        (contextClear)="chat.about.set('')"
       />
     </bx-chat-popover>
   `,
@@ -60,6 +58,11 @@ import { RequestError, Session } from './session.ts';
       --bx-control-border: var(--border);
       --bx-danger: var(--warn);
     }
+    .wc-new {
+      display: block;
+      margin-block-end: 8px;
+      text-align: end;
+    }
     .wc-start {
       margin: 0;
       color: var(--muted);
@@ -68,54 +71,16 @@ import { RequestError, Session } from './session.ts';
   `,
 })
 export class WorkshopChat {
-  private readonly session = inject(Session);
+  protected readonly chat = inject(MisatoChat);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
-  /** The selected card's id, if any: the context chip. */
-  readonly context = model('');
-  private readonly chatOpen = inject(ChatOpen);
-  protected readonly open = this.chatOpen.open;
-
-  constructor() {
-    // F-181-T30: a run row's Ask Misato sets what the chat is about.
-    effect(() => {
-      const about = this.chatOpen.about();
-      if (about) untracked(() => this.context.set(about));
-    });
-  }
-  protected readonly pending = signal(false);
-  protected readonly lines = signal<readonly CommsLine[]>([]);
-  private readonly conversation = newConversationId(crypto.getRandomValues(new Uint8Array(8)));
   protected readonly messages = computed((): ChatMessage[] =>
-    this.lines().map((l, i) => ({
-      id: String(i),
-      who: speaker(l.who, this.language.lang()),
+    this.chat.lines().map((l) => ({
+      id: l.key,
+      who: speaker(l.who as CommsWho, this.language.lang()),
       text: l.text,
       own: l.who === 'you',
       tone: l.tone,
     })),
   );
-
-  protected async send(text: string): Promise<void> {
-    const message = text.trim();
-    if (!message || this.pending()) return;
-    const lang = this.language.lang();
-    this.lines.update((l) => [...l, { who: 'you', text: message, tone: 'none' }]);
-    this.pending.set(true);
-    try {
-      const reply = await this.session.request('chat', {
-        method: 'POST',
-        body: JSON.stringify({
-          message: withContext(message, this.context()),
-          conversation: this.conversation,
-          requestId: crypto.randomUUID(),
-        }),
-      });
-      this.lines.update((l) => [...l, ...replyLines(reply, lang)]);
-    } catch (e) {
-      this.lines.update((l) => [...l, failureLine(e instanceof RequestError ? e.message : String(e), lang)]);
-    } finally {
-      this.pending.set(false);
-    }
-  }
 }

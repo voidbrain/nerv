@@ -21,6 +21,8 @@ import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
+import { MisatoChat } from '../misato-chat.ts';
+import { WorkshopChat } from '../workshop-chat.ts';
 import { AwayPanel } from '../away-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
@@ -30,6 +32,7 @@ import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
+import { shortId } from '../../../src/dashboard-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { PushPanel } from '../push-panel.ts';
@@ -85,6 +88,7 @@ const ACCENT_KEY = {
     CodingJobsCard,
     LanguageControl,
     CommsPanel,
+    WorkshopChat,
     AwayPanel,
     HealthPanel,
     NeedsPanel,
@@ -318,6 +322,10 @@ const ACCENT_KEY = {
         </nerv-panel>
       }
     </main>
+    <!-- After the page: a side panel shares the chat's layer, and the later one is on top. -->
+    @if (session.token()) {
+      <nerv-workshop-chat />
+    }
   `,
   styles: `
     :host {
@@ -629,6 +637,17 @@ export class DashboardShell {
   });
 
   constructor() {
+    // F-250-T01: the chat's About line says the page and what is selected on it: here a sortie; the Workshop's step and
+    // the Coding page's job set it themselves.
+    const chat = inject(MisatoChat);
+    chat.item.set('');
+    effect(() => {
+      const t = this.t();
+      chat.page.set(this.workshop ? t.wsBrand : this.coding ? t.codingBrand : this.gauntlet ? t.gaTitle : t.dashBrand);
+      const sortie = this.picked();
+      if (sortie) chat.item.set(shortId(sortie));
+      else if (!this.workshop && !this.coding) chat.item.set('');
+    });
     effect(() => {
       const signedIn = !!this.session.token();
       untracked(() => (signedIn ? this.feed.start() : this.feed.stop()));

@@ -400,7 +400,8 @@ export const messages = {
     wcMessage: 'Messaggio a Misato',
     wcSend: 'Invia',
     wcPlaceholder: 'Chiedi a Misato di un passo, di un progetto o di cosa fare dopo',
-    wcStart: 'Chiedi a Misato: scrivi qui sotto e premi Invia. Il passo selezionato va con il messaggio.',
+    wcStart:
+      'Chiedi a Misato: scrivi qui sotto e premi Invia. La pagina e ciò che hai selezionato vanno con il messaggio.',
     agDone: 'Fatto oggi',
     agDoneNone: 'Ancora niente oggi.',
     agImplemented: 'implementato, da verificare',
@@ -2058,7 +2059,7 @@ export const messages = {
     wcMessage: 'Message to Misato',
     wcSend: 'Send',
     wcPlaceholder: 'Ask Misato about a step, a project or what to do next',
-    wcStart: 'Ask Misato: write below and press Send. The selected step goes with the message.',
+    wcStart: 'Ask Misato: write below and press Send. The page and what you selected go with the message.',
     agDone: 'Done today',
     agDoneNone: 'Nothing yet today.',
     agImplemented: 'implemented, to verify',

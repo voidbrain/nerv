@@ -141,6 +141,8 @@ test('native TLS pairing enforces trust, read-only scope, revocation and browser
       403,
     );
     assert.equal((await call('/api/clients', 'GET', token)).status, 403);
+    // F-250-T01: a conversation with Misato is the owner's, not a read-only client's.
+    assert.equal((await call('/api/chat?conversation=dashboard:a1', 'GET', token)).status, 403);
     assert.equal(
       (await call('/api/pairing/claim', 'POST', undefined, { ticket: ticket.value.ticket }, 'http://evil.test')).status,
       403,
