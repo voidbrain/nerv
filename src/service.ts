@@ -36,7 +36,7 @@ const EPHEMERAL_NODE_RE = /(^|[\\/])fnm_multishells([\\/]|$)/i;
  * B-539: Homebrew removes Cellar/<formula>/<version> on an upgrade and moves its opt/<formula> link to the new one, so
  * a new definition and launcher name the link; any other Node keeps its path.
  */
-function lastingNode(node: string): string {
+export function lastingNode(node: string): string {
   const link = node.replace(/\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/, '/opt/$1/bin/node');
   return existsSync(link) ? link : node;
 }
