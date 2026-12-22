@@ -1076,8 +1076,11 @@ export class TelegramChannel {
             (item.kind === 'reminder' || item.kind === 'brief' || item.kind === 'alert') &&
             !!this.store.pushFallback &&
             !!(await this.store.deliveryState?.(item.id))?.push;
+          // F-249-T02: a notice below the owner's level goes to no channel; the daily digest tells the info ones.
           // B-446-T01 (owner 2026-12-18): in quiet hours a coding-job notice waits for one digest; cards are never held.
-          if (item.kind === 'coding_job' && this.store.quietHours?.()) {
+          if (item.held) {
+            // only the checkpoint moves
+          } else if (item.kind === 'coding_job' && this.store.quietHours?.()) {
             this.state.heldJobs = [
               ...(this.state.heldJobs ?? []),
               { id: item.id, message: item.message, ...(item.notice ? { notice: item.notice } : {}) },

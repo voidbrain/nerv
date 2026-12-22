@@ -34,6 +34,7 @@ import {
 } from './package-request.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
+import type { NoticeLevel } from './notice-levels.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -49,6 +50,8 @@ export interface CodingJobStart {
   stepId?: string;
   /** F-173-T04: who the job acts for: `owner` (the default) or the queue that started it (`queue 2`). */
   onBehalfOf?: string;
+  /** F-249: the owner asked for changes on the job, so its failure is the owner's to hear, also on a queue's job. */
+  byOwner?: boolean;
   /** F-128-T02: a job longer than one step: each runs in a fresh session from the handoffs persisted before it. */
   steps?: string[];
   /** F-223-T03: the lane that covered this start, and the commit its checks were made at (the worktree starts there). */
@@ -113,7 +116,8 @@ export interface CodingJobDeps {
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
   /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
-  notify: (message: string, actor?: Actor, notice?: CodingJobNotice) => void;
+  /** `level` only where the notice's own (`codingNoticeLevel`) does not say it. */
+  notify: (message: string, actor?: Actor, notice?: CodingJobNotice, level?: NoticeLevel) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
@@ -332,6 +336,7 @@ export class CodingJobs {
         ...(first.model ? { model: first.model } : {}),
         ...(first.stepId ? { stepId: first.stepId } : {}),
         ...(first.actor ? { onBehalfOf: first.actor.onBehalfOf } : {}),
+        byOwner: true,
         jobId: input.jobId,
         runId,
       },
@@ -482,6 +487,8 @@ export class CodingJobs {
         ...(input.stepId ? { stepId: input.stepId } : {}),
         ...(title ? { title } : {}),
         ...(queue !== undefined ? { queue: Number(queue) } : {}),
+        ...(input.laneId ? { lane: input.laneId } : {}),
+        ...(input.byOwner ? { byOwner: true } : {}),
         durationMs: Date.now() - Date.parse(summary.started),
         summary: text,
         ...(prUrl ? { prUrl } : {}),
@@ -607,7 +614,7 @@ export class CodingJobs {
             if (!installed.ok && installed.owner && this.askOwner(input, res, pkg, sortieId, notice)) {
               // F-228-T05: the owner's card decides; nothing installs and nothing restarts until the tap.
               const line = `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): ${installed.why}. Your approval card is waiting; nothing is installed until you approve it.`;
-              this.deps.notify(line, undefined, notice('waiting', line));
+              this.deps.notify(line, undefined, notice('waiting', line), 'debug');
               end({ result: res });
               return res;
             }
@@ -806,13 +813,12 @@ export class CodingJobs {
     const installed = await this.packageFor(input, res, pkg, new AbortController().signal, true);
     if (!installed.ok) {
       const line = `Coding job ${input.runId} (${input.repoId}): you approved ${id}, but the install stopped: ${installed.why}.`;
-      this.deps.notify(line);
+      this.deps.notify(line, undefined, waiting.tell('failed', line));
       throw new Error(installed.why);
     }
     const restartId = this.restartAfterInstall(input, pkg, installed.commit, sortieId);
-    this.deps.notify(
-      `Coding job ${input.runId} (${input.repoId}) asked for ${id} (${pkg.why}): you approved it; installed on ${res.branch} and restarted as ${restartId}.`,
-    );
+    const line = `Coding job ${input.runId} (${input.repoId}) asked for ${id} (${pkg.why}): you approved it; installed on ${res.branch} and restarted as ${restartId}.`;
+    this.deps.notify(line, undefined, waiting.tell('started', line));
     return { jobId: input.jobId, package: id, restartId };
   }
 
@@ -893,6 +899,9 @@ export class CodingJobs {
     } catch (e) {
       this.deps.notify(
         `Coding job ${stepId} (${repo.id}) wrote a design document but its owner-check step was not added: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+        undefined,
+        undefined,
+        'info',
       );
     }
   }
