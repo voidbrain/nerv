@@ -125,7 +125,7 @@ test('B-555-T01: NERV does not start again: the result is uncertain and says wha
 });
 
 test('B-555-T01: an uncertain update is never followed by a start: the owner recovers it', supported, async () => {
-  for (const failing of ['checkout', 'dependencies', 'build']) {
+  for (const failing of ['fetch', 'checkout', 'dependencies', 'build']) {
     const { f, update, runs } = await runningService();
     try {
       f.setBeforeCommand((step) => {
@@ -135,6 +135,8 @@ test('B-555-T01: an uncertain update is never followed by a start: the owner rec
       assert.equal(result.outcome, 'uncertain', JSON.stringify(result));
       assert.equal(result.receipt?.state, 'uncertain');
       assert.ok(!f.calls.includes('register'), failing);
+      assert.match(result.recovery[0]!, /^NERV is stopped/, 'the first line says so');
+      assert.ok(result.recovery.length > 1, 'then how to recover');
       assert.equal(await runs(), false);
     } finally {
       f.close();
