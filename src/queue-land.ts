@@ -61,7 +61,7 @@ function latestVerdict(
     if (v)
       found = {
         verdict: v[1] as 'APPROVE' | 'CHANGES',
-        head: /^\s*head\s+([0-9a-f]{40})\s*$/m.exec(body)?.[1] ?? null,
+        head: /^[ \t]*head[ \t]+([0-9a-f]{40})[ \t\r]*$/m.exec(body)?.[1] ?? null,
         body,
       };
   }
@@ -71,6 +71,8 @@ function latestVerdict(
 const OWNER_ONLY = new Set(['OWNER']);
 /** The longest reason the River shows. */
 const REASON = 200;
+/** How much of a verdict is read for its first finding: a comment may have 65,536 characters, on the service's thread. */
+const READ = 4000;
 
 /**
  * F-241-T08: a PR row of gh's list (PR_VIEW_FIELDS and `comments`) that was sent back: the newest verdict by the
@@ -91,10 +93,13 @@ export function prSentBack(row: Record<string, unknown>): { reason: string | nul
 /**
  * F-241-T08: the first finding of a verdict comment (tools/post-review.mjs) as one plain sentence, for a page: the first
  * item of its list, else the first sentence after the verdict in words ("Changes needed, two blockers."); null when
- * there is none. No Markdown, HTML, line break or hidden character; secrets are hidden before anything is cut.
+ * there is none. No Markdown, HTML, line break or hidden character. Only the comment's start is read, up to a space so
+ * that no piece of a secret is left; its secrets are hidden before anything else is cut.
  */
 export function firstFinding(body: string): string | null {
-  const text = redactOutput(body)
+  // Cut first: hiding secrets alone takes seconds on 60,000 characters made for it.
+  const start = body.length > READ ? body.slice(0, body.slice(0, READ).search(/\s\S*$/) + 1) : body;
+  const text = redactOutput(start)
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/^\s*(?:Review verdict:.*|head\s+[0-9a-f]{40}|Reviewer:.*|Findings:?)\s*$/gm, '')
     .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '');
@@ -119,12 +124,12 @@ export function firstFinding(body: string): string | null {
   );
   const sentences = plain
     .replace(/^changes (?:needed|requested)\s*[:;]\s*/i, '')
-    .split(/(?<=[.!?])\s+(?=[^\p{Ll}\s])/u);
+    .split(/(?<=[.!?])(?<!\b(?:e\.g|i\.e|cf|vs)\.)\s+(?=[^\p{Ll}\s])/u);
   const said = item
     ? sentences[0]!
     : (sentences.find((s) => !/^(?:changes (?:needed|requested)\b|none\.?$)/i.test(s)) ?? '');
   if (said.length <= REASON) return said || null;
-  return `${said.slice(0, REASON - 1).replace(/\s+\S*$/, '')}…`;
+  return `${said.slice(0, REASON - 1).replace(/\s+\S*$|[\uD800-\uDBFF]$/, '')}…`;
 }
 
 /** The open PRs the lander may take, and the ones named as failing; drafts, forks and PRs still checking stay quiet. */

@@ -74,8 +74,7 @@ export type LandingZoneView =
 
 /** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
 type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
-/** F-241-T08: with the comments, for the verdict that sent a PR back (src/queue-land.ts). */
-const LIST_FIELDS = `number,title,createdAt,mergedAt,comments,${PR_VIEW_FIELDS}`;
+const LIST_FIELDS = `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`;
 const DAY_MS = 24 * 60 * 60_000;
 const CACHE_MS = 5 * 60_000;
 /** A failed read is kept too, briefly, so a down gh is not asked again at every view. */
@@ -281,7 +280,7 @@ export class LandingZoneReader {
         let row: Record<string, unknown> | null = null;
         try {
           const raw: unknown = JSON.parse(
-            await this.run(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', LIST_FIELDS]),
+            await this.readPrs(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`]),
           );
           if (raw && typeof raw === 'object' && (raw as { number?: unknown }).number === pr)
             row = raw as Record<string, unknown>;
@@ -338,6 +337,20 @@ export class LandingZoneReader {
     };
   }
 
+  /**
+   * F-241-T08: PRs with their comments, for the verdict that sent one back (src/queue-land.ts). Anyone may comment on a
+   * public PR: when gh's answer is too large or too slow, it is asked again without them, so the zone still works.
+   */
+  private async readPrs(args: string[]): Promise<string> {
+    try {
+      return await this.run([...args, '--json', `comments,${LIST_FIELDS}`]);
+    } catch (e) {
+      const { code, killed } = e as { code?: unknown; killed?: unknown };
+      if (code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && killed !== true) throw e;
+      return this.run([...args, '--json', LIST_FIELDS]);
+    }
+  }
+
   private async readLists(repos: PrRepos, now: number) {
     let solution: readonly string[];
     try {
@@ -352,7 +365,7 @@ export class LandingZoneReader {
     const lists: RepoList[] = [];
     for (const repo of repos.allowlist().filter((r) => solution.includes(r))) {
       try {
-        const out = await this.run([
+        const out = await this.readPrs([
           'pr',
           'list',
           '--repo',
@@ -361,8 +374,6 @@ export class LandingZoneReader {
           'all',
           '--limit',
           '30',
-          '--json',
-          LIST_FIELDS,
         ]);
         const list: unknown = JSON.parse(out);
         // F-191-T13: each open train's workflow runs, for its reruns; a failed read leaves them uncounted
