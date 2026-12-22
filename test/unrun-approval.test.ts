@@ -1,0 +1,154 @@
+// B-536-T02: NERV stopped between the owner's approval and its action. At the next start the action is recorded as not
+// run, its request ends as failed, and the owner reads once, in NERV's language, that it did not run and how to ask
+// again. Real Store on a throwaway database; the stop is the ledger's decision alone. Invented requests and queue only.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { defaultPolicy } from '../src/policy.ts';
+import { MISATO_SOURCE, OWNER_SOURCE, Store } from '../src/store.ts';
+import { decisionText } from '../src/telegram.ts';
+
+const cleanups: (() => void)[] = [];
+afterEach(() => cleanups.splice(0).forEach((f) => f()));
+
+const EN =
+  'You approved “Water the plants”, but NERV stopped before running it: nothing happened. Ask again if you still want it.';
+const IT =
+  'Hai approvato “Water the plants”, ma NERV si è fermato prima di eseguirlo: non è successo nulla. Chiedilo di nuovo se serve ancora.';
+
+function setup(language: 'en' | 'it' = 'en') {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-b536-t02-'));
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language, timeZone: 'Europe/Rome' }));
+  const open = () =>
+    new Store(join(home, 'nerv.db'), { policy: { ...defaultPolicy, blue: ['reminders.add'] }, source: 'test' }, home);
+  let store = open();
+  cleanups.push(() => {
+    store.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  const add = (sortie: string, title = 'Water the plants') => {
+    const args = { title, due: '2099-01-01T09:00:00Z' };
+    const { approvalId, reason } = store.runAction(sortie, { tool: 'reminders.add', args, stage: 'production' });
+    assert.ok(approvalId, reason);
+    return approvalId;
+  };
+  return {
+    get store() {
+      return store;
+    },
+    add,
+    sortie: (source: string) => store.ledger.openSortie(source, 'Water the plants', 'trusted'),
+    /** The approval is recorded, NERV stops before the action runs, then starts again. */
+    approveAndStop(id: string) {
+      store.ledger.decide(id, 'approve', 'telegram');
+      store.close();
+      store = open();
+      store.closeUnrunApprovals();
+      store.expire();
+    },
+    told: () =>
+      store
+        .inboxPage()
+        .items.filter((i) => i.kind === 'brief')
+        .map((i) => i.message),
+    failed: (sortie: string) =>
+      store
+        .events(sortie)
+        .filter((e) => e.kind === 'action.failed')
+        .map((e) => (e.payload as { error: string }).error),
+  };
+}
+
+describe('B-536-T02 an approved action that never ran because NERV stopped', () => {
+  for (const [language, text] of [
+    ['en', EN],
+    ['it', IT],
+  ] as const)
+    it(`the owner is told once, in ${language}, and the request ends as failed`, () => {
+      const h = setup(language);
+      const sortie = h.sortie(OWNER_SOURCE);
+      const id = h.add(sortie);
+      h.approveAndStop(id);
+      assert.deepEqual(h.told(), [text]);
+      assert.deepEqual(h.failed(sortie), [text], 'the card’s action says the same');
+      assert.equal(h.store.sortie(sortie)?.status, 'failed');
+      h.store.closeUnrunApprovals();
+      assert.deepEqual(h.told(), [text], 'told once');
+      assert.equal(h.store.list().length, 0);
+    });
+
+  it('a later tap runs nothing and reads the same words, in Telegram too', () => {
+    const h = setup();
+    const id = h.add(h.sortie(OWNER_SOURCE));
+    h.approveAndStop(id);
+    for (const answer of ['approve', 'reject'] as const) {
+      const decided = h.store.decide(id, answer, 'telegram');
+      assert.equal(decisionText({ ...decided, already: true }), EN);
+      assert.equal(decisionText(decided), EN, 'a tap relayed from another base');
+    }
+    assert.equal(h.store.list().length, 0);
+  });
+
+  it('a chat request gets the same words as its reply, and is not resumed', () => {
+    const h = setup();
+    const sortie = h.sortie(MISATO_SOURCE);
+    const id = h.add(sortie);
+    h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
+    h.approveAndStop(id);
+    const replies = h.store.events(sortie).filter((e) => e.kind === 'misato.reply');
+    assert.deepEqual(
+      replies.map((e) => (e.payload as { text: string }).text),
+      [EN],
+    );
+    assert.equal(h.store.sortie(sortie)?.status, 'failed');
+    assert.deepEqual(h.store.ledger.resumable(), []);
+    assert.deepEqual(h.told(), [EN]);
+  });
+
+  it('a chat request with another card waiting stays open; once resumed, that action reads as not run', () => {
+    const h = setup();
+    const sortie = h.sortie(MISATO_SOURCE);
+    const id = h.add(sortie);
+    const other = h.add(sortie, 'Feed the fish');
+    h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id, other] });
+    h.approveAndStop(id);
+    assert.equal(h.store.sortie(sortie)?.status, 'open');
+    h.store.decide(other, 'approve', 'telegram');
+    const claim = h.store.ledger.claimResume(sortie)!;
+    assert.deepEqual(
+      claim.decisions.map((d) => 'notRun' in d && d.notRun),
+      [true, false],
+    );
+  });
+
+  it('a queue card: its queue grant ends, so the queue asks again by itself, and the owner reads so', () => {
+    const h = setup();
+    h.store.forecastSettings().save({ queues: 1 });
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    const grants = () => h.store.queues().grants;
+    const grant = grants().proposeStanding(1, { runner: 'claude', model: 'default', until, steps: null })!;
+    const sortie = h.sortie(OWNER_SOURCE);
+    const args = { queue: 1, runner: 'claude', model: 'default', until, grant: grant.id };
+    const { approvalId } = h.store.runAction(sortie, { tool: 'queue.allow', args, stage: 'production' });
+    h.approveAndStop(approvalId!);
+    assert.equal(grants().standingById(grant.id)!.state, 'ended');
+    assert.match(h.told()[0]!, /The queue asks again with a new card\.$/);
+  });
+
+  it('an action that ran, one still waiting and a request already closed are left alone', () => {
+    const h = setup();
+    const ran = h.sortie(OWNER_SOURCE);
+    h.store.decide(h.add(ran), 'approve', 'telegram');
+    const waiting = h.sortie(OWNER_SOURCE);
+    h.add(waiting, 'Feed the fish');
+    const old = h.sortie(OWNER_SOURCE);
+    h.store.ledger.decide(h.add(old, 'Sweep the floor'), 'approve', 'telegram');
+    h.store.ledger.close(old, 'failed');
+    h.store.closeUnrunApprovals();
+    assert.deepEqual(h.told(), []);
+    assert.equal(h.store.sortie(waiting)?.status, 'open');
+    assert.equal(h.store.list().length, 1);
+  });
+});
