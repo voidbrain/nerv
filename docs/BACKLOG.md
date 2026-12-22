@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 7 | 3 | 32 | 33 |
+| **This week** | 8 | 3 | 36 | 33 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 129 | 169 |
+| **Open** | 130 | 173 |
 | **Require Human 🧑** | 26 | 14 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 936.75 h agent + 31.5 h owner across 621 open steps of 125 features and 125 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 964.75 h agent + 31.5 h owner across 639 open steps of 126 features and 129 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -73,7 +73,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick's hover names the step's PR and its state | — | 0 h | 1.5 h | Ready | — | [B-528-T01](#b-528-t01), [B-529-T01](#b-529-t01) | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded |
+| 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick's hover names the step's PR and its state | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-528-T01](#b-528-t01), [B-529-T01](#b-529-t01) | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded; [PR #2363](https://github.com/voidbrain/nerv/pull/2363) recorded |
 | 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Ready | — | [B-528-T01](#b-528-t01), [B-529-T01](#b-529-t01) | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded |
 | 🟢 Small | <a id="f-238-t05"></a>F-238-T05 — The landing read covers every PR a shown batch names | — | 0 h | 1 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation |
 | 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7.5 h | 1 of 5 completed | | | | |
@@ -93,7 +93,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded · F-238-T05: [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation. — |
+| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded; [PR #2363](https://github.com/voidbrain/nerv/pull/2363) recorded · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded · F-238-T05: [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -1749,47 +1749,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-516"></a>[🐞 B-516](#top)
-
-**A queue restarts a step whose job already pushed a PR, and starts a step another agent holds a claim on**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step (Ready).
-
-| | |
-|---|---|
-| **Issue** | On 2026-12-21 a queue started a second job on bricks:B-078-T01 while the first job's PR (Bricks #582) was open, repeating the same commit; the owner had it stopped. The same minute, queue 2 started project-harness:F-155-T02 while another agent held that step's task claim. B-078-T01 was also still planned in Bricks' records when the queue first ran it. |
-| **Reproduce** | A queue job ends with its step still open and its PR opened; on the next tick the queue starts the same step again. Or: an agent claims a ready step with tools/task-claims.mjs; the queue starts a job on it anyway. |
-| **Check** | Tests show a step with an open job PR or an active claim is not started, and a step not ready in its records is not started; the River names the reason. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Ready | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-516.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-21 |
-| Verification | Pending |
-| Reviewed | 2026-12-21 |
-
-</details>
-
----
-
 ### <a id="b-517"></a>[🐞 B-517](#top)
 
 **Slicer profiles with a UTF-8 BOM fail to parse, so NERV-02 refuses to slice and cannot print**
@@ -1826,6 +1785,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-536"></a>[🐞 B-536](#top)
+
+**A Reject after NERV stops between an approval and its run runs the action**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-536-T01 — Failing test first: a Reject withdraws an approval that never ran (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Review of #2335 (2026-12-22). An approval is recorded first and its action runs right after. If NERV stops in between, the grant stays unused for 60 seconds. In that time any later answer to the same card runs the action, a Reject too: decideCore (src/store-sorties.ts) looks at the recorded approval and the unused grant, not at the new answer. It holds for every tool with an executor, not only the queue cards. |
+| **Reproduce** | On a throwaway database: make a card, record its approval through the ledger alone (the stop), open the store again, then reject the card within 60 seconds. The action runs. |
+| **Check** | Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-536-t01"></a>B-536-T01 — Failing test first: a Reject withdraws an approval that never ran | — | 0 h | 2 h | Implemented; verification pending | — | [B-536-T02](#b-536-t02) | security | [PR #2397](https://github.com/voidbrain/nerv/pull/2397) recorded |
+| 🟡 Medium | <a id="b-536-t02"></a>B-536-T02 — Tell the owner when an approved action did not run because NERV stopped | — | 0 h | 2 h | Planned | [B-536-T01](#b-536-t01) | — | security | [PR #2397](https://github.com/voidbrain/nerv/pull/2397) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-536.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-536-T01: [PR #2397](https://github.com/voidbrain/nerv/pull/2397) recorded · B-536-T02: [PR #2397](https://github.com/voidbrain/nerv/pull/2397) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -2332,7 +2333,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="b-441-t02"></a>B-441-T02 — The stall notice says when the queue moves again, and the owner hears it at once in the day | — | 0 h | 1.5 h | Implemented; verification pending | — | — | updates-and-reliability | [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 |
 | 🟢 Small | <a id="b-441-t05"></a>B-441-T05 — Owner check: a day of queues with no idle spell left untold | — | 0 h | 1 h | Planned | — | — | updates-and-reliability | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage: kept as owner check |
 | 🟡 Medium | <a id="b-441-t06"></a>B-441-T06 — The River shows each queue's health from GET /api/queues/health | — | 0 h | 1.5 h | Implemented; verification pending | [B-441-T01](#b-441-t01) | — | workshop-and-planning | [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded; [PR #2074](https://github.com/voidbrain/nerv/pull/2074) River queue health (draft); [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 |
-| 🟢 Small | <a id="b-441-t13"></a>B-441-T13 — Re-run a known flaky check once | — | 0 h | 0.75 h | Planned | — | [B-441-T03](#b-441-t03) | updates-and-reliability | — |
+| 🟢 Small | <a id="b-441-t13"></a>B-441-T13 — Re-run a known flaky check once | — | 0 h | 0.75 h | Implemented; verification pending | — | [B-441-T03](#b-441-t03) | updates-and-reliability | [PR #2242](https://github.com/voidbrain/nerv/pull/2242) opened by NERV |
 | 🟢 Small | <a id="b-441-t03"></a>B-441-T03 — Fix by itself what NERV can fix, each fix logged | — | 0 h | 0.25 h | Planned | [B-441-T13](#b-441-t13), [F-185-T37](#f-185-t37) | — | updates-and-reliability | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2015](https://github.com/voidbrain/nerv/pull/2015) split |
 | 🔴 Large | **Total** | — | 0 h (0 of 18 steps recorded) | 7.5 h | 12 of 18 completed | | | | |
 
@@ -2362,7 +2363,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2015](https://github.com/voidbrain/nerv/pull/2015) split · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage: kept as owner check · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded; [PR #2074](https://github.com/voidbrain/nerv/pull/2074) River queue health (draft); [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1999](https://github.com/voidbrain/nerv/pull/1999) queue job PR; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2009](https://github.com/voidbrain/nerv/pull/2009) queue job; review fix 12-19: one freeze per queue, 10 s bound (server socket drops at 15 s), CLI names a running freeze and an empty reply; route and CLI tests; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T10: [PR #2021](https://github.com/voidbrain/nerv/pull/2021) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T11: [PR #2022](https://github.com/voidbrain/nerv/pull/2022) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T12: [PR #2023](https://github.com/voidbrain/nerv/pull/2023) queue coding job; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-441-T14: [PR #2024](https://github.com/voidbrain/nerv/pull/2024) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T15: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2112](https://github.com/voidbrain/nerv/pull/2112) off queue names its cause; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-441-T16: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2115](https://github.com/voidbrain/nerv/pull/2115) still freezing is not an error; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-441-T17: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2116](https://github.com/voidbrain/nerv/pull/2116) idle-PR check marks notified after gh answers; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-441-T18: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2122](https://github.com/voidbrain/nerv/pull/2122); [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21. — |
+| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2015](https://github.com/voidbrain/nerv/pull/2015) split · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907); [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage: kept as owner check · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded; [PR #2074](https://github.com/voidbrain/nerv/pull/2074) River queue health (draft); [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record; [PR #1999](https://github.com/voidbrain/nerv/pull/1999) queue job PR; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2000](https://github.com/voidbrain/nerv/pull/2000) queue job PR; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded; [PR #2009](https://github.com/voidbrain/nerv/pull/2009) queue job; review fix 12-19: one freeze per queue, 10 s bound (server socket drops at 15 s), CLI names a running freeze and an empty reply; route and CLI tests; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T10: [PR #2021](https://github.com/voidbrain/nerv/pull/2021) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T11: [PR #2022](https://github.com/voidbrain/nerv/pull/2022) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T12: [PR #2023](https://github.com/voidbrain/nerv/pull/2023) queue coding job; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-441-T13: [PR #2242](https://github.com/voidbrain/nerv/pull/2242) opened by NERV · B-441-T14: [PR #2024](https://github.com/voidbrain/nerv/pull/2024) queue coding job; [PR #2050](https://github.com/voidbrain/nerv/pull/2050) derived closing 2026-12-19 · B-441-T15: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2112](https://github.com/voidbrain/nerv/pull/2112) off queue names its cause; [PR #2123](https://github.com/voidbrain/nerv/pull/2123) derived closing 2026-12-20 · B-441-T16: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2115](https://github.com/voidbrain/nerv/pull/2115) still freezing is not an error; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-441-T17: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2116](https://github.com/voidbrain/nerv/pull/2116) idle-PR check marks notified after gh answers; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-441-T18: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2122](https://github.com/voidbrain/nerv/pull/2122); [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -2520,6 +2521,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-516"></a>[🐞 B-516](#top)
+
+**A queue restarts a step whose job already pushed a PR, and starts a step another agent holds a claim on**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 8 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-21 a queue started a second job on bricks:B-078-T01 while the first job's PR (Bricks #582) was open, repeating the same commit; the owner had it stopped. The same minute, queue 2 started project-harness:F-155-T02 while another agent held that step's task claim. B-078-T01 was also still planned in Bricks' records when the queue first ran it. |
+| **Reproduce** | A queue job ends with its step still open and its PR opened; on the next tick the queue starts the same step again. Or: an agent claims a ready step with tools/task-claims.mjs; the queue starts a job on it anyway. |
+| **Check** | Tests show a step with an open job PR or an active claim is not started, and a step not ready in its records is not started; the River names the reason. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Implemented; verification pending | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded |
+| 🟡 Medium | <a id="b-516-t02"></a>B-516-T02 — A finished job's late PR is not opened when another PR already did its step | — | 0 h | 2 h | Planned | workshop-and-planning | — |
+| 🟡 Medium | <a id="b-516-t03"></a>B-516-T03 — A job that committed while its PR card waits holds its step for later batches | — | 0 h | 2 h | Planned | workshop-and-planning | — |
+| 🟢 Small | <a id="b-516-t04"></a>B-516-T04 — The open PR list read before a start and by the freeze says when it is cut at 50 | — | 0 h | 1 h | Planned | workshop-and-planning | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 8 h | 0 of 4 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-516.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 
@@ -5588,56 +5633,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-526"></a>[🐞 B-526](#top)
-
-**An announced automatic update is lost when the service restarts before its apply hour**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-526-T01 — Keep the announced update and the last check day across a restart (Planned).
-
-| | |
-|---|---|
-| **Issue** | Found 2026-12-22 (read-only) while asking why no update applied at 04:00. src/update-scheduler.ts keeps the announced update and the day of the last check in memory only. A restart before the apply hour drops both: before midnight the check runs again at once, after midnight the next check is due only that evening, so the announced 04:00 apply never runs and nothing says so. In NERV-01's inbox, 27 updates were announced for 04:00 between 2026-11-20 and 2026-12-21 and one apply was attempted (2026-11-21, refused); on most of those nights a manual update, which restarts the service, came after the announcement. |
-| **Reproduce** | Replay AutoUpdateScheduler minute by minute with check hour 21 and apply hour 4: one instance announces at 21:00 and applies at 04:00; replace it with a new instance at 00:07, as a restart does, and it stays idle to the end of the night. |
-| **Check** | A failing test first: an update announced before a restart is applied at its announced time by the new scheduler, or the owner is told why not; a revision the base already contains is dropped; a postponement (wait) and the once-a-day check survive the restart. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-526-t01"></a>B-526-T01 — Keep the announced update and the last check day across a restart | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-526.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-526-T01: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
 ### <a id="b-527"></a>[🐞 B-527](#top)
 
 **A dropped connection on a socket without an error handler stops the whole service**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-527-T01 — Handle errors on upgrade sockets from the moment they arrive (Planned).
+💻 **→** Next: B-527-T01 — Handle errors on upgrade sockets from the moment they arrive (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5649,7 +5653,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-527-t01"></a>B-527-T01 — Handle errors on upgrade sockets from the moment they arrive | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded |
+| 🟢 Small | <a id="b-527-t01"></a>B-527-T01 — Handle errors on upgrade sockets from the moment they arrive | — | 0 h | 1 h | Implemented; verification pending | updates-and-reliability | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded; [PR #2376](https://github.com/voidbrain/nerv/pull/2376) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -5659,7 +5663,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-527-T01: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded. — |
+| PR / evidence | Steps: B-527-T01: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded; [PR #2376](https://github.com/voidbrain/nerv/pull/2376) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -5701,6 +5705,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-528-T01: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-532"></a>[🐞 B-532](#top)
+
+**One cloud answer from a fallback model without a price blocks every cloud call for the rest of the month**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-532-T01 — Name the missing price, and price the month's calls again once it is added (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found in the review of #2375 (2026-12-22, reproduced there); older than that PR. NERV asks the Claude API with fallbacks default, so when the requested model declines, another model may answer. src/model-usage.ts prices the call by the model that answered. Without a price for that model in model-prices.json the call has no cost, cloudSpend returns null for the month, and cloudBudgetRefusal refuses every later cloud call with 'this month's cloud spend cannot be estimated', without naming the model whose price is missing. From the code, a price added afterwards does not help: the cost is computed once, when the call finishes. |
+| **Reproduce** | With a priced claude-opus-5-6, a monthly limit and a rate, finish one cloud call whose observation names claude-opus-5-5 with no price snapshot, then ask again: refused until the 1st. |
+| **Check** | A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-532-t01"></a>B-532-T01 — Name the missing price, and price the month's calls again once it is added | — | 0 h | 1 h | Planned | models-and-pilots | [PR #2375](https://github.com/voidbrain/nerv/pull/2375) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-532.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-532-T01: [PR #2375](https://github.com/voidbrain/nerv/pull/2375) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -7109,9 +7154,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-521-T01 — Accept a mock only through the feature's final owner acceptance step (Ready).
+💻 **→** Next: B-521-T01 — Accept a mock only through the feature's final owner acceptance step (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7123,7 +7168,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-521-t01"></a>B-521-T01 — Accept a mock only through the feature's final owner acceptance step | — | 0 h | 1.5 h | Ready | workshop-and-planning | [PR #2343](https://github.com/voidbrain/nerv/pull/2343) recorded in the F-181 closing sweep 2026-12-21 |
+| 🟡 Medium | <a id="b-521-t01"></a>B-521-T01 — Accept a mock only through the feature's final owner acceptance step | — | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #2343](https://github.com/voidbrain/nerv/pull/2343) recorded in the F-181 closing sweep 2026-12-21; [PR #2366](https://github.com/voidbrain/nerv/pull/2366) opened by NERV |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -7133,12 +7178,56 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-521-T01: [PR #2343](https://github.com/voidbrain/nerv/pull/2343) recorded in the F-181 closing sweep 2026-12-21. — |
+| PR / evidence | Steps: B-521-T01: [PR #2343](https://github.com/voidbrain/nerv/pull/2343) recorded in the F-181 closing sweep 2026-12-21; [PR #2366](https://github.com/voidbrain/nerv/pull/2366) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-526"></a>[🐞 B-526](#top)
+
+**An announced automatic update is lost when the service restarts before its apply hour**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-526-T01 — Keep the announced update across a restart, and include PRs merged after the evening check (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-22 (read-only) while asking why no update applied at 04:00. src/update-scheduler.ts keeps the announced update and the day of the last check in memory only. A restart before the apply hour drops both: before midnight the check runs again at once, after midnight the next check is due only that evening, so the announced 04:00 apply never runs and nothing says so. In NERV-01's inbox, 27 updates were announced for 04:00 between 2026-11-20 and 2026-12-21 and one apply was attempted (2026-11-21, refused); on most of those nights a manual update, which restarts the service, came after the announcement. |
+| **Reproduce** | Replay AutoUpdateScheduler minute by minute with check hour 21 and apply hour 4: one instance announces at 21:00 and applies at 04:00; replace it with a new instance at 00:07, as a restart does, and it stays idle to the end of the night. |
+| **Check** | A failing test first: an update announced before a restart is applied at its announced time by the new scheduler, or the owner is told why not; a revision the base already contains is dropped; a postponement (wait) and the once-a-day check survive the restart. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-526-t01"></a>B-526-T01 — Keep the announced update across a restart, and include PRs merged after the evening check | — | 0 h | 2 h | Implemented; verification pending | — | [B-526-T02](#b-526-t02), [B-526-T03](#b-526-t03), [B-526-T04](#b-526-t04) | updates-and-reliability | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded; [PR #2372](https://github.com/voidbrain/nerv/pull/2372) recorded |
+| 🟢 Small | <a id="b-526-t03"></a>B-526-T03 — No "was not applied" notice when a manual update already installed the announced revision | — | 0 h | 0.5 h | Implemented; verification pending | [B-526-T01](#b-526-t01) | — | updates-and-reliability | [PR #2380](https://github.com/voidbrain/nerv/pull/2380) recorded |
+| 🟢 Small | <a id="b-526-t04"></a>B-526-T04 — Tell the owner once when the evening check cannot save its schedule, and do not read main until it can | — | 0 h | 0.5 h | Implemented; verification pending | [B-526-T01](#b-526-t01) | — | updates-and-reliability | [PR #2380](https://github.com/voidbrain/nerv/pull/2380) recorded |
+| 🟢 Small | <a id="b-526-t02"></a>B-526-T02 — Decide whether the nightly update also needs a green macOS CI, and build it | — | 0 h | 1 h | Planned | [B-526-T01](#b-526-t01) | — | updates-and-reliability | [PR #2372](https://github.com/voidbrain/nerv/pull/2372) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 4 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-526.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-526-T01: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded; [PR #2372](https://github.com/voidbrain/nerv/pull/2372) recorded · B-526-T02: [PR #2372](https://github.com/voidbrain/nerv/pull/2372) recorded · B-526-T03: [PR #2380](https://github.com/voidbrain/nerv/pull/2380) recorded · B-526-T04: [PR #2380](https://github.com/voidbrain/nerv/pull/2380) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -7895,6 +7984,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="f-260"></a>[✨ F-260](#top)
+
+**Queues wait while GitHub is busy**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | The runners on GitHub are shared by all repositories. Measured 2026-12-22, 07:49 UTC, six repositories: 19 jobs running, 63 waiting; six successful NERV runs had 5 to 16 jobs and waited 4 to 10 minutes on average, 25 at most. The open PR limit (F-185-T11) counts PRs in one repository, not the checks that wait, so queues go on adding work to a full line. Owner 2026-12-22: '20 pr was a number to not clog github. is 20 right?', then 'add the rule'. |
+| **Reproduce** | With more than 40 check jobs queued on GitHub across the coding repositories, a queue with a startable step starts it. |
+| **Check** | Above the limit no queue starts a step, a running job goes on, the River says 'GitHub is busy: 63 checks waiting' in en and it, and nothing goes to the phone for the first 60 minutes, then one notice; it starts again by itself once the line is shorter. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-260-t01"></a>F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub | — | 0 h | 3 h | Implemented; verification pending | — | [F-260-T02](#f-260-t02) | workshop-and-planning | [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded |
+| 🟢 Small | <a id="f-260-t02"></a>F-260-T02 — Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it | — | 0 h | 1 h | Planned | [F-260-T01](#f-260-t01) | — | workshop-and-planning | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-260.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-260-T01: [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -8661,7 +8792,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-259-t01"></a>F-259-T01 — Offer claude-opus-5-6 next to claude-opus-5-5 (roles, picker, queue runner, effort map) | — | 0 h | 1 h | Implemented; verification pending | — | [F-259-T03](#f-259-t03) | models-and-pilots | 🤖 | [PR #2350](https://github.com/voidbrain/nerv/pull/2350) recorded |
-| 🟢 Small | <a id="f-259-t04"></a>F-259-T04 — Move the Opus default (short name opus, models.cloud.model fallback) to claude-opus-5-6 | — | 0 h | 1 h | Ready | — | [F-259-T05](#f-259-t05) | models-and-pilots | 🤖 | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded |
+| 🟢 Small | <a id="f-259-t04"></a>F-259-T04 — Move the Opus default (short name opus, models.cloud.model fallback) to claude-opus-5-6 | — | 0 h | 1 h | Implemented; verification pending | — | [F-259-T05](#f-259-t05) | models-and-pilots | 🤖 | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded; [PR #2375](https://github.com/voidbrain/nerv/pull/2375) recorded |
 | 🔴 Large | <a id="f-259-t03"></a>F-259-T03 — Discover Claude models from the Models API instead of a hand-kept list | — | 0 h | 5 h | Planned | [F-259-T01](#f-259-t01) | — | models-and-pilots | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-259-t05"></a>F-259-T05 — Owner: add the Opus 5.6 price, switch the config if it names 5.5, and send one test request | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-259-T04](#f-259-t04) | — | models-and-pilots | ⏳ 🧑‍🔧 | [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded |
 | 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7 h agent + 0.25 h owner | 1 of 5 completed | | | | | |
@@ -8681,7 +8812,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-259-T01: [PR #2350](https://github.com/voidbrain/nerv/pull/2350) recorded · F-259-T02: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) decision recorded · F-259-T04: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded · F-259-T05: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded. — |
+| PR / evidence | Steps: F-259-T01: [PR #2350](https://github.com/voidbrain/nerv/pull/2350) recorded · F-259-T02: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) decision recorded · F-259-T04: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded; [PR #2375](https://github.com/voidbrain/nerv/pull/2375) recorded · F-259-T05: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -8747,7 +8878,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 21 h agent + 0.5 h owner | [F-142-T02](#f-142-t02) | — | 🤖 | 🧑‍🔧 | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 30 h agent + 0.5 h owner | [F-142-T02](#f-142-t02) | — | 🤖 | 🧑‍🔧 | — |
 
 💻 **→** Next: F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off (Implemented; verification pending).
 
@@ -8763,16 +8894,20 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-087-t04"></a>F-087-T04 — Owner check on the real printer | — | 0 h | 0 h agent + 0.5 h owner | Planned | — | — | assistant-skills | [🧑‍🔧](decisions/bambu-print-handoff.md) | — |
 | 🟡 Medium | <a id="f-087-t05"></a>F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off | — | 0 h | 2.5 h | Implemented; verification pending | — | — | assistant-skills | 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="f-087-t08"></a>F-087-T08 — Print agent: start a print over the LAN on the owner's command, on Tabgha | — | 0 h | 3 h | Implemented; verification pending | — | [F-087-T07](#f-087-t07) | assistant-skills | 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | [F-087-T08](#f-087-t08) | [F-087-T09](#f-087-t09), [F-087-T11](#f-087-t11) | assistant-skills | ⏳ 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
+| 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | — | [F-087-T09](#f-087-t09), [F-087-T15](#f-087-t15) | assistant-skills | 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
+| 🟡 Medium | <a id="f-087-t11"></a>F-087-T11 — Printer status in chat: 'stato stampante' and 'printer status' answered from the A1's own report | — | 0 h | 3 h | Implemented; verification pending | — | [F-087-T13](#f-087-t13), [F-087-T14](#f-087-t14), [F-087-T15](#f-087-t15), [F-087-T16](#f-087-t16) | assistant-skills | 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded |
+| 🟡 Medium | <a id="f-087-t16"></a>F-087-T16 — Pause and resume the print from chat: 'metti in pausa la stampa', 'riprendi la stampa' | — | 0 h | 4 h | Implemented; verification pending | [F-087-T11](#f-087-t11) | [F-087-T17](#f-087-t17), [F-087-T18](#f-087-t18) | assistant-skills | 🤖 | [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded |
 | 🟡 Medium | <a id="f-087-t09"></a>F-087-T09 — Print agent: a camera snapshot from the A1's LAN camera on the print's inbox item | — | 0 h | 2 h | Planned | [F-087-T07](#f-087-t07) | [F-087-T12](#f-087-t12), [F-087-T13](#f-087-t13) | assistant-skills | ⏳ 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
-| 🟡 Medium | <a id="f-087-t11"></a>F-087-T11 — Printer status in NERV: live state on a dashboard card and in chat | — | 0 h | 3 h | Planned | [F-087-T07](#f-087-t07) | [F-087-T13](#f-087-t13), [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
 | 🟡 Medium | <a id="f-087-t12"></a>F-087-T12 — Printer camera live view on the printer card, local only | — | 0 h | 3 h | Planned | [F-087-T09](#f-087-t09) | [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
 | 🟡 Medium | <a id="f-087-t13"></a>F-087-T13 — AI watch of the print: a local vision model checks camera frames and alerts on failure | — | 0 h | 4 h | Planned | [F-087-T11](#f-087-t11), [F-087-T09](#f-087-t09), [F-142-T02](#f-142-t02) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
-| 🟢 Small | <a id="f-087-t14"></a>F-087-T14 — Owner check: ask 'stato stampante' during a real print and see the card with the live view | — | 0 h | 0.5 h | Planned | [F-087-T11](#f-087-t11), [F-087-T12](#f-087-t12) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added |
-| 🟣 Very large | **Total** | 2.5 h (3 of 14 steps) | 0.25 h (1 of 14 steps recorded) | 21 h agent + 0.5 h owner | 5 of 14 completed | | | | | |
+| 🟡 Medium | <a id="f-087-t15"></a>F-087-T15 — Printer card on the dashboard: the A1's live state | — | 0 h | 2 h | Planned | [F-087-T11](#f-087-t11), [F-087-T07](#f-087-t07) | [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded |
+| 🟢 Small | <a id="f-087-t14"></a>F-087-T14 — Owner check: ask 'stato stampante' during a real print and see the card with the live view | — | 0 h | 0.5 h | Planned | [F-087-T11](#f-087-t11), [F-087-T12](#f-087-t12), [F-087-T15](#f-087-t15) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded |
+| 🟢 Small | <a id="f-087-t17"></a>F-087-T17 — Owner check: pause and resume a real print from chat | — | 0 h | 0.5 h | Planned | [F-087-T16](#f-087-t16) | [F-087-T18](#f-087-t18) | assistant-skills | ⏳ 🤖 | [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded |
+| 🔴 Large | <a id="f-087-t18"></a>F-087-T18 — Cancel the print from chat, always with a card: 'annulla la stampa', 'cancel the print' | — | 0 h | 5 h | Planned | [F-087-T16](#f-087-t16), [F-087-T17](#f-087-t17) | [F-087-T19](#f-087-t19) | assistant-skills | ⏳ 🤖 | [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded |
+| 🟢 Small | <a id="f-087-t19"></a>F-087-T19 — Owner check: cancel a real print of a small part from chat | — | 0 h | 0.5 h | Planned | [F-087-T18](#f-087-t18) | — | assistant-skills | ⏳ 🤖 | [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded |
+| 🟣 Very large | **Total** | 2.5 h (3 of 19 steps) | 0.25 h (1 of 19 steps recorded) | 30 h agent + 0.5 h owner | 6 of 19 completed | | | | | |
 
-<details><summary>Done steps (5)</summary>
+<details><summary>Done steps (6)</summary>
 
 | Effort | Step | Estimate | Actual | Status | PRs |
 |---|---|---|---|---|---|
@@ -8780,6 +8915,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | — | <a id="f-087-t02"></a>F-087-T02 — Slice with a material profile | 1 h | 0 h | Completed | [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation |
 | — | <a id="f-087-t03"></a>F-087-T03 — Hand off to Bambu Connect with the owner checklist | 1 h | 0 h | Completed | [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) |
 | — | <a id="f-087-t06"></a>F-087-T06 — Owner: decide when to turn on the A1's Developer Mode | — | 0 h | Completed | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded |
+| — | <a id="f-087-t08"></a>F-087-T08 — Print agent: start a print over the LAN on the owner's command, on Tabgha | — | 0 h | Completed | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | — | <a id="f-087-t10"></a>F-087-T10 — Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU | — | 0 h | Completed | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts |
 
 </details>
@@ -8791,7 +8927,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added. — |
+| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded · F-087-T15: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T16: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T17: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T18: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T19: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-14 |
@@ -9054,7 +9190,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-193-t07"></a>F-193-T07 — The sortie detail shows the run: pieces, states, rounds and handoffs | 2 h | 0 h | 2 h | Planned | — | [F-193-T08](#f-193-t08) | coding-agents | 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟡 Medium | <a id="f-193-t10"></a>F-193-T10 — Trial: split one code step between Claude and a local coder | — | 0 h | 3 h | Planned | — | — | models-and-pilots | 🤖 | [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded |
 | 🟢 Small | <a id="f-193-t11"></a>F-193-T11 — Owner: review docs/decisions/specialist-orchestration.md | — | 0 h | 0 h | Planned | — | — | — | [🤔](decisions/specialist-orchestration.md) | — |
-| 🟡 Medium | <a id="f-193-t12"></a>F-193-T12 — Stop a piece whose executor ignores its abort signal before its lock lease ends | — | 0 h | 3 h | Planned | — | — | models-and-pilots | 🤖 | — |
+| 🟡 Medium | <a id="f-193-t12"></a>F-193-T12 — Stop a piece whose executor ignores its abort signal before its lock lease ends | — | 0 h | 3 h | Implemented; verification pending | — | — | models-and-pilots | 🤖 | [PR #2371](https://github.com/voidbrain/nerv/pull/2371) opened by NERV |
 | 🟡 Medium | <a id="f-193-t05"></a>F-193-T05 — Misato proposes a plan of pieces for a large request; the owner approves it before it runs | 2 h | 0 h | 2 h | Planned | [F-193-T04](#f-193-t04) | [F-193-T08](#f-193-t08) | coding-agents | ⏳ 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟡 Medium | <a id="f-193-t08"></a>F-193-T08 — End-to-end: a three-piece request runs, survives a restart and is reviewed; a Gauntlet case | 1.5 h | 0 h | 1.5 h | Planned | [F-193-T05](#f-193-t05), [F-193-T06](#f-193-t06), [F-193-T07](#f-193-t07) | [F-193-T09](#f-193-t09) | coding-agents | ⏳ 🤖 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟢 Small | <a id="f-193-t09"></a>F-193-T09 — Owner: one real multi-piece request | — | 0 h | 0 h agent + 0.5 h owner | Planned | [F-193-T08](#f-193-t08) | — | coding-agents | ⏳ 🧑‍🔧 | [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned |
@@ -9077,7 +9213,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-193-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1722](https://github.com/voidbrain/nerv/pull/1722) recorded · F-193-T02: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) recorded · F-193-T03: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) review notes from F-193-T02; [PR #2253](https://github.com/voidbrain/nerv/pull/2253) opened by NERV; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep; [PR #2347](https://github.com/voidbrain/nerv/pull/2347) derived closing 2026-12-22 · F-193-T04: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T05: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T06: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T07: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T08: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T09: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T10: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded. — |
+| PR / evidence | Steps: F-193-T01: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1722](https://github.com/voidbrain/nerv/pull/1722) recorded · F-193-T02: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) recorded · F-193-T03: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1761](https://github.com/voidbrain/nerv/pull/1761) review notes from F-193-T02; [PR #2253](https://github.com/voidbrain/nerv/pull/2253) opened by NERV; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep; [PR #2347](https://github.com/voidbrain/nerv/pull/2347) derived closing 2026-12-22 · F-193-T04: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T05: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T06: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T07: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T08: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-193-T09: [PR #1371](https://github.com/voidbrain/nerv/pull/1371) planned · F-193-T10: [PR #1774](https://github.com/voidbrain/nerv/pull/1774) recorded · F-193-T12: [PR #2371](https://github.com/voidbrain/nerv/pull/2371) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
@@ -12062,9 +12198,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-525-T01 — The Consultant picker lists Off first again (Planned).
+💻 **→** Next: B-525-T01 — The Consultant picker lists Off first again (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -12076,7 +12212,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-525-t01"></a>B-525-T01 — The Consultant picker lists Off first again | — | 0 h | 1 h | Planned | models-and-pilots | [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded |
+| 🟢 Small | <a id="b-525-t01"></a>B-525-T01 — The Consultant picker lists Off first again | — | 0 h | 1 h | Implemented; verification pending | models-and-pilots | [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded; [PR #2370](https://github.com/voidbrain/nerv/pull/2370) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -12086,7 +12222,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-525-T01: [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded. — |
+| PR / evidence | Steps: B-525-T01: [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded; [PR #2370](https://github.com/voidbrain/nerv/pull/2370) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -12128,6 +12264,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-529-T01: [PR #2364](https://github.com/voidbrain/nerv/pull/2364) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-530"></a>[🐞 B-530](#top)
+
+**The test of a link in a job's object folder fails when a commit's hash starts with ab**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-530-T01 — Plant the link under a free prefix and check why the job was refused (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | test/coding-job.test.ts, 'refuses a symbolic link in its object folder', plants its link at `objects/ab`. When the hash of the job's commit starts with `ab`, git has already made that folder: the plant throws EEXIST, the job fails as an agent error, and NERV rightly adopts its valid commit, so 'the branch did not move' fails. About 1 run in 256, on any OS. NERV is not at fault: a refused job still moves nothing. The test checked only that the job failed, not why, so another failure could pass for the refusal. |
+| **Reproduce** | Make the folder `ab` in the job's object folder before the link is planted: the test fails with 'Change' !== 'init'. |
+| **Check** | The link is planted under a prefix no object uses, and each refusal test checks NERV's own reason; with `ab` made first, the test passes. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-530-t01"></a>B-530-T01 — Plant the link under a free prefix and check why the job was refused | — | 0 h | 0.5 h | Implemented; verification pending | coding-agents | [PR #2374](https://github.com/voidbrain/nerv/pull/2374) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-530.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-530-T01: [PR #2374](https://github.com/voidbrain/nerv/pull/2374) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -12907,6 +13084,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-531"></a>[🐞 B-531](#top)
+
+**Two root activations started together can both be refused: port in use**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-531-T01 — Failing test first: two activations that reserve the port at the same moment are never both refused (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | On Linux two root-migration applies that reserve the runtime port at the same moment can both fail with 'The configured runtime port is in use' while nothing holds it: neither runs. Nothing is changed; a new apply works. In CI it fails test/root-migration.test.ts 'concurrent root activation processes…' now and then on unrelated PRs. |
+| **Reproduce** | test/root-migration.test.ts, 'two activations that reserve the port at the same moment are never both refused': a preload stretches the listen window; without the fix both processes exit 2. |
+| **Check** | Of two activations started together one completes, on every OS; the CI test no longer fails for this. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-531-t01"></a>B-531-T01 — Failing test first: two activations that reserve the port at the same moment are never both refused | — | 0 h | 1 h | Implemented; verification pending | — | [B-531-T02](#b-531-t02) | multi-node | [PR #2377](https://github.com/voidbrain/nerv/pull/2377) recorded |
+| 🟢 Small | <a id="b-531-t02"></a>B-531-T02 — A root migration interrupted on another NERV version says to resume with the version that made the plan | — | 0 h | 0.5 h | Implemented; verification pending | [B-531-T01](#b-531-t01) | — | multi-node | [PR #2384](https://github.com/voidbrain/nerv/pull/2384) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-531.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-531-T01: [PR #2377](https://github.com/voidbrain/nerv/pull/2377) recorded · B-531-T02: [PR #2384](https://github.com/voidbrain/nerv/pull/2384) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 

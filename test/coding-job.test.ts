@@ -1284,7 +1284,18 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
         writeFileSync(join(own, 'info', 'alternates'), '/nowhere\n');
       },
     ],
-    ['a symbolic link in its object folder', (own) => symlinkSync('/etc', join(own, 'ab'))],
+    // B-530: under a prefix no object of the commit uses, else the link meets git's own folder and is never planted.
+    [
+      'a symbolic link in its object folder',
+      (own) =>
+        symlinkSync(
+          '/etc',
+          join(
+            own,
+            ['ab', 'ac', 'ad', 'ae'].find((p) => !existsSync(join(own, p)))!,
+          ),
+        ),
+    ],
     // B-433: an empty pack folder is git's own; a file in it that is no git pack is still refused (B-452-T02).
     [
       'a pack file in its object folder',
@@ -1320,6 +1331,11 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
           },
         );
         assert.equal(result.status, 'failed', result.testResult.summary);
+        // B-530: refused for what was planted, never failed for another reason.
+        assert.match(
+          result.testResult.summary,
+          what.includes('HEAD') ? /HEAD names a branch/ : /NERV takes only loose objects from a job's object folder/,
+        );
         assert.equal(git('log', '-1', '--format=%s', 'coding/b392r'), 'init', 'the branch did not move');
       },
     );

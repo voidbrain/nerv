@@ -30,6 +30,8 @@ export interface RuntimePeersHost {
   /** F-021-T04: the MCP tools granted on this base now (a changed or vanished tool is suspended, not listed). */
   externalTools(): Promise<ExternalTools>;
   toolsProcess(): ProcessClient;
+  /** The owner's language, for what another base's printer answered. */
+  language?(): 'it' | 'en';
 }
 
 /**
@@ -138,7 +140,7 @@ export class RuntimePeers {
                       'Cancellation requested; remote work may have started. Inspect its receipt before releasing or repeating it.',
                   };
           }
-          const text = remoteOutcomeText(q.base, q.tool, result);
+          const text = remoteOutcomeText(q.base, q.tool, result, {}, this.host.language?.());
           const changed = await this.host.nervous.call('kaji.outboxDone', {
             id: q.id,
             result,
@@ -219,7 +221,7 @@ export class RuntimePeers {
               error: 'Remote result exceeded its bound; inspect the destination trace.',
             };
           const name = (await this.host.bases().catch(() => [])).find((b) => b.baseId === q.base)?.name ?? q.base;
-          const reply = remoteOutcomeText(name, q.tool, result, q.args);
+          const reply = remoteOutcomeText(name, q.tool, result, q.args, this.host.language?.());
           const changed = await this.host.nervous.call(
             result.outcome === 'approval' ? 'kaji.outboxProgress' : 'kaji.outboxDone',
             { id: q.id, result, said: { base: name, text: reply } },

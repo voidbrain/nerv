@@ -11,6 +11,8 @@ export function attachRpcSocket(
 ) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: false });
   server.on('upgrade', (request, socket, head) => {
+    // B-527: Node hands over an upgrade socket with no error listener; a client reset would end the process.
+    socket.on('error', () => socket.destroy());
     const value = Buffer.from(request.headers.authorization ?? ''),
       expected = Buffer.from('Bearer ' + (typeof token === 'function' ? token() : token));
     // Native clients use Authorization headers. Browser ticket pairing is deliberately not implemented yet.
