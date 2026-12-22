@@ -3,11 +3,12 @@
 // and the waiting calls filled the queue. Invented data only; git and gh are fakes in front of PATH.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { openPr } from '../src/pr-worker.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -161,3 +162,44 @@ test('B-436-T03: the owner who approves a slow push from the dashboard gets its 
     store.close();
   }
 });
+
+test(
+  'B-436-T03: an approved PR counts its own time only, and one that waited too long says it never started',
+  { skip },
+  async () => {
+    const own = scope('pr-worker-line');
+    const root = own.add(mkdtempSync(join(tmpdir(), 'nerv-b436t03-line-')), removeDir);
+    const log = join(root, 'log');
+    writeFileSync(join(root, 'git'), `#!/bin/sh\npwd >> '${log}'\nsleep 1.5\necho 'invented refusal' >&2\nexit 1\n`);
+    chmodSync(join(root, 'git'), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${root}${delimiter}${path}`;
+    const open = (name: string, limits: { waitMs: number; runMs: number }) => {
+      mkdirSync(join(root, name));
+      const request = {
+        worktreePath: join(root, name),
+        branch: `coding/${name}`,
+        baseBranch: 'main',
+        title: 'Bump the value',
+        diffSummary: '1 file changed',
+        head: 'a'.repeat(40),
+      };
+      return Promise.resolve(openPr('coding.push_pr', request, undefined, () => 'opened', limits)).catch(
+        (e: unknown) => (e as Error).message,
+      );
+    };
+    const ran = (name: string) => existsSync(log) && readFileSync(log, 'utf8').includes(`/${name}\n`);
+    try {
+      const first = open('first', { waitMs: 60_000, runMs: 300 });
+      const second = open('second', { waitMs: 400, runMs: 60_000 });
+      const third = open('third', { waitMs: 60_000, runMs: 60_000 });
+      assert.match(await first, /outcome unknown.*coding\/first.*open PRs on GitHub.*before you ask again/);
+      assert.match(await second, /^Not started: .*Nothing was sent/);
+      assert.doesNotMatch(await third, /Not started|unknown/, 'its own time began when the first really ended');
+      assert.deepEqual([ran('first'), ran('second'), ran('third')], [true, false, true]);
+    } finally {
+      process.env.PATH = path;
+      await own.close();
+    }
+  },
+);
