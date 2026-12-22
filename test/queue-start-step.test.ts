@@ -71,11 +71,13 @@ function setup(runners: Partial<Record<string, string>> = {}, brief?: string) {
   const approve = () => assert.equal(store.decide(approval, 'approve', 'owner').error, undefined);
   const start = (step: string) => store.queueStartStep({ queue: 1, batch: b.batch, step, approval });
   /** The same start with `run` in place of the coding job's own start. */
-  const startWith = (step: string, run: () => { jobId: string }) =>
-    startQueueStep(
+  const startWith = (step: string, run: () => { jobId: string }) => {
+    assert.ok(store.codingJobs, 'opened first, as queueStartStep does: it makes the jobs table');
+    return startQueueStep(
       { db: store.db, grants: q.grants, queues: q, count: 1, start: run },
       { queue: 1, batch: b.batch, step, approval },
     );
+  };
   return { store, q, b, card, approval, approve, start, startWith, ran, outcome };
 }
 

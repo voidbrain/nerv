@@ -178,6 +178,14 @@ const toReceipt = (r: Row): EvaReceipt => ({
   detail: r.detail,
 });
 
+/** The job that holds `key` (running or uncertain), read in the caller's transaction. */
+export function lockHolder(db: DatabaseSync, key: string): EvaReceipt | undefined {
+  const row = db
+    .prepare(`SELECT * FROM eva_jobs WHERE lock_key=? AND state IN (${HOLDS_LOCK.map(() => '?').join(',')}) LIMIT 1`)
+    .get(key, ...HOLDS_LOCK) as Row | undefined;
+  return row && toReceipt(row);
+}
+
 export class EvaJobs {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
@@ -210,12 +218,8 @@ export class EvaJobs {
       if (drain) throw new EvaDrainingError(drain);
       const seen = this.receipt(job.id);
       if (seen) throw new EvaReplayError(seen);
-      const holder = this.db
-        .prepare(
-          `SELECT * FROM eva_jobs WHERE lock_key=? AND state IN (${HOLDS_LOCK.map(() => '?').join(',')}) LIMIT 1`,
-        )
-        .get(job.key, ...HOLDS_LOCK) as Row | undefined;
-      if (holder) throw new EvaLockedError(toReceipt(holder));
+      const holder = lockHolder(this.db, job.key);
+      if (holder) throw new EvaLockedError(holder);
       this.db
         .prepare("INSERT INTO eva_jobs VALUES(?,?,?,?,'running',?,NULL,NULL,?,?)")
         .run(

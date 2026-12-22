@@ -443,6 +443,11 @@ export class QueueGrants {
     return claim;
   }
 
+  /** B-516-T05: takes back the claim of a job that never began: its repository was held. */
+  dropClaim(claim: string): void {
+    this.db.prepare("DELETE FROM queue_jobs WHERE job_id = ? AND state = 'running'").run(claim);
+  }
+
   setJobId(claim: string, jobId: string): void {
     this.db.prepare('UPDATE queue_jobs SET job_id = ? WHERE job_id = ?').run(jobId, claim);
   }
