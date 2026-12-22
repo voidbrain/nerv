@@ -19,6 +19,7 @@
     "src/cli.ts",
     "src/executors.ts",
     "test/printer-colour.test.ts",
+    "test/printer-start-card.test.ts",
     "test/blueprint-print.test.ts",
     "test/print-transfer.test.ts",
     "docs/work/records/B-497.md",
