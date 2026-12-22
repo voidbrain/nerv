@@ -2,7 +2,7 @@
 // jobs that only report other jobs' results fail with it (ci.yml `needs:`), and they do not stop the one re-run.
 // Invented PRs, runs and logs in the shapes GitHub answers.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { failedTests, FlakeRerunner, readKnownFlakes, type KnownFlakes } from '../src/flaky-rerun.ts';
@@ -62,14 +62,14 @@ const run = (id: number, run_attempt = 1) => ({
   conclusion: 'failure',
 });
 
-function github(over: { runs?: unknown[]; jobs?: unknown[]; log?: string; refuse?: boolean } = {}) {
+function github(over: { runs?: unknown[]; jobs?: unknown[]; log?: string; refuseFrom?: number } = {}) {
   const posts: string[] = [];
   const gh = async (args: string[]) => {
     const path = args.find((a) => a.startsWith('repos/')) ?? '';
     if (args[0] === 'pr') return JSON.stringify(prView);
     if (path.endsWith('/rerun-failed-jobs')) {
       posts.push(path);
-      if (over.refuse) throw new Error('HTTP 502');
+      if (posts.length >= (over.refuseFrom ?? Infinity)) throw new Error('HTTP 502');
       return '';
     }
     if (path.includes('/actions/runs?')) return JSON.stringify({ workflow_runs: over.runs ?? [run(10)] });
@@ -108,6 +108,35 @@ describe('B-441-T13 the failing test decides, not the check', () => {
     }
   });
 
+  it('leaves a shard whose log was cut: the names found are fewer than the failures it counts', async () => {
+    const line = `✖ ${TEST} (test\\worker.test.ts:54)`;
+    const cut = [
+      [line, '✖ tests 9, pass 7, fail 2, 100 ms'],
+      [line, '✖ tests 9, pass 7, fail 1, cancelled 1, 100 ms'],
+      [
+        `not ok 1 - ${TEST}`,
+        '  ---',
+        "  failureType: 'testCodeFailure'",
+        '  ...',
+        '# tests 9',
+        '# fail 2',
+        '# cancelled 0',
+      ],
+      [line],
+    ];
+    for (const lines of cut) {
+      const g = github({ log: lines.map((l) => at + l).join('\n') });
+      assert.equal(await new FlakeRerunner(known, g.gh).rerun(target), null, lines.join(' | '));
+      assert.deepEqual(g.posts, []);
+    }
+  });
+
+  it('says a re-run it started even when the request for a second run fails', async () => {
+    const g = github({ runs: [run(10), run(11)], refuseFrom: 2 });
+    assert.equal(await new FlakeRerunner(known, g.gh).rerun(target), 'B-900');
+    assert.equal(g.posts.length, 2);
+  });
+
   it('leaves a run where another job failed, or an aggregate failed on a step of its own', async () => {
     for (const other of [failed('checks', 'Backlog', 34), failed('windows', 'Coverage dropped', 32)]) {
       const g = github({ jobs: [shard, other] });
@@ -117,7 +146,7 @@ describe('B-441-T13 the failing test decides, not the check', () => {
   });
 
   it('never posts twice: not after a refused re-run that left the run on attempt 1, nor in two passes at once', async () => {
-    const refused = github({ refuse: true });
+    const refused = github({ refuseFrom: 1 });
     const first = new FlakeRerunner(known, refused.gh);
     await assert.rejects(first.rerun(target), /502/);
     assert.equal(await first.rerun(target), null);
@@ -156,6 +185,8 @@ describe('B-441-T13 the failing tests of a job log', () => {
       '  ---',
       "  failureType: 'subtestsFailed'",
       '  ...',
+      '# fail 1',
+      '# cancelled 0',
     ];
     assert.deepEqual(failedTests(tap.map((l) => at + l).join('\n')), ['inner # one']);
   });
@@ -166,7 +197,7 @@ describe('B-441-T13 docs/work/known-flakes.json', () => {
   const list = readKnownFlakes(`${root}docs/work/known-flakes.json`);
   const ci = readFileSync(`${root}.github/workflows/ci.yml`, 'utf8');
 
-  it('names records that exist and tests that exist', () => {
+  it('names records that are still open and tests that exist', () => {
     assert.ok(list.flakes.length);
     const files = JSON.parse(readFileSync(`${root}docs/work/known-flakes.json`, 'utf8')).flakes as {
       record: string;
@@ -175,6 +206,13 @@ describe('B-441-T13 docs/work/known-flakes.json', () => {
     }[];
     for (const f of files) {
       assert.ok(existsSync(`${root}docs/work/records/${f.record}.json`), f.record);
+      const steps = readdirSync(`${root}docs/work/tasks`)
+        .filter((name) => name.startsWith(`${f.record}-T`))
+        .map((name) => JSON.parse(readFileSync(`${root}docs/work/tasks/${name}`, 'utf8')).status as string);
+      assert.ok(
+        steps.some((status) => status !== 'closed' && status !== 'verified'),
+        `${f.record} is closed: take "${f.test}" out of docs/work/known-flakes.json`,
+      );
       const source = readFileSync(`${root}${f.file}`, 'utf8').replaceAll('${language}', 'en');
       assert.ok(source.includes(f.test.replace(/\(it\)$/, '(en)')), `${f.file}: ${f.test}`);
     }
