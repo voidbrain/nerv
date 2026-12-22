@@ -58,6 +58,8 @@ export interface ScheduledUpdate {
   applyAt: string;
   /** B-526: the nights the owner's "wait" added; each allows applyAt one more day ahead. */
   waits?: number;
+  /** B-526-T03: the revision installed at the announcement; another one later means a manual update ran since. */
+  installed?: string;
 }
 
 /** B-526: what a restart must not lose. */
@@ -89,6 +91,7 @@ export function updateScheduleFile(path: string): SavedUpdateScheduleStore {
                   channel: parseUpdateChannel(s.channel),
                   applyAt: s.applyAt,
                   ...(Number.isInteger(s.waits) ? { waits: s.waits } : {}),
+                  ...(typeof s.installed === 'string' ? { installed: s.installed } : {}),
                 },
               }
             : {}),
@@ -218,10 +221,10 @@ function movedText(s: ScheduledUpdate, timeZone: string, language: 'en' | 'it'):
     : `🔄 Update ${rev7(s.revision)} was not applied at its planned time. Applying ${at} unless you say "wait".`;
 }
 
-function unsavedText(s: ScheduledUpdate, reason: string, language: 'en' | 'it'): string {
-  return language === 'it'
-    ? `⚠️ Aggiornamento ${rev7(s.revision)} non applicato: il suo orario non si può salvare (${reason}). NERV riprova ogni minuto.`
-    : `⚠️ Update ${rev7(s.revision)} not applied: its schedule could not be saved (${reason}). NERV tries again every minute.`;
+function unsavedText(s: ScheduledUpdate | undefined, reason: string, language: 'en' | 'it'): string {
+  if (language === 'it')
+    return `⚠️ ${s ? `Aggiornamento ${rev7(s.revision)} non applicato` : 'Aggiornamenti automatici fermi'}: l'orario degli aggiornamenti non si può salvare (${reason}). NERV riprova ogni minuto.`;
+  return `⚠️ ${s ? `Update ${rev7(s.revision)} not applied` : 'Automatic updates are on hold'}: the update schedule could not be saved (${reason}). NERV tries again every minute.`;
 }
 
 function applyingText(s: ScheduledUpdate, language: 'en' | 'it'): string {
@@ -325,16 +328,17 @@ export class AutoUpdateScheduler {
     this.lastCheckDay = lastCheckDay;
   }
 
-  /** Before anything is announced or read at the apply hour: a schedule that cannot be saved is told to the owner once. */
-  private async checkSaved(scheduled: ScheduledUpdate, language: 'en' | 'it'): Promise<void> {
+  /**
+   * Before main is read at the check or the apply hour: a schedule that cannot be saved is told to the owner once.
+   * `applying` is the update held back; at the check there is none.
+   */
+  private async checkSaved(language: 'en' | 'it', applying?: ScheduledUpdate): Promise<void> {
     try {
-      this.keep(scheduled);
+      this.keep(this.scheduled);
       this.unsavedTold = false;
     } catch (error) {
       if (!this.unsavedTold) {
-        await this.deps.notify(
-          unsavedText(scheduled, error instanceof Error ? error.message : String(error), language),
-        );
+        await this.deps.notify(unsavedText(applying, error instanceof Error ? error.message : String(error), language));
         this.unsavedTold = true;
       }
       throw error;
@@ -397,15 +401,32 @@ export class AutoUpdateScheduler {
     const stale = late !== undefined && -late > (2 + (this.scheduled?.waits ?? 0)) * DAY_MS;
     if (this.scheduled && late !== undefined && (late >= 0 || stale)) {
       const announced = this.scheduled;
-      await this.checkSaved(announced, language);
+      await this.checkSaved(language, announced);
       if (stale || late > APPLY_GRACE_MS || isQuietHour(local.hour, schedule)) {
         // A window missed while the service was down is never caught up: the owner first has time to say "wait".
         const applyAt = nextApplyWindow(now, timeZone, schedule.applyHour).toISOString();
-        const moved: ScheduledUpdate = { revision: announced.revision, channel: announced.channel, applyAt };
-        await this.deps.notify(movedText(moved, timeZone, language));
-        // A "wait" said while the notice is written has moved the update already: it wins.
+        // B-526-T03: a manual update may have run over the apply hour. A main that cannot be read does not hold the move.
+        const main = await this.deps.check(announced.channel).catch(() => undefined);
+        // A "wait" said while NERV reads main or writes the notice has moved the update already: it wins.
+        if (this.scheduled !== announced) return { action: 'postponed', applyAt: this.scheduled.applyAt };
+        if (main?.status === 'up-to-date' || main?.status === 'ahead') {
+          this.keep(undefined);
+          return { action: 'checked', status: main.status };
+        }
+        const newer =
+          main?.status === 'update-available' &&
+          main.availableRevision &&
+          announced.installed &&
+          main.installedRevision !== announced.installed
+            ? { revision: main.availableRevision, installed: main.installedRevision ?? undefined }
+            : undefined;
+        const { waits: _, ...rest } = announced;
+        const moved: ScheduledUpdate = { ...rest, ...newer, applyAt };
+        await this.deps.notify((newer ? announceText : movedText)(moved, timeZone, language));
         if (this.scheduled === announced) this.keep(moved);
-        return { action: 'postponed', applyAt: this.scheduled.applyAt };
+        return newer
+          ? { action: 'announced', revision: moved.revision, applyAt: this.scheduled.applyAt }
+          : { action: 'postponed', applyAt: this.scheduled.applyAt };
       }
       const refused = (revision: string, reason: string): AutoUpdateEvaluation => ({
         outcome: 'refused',
@@ -462,6 +483,7 @@ export class AutoUpdateScheduler {
       return { action: 'evaluated', evaluation, ...(nextApplyAt ? { nextApplyAt } : {}) };
     }
     if (local.hour >= schedule.checkHour && this.lastCheckDay !== local.day) {
+      await this.checkSaved(language);
       const channel = policy.channels[0] ?? parseUpdateChannel(undefined);
       // A failed check (network) is retried on the next minute until the day ends; a successful one is once a day.
       let availability: UpdateAvailability;
@@ -505,6 +527,7 @@ export class AutoUpdateScheduler {
           ...(this.scheduled && this.scheduled.applyAt > next
             ? { applyAt: this.scheduled.applyAt, waits: this.scheduled.waits }
             : { applyAt: next }),
+          installed: availability.installedRevision ?? undefined,
         };
         this.keep(scheduled);
         await this.deps.notify(announceText(scheduled, timeZone, language));

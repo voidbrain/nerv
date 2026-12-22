@@ -4,9 +4,10 @@
   "parent": "B-526",
   "title": "No \"was not applied\" notice when a manual update already installed the announced revision",
   "goal": "No \"was not applied\" notice when a manual update already installed the announced revision",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "Tests first, with a restart: a manual update spans the apply hour and NERV is back after the 10-minute grace. Main is read before the notice. With nothing newer on main the announced update is dropped without a notice; if main moved on after that update, the newer revision is announced for the next apply hour. If main cannot be read, the update still moves and the owner is told."
+    "Tests first, with a restart: a manual update spans the apply hour and NERV is back after the 10-minute grace. Main is read before the notice. With nothing newer on main the announced update is dropped without a notice; if main moved on after that update, the newer revision is announced for the next apply hour. If main cannot be read, the update still moves and the owner is told.",
+    "Implemented 2026-12-22, tests first. The announcement saves the installed revision, so a later manual update is recognised even when main has moved on since. A main that cannot be read does not hold the move: the owner gets the earlier notice."
   ],
   "dependsOn": [
     "B-526-T01"
