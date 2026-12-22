@@ -476,7 +476,7 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | `peer:${string}` = 'api',
+    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
     const pending = await this.approvals(20).catch(() => []);
@@ -1999,8 +1999,9 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would.
-      cancelCard: (id) => this.decide(id, 'reject', 'api'),
+      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
+      // its own source, so the ledger does not say someone declined it.
+      cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
       coverBatch: (params) =>
