@@ -37,7 +37,12 @@
     "ownerKind": "decision"
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "decision recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]
