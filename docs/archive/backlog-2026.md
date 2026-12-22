@@ -16966,6 +16966,27 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the right edge of the rows shows 2 or 3 offset outlines. They are the B-238 dependency lines in the gutter: drawn in the border colour, their first lane only 8 px from the row edge with 4 px corners, so they look like stacked card borders cut off. |
 | **Reproduce** | Workshop, Steps, List layout with lines on and every step shown: the lines beside the first rows look like borders |
 | **Check** | B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1697 merged 2026-12-15 on green CI; test/workshop-list-layout.test.ts; pictures docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png (en, it, Simple, Eva; axe clean). 2026-12-14: opened; first step B-397-T01. 2026-12-14: B-397-T01 implemented (owner screenshots of the Workshop List, Select mode); real screenshots dark and light in the PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
 ### B-219
 
 **CI flakes: an axe contrast check on the evaluation page, and an empty Node coverage file, fail green code**
@@ -16985,7 +17006,6 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-22: #1697 merged 2026-12-15 on green CI; test/workshop-list-layout.test.ts; pictures docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png (en, it, Simple, Eva; axe clean). 2026-12-14: opened; first step B-397-T01. 2026-12-14: B-397-T01 implemented (owner screenshots of the Workshop List, Select mode); real screenshots dark and light in the PR.
 **Next action / closure evidence:** Closed 2026-12-22: #1326 and #1503 merged on green CI; 21 full Linux test runs in a row passed all four coverage shards at the first try on 2026-12-21, and no empty coverage file failed any of 159 runs since 2026-12-20 (sweep #2391). 2026-12-11: B-219-T02 implemented (Queue B, batch 9): the empty coverage file comes from a child killed (SIGKILL) between opening and writing its coverage (run 48776693259: named 11:58:18, still empty at 12:00:25); test/fixtures/coverage-guard.ts, preloaded by test:coverage, removes such a file once its process is gone and names it; a live writer’s file is kept. Next: 20 green CI runs of the coverage step. 2026-12-09: B-219-T01 implemented (Queue B, batch 4), 𖣂 NERV#1326. Cause: both. axe measured mid-transition (`.snode` has `transition:.15s`; the apt node goes from running to waiting, and #27150c lies between the running tint #2b160b and panel2 #09090d), and the running tint itself was below AA: `.snode.on` mixed 14% accent into panel2, so the node's Hebrew name (kanji) read 4.17 to 4.42 in the five Eva and Simple dark palettes, and its labels (muted) 4.19 to 4.48 in light ones. The first commit measures kanji, muted, title and text on that tint in all 20 palettes (test/dashboard.test.ts, the share read from the stylesheet) and fails; the fix lowers the tint to 8%, the largest share that passes everywhere. Both ends of the transition now pass, so any mid-transition frame does too. The running node is visibly less orange: a visual check stays open. The coverage-file half is split to B-219-T02 (likely cause to test: a Runtime's child processes exit after their parent's IPC closes and write their V8 coverage file while the runner reads the folder; Node's readCoverageFile throws on an empty file). Next: B-219-T02; 20 green CI runs. 2026-12-06: the evaluation page's Victory contrast (4.42, #ff0033 on #27150c) failed again on 𖣂 NERV#1179 (job 146093851482), with 7 PRs in CI at once; B-219-T01 covers it. 2026-12-04: recorded from NERV#1043's CI. Next: B-219-T01. Estimates before the JSON migration (F-190-T01): 🟢 Small, 2026-12-04 at agent speed: 2 h agent (T01). Not a measurement. PR / evidence: Run [47409117291](https://github.com/voidbrain/nerv/actions/runs/47409117291); [#1195](https://github.com/voidbrain/nerv/pull/1195); [#1326](https://github.com/voidbrain/nerv/pull/1326) 2026-12-11: again on merge train #1499 (#1497 + #1498, run 48776693259): validate failed with 0 of 2463 tests failing, "coverage file is empty"; the lander split the train and re-ran both, about 20 minutes lost. With trains now the default, each occurrence fails every PR in the train: B-219-T02 matters more.
 
 **Estimates:** No remaining effort.
@@ -16995,9 +17015,6 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | PR / evidence | — |
 | Components | — |
 | Decisions | — |
-| Opened | 2026-12-14 |
-| Verification | Pending |
-| Reviewed | 2026-12-14 |
 | Opened | 2026-12-04 |
 | Verification | Pending |
 | Reviewed | 2026-12-04 |

@@ -5,7 +5,7 @@ import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
 import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
-import { requestLanguage, type Step, type Turn } from './misato.ts';
+import { aloneLine, requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
 import { createHash } from 'node:crypto';
 import {
@@ -68,7 +68,14 @@ export interface RuntimeChatHost {
     request: string,
     steps: Step[],
     context: Turn[],
-    opts?: { answering?: boolean; consult: boolean; advice?: string; conversation?: string; skillRequest?: string },
+    opts?: {
+      answering?: boolean;
+      consult: boolean;
+      advice?: string;
+      conversation?: string;
+      skillRequest?: string;
+      alone?: string;
+    },
   ): Promise<ChatReply>;
   /** F-087-T16: pauses the print on the owner's own words, without a card. */
   pausePrinter(words: string, conversation?: string, id?: string): Promise<PausedPrinter & { control: PrinterControl }>;
@@ -424,6 +431,7 @@ export class RuntimeChat {
         advice: history.advice,
         conversation: key,
         skillRequest: history.original,
+        ...(await this.alone()),
       });
     }
     if (question?.forwarded && (await this.host.kaji.main?.()) !== question.forwarded.id)
@@ -521,6 +529,7 @@ export class RuntimeChat {
         waiting: [],
       };
     // Not forwarded, or the main base dropped out: answered here, in the sortie already opened if there is one.
+    const alone = await this.alone();
     const sortieId =
       forwarded ??
       ((await this.host.nervous.call('sorties.open', { title: message.slice(0, 500), source: 'misato' })) as string);
@@ -531,20 +540,28 @@ export class RuntimeChat {
     const ref = askedWhy(message);
     if (ref) {
       const found = (await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0];
-      const reply = explainRecord(
-        found,
-        ref,
-        requestLanguage(
-          message,
-          context.map((t) => t.request),
-          ownerLanguage(this.host.home),
-        ),
-        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      const language = requestLanguage(
+        message,
+        context.map((t) => t.request),
+        ownerLanguage(this.host.home),
       );
+      const record = explainRecord(found, ref, language, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      const reply = alone.alone ? `${aloneLine(language, alone.alone)}\n\n${record}` : record;
       await this.host.nervous.call('sorties.finish', { sortieId, status: 'done', reply });
       return { sortieId, reply, steps: [], waiting: [] };
     }
-    return this.host.loop(sortieId, message, [], context, { consult: true, conversation: key });
+    return this.host.loop(sortieId, message, [], context, { consult: true, conversation: key, ...alone });
+  }
+
+  /**
+   * B-537 (F-016-T12): the main base's name when it is another one, so the loop reads and answers but changes nothing.
+   * Empty on the main base and on a NERV with none; read from the registry, so no `coordinator_state` row is needed.
+   */
+  async alone(): Promise<{ alone?: string }> {
+    const main = await this.host.kaji.main?.();
+    if (!main || !this.host.home || main === readConfig(this.host.home).base.id) return {};
+    const name = (await this.host.kaji.bases()).find((b) => b.baseId === main)?.name;
+    return { alone: name ? `${main} (${name})` : main };
   }
 
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */

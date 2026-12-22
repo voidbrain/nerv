@@ -2,6 +2,8 @@ import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
+import { plainHttpsOrigin } from './pairing-address.ts';
+
 import { sanitizePilotOffers, type PilotOffer } from './pilots.ts';
 import { verifyOperatorEntry, type SignedOperatorEntry } from './operator-directory.ts';
 import type { KeyObject } from 'node:crypto';
@@ -114,8 +116,10 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
  * gets only gcode3mfPath and material, which an older printer.start accepts.
  */
 export const PRINT_LABELS_FEATURE = 'print-labels-v1';
+/** B-497-T05: this base's printer.start takes the colour label too. */
+export const PRINT_COLOUR_FEATURE = 'print-colour-v1';
 /** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
-export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE];
+export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE];
 /** B-497-T01: a base said `feature` in a heartbeat heard within the online window. */
 export const featureHeard = (
   heard: { features: string[]; at: number } | undefined,
@@ -216,6 +220,9 @@ const head = (records: SignedRecord[]) => ({
   count: records.length,
   serial: records.reduce((m, r) => Math.max(m, r.body.serial), 0),
 });
+/** F-163-T01: a dashboard origin announced on the line is kept only as a plain https origin a phone could open. */
+export const sanitizeDashboard = plainHttpsOrigin;
+
 export class KajiLink {
   readonly baseId: string;
   readonly key: KeyObject;
@@ -288,6 +295,9 @@ export class KajiLink {
     log?: (line: string) => void;
     channel?: () => ChannelState;
     onChannel?: (baseId: string, channel: HeardChannel | null) => void;
+    /** F-163-T01: this base's own dashboard origin (said in every heartbeat) and a peer's, first-hand: null when malformed. */
+    dashboard?: () => string | undefined;
+    onDashboard?: (baseId: string, origin: string | null) => void;
     health?: () => Promise<BaseHealth>;
     onHealth?: (baseId: string, health: HeardHealth) => void;
     /**
@@ -359,6 +369,8 @@ export class KajiLink {
     this.log = options.log ?? ((l) => console.error(l));
     this.channel = options.channel;
     this.onChannel = options.onChannel;
+    this.dashboard = options.dashboard;
+    this.onDashboard = options.onDashboard;
     this.health = options.health;
     this.alive = options.alive;
     this.onHealth = options.onHealth;
@@ -422,6 +434,19 @@ export class KajiLink {
   private heardChannel(from: string, value: unknown) {
     const c = sanitizeChannel(value);
     this.onChannel?.(from, c ? { ...c, receivedAt: new Date().toISOString() } : null);
+  }
+  private readonly dashboard: (() => string | undefined) | undefined;
+  private readonly onDashboard: ((baseId: string, origin: string | null) => void) | undefined;
+  private ownDashboard() {
+    try {
+      return sanitizeDashboard(this.dashboard?.());
+    } catch {
+      return undefined;
+    }
+  }
+  private heardDashboard(from: string, value: unknown) {
+    // none said (an older base, or one that has just started and does not know its address yet): the last one stays
+    if (value !== undefined) this.onDashboard?.(from, sanitizeDashboard(value) ?? null);
   }
   private readonly onVerdict: ((from: string, ask: VerdictAsk) => Promise<PeerVerdict | null>) | undefined;
   private readonly offers: (() => string[]) | undefined;
@@ -789,6 +814,7 @@ export class KajiLink {
           features?: unknown;
           pilots?: unknown;
           channel?: unknown;
+          dashboard?: unknown;
           operator?: unknown;
           reachable?: unknown;
           usage?: unknown;
@@ -800,6 +826,7 @@ export class KajiLink {
         this.heardFeatures(from, hb.features);
         this.heardPilots(from, hb.pilots);
         this.heardChannel(from, hb.channel);
+        this.heardDashboard(from, hb.dashboard);
         this.heardOperator(from, hb.operator, bases);
         this.heardReachable(from, hb.reachable, bases);
         this.heardUsage(from, hb.usage);
@@ -808,6 +835,7 @@ export class KajiLink {
         const offers = this.offers?.();
         const pilots = this.pilotOffers?.();
         const channel = this.ownChannel();
+        const dashboard = this.ownDashboard();
         const operator = this.ownOperator?.();
         const reachable = this.ownReachable(bases);
         this.onReachable?.(this.baseId, reachable);
@@ -823,6 +851,7 @@ export class KajiLink {
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
+          ...(dashboard ? { dashboard } : {}),
           ...(operator ? { operator } : {}),
         });
         return;
@@ -1634,6 +1663,7 @@ export class KajiLink {
         const offers = this.offers?.();
         const pilots = this.pilotOffers?.();
         const channel = this.ownChannel();
+        const dashboard = this.ownDashboard();
         const operator = this.ownOperator?.();
         const ownReach = this.ownReachable(bases);
         this.onReachable?.(this.baseId, ownReach);
@@ -1648,6 +1678,7 @@ export class KajiLink {
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
+          ...(dashboard ? { dashboard } : {}),
           ...(operator ? { operator } : {}),
         })) as {
           head: { count: number; serial: number };
@@ -1657,6 +1688,7 @@ export class KajiLink {
           features?: unknown;
           pilots?: unknown;
           channel?: unknown;
+          dashboard?: unknown;
           operator?: unknown;
           reachable?: unknown;
           settings?: unknown;
@@ -1670,6 +1702,7 @@ export class KajiLink {
         this.heardFeatures(peer.baseId, r.features);
         this.heardPilots(peer.baseId, r.pilots);
         this.heardChannel(peer.baseId, r.channel);
+        this.heardDashboard(peer.baseId, r.dashboard);
         this.heardOperator(peer.baseId, r.operator, bases);
         this.heardReachable(peer.baseId, r.reachable, bases);
         this.heardUsage(peer.baseId, r.usage);

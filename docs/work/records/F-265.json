@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "F-265",
+  "kind": "feature",
+  "title": "Apps page: open Clay, Hobo, Blueprints, FPVBuddy, OpenBando and the Bricks catalogue from NERV, without a terminal",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22",
+  "mock": {
+    "picture": [
+      "docs/design/F-265/apps-1440.png",
+      "docs/design/F-265/apps-390.png"
+    ],
+    "source": "docs/design/F-265/apps-drawing.ts.txt",
+    "approved": "2026-12-22",
+    "by": "owner"
+  }
+}

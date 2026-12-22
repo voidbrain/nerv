@@ -38,6 +38,7 @@ import { PilotsPanel } from '../pilots-panel.ts';
 import { ToolsPanel } from '../tools-panel.ts';
 import { LilithPanel } from '../lilith-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
+import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -102,6 +103,7 @@ const ACCENT_KEY = {
     ModulesPanel,
     LilithPanel,
     BasesPanel,
+    BaseSwitcher,
     UpdatePrompt,
     UsageRings,
     RunningAgents,
@@ -150,6 +152,10 @@ const ACCENT_KEY = {
       @if (session.token()) {
         <nerv-usage-rings />
         <nerv-running-agents />
+      }
+      @if (!workshop) {
+        <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
+        <nerv-base-switcher />
       }
       <nav [attr.aria-label]="t().dashViews">
         @if (workshop || coding || gauntlet) {

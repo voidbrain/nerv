@@ -287,6 +287,7 @@ const WORDS = {
         : `${steps} is in ${letter}'s batch: it is free once ${letter} is done with it or stops.`,
     inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
     night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
+    releaseWait: (step: string, on: string) => `${step} waits for a release with ${on}`,
     release: (step: string, on: string) =>
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
@@ -389,6 +390,7 @@ const WORDS = {
         : `${steps} è nel lotto di ${letter}: si libera quando ${letter} lo ha finito o si ferma.`,
     inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
     night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
+    releaseWait: (step: string, on: string) => `${step} aspetta un rilascio con ${on}`,
     release: (step: string, on: string) =>
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
@@ -651,6 +653,7 @@ export class QueueSupervisor {
     await this.lateSweep(now, graph);
     await this.verifyLanded();
     this.trackHolds(out, now);
+    this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
       st.state = queueState({
         paused: st.control !== null || (st.held !== null && !st.heldStuck),
@@ -899,6 +902,19 @@ export class QueueSupervisor {
     }
   }
 
+  /** B-441-T01: a queue with nothing to run whose last freeze left steps out for a release waits for that release. */
+  private nameReleaseWaits(out: QueueStatus[]): void {
+    for (const st of out) {
+      if (st.control || st.wait !== (st.batch === null ? this.words.noBatch : this.words.done(st.batch))) continue;
+      const waits = this.store
+        .keptStuck(st.queue)
+        .flatMap((r) => (r.kind === 'release' ? [this.words.releaseWait(r.step, r.on)] : []));
+      if (!waits.length) continue;
+      st.wait = waits.join('; ');
+      st.causes = ['release'];
+    }
+  }
+
   /**
    * B-440-T01: the free space when it is under the minimum, else null. The first pass of a low spell sweeps every
    * repository and says it once in the inbox; a pass with space back ends the spell. Review of #1932: the notice is
@@ -1026,7 +1042,11 @@ export class QueueSupervisor {
         this.deps.log?.(line);
         if (!this.deps.quiet?.(now)) this.deps.notify?.(line);
       })
-      .catch(() => console.error(`Lander start for ${wait.repo} failed.`));
+      .catch((error: unknown) =>
+        console.error(
+          `Lander start for ${wait.repo} failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
   }
 
   /**
