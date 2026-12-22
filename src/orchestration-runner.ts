@@ -32,6 +32,9 @@ export interface PieceTurn {
   domain: string;
   itemKeys: string[];
   model: string;
+  /** Review rounds already used by this piece, and the run's limit (F-193-T04). */
+  round: number;
+  maxReviewRounds: number;
   /** Aborts on the wall-clock timeout and when the run is cancelled. */
   signal: AbortSignal;
   /** The coder's output of each approved dependency (already bounded). */
@@ -164,7 +167,10 @@ export class OrchestrationRunner {
       return { chunkId: d, summary: out?.summary ?? '', artifactRefs: out?.artifactRefs ?? [] };
     });
     let partial: string | undefined;
+    const run = store.run(runId)!;
     const turn: Turn = {
+      round: run.chunks.find((c) => c.chunkId === piece.id)?.round ?? 0,
+      maxReviewRounds: run.limits.maxReviewRounds,
       runId,
       chunkId: piece.id,
       goal: piece.goal,

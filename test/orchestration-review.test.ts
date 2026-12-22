@@ -21,11 +21,8 @@ function setup(coder: CoderTurn, reviewer: ReviewerTurn, limits?: { maxReviewRou
     model: 'local-model',
     execute: reviewedPiece({ coder, reviewer }),
   });
-  const plan = {
-    pieces: [{ id: 'a', goal: 'Do a', dependsOn: [], items: ['k1'], domain: 'fpv' }],
-    ...(limits ? { limits } : {}),
-  };
-  const run = store.createRun({ sortieId: 's1', plan });
+  const plan = { pieces: [{ id: 'a', goal: 'Do a', dependsOn: [], items: ['k1'], domain: 'fpv' }] };
+  const run = store.createRun({ sortieId: 's1', plan, ...(limits ? { limits } : {}) });
   return { store, runner, run };
 }
 const chunk = (store: OrchestrationStore, run: string) => store.run(run)!.chunks[0]!;
@@ -55,10 +52,16 @@ test('F-193-T04: the reviewer gets no way to change anything: only the coder’s
   const { runner, run } = setup(
     async () => ({ summary: 'Done.' }),
     async (input) => {
-      assert.deepEqual(
-        Object.keys(input).sort(),
-        ['artifactRefs', 'chunkId', 'coderSummary', 'domain', 'goal', 'itemKeys', 'round', 'signal'],
-      );
+      assert.deepEqual(Object.keys(input).sort(), [
+        'artifactRefs',
+        'chunkId',
+        'coderSummary',
+        'domain',
+        'goal',
+        'itemKeys',
+        'round',
+        'signal',
+      ]);
       return { verdict: 'approve', summary: 'ok' };
     },
   );
