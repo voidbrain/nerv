@@ -491,7 +491,7 @@ test('F-265-T13: a comment mark that is no comment is found or told', posix, asy
   // What ordinary files hold is no reason to ask the owner.
   writeFileSync(
     other,
-    `<?xml version='1.0' encoding='utf-8'?>\n<!DOCTYPE plist SYSTEM "file://localhost/System/Library/DTDs/PropertyList.dtd">\n<plist version="1.0"><dict><!-- <a> & "b" --><key>A</key><true /><key>B</key><string>x > "y"</string></dict></plist>`,
+    `<?xml version='1.0' encoding='utf-8'?>\n<!DOCTYPE plist SYSTEM "file://localhost/System/Library/DTDs/PropertyList.dtd">\n<plist version="1.0"><dict a=1.0><!-- <a> & "b" --><key>A</key><true /><key>B</key><string>x > "y"</string></dict></plist>`,
   );
   const fine = terminal(p, 'standin');
   await runApps(['add', 'standin'], fine.io);

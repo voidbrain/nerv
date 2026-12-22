@@ -26,7 +26,7 @@ Read in the repositories' `origin/main` and in this Mac's launchd files on 2026-
 
 **The id** is 2 to 20 small letters and digits, starting with a letter; no dash, so `com.voidbrain.fpvbuddy-mcp` (FPVBuddy's live tools service) or `~/.nerv-app` can never be an app. `nerv`, `coordinator` and `agent` are reserved, and so are `node`, `dyld`, `openssl` and `ssl`: their variables (`NODE_OPTIONS`) would steer the program itself. Registration also refuses an id when:
 
-- another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`, in the spellings NERV knows (capitals, a relative path, character codes, split by comments). A file made odd on purpose can still hide it (F-265-T13). A file that NERV cannot read, that defines words of its own or that leaves a comment open is listed for the owner as not checked;
+- another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`, in the spellings NERV knows (capitals, a relative path, character codes, split by comments). A file that NERV cannot read or that has anything but plain tags, comments and CDATA (words of its own, an open comment, a processing instruction) is listed for the owner as not checked;
 - the label is loaded in launchd from another file than the app's own;
 - `~/.<id>` is, holds or lies inside NERV's data home or its install folder;
 - it is a name whose folder other programs use: `ssh`, `gnupg`, `aws`, `config`, `cache`, `claude`, `codex`, `docker`, `npm`, `git`. An app's installer also refuses a `~/.<id>` that exists and is not its own.

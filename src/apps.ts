@@ -339,20 +339,30 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path));
 const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + sep);
 
+/** The marks an ordinary launchd file has besides comments and CDATA; none holds a < or > of its own. */
+const TAG = /<\/?[a-z]+(?:\s+[a-z]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[\w.]+))*\s*\/?>/iy;
+const DOCTYPE = /<!DOCTYPE\s+plist(?:\s+(?:PUBLIC|SYSTEM))?(?:\s+(?:"[^"<>]*"|'[^'<>]*'))*\s*>/iy;
+const DECLARATION = /<\?xml\s[^<>?]*\?>/iy;
+
 /**
  * Another program's launchd file as plain words, read once from start to end: comments left out, CDATA and
- * character codes as the text they stand for. `sure` is false when a mark is not closed or not one of these (a file
- * can define words of its own); such a mark hides nothing, its text stays.
- * F-265-T13: a comment mark in a processing instruction, a quoted name or an attribute is still taken for a comment.
+ * character codes as the text they stand for. `sure` is false when it has any other mark than those above, such as an
+ * open comment, words of its own or a processing instruction: macOS may then read it differently, and the owner is told.
  */
 function plainWords(file: string): { words: string; sure: boolean } {
   const text = file.replaceAll('\0', '');
   if (text.startsWith('bplist')) return { words: text, sure: true };
+  const first = text.indexOf('<');
   let words = '';
   let sure = true;
   let at = 0;
+  /** Where the mark that starts at `mark` ends, when it is one of `form`. */
+  const endOf = (form: RegExp, mark: number) => {
+    form.lastIndex = mark;
+    return form.test(text) ? form.lastIndex : 0;
+  };
   for (;;) {
-    const mark = text.indexOf('<!', at);
+    const mark = text.indexOf('<', at);
     words += text.slice(at, mark < 0 ? text.length : mark);
     if (mark < 0) break;
     const [open, close] = text.startsWith('<!--', mark) ? ['<!--', '-->'] : ['<![CDATA[', ']]>'];
@@ -360,11 +370,12 @@ function plainWords(file: string): { words: string; sure: boolean } {
     if (end >= 0) {
       if (open !== '<!--') words += text.slice(mark + open.length, end);
       at = end + close.length;
-    } else {
-      sure &&= text.startsWith('<!DOCTYPE', mark);
-      words += '<!';
-      at = mark + 2;
+      continue;
     }
+    const known = endOf(TAG, mark) || endOf(DOCTYPE, mark) || (mark === first && endOf(DECLARATION, mark));
+    sure &&= Boolean(known);
+    at = known || mark + 1;
+    words += text.slice(mark, at);
   }
   words = words.replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_, hex: string | undefined, dec: string | undefined) =>
     String.fromCharCode(hex ? parseInt(hex, 16) : Number(dec)),
