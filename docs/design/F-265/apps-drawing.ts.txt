@@ -1,0 +1,92 @@
+import { Component } from '@angular/core';
+import { BxAppHeader, BxBadge, BxButton, BxCard } from '@voidbrain/bricks/components';
+
+type Tone = 'ok' | 'neutral' | 'warn' | 'info';
+interface App {
+  icon: string;
+  name: string;
+  what: string;
+  tone: Tone;
+  state: string;
+  detail: string;
+  runs: string;
+  phone: string;
+  phoneOk?: boolean;
+  main?: string;
+  busy?: boolean;
+  second?: string;
+}
+
+const phone = new URLSearchParams(location.search).has('phone');
+const MAC = 'Phone: no, opens on the Mac only';
+
+@Component({
+  selector: 'apps-drawing',
+  imports: [BxAppHeader, BxBadge, BxButton, BxCard],
+  styles: `
+    main { display: grid; gap: var(--bx-space-4); padding: var(--bx-space-4); max-inline-size: 1360px; margin-inline: auto; }
+    h1 { margin: 0; font-size: var(--bx-font-size-xl); }
+    p { margin: 0; }
+    .muted { color: var(--bx-text-muted); font-size: var(--bx-font-size-sm); }
+    .grid { display: grid; gap: var(--bx-space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+    .body { display: grid; gap: var(--bx-space-2); align-content: start; }
+    .row { display: flex; flex-wrap: wrap; gap: var(--bx-space-2); align-items: center; }
+    .foot { margin-block-start: var(--bx-space-2); min-block-size: 40px; }
+  `,
+  template: `
+    <bx-app-header [brand]="{ id: 'home', label: 'NERV', href: '#' }" [links]="links" current="apps" label="Pages" />
+    <main>
+      <div>
+        <h1>Apps</h1>
+        <p class="muted">{{ intro }}</p>
+      </div>
+      <div class="grid">
+        @for (a of apps; track a.name) {
+          <bx-card [heading]="a.icon + ' ' + a.name" [quiet]="true">
+            <div class="body">
+              <p>{{ a.what }}</p>
+              <div class="row">
+                <bx-badge [tone]="a.tone">{{ a.state }}</bx-badge>
+                <span class="muted">{{ a.detail }}</span>
+              </div>
+              <p class="muted">{{ a.runs }}</p>
+              <p class="muted">{{ a.phone }}</p>
+              @if (a.second || (a.main && (!onPhone || a.phoneOk))) {
+              <div class="row foot">
+                @if (a.main && (!onPhone || a.phoneOk)) {
+                  <bx-button variant="primary" [disabled]="!!a.busy">{{ a.main }}</bx-button>
+                }
+                @if (a.second) {
+                  <bx-button variant="secondary">{{ a.second }}</bx-button>
+                }
+              </div>
+              }
+            </div>
+          </bx-card>
+        }
+      </div>
+      <p class="muted">Drawing for approval. The states are examples, one of each kind.</p>
+    </main>
+  `,
+})
+export class AppsDrawing {
+  readonly onPhone = phone;
+  readonly intro = phone
+    ? 'You are on the phone. Apps that open only on the Mac show their state here, without Open.'
+    : 'Open starts an app that is off and opens it when it answers.';
+  readonly links = [
+    { id: 'dashboard', label: 'Dashboard', href: '#' },
+    { id: 'workshop', label: 'Workshop', href: '#' },
+    { id: 'coding', label: 'Coding', href: '#' },
+    { id: 'apps', label: 'Apps', href: '#' },
+  ];
+  readonly apps: App[] = [
+    { icon: '🗺️', name: 'Hobo', what: 'Trips and places', tone: 'ok', state: 'Running', detail: 'since 08:10', runs: 'Always on', phone: MAC, main: 'Open', second: 'Stop' },
+    { icon: '🗿', name: 'Clay', what: 'Drawings and boards', tone: 'neutral', state: 'Off', detail: 'last used yesterday', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Open' },
+    { icon: '🏗️', name: 'Blueprints', what: 'Parts lists and build notes', tone: 'info', state: 'Starting', detail: 'waiting for its answer', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Opening…', busy: true, second: 'Stop' },
+    { icon: '🚁', name: 'FPVBuddy', what: 'Batteries, drones and spares', tone: 'warn', state: 'Needs an update', detail: 'version ready', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Open', second: 'Update' },
+    { icon: '🏚️', name: 'OpenBando', what: 'Flying spots, a public website', tone: 'ok', state: 'Online', detail: 'nothing to start', runs: 'Runs on the web, not on this Mac', phone: 'Phone: yes', phoneOk: true, main: 'Open' },
+    { icon: '🧱', name: 'Bricks', what: 'Catalogue of the screen parts', tone: 'neutral', state: 'Off', detail: 'last used Sunday', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Open' },
+    { icon: '🪴', name: 'Grover', what: 'Grow tent', tone: 'neutral', state: 'Not installed', detail: 'not built yet', runs: 'Nothing to start yet', phone: 'Phone: decided when it exists' },
+  ];
+}

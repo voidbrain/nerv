@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-265-T07",
+  "parent": "F-265",
+  "title": "Update an app from its card",
+  "goal": "The owner brings an app up to date without a terminal",
+  "status": "planned",
+  "acceptance": [
+    "Update runs the install command registered with the app, fixed and shown at registration, on the owner's tap only; the card shows installing, then the new version or the failure in one sentence",
+    "A failed update leaves the version that ran before running, as the contract asks of each app; no update runs while a coding job uses the same checkout; NERV never pulls or switches a checkout",
+    "Failing-first tests with the stand-in app; security review in a fresh context"
+  ],
+  "dependsOn": [
+    "F-265-T04",
+    "F-265-T05"
+  ],
+  "resources": [
+    "src/apps.ts",
+    "web/src/apps-page.ts",
+    "test/apps-update.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Dropped if the owner does not want Update in the drawing (F-265-T01)",
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.25 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Follows T04's rules. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.25,
+    "baselineAgentHours": 1.25,
+    "estimateAgentHours": 1.25
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ]
+}
