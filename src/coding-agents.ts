@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { agyJobSettings, agySandboxArgs, agySelfCheck, agyTokens, agyVersion } from './agy-self-check.ts';
 import {
   CodingAgentError,
   gitCommandEnv,
+  jobGitDirs,
   lendJobGitFolder,
   toolDirs,
   type CodingJobAgentOutput,
@@ -306,23 +307,36 @@ export function createAgentRunner(
     }
     // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
     // settings, inside the job's time limit; the check's tokens are the job's.
-    const agy = { bin: options.bin ?? DEFAULT_BIN[kind], env: agentEnv, worktree };
+    const agy = { bin: options.bin ?? DEFAULT_BIN[kind], env: agentEnv };
     const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree) : undefined;
     const deadline = Date.now() + options.timeoutMs;
+    /** Ends the loan of the job's own Git folder, and says why when it cannot; `take` false takes no commit from it. */
+    const giveBack = (take: boolean): Error | undefined => {
+      try {
+        lent?.giveBack(take);
+        return undefined;
+      } catch (e) {
+        return new Error(
+          `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
+        );
+      }
+    };
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
     if (agySettings !== undefined) {
       try {
         checked = await agySelfCheck({
           ...agy,
+          worktree,
           home: env.HOME || homedir(),
           settings: agySettings,
-          ...(lent ? { gitDir: lent.gitDir } : {}),
+          ...(lent ? { gitDir: lent.gitDir, repositoryGitDir: jobGitDirs(worktree).common } : {}),
           signal,
           timeoutMs: options.timeoutMs,
           deadline,
         });
       } catch (e) {
-        lent?.giveBack();
+        const back = giveBack(false);
+        if (back && e instanceof CodingAgentError) throw new CodingAgentError(`${e.message}; ${back.message}`, e.spend);
         throw e;
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
@@ -381,17 +395,10 @@ export function createAgentRunner(
       const onAbort = () => stop('cancelled');
       if (signal.aborted) onAbort();
       else signal.addEventListener('abort', onAbort, { once: true });
-      const done = () => {
+      const done = (take = true) => {
         clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
-        try {
-          lent?.giveBack();
-          return undefined;
-        } catch (e) {
-          return new Error(
-            `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
-          );
-        }
+        return giveBack(take);
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
         const back = done();
@@ -402,13 +409,16 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`),
         );
       });
-      child.on('close', async (code) => {
+      const closed = async (code: number | null) => {
         clearTimeout(timer);
         const changed = checked && (await agyChanged(checked.version));
-        // Without the lent folder giveBack takes no commit; it still points the worktree back at its own Git folder.
-        if (changed && lent) rmSync(lent.gitDir, { recursive: true, force: true });
-        const back = done();
-        if (changed) return reject(new Error(`antigravity: ${changed}; NERV takes no commit from it`));
+        const back = done(!changed);
+        if (changed)
+          return reject(
+            new Error(
+              `antigravity: ${changed}; NERV takes no commit from it, the job's files are in ${worktree}${back ? ` (${back.message})` : ''}`,
+            ),
+          );
         if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
@@ -459,7 +469,9 @@ export function createAgentRunner(
             costUsd: 0,
           });
         }
-      });
+      };
+      // Whatever goes wrong in it, the job settles.
+      child.on('close', (code) => void closed(code).catch(reject));
     });
     if (!checked) return run;
     const { tokens } = checked;

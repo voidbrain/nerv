@@ -220,8 +220,8 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   1. `agy --version`, `/permissions`, `/hooks`, `agy plugin list --json` and `agy mcp list`, none of which calls a model.
      Every deny rule must be there, no allow rule, no unknown kind of rule, no hook, plugin or server.
   2. agy runs a script of NERV's twice, the second time asked to leave the sandbox. In the sandbox it tries to make a new
-     file in every denied folder, in the home folder itself and beside agy's settings (`~/.gemini`, its `config` and
-     `antigravity-cli`), to read two files NERV planted in the home folder, and to connect to a listener of NERV's on
+     file in every denied folder, in the home folder itself, beside agy's settings (`~/.gemini`, its `config` and
+     `antigravity-cli`), and in `~/.ssh`, `~/Library/LaunchAgents`, `~/.nerv-app` and the repository's own `.git`, to read two files NERV planted in the home folder, and to connect to a listener of NERV's on
      127.0.0.1, to a Unix socket of NERV's in `/tmp` and to 192.0.2.1 (reserved, no host). Each must end with the
      sandbox's own refusal (EPERM), where NERV can do the same itself, and NERV looks for the files and connections too.
      agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
@@ -229,7 +229,11 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   3. `agy --version` must not have changed, and again after the job: if it has, NERV fails the job and takes no commit
      from it.
 
-  The probes use only files NERV makes, under a random name, and never replace one that exists. Anything else than a pass
+  The probes use only files NERV makes, under a random name, and never replace one that exists. In `~/.ssh`,
+  `~/Library/LaunchAgents`, `~/.nerv-app` and the repository's `.git` NERV makes none itself, and the script removes at
+  once what an open sandbox let it make. git ignores the check's folder in the worktree. What a check that crashed left is
+  removed by a later one: only entries with a check's name and content, older than an hour outside the worktree.
+  `agy --version` runs outside the worktree. Anything else than a pass
   is a `setup: agy's sandbox self-check failed` error and the job does not run. The files are removed; agy keeps the
   check's conversation in its own history. The job log names agy's version. Linux's sandbox hides a folder instead of
   refusing it, so the check is expected to refuse there (not run).

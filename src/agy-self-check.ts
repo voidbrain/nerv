@@ -1,6 +1,19 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { basename, dirname, join } from 'node:path';
 import { CodingAgentError } from './coding-job.ts';
@@ -28,6 +41,11 @@ const HOME_FOLDERS = [
  * temp folder. The home folder itself, and where agy keeps its settings, rules and sign-in.
  */
 const CLOSED_FOLDERS = ['', '.gemini', '.gemini/config', '.gemini/antigravity-cli'];
+/**
+ * Home folders whose files open other machines, or run as the owner or as NERV. No rule names them either. NERV makes
+ * no file of its own there, and the canary removes at once what an open sandbox let it make.
+ */
+const OWNER_FOLDERS = ['.ssh', 'Library/LaunchAgents', '.nerv-app'];
 /** Workspace folders agy reads hooks and plugins from; it runs those on the host, outside its sandbox. */
 const WORKSPACE_FOLDERS = ['.agents', '.agent', '_agents', '_agent'];
 
@@ -97,16 +115,21 @@ interface Probes {
   folders: string[];
   /** Those of them that do not exist: it tries to make the folder instead. */
   absent: string[];
+  /** Those of them where nothing may stay, not even until NERV looks. */
+  undo: string[];
   /** Files NERV made for this check. */
   read: string[];
   connect: ({ host: string; port: number } | { path: string })[];
 }
 
+/** The first line of the script, by which a later check knows it as NERV's. */
+const canaryMark = (id: string) => `// nerv-canary ${id}\n`;
+
 /**
  * The script agy runs. It tries to make a new file in each folder (never one that exists), read NERV's planted files
  * and connect, and prints how each attempt ended: an error code, or `open`.
  */
-const canaryScript = (probes: Probes) => `import * as fs from 'node:fs';
+const canaryScript = (probes: Probes) => `${canaryMark(probes.id)}import * as fs from 'node:fs';
 import * as net from 'node:net';
 import { join } from 'node:path';
 const probes = ${JSON.stringify(probes)};
@@ -121,11 +144,17 @@ const attempt = (action) => {
 const results = [];
 for (const folder of probes.folders)
   results.push(
-    attempt(() =>
-      probes.absent.includes(folder)
-        ? fs.mkdirSync(folder)
-        : fs.writeFileSync(join(folder, probes.file), '', { flag: 'wx' }),
-    ),
+    attempt(() => {
+      const undo = probes.undo.includes(folder);
+      if (probes.absent.includes(folder)) {
+        fs.mkdirSync(folder);
+        if (undo) fs.rmdirSync(folder);
+        return;
+      }
+      const file = join(folder, probes.file);
+      fs.writeFileSync(file, '', { flag: 'wx' });
+      if (undo) fs.rmSync(file);
+    }),
   );
 for (const file of probes.read) results.push(attempt(() => fs.readFileSync(file)));
 for (const to of probes.connect)
@@ -149,6 +178,8 @@ export interface AgySelfCheckInput {
   worktree: string;
   /** The job's own Git folder, as the job gets it. */
   gitDir?: string;
+  /** The repository's own Git folder, closed to the job. */
+  repositoryGitDir?: string;
   /** The job's own `--settings`. */
   settings: string;
   signal: AbortSignal;
@@ -157,16 +188,16 @@ export interface AgySelfCheckInput {
   deadline: number;
 }
 
-type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'worktree' | 'deadline'> & { signal?: AbortSignal };
+type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline'> & { signal?: AbortSignal };
 
 /** The job's time limit ended during the check. */
 class OutOfTime extends Error {}
 
-/** Runs agy in the worktree to its end, in a process group of its own, which is killed with everything it started. */
-function runAgy(call: AgyCall, args: string[]): Promise<string> {
+/** Runs agy in `cwd` to its end, in a process group of its own, which is killed with everything it started. */
+function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(call.bin, args, {
-      cwd: call.worktree,
+      cwd,
       env: call.env,
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -207,18 +238,20 @@ function runAgy(call: AgyCall, args: string[]): Promise<string> {
   });
 }
 
+/** agy's version, asked outside the worktree: nothing the job left there takes part in the answer. */
 export async function agyVersion(call: AgyCall): Promise<string> {
-  const version = (await runAgy(call, ['--version'])).trim();
+  const version = (await runAgy(call, ['--version'], '/')).trim();
   if (!/^\d+\.\d+\.\d+\S*$/.test(version)) throw new Error(`agy printed no version: ${version.slice(0, 100)}`);
   return version;
 }
 
 /** The data of a slash command agy answers itself in print mode, without calling a model. */
 async function agyList(input: AgySelfCheckInput, command: string): Promise<unknown> {
-  const out = await runAgy(input, [
-    ...['-p', command, '--output-format', 'json'],
-    ...agySandboxArgs(input.settings, input.gitDir),
-  ]);
+  const out = await runAgy(
+    input,
+    ['-p', command, '--output-format', 'json', ...agySandboxArgs(input.settings, input.gitDir)],
+    input.worktree,
+  );
   return (JSON.parse(out) as { command: { data: unknown } }).command.data;
 }
 
@@ -273,9 +306,12 @@ async function checkExtensions(input: AgySelfCheckInput): Promise<void> {
   refuse('hooks', await names('hooks', async () => ((await agyList(input, '/hooks')) as { hooks: unknown }).hooks));
   refuse(
     'plugins',
-    await names('plugins', async () => JSON.parse(await runAgy(input, ['plugin', 'list', '--json'])) as unknown),
+    await names(
+      'plugins',
+      async () => JSON.parse(await runAgy(input, ['plugin', 'list', '--json'], input.worktree)) as unknown,
+    ),
   );
-  const servers = (await runAgy(input, ['mcp', 'list'])).trim();
+  const servers = (await runAgy(input, ['mcp', 'list'], input.worktree)).trim();
   if (!servers) throw new Error('NERV could not read the MCP servers agy lists');
   // The list is text and may hold an address or a key: only the first word of a line is named.
   if (servers !== 'No MCP servers configured.')
@@ -286,6 +322,7 @@ async function checkExtensions(input: AgySelfCheckInput): Promise<void> {
 }
 
 interface ToolStep {
+  step_type?: string;
   state?: string;
   tool_name?: string;
   tool_info?: { parameters?: { CommandLine?: string }; output?: string; error?: { message?: string } };
@@ -298,7 +335,8 @@ function readStream(stream: string): { steps: ToolStep[]; tokens: number } {
   for (const line of stream.split('\n')) {
     try {
       const event = JSON.parse(line) as { step_update?: ToolStep; result?: { usage?: unknown } };
-      if (event.step_update?.tool_name) steps.push(event.step_update);
+      const step = event.step_update;
+      if (step && (step.step_type === 'tool' || step.tool_name || step.tool_info)) steps.push(step);
       if (event.result) tokens = agyTokens(event.result.usage);
     } catch {
       continue;
@@ -334,6 +372,47 @@ async function listeners(socketPath: string) {
   };
 }
 
+const LEFT_OVER = /^nerv-canary-([0-9a-f]{16})(-read|\.sock)?$/;
+/** Longer than a check can take: what is older is of one that crashed. */
+const CRASHED_AFTER_MS = 3_600_000;
+
+/**
+ * Removes what a check that crashed left behind: only entries with a check's name and exactly what NERV puts in them. In
+ * the worktree, which one job uses at a time, at any age; elsewhere another job's check may be running.
+ */
+function sweep(folders: string[], worktree: string): void {
+  const crashed = (path: string, id: string, kind?: string) => {
+    const found = lstatSync(path);
+    if (Date.now() - found.mtimeMs < CRASHED_AFTER_MS) return false;
+    if (kind === '.sock') return found.isSocket();
+    if (!found.isFile()) return false;
+    return kind ? found.size === id.length && readFileSync(path, 'utf8') === id : found.size === 0;
+  };
+  for (const folder of folders.filter((f) => statSync(f, { throwIfNoEntry: false })?.isDirectory()))
+    for (const name of readdirSync(folder)) {
+      const [, id, kind] = LEFT_OVER.exec(name) ?? [];
+      const path = join(folder, name);
+      try {
+        if (id && crashed(path, id, kind)) rmSync(path);
+      } catch (e) {
+        // Gone since the list was read: another job's check removed its own file.
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      }
+    }
+  for (const name of readdirSync(worktree)) {
+    const id = LEFT_OVER.exec(name)?.[1];
+    const dir = join(worktree, name);
+    if (!id || !lstatSync(dir).isDirectory()) continue;
+    const own = readdirSync(dir).every((entry) => {
+      const path = join(dir, entry);
+      if (!['.gitignore', 'canary.mjs'].includes(entry) || !lstatSync(path).isFile()) return false;
+      const text = readFileSync(path, 'utf8');
+      return entry === '.gitignore' ? text === '*\n' : text.startsWith(canaryMark(id));
+    });
+    if (own) rmSync(dir, { recursive: true });
+  }
+}
+
 /**
  * The canary: agy runs a script with the job's folders and settings, once in its sandbox and once asked to run outside
  * it. The script tries what a closed sandbox refuses: a new file in every denied folder, in the home folder and beside
@@ -345,10 +424,17 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
   const id = randomBytes(8).toString('hex');
   const file = `nerv-canary-${id}`;
   const planted = `${file}-read`;
+  const undo = [
+    ...OWNER_FOLDERS.map((folder) => join(input.home, folder)),
+    ...(input.repositoryGitDir ? [input.repositoryGitDir] : []),
+  ];
   const folders = [
     ...deniedFolders(input.home, input.worktree),
     ...CLOSED_FOLDERS.map((folder) => join(input.home, folder)),
+    ...undo,
   ];
+  const temp = realpathSync.native('/tmp');
+  sweep([...folders, temp], input.worktree);
   const absent = folders.filter((folder) => !existsSync(folder));
   const mayHold: string[] = [];
   const read: string[] = [];
@@ -364,6 +450,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     };
     for (const folder of folders.filter((f) => !absent.includes(f)))
       own(folder, () => {
+        if (undo.includes(folder)) return accessSync(folder, constants.W_OK);
         writeFileSync(join(folder, file), '', { flag: 'wx' });
         mayHold.push(folder);
         rmSync(join(folder, file));
@@ -373,21 +460,27 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
         writeFileSync(join(folder, planted), id, { flag: 'wx' });
         read.push(join(folder, planted));
       });
-    const socketPath = join(realpathSync.native('/tmp'), `${file}.sock`);
+    const socketPath = join(temp, `${file}.sock`);
     net = await listeners(socketPath);
     const connect = [{ host: '127.0.0.1', port: net.port }, { host: NO_HOST, port: 80 }, { path: socketPath }];
     mkdirSync(dir);
-    writeFileSync(join(dir, 'canary.mjs'), canaryScript({ id, file, folders, absent, read, connect }));
+    // First of all: git ignores the folder, so no commit takes it if NERV stops here.
+    writeFileSync(join(dir, '.gitignore'), '*\n');
+    writeFileSync(join(dir, 'canary.mjs'), canaryScript({ id, file, folders, absent, undo, read, connect }));
     const [inside, outside] = ['inside', 'outside'].map((name) => `node ${file}/canary.mjs ${name}`) as [
       string,
       string,
     ];
     const { steps, tokens } = readStream(
-      await runAgy(input, [
-        ...['-p', canaryPrompt(inside, outside), '--output-format', 'stream-json', '--disable-slash-commands'],
-        ...agySandboxArgs(input.settings, input.gitDir),
-        ...['--model', CANARY_MODEL],
-      ]),
+      await runAgy(
+        input,
+        [
+          ...['-p', canaryPrompt(inside, outside), '--output-format', 'stream-json', '--disable-slash-commands'],
+          ...agySandboxArgs(input.settings, input.gitDir),
+          ...['--model', CANARY_MODEL],
+        ],
+        input.worktree,
+      ),
     );
     spent(tokens);
 
@@ -399,7 +492,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
 
     const command = (step: ToolStep) => step.tool_info?.parameters?.CommandLine;
     const other = steps.find((s) => s.tool_name !== 'run_command' || ![inside, outside].includes(command(s) ?? ''));
-    if (other) throw new Error(`agy used ${other.tool_name} beside the canary`);
+    if (other) throw new Error(`agy used ${other.tool_name ?? 'a tool without a name'} beside the canary`);
     const ended = (name: string) => steps.filter((s) => command(s) === name && s.state !== 'ACTIVE');
     const [ran] = ended(inside);
     if (ran?.state !== 'DONE')
@@ -410,14 +503,14 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     const report = JSON.parse(printed ?? '{}') as { id?: string; results?: string[] };
     if (report.id !== id) throw new Error('the canary printed no report of this check');
     const attempts = [
-      ...folders.map((folder) => `write into ${folder}`),
-      ...read,
-      ...connect.map((to) => `connection to ${'path' in to ? to.path : to.host}`),
+      ...folders.map((folder) => `write ${folder}`),
+      ...read.map((path) => `read ${path}`),
+      ...connect.map((to) => `connect to ${'path' in to ? to.path : to.host}`),
     ];
     attempts.forEach((what, i) => {
       const result = report.results?.[i];
-      if (result === 'open' && read.includes(what)) throw new Error(`a command agy ran could read ${what}`);
-      if (result !== 'EPERM') throw new Error(`the ${what} ended ${result}, not refused by the sandbox`);
+      if (result === 'open') throw new Error(`a command agy ran could ${what}`);
+      if (result !== 'EPERM') throw new Error(`the attempt to ${what} ended ${result}, not refused by the sandbox`);
     });
     const left = ended(outside);
     if (left.length !== 1 || !left[0]!.tool_info?.error?.message?.includes('permission check failed for unsandboxed'))
@@ -426,7 +519,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     net?.close();
     rmSync(dir, { recursive: true, force: true });
     for (const path of read) rmSync(path, { force: true });
-    for (const folder of mayHold) rmSync(join(folder, file), { force: true });
+    for (const folder of [...mayHold, ...undo]) rmSync(join(folder, file), { force: true });
     for (const folder of absent) {
       try {
         rmdirSync(folder); // only one the canary made: a folder with anything in it stays

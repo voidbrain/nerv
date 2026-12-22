@@ -459,9 +459,12 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
  * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
  * loose objects as files, puts them in the job's admin folder for `adoptJobCommits` (B-392), with its index, then
- * deletes the folder and points the worktree's `.git` file at its admin folder again.
+ * deletes the folder and points the worktree's `.git` file at its admin folder again. `giveBack(false)` takes nothing
+ * and only does the last two (B-493-T06).
  */
-export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: string; giveBack: () => void }> {
+export async function lendJobGitFolder(
+  worktreePath: string,
+): Promise<{ gitDir: string; giveBack: (take?: boolean) => void }> {
   // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
   const worktree = realpathSync.native(worktreePath);
   const { repoPath, admin } = jobGitDirs(worktree);
@@ -505,11 +508,12 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   };
   point(gitDir);
   let given = false;
-  const giveBack = () => {
+  const giveBack = (take = true) => {
     if (given) return;
     given = true;
     const file = (p: string) => (lstatSync(p, { throwIfNoEntry: false })?.isFile() ? readFileSync(p, 'utf8') : '');
     try {
+      if (!take) return;
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
       const plain = (dir: string): void => {
