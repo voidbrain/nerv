@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { JobOutput, offersJobActions, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
+import { JobEvents, type JobEvent } from '../src/job-events.ts';
 
 // F-090-T10: a coding job's live output, bounded, redacted, read-only. Invented secrets only (never real ones).
 describe('F-090-T10 redaction', () => {
@@ -27,6 +28,43 @@ describe('F-090-T10 redaction', () => {
     assert.match(out, /push with \[redacted\] now/);
     assert.match(out, /PRIVATE KEY/);
     assert.equal(redactOutput('npm test: 12 passing'), 'npm test: 12 passing');
+  });
+
+  // B-550: a text that was only the secret kept it, with [redacted] after it.
+  const x = 'inventedINVENTED0123456789';
+  for (const [name, secret, hidden] of [
+    ['GitHub token', `ghp_${x}`, '[redacted]'],
+    ['GitHub fine-grained token', `github_pat_${x}`, '[redacted]'],
+    ['sk- key', `sk-${x}`, '[redacted]'],
+    ['sk-ant- key', `sk-ant-${x}`, '[redacted]'],
+    ['AWS key', 'AKIAINVENTEDINVENTED', '[redacted]'],
+    ['Slack token', `xoxb-${x}`, '[redacted]'],
+    ['Bearer', `Bearer ${x}`, 'Bearer [redacted]'],
+    ['token word', `token ${x}`, 'token [redacted]'],
+    ['JSON value', `"api_key": "${x}"`, '"api_key": "[redacted]"'],
+    ['environment value', `INVENTED_SECRET=${x}`, 'INVENTED_SECRET=[redacted]'],
+    ['plain value', `api_key=${x}`, 'api_key=[redacted]'],
+  ] as const)
+    it(`B-550: hides a ${name} that is the whole text, and one inside it`, () => {
+      for (const [before, after] of [
+        ['', ''],
+        ['', '\n'],
+        ['\n', ''],
+        ['', ' end'],
+        ['start ', ''],
+        ['start ', ' end\n'],
+        ['first\n', '\nlast\n'],
+      ] as const)
+        assert.equal(redactOutput(before + secret + after), before + hidden + after);
+    });
+
+  it('B-550: a command that prints only a token shows no token in the job view', () => {
+    const events = new JobEvents();
+    events.add({ t: '', kind: 'command', title: `echo ghp_${x}`, details: { outputTail: `ghp_${x}` } } as JobEvent);
+    const output = new JobOutput();
+    output.append(`ghp_${x}\n`);
+    assert.ok(!JSON.stringify(events.read()).includes(x));
+    assert.ok(!output.read(0).text.includes(x));
   });
 
   it('never leaks a secret split across two chunks', () => {
