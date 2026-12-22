@@ -7,12 +7,16 @@ import {
   appCard,
   appsIntro,
   appsWords,
+  backQuestion,
   fill,
   isAppAddress,
   isLoopbackHost,
   isOpeningMessage,
   openProblem,
   stopQuestion,
+  updateQuestion,
+  updateResult,
+  type AppQuestion,
   type OpeningAnswer,
 } from '../../src/apps-view.ts';
 import { Language } from './language.ts';
@@ -21,12 +25,13 @@ import { RequestError, Session } from './session.ts';
 /** While an app starts, the page asks each second; else this often, and never while it is hidden. */
 const EVERY_MS = 10_000;
 const STARTING_MS = 1_000;
+type Act = 'stop' | 'update' | 'back';
 /** A start has 60 seconds (src/apps-state.ts); a little more for the answers on the way. */
 const OPEN_LIMIT_MS = 70_000;
 
 /**
  * F-265-T05: the Apps page (/apps), the approved drawing in docs/design/F-265: a card per registered app with its state,
- * Open and Stop. Names and icons come from the registration; words in src/apps-view.ts. Open on an app that runs opens
+ * Open, Stop, and Update or Put back (F-265-T07). Names and icons come from the registration; words in src/apps-view.ts. Open on an app that runs opens
  * its own address; on one that is off it opens NERV's waiting page at the tap, then starts the app from here, so a link
  * to the waiting page starts nothing. An opened page gets no opener, no referrer and no sign-in.
  */
@@ -65,7 +70,7 @@ const OPEN_LIMIT_MS = 70_000;
             <ng-container ngProjectAs="[bx-card-grow]" [ngTemplateOutlet]="buttons" />
           }
           <ng-template #buttons>
-            @if (c.open || c.opening || c.stop) {
+            @if (c.open || c.opening || c.stop || c.update || c.back) {
               <div class="row">
                 @if (c.open || c.opening) {
                   <bx-button variant="primary" [size]="size()" [disabled]="c.opening" data-act="open" (pressed)="open(c.id)">{{
@@ -74,7 +79,17 @@ const OPEN_LIMIT_MS = 70_000;
                 }
                 @if (c.stop) {
                   <bx-button [size]="size()" data-act="stop" (pressed)="stop(c.id)">{{
-                    stopping() === c.id ? w().stopping : w().stop
+                    acting().get(c.id) === 'stop' ? w().stopping : w().stop
+                  }}</bx-button>
+                }
+                @if (c.update) {
+                  <bx-button [size]="size()" data-act="update" (pressed)="ask(c.id, 'update')">{{
+                    acting().get(c.id) === 'update' ? w().updating : w().update
+                  }}</bx-button>
+                }
+                @if (c.back) {
+                  <bx-button [size]="size()" data-act="back" (pressed)="ask(c.id, 'back')">{{
+                    acting().get(c.id) === 'back' ? w().updating : w().putBack
                   }}</bx-button>
                 }
               </div>
@@ -90,7 +105,9 @@ const OPEN_LIMIT_MS = 70_000;
       <p>{{ asked()?.text }}</p>
       <div class="row" bx-dialog-actions>
         <bx-button (pressed)="asked.set(null)">{{ w().cancel }}</bx-button>
-        <bx-button variant="danger" data-testid="apps-stop-anyway" (pressed)="stopAnyway()">{{ w().stopAnyway }}</bx-button>
+        <bx-button [variant]="asked()?.act === 'stop' ? 'danger' : 'primary'" data-testid="apps-yes" (pressed)="yes()">{{
+          asked()?.yes
+        }}</bx-button>
       </div>
     </bx-dialog>
   `,
@@ -184,8 +201,11 @@ export class AppsPage {
   protected readonly answer = signal<AppsAnswer | null>(null);
   protected readonly failure = signal('');
   protected readonly said = signal('');
-  protected readonly stopping = signal<string | null>(null);
-  protected readonly asked = signal<{ id: string; heading: string; text: string } | null>(null);
+  /** What was asked of each app and is not answered yet: a second tap on the same app does nothing. */
+  protected readonly acting = signal<ReadonlyMap<string, Act>>(new Map());
+  protected readonly asked = signal<(AppQuestion & { id: string; act: Act }) | null>(null);
+  /** Apps that are updated or put back, and since when: a read that began later says once how it ended. */
+  private readonly updating = new Map<string, number>();
   private readonly narrow = matchMedia('(max-width: 640px)');
   protected readonly phone = signal(this.narrow.matches);
   protected readonly size = computed(() => (this.phone() ? 'lg' : 'sm'));
@@ -252,12 +272,14 @@ export class AppsPage {
         this.answer.set((await this.session.request('apps')) as AppsAnswer);
         this.failure.set('');
         this.tell(began);
+        this.sayUpdates(began);
       } catch (e) {
         this.failure.set(`${this.w().failed} ${this.why(e)}`);
       } finally {
         this.reading = null;
       }
-      const soon = this.pending().size > 0 || this.answer()?.apps.some((a) => a.state === 'starting');
+      const soon =
+        this.pending().size > 0 || this.answer()?.apps.some((a) => a.state === 'starting' || a.state === 'updating');
       if (this.ended || (document.hidden && !this.pending().size)) return;
       this.timer = setTimeout(() => void this.read(), soon ? STARTING_MS : EVERY_MS);
     })();
@@ -316,36 +338,74 @@ export class AppsPage {
     }
   }
 
-  protected async stop(id: string, anyway = false): Promise<void> {
-    // Its button is not disabled meanwhile: it would lose the focus, and the dialog could not give it back.
-    if (this.stopping()) return;
-    const name = this.row(id)?.name ?? id;
-    this.said.set('');
-    this.stopping.set(id);
-    try {
-      await this.session.request(`apps/${id}/stop`, { method: 'POST', body: anyway ? '{"anyway":true}' : '{}' });
-      await this.readAgain();
-      const w = this.w();
-      const text = this.row(id)?.runs === 'always' ? w.stoppedAlways : w.stopped;
-      this.said.set(`${fill(text, { name })} ${w.keepTab}`);
-      // Its Stop button is gone, so the focus goes to what happened.
-      this.notice().nativeElement.focus();
-    } catch (e) {
-      await this.readAgain();
-      const row = this.row(id);
-      // 409: NERV did nothing. When something could be lost, the owner is asked once more.
-      const text =
-        !anyway && row && e instanceof RequestError && e.status === 409 ? stopQuestion(row, this.language.lang()) : '';
-      if (text) this.asked.set({ id, heading: fill(this.w().stopHeading, { name }), text });
-      else this.said.set(fill(this.w().stopFailed, { name, why: this.why(e) }));
-    } finally {
-      this.stopping.set(null);
+  private sayUpdates(began: number): void {
+    for (const row of this.answer()?.apps ?? []) {
+      const since = this.updating.get(row.id);
+      if (row.state === 'updating') this.updating.set(row.id, since ?? began);
+      else if (since !== undefined && since <= began) {
+        this.updating.delete(row.id);
+        this.said.set(updateResult(row, this.language.lang()));
+      }
     }
   }
 
-  protected stopAnyway(): void {
-    const id = this.asked()?.id;
+  protected ask(id: string, act: 'update' | 'back'): void {
+    const row = this.row(id);
+    if (!row || this.acting().has(id)) return;
+    const question = act === 'update' ? updateQuestion : backQuestion;
+    this.asked.set({ id, act, ...question(row, this.language.lang()) });
+  }
+  protected yes(): void {
+    const asked = this.asked();
     this.asked.set(null);
-    if (id) void this.stop(id, true);
+    if (asked?.act === 'stop') void this.stop(asked.id, true);
+    else if (asked) void this.update(asked.id, asked.act);
+  }
+
+  /** One request about an app, and then the list as it is after it. */
+  private async act(id: string, act: Act, body = '{}'): Promise<unknown> {
+    this.said.set('');
+    this.acting.update((all) => new Map(all).set(id, act));
+    try {
+      await this.session.request(`apps/${id}/${act}`, { method: 'POST', body });
+      // It can end before the next read: then that read says how.
+      if (act !== 'stop') this.updating.set(id, performance.now());
+      return undefined;
+    } catch (e) {
+      return e;
+    } finally {
+      await this.readAgain();
+      this.acting.update((all) => new Map([...all].filter(([other]) => other !== id)));
+    }
+  }
+  /** The tapped button is gone, so the focus goes to what happened. */
+  private sayHere(text: string): void {
+    this.said.set(text);
+    this.notice().nativeElement.focus();
+  }
+
+  private async update(id: string, act: 'update' | 'back'): Promise<void> {
+    const failed = await this.act(id, act);
+    const row = this.row(id);
+    const [w, name] = [this.w(), row?.name ?? id];
+    if (failed) {
+      const why = row?.busy ? fill(w.notUpdated, { why: w.failures.busy }) : this.why(failed);
+      this.said.set(fill(w.updateRefused, { name, why }));
+    } else this.sayHere(this.said() || fill(act === 'update' ? w.updateBegun : w.backBegun, { name }));
+  }
+
+  protected async stop(id: string, anyway = false): Promise<void> {
+    // Its button is not disabled meanwhile: it would lose the focus, and the dialog could not give it back.
+    if (this.acting().has(id)) return;
+    const failed = await this.act(id, 'stop', anyway ? '{"anyway":true}' : '{}');
+    const row = this.row(id);
+    const [w, name] = [this.w(), row?.name ?? id];
+    if (!failed)
+      return this.sayHere(`${fill(row?.runs === 'always' ? w.stoppedAlways : w.stopped, { name })} ${w.keepTab}`);
+    // 409: NERV did nothing. When something could be lost, the owner is asked once more.
+    const refused = !anyway && row && failed instanceof RequestError && failed.status === 409;
+    const text = refused ? stopQuestion(row, this.language.lang()) : '';
+    if (text) this.asked.set({ id, act: 'stop', heading: fill(w.stopHeading, { name }), text, yes: w.stopAnyway });
+    else this.said.set(fill(w.stopFailed, { name, why: this.why(failed) }));
   }
 }

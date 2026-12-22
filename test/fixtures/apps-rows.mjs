@@ -28,7 +28,7 @@ export const drawnApps = () => [
   }),
   mac('hangar', '🚁', 'Hangar', 'Batteries, drones and spares', 'Batterie, droni e ricambi', {
     state: 'off',
-    buttons: ['open'],
+    buttons: ['open', 'update'],
     more: { update: { installed: '0123456'.repeat(6).slice(0, 40), newest: '89abcde'.repeat(6).slice(0, 40) } },
   }),
   {
@@ -60,5 +60,9 @@ export const troubledApps = () => [
     buttons: ['stop'],
     more: { busy: null, log: '/Users/someone/.silent/logs/elettroencefalograficamente-incontrovertibilmente.log' },
   }),
-  mac('halfway', '🧪', 'Halfway', 'An invented app', 'Un’app inventata', { state: 'unfinished', buttons: ['back'] }),
+  mac('halfway', '🧪', 'Halfway', 'An invented app', 'Un’app inventata', {
+    state: 'unfinished',
+    buttons: ['back'],
+    more: { back: { version: '1.2.0', since: '2026-12-22T13:05:00.000Z', folder: '/Users/someone/.halfway/data-set-aside-x' } },
+  }),
 ];

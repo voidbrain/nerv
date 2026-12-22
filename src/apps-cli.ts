@@ -15,7 +15,10 @@ import {
   type AppsPlace,
   type InstalledApp,
 } from './apps.ts';
+import { lockHolder } from './apps-lock.ts';
 import { appRows, askLaunchd, macProbes, type Probes } from './apps-state.ts';
+import { isOpen, jobLabel, readRecord, updateWork, writeRecord } from './apps-update-record.ts';
+import { UpdateJob } from './apps-update.ts';
 import { readConfig } from './config.ts';
 
 /**
@@ -109,6 +112,7 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   if (!(await confirmed(io, id))) return;
   // The yes is for what was printed: look again, and write only the same thing.
   const { apps, installed } = await look();
+  await notUpdating(io, id);
   const { app, current, fingerprint } = installed;
   if (
     fingerprint !== shown.installed.fingerprint ||
@@ -127,6 +131,15 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
         }
       : {};
   save(io, apps, { kind: 'mac', id, app, current, fingerprint, ...kept });
+  // The owner registered the app as it is now: there is nothing to put back any more.
+  const last = readRecord(place.home, id);
+  if (last && isOpen(last.phase)) writeRecord(place.home, { ...last, phase: 'done' });
+}
+
+/** The update job writes apps.json at its end: nothing else may change the app meanwhile. */
+async function notUpdating(io: AppsTerminal, id: string): Promise<void> {
+  if ((await lockHolder(io.place.home, id, io.probes)) === 'update')
+    throw new Error(`An update of ${id} is running: try again when it is done.`);
 }
 
 /** Writes the log line; returns the words to add when it could not. */
@@ -163,9 +176,10 @@ async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<vo
 }
 
 /** F-265-T06: how long an on-demand app may stay unused; the card has no control for it. */
-function setIdle(io: AppsTerminal, id: string, time: string): void {
+async function setIdle(io: AppsTerminal, id: string, time: string): Promise<void> {
   if (time !== 'always' && !(/^[1-9]\d*$/.test(time) && isIdleTime(Number(time))))
     throw new Error('Give the minutes without use, 3 to 1440, or always.');
+  await notUpdating(io, id);
   const apps = readApps(io.place.home);
   const entry = apps.get(id);
   if (entry?.kind !== 'mac') throw new Error(`No app ${id} on this Mac: nerv apps lists them.`);
@@ -179,7 +193,9 @@ function setIdle(io: AppsTerminal, id: string, time: string): void {
 export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
   const [sub = 'list', id, ...rest] = args;
   if (sub === 'list' && !id) {
-    const { mac, apps } = await appRows(io.place, io.probes, io.platform);
+    const { mac, apps } = await appRows(io.place, io.probes, io.platform, (app) =>
+      updateWork(io.place, io.probes, app),
+    );
     for (const a of apps)
       io.print(
         [
@@ -195,6 +211,7 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     if (!apps.length) io.print('No apps registered: nerv apps add ID.');
     if (!mac) io.print('Apps on this machine need a Mac.');
   } else if (sub === 'remove' && id && !rest.length) {
+    await notUpdating(io, id);
     const apps = readApps(io.place.home);
     if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
     writeApps(io.place.home, apps);
@@ -203,7 +220,14 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
       `${id} is no longer registered${unlogged}. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,
     );
   } else if (sub === 'idle' && id && rest.length === 1) {
-    setIdle(io, id, rest[0]!);
+    await setIdle(io, id, rest[0]!);
+  } else if (sub === 'update-job' && id && rest.length === 1 && (rest[0] === 'update' || rest[0] === 'back')) {
+    // F-265-T07: launchd runs this after the owner's tap; a line typed in a terminal is no tap.
+    checkAppId(id);
+    if (process.env.XPC_SERVICE_NAME !== jobLabel(id))
+      throw new Error('An app is updated from its card on the Apps page.');
+    await new UpdateJob(io.place).run(id, rest[0]);
+    process.exit(0); // a copy that took too long ends here
   } else if ((sub === 'add' && id && !rest.length) || (sub === 'add-site' && id)) {
     if (!io.interactive) throw new Error('Only you can register an app, in a terminal: nothing can answer for you.');
     await (sub === 'add' ? add(io, id) : addSite(io, id, rest));

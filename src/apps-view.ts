@@ -1,4 +1,5 @@
-import type { AppRow, AppsAnswer, AppState } from './app-row.ts';
+import type { AppRow, AppsAnswer, AppState, UpdateFailure } from './app-row.ts';
+import { formatDate } from './dates.ts';
 
 /**
  * F-265-T05: the words and the buttons of the Apps page (web/src/apps-page.ts) and of the page that waits for an app
@@ -57,7 +58,35 @@ const en = {
   noAnswer: 'It runs but does not answer',
   didNotStart: 'Did not start',
   log: 'log: {log}',
-  unfinishedNote: 'Reinstall it in a terminal',
+  unfinishedNote: 'Put back brings version {version}',
+  update: 'Update',
+  updating: 'Asking…',
+  putBack: 'Put back',
+  updateHeading: 'Update {name}?',
+  updateText: 'Installed: {installed}. Newest known: {newest}{seen}. {name} is off for a moment.',
+  backHeading: 'Put {name} back?',
+  backText: 'Back to version {version}. What was saved since {since} is put aside in {folder}.',
+  backNoData: 'Back to version {version}. Its data stays as it is.',
+  updateBegun: '{name} is being updated. This can take some minutes.',
+  backBegun: '{name} is being put back.',
+  updateDone: '{name} now has version {version}.',
+  updateRefused: '{name}: {why}',
+  notUpdated: 'Not updated: {why}',
+  failures: {
+    busy: 'it had something unsaved',
+    state: 'it was neither off nor running',
+    build: 'the new version could not be built',
+    different: 'the new version runs in another way: install and register it in a terminal',
+    exists: 'something is in its place',
+    list: 'NERV cannot read its list of old versions',
+    stop: 'it did not stop',
+    copy: 'its data could not be copied',
+    changed: 'its launchd file was changed',
+    try: 'the new version did not answer',
+    missing: 'something of the old version is missing',
+    interrupted: 'it was interrupted',
+    other: 'something went wrong',
+  } satisfies Record<UpdateFailure, string>,
   updatingNote: 'It opens when the update is done',
   stopHeading: 'Stop {name}?',
   unsaved: '{name} has something unsaved. Stop anyway?',
@@ -116,7 +145,35 @@ const it: Words = {
   noAnswer: 'È in funzione ma non risponde',
   didNotStart: 'Non è partita',
   log: 'registro: {log}',
-  unfinishedNote: 'Reinstallala dal terminale',
+  unfinishedNote: 'Ripristina riporta la versione {version}',
+  update: 'Aggiorna',
+  updating: 'Chiedo…',
+  putBack: 'Ripristina',
+  updateHeading: 'Aggiornare {name}?',
+  updateText: 'Installata: {installed}. Ultima nota: {newest}{seen}. {name} si spegne per un momento.',
+  backHeading: 'Ripristinare {name}?',
+  backText: 'Torna alla versione {version}. Quello che è stato salvato dal {since} viene messo da parte in {folder}.',
+  backNoData: 'Torna alla versione {version}. I suoi dati restano come sono.',
+  updateBegun: '{name} si sta aggiornando. Può volerci qualche minuto.',
+  backBegun: '{name} torna alla versione di prima.',
+  updateDone: '{name} ora ha la versione {version}.',
+  updateRefused: '{name}: {why}',
+  notUpdated: 'Non aggiornata: {why}',
+  failures: {
+    busy: 'aveva qualcosa di non salvato',
+    state: 'non era né spenta né in funzione',
+    build: 'la nuova versione non si è potuta preparare',
+    different: 'la nuova versione funziona in un altro modo: installala e registrala dal terminale',
+    exists: 'c’è già qualcosa al suo posto',
+    list: 'NERV non riesce a leggere l’elenco delle versioni vecchie',
+    stop: 'non si è fermata',
+    copy: 'i suoi dati non si sono potuti copiare',
+    changed: 'il suo file di avvio è stato cambiato',
+    try: 'la nuova versione non ha risposto',
+    missing: 'manca qualcosa della versione vecchia',
+    interrupted: 'è stato interrotto',
+    other: 'qualcosa è andato storto',
+  },
   updatingNote: 'Si apre quando l’aggiornamento è finito',
   stopHeading: 'Fermare {name}?',
   unsaved: '{name} ha qualcosa di non salvato. Fermarla lo stesso?',
@@ -156,6 +213,16 @@ export interface AppCard {
   note: string;
   open: boolean;
   stop: boolean;
+  update: boolean;
+  back: boolean;
+}
+
+/** Why the last update or way back did not end well, with the path to look at. */
+function failure({ failed }: AppRow, w: Words): string {
+  if (!failed) return '';
+  return (
+    fill(w.notUpdated, { why: w.failures[failed.why] }) + (failed.detail?.startsWith('/') ? ` · ${failed.detail}` : '')
+  );
 }
 
 /** The short muted line: how long it runs, or what is wrong and what to do. */
@@ -179,12 +246,18 @@ function note(row: AppRow, w: Words): string {
     case 'not-answering':
       return w.noAnswer + log;
     case 'unfinished':
-      return w.unfinishedNote;
+      return [fill(w.unfinishedNote, { version: row.back?.version ?? '' }), failure(row, w)]
+        .filter(Boolean)
+        .join(' · ');
     case 'updating':
       return w.updatingNote;
   }
-  // The update mark takes the badge: this line says whether the app runs, and the way out.
-  return row.update ? `${w.states[row.state]} · ${w.updateBy}` : life;
+  if (!row.update) return life;
+  // The update mark takes the badge: this line says whether the app runs, and what an update brings or the way out.
+  const how = row.buttons.includes('update')
+    ? failure(row, w) || `${row.update.installed.slice(0, 7)} → ${row.update.newest.slice(0, 7)}`
+    : w.updateBy;
+  return `${w.states[row.state]} · ${how}`;
 }
 
 /** One card. `onMac`: NERV is open at this machine's own address; elsewhere an app's address leads nowhere. */
@@ -200,6 +273,8 @@ export function appCard(row: AppRow, lang: Lang, onMac: boolean): AppCard {
     note: note(row, w),
     open: row.buttons.includes('open') && (row.kind === 'site' || onMac),
     stop: row.buttons.includes('stop'),
+    update: row.buttons.includes('update'),
+    back: row.buttons.includes('back'),
   };
 }
 
@@ -214,6 +289,43 @@ export function stopQuestion(row: AppRow, lang: Lang): string {
   const w = appsWords(lang);
   if (row.busy === true) return fill(w.unsaved, { name: row.name });
   return row.busy === null && row.state !== 'starting' ? fill(w.cannotTell, { name: row.name }) : '';
+}
+
+const when = (iso: string, lang: Lang): string => {
+  const { short, time } = formatDate(iso, lang);
+  return `${short} ${time}`;
+};
+export interface AppQuestion {
+  heading: string;
+  text: string;
+  yes: string;
+}
+/** What stands before the tap on Update counts. */
+export function updateQuestion(row: AppRow, lang: Lang): AppQuestion {
+  const w = appsWords(lang);
+  const { installed = '', newest = '', seenAt } = row.update ?? {};
+  const seen = seenAt ? `, ${when(seenAt, lang)}` : '';
+  const text = fill(w.updateText, {
+    name: row.name,
+    installed: installed.slice(0, 7),
+    newest: newest.slice(0, 7),
+    seen,
+  });
+  return { heading: fill(w.updateHeading, { name: row.name }), text: `${text} ${w.keepTab}`, yes: w.update };
+}
+/** What Put back means: the version it brings and where what was saved since goes. */
+export function backQuestion(row: AppRow, lang: Lang): AppQuestion {
+  const w = appsWords(lang);
+  const { version = '', since = '', folder = '' } = row.back ?? {};
+  const text = fill(folder ? w.backText : w.backNoData, { version, folder, since: when(since, lang) });
+  return { heading: fill(w.backHeading, { name: row.name }), text, yes: w.putBack };
+}
+/** One sentence once an update or a way back has ended; '' while it still runs. */
+export function updateResult(row: AppRow, lang: Lang): string {
+  const w = appsWords(lang);
+  if (row.state === 'updating') return '';
+  if (row.state === 'unfinished' || row.failed) return fill(w.updateRefused, { name: row.name, why: note(row, w) });
+  return fill(w.updateDone, { name: row.name, version: row.version ?? '' });
 }
 
 /** Why an app that was asked to start will not open now; '' while it may still. */

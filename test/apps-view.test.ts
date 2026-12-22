@@ -5,6 +5,9 @@ import type { AppRow } from '../src/app-row.ts';
 import {
   appCard,
   appsIntro,
+  backQuestion,
+  updateQuestion,
+  updateResult,
   isAppAddress,
   isLoopbackHost,
   isOpeningMessage,
@@ -32,7 +35,6 @@ test('F-265-T05: the muted line says how long it runs, or what is wrong', () => 
   assert.deepEqual(notes({ runs: 'always', idleMinutes: null }), ['Always on', 'Sempre accesa']);
   assert.deepEqual(notes({ idleMinutes: null })[0], 'Stays on until you stop it');
   assert.match(notes({ state: 'port-used', usedBy: null })[0]!, /4390 is used by another program/);
-  assert.deepEqual(notes({ state: 'unfinished' }), ['Reinstall it in a terminal', 'Reinstallala dal terminale']);
   assert.match(notes({ didNotStart: true, log: '/x/app.log' })[1]!, /Non è partita · registro: \/x\/app\.log/);
   const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40) };
   assert.equal(notes({ update })[1], 'Spenta · reinstallala dal terminale');
@@ -112,4 +114,43 @@ test('F-265-T05: the waiting tab goes to an app or a website only', () => {
     { id: 'a', name: 'A', state: 'failed' },
   ])
     assert.ok(!isOpeningMessage(bad), JSON.stringify(bad));
+});
+
+test('F-265-T07: a late app says what an update brings, or why the last one failed', () => {
+  const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40), seenAt: '2026-12-22T13:05:00.000Z' };
+  const late = { update, buttons: ['open', 'update'] as AppRow['buttons'] };
+  assert.deepEqual(notes(late), ['Off · aaaaaaa → bbbbbbb', 'Spenta · aaaaaaa → bbbbbbb']);
+  assert.ok(appCard(row(late), 'en', false).update, 'also away from the Mac');
+  const [en, it] = notes({ ...late, failed: { why: 'build', detail: '/h/app-updates/standin.log' } });
+  assert.equal(en, 'Off · Not updated: the new version could not be built · /h/app-updates/standin.log');
+  assert.match(it!, /^Spenta · Non aggiornata: la nuova versione non si è potuta preparare/);
+  assert.doesNotMatch(notes({ ...late, failed: { why: 'other', detail: 'EPERM' } })[0]!, /EPERM/);
+  const { text, yes } = updateQuestion(row(late), 'en');
+  assert.match(
+    text,
+    /^Installed: aaaaaaa\. Newest known: bbbbbbb, 22 Dec( 2026)? \d\d:05\. Stand-in is off for a moment\. If its page is still open/,
+  );
+  assert.equal(yes, 'Update');
+});
+
+test('F-265-T07: Put back says the version, since when, and where the data goes', () => {
+  const back = { version: '1.2.0', since: '2026-12-22T13:05:00.000Z', folder: '/h/.standin/data-set-aside' };
+  const open = row({ state: 'unfinished', buttons: ['back'], back });
+  assert.equal(appCard(open, 'en', true).note, 'Put back brings version 1.2.0');
+  assert.match(
+    backQuestion(open, 'en').text,
+    /^Back to version 1\.2\.0\. What was saved since 22 Dec.* is put aside in \/h\/\.standin\/data-set-aside\.$/,
+  );
+  assert.match(
+    backQuestion({ ...open, back: { version: '1.2.0', since: back.since } }, 'it').text,
+    /I suoi dati restano come sono/,
+  );
+});
+
+test('F-265-T07: how it ended is one sentence', () => {
+  assert.equal(updateResult(row({ state: 'updating' }), 'en'), '');
+  assert.equal(updateResult(row({ version: '1.3.0' }), 'en'), 'Stand-in now has version 1.3.0.');
+  const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40) };
+  const failed = row({ update, buttons: ['open', 'update'], failed: { why: 'try' } });
+  assert.equal(updateResult(failed, 'en'), 'Stand-in: Off · Not updated: the new version did not answer');
 });

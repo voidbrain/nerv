@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "The Apps page: a card per app with its state, Open and Stop",
   "goal": "The owner opens every app from one page in NERV",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "/apps, linked from the other pages, matches the approved drawing (docs/design/F-265) at 1440 px and 390 px with existing Bricks parts (bx-card, bx-badge, bx-button). No icon or name is written in the page: they come from the registration",
     "Compact as drawn: name and state on one line, what it is, one short muted line, buttons in one row at the bottom; about 118 px high at 1440 px and 90 px at 390 px, every card in a row the same height, 44 px touch targets on the phone. The compact, stretching card and the touch button come from Bricks (bricks:F-006-T27), never from styles of this page",
@@ -25,7 +25,14 @@
     "web/src/dashboard/shell.ts",
     "web/src/i18n.ts",
     "docs/STYLE-GUIDE.md",
-    "test/apps-page.browser.mjs"
+    "test/apps-page.browser.mjs",
+    "src/apps-view.ts",
+    "web/src/app-opening.ts",
+    "src/apps.ts",
+    "src/apps-cli.ts",
+    "src/apps-api.ts",
+    "test/apps-view.test.ts",
+    "test/fixtures/apps-rows.mjs"
   ],
   "capabilities": [
     "bounded-edit",

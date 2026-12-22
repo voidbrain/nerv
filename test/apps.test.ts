@@ -735,7 +735,7 @@ test('F-265-T03: another version folder is Changed, unless this update put it th
     app: { source: { checkout: '/invented/stand-in', commit: NEWER } },
   });
   assert.equal((await row(p, {})).state, 'changed');
-  const back = { since: '2026-12-22T14:05:00.000Z', folder: '/h/.standin/set-aside' };
+  const back = { version: '1.2.0', since: '2026-12-22T14:05:00.000Z', folder: '/h/.standin/set-aside' };
   const args = [standInNode(p.userHome), join(p.userHome, '.standin', folder, 'server.mjs')];
   const good = { loaded: { path: agent, pid: PID, args }, listeners: [ours], health: healthy };
   assert.equal((await row(p, good, { unfinished: { phase: 'try', folder, back } })).state, 'running');

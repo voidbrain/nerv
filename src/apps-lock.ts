@@ -39,6 +39,12 @@ function holderOf(text: string): { operation: AppOperation; pid: number; started
   }
 }
 
+/** Which operation holds the lock of `id` now, with its process alive; null: none. */
+export async function lockHolder(home: string, id: string, probes: Probes): Promise<AppOperation | null> {
+  const holder = holderOf(read(join(home, 'app-locks', `${id}.json`)) ?? '');
+  return holder && (await processStart(probes, holder.pid)) === holder.started ? holder.operation : null;
+}
+
 /** Takes the lock of `id`, or says which operation holds it. A lock whose process is gone is moved aside first. */
 export async function takeLock(
   home: string,

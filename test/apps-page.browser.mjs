@@ -266,7 +266,7 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     const late = hold('/apps');
     await evaluate(readNow);
     await late.held;
-    await tap(page, `document.querySelector('[data-testid="apps-stop-anyway"] button')`);
+    await tap(page, `document.querySelector('[data-testid="apps-yes"] button')`);
     for (let i = 0; i < 100 && m.changes.length < 2; i++) await new Promise((done) => setTimeout(done, 50));
     await new Promise((done) => setTimeout(done, 500));
     late.release();
@@ -330,6 +330,89 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     await evaluate(AXE_SOURCE);
     assert.deepEqual(await evaluate(axeRun('nerv-app-opening')), NO_FINDINGS);
     assert.equal(m.changes.length, before);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test('F-265-T07: a Stop on its way holds back a second tap on the same app only', { timeout: 120000 }, async (t) => {
+  /** @type {string[]} */
+  const asked = [];
+  let free = () => {};
+  const slow = new Promise((done) => (free = () => done(undefined)));
+  const service = await nerv(t, async (req, url) => {
+    if (req.method === 'POST') {
+      asked.push(url.pathname);
+      await slow;
+    }
+    return { status: 200, body: { mac: true, apps: drawnApps() } };
+  });
+  await browser(async ({ page, until, errors }) => {
+    await service.open(page);
+    await until(`!!${button('plans', 'stop')}`, 30000);
+    for (const id of ['atlas', 'atlas', 'plans']) await tap(page, button(id, 'stop'));
+    for (const id of ['atlas', 'plans']) await until(`${button(id, 'stop')}?.textContent.trim() === 'Stopping…'`, 5000);
+    assert.deepEqual(asked, ['/api/apps/atlas/stop', '/api/apps/plans/stop']);
+    free();
+    await until(`${button('plans', 'stop')}?.textContent.trim() === 'Stop'`);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test('F-265-T07: Update and Put back say what they do, and how it ended', { timeout: 180000 }, async (t) => {
+  const apps = [drawnApps()[3], troubledApps()[3]];
+  const [late, halfway] = apps;
+  /** @type {string[]} */
+  const asked = [];
+  const service = await nerv(t, async (req, url) => {
+    if (req.method === 'POST') {
+      asked.push(url.pathname);
+      const app = url.pathname.includes('hangar') ? late : halfway;
+      late.busy = asked.length === 1;
+      if (late.busy) return { status: 409, body: { error: 'Hangar has something unsaved.' } };
+      app.state = 'updating';
+      app.buttons = [];
+      return { status: 202, body: { app } };
+    }
+    return { status: 200, body: { mac: true, apps } };
+  });
+  const yes = `document.querySelector('[data-testid="apps-yes"] button')`;
+  const dialog = `document.querySelector('nerv-apps-page dialog')`;
+  const notice = text('[data-testid="apps-notice"]');
+  await browser(async ({ page, evaluate, until, errors }) => {
+    const answer = async (id, act) => {
+      await tap(page, button(id, act));
+      await until(`${dialog}?.open === true`);
+      const said = await evaluate(text('nerv-apps-page dialog'));
+      await tap(page, yes);
+      await until(`${dialog}?.open !== true`);
+      return said;
+    };
+    await service.open(page);
+    await until(`!!${button('hangar', 'update')}`, 30000);
+    // Cancel asks NERV nothing.
+    await tap(page, button('hangar', 'update'));
+    await until(`${dialog}?.open === true`);
+    await evaluate(AXE_SOURCE);
+    assert.deepEqual(await evaluate(axeRun('nerv-apps-page dialog')), NO_FINDINGS);
+    await tap(page, `document.querySelector('nerv-apps-page dialog [bx-dialog-actions] button')`);
+    await until(`${dialog}?.open !== true`);
+    await evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`);
+    assert.deepEqual(asked, []);
+
+    assert.match(await answer('hangar', 'update'), /Update Hangar\?.*Installed: 0123456.*89abcde.*keep that tab/);
+    await until(`${notice} === 'Hangar: Not updated: it had something unsaved'`);
+    await answer('hangar', 'update');
+    await until(`${text('[data-app="hangar"] bx-badge')} === 'Updating'`);
+    assert.match(await evaluate(notice), /Hangar is being updated/);
+    assert.equal(await evaluate(`document.activeElement?.dataset.testid`), 'apps-notice', 'the focus is not lost');
+    Object.assign(late, { state: 'running', buttons: ['open', 'stop'], version: '1.3.0', update: undefined });
+    await until(`${notice} === 'Hangar now has version 1.3.0.'`, 5000);
+
+    assert.match(await answer('halfway', 'back'), /Back to version 1\.2\.0\. What was saved since .* put aside in/);
+    await until(`${text('[data-app="halfway"] bx-badge')} === 'Updating'`);
+    Object.assign(halfway, { state: 'unfinished', buttons: ['back'], failed: { why: 'stop' } });
+    await until(`/^Halfway: .*it did not stop$/.test(${notice})`, 5000);
+    assert.deepEqual(asked, ['/api/apps/hangar/update', '/api/apps/hangar/update', '/api/apps/halfway/back']);
     assert.deepEqual(errors, []);
   });
 });

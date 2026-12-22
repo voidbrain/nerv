@@ -101,6 +101,7 @@ const APP_PORTS: Record<number, string> = {
 };
 const TAKEN_PORTS = [4200, 4317, 4318, 4319, 4320, 8787];
 const FOLDER = /^(?:app|versions\/[0-9a-f]{40})$/;
+export const isVersionFolder = (name: unknown): name is string => typeof name === 'string' && FOLDER.test(name);
 const AGENT_KEYS = new Set([
   'Label',
   'ProgramArguments',
@@ -186,7 +187,7 @@ function checkManifest(value: unknown, id: string): AppManifest {
 export class NotInstalled extends Error {}
 
 /** Every part from the owner's home to `path`: the owner's, not writable by others, no link. A missing part ends it. */
-function checkOwned(place: AppsPlace, path: string, mayMiss = false): void {
+export function checkOwned(place: AppsPlace, path: string, mayMiss = false): void {
   if (path !== place.userHome && !path.startsWith(place.userHome + sep))
     throw new Error(`${path} is outside the owner's home folder.`);
   const parts = path.slice(place.userHome.length).split(sep).filter(Boolean);
@@ -237,16 +238,22 @@ export interface InstalledApp {
 
 /**
  * The app as it is on the disk now, checked by every rule that needs only its own files. `runs` says which launchd file
- * to read; without it (registration) exactly one of the two may exist.
+ * to read; without it (registration) exactly one of the two may exist. `next` (an update) is the launchd text that is
+ * not in place yet, and the folder it names, which may still be called `versions/<commit>.new`.
  */
-export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['runs']): InstalledApp {
+export function inspectApp(
+  place: AppsPlace,
+  id: string,
+  runs?: AppManifest['runs'],
+  next?: { text: string; folder: string },
+): InstalledApp {
   const base = appBase(place, id);
   const found = (runs ? [runs] : (['on-demand', 'always'] as const)).filter((r) => existsSync(agentPath(place, id, r)));
   if (!found.length) throw new NotInstalled(`${id} is not installed: it has no launchd file.`);
   if (found.length > 1) throw new Error(`${id} has two launchd files: keep one.`);
   const agent = agentPath(place, id, found[0]!);
   checkOwned(place, agent);
-  const file = parseAgentFile(readFileSync(agent, 'utf8'));
+  const file = parseAgentFile(next?.text ?? readFileSync(agent, 'utf8'));
   const bad = (key: string, rule: string) => new Error(`The launchd file: ${key} ${rule}.`);
   for (const key of Object.keys(file)) if (!AGENT_KEYS.has(key)) throw bad(key, 'is not allowed');
   if (file.Label !== appLabel(id)) throw bad('Label', `must be ${appLabel(id)}`);
@@ -258,7 +265,7 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
   const program = args[1];
   const inside = typeof program === 'string' && program.startsWith(base + sep) ? program.slice(base.length + 1) : '';
   const current = /^(app|versions\/[^/]+)\/./.exec(inside)?.[1] ?? '';
-  if (!isPlainPath(program) || !FOLDER.test(current))
+  if (!isPlainPath(program) || (next ? current !== next.folder : !FOLDER.test(current)))
     throw bad('ProgramArguments', `must run a file in a version folder of ${base}`);
   const folder = join(base, current);
 
@@ -306,7 +313,7 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
   const app = checkManifest(read, id);
   if (app.runs !== found[0])
     throw new Error(`app.json says ${app.runs}, and its launchd file is the one of an app that is ${found[0]}.`);
-  if (current !== 'app' && current !== `versions/${app.source.commit}`)
+  if (current !== 'app' && current.replace(/\.new$/, '') !== `versions/${app.source.commit}`)
     throw new Error('app.json: source.commit is not the commit its version folder is named after.');
   if (app.build) checkOwned(place, join(folder, app.build));
 
@@ -541,16 +548,23 @@ export function logApp(home: string, id: string, what: string, now: number): boo
   }
 }
 
-/** Replaced whole and flushed, so a reader or a power cut never meets half a file. */
-export function writeApps(home: string, apps: Map<string, AppEntry>): void {
-  const path = join(home, APPS_FILE);
+/** Replaced whole and flushed, the folder too, so a reader or a power cut never meets half a file. */
+export function writeWhole(path: string, text: string, mode = 0o600): void {
   const temporary = `${path}.${process.pid}.tmp`;
-  const file = openSync(temporary, 'w', 0o600);
+  const file = openSync(temporary, 'w', mode);
   try {
-    writeFileSync(file, JSON.stringify({ version: 1, apps: [...apps.values()] }, null, 2) + '\n');
+    writeFileSync(file, text);
     fsyncSync(file);
   } finally {
     closeSync(file);
   }
   renameSync(temporary, path);
+  const folder = openSync(dirname(path), 'r');
+  try {
+    fsyncSync(folder);
+  } finally {
+    closeSync(folder);
+  }
 }
+export const writeApps = (home: string, apps: Map<string, AppEntry>): void =>
+  writeWhole(join(home, APPS_FILE), JSON.stringify({ version: 1, apps: [...apps.values()] }, null, 2) + '\n');
