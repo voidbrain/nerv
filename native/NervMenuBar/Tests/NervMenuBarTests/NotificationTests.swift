@@ -304,3 +304,79 @@ extension NotificationTests {
         XCTAssertNotEqual(model.status, "NERV connesso")
     }
 }
+
+/// B-535-T04 review: what the panel says after a failed, a cancelled and a later good read.
+extension NotificationTests {
+    private static let on = "Notifiche attive: nuovi messaggi e richieste di revisione"
+    @MainActor private func companion() throws -> Companion {
+        let model = Companion(), before = model.notificationsEnabled
+        addTeardownBlock { @MainActor in model.notificationsEnabled = before }
+        model.notifications = FakeNotifications(); model.notificationEngine = NotificationEngine(storage: MemoryCheckpoint()); model.notificationsEnabled = true
+        try model.notificationEngine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        return model
+    }
+    @MainActor private func read(_ model: Companion, approvals: String = "[]", reminders: String = "[]", inbox: String = #"{"items":[],"head":{"sequence":0},"next":{"sequence":0},"reset":false}"#) async {
+        await model.read(runtime: runtime) { path in
+            Data((path.hasPrefix("/api/reminders") ? reminders : path.hasPrefix("/api/approvals") ? approvals : inbox).utf8)
+        }
+    }
+    @MainActor func testAGoodInboxReadClearsTheErrorOfAnEarlierOne() async throws {
+        let model = try companion()
+        await read(model, inbox: "not a page")
+        XCTAssertNotEqual(model.notificationStatus, Self.on)
+        await read(model)
+        XCTAssertEqual(model.notificationStatus, Self.on)
+    }
+    @MainActor func testTheHistoryWarningStaysAfterGoodAndFailedReads() async throws {
+        let model = try companion(), changed = "Cronologia cambiata: controlla la casella"
+        await read(model, inbox: #"{"items":[],"head":{"sequence":0},"next":{"sequence":0},"reset":true}"#)
+        XCTAssertEqual(model.notificationStatus, changed)
+        await read(model)
+        XCTAssertEqual(model.notificationStatus, changed)
+        await read(model, inbox: "not a page")
+        XCTAssertNotEqual(model.notificationStatus, changed)
+        await read(model)
+        XCTAssertEqual(model.notificationStatus, changed)
+    }
+    @MainActor func testACancelledReadChangesNothing() async throws {
+        let model = try companion()
+        await read(model, reminders: Self.reminders)
+        for part in ["/api/approvals", "/api/reminders", "/api/inbox"] {
+            await model.read(runtime: runtime) { path in
+                if path.hasPrefix(part) { throw CancellationError() }
+                return Data((path.hasPrefix("/api/reminders") ? Self.reminders : "[]").utf8)
+            }
+            XCTAssertEqual(model.status, "NERV connesso", part)
+            XCTAssertEqual(model.notificationStatus, Self.on, part)
+            XCTAssertTrue(model.approvalsLoaded, part)
+            XCTAssertEqual(model.reminders.count, 1, part)
+        }
+    }
+    @MainActor func testACancelledRefreshIsNotACertificateChange() async throws {
+        let model = try companion()
+        await read(model)
+        // Port 9: nothing of NERV answers there; the request is cancelled before it is sent.
+        model.credential = Credential(clientId: UUID().uuidString, token: String(repeating: "a", count: 64), expiresAt: Int64(Date().timeIntervalSince1970 * 1000) + 120_000, runtimeId: runtime, port: 9, webPort: 4317, fingerprint: String(repeating: "b", count: 64))
+        let refresh = Task { await model.refresh() }
+        refresh.cancel()
+        await refresh.value
+        XCTAssertEqual(model.status, "NERV connesso")
+        XCTAssertTrue(model.approvalsLoaded)
+    }
+    @MainActor func testRejectedPartsAreNamedInOneTranslatedSentence() async throws {
+        let model = try companion(), bad = #"{"not":"a list"}"#
+        for (approvals, reminders, en, it) in [
+            (bad, "[]", "Approval cards unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare."),
+            (#"[{"id":"x"}]"#, "[]", "Approval cards unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare."),
+            (String(repeating: " ", count: 1_048_577), "[]", "Approval cards unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare."),
+            ("[]", bad, "Reminders unavailable. Refresh to retry.", "Promemoria non disponibili. Aggiorna per riprovare."),
+            (bad, bad, "Approval cards and reminders unavailable. Refresh to retry.", "Schede di approvazione e promemoria non disponibili. Aggiorna per riprovare."),
+        ] {
+            await read(model, approvals: approvals, reminders: reminders)
+            let language = model.language
+            model.language = "en"; XCTAssertEqual(model.tr(model.status), en)
+            model.language = "it"; XCTAssertEqual(model.tr(model.status), it)
+            model.language = language
+        }
+    }
+}
