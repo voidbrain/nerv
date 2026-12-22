@@ -158,7 +158,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     try {
       const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
       const failed = jobs.start(
-        { repoId: 'bricks', agent: 'claude-sdk', model: 'sonnet', prompt: 'p', stepId: 'F-901-T04' },
+        { repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: 'p', stepId: 'F-901-T04' },
         sortie,
       );
       await jobs.settled(failed.jobId)?.catch(() => {});
