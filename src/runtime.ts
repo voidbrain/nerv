@@ -162,6 +162,7 @@ import { RuntimeApprovals, type RemoteConsultant } from './runtime-approvals.ts'
 import { RuntimeChat, type ChatNoteKind } from './runtime-chat.ts';
 import { RuntimePlanning } from './runtime-planning.ts';
 import { RuntimeBases, type RemoteSortieLoader } from './runtime-bases.ts';
+import type { TailnetNames } from './pairing-qr.ts';
 import { RuntimeRoutes } from './runtime-routes.ts';
 import type { RemoteOffer, Step, Turn } from './misato.ts';
 import type { Episode, Fact } from './memory.ts';
@@ -192,6 +193,8 @@ import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
+import { WaitingChecks } from './github-busy.ts';
+import { readTaken } from './step-taken.ts';
 import type { LandGreenResult } from './queue-land.ts';
 import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
@@ -217,6 +220,8 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
+import type { PrinterControl } from './printer-control.ts';
+import type { PrinterReading } from './printer-status.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
 import type { LaneStart } from './lanes.ts';
@@ -621,6 +626,7 @@ export class Runtime implements StoreApi {
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
       clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
       agenda: () => this.agenda(),
@@ -634,6 +640,17 @@ export class Runtime implements StoreApi {
     send: ((pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>) | undefined,
   ): void {
     this.approvalsController.useRemotePrint(send);
+  }
+  /** F-087-T11: how this base reads the printer of its slicing base; serve wires the Kaji line. */
+  useRemotePrinter(
+    read: (base: string) => Promise<PrinterReading>,
+    pause?: (base: string, words: string, id: string) => Promise<PrinterControl>,
+  ): void {
+    this.approvalsController.useRemotePrinter(read, pause);
+  }
+  /** F-087-T16: the main base's owner asked to pause this base's print; the store checks who asks and the words. */
+  async pausePrinterFor(from: string, words: string, id: string): Promise<PrinterControl> {
+    return (await this.approvalsController.pausePrinter(words, { from }, id)).control;
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
   useRemoteConsultant(consultant: RemoteConsultant | undefined): void {
@@ -722,6 +739,8 @@ export class Runtime implements StoreApi {
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      pausePrinter: (words, conversation, id) =>
+        this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
   }
   language(): 'it' | 'en' {
@@ -735,6 +754,7 @@ export class Runtime implements StoreApi {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      quoted?: boolean;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
@@ -784,6 +804,10 @@ export class Runtime implements StoreApi {
       spear: (id, reason) => this.spear(id, reason),
       chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
+      resumePrinter: (sortieId) =>
+        this.approvalsController.resumePrinter(sortieId, async (base) =>
+          (await this.remoteOffers()).some((o) => o.base === base && o.tools.includes('printer.resume')),
+        ),
       toolsProcess: () => this.toolsProcess(),
     }));
   }
@@ -801,6 +825,8 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** B-537: the main base's name, when this base answers without it: reads only. */
+      alone?: string;
     },
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
@@ -1199,6 +1225,7 @@ export class Runtime implements StoreApi {
         act: (action, worker) => this.act(action, worker),
         externalTools: () => this.externalTools(),
         toolsProcess: () => this.toolsProcess(),
+        language: () => this.language(),
       });
     }
     return this._peersController;
@@ -1386,6 +1413,18 @@ export class Runtime implements StoreApi {
   }
   channelState(): ChannelState {
     return this.basesController.channelState();
+  }
+  setDashboardOrigin(read: () => string | undefined, names?: () => Promise<TailnetNames | undefined>) {
+    this.basesController.setDashboardOrigin(read, names);
+  }
+  dashboardOrigin(): string | undefined {
+    return this.basesController.dashboardOrigin();
+  }
+  dashboards() {
+    return this.basesController.dashboards();
+  }
+  notePeerDashboard(baseId: string, origin: string | null) {
+    return this.basesController.notePeerDashboard(baseId, origin);
   }
   notePeerChannel(baseId: string, channel: HeardChannel | null) {
     this.basesController.notePeerChannel(baseId, channel);
@@ -1978,6 +2017,7 @@ export class Runtime implements StoreApi {
     const db = this.healthDb!;
     const home = this.home;
     const config = () => (home ? readConfig(home) : undefined);
+    const waiting = new WaitingChecks();
     this.queueSupervisorValue = new QueueSupervisor({
       db,
       settings: () => this.forecastSettings().get(),
@@ -2013,10 +2053,21 @@ export class Runtime implements StoreApi {
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
-      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }) as Promise<LandGreenResult>,
+      // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
+      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      // B-516-T01, F-260-T01: a test that fakes the count runs no gh.
+      ...(this.testOpenPrs
+        ? {}
+        : {
+            taken: (repo: string) => readTaken(repo),
+            waitingChecks: (repos: readonly string[]) => waiting.read(repos),
+          }),
+      ...(config()?.queueWaitingChecksLimit !== undefined
+        ? { waitingChecksLimit: config()!.queueWaitingChecksLimit! }
+        : {}),
       // B-441-T11: a job that ended without reporting is marked done only from a PR of its own branch.
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),

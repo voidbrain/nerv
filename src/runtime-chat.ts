@@ -5,8 +5,19 @@ import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
 import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
-import { requestLanguage, type Step, type Turn } from './misato.ts';
+import { aloneLine, requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
+import { createHash } from 'node:crypto';
+import {
+  pauseChoice,
+  printerCommand,
+  printerControlText,
+  printerControlWords,
+  printerName,
+  whichPrinterCommand,
+} from './printer-control.ts';
+import type { PausedPrinter } from './store-sorties.ts';
+import type { PrinterControl } from './printer-control.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
@@ -57,8 +68,17 @@ export interface RuntimeChatHost {
     request: string,
     steps: Step[],
     context: Turn[],
-    opts?: { answering?: boolean; consult: boolean; advice?: string; conversation?: string; skillRequest?: string },
+    opts?: {
+      answering?: boolean;
+      consult: boolean;
+      advice?: string;
+      conversation?: string;
+      skillRequest?: string;
+      alone?: string;
+    },
   ): Promise<ChatReply>;
+  /** F-087-T16: pauses the print on the owner's own words, without a card. */
+  pausePrinter(words: string, conversation?: string, id?: string): Promise<PausedPrinter & { control: PrinterControl }>;
 }
 
 /**
@@ -69,6 +89,11 @@ export class RuntimeChat {
   private readonly host: RuntimeChatHost;
   /** F-056-T03: per-conversation trace verbosity set via /log. */
   private readonly logLevels = new Map<string, LogVerbosity>();
+
+  /** F-087-T16: the answers to pause requests by request id: a request sent again gets the same one. */
+  private readonly pauses = new Map<string, Promise<ChatReply>>();
+  /** F-087-T16: a pause phrase written as a question, or while a question was open: the owner is asked once. */
+  private readonly pauseAsked = new Map<string, { words: string; until: number; open: boolean }>();
 
   constructor(host: RuntimeChatHost) {
     this.host = host;
@@ -86,10 +111,41 @@ export class RuntimeChat {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      /** F-087-T16: someone else wrote the text (a forwarded message). */
+      quoted?: boolean;
     },
   ): Promise<ChatReply> {
     if (readCommand(message)) return this.chatOnce(message, conversation);
+    // F-087-T16: only here, where the owner's own message comes in, and before any queue or model.
     const key = conversation ?? 'cli';
+    const own = !options?.quoted && !key.startsWith('kaji:');
+    const request = options?.requestId ? `${key} ${options.requestId}` : undefined;
+    const answered = request ? this.pauses.get(request) : undefined;
+    if (answered) return answered;
+    const asked = own ? this.pauseAsked.get(key) : undefined;
+    if (own) this.pauseAsked.delete(key);
+    const choice = asked && asked.until > Date.now() ? pauseChoice(message, asked.open) : undefined;
+    if (choice === 'answer') message = asked!.words;
+    const command = printerCommand(message);
+    // A resume goes on as a request, but only the owner's own: anyone else's gets the fixed refusal here.
+    if (
+      choice !== 'answer' &&
+      (choice === 'pause' || (command === 'resume' ? !own : command !== undefined && command !== 'which'))
+    ) {
+      // Confirmed: his words as a statement, for the store, which reads them again.
+      const reply = this.pausePrinter(
+        choice ? asked!.words.replaceAll('?', '') : message,
+        conversation,
+        own,
+        !!choice,
+        request,
+      );
+      if (request) {
+        this.pauses.set(request, reply);
+        if (this.pauses.size > 200) this.pauses.delete(this.pauses.keys().next().value!);
+      }
+      return reply;
+    }
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
       conversation: key,
@@ -99,6 +155,47 @@ export class RuntimeChat {
       ...(options?.onPositionChange ? { onPositionChange: options.onPositionChange } : {}),
       run: () => this.chatOnce(message, conversation),
     });
+  }
+
+  /**
+   * F-087-T16: the owner's "metti in pausa la stampa": done at once, answered with what the printer confirmed. `own`: he
+   * wrote it here himself. `chosen`: he already said he means now, not the answer to the open question.
+   */
+  private async pausePrinter(
+    message: string,
+    conversation: string | undefined,
+    own: boolean,
+    chosen: boolean,
+    request: string | undefined,
+  ): Promise<ChatReply> {
+    const language = requestLanguage(message, [], ownerLanguage(this.host.home));
+    const words = printerControlWords(language);
+    const config = this.host.home ? readConfig(this.host.home) : undefined;
+    const name = printerName(config);
+    const said = (reply: string): ChatReply => ({ command: true, sortieId: '', reply, steps: [], waiting: [] });
+    if (printerCommand(message) === 'stop') return said(`${name}${words.stop}`);
+    if (!own) return said(`${words.not[printerCommand(message) === 'resume' ? 'resume' : 'pause']} ${words.typed}`);
+    const key = conversation ?? 'cli';
+    if (!chosen) {
+      const open = !!(await this.host.nervous.call('misato.question', { conversation: key }).catch(() => null));
+      if (open || printerCommand(message) === 'pause?') {
+        this.pauseAsked.set(key, { words: message, until: Date.now() + 5 * 60_000, open });
+        return said(open ? words.now : words.sure);
+      }
+    }
+    const id = request ? createHash('sha256').update(request).digest('hex').slice(0, 32) : undefined;
+    const done = await this.host.pausePrinter(message, conversation, id);
+    const { sortieId, actionId, outcome, reason, error, control } = done;
+    const timeZone = config?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const reply = `${name}${printerControlText('pause', control, language, { now: new Date(), timeZone })}`;
+    if (!sortieId) return said(reply);
+    const steps: Step[] = [];
+    const step = { tool: 'printer.pause', args: {}, outcome, reason, ...(error ? { error } : { result: control }) };
+    const status = control.state === 'UNKNOWN' || control.state === 'REFUSED' ? 'failed' : 'done';
+    // The command is over: a failed note never hides what the printer said.
+    await this.record(sortieId, steps, step, actionId).catch(() => undefined);
+    await this.host.nervous.call('sorties.finish', { sortieId, status, reply }).catch(() => undefined);
+    return { sortieId, reply, steps, waiting: [] };
   }
 
   async chatOnce(message: string, conversation?: string): Promise<ChatReply> {
@@ -334,6 +431,7 @@ export class RuntimeChat {
         advice: history.advice,
         conversation: key,
         skillRequest: history.original,
+        ...(await this.alone()),
       });
     }
     if (question?.forwarded && (await this.host.kaji.main?.()) !== question.forwarded.id)
@@ -344,6 +442,12 @@ export class RuntimeChat {
         steps: [],
         waiting: [],
       };
+    // F-087-T16: a bare "metti in pausa" or "riprendi" may mean the print or a queue: NERV asks, and does neither.
+    const prints = this.host.home ? readConfig(this.host.home).prints : undefined;
+    if (!question && (prints?.printer || prints?.slicer) && printerCommand(message) === 'which') {
+      const reply = whichPrinterCommand(message, requestLanguage(message, [], ownerLanguage(this.host.home)));
+      return { command: true, sortieId: '', reply, steps: [], waiting: [] };
+    }
     // Earlier exchanges of the same conversation (read before this request is recorded), so "yes" has its question.
     // B-175-T09: surface and record a failed misato.context read so it cannot pass for an empty conversation.
     let context: Turn[] = [];
@@ -425,6 +529,7 @@ export class RuntimeChat {
         waiting: [],
       };
     // Not forwarded, or the main base dropped out: answered here, in the sortie already opened if there is one.
+    const alone = await this.alone();
     const sortieId =
       forwarded ??
       ((await this.host.nervous.call('sorties.open', { title: message.slice(0, 500), source: 'misato' })) as string);
@@ -435,20 +540,28 @@ export class RuntimeChat {
     const ref = askedWhy(message);
     if (ref) {
       const found = (await this.host.nervous.call('sorties.explain', { ref })) as Parameters<typeof explainRecord>[0];
-      const reply = explainRecord(
-        found,
-        ref,
-        requestLanguage(
-          message,
-          context.map((t) => t.request),
-          ownerLanguage(this.host.home),
-        ),
-        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      const language = requestLanguage(
+        message,
+        context.map((t) => t.request),
+        ownerLanguage(this.host.home),
       );
+      const record = explainRecord(found, ref, language, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      const reply = alone.alone ? `${aloneLine(language, alone.alone)}\n\n${record}` : record;
       await this.host.nervous.call('sorties.finish', { sortieId, status: 'done', reply });
       return { sortieId, reply, steps: [], waiting: [] };
     }
-    return this.host.loop(sortieId, message, [], context, { consult: true, conversation: key });
+    return this.host.loop(sortieId, message, [], context, { consult: true, conversation: key, ...alone });
+  }
+
+  /**
+   * B-537 (F-016-T12): the main base's name when it is another one, so the loop reads and answers but changes nothing.
+   * Empty on the main base and on a NERV with none; read from the registry, so no `coordinator_state` row is needed.
+   */
+  async alone(): Promise<{ alone?: string }> {
+    const main = await this.host.kaji.main?.();
+    if (!main || !this.host.home || main === readConfig(this.host.home).base.id) return {};
+    const name = (await this.host.kaji.bases()).find((b) => b.baseId === main)?.name;
+    return { alone: name ? `${main} (${name})` : main };
   }
 
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */

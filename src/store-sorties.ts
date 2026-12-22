@@ -1,3 +1,14 @@
+import { readBasePrinter } from './printer-lan.ts';
+import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
+import {
+  commandRefused,
+  printerCommand,
+  RESUME_CARD_MS,
+  resumeCardReason,
+  type RefusedCode,
+} from './printer-control.ts';
+import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
@@ -20,7 +31,14 @@ import { suggestSpellingFix } from './memory.ts';
 import { finishPrintPart, isPendingRemotePrint } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { OWNER_SOURCE, type ActResult, type DecideResult, type RunOutcome, type Store } from './store.ts';
+import {
+  MISATO_SOURCE,
+  OWNER_SOURCE,
+  type ActResult,
+  type DecideResult,
+  type RunOutcome,
+  type Store,
+} from './store.ts';
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
 import { plantedInstruction } from './attack-alerts.ts';
@@ -50,6 +68,42 @@ const outsideReader = (tool: string): boolean => builtinTools.some((t) => t.name
  * on a relayed card. The admin API, the dashboard and the CLI decide with their own fixed sources.
  */
 const ownerTap = (source: string): boolean => source === 'telegram' || /^peer:[A-Za-z0-9._-]{1,64}$/.test(source);
+
+/** F-087-T16: the owner's words, where he wrote them or the base that passes them on, and the name of his request. */
+export interface PauseAsk {
+  words: string;
+  conversation?: string;
+  from?: string;
+  id?: string;
+}
+
+/** F-087-T16: what a pause on the owner's words came to; `result` is a PrinterControl, or names the base to ask. */
+export interface PausedPrinter {
+  sortieId: string;
+  actionId: string;
+  outcome: 'grant' | 'reject';
+  reason: string;
+  result?: unknown;
+  error?: string;
+  /** NERV itself refused, before anything was sent. */
+  refused?: RefusedCode;
+}
+
+/** F-087-T16: what came of the owner's "riprendi": his card, or why there is none; `askBase`: the printer is there. */
+export interface ResumeAsked {
+  reading?: PrinterReading;
+  card?: ActResult;
+  refused?: RefusedCode;
+  askBase?: string;
+}
+
+const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
+/**
+ * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
+ * would carry the proposer's words. Only `pausePrinter` and `resumePrinter` make them, from the owner's own message.
+ */
+const ownerWordsOnly = ({ tool, args }: Proposal): boolean =>
+  OWNER_WORDS_ONLY.has(tool) || (tool === 'kaji.run' && OWNER_WORDS_ONLY.has(String(args.tool).trim()));
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -316,25 +370,30 @@ export class StoreSorties {
       .get(id);
     if (queueCard && decision !== 'reject' && !ownerTap(source))
       throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
-    const applied = this.host.ledger.decide(id, decision, source);
+    let applied = this.host.ledger.decide(id, decision, source);
+    const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
+    // B-536: an approval can be recorded and its action not run yet: NERV stopped in between, or the resumed request has
+    // not made an outside tool's call. Any answer but Approve then withdraws it, so nothing runs now or later.
+    if (decision !== 'approve' && action && !action.used && this.host.ledger.withdraw(id, decision, source))
+      applied = { decision };
+    const unrun = action && !action.used && hasExecutor(action.tool) ? action : undefined;
     if (laneCard && applied.decision === 'reject')
       this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));
-    const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
-    if (applied.grantId && action && !action.used && hasExecutor(action.tool)) {
-      const outcome = this.run(action.sortieId, action.actionId, applied.grantId, action.tool, action.args, {
-        ownerApproved: applied.decision === 'approve',
+    if (decision === 'approve' && applied.decision === 'approve' && applied.grantId && unrun) {
+      const outcome = this.run(unrun.sortieId, unrun.actionId, applied.grantId, unrun.tool, unrun.args, {
+        ownerApproved: true,
         approvalId: id,
       });
       if (outcome instanceof Promise) {
         return {
           decision: applied.decision,
           pending: outcome.then((o) => {
-            this.settle(action.sortieId, 'error' in o ? 'failed' : 'done');
+            this.settle(unrun.sortieId, 'error' in o ? 'failed' : 'done');
             return o;
           }),
         };
       }
-      this.settle(action.sortieId, 'error' in outcome ? 'failed' : 'done');
+      this.settle(unrun.sortieId, 'error' in outcome ? 'failed' : 'done');
       return { decision: applied.decision, ...outcome };
     }
     const sortie = this.host.db
@@ -354,10 +413,20 @@ export class StoreSorties {
     peerApproval?: PeerApproval,
   ): ActResult {
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
+    // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
+    const onlyCovered = ownerWordsOnly(proposal);
+    const refuse = () => {
+      throw new RpcFault(
+        REFUSED_BEFORE_GATE,
+        "NERV pauses or resumes a print only from the owner's own words in chat.",
+      );
+    };
+    if (onlyCovered && !worker) refuse();
     if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency, agenda);
     return transaction(this.host.db, () => {
       this.assertWorker(worker);
       const covered = peerApproval !== undefined && this.peerApprovalCovers(worker.owner, proposal, peerApproval);
+      if (onlyCovered && !covered) refuse();
       const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda, covered);
       if (result.approvalId) this.host.workerJobs.bindApproval(worker, result.approvalId, result);
       if (!covered || !result.approvalId || result.approvalIds) {
@@ -502,6 +571,8 @@ export class StoreSorties {
         if (isPendingBlueprintPrint(outcome.result)) this.host.ledger.intake(sortieId, 'mcp:fleet.print', 'tainted');
         return { ...base, ...outcome };
       }
+      // F-087-T11: the coordinator asks the base with the printer, then finishes the action the same way.
+      if ('result' in outcome && isPendingPrinterStatus(outcome.result)) return { ...base, ...outcome };
       this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
       return { ...base, ...outcome };
     }
@@ -513,6 +584,93 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return base;
+  }
+
+  /**
+   * F-087-T16: the one physical action without an approval card (owner, 2026-12-22: "yes, pause without card, resume
+   * with card"). It takes the owner's words, never a tool or arguments: they must say to pause the print and nothing
+   * more, typed in this base's own chat or CLI (RuntimeChat.chat), or passed on by the main base in `prints.accept`
+   * (`from`, over the authenticated Kaji line). It opens its own sortie, so nothing NERV read is in it. The gate still
+   * votes and may refuse; its card is approved by those words (source owner-words) and is never sent to the owner.
+   */
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    const { words, conversation, from, id } = ask;
+    const refuse = (refused: RefusedCode): PausedPrinter => ({
+      sortieId: '',
+      actionId: '',
+      outcome: 'reject',
+      reason: `Nothing was sent (${refused}).`,
+      refused,
+    });
+    if (printerCommand(words) !== 'pause') return refuse('words');
+    if (from !== undefined ? !this.mayPassOnPause(from) : conversation?.startsWith('kaji:')) return refuse('peer');
+    const { ledger } = this.host;
+    const title = from ? `From ${from}: ${words}` : words;
+    const sortieId = ledger.openSortie(MISATO_SOURCE, title, 'trusted');
+    ledger.note(sortieId, 'misato.request', { text: words, ...(conversation ? { conversation } : {}) });
+    const tool = 'printer.pause';
+    const args = id ? { id } : {};
+    const { actionId, ballot, approvalId } = ledger.propose(sortieId, { tool, args, stage: 'production' });
+    const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', 'owner-words') : { grantId: undefined };
+    let ran: RunOutcome | undefined;
+    if (ballot.outcome !== 'reject' && grantId)
+      ran = await this.run(sortieId, actionId, grantId, tool, args, { deferRemote: true, ownerApproved: true });
+    // Its own chat finishes the sortie with the reply; one asked by the main base ends here.
+    if (from) ledger.close(sortieId, ran && 'result' in ran ? 'done' : 'failed');
+    return {
+      sortieId,
+      actionId,
+      outcome: ran ? 'grant' : 'reject',
+      reason: ballot.reason,
+      ...(ran ?? { refused: 'rules' }),
+    };
+  }
+
+  /**
+   * F-087-T16: the one place a resume card is made. It takes no words and no arguments from its caller but the sortie:
+   * the request recorded there must be the owner's own, whole "riprendi la stampa", typed on this base. The card's words
+   * are NERV's fixed ones and the print's cleaned name; it lasts ten minutes. `remote`: the paused print as the base with
+   * the printer reads it, which that base compares again before it resumes.
+   */
+  async resumePrinter(ask: { sortieId: string; remote?: { base: string; print: PausedPrint } }): Promise<ResumeAsked> {
+    const { sortieId, remote } = ask;
+    const { ledger, home, db } = this.host;
+    const sortie = db.prepare('SELECT source,trust FROM sorties WHERE id=?').get(sortieId) as
+      { source: string; trust: string } | undefined;
+    const requests = ledger.events(sortieId).filter((e) => e.kind === 'misato.request');
+    const own = requests.length === 1 ? (requests[0]!.payload as { text: string; conversation?: string }) : undefined;
+    if (!own || printerCommand(own.text) !== 'resume') return { refused: 'words' };
+    if (sortie?.source !== MISATO_SOURCE || sortie.trust !== 'trusted' || own.conversation?.startsWith('kaji:'))
+      return { refused: 'peer' };
+    const config = home ? readConfig(home) : undefined;
+    const slicer = config?.prints?.printer ? undefined : config?.prints?.slicer;
+    if (slicer && !remote) return { askBase: slicer };
+    if (remote && remote.base !== slicer) return { refused: 'peer' };
+    const reading = remote
+      ? checkedReading({ state: 'PAUSE', print: remote.print })
+      : home
+        ? await readBasePrinter(home, this.host.store.printerConnect)
+        : { state: 'NONE' };
+    if (!reading?.print || (!remote && commandRefused('resume', reading))) return reading ? { reading } : {};
+    const { name, id } = reading.print;
+    const args = { print: name, id };
+    const card = this.runActionCore(sortieId, {
+      ...(remote
+        ? { tool: 'kaji.run', args: { base: remote.base, tool: 'printer.resume', args } }
+        : { tool: 'printer.resume', args }),
+      stage: 'production',
+      approvalTtlMs: RESUME_CARD_MS,
+      askReason: resumeCardReason(name),
+    });
+    return { reading, card };
+  }
+
+  /** Only the main base, enrolled and named in this base's `prints.accept`, passes on the owner's pause. */
+  private mayPassOnPause(from: string): boolean {
+    const config = this.host.home ? readConfig(this.host.home) : undefined;
+    if (!config?.prints?.accept?.includes(from)) return false;
+    const registry = new Registry(this.host.db, config.kaji?.root);
+    return registry.main() === from && registry.bases().some((b) => b.baseId === from && b.status === 'enrolled');
   }
 
   private run(
@@ -623,6 +781,11 @@ export class StoreSorties {
       outcome = {
         result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
       };
+    }
+    if ('result' in outcome && isPendingPrinterStatus(outcome.result)) {
+      if (deferRemote) return outcome;
+      // F-087-T16: a pause approved on a card has no coordinator waiting to ask the other base.
+      outcome = { error: 'The printer is on another base: ask for the pause in chat. Nothing was sent.' };
     }
     this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
@@ -751,7 +914,8 @@ export class StoreSorties {
       durationMs,
     );
     // F-121-T04 (review of #722): a part sliced on another base finishes here, so its owner action closes here too.
-    if (tool === 'fleet.print') this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
+    if (tool === 'fleet.print' || tool === 'printer.status')
+      this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
     return true;
   }
 

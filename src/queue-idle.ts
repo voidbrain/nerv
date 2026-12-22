@@ -9,6 +9,8 @@ import type { DateLanguage } from './dates.ts';
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
   | 'pr-limit'
+  // F-260-T01: too many check jobs wait on GitHub.
+  | 'github-busy'
   | 'repo-held'
   | 'prerequisite'
   | 'verification'
@@ -64,6 +66,7 @@ export interface QueueHealth {
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
+    'github-busy': 'starts again by itself once fewer checks wait',
     'repo-held': "starts once the repository's job or lander ends",
     prerequisite: 'starts once the prerequisite is done or merged',
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
@@ -84,6 +87,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
   it: {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
+    'github-busy': 'riparte da sola quando i controlli in attesa calano',
     'repo-held': 'avvia quando il job o il lander del repository finisce',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
@@ -103,9 +107,17 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
 };
 
-/** Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run, no job. */
+/**
+ * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
+ * no job. F-260-T01: one that waits while GitHub is busy waits as it should, however long.
+ */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
-  s.control === null && (!s.held || !!s.heldStuck) && s.queue <= count && s.batch !== null && !s.job;
+  s.control === null &&
+  (!s.held || !!s.heldStuck) &&
+  s.queue <= count &&
+  s.batch !== null &&
+  !s.job &&
+  !s.causes.includes('github-busy');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.

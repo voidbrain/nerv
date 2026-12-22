@@ -62,7 +62,8 @@ export interface StallInput {
   /** Each project's reviews and activities; null when the index cannot be read. */
   health: readonly ProjectHealth[] | null;
   /** B-441-T01: each queue's health from the supervisor (src/queue-idle.ts); an idle one is named with its cause. */
-  queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'>[];
+  queues?: readonly (Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'> &
+    Partial<Pick<QueueHealth, 'causes'>>)[];
   /** B-441-T10: the last self-update (src/updater-status.ts); an uncertain one is said, never released by NERV (F-005). */
   updater?: Pick<UpdaterStatus, 'state' | 'at' | 'reasons' | 'recovery' | 'dismissed'> | null;
 }
@@ -112,6 +113,9 @@ export function scanStalls(input: StallInput): StallScan {
     .filter((n) => n.kind === 'step' && agentCanStart(n) && !awaitsVerification(n) && !inProgress(n, new Set(), now))
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
 
+  // F-260-T01: a queue that waits while GitHub is busy is no stall, nor is the ready work it leaves: its own notices stay
+  // as they are. Another queue's night, and a queue set for a time (which the supervisor does not hold), are still said.
+  const busy = new Set((input.queues ?? []).filter((q) => q.causes?.includes('github-busy')).map((q) => q.queue));
   const queues: Stall[] = [];
   const late = (start: number, end: number) => t >= start && t < end && !starts.some((s) => s >= start);
   // Without the graph, a claim that started the queue cannot be seen; with no ready step, nothing waits on it.
@@ -124,7 +128,7 @@ export function scanStalls(input: StallInput): StallScan {
     }
     // F-170-T15: each night queue with a confirmed batch starts at its From; drafts wait for the owner's Confirm.
     for (const night of input.settings.nights ?? []) {
-      if (!night.batch?.steps.length) continue;
+      if (!night.batch?.steps.length || busy.has(night.queue)) continue;
       const clock = localClock(now, input.timeZone);
       const intoMinute = t % MIN;
       const from = Number(night.from.slice(0, 2)) * 60 + Number(night.from.slice(3));
@@ -156,7 +160,8 @@ export function scanStalls(input: StallInput): StallScan {
   stalls.push(...idleQueues);
 
   if (input.nodes === null) unread.push('idle', 'queue:', 'night:');
-  else if (!queues.length && !idleQueues.length) {
+  if (busy.size) unread.push('idle', ...[...busy].flatMap((q) => [`night:${q}:`, `idle:queue:${q}`]));
+  if (input.nodes !== null && !busy.size && !queues.length && !idleQueues.length) {
     // A late queue says it alone: no idle notice beside it.
     const agentRuns =
       input.jobs.some((j) => j.state === 'running') ||

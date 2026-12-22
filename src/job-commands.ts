@@ -1,5 +1,5 @@
 import { jobGitDirs, jobStartAgentsMd, toolDirs } from './coding-job.ts';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -293,46 +293,37 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
 
 /**
  * B-390-T02: what git reads in the repository's common Git folder for a job's `status`, `diff`, `log` and `commit`: the
- * shared objects (alternates), refs, packed-refs, config and `info` (exclude rules), plus the job's own admin folder.
+ * shared objects (alternates), refs, packed-refs, config and `info` (exclude rules), plus the job's own run folder.
  * Never the rest: another job's admin folder (its index and unadopted objects), hooks or the owner's index. A path that
  * is, holds or lies inside a protected path (NERV's data home, credentials) is dropped.
  */
-function jobGitReads(git: { common: string; admin: string }, env: NodeJS.ProcessEnv): string[] {
+function jobGitReads(git: { common: string; run: string }, env: NodeJS.ProcessEnv): string[] {
   const guarded = protectedPaths(env);
-  return [git.admin, ...['objects', 'refs', 'packed-refs', 'config', 'info'].map((f) => join(git.common, f))].filter(
+  return [git.run, ...['objects', 'refs', 'packed-refs', 'config', 'info'].map((f) => join(git.common, f))].filter(
     (p) => !guarded.some((g) => within(p, g) || within(g, p)),
   );
 }
 
 /**
- * B-390, B-392: what `git add` and `git commit` in the job's own worktree write, all in its admin folder: its index, its
- * HEAD (detached: NERV moves the job's branch after the run, `adoptJobCommits`) with its log or, in a reftable
- * repository, its own ref tables, and its objects in a folder of its own (`jobGitEnv`). Nothing in the shared Git
+ * B-390, B-392: what `git add` and `git commit` in the job's own worktree write, all in its run folder (B-452-T03,
+ * `openJobRun`): its index, its HEAD (detached: NERV moves the job's branch after the run, `adoptJobCommits`) with its
+ * log, and its objects (`jobGitEnv`). Nothing in its registered admin folder or the rest of the shared Git
  * folder: no object or ref there, made before the run or during it, is the job's to change. Found from the coding-job
  * layout, never by running git in a worktree the job may have written. A folder that is no Git worktree gets no Git
  * writes; a linked worktree outside the layout is refused, since Claude Code would let it write all of `.git` (see
  * `jobGitDenied`).
  */
-function jobGitWrites(root: string): { common: string; admin: string; allow: string[] } | undefined {
+function jobGitWrites(root: string): { common: string; run: string; allow: string[] } | undefined {
   if (!existsSync(join(root, '.git'))) return undefined;
-  const { common, admin } = jobGitDirs(root);
+  const { common, run } = jobGitDirs(root);
   // Claude Code allows a linked worktree's Git folder from its `.git` file, which the job can rewrite between runs.
   const named = /^gitdir: (.+)$/m.exec(readFileSync(join(root, '.git'), 'utf8'))?.[1];
-  if (!named || !existsSync(resolve(root, named)) || realpathSync.native(resolve(root, named)) !== admin)
-    throw new Error(`${root}/.git file does not name its own admin folder ${admin}: the job may have rewritten it.`);
-  mkdirSync(join(admin, 'objects'), { recursive: true });
-  const allow = [
-    'index',
-    'index.lock',
-    'HEAD',
-    'HEAD.lock',
-    'ORIG_HEAD',
-    'COMMIT_EDITMSG',
-    'logs',
-    'objects',
-    'reftable',
-  ].map((f) => join(admin, f));
-  return { common, admin, allow };
+  if (!named || !existsSync(resolve(root, named)) || realpathSync.native(resolve(root, named)) !== run)
+    throw new Error(`${root}/.git file does not name its own run folder ${run}: the job may have rewritten it.`);
+  const allow = ['index', 'index.lock', 'HEAD', 'HEAD.lock', 'ORIG_HEAD', 'COMMIT_EDITMSG', 'logs', 'objects'].map(
+    (f) => join(run, f),
+  );
+  return { common, run, allow };
 }
 
 /**
@@ -344,9 +335,9 @@ function jobGitWrites(root: string): { common: string; admin: string; allow: str
 export function jobGitEnv(worktree: string): Record<string, string> {
   const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
   if (!existsSync(join(root, '.git'))) return {};
-  const { common, admin } = jobGitDirs(root);
+  const { common, run } = jobGitDirs(root);
   return {
-    GIT_OBJECT_DIRECTORY: join(admin, 'objects'),
+    GIT_OBJECT_DIRECTORY: join(run, 'objects'),
     GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects'),
     GIT_CONFIG_COUNT: '2',
     GIT_CONFIG_KEY_0: 'maintenance.auto',
@@ -358,7 +349,7 @@ export function jobGitEnv(worktree: string): Record<string, string> {
 
 /**
  * Names git reads for config, code, another Git folder, more objects or a command in progress: refused in the common
- * Git folder and the job's admin folder even before they exist (a new name elsewhere is only data).
+ * Git folder and the job's run folder even before they exist (a new name elsewhere is only data).
  */
 const GIT_POINTERS = {
   common: [
@@ -385,7 +376,7 @@ const GIT_POINTERS = {
     .concat(['sequencer', 'remotes', 'branches'])
     // B-392 design review: recorded resolutions git replays into the owner's merges, and Git LFS content.
     .concat(['rr-cache', 'lfs']),
-  admin: ['commondir', 'config', 'config.worktree', 'gitdir', join('objects', 'info')],
+  run: ['commondir', 'config', 'config.worktree', 'gitdir', 'reftable', join('objects', 'info')],
 };
 
 /**
@@ -394,13 +385,13 @@ const GIT_POINTERS = {
  * that way is refused (the shared `objects` and `refs` among them), and so are the pointer files above when they do not
  * exist yet. Denials win over allowances.
  */
-function jobGitDenied(git: { common: string; admin: string; allow: string[] }): string[] {
-  const { common, admin, allow } = git;
+function jobGitDenied(git: { common: string; run: string; allow: string[] }): string[] {
+  const { common, run, allow } = git;
   const onTheWay = (p: string) => allow.some((a) => a === p || a.startsWith(p + sep));
   const folders = new Set(allow.flatMap((a) => ancestorsWithin(common, a)));
   const deny = new Set([
     ...GIT_POINTERS.common.map((f) => join(common, f)),
-    ...GIT_POINTERS.admin.map((f) => join(admin, f)),
+    ...GIT_POINTERS.run.map((f) => join(run, f)),
   ]);
   for (const folder of folders)
     for (const entry of existsSync(folder) ? readdirSync(folder) : []) {

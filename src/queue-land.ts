@@ -1,6 +1,6 @@
 /**
  * B-441-T12: a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner: NERV's lander
- * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --one), and the failing ones are
+ * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --no-join), and the failing ones are
  * named in one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
  * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
  * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
@@ -13,6 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
+import { exitWords, NOT_LANDED_GREEN } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
 
@@ -24,6 +25,8 @@ export interface LandGreenResult {
   /** Review of #2023: a merge-when-green outside NERV holds the repository's lock: nothing was requested. */
   outside?: { pid: number; prs: number[] };
   failing: { pr: number; why: string }[];
+  /** B-441-T13: PRs whose known-flaky failed check NERV re-ran, once (with the record that lists the flake). */
+  reran?: { pr: number; record: string }[];
 }
 
 const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -92,6 +95,29 @@ export function partitionPrs(
 }
 
 /**
+ * B-441-T13: the PRs whose failed checks may be a known flake: at least one is a check the records list a flaky test
+ * for, and each other one only reports other jobs' results (review of #2242). The failing test decides (src/flaky-rerun.ts).
+ */
+function maybeFlaky(
+  repo: string,
+  list: unknown,
+  failing: readonly { pr: number }[],
+  flakes: readonly { record: string; check: string }[],
+  aggregates: readonly string[],
+): { pr: number; head: string; record: string }[] {
+  const flaky: { pr: number; head: string; record: string }[] = [];
+  for (const raw of Array.isArray(list) ? (list as { number: number }[]) : []) {
+    if (!failing.some((f) => f.pr === raw?.number)) continue;
+    const { status, failed, head } = parsePrState(repo, raw.number, raw);
+    const checks = failed.filter((name) => !aggregates.includes(name));
+    const known = checks.map((name) => flakes.find((f) => f.check === name));
+    if (status === 'failed' && known.length && known.every(Boolean))
+      flaky.push({ pr: raw.number, head, record: known[0]!.record });
+  }
+  return flaky;
+}
+
+/**
  * Review of #2023: the merge-when-green lander holding voidbrain/`repo`'s lock (tools/merge-when-green.mjs, F-141-T01:
  * `<cache>/merge-when-green/voidbrain@<repo>.lock`, and the older `voidbrain-<repo>.lock`), read as the tool reads it: a
  * PID that ended or runs no merge-when-green is stale, and one whose command ps cannot read holds it; null when none
@@ -137,15 +163,36 @@ export function outsideLander(
 
 /** What the landing needs of NERV's lander: its rows (the lock) and a request. */
 export interface LanderLike {
-  rows(): { repo: string; pr: number; state: string }[];
+  rows(): {
+    repo: string;
+    pr: number;
+    state: string;
+    head?: string;
+    exit_code?: number | null;
+    reason?: string | null;
+  }[];
   request(target: { repo: string; pr: number; head: string }, mode: 'one'): unknown;
+}
+
+/**
+ * B-538: why a green PR is not asked for again: its last landing, on this same head, sent it back while its own checks
+ * were green (its train failed or conflicts, or it needs a full run no train could give). Asking again would only
+ * repeat that run every few minutes. Null when it may be asked for (a leftover train branch, exit 9, says nothing about
+ * the head); the owner can always ask.
+ */
+function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
+  const last = rows.filter((r) => r.repo === repo && r.pr === pr.pr).at(-1);
+  if (last?.head !== pr.head || !last.reason?.startsWith(NOT_LANDED_GREEN)) return null;
+  const code = last.exit_code ?? 0;
+  if (![3, 8, 11].includes(code)) return null;
+  return `did not land: ${exitWords(code)}; NERV does not try it again until its head changes`;
 }
 
 /**
  * Starts the repository's lander for its green PRs, each requested alone. Review of #2023 (security): a train of one
  * joins every other green, non-draft PR of its base, with no verdict or fork check (tools/merge-when-green.mjs,
- * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --one, which lands only the PR named and
- * joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
+ * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --no-join, which lands only the PR named
+ * and joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
  * rows gets nothing: the PRs it holds are its own, and a second request would be a second lander.
  */
 export async function landGreenPrs(
@@ -157,15 +204,37 @@ export async function landGreenPrs(
     outside?(repo: string): { pid: number; prs: number[] } | null;
     /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
     viewer?(): Promise<string | null>;
+    /** B-441-T13: the known flakes by check, the checks that only report others, and the one re-run: the record of the
+     * flake it re-ran (or true), null or false when it did not. */
+    flakes?: readonly { record: string; check: string }[];
+    aggregates?: readonly string[];
+    rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
-  const { green, failing } = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null);
-  if (held) return { started: [], running: true, failing };
+  const list = await deps.list(repo);
+  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
+  // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
+  const reran: { pr: number; record: string }[] = [];
+  for (const f of maybeFlaky(repo, list, allFailing, deps.flakes ?? [], deps.aggregates ?? [])) {
+    try {
+      const did = await deps.rerun?.({ repo, pr: f.pr, head: f.head });
+      if (did) reran.push({ pr: f.pr, record: did === true ? f.record : did });
+    } catch {
+      // gh failed: the PR stays failing; what was not decided yet is read again on the next pass
+    }
+  }
+  const failing = allFailing.filter((f) => !reran.some((r) => r.pr === f.pr));
+  if (held) return { started: [], running: true, failing, ...(reran.length ? { reran } : {}) };
   const outside = deps.outside?.(repo);
-  if (outside) return { started: [], running: true, outside, failing };
+  if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
+    const why = sentBack(deps.lander.rows(), repo, g);
+    if (why) {
+      failing.push({ pr: g.pr, why });
+      continue;
+    }
     try {
       deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one');
       started.push(g.pr);
@@ -173,7 +242,18 @@ export async function landGreenPrs(
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
     }
   }
-  return { started, running: false, failing };
+  return { started, running: false, failing, ...(reran.length ? { reran } : {}) };
+}
+
+/** B-540: why the reads failed, in fixed words: gh's own text can hold the command and paths, so it is never passed on. */
+export function landFailure(error: unknown): string {
+  const e = error as { killed?: unknown; stderr?: unknown } | null;
+  const said = typeof e?.stderr === 'string' ? e.stderr : '';
+  if (e?.killed === true || /timed out|timeout/i.test(said)) return 'gh timed out';
+  if (/HTTP 401|Bad credentials|gh auth login/i.test(said)) return 'gh is not signed in';
+  if (/error connecting|no such host|could not resolve|network is unreachable|connection refused/i.test(said))
+    return 'no network';
+  return 'other error';
 }
 
 const run = promisify(execFile);
@@ -286,7 +366,10 @@ export function landGreenText(queue: number, repo: string, open: number, limit: 
       ? `another lander (PID ${r.outside.pid}${r.outside.prs.length ? `, landing ${list(r.outside.prs)}` : ''}) holds ${repo}'s landing lock; NERV starts none.`
       : r.running
         ? 'a lander already holds the repository; NERV starts no second one.'
-        : 'no PR is green and approved on its head yet, so no lander started.';
+        : 'no PR is ready to land, so no lander started.';
   const fail = r.failing.length ? ` Failing: ${r.failing.map((f) => `#${f.pr} (${f.why})`).join(', ')}.` : '';
-  return head + did + fail;
+  const again = r.reran?.length
+    ? ` NERV re-ran ${r.reran.map((x) => `${list([x.pr])} once (known flake ${x.record})`).join(', ')}.`
+    : '';
+  return head + did + again + fail;
 }

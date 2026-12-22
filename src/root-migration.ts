@@ -314,8 +314,11 @@ function planOf(value: unknown): RootPlan {
   if (!object(value) || value.version !== 1 || value.kind !== 'root-migration' || typeof value.digest !== 'string')
     throw Error('Invalid migration plan.');
   const { digest, ...body } = value;
-  if (hash(canonical(body)) !== digest || body.handlerHash !== handlerHash())
-    throw Error('Migration plan/handler differs from the reviewed digest.');
+  if (hash(canonical(body)) !== digest) throw Error('Migration plan differs from the reviewed digest.');
+  if (body.handlerHash !== handlerHash())
+    throw Error(
+      'This migration plan was made by another NERV version. If it was interrupted, run apply --resume with the version that made the plan; if it was not applied yet, make a new plan with this version.',
+    );
   const keys = [
     'version',
     'kind',
@@ -495,7 +498,14 @@ export async function applyRootMigration(value: unknown, options: RootApplyOptio
           throw Error('Old migration handler must be confirmed stopped.');
       }
     }
-    releasePort = await reservePort(plan.port);
+    // One attempt reserves at a time, under the database's write lock: Linux refuses both of two listen() calls made at the
+    // same moment, and then no activation runs. Nothing is written under it.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      releasePort = await reservePort(plan.port);
+    } finally {
+      db.exec('ROLLBACK');
+    }
     idle(db);
     if (hash(canonical(new Registry(db, plan.oldRoot).records())) !== plan.registryHash)
       throw Error('Old registry changed; re-plan before effects.');
