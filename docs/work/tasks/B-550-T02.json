@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-550-T02",
+  "parent": "B-550",
+  "title": "Redaction hides a password in a web address, a private key block and a secret cut in half",
+  "goal": "Redaction hides a password in a web address, a private key block and a secret cut in half",
+  "status": "implemented",
+  "acceptance": [
+    "Tests, committed failing first with invented secrets: the password of a web address (https://user:password@host) is hidden and the host stays; an address with no password stays as it is",
+    "What stands between a private key's first and last line is hidden, in one text, as a list of lines and in the live output; an unfinished key stays hidden to the end",
+    "The job view hides secrets before it cuts an output's tail, an edit's diff or a message's title",
+    "The live output shows no part of a secret wherever a long line is split: each kind at every split point around it",
+    "JSON inside a JSON string is read like JSON; no pattern takes seconds on odd text"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-output.ts",
+    "src/job-events.ts",
+    "test/coding-job-output.test.ts",
+    "test/job-events.test.ts",
+    "docs/work/records/B-550.md",
+    "docs/work/tasks/B-550-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2437,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}
