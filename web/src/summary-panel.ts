@@ -2014,12 +2014,17 @@ export class SummaryPanel {
         r.repo,
         projectProcedures(r, this.procedures()).map((p): TableRow => {
           const review = r.reviews.find((v) => v.kind === p.kind);
+          // F-166-T42: each action's name says its procedure and project (Bricks TableActionItem.name).
+          const named = (label: string) =>
+            `${label} · ${this.kindName(p.kind)} · ${repoMark(this.repos(), r.repo).name}`;
           const actions: TableActionItem[] = [
             ...(this.canLaunch(r.repo, p.kind) && !this.launched().has(`${r.repo}:${p.kind}`)
-              ? [{ id: 'launch', label: t.smLaunch }]
+              ? [{ id: 'launch', label: t.smLaunch, name: named(t.smLaunch) }]
               : []),
-            ...(review?.result?.endsWith('.md') ? [{ id: 'result', label: t.smOpenResult }] : []),
-            ...(review?.guide ? [{ id: 'guide', label: t.smOpenGuide }] : []),
+            ...(review?.result?.endsWith('.md')
+              ? [{ id: 'result', label: t.smOpenResult, name: named(t.smOpenResult) }]
+              : []),
+            ...(review?.guide ? [{ id: 'guide', label: t.smOpenGuide, name: named(t.smOpenGuide) }] : []),
           ];
           return {
             id: p.kind,
