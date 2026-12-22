@@ -27,6 +27,7 @@ import { APPS_FILE, inspectApp, readApps, writeApps, type AppsPlace } from '../s
 import { appRows, readHealth, stateOf, type AppFacts, type AppWork, type Probes } from '../src/apps-state.ts';
 import { runApps, type AppsTerminal } from '../src/apps-cli.ts';
 import { appsApi } from '../src/apps-api.ts';
+import { AppRunner } from '../src/apps-launchd.ts';
 import { makeServer } from '../src/server.ts';
 import type { AppRow } from '../src/app-row.ts';
 import { Store } from '../src/store.ts';
@@ -702,7 +703,10 @@ test('F-265-T03: the list is the signed-in owner’s, and no request can add an 
   await add(p);
   const token = 'a'.repeat(32);
   const store = new Store(':memory:');
-  const server = makeServer(store, token, { apps: appsApi(p, probes(p, {}), 'darwin') }).listen(0, '127.0.0.1');
+  const server = makeServer(store, token, { apps: appsApi(new AppRunner(p, probes(p, {})), 'darwin') }).listen(
+    0,
+    '127.0.0.1',
+  );
   await once(server, 'listening');
   t.after(() => {
     server.close();

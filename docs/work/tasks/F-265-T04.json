@@ -19,7 +19,13 @@
     "src/apps-launchd.ts",
     "src/apps-lock.ts",
     "src/apps-api.ts",
-    "test/apps-start.test.ts"
+    "src/apps-state.ts",
+    "src/app-row.ts",
+    "src/apps.ts",
+    "src/apps-cli.ts",
+    "src/cli.ts",
+    "test/apps-start.test.ts",
+    "test/apps.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

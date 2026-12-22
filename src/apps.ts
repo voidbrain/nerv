@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  appendFileSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -218,6 +219,8 @@ export interface InstalledApp {
   args: string[];
   /** The program behind the Node path, when that is a link. */
   leadsTo: string;
+  /** Where launchd puts what the app prints as an error. */
+  log: string;
   /** Names of the launchd file's variables, never their values. */
   variables: string[];
   fingerprint: string;
@@ -326,6 +329,7 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
     current,
     args: [node, program],
     leadsTo,
+    log: file.StandardErrorPath as string,
     variables: Object.keys(variables),
     fingerprint: createHash('sha256').update(JSON.stringify(pinned)).digest('hex'),
   };
@@ -432,6 +436,19 @@ export function readApps(home: string): Map<string, AppEntry> {
     return apps;
   } catch (e) {
     throw new Error(`NERV cannot read ${APPS_FILE}, so it starts no app: ${e instanceof Error ? e.message : ''}`);
+  }
+}
+
+/**
+ * One line in the service's own log (docs/decisions/app-contract.md, "What is written down"). False when it cannot be
+ * written: that never undoes what was done.
+ */
+export function logApp(home: string, id: string, what: string, now: number): boolean {
+  try {
+    appendFileSync(join(home, 'service.log'), `apps: ${id} ${what}, ${new Date(now).toISOString()}\n`, { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -32,9 +32,13 @@ export interface AppRow {
   version?: string;
   /** Minutes without use before it stops; null: it is never stopped for that. */
   idleMinutes?: number | null;
+  /** Not answering, or its last start failed: where the app writes its own log. */
+  log?: string;
+  /** NERV started it and it did not answer in time. */
+  didNotStart?: true;
   /** Port in use: the program that listens; null when another user's program does. */
   usedBy?: string | null;
-  /** While running, from its health answer. */
+  /** From its health answer, when it gives one. */
   busy?: boolean;
   lastUse?: string;
   /** A newer commit is known on this Mac: the installed one, the newest one and when this Mac last saw it. */

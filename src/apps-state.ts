@@ -17,7 +17,7 @@ import {
 
 /**
  * F-265-T03: whether each registered app runs, by the proofs of docs/decisions/app-contract.md ("The states and what
- * proves them"). NERV looks when somebody asks, never in the background, and only asks: nothing here starts or stops.
+ * proves them"). NERV looks when somebody asks, never in the background, and only asks: src/apps-launchd.ts starts and stops.
  */
 export interface AppHealth {
   app: string;
@@ -43,6 +43,8 @@ export interface Probes {
 export interface AppWork {
   updating?: boolean;
   startedAt?: number;
+  /** NERV's last start of it had no answer in time. */
+  didNotStart?: boolean;
   /** The phase written last when no process holds the lock, and the new version folder of that update. */
   unfinished?: { phase: 'switch' | 'try' | 'back'; folder: string; back: NonNullable<AppRow['back']> };
 }
@@ -50,7 +52,8 @@ export interface AppWork {
 const LOOK_MS = 5_000;
 const HEALTH_MS = 2_000;
 const HEALTH_BYTES = 4096;
-const STARTING_MS = 60_000;
+/** How long a started app has to answer. */
+export const START_LIMIT_MS = 60_000;
 
 /** One program by its absolute path, no shell, a fixed environment, 5 seconds. A signal or a missing program throws. */
 const runProgram: RunProgram = (program, args, env = {}) =>
@@ -238,7 +241,8 @@ export function stateOf(f: AppFacts): { state: AppState; buttons: AppButton[] } 
   return { state: 'off', buttons: ['open', ...update] };
 }
 
-async function macRow(place: AppsPlace, probes: Probes, entry: MacApp, work: AppWork): Promise<AppRow> {
+/** One registered app of this Mac with its state now. */
+export async function appRow(place: AppsPlace, probes: Probes, entry: MacApp, work: AppWork): Promise<AppRow> {
   const { id, app } = entry;
   const always = app.runs === 'always';
   let row: AppRow = {
@@ -286,7 +290,7 @@ async function macRow(place: AppsPlace, probes: Probes, entry: MacApp, work: App
       loaded,
       listeners,
       answers,
-      justStarted: work.startedAt !== undefined && probes.now() - work.startedAt < STARTING_MS,
+      justStarted: work.startedAt !== undefined && probes.now() - work.startedAt < START_LIMIT_MS,
       updatable: false,
     };
     const health = alone(seen) ? await probes.health(port, id) : null;
@@ -302,8 +306,10 @@ async function macRow(place: AppsPlace, probes: Probes, entry: MacApp, work: App
       buttons,
       ...(changed ? { why: changed } : {}),
       ...(state === 'port-used' ? { usedBy: listeners.find((l) => l.pid !== loaded?.pid)?.command ?? null } : {}),
-      ...(state === 'running' && health ? { busy: health.busy, lastUse: health.lastUse } : {}),
+      ...(health ? { busy: health.busy, lastUse: health.lastUse } : {}),
       ...(update ? { update } : {}),
+      ...(now && (state === 'not-answering' || work.didNotStart) ? { log: now.log } : {}),
+      ...(work.didNotStart && (state === 'not-answering' || state === 'off') ? { didNotStart: true as const } : {}),
       ...(state === 'unfinished' ? { back: work.unfinished?.back } : {}),
     };
   } catch (e) {
@@ -325,7 +331,7 @@ export async function appRows(
     .map(async (e): Promise<AppRow> =>
       e.kind === 'site'
         ? { id: e.id, kind: 'site', name: e.name, address: e.address, state: 'online', buttons: ['open'] }
-        : macRow(place, probes, e, work(e.id) ?? {}),
+        : appRow(place, probes, e, work(e.id) ?? {}),
     );
   return { mac, apps: await Promise.all(rows) };
 }

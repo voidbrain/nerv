@@ -1,5 +1,3 @@
-import { appendFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   IDLE_MINUTES,
@@ -9,6 +7,7 @@ import {
   checkRoom,
   checkSite,
   inspectApp,
+  logApp,
   readApps,
   writeApps,
   type AppEntry,
@@ -128,16 +127,9 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   save(io, apps, { kind: 'mac', id, app, current, fingerprint, ...kept });
 }
 
-/** One line in the service's own log (docs/decisions/app-contract.md, "What is written down"). Returns the words to add when it cannot be written. */
-function writeLog(io: AppsTerminal, id: string, what: string): string {
-  const line = `apps: ${id} ${what}, ${new Date(io.probes.now()).toISOString()}\n`;
-  try {
-    appendFileSync(join(io.place.home, 'service.log'), line, { mode: 0o600 });
-    return '';
-  } catch {
-    return ', but not logged: NERV cannot write its service.log';
-  }
-}
+/** Writes the log line; returns the words to add when it could not. */
+const logged = (io: AppsTerminal, id: string, what: string): string =>
+  logApp(io.place.home, id, what, io.probes.now()) ? '' : ', but not logged: NERV cannot write its service.log';
 
 function save(io: AppsTerminal, apps: Map<string, AppEntry>, entry: AppEntry): void {
   writeApps(io.place.home, apps.set(entry.id, entry));
@@ -145,7 +137,7 @@ function save(io: AppsTerminal, apps: Map<string, AppEntry>, entry: AppEntry): v
     entry.kind === 'site'
       ? new URL(entry.address).origin // the rest of an address can hold a key
       : `${entry.current}, version ${entry.app.version}, commit ${entry.app.source.commit.slice(0, 7)}`;
-  const unlogged = writeLog(io, entry.id, `registered in a terminal, ${what}`);
+  const unlogged = logged(io, entry.id, `registered in a terminal, ${what}`);
   io.print(`${entry.id} is registered${unlogged}. nerv apps shows its state.`);
 }
 
@@ -180,7 +172,7 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     const apps = readApps(io.place.home);
     if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
     writeApps(io.place.home, apps);
-    const unlogged = writeLog(io, id, 'removed in a terminal');
+    const unlogged = logged(io, id, 'removed in a terminal');
     io.print(
       `${id} is no longer registered${unlogged}. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,
     );
