@@ -4,12 +4,13 @@
   "parent": "F-216",
   "title": "Job events served to the web, live",
   "goal": "The page receives a job's actions as they happen and after a reload",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
     "The job events go out on the live job stream of F-090-T10 (server-sent events, signed in): the stored events on connect, then each new or grown event; the job view data (CodingJobView) names the runner's parse state (parsed, or raw only with the reason)",
     "A test across the runner, the store and the stream: a fake claude stream-json run produces events that a stream client receives in order, redacted, after a reconnect too",
-    "2026-12-22 (from F-216-T01): an ordinary claude job runs with --output-format stream-json --verbose and feeds the parser as it works; its end result, tokens, cost, session and usage limit are read as before (a test with an invented stream), and secrets are hidden before anything reaches the page (B-550)"
+    "2026-12-22 (from F-216-T01): an ordinary claude job runs with --output-format stream-json --verbose and feeds the parser as it works; its end result, tokens, cost, session and usage limit are read as before (a test with an invented stream), and secrets are hidden before anything reaches the page (B-550)",
+    "2026-12-22, implemented: failing tests first in their own commit (d3d7ab4f5, test/job-actions-stream.test.ts: a fake claude printing an invented stream, the real runner, the store and the HTTP stream). GET /api/coding/jobs/<id>/output also sends `actions` events: all kept actions on connect, in parts of about 32 KB, then each new or changed one; an action keeps its number (seq) while it runs and once it ended. The job view says parsed, or not and why. The nervous process answers coding.actions. Each action is cut to size after secrets are hidden. The raw output of a claude job is now the agent's words as they come, as for claude-sdk, no longer the one JSON result at the end. Not run with the real claude program: the Agent SDK starts it with the same two options (stream-json, verbose), and claude --help lists stream-json"
   ],
   "dependsOn": [
     "F-216-T01"
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed: 2 h for the live stream, 1.5 h for the claude runner. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 3.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
