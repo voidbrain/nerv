@@ -41,9 +41,15 @@ export interface StallRow {
   night: boolean;
   /** When it began: the evidence's time, else when it was first seen. */
   since: string;
-  /** When it was said, or null while not yet due. */
+  /** When it was last said, or null while not yet due. */
   raised: string | null;
+  /** B-441-T02: an idle queue's causes now, and those already said in this spell. */
+  causes: string[];
+  said: string[];
 }
+
+/** B-441-T02: a stall is said when it was not yet, or when an idle queue has a cause not said in its spell. */
+const unsaid = (r: StallRow) => r.raised === null || r.causes.some((c) => !r.said.includes(c));
 
 /**
  * B-454-T02 (owner 2026-12-18, 'aoba is spamming'): in the day, the first due stall waits this long for others to fall
@@ -54,6 +60,13 @@ export interface StallRow {
 export const STALL_BATCH_MINUTES = 30;
 const BATCH_MS = STALL_BATCH_MINUTES * 60_000;
 
+/**
+ * B-441-T02: an idle queue's causes now and those said follow its two words in `what`: the table is replicated between
+ * bases on different versions, so it gets no new column.
+ */
+const whatJson = (what: readonly string[], causes: readonly string[] = [], said: readonly string[] = []): string =>
+  JSON.stringify(causes.length ? [...what, causes.join(' '), said.join(' ')] : what);
+
 export class StallLedger {
   private readonly db: DatabaseSync;
   /** B-454-T02: when the first held due stall was seen; in memory, as the window is short. */
@@ -61,7 +74,7 @@ export class StallLedger {
   /** B-454-T02: a check ran in quiet hours since stalls were last said; the first day check after them says at once. */
   quietSeen = false;
   /** B-454-T02: said stalls that cleared, with when they were said, kept for the window. */
-  private readonly saidGone = new Map<string, number>();
+  private readonly saidGone = new Map<string, { raised: number; said: string[] }>();
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(STALL_NOTICES_SCHEMA);
@@ -73,14 +86,16 @@ export class StallLedger {
    */
   sync(scan: StallScan, now: Date): StallRow[] {
     const found = new Set(scan.stalls.map((s) => s.key));
-    const gone = this.open().filter(
+    const before = this.open();
+    const gone = before.filter(
       ({ key }) => !found.has(key) && !scan.unread.some((p) => key === p || (p.endsWith(':') && key.startsWith(p))),
     );
-    for (const { key, raised } of gone) {
+    for (const { key, raised, said } of gone) {
       this.db.prepare('DELETE FROM stall_notices WHERE key=?').run(key);
-      if (raised !== null) this.saidGone.set(key, Date.parse(raised));
+      if (raised !== null) this.saidGone.set(key, { raised: Date.parse(raised), said });
     }
-    for (const s of scan.stalls)
+    for (const s of scan.stalls) {
+      const old = before.find((r) => r.key === s.key);
       this.db
         .prepare(
           'INSERT INTO stall_notices(key,kind,repo,what,night,since,raised) VALUES(?,?,?,?,?,?,NULL) ' +
@@ -90,16 +105,22 @@ export class StallLedger {
           s.key,
           s.kind,
           s.repo ?? null,
-          JSON.stringify(s.what),
+          // A row said before its causes were kept: the ones it has now count as said.
+          whatJson(s.what, s.causes, old?.said.length ? old.said : old?.raised ? s.causes : []),
           s.night ? 1 : 0,
           s.since ?? now.toISOString(),
           s.since ?? null,
         );
-    for (const [key, raised] of this.saidGone) {
+    }
+    for (const [key, { raised, said }] of this.saidGone) {
       if (now.getTime() - raised >= BATCH_MS) this.saidGone.delete(key);
       else if (found.has(key)) {
-        // Back inside the window: kept as said, not said again.
-        this.markRaised([key], new Date(raised));
+        // Back inside the window: kept as said, not said again unless its cause is new.
+        this.raise(
+          this.open().find((r) => r.key === key)!,
+          new Date(raised),
+          said,
+        );
         this.saidGone.delete(key);
       }
     }
@@ -111,14 +132,24 @@ export class StallLedger {
     return (
       this.db.prepare('SELECT * FROM stall_notices ORDER BY since, key').all() as unknown as (Omit<
         StallRow,
-        'what' | 'night'
+        'what' | 'night' | 'causes' | 'said'
       > & { what: string; night: number })[]
-    ).map((r) => ({ ...r, what: JSON.parse(r.what) as string[], night: r.night === 1 }));
+    ).map((r) => {
+      const what = JSON.parse(r.what) as string[];
+      const [causes, said] = r.key.startsWith('idle:queue:') ? what.splice(2) : [];
+      const words = (s?: string) => (s ? s.split(' ') : []);
+      return { ...r, what, night: r.night === 1, causes: words(causes), said: words(said) };
+    });
   }
 
   markRaised(keys: readonly string[], now: Date): void {
-    for (const key of keys)
-      this.db.prepare('UPDATE stall_notices SET raised=? WHERE key=? AND raised IS NULL').run(now.toISOString(), key);
+    for (const r of this.open()) if (keys.includes(r.key)) this.raise(r, now, [...new Set([...r.said, ...r.causes])]);
+  }
+
+  private raise(r: StallRow, at: Date, said: string[]): void {
+    this.db
+      .prepare('UPDATE stall_notices SET raised=?, what=? WHERE key=?')
+      .run(at.toISOString(), whatJson(r.what, r.causes, said), r.key);
   }
 }
 
@@ -175,7 +206,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
         ),
       )
       .catch(() => console.error('Stall moving-again notice failed.'));
-  const due = c.ledger.open().filter((r) => r.raised === null && speaks(r.kind) && isDue(r.kind, r.since, now));
+  const due = c.ledger.open().filter((r) => unsaid(r) && speaks(r.kind) && isDue(r.kind, r.since, now));
   // B-454-T03: an overdue procedure of a repository no queue works on goes to Your turn and the inbox, never pushed.
   const works = c.queueRepos?.();
   const pushed = due.filter((r) => r.kind !== 'overdue' || !works?.size || (r.repo !== null && works.has(r.repo)));

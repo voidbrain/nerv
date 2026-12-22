@@ -51,7 +51,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
+import { readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -907,15 +907,22 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        let snapshots;
+        const codexLimit = store.codexLimitHit?.() ?? null;
+        let snapshots: AllowanceSnapshot[] = [];
         try {
           snapshots = readAllowances(usageStore());
         } catch {
-          reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
-          return;
+          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
+          if (!codexLimit) {
+            reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
+            return;
+          }
         }
         const credit = store.apiCreditGrants?.();
-        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince));
+        reply(
+          200,
+          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+        );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');

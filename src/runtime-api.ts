@@ -293,6 +293,8 @@ export interface StoreApi {
   queuesRan?(): number;
   /** B-439-T06: each runner's newest queue job start, so /api/usage can say a usage source stopped. */
   runnerLastStarts?(): Map<string, string>;
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
+  codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */

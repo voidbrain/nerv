@@ -188,8 +188,8 @@ import {
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
-import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import type { LandGreenResult } from './queue-land.ts';
@@ -1894,6 +1894,11 @@ export class Runtime implements StoreApi {
   runnerLastStarts(): Map<string, string> {
     this.orderDrafts();
     return runnerLastStarts(this.healthDb!);
+  }
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage. */
+  codexLimitHit(): CodexLimitHit | null {
+    this.orderDrafts();
+    return codexLimitHit(this.healthDb!);
   }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {

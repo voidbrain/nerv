@@ -39,6 +39,8 @@ export interface Stall {
   repo?: string;
   /** A queue stall of a night queue. */
   night?: boolean;
+  /** B-441-T02: an idle queue's causes (src/queue-idle.ts): each is said once in its spell. */
+  causes?: string[];
 }
 
 export interface StallInput {
@@ -62,7 +64,7 @@ export interface StallInput {
   /** Each project's reviews and activities; null when the index cannot be read. */
   health: readonly ProjectHealth[] | null;
   /** B-441-T01: each queue's health from the supervisor (src/queue-idle.ts); an idle one is named with its cause. */
-  queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'>[];
+  queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action' | 'causes'>[];
   /** B-441-T10: the last self-update (src/updater-status.ts); an uncertain one is said, never released by NERV (F-005). */
   updater?: Pick<UpdaterStatus, 'state' | 'at' | 'reasons' | 'recovery' | 'dismissed'> | null;
 }
@@ -152,6 +154,7 @@ export function scanStalls(input: StallInput): StallScan {
       kind: 'idle',
       since: q.since!,
       what: [q.wait ?? '', q.action ?? ''],
+      causes: q.causes,
     }));
   stalls.push(...idleQueues);
 

@@ -147,7 +147,15 @@ export class UsageRings {
   protected ringLabel(provider: string, w: UsageWindow): string {
     const t = this.t();
     const window =
-      w.letter === 'S' ? t.usSession : w.letter === 'W' ? t.usWeek : w.letter === 'M' ? t.usMonth : w.bucket;
+      w.letter === 'S'
+        ? t.usSession
+        : w.letter === 'W'
+          ? t.usWeek
+          : w.letter === 'M'
+            ? t.usMonth
+            : w.bucket === 'limit'
+              ? t.usLimit
+              : w.bucket;
     const parts = [t.usUsed.replace('{n}', String(Math.round(w.usedPercent)))];
     if (w.expectedPercent !== null) parts.push(t.usExpected.replace('{n}', String(w.expectedPercent)));
     if (w.resetsAt) parts.push(t.usResets.replace('{d}', formatDate(w.resetsAt, this.language.lang()).full));

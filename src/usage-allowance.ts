@@ -156,6 +156,30 @@ const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
   { provider: 'qwen', reason: 'unknown', plan: 'cloud' }, // B-504-T01: the owner's Qwen is the cloud plan (F-232-T02)
 ];
 
+/** B-512-T01: the newest Codex job, when it failed on the usage limit (src/queue-grants.ts codexLimitHit). */
+export interface CodexLimitHit {
+  at: string;
+  resetAt: string | null;
+}
+/** B-512-T01: the window of a reading taken from that failure: the limit is used up, which window is not said. */
+const LIMIT_BUCKET = 'limit';
+/** Codex's longest window: a limit hit with no known reset is over after it. */
+const CODEX_LONGEST_MS = 7 * DAY_MINUTES * 60_000;
+
+/** B-512-T01: the snapshots with the Codex reading taken from the failure, when no other Codex reading holds now. */
+function withCodexLimit(snapshots: AllowanceSnapshot[], hit: CodexLimitHit | null, now: number): AllowanceSnapshot[] {
+  if (!hit || (hit.resetAt ? Date.parse(hit.resetAt) : Date.parse(hit.at) + CODEX_LONGEST_MS) <= now) return snapshots;
+  const other = snapshots.find((s) => s.provider === 'codex');
+  if (
+    other &&
+    (Date.parse(other.observedAt) > Date.parse(hit.at) ||
+      other.buckets.some((b) => !isStaleBucket(b, other.observedAt, now)))
+  )
+    return snapshots;
+  const buckets = [{ bucket: LIMIT_BUCKET, usedPercent: 100, windowMinutes: null, resetsAt: hit.resetAt }];
+  return [...snapshots.filter((s) => s !== other), { provider: 'codex', observedAt: hit.at, buckets }];
+}
+
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
 
@@ -232,13 +256,14 @@ export function usageView(
   lastJobStart: ReadonlyMap<string, string> = new Map(),
   grants: readonly ApiCreditGrant[] = [],
   spentSince: (asOf?: string) => number = () => 0,
+  codexLimit: CodexLimitHit | null = null,
 ): UsageView {
   const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
   return {
     state: 'ready',
     apiCredit: apiGrantView(grants, spentSince, now),
     noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
-    providers: snapshots.map((s) => {
+    providers: withCodexLimit(snapshots, codexLimit, now).map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
       // B-439-T03: a Codex reading lists its limits under default:* and codex:*; one window length shows once, default first.
       const seen = new Set<number>();
@@ -262,7 +287,7 @@ export function usageView(
           windowMinutes: b.windowMinutes,
           usedPercent: b.usedPercent,
           expectedPercent: expected,
-          tone: over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
+          tone: b.bucket === LIMIT_BUCKET ? 'danger' : over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
           resetsAt: b.resetsAt,
           stale,
         };

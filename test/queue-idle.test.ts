@@ -128,6 +128,7 @@ describe('B-441-T01 queue health', () => {
     });
     const idle = scan.stalls.find((s) => s.key === 'idle:queue:1');
     assert.ok(idle);
+    assert.deepEqual(idle.causes, ['pr-limit'], 'the notice is said once per cause (B-441-T02)');
     const line = stallLine({ ...idle, since: idle.since! }, 'en', { now: at(130), timeZone: 'Europe/Rome' });
     assert.match(line, /^Q-01 starts nothing since .*: Bricks has 21 open PRs \(limit 20\)\. NERV starts the next/);
     assert.equal(
