@@ -113,6 +113,9 @@ export function scanStalls(input: StallInput): StallScan {
     .filter((n) => n.kind === 'step' && agentCanStart(n) && !awaitsVerification(n) && !inProgress(n, new Set(), now))
     .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
 
+  // F-260-T01: a queue that waits while GitHub is busy is no stall, nor is the ready work it leaves: its own notices stay
+  // as they are. Another queue's night, and a queue set for a time (which the supervisor does not hold), are still said.
+  const busy = new Set((input.queues ?? []).filter((q) => q.causes?.includes('github-busy')).map((q) => q.queue));
   const queues: Stall[] = [];
   const late = (start: number, end: number) => t >= start && t < end && !starts.some((s) => s >= start);
   // Without the graph, a claim that started the queue cannot be seen; with no ready step, nothing waits on it.
@@ -125,7 +128,7 @@ export function scanStalls(input: StallInput): StallScan {
     }
     // F-170-T15: each night queue with a confirmed batch starts at its From; drafts wait for the owner's Confirm.
     for (const night of input.settings.nights ?? []) {
-      if (!night.batch?.steps.length) continue;
+      if (!night.batch?.steps.length || busy.has(night.queue)) continue;
       const clock = localClock(now, input.timeZone);
       const intoMinute = t % MIN;
       const from = Number(night.from.slice(0, 2)) * 60 + Number(night.from.slice(3));
@@ -156,12 +159,9 @@ export function scanStalls(input: StallInput): StallScan {
     }));
   stalls.push(...idleQueues);
 
-  // F-260-T01: queues that wait while GitHub is busy are no stall, nor is the ready work they leave: nothing is said, and
-  // a notice said before stays as it is.
-  const busy = (input.queues ?? []).filter((q) => q.causes?.includes('github-busy'));
-  if (input.nodes === null || busy.length)
-    unread.push('idle', 'queue:', 'night:', ...busy.map((q) => `idle:queue:${q.queue}`));
-  else if (!queues.length && !idleQueues.length) {
+  if (input.nodes === null) unread.push('idle', 'queue:', 'night:');
+  if (busy.size) unread.push('idle', ...[...busy].flatMap((q) => [`night:${q}:`, `idle:queue:${q}`]));
+  if (input.nodes !== null && !busy.size && !queues.length && !idleQueues.length) {
     // A late queue says it alone: no idle notice beside it.
     const agentRuns =
       input.jobs.some((j) => j.state === 'running') ||
@@ -181,7 +181,7 @@ export function scanStalls(input: StallInput): StallScan {
       stalls.push({ key: `no-lander:${repo}`, kind: 'no-lander', repo, what: waiting.map((pr) => `#${pr}`) });
   }
 
-  if (!busy.length) stalls.push(...queues);
+  stalls.push(...queues);
 
   const { updater } = input;
   if (updater?.state === 'uncertain' && !updater.dismissed)

@@ -1,68 +1,101 @@
 /**
  * F-260-T01: how many check jobs wait for a runner on GitHub, across the coding repositories, which share the account's
- * runners. One GraphQL call reads them all (the queued check runs of the open PRs' heads and of main's newest commits);
- * job by job, the same count takes a REST call for every unfinished run. Plain TypeScript.
+ * runners: the queued check runs of the open PRs' heads and of main's newest commits. GraphQL reads two repositories a
+ * call (ten in one call go over GitHub's resource limit); job by job, the same count takes a REST call for every
+ * unfinished run. Plain TypeScript.
  */
 import { ghLater, type GhRun } from './released-prerequisites.ts';
 
-/** A queue starts no new step while more check jobs than this wait (config.json queueWaitingChecksLimit). */
-export const WAITING_CHECKS_LIMIT = 20;
+/** A queue starts no new step while more check jobs than this wait (config.json queueWaitingChecksLimit). Owner 2026-12-22. */
+export const WAITING_CHECKS_LIMIT = 40;
 /** Once held, the queues start again at this share of the limit, so a count around it does not start and stop them. */
 export const RESUME_SHARE = 0.75;
+/** A hold this long is said once: a runner that never comes would stop every queue. */
+export const BUSY_SAID_AFTER_MS = 60 * 60_000;
+/** When no queue waited for this long, the next wait is a new hold. */
+export const BUSY_GAP_MS = 10 * 60_000;
 
 const FRESH_MS = 3 * 60_000;
 const KEPT_MS = 10 * 60_000;
+const PART = 2;
+
+/** The check jobs that wait; when the oldest run that has one began (GitHub gives a queued job no time of its own). */
+export interface Waiting {
+  count: number;
+  oldest: number | null;
+  /** The repositories not in the count: GitHub did not answer for them for 10 minutes. */
+  unread: string[];
+}
 
 interface Commit {
   oid: string;
-  checkSuites: { nodes: { checkRuns: { totalCount: number } }[] };
+  checkSuites: { nodes: { createdAt: string; checkRuns: { totalCount: number } }[] };
 }
 interface Repository {
-  pullRequests: { nodes: { commits: { nodes: { commit: Commit }[] } }[] };
-  defaultBranchRef: { target: { history: { nodes: Commit[] } } } | null;
+  pullRequests: {
+    pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    nodes: { commits: { nodes: { commit: Commit }[] } }[];
+  };
+  defaultBranchRef?: { target: { history: { nodes: Commit[] } } } | null;
 }
+type Data = Record<string, Repository | null>;
 interface Answer {
-  data: Record<string, Repository | null> | null;
+  data: Data | null;
   errors?: { type?: string }[];
 }
-
-const query = (repos: readonly string[]) =>
-  `query{${repos
-    .map(
-      (name, i) =>
-        `r${i}:repository(owner:"voidbrain",name:${JSON.stringify(name)}){` +
-        'pullRequests(states:OPEN,first:30,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{commits(last:1){nodes{commit{...c}}}}} ' +
-        'defaultBranchRef{target{...on Commit{history(first:3){nodes{...c}}}}}}',
-    )
-    .join(' ')}} ` +
-  'fragment c on Commit{oid checkSuites(first:6){nodes{checkRuns(first:1,filterBy:{status:QUEUED}){totalCount}}}}';
-
-function waitingIn(answer: Answer): number {
-  const commits = new Map<string, number>();
-  for (const r of Object.values(answer.data!))
-    for (const c of [
-      ...(r?.pullRequests.nodes.flatMap((p) => p.commits.nodes.map((n) => n.commit)) ?? []),
-      ...(r?.defaultBranchRef?.target.history.nodes ?? []),
-    ])
-      commits.set(
-        c.oid,
-        c.checkSuites.nodes.reduce((n, s) => n + s.checkRuns.totalCount, 0),
-      );
-  return [...commits.values()].reduce((a, b) => a + b, 0);
+interface Page {
+  name: string;
+  after?: string | null;
 }
 
-async function countWaiting(repos: readonly string[], gh: GhRun): Promise<number> {
+const query = (pages: readonly Page[]) =>
+  `query{${pages
+    .map(
+      ({ name, after }, i) =>
+        `r${i}:repository(owner:"voidbrain",name:${JSON.stringify(name)}){` +
+        `pullRequests(states:OPEN,first:30,${after ? `after:${JSON.stringify(after)},` : ''}orderBy:{field:CREATED_AT,direction:DESC})` +
+        '{pageInfo{hasNextPage endCursor} nodes{commits(last:1){nodes{commit{...c}}}}}' +
+        (after ? '}' : ' defaultBranchRef{target{...on Commit{history(first:3){nodes{...c}}}}}}'),
+    )
+    .join(' ')}} ` +
+  'fragment c on Commit{oid checkSuites(first:6){nodes{createdAt checkRuns(first:1,filterBy:{status:QUEUED}){totalCount}}}}';
+
+async function ask(pages: readonly Page[], gh: GhRun): Promise<Data> {
   try {
-    return waitingIn(JSON.parse(await gh(['api', 'graphql', '-f', `query=${query(repos)}`])) as Answer);
+    return (JSON.parse(await gh(['api', 'graphql', '-f', `query=${query(pages)}`])) as Answer).data!;
   } catch (e) {
     const { stdout, stderr, message } = e as { stdout?: string; stderr?: string; message: string };
     // gh fails on any error but prints the answer: a coding repository that is not on GitHub has nothing waiting there.
     if (stdout) {
       const answer = JSON.parse(stdout) as Answer;
-      if (answer.data && answer.errors?.every((x) => x.type === 'NOT_FOUND')) return waitingIn(answer);
+      if (answer.data && answer.errors?.every((x) => x.type === 'NOT_FOUND')) return answer.data;
     }
     throw new Error((stderr || message).split('\n')[0]!.slice(0, 120));
   }
+}
+
+async function countWaiting(repos: readonly string[], gh: GhRun): Promise<Omit<Waiting, 'unread'>> {
+  const commits = new Map<string, Commit>();
+  let pages: Page[] = repos.map((name) => ({ name }));
+  while (pages.length) {
+    const data = await ask(pages, gh);
+    pages = pages.flatMap(({ name }, i) => {
+      const r = data[`r${i}`];
+      if (!r) return [];
+      for (const c of [
+        ...r.pullRequests.nodes.flatMap((p) => p.commits.nodes.map((n) => n.commit)),
+        ...(r.defaultBranchRef?.target.history.nodes ?? []),
+      ])
+        commits.set(c.oid, c);
+      const { hasNextPage, endCursor } = r.pullRequests.pageInfo;
+      return hasNextPage ? [{ name, after: endCursor }] : [];
+    });
+  }
+  const suites = [...commits.values()].flatMap((c) => c.checkSuites.nodes).filter((s) => s.checkRuns.totalCount > 0);
+  return {
+    count: suites.reduce((n, s) => n + s.checkRuns.totalCount, 0),
+    oldest: suites.length ? Math.min(...suites.map((s) => Date.parse(s.createdAt))) : null,
+  };
 }
 
 /** Reads the count at most every 3 minutes, for all queues; one per service. */
@@ -70,7 +103,8 @@ export class WaitingChecks {
   private readonly gh: GhRun;
   private readonly now: () => number;
   private asked = -Infinity;
-  private last: { count: number; at: number } | undefined;
+  /** Each part's last good count, by its repositories. */
+  private readonly last = new Map<string, Omit<Waiting, 'unread'> & { at: number }>();
   private failed: unknown;
 
   constructor(gh: GhRun = ghLater, now: () => number = Date.now) {
@@ -78,17 +112,35 @@ export class WaitingChecks {
     this.now = now;
   }
 
-  /** The check jobs that wait in `repos`: when GitHub does not answer, the last count for 10 minutes; then it rejects. */
-  async read(repos: readonly string[]): Promise<number> {
+  /**
+   * The check jobs that wait in `repos`. A part GitHub does not answer for keeps its last count for 10 minutes, then
+   * its repositories are `unread`; with every part unread, it rejects.
+   */
+  async read(repos: readonly string[]): Promise<Waiting> {
+    const parts: string[][] = [];
+    for (let i = 0; i < repos.length; i += PART) parts.push(repos.slice(i, i + PART));
     if (this.now() - this.asked >= FRESH_MS) {
-      this.asked = this.now();
-      try {
-        this.last = { count: await countWaiting(repos, this.gh), at: this.asked };
-      } catch (e) {
-        this.failed = e;
-      }
+      const at = (this.asked = this.now());
+      await Promise.all(
+        parts.map((part) =>
+          countWaiting(part, this.gh).then(
+            (count) => void this.last.set(part.join(), { ...count, at }),
+            (e: unknown) => void (this.failed = e),
+          ),
+        ),
+      );
     }
-    if (this.last && this.now() - this.last.at < KEPT_MS) return this.last.count;
-    throw this.failed;
+    const total: Waiting = { count: 0, oldest: null, unread: [] };
+    for (const part of parts) {
+      const last = this.last.get(part.join());
+      if (!last || this.now() - last.at >= KEPT_MS) {
+        total.unread.push(...part);
+        continue;
+      }
+      total.count += last.count;
+      if (last.oldest !== null) total.oldest = Math.min(last.oldest, total.oldest ?? Infinity);
+    }
+    if (repos.length && total.unread.length === repos.length) throw this.failed;
+    return total;
   }
 }

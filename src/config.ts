@@ -99,7 +99,7 @@ export interface Config {
   quickCommands?: QuickCommand[];
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
-  /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 20; 0: off). */
+  /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
   queueWaitingChecksLimit?: number;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;

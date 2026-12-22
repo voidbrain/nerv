@@ -349,8 +349,7 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     await h.tick(15);
     h.github.count = 63;
     await h.supervisor.control(1, 'resume');
-    await h.supervisor.control(2, 'resume');
-    await h.tick(5);
+    await h.supervisor.control(2, 'resume'); // Its pass is the new hold's first.
     for (let i = 0; i < 11; i++) await h.tick(5);
     assert.equal(h.notes.length, 1);
     await h.tick(5);
@@ -411,6 +410,24 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     const code = await queues({ start: 63, briefs: { [A]: 'verify and close: #7 names it; do whatever is not' } });
     await code.tick();
     assert.deepEqual(code.started, []);
+  });
+
+  it("a retry after a usage limit waits, a verify step's too", async () => {
+    const h = await queues({ start: 0, briefs: { [A]: `${VERIFY_BRIEF} #7 merged; confirm it` } });
+    await h.tick();
+    assert.deepEqual(h.started, [A, B]);
+    const at = (minutes: number) => new Date(h.at.now + minutes * 60_000);
+    h.store.grants.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached', at(0), {
+      cause: 'quota',
+      resetAt: at(5).toISOString(),
+    });
+    h.github.count = 63;
+    await h.tick(6);
+    assert.equal(h.started.length, 2);
+    assert.match(queueHealthWait(h.health()[0]!)!, /^GitHub is busy: 63/);
+    h.github.count = 0;
+    await h.tick(3);
+    assert.deepEqual(h.started, [A, B, A]);
   });
 
   it('a verify step behind a coding step is picked while GitHub is busy', async () => {

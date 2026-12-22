@@ -46,12 +46,20 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
+import { nearWhen } from './dates.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
-import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
+import {
+  QueueStore,
+  VERIFY_BRIEF,
+  type QueueBatch,
+  type QueueControl,
+  type QueueNext,
+  type StuckReason,
+} from './queue-store.ts';
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
-import { RESUME_SHARE, WAITING_CHECKS_LIMIT } from './github-busy.ts';
+import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
 import { TakenUnread, withTaken, type TakenSteps } from './step-taken.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
@@ -106,7 +114,7 @@ export interface QueueSupervisorDeps {
   taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
   /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
-  waitingChecks?(repos: readonly string[]): Promise<number>;
+  waitingChecks?(repos: readonly string[]): Promise<Waiting>;
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
   waitingChecksLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
@@ -222,6 +230,8 @@ const WORDS = {
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
+    githubBusyLong: (since: string, n: number, oldest: string) =>
+      `The queues start nothing since ${since}: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
     takenUnread: (repo: string, e: unknown) =>
       `the open PRs and claims of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
@@ -322,6 +332,8 @@ const WORDS = {
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
+    githubBusyLong: (since: string, n: number, oldest: string) =>
+      `Le code non avviano nulla da ${since}: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
     takenUnread: (repo: string, e: unknown) =>
       `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
@@ -429,9 +441,11 @@ export class QueueSupervisor {
   /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
   private diskSaid = false;
   /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
-  private busyRead: Promise<number | null> | undefined;
+  private busyRead: Promise<Waiting | null> | undefined;
   private busy = false;
-  private busyUnread = false;
+  private busyUnread = '';
+  /** F-260-T01: the hold the queues wait in: since when, when a queue last waited in it, and whether it was said. */
+  private busyHold: { since: number; seen: number; said: boolean } | undefined;
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
@@ -960,25 +974,38 @@ export class QueueSupervisor {
    * RESUME_SHARE of it. Read once a pass, for all queues. An unknown count holds nothing: the rule only spares GitHub,
    * and a GitHub that is down already stops every start (the open PRs and claims cannot be read either).
    */
-  private githubBusy(): Promise<number | null> {
+  private githubBusy(): Promise<Waiting | null> {
     return (this.busyRead ??= (async () => {
       const limit = this.deps.waitingChecksLimit ?? WAITING_CHECKS_LIMIT;
       if (!this.deps.waitingChecks || limit === 0) return null;
+      let waiting: Waiting | null = null;
+      let unread = '';
       try {
-        const count = await this.deps.waitingChecks(this.deps.repos());
-        this.busyUnread = false;
-        this.busy = count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
-        return this.busy ? count : null;
+        waiting = await this.deps.waitingChecks(this.deps.repos());
+        if (waiting.unread.length)
+          unread = `The checks waiting on GitHub cannot be read for ${waiting.unread.join(', ')}: they are not counted.`;
       } catch (e) {
-        if (!this.busyUnread)
-          this.deps.log?.(
-            `The checks waiting on GitHub cannot be read (${e instanceof Error ? e.message : String(e)}): the queues do not wait for them.`,
-          );
-        this.busyUnread = true;
-        this.busy = false;
-        return null;
+        unread = `The checks waiting on GitHub cannot be read (${e instanceof Error ? e.message : String(e)}): the queues do not wait for them.`;
       }
+      if (unread && unread !== this.busyUnread) this.deps.log?.(unread);
+      this.busyUnread = unread;
+      this.busy = !!waiting && waiting.count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
+      if (this.busy) return waiting;
+      this.busyHold = undefined;
+      return null;
     })());
+  }
+
+  /** F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. */
+  private sayBusy(waiting: Waiting, now: Date): void {
+    const t = now.getTime();
+    if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t, said: false };
+    const hold = this.busyHold;
+    hold.seen = t;
+    if (hold.said || t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
+    hold.said = true;
+    const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
+    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)));
   }
 
   /**
@@ -1691,12 +1718,17 @@ export class QueueSupervisor {
         now: ctx.now,
       });
     let next = pick(nodes);
-    // F-260-T01: a step could start, and too many checks wait on GitHub: it waits for a shorter line.
-    const waitingChecks = next.step ? await this.githubBusy() : null;
-    if (waitingChecks !== null) {
-      st.waiting = next.waiting;
-      st.causes = ['github-busy'];
-      return void (st.wait = this.words.githubBusy(waitingChecks));
+    // F-260-T01: a step could start, and too many checks wait on GitHub: only a verify step that ends in a records-only
+    // PR goes on. A retry waits as well: its session pushes.
+    const busyGithub = next.step ? await this.githubBusy() : null;
+    const { waiting } = next;
+    if (busyGithub) {
+      const recordsOnly = open.filter((s) => s.brief?.startsWith(VERIFY_BRIEF) && !retry.has(s.step));
+      batches.set(
+        queue,
+        candidates.filter((c) => recordsOnly.some((s) => s.step === c)),
+      );
+      next = pick(nodes);
     }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
     // there gives way to the next. Unread is unknown ownership: nothing starts.
@@ -1719,6 +1751,12 @@ export class QueueSupervisor {
         running = this.locks();
         next = pick(live);
       }
+    }
+    if (busyGithub && !next.step) {
+      st.waiting = waiting;
+      st.causes = ['github-busy'];
+      this.sayBusy(busyGithub, ctx.now);
+      return void (st.wait = this.words.githubBusy(busyGithub.count));
     }
     st.waiting = next.waiting;
     if (next.step) {

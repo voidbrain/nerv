@@ -2,12 +2,12 @@
   "version": 1,
   "id": "F-260-T02",
   "parent": "F-260",
-  "title": "Agent check: a day with the waiting checks limit at 20, then propose keeping or changing it",
-  "goal": "Agent check: a day with the waiting checks limit at 20, then propose keeping or changing it",
+  "title": "Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it",
+  "goal": "Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it",
   "status": "planned",
   "acceptance": [
-    "Over one working day with the rule live: how long the queues were held, the waiting count when held and released, and the wait of a check, before and after; a proposal to keep 20 or change queueWaitingChecksLimit goes to the owner with these numbers",
-    "Known before: on 2026-12-22 the count was 63 at 07:49 UTC, and 88 to 91 later the same morning, so with 20 the queues would have been held each time it was read"
+    "Over one working day with the rule live: how long the queues were held, the waiting count when held and released, and the wait of a check, before and after; a proposal to keep 40 or change queueWaitingChecksLimit goes to the owner with these numbers",
+    "Known before: on 2026-12-22 the count was 63 at 07:49 UTC, and 88 to 91 later the same morning, so with the limit of 40 the queues would have been held each time it was read"
   ],
   "dependsOn": [
     "F-260-T01"
