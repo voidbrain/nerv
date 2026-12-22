@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
@@ -20,6 +21,7 @@ const WORDS = {
     approval: /waits for your approval/,
     card: 'Open the card',
     failed: /Q-01.*(could not|not paused)/,
+    again: 'Try again',
     unread: /(could not|cannot).*(queue|paused|stopped)/i,
   },
   it: {
@@ -29,6 +31,7 @@ const WORDS = {
     approval: /aspetta la tua approvazione/,
     card: 'Apri la carta',
     failed: /Q-01.*non/,
+    again: 'Riprova',
     unread: /non.*(cod[ae]|in pausa|ferm)/i,
   },
 };
@@ -119,6 +122,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Well before the River's next 30 s read.
           await until(`${w.approval}.test(${head})`, 5000);
           assert.ok((await menu()).includes(w.card));
+          await evaluate(`${items}.find((i) => i.textContent.trim() === ${JSON.stringify(w.card)}).click()`);
+          await until(`location.pathname === '/full' && location.hash === '#needs'`, 5000);
         });
 
         await t.test('a failure is said and the menu goes back', async () => {
@@ -131,6 +136,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             5000,
           );
           assert.ok((await menu()).includes(w.pause));
+          await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+            { violations: [], undecided: [] },
+          );
+          // Try again, once the service answers: the failure goes and the queue is paused.
+          await mode('pass');
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="rv-control-failed"] button')].find((e) => e.textContent.trim() === ${JSON.stringify(w.again)}).click()`,
+          );
+          await until(`!document.querySelector('[data-testid="rv-control-failed"]')`, 5000);
+          assert.equal(store?.queues().control(1), 'paused');
+          assert.ok((await menu()).includes(w.resume));
         });
 
         await t.test('a control changed elsewhere is read again', async () => {

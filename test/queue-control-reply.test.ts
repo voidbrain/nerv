@@ -7,6 +7,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
+import { needCards } from '../src/needs-view.ts';
+import { toApproval } from '../src/dashboard-view.ts';
 
 it('B-545: Resume answers once its control is stored, while the supervisor still makes the queue card', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-reply-'));
@@ -40,4 +42,53 @@ it('B-545: Resume answers once its control is stored, while the supervisor still
     store.close();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+it('B-545: a queue whose queue card waits says so with the card, and at once that it is paused', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-queue-card-'));
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome' }));
+  const store = new Runtime(join(home, 'nerv.db'), undefined, home);
+  const supervisor = (
+    store as unknown as {
+      queueSupervisor(): { deps: Record<string, unknown>; control(queue: number, action: 'resume'): Promise<void> };
+    }
+  ).queueSupervisor();
+  supervisor.deps.act = async () => ({ outcome: 'approval', reason: '', approvalId: 'invented' });
+  try {
+    store.forecastSettings().save({ queues: 1 });
+    store.queues().freeze(1, ['alpha:F-001-T01']);
+    await supervisor.control(1, 'resume');
+    const [card] = store.queueHealth();
+    assert.deepEqual([card?.state, card?.causes, card?.approval], ['waiting', ['card'], 'invented']);
+    // Stored, and the pass that obeys it has not run yet.
+    store.queues().setControl(1, 'paused');
+    const [paused] = store.queueHealth();
+    assert.deepEqual([paused?.state, paused?.causes], ['paused', []]);
+  } finally {
+    store.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+it('B-545: a queue card says it is approved in Telegram, where alone the service takes it', () => {
+  const card = (tool: string) =>
+    toApproval({
+      id: `ap-${tool}`,
+      card: {
+        sortieId: 'ffee0000-0000-4000-8000-000000000002',
+        actionId: 'act-1',
+        tool,
+        args: { queue: 1 },
+        effect: 'write-local',
+        pattern: 'blue',
+        reason: 'invented',
+        expires: '2026-11-25T09:00:00.000Z',
+      },
+      expires: '2026-11-25T09:00:00.000Z',
+      decision: null,
+    });
+  const said = needCards(['queue.allow', 'queue.allow_night', 'queue.start'].map(card), [], 'en').map((c) =>
+    c.kind === 'single' ? c.approveOnlyIn : undefined,
+  );
+  assert.deepEqual(said, ['Approve in Telegram', 'Approve in Telegram', null]);
 });
