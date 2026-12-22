@@ -20,7 +20,9 @@
   "resources": [
     "web/src/apps-page.ts",
     "web/src/app.ts",
+    "web/src/dashboard/shell.ts",
     "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
     "test/apps-page.browser.mjs"
   ],
   "capabilities": [

@@ -6,19 +6,27 @@
   "goal": "NERV knows the apps the owner registered and says truly whether each one runs",
   "status": "planned",
   "acceptance": [
-    "nerv apps add <folder> reads the installed app's file, shows what it will start and stores it in config.json; list and remove work; nothing else can add an app: no page, message, tool or model",
-    "What was registered is pinned: a changed label, address or launchd file suspends the app until the owner registers it again, as a changed tool description does today",
-    "The owner-only list answers running, starting, off, not installed or needs an update (installed version older than the checkout's origin/main as last fetched; unknown is said as unknown), read when the page asks, never in the background. A program on the port that does not answer with the app's id is not 'running'",
-    "Only loopback addresses for an app on this Mac; a website needs https. Tests first, with the stand-in app"
+    "nerv apps add <id> reads ~/.<id>/app/app.json and the launchd file, checks them by the contract's rules (docs/decisions/app-contract.md, \"Safety rules\"), prints what will run and asks for a yes; add-site, list and remove work; nothing else can add an app: no page, message, tool or model",
+    "What was registered is pinned: a changed launchd file or app.json (other than its version and commit) suspends the app until the owner registers it again, as a changed tool description does today; each rule on the launchd file has a test that refuses it",
+    "The owner-only list answers the contract's states, each by its proof (\"The states and what proves them\"), read when the page asks, never in the background; Running needs launchd's own process on the port and the right id in the health answer. Needs an update is told only when the checkout's origin/main as last fetched is newer; unknown says nothing",
+    "Only a loopback address for an app on this Mac; a website needs https. The row the page shows (src/app-row.ts) holds every field F-265-T04 to F-265-T07 need. The stand-in app is in test/fixtures/stand-in-app; tests first"
   ],
   "dependsOn": [
     "F-265-T02"
   ],
   "resources": [
+    "src/app-row.ts",
     "src/apps.ts",
-    "src/cli-commands.ts",
+    "src/apps-state.ts",
+    "src/apps-cli.ts",
+    "src/apps-api.ts",
     "src/config.ts",
+    "src/cli-commands.ts",
+    "src/cli-help.ts",
     "src/server.ts",
+    "src/runtime-api.ts",
+    "src/runtime.ts",
+    "test/fixtures/stand-in-app",
     "test/apps.test.ts"
   ],
   "capabilities": [

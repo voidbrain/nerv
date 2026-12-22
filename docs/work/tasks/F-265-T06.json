@@ -6,17 +6,17 @@
   "goal": "Apps opened from NERV do not stay running for days",
   "status": "planned",
   "acceptance": [
-    "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in config.json and changed from the card",
-    "An app with an open page or use inside the time is never stopped; one whose last use cannot be read is left running and its card says so",
-    "Only an app started from the Apps page is stopped this way, never one the owner started otherwise; a NERV restart keeps the count. Tests with a fake clock"
+    "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in config.json and changed with nerv apps idle <id> <minutes>|always; the approved drawing has no control for it on the card",
+    "An app with an open page, use inside the time or something unsaved (busy) is never stopped; one whose last use cannot be read is left running",
+    "Only an app that launchd runs under its registered label is stopped, never a copy the owner started in a terminal; the last use comes from the app, so a NERV restart changes nothing; after the Mac slept the first check only looks. Tests with a fake clock"
   ],
   "dependsOn": [
-    "F-265-T04",
-    "F-265-T05"
+    "F-265-T04"
   ],
   "resources": [
-    "src/apps.ts",
-    "web/src/apps-page.ts",
+    "src/apps-idle.ts",
+    "src/apps-cli.ts",
+    "src/runtime.ts",
     "test/apps-idle.test.ts"
   ],
   "capabilities": [
