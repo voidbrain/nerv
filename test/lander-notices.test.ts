@@ -22,10 +22,10 @@ for (const name of ['gh', 'gh.cmd']) {
 process.env.PATH = bin + delimiter + process.env.PATH;
 
 const HEAD = 'a'.repeat(40);
-const setup = () => {
+const setup = (folder = dir) => {
   const db = new DatabaseSync(':memory:');
   const notices: string[] = [];
-  const now = { quiet: false, merged: false };
+  const now = { quiet: false, merged: false, folder };
   const tool = join(dir, 'tool.mjs');
   const pr = {
     number: 7,
@@ -43,7 +43,7 @@ const setup = () => {
   const start = () =>
     new Lander({
       db,
-      checkout: () => dir,
+      checkout: () => now.folder,
       notify: (m) => notices.push(m),
       quiet: () => now.quiet,
       quietEveryMs: 20,
@@ -66,7 +66,15 @@ const setup = () => {
     service.lander = start();
     service.lander.resume();
   };
-  return { notices, now, pass, restart };
+  /** The owner asks for the landing himself (github.land_pr); the stub lander ends with `code`. */
+  const ask = async (prs: number[], code: number, line = 'invented') => {
+    writeFileSync(tool, (line ? `console.log(${JSON.stringify(line)}); ` : '') + `process.exit(${code});`);
+    for (const n of prs) service.lander.request({ repo: 'alpha', pr: n, head: HEAD }, prs.length > 1 ? 'train' : 'one');
+    await service.lander.settled('alpha');
+  };
+  /** A pass of the queue after someone else merged or closed the PR: it is not in GitHub's open list. */
+  const passWithout = () => landGreenPrs('alpha', { lander: service.lander, list: async () => [] });
+  return { notices, now, pass, restart, ask, passWithout };
 };
 const LANDED = 'Lander for alpha landed #7 (exit 0: every PR landed).';
 const until = async (done: () => boolean) => {
@@ -109,7 +117,90 @@ describe('B-538-T02 the owner hears once that a PR waits and once how it ended',
   });
 });
 
+// Review of f8419f4a: a wait said once must not hide a different one, nor the answer to the owner's own request.
+describe('B-538-T02 a wait that needs the owner is never left unsaid', () => {
+  it('another leftover branch is said, the same one is not', async () => {
+    const { notices, pass } = setup();
+    await pass(9, 'train/7 is on the remote');
+    await pass(9, 'train/7-8 is on the remote');
+    await pass(9, 'train/7-8 is on the remote');
+    assert.equal(notices.length, 2, notices.join('\n'));
+    assert.match(notices[1]!, /train\/7-8/);
+  });
+
+  it('another cause is said: the lander could not start, then a leftover branch', async () => {
+    const { notices, now, pass } = setup(join(dir, 'moved-away'));
+    await pass(9);
+    await pass(9);
+    now.folder = dir;
+    await pass(9, 'train/7 is on the remote');
+    await pass(9, 'train/7 is on the remote');
+    assert.equal(notices.length, 2, notices.join('\n'));
+    assert.match(notices[0]!, /could not start/);
+    assert.match(notices[1]!, /train\/7/);
+  });
+
+  for (const code of [1, 9])
+    it(`the owner's own request is answered each time (exit ${code})`, async () => {
+      const { notices, pass, ask } = setup();
+      await pass(code, 'train/7 is on the remote');
+      await ask([7], code, 'train/7 is on the remote');
+      assert.equal(notices.length, 2, notices.join('\n'));
+      await pass(code, 'train/7 is on the remote');
+      assert.equal(notices.length, 2, notices.join('\n'));
+    });
+
+  it('a lander that printed nothing still gives its exit in words', async () => {
+    const { notices, ask } = setup();
+    await ask([7], 1, '');
+    assert.match(notices[0]!, /GitHub did not answer/);
+  });
+
+  it('a wait on another lander names its PRs, so those that join later in the same hold are not the same line', async () => {
+    const { notices, ask } = setup();
+    await ask([7, 8], 10, 'another lander (PID 42) is landing #5');
+    await ask([9, 10], 10, 'another lander (PID 42) is landing #5');
+    assert.equal(notices.length, 2, notices.join('\n'));
+    assert.match(notices[0]!, /Waiting: #7, #8\.$/);
+    assert.match(notices[1]!, /Waiting: #9, #10\.$/);
+  });
+});
+
 describe('B-538-T02 quiet hours hold the lander messages', () => {
+  it('of two waits only the later one is said', async () => {
+    const { notices, now, pass } = setup();
+    now.quiet = true;
+    await pass(1);
+    await pass(9, 'train/7 is on the remote');
+    now.quiet = false;
+    await until(() => notices.length > 0);
+    assert.equal(notices.length, 1, notices.join('\n'));
+    assert.match(notices[0]!, /exit 9/);
+  });
+
+  it('a held wait names only the PRs that still wait', async () => {
+    const { notices, now, ask } = setup();
+    now.quiet = true;
+    await ask([7, 8], 9, 'train/70 is on the remote');
+    now.merged = true;
+    await ask([7], 0);
+    now.quiet = false;
+    await until(() => notices.length > 1);
+    assert.equal(notices.length, 2, notices.join('\n'));
+    assert.match(notices[0]!, /then land #8 again/);
+    assert.equal(notices[1], LANDED);
+  });
+
+  it('a held wait of a PR merged or closed outside NERV is dropped', async () => {
+    const { notices, now, pass, passWithout } = setup();
+    now.quiet = true;
+    await pass(9, 'train/7 is on the remote');
+    await passWithout();
+    now.quiet = false;
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual(notices, []);
+  });
+
   it('a wait that began in them is said once, when they end', async () => {
     const { notices, now, pass } = setup();
     now.quiet = true;
