@@ -37,6 +37,47 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
     assert.equal(undoableNeed(code('A committed browser check of the card, run in CI')), undefined);
     assert.equal(undoableNeed(code('Browser check committed with the step; CI runs it')), undefined);
   });
+  // Review of #2419: the real acceptance lines of the two steps (2026-12-22, the longer ones of F-223-T04 cut).
+  it('B-467-T05: F-242-T02 and F-223-T04, code steps with tests and a browser check, still freeze', () => {
+    assert.equal(
+      undoableNeed(
+        code(
+          'The live index lists active records by default and closed records (status closed, with closing date) through a filter, served by the backend through a validated interface and shown in the Workshop UI; the weekly closure recap is a query over closed records grouped Monday to Sunday, not a committed file; tests across the index and the API (closed hidden by default, shown with the filter, recap grouping), plus a browser check of the filter',
+        ),
+      ),
+      undefined,
+    );
+    assert.equal(
+      undoableNeed(
+        code(
+          "A coding.start_job Blue card offers Approve this job or Approve a lane (the queue's next steps on this repo, runner and model prefilled, a dollar cap and/or job count to set); the Workshop queue head offers the same; both built from Bricks parts (a new part starts in Bricks)",
+          'Browser check of the card and the queue head against the design note, screenshot in the PR',
+          '2026-12-14 (F-223-T09, owner "a for now, Telegram"): the dashboard\'s lane.approve card shows the lane with Reject only, and says it turns on by a tap in Telegram (today it still shows Approve, which the gate refuses with that reason); a test for it',
+        ),
+      ),
+      undefined,
+    );
+  });
+  it('B-467-T05: a committed test never covers a phone, printer, live or mock check', () => {
+    for (const line of [
+      'Failing test committed first; then checked on the phone',
+      'Tested on a real printer; the log is committed',
+      'Browser check of the live page, not committed',
+      'Browser test committed, run in CI; compared with the approved mock',
+      'Failing test committed first; the live service answers',
+    ])
+      assert.equal(undoableNeed(code(line, 'Unit tests')), 'check', line);
+  });
+  it('B-467-T05: an owner question with no answer yet stays open, however it says so', () => {
+    for (const words of [
+      'not yet answered',
+      'never answered',
+      "hasn't been answered",
+      'still to be answered',
+      '(a) answered 2030-01-02, (b) not answered',
+    ])
+      assert.equal(undoableNeed(code(`Owner question, ${words}: (a) or (b)?`)), 'owner', words);
+  });
   it('a browser check is a check need', () => {
     assert.equal(undoableNeed(code('Browser check of the card, screenshot in the PR')), 'check');
   });
