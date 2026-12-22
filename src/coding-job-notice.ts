@@ -16,6 +16,10 @@ export interface CodingJobNotice {
   title?: string;
   /** The queue that ran the job (`queue 2` → 2). */
   queue?: number;
+  /** F-249: the lane that started the job. */
+  lane?: string;
+  /** F-249: the owner asked for this run on a queue's job (changes asked for); no queue retries it. */
+  byOwner?: boolean;
   durationMs?: number;
   summary?: string;
   prUrl?: string;
@@ -65,7 +69,11 @@ function parts(n: CodingJobNotice) {
   const ids = n.stepId ? [n.stepId] : [n.repoId, n.jobId];
   const head = [
     EMOJI[n.outcome],
-    [...(n.queue !== undefined ? [queueName(n.queue)] : []), ...ids.map((id) => cut(id, 40))]
+    [
+      ...(n.queue !== undefined ? [queueName(n.queue)] : []),
+      ...(n.lane ? [cut(n.lane, 40)] : []),
+      ...ids.map((id) => cut(id, 40)),
+    ]
       .concat(n.title ? [cut(n.title, 120)] : [])
       .join(' · '),
   ].join(' ');
@@ -94,15 +102,26 @@ export function codingNoticeText(n: CodingJobNotice): string {
 
 /** The quiet-hours digest: one line per job (emoji, step, PR); a line with no outcome keeps its own text. */
 export function codingDigest(held: { message: string; notice?: CodingJobNotice }[], language: 'en' | 'it'): string {
-  const cut = (m: string) => (m.length > 240 ? m.slice(0, 239) + '…' : m);
-  const line = (h: (typeof held)[number]) => {
-    if (!h.notice) return cut(h.message);
-    const pr = h.notice.prUrl ? prNumber(h.notice.prUrl) : undefined;
-    return [`${EMOJI[h.notice.outcome]} ${h.notice.stepId ?? h.notice.jobId}`, ...(pr ? [`PR #${pr}`] : [])].join(
-      ' · ',
-    );
-  };
+  const line = (h: (typeof held)[number]) => (h.notice ? jobLine(h.notice) : cut(h.message, 240));
   return `${WORDS[language].digest(held.length)}\n${held.map((h) => `• ${line(h)}`).join('\n')}`;
+}
+
+function jobLine(n: CodingJobNotice): string {
+  const pr = n.prUrl ? prNumber(n.prUrl) : undefined;
+  return [`${EMOJI[n.outcome]} ${n.stepId ?? n.jobId}`, ...(pr ? [`PR #${pr}`] : [])].join(' · ');
+}
+
+/** Long enough for a closing sweep's steps after its headings. */
+const DIGEST_LINE_MAX = 1000;
+const REST = { en: '(the rest is in the inbox)', it: '(il resto è nella inbox)' };
+/** F-249-T02: any notice as one line of the daily digest; `notice` is a coding job's stored outcome, if it has one. */
+export function digestLine(message: string, notice: string | null, language: 'en' | 'it'): string {
+  const job = readCodingJobNotice(notice);
+  if (job) return jobLine(job);
+  const line = message.replace(/\s*\n\s*/g, ' ');
+  if (line.length <= DIGEST_LINE_MAX) return line;
+  // Never half of an emoji: Telegram refuses the whole message.
+  return `${line.slice(0, DIGEST_LINE_MAX).replace(/[\uD800-\uDBFF]$/, '')}… ${REST[language]}`;
 }
 
 /** A stored notice read back; anything else (or nothing) is undefined. */
