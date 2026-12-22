@@ -13,7 +13,8 @@
     "A browser test across the route and the job API committed failing first; existing pages and components only (no new Bricks component: a new one goes to Bricks first); STYLE-GUIDE tokens; axe clean; 390 px; screenshots of /coding and the Dashboard line in the PR for the owner",
     "2026-12-15 (Queue RED, #1703): validate and Windows failed on B-102 (a template comment in web/src/dashboard/shell.ts named this step's ID; removed). browser-extended's group F budget is fixed on main by #1701; test/workshop-river-live.browser.mjs passed locally after the main merge.",
     "2026-12-15 (Queue RED, #1703): merged main; the STYLE-GUIDE Workspace components line keeps this PR's /coding note and main's B-314 Pin (Unpin; Pinned / Fissati) wording.",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22: stays implemented. Missing: the visual check of the Dashboard's one line per running job, Italian and English at 1440 and 390 px. /coding itself was drawn from a build on 2026-12-22 for F-250 (both languages and widths)"
   ],
   "dependsOn": [
     "F-174-T01"
