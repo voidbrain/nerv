@@ -4,7 +4,7 @@
   "parent": "B-521",
   "title": "Accept a mock only through the feature's final owner acceptance step",
   "goal": "Accept a mock only through the feature's final owner acceptance step",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Only the feature's final acceptance step (an owner-check with ownerKind procedure that names the mock picture, or a field the rule defines) makes the panel say it matches; a closed decision owner-check does not; test/feature-mock.test.ts has the F-181 shape (a closed decision step, an open final step) failing first; the panel still reads 'Does not match the mock yet' for F-181 until F-181-T58 closes."
   ],
