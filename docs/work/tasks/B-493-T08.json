@@ -41,6 +41,10 @@
     {
       "pr": 2340,
       "note": "canary acceptance, records PR"
+    },
+    {
+      "pr": 2354,
+      "note": "recorded"
     }
   ],
   "areas": [

@@ -36,7 +36,12 @@
     "baselineAgentHours": 1
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2354,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
