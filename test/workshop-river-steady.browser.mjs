@@ -1,5 +1,5 @@
 // @ts-check
-// B-533-T01: nothing that arrives above the now line moves it. Each of the River's reads is held in turn until the rest
+// B-535-T01: nothing that arrives above the now line moves it. Each of the River's reads is held in turn until the rest
 // is drawn, then let go; then a refresh brings a new landed train and one more waiting PR. The now line stays within
 // 1 px, at 1440 and 390 px. The past is folded to the last landed train until the reader opens it. In Chrome (run
 // `npm run build` first). Neutral invented data.
