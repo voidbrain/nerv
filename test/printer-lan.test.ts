@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { execute } from '../src/executors.ts';
 import { validatePrintsConfig } from '../src/print-transfer.ts';
 import {
+  readBasePrinter,
   slicedPlateMaterial,
   startLanPrint,
   tlsPrinterConnect,
@@ -119,6 +120,25 @@ describe('F-087-T08: printer.start over the LAN', () => {
       writeFileSync(twoPlates, slicedPlate(['TPU'], { plates: 2 }));
       await assert.rejects(start(home, twoPlates, printer), /exactly one plate/);
       assert.deepEqual(printer.ports, []);
+    }));
+
+  it('F-087-T16: a start changes what a resume card is tied to, as a pause does', () =>
+    withHome(async (home, plate) => {
+      const printer = fakePrinter({ after: 'PREPARE' });
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ base: { id: 'NERV-02', name: 'T' }, prints: { printer: PRINTER } }),
+      );
+      writePrinterAccessCode(home, CODE);
+      const read = async () => (await readBasePrinter(home, printer.connect)).print!.id;
+      // No start time and no line number: a second run of the same file reads the same.
+      printer.set('PAUSE', { subtask_name: 'nerv-neutral.gcode.3mf', layer_num: 3, mc_percent: 5 });
+      const before = await read();
+      assert.equal(await read(), before);
+      printer.set('IDLE');
+      await start(home, plate, printer);
+      printer.set('PAUSE');
+      assert.notEqual(await read(), before);
     }));
 
   it('a connection that drops during the upload never gets the start command', () =>
