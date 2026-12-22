@@ -84,6 +84,7 @@ export class MisatoChat {
     const message = text.trim();
     if (!message) return '';
     const lang = this.lang();
+    this.keep();
     const conversation = this.conversation();
     const add = (progress: boolean, ...lines: (CommsLine & { cancel?: string })[]) =>
       this.add(conversation, lines, progress);
@@ -137,6 +138,7 @@ export class MisatoChat {
   /** New conversation: Misato no longer sees the earlier messages, and the floating chat starts with Maya saying so. */
   fresh(): void {
     this.start();
+    this.keep();
     this.say(freshLine(this.lang()));
   }
 
@@ -171,6 +173,10 @@ export class MisatoChat {
 
   private start(): void {
     this.conversation.set(newConversationId(crypto.getRandomValues(new Uint8Array(8))));
+  }
+
+  /** Kept for a reload once something is said: a tab that never wrote to Misato stores nothing. */
+  private keep(): void {
     try {
       sessionStorage.setItem(CONVERSATION, this.conversation());
     } catch {
