@@ -20,6 +20,7 @@ import { afterEach, describe, it } from 'node:test';
 import {
   buildHarnessPushProposal,
   defaultPrOpener,
+  detachJobHeadAsync,
   jobBranchCommits,
   jobRepoPath,
   nameOpenedPrAsync,
@@ -1475,6 +1476,28 @@ describe('B-452: a refused job leaves no worktree HEAD at an object the reposito
       assert.deepEqual(packs, [], "no pack in the job's object folder");
     },
   );
+});
+
+describe("B-452-T03: a running job's commit never breaks git in the primary repository", () => {
+  it('while the job is not yet adopted, git fetch, worktree add and rev-list over every worktree succeed', async () => {
+    const { repoPath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const worktrees = join(repoPath, '..', 'sample-repo.worktrees');
+    const worktreePath = join(worktrees, 'job-b452r');
+    git('worktree', 'add', '-q', '-b', 'coding/b452r', worktreePath, 'main');
+    await detachJobHeadAsync(worktreePath);
+    // As the claude runner's git commits: its objects in the job's private folder.
+    const env = { ...process.env, ...jobGitEnv(worktreePath) };
+    writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+    execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+    execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+    const made = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktreePath, env, encoding: 'utf8' }).trim();
+    assert.throws(() => git('cat-file', '-e', made), 'the commit is only in the private folder (B-392)');
+
+    git('fetch', '-q', 'origin');
+    git('worktree', 'add', '-q', '-b', 'other', join(worktrees, 'other'), 'main');
+    git('rev-list', '--all', '--reflog', '--indexed-objects');
+  });
 });
 
 // The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.
