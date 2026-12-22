@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-21T11:26:04.008Z",
+  "reviewed": "2026-12-22T23:22:24.095Z",
   "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
-    "AGENTS.md": "eaf8bc0a8dbbfc184b1bc74ff4fd18e56ec115bb647d0c680d15fe1c8ddd694f",
+    "AGENTS.md": "38cf3da340a4c7366dc18366df87a5be5d785984b30baf13de8d0d2b7daacad4",
     "docs/BACKLOG-RULES.md": "db76d56253b191a0178c95c55be255e48961be05f24335ffb7efc8f796df7b87",
     "docs/agents/architecture-review.md": "8ce97ccb0de183650bf4cd7f53ddeeb859c4d8eddb41e18dfdb3852115154059",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
@@ -49,8 +49,8 @@
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
-    "samples": 28,
-    "latestAt": "2026-12-21T11:26:01.862Z",
+    "samples": 29,
+    "latestAt": "2026-12-22T17:03:31.313Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -76,25 +76,25 @@
         }
       },
       "reconciliation": {
-        "samples": 28,
+        "samples": 29,
         "durationMs": {
-          "observed": 28,
+          "observed": 29,
           "missing": 0,
-          "median": 275179
+          "median": 286950
         },
         "conflicts": {
           "observed": 15,
-          "missing": 13,
+          "missing": 14,
           "median": 0
         },
         "unnecessaryPrompts": {
           "observed": 8,
-          "missing": 20,
+          "missing": 21,
           "median": 0
         },
         "repeatedContextLoads": {
           "observed": 8,
-          "missing": 20,
+          "missing": 21,
           "median": 0.5
         }
       }
@@ -104,7 +104,7 @@
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "Harness 14.9.1 reconcile (2026-12-21): the inputs changed only by template copies (tools/task-claims.mjs, tools/work-items.mjs, docs/agents/parallel-work-tasks.md: Harness B-201-T01, a claim never holds the AGENTS.md placeholder resource npm run new writes); NERV adds no rule of its own. tools/check-conventions.mjs and docs/agents/angular.md stay forked at base 14.8.1 until F-245-T01. Measurements rebuilt from the primary checkout's friction log."
+      "evidence": "B-566-T01 (2026-12-23): AGENTS.md changed by one word on a project line, the description of check:fast (roadmap to queue: no roadmap check exists since the roadmap was archived, and check:fast runs check:queue). No rule added, removed or changed. Measurements rebuilt from the primary checkout's friction log."
     }
   ]
 }

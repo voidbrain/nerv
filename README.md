@@ -2,13 +2,28 @@
 
 **Your machines, connected.** A local-first proactive personal agent built in TypeScript with an Angular frontend.
 
-## What works today (0.1 foundation)
+## What works today
 
 - **Local core & gate:** CLI and loopback HTTP/WebSocket API (`127.0.0.1:4317`) with SQLite reminders, durable inbox, restart catch-up, Misato step-by-step planning, Casper local intent review, Scrolls gate rules, and Lilith confirmed memory.
 - **Models & pilots:** Local S² routes (Ollama/LM Studio), optional Umbilical cloud route (Claude for Misato), Dummy Plug outage detection, specialist pilots, and SQLite token/cost accounting.
-- **Channels & UI:** Bilingual (EN/IT) Angular workspace and live NERV dashboard, Aoba Telegram bot, Hyuga daily briefs and proactive watches, and macOS menu-bar companion preview.
-- **Multi-base & operations:** Signed Kaji line over Tailscale, remote worker execution, `nerv nodes` discovery/inspection/bootstrap, local Mac lifecycle updates with rehearsal, CycloneDX BOM, and versioned evaluations.
+- **Channels & UI:** Bilingual (EN/IT) Angular workspace (pages below), Aoba Telegram bot, Hyuga daily briefs and proactive watches, web push in the installed app, and macOS menu-bar companion preview.
+- **Coding agents:** Queues of planned steps that run coding agents batch by batch. You approve a queue once; its next batches then start and its jobs open their pull requests without another card, until you pause or stop it or its end time comes. NERV's lander merges the pull requests you tell it to land, once their checks pass.
+- **3D printing:** Starts a sliced file on a Bambu Lab A1 over the local network, after you approve the exact file, material and printer. Asking for the printer's status and pausing or resuming a print from chat are built, but not yet confirmed on a real print.
+- **Multi-base & operations:** Signed Kaji line over Tailscale, remote worker execution, `nerv nodes` discovery/inspection/bootstrap, [updates](docs/guides/updates.md) rehearsed on a copy of your data, CycloneDX BOM, and versioned evaluations.
 - **Planned & open work:** See [the areas](docs/areas.json) (ordered across projects on the coordinator's live index) and [the backlog](https://github.com/voidbrain/nerv/blob/backlog-views/docs/BACKLOG.md) (published from `main`; `npm run work:build` then `node tools/backlog-recap.mjs` builds it locally) for upcoming milestones, platform adapters, and open features.
+
+## Pages
+
+The service serves them on `http://127.0.0.1:4317`. The commands below open a page signed in; the Workshop, Coding and Gauntlet pages are links on the full dashboard.
+
+| Page | What it is for |
+|---|---|
+| `/` | The simple page: reminders, inbox and a box for a typed or spoken request (`nerv open`) |
+| `/full` | The full dashboard (`nerv open full`) |
+| `/workshop` | Planning: the River (each queue's batches, with the Landing zone where pull requests merge), the Timeline and the solution's steps |
+| `/coding` | The coding jobs, each with its own job view |
+| `/gauntlet` | Evaluation packs, the models measured and their results |
+| `/dashboard/` | The older dashboard, which `nerv launch` still opens (`nerv open dashboard`) |
 
 ## Quick start
 
@@ -29,6 +44,8 @@ nerv doctor
 nerv remind "Renew car insurance" "2030-01-15T09:00:00+01:00"
 nerv chat "What reminders do I have?"
 nerv service install   # macOS launchd, Linux systemd --user, Windows Task Scheduler
+nerv update --check    # is a newer version available? changes nothing
+nerv update            # update the installed service (docs/guides/updates.md)
 nerv update-policy on  # scheduled automatic update: checked 20:00, applied 03:00 unless you say "aspetta" (times and notify-only mode in updatePolicy.schedule)
 ```
 
