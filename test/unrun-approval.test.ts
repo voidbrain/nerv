@@ -43,6 +43,9 @@ function setup(language: 'en' | 'it' = 'en') {
     /** The approval is recorded, NERV stops before the action runs, then starts again. */
     approveAndStop(id: string) {
       store.ledger.decide(id, 'approve', 'telegram');
+      this.restart();
+    },
+    restart() {
       store.close();
       store = open();
       store.closeUnrunApprovals();
@@ -78,6 +81,21 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
       assert.deepEqual(h.told(), [text], 'told once');
       assert.equal(h.store.list().length, 0);
     });
+
+  it('a base that starts many times in a row says it once, also for a request that stays open', () => {
+    const h = setup();
+    const owner = h.add(h.sortie(OWNER_SOURCE));
+    const chat = h.sortie(MISATO_SOURCE);
+    const id = h.add(chat);
+    h.store.ledger.note(chat, 'misato.waiting', { approvalIds: [id, h.add(chat, 'Feed the fish')] });
+    h.store.ledger.decide(owner, 'approve', 'telegram');
+    h.approveAndStop(id);
+    for (let i = 0; i < 5; i++) h.restart();
+    assert.deepEqual(h.told(), [EN, EN], 'one message for each of the two actions');
+    assert.equal(h.failed(chat).length, 1);
+    h.store.decide(id, 'approve', 'telegram');
+    assert.equal(h.store.list().length, 0, 'no late Approve runs it');
+  });
 
   it('a later tap runs nothing and reads the same words, in Telegram too', () => {
     const h = setup();
