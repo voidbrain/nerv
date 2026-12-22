@@ -19,7 +19,6 @@
     "src/river-returns.ts",
     "test/river-returns.test.ts",
     "test/sent-back.test.ts",
-    "test/workshop-river-sent-back.browser.mjs",
     "test/landing-zone.test.ts",
     "docs/work/records/F-241.md",
     "docs/work/tasks/F-241-T08.json",
@@ -28,7 +27,9 @@
     "test/landing-board.test.ts",
     "web/src/river-view.ts",
     "web/src/forecast-store.ts",
-    "web/src/live-index-card.ts"
+    "web/src/live-index-card.ts",
+    "test/workshop-river-returns.browser.mjs",
+    "test/fixtures/river-mock.mjs"
   ],
   "capabilities": [
     "bounded-edit"

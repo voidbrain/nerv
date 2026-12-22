@@ -15,6 +15,8 @@ export type ReturnTrain = Pick<LandingTrainView, 'repo' | 'number' | 'members' |
 /** A batch drawn under the now line, in the River's order, its steps with the PR each works on. */
 export interface ReturnBatch {
   id: string;
+  /** F-241-T08: only forecast, not frozen yet: it has no step's work now. */
+  planned?: boolean;
   steps: readonly { id: string; done: boolean; skipped: boolean; pr: number | null }[];
 }
 /** F-241-T08: a step with an open PR, in the live index: `busy` when a job or a live claim is on it. */
@@ -61,12 +63,14 @@ export function riverReturns(
       const id = j.stepId && (j.stepId.includes(':') ? j.stepId : `${repo}:${j.stepId}`);
       return j.pr === pr || (id && ids.has(id)) ? [id] : [];
     });
-    const to = batches.find((b) =>
-      b.steps.some(
-        (s) =>
-          working.includes(s.id) ||
-          (!s.done && !s.skipped && (ids.has(s.id) || (s.pr === pr && repoOf(s.id) === repo))),
-      ),
+    const to = batches.find(
+      (b) =>
+        !b.planned &&
+        b.steps.some(
+          (s) =>
+            working.includes(s.id) ||
+            (!s.done && !s.skipped && (ids.has(s.id) || (s.pr === pr && repoOf(s.id) === repo))),
+        ),
     );
     return { to, known, busy: working.length > 0 || known.some((s) => s.busy) };
   };

@@ -98,6 +98,8 @@ describe('F-241-T08 a PR sent back, from the reader to the River', () => {
     const row = pr({ comments: [say('CHANGES')] });
     for (const batches of [[], batch({ done: true, pr: 17 }), batch({ skipped: true })])
       assert.deepEqual(await lines(row, batches), link(null));
+    const forecast = [{ ...batch()[0]!, planned: true }];
+    assert.deepEqual(await lines(row, forecast), link(null), 'a batch only forecast does not have it now');
     assert.deepEqual(await lines(row, [], []), [], 'its step is not known');
     assert.deepEqual(await lines(row, [], null), [], 'not all was read');
     assert.deepEqual(await lines(row, [], [{ ...known[0]!, busy: true }]), [], 'fixed outside the queues');
