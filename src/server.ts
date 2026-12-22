@@ -1563,15 +1563,21 @@ export function makeServer(
               const read = await store.codingJobOutput!(jobId, offset);
               if (!read) return void res.end();
               let more = false;
-              do {
-                const part = await store.codingJobActions?.(jobId, seen);
-                more = part?.more === true;
-                if (!part || (told && !part.actions.length)) break;
-                told = true;
-                seen = part.cursor;
-                quiet = Date.now();
-                res.write(`event: actions\ndata: ${JSON.stringify(part)}\n\n`);
-              } while (more && res.writableLength < 131072);
+              // Actions that cannot be read now are asked for again next time: the words and the end go on.
+              try {
+                do {
+                  more = false;
+                  const part = await store.codingJobActions?.(jobId, seen);
+                  if (!part || (told && !part.actions.length)) break;
+                  more = part.more;
+                  told = true;
+                  seen = part.cursor;
+                  quiet = Date.now();
+                  res.write(`event: actions\ndata: ${JSON.stringify(part)}\n\n`);
+                } while (more && res.writableLength < 131072);
+              } catch {
+                /* next time */
+              }
               if (read.text || read.offset !== offset) {
                 offset = read.offset;
                 quiet = Date.now();

@@ -306,12 +306,17 @@ const kept = (s: string, n = 600) => {
   return text.length > n ? '…' + text.slice(-n) : text;
 };
 
+/** A longer line of claude's stream, in characters, is passed over: no message NERV reads is near it. */
+const LINE_BOUND = 16 * 1024 * 1024;
+
 /**
  * F-216-T02: reads `claude --output-format stream-json`, one message a line. `end` gives the last message, the run's
- * result, or what came that is no message when there is none.
+ * result, and what came that is no message.
  */
 function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: unknown) => void) {
-  let pending = '';
+  // The line so far, joined only when it ends: joining it at each chunk takes long for a long one.
+  let pending: string[] = [];
+  let length = 0;
   let result = '';
   let other = '';
   const line = (text: string) => {
@@ -325,21 +330,39 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
       return;
     }
     if (message?.type === 'result') result = text;
-    onMessage?.(message);
+    try {
+      onMessage?.(message);
+    } catch {
+      /* One message that cannot be read costs its action, not the run. */
+    }
     const content = message?.type === 'assistant' ? message.message?.content : undefined;
     if (Array.isArray(content))
-      for (const block of content as { type?: string; text?: string }[])
-        if (block.type === 'text' && block.text) onOutput?.(`${block.text}\n`);
+      for (const block of content as ({ type?: unknown; text?: unknown } | null)[])
+        if (block?.type === 'text' && typeof block.text === 'string' && block.text) onOutput?.(`${block.text}\n`);
+  };
+  const hold = (part: string) => {
+    length += part.length;
+    if (length > LINE_BOUND) pending = [];
+    else pending.push(part);
+  };
+  const lineEnd = () => {
+    const text = pending.join('');
+    pending = [];
+    length = 0;
+    line(text);
   };
   return {
     feed(chunk: string): void {
-      const lines = (pending + chunk).split('\n');
-      pending = lines.pop()!;
-      lines.forEach(line);
+      const [first, ...rest] = chunk.split('\n');
+      hold(first!);
+      for (const part of rest) {
+        lineEnd();
+        hold(part);
+      }
     },
-    end(): string {
-      line(pending);
-      return result || other;
+    end(): { result: string; other: string } {
+      lineEnd();
+      return { result, other };
     },
   };
 }
@@ -436,7 +459,8 @@ export function createAgentRunner(
       });
       child.on('close', (code) => {
         errors.end();
-        if (claude) stdout = claude.end();
+        const read = claude?.end();
+        if (read) stdout = read.result || read.other;
         const back = done();
         if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
@@ -461,9 +485,12 @@ export function createAgentRunner(
         const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
         if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`));
         if (code !== 0) {
+          const said = errors.read(0).text.trim();
+          // Without a result, what claude printed may be a message cut in the middle: stderr says why it failed.
+          const why = read && !read.result ? said || stdout : stdout || said;
           return resolve({
             testPassed: false,
-            testSummary: `${kind} exit ${code}: ${kept((stdout || errors.read(0).text).trim())}`,
+            testSummary: `${kind} exit ${code}: ${kept(why.trim())}`,
             tokens: 0,
             costUsd: 0,
           });

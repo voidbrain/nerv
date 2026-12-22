@@ -46,7 +46,7 @@ const TAIL = 1000;
 const TITLE = 300;
 /** Files and failing tests listed per action. */
 const LISTED = 20;
-/** One part of a read, in characters: a page holds the largest part whole (readOutputEvents' bound). */
+/** One part of a read, in bytes: within what the processes pass on (64 KB) and what the page holds (readOutputEvents). */
 const PART = 32 * 1024;
 const TEST_COMMAND = /\b(?:npm (?:run )?test|node --test|pytest|jest|vitest|cargo test|go test)\b/;
 const SEARCH_TOOLS = new Set(['Grep', 'Glob']);
@@ -68,7 +68,7 @@ const resultText = (content: unknown): string =>
   typeof content === 'string'
     ? content
     : Array.isArray(content)
-      ? content.map((c) => str((c as { text?: unknown }).text)).join('\n')
+      ? content.map((c) => str((c as { text?: unknown } | null)?.text)).join('\n')
       : '';
 
 /**
@@ -136,10 +136,11 @@ export class JobEventParser {
       out.push(event);
       this.told?.(event, id);
     };
-    for (const block of content as Block[]) {
-      if (block.type === 'text' && m?.type === 'assistant' && block.text?.trim()) {
+    for (const block of content as (Block | null)[]) {
+      if (!block) continue;
+      if (block.type === 'text' && m?.type === 'assistant' && str(block.text).trim()) {
         const at = this.now();
-        const title = redactOutput(block.text.trim()).slice(0, 200);
+        const title = redactOutput(str(block.text).trim()).slice(0, 200);
         add({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
       } else if (block.type === 'tool_use' && block.id) {
         const call = { name: str(block.name), input: block.input ?? {}, start: this.now() };
@@ -306,8 +307,11 @@ export class JobEvents {
 
   /** `id`: the call the action belongs to; told again with the same one, the action changes in its place. */
   add(event: JobEvent, id?: string): void {
-    const clean = redactEvent(event);
-    const bytes = JSON.stringify(clean).length;
+    let listed = LISTED;
+    let clean = redactEvent(event, listed);
+    // A part holds at least one action whole: one too large for it, with its odd characters, lists fewer.
+    while (size(clean) > PART && listed) clean = redactEvent(event, (listed >>= 1));
+    const bytes = size(clean);
     const known = id === undefined ? undefined : this.kept.find((k) => k.id === id);
     if (known) {
       this.bytes += bytes - known.bytes;
@@ -331,8 +335,8 @@ export class JobEvents {
   /** F-216-T02: what is new or changed after `cursor`, oldest change first, up to one part. */
   since(cursor: number): JobActionsRead {
     const changed = this.kept.filter((k) => k.change > cursor).sort((a, b) => a.change - b.change);
-    let size = 0;
-    const part = changed.filter((k, i) => (size += k.bytes) <= PART || i === 0);
+    let total = 0;
+    const part = changed.filter((k) => (total += k.bytes) <= PART);
     return {
       actions: part.map((k) => ({ seq: k.seq, ...k.event })),
       cursor: part.at(-1)?.change ?? cursor,
@@ -350,19 +354,22 @@ export class JobEvents {
   }
 }
 
-function redactEvent(e: JobEvent): JobEvent {
+const size = (e: JobEvent): number => Buffer.byteLength(JSON.stringify(e));
+
+function redactEvent(e: JobEvent, listed: number): JobEvent {
   const d = e.details;
   const r = e.result;
   return {
     ...e,
     title: redactOutput(e.title).slice(0, TITLE),
+    foldKey: redactOutput(e.foldKey).slice(0, TITLE),
     ...(d
       ? {
           details: {
             ...(d.command !== undefined ? { command: redactOutput(d.command).slice(0, TAIL) } : {}),
             ...(d.outputTail !== undefined ? { outputTail: redactOutput(d.outputTail).slice(-TAIL) } : {}),
             ...(d.diff !== undefined ? { diff: redactOutput(d.diff).slice(0, TAIL) } : {}),
-            ...(d.files ? { files: d.files.slice(0, LISTED).map((f) => redactOutput(f).slice(0, TITLE)) } : {}),
+            ...(d.files ? { files: d.files.slice(0, listed).map((f) => redactOutput(f).slice(0, TITLE)) } : {}),
           },
         }
       : {}),
@@ -370,7 +377,7 @@ function redactEvent(e: JobEvent): JobEvent {
       ? {
           result: {
             ...r,
-            failing: r.failing.slice(0, LISTED).map((f) => ({
+            failing: r.failing.slice(0, listed).map((f) => ({
               name: redactOutput(f.name).slice(0, TITLE),
               message: redactOutput(f.message).slice(0, TITLE),
             })),
