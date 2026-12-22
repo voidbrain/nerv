@@ -17,6 +17,7 @@ import { NODE_FLAGS } from '../src/process-client.ts';
 import { lifecycleNode, renderService } from '../src/service.ts';
 import { outsideUpdaterDeps } from '../src/nerv-update.ts';
 import { noticeStopped } from '../src/updater-notice.ts';
+import { UPDATER_RESULT } from '../src/updater-result.ts';
 import { readUpdaterStatus } from '../src/updater-status.ts';
 import type { UpdateAvailability } from '../src/update-availability.ts';
 
@@ -306,6 +307,50 @@ test('B-555-T02: NERV stays stopped when it cannot prove that nothing changed', 
   }
 });
 
+test(
+  'B-555-T02: the stop of the update does not finish: NERV is called stopped only when it has left',
+  supported,
+  async () => {
+    for (const fault of ['no answer, gone', 'a process stays', 'still there'] as const) {
+      const { f, update, runs } = await runningService();
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+      try {
+        if (fault === 'a process stays') f.setPids([child.pid!]);
+        f.setBeforeCommand((step) => {
+          if (step !== 'unregister' || fault === 'a process stays') return;
+          if (fault === 'no answer, gone') f.setManager(false);
+          throw new CommandUnfinished('Neutral timeout');
+        });
+        const result = await update();
+        assert.equal(result.outcome, 'uncertain', `${fault}: ${JSON.stringify(result)}`);
+        assert.match(result.recovery.join('\n'), /--release-stop/);
+        const gone = fault !== 'still there';
+        assert.equal(await runs(), !gone);
+        assert.equal(result.stopped, gone ? true : undefined, fault);
+        assert.equal(/^NERV is stopped/.test(result.recovery[0]!), gone, fault);
+      } finally {
+        child.kill();
+        f.close();
+      }
+    }
+  },
+);
+
+test('B-555-T02: refused before the stop: NERV is said to run only when it does', supported, async () => {
+  for (const running of [true, false]) {
+    const { f, update } = await runningService();
+    try {
+      if (!running) f.setManager(false);
+      const result = await update({ shortOfSpace: () => 'Neutral: the disk is full.' });
+      assert.equal(result.outcome, 'refused');
+      assert.match(result.recovery[0]!, /^Nothing was stopped/);
+      assert.equal(/NERV keeps running/.test(result.recovery[0]!), running);
+    } finally {
+      f.close();
+    }
+  }
+});
+
 test('B-555-T02: a command that is given up on says so by its class', supported, async () => {
   await assert.rejects(
     command(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], undefined, 50),
@@ -439,13 +484,15 @@ test('B-555-T02: a standby base never calls the Bot API, not even to say that it
  * The commands NERV itself runs: `nodes self-update` is what the service starts at 04:00 and for Update now. launchctl,
  * ps and git are stand-ins on PATH, and the sandbox refuses the real launchctl, so the machine's own NERV is out of reach.
  */
-for (const [args, starts] of [
-  [['nodes', 'self-update', '--revision', NEXT], true],
-  [['update'], true],
-  [['nodes', 'self-update', '--revision', NEXT], false],
+for (const [args, starts, unwritable] of [
+  [['nodes', 'self-update', '--revision', NEXT], true, false],
+  [['update'], true, false],
+  [['nodes', 'self-update', '--revision', NEXT], false, false],
+  [['nodes', 'self-update', '--revision', NEXT], false, true],
+  [['update'], false, true],
 ] as const)
   test(
-    `B-555-T01 the join: nerv ${args.slice(0, 2).join(' ')} ${starts ? 'leaves NERV running when the trial refuses' : 'tells the phone when NERV does not start again'}`,
+    `B-555-T01 the join: nerv ${args.slice(0, 2).join(' ')} ${starts ? 'leaves NERV running when the trial refuses' : 'tells the phone when NERV does not start again'}${unwritable ? ', also when its result cannot be written' : ''}`,
     macOnly,
     async () => {
       const m = await movedHost();
@@ -523,6 +570,7 @@ esac`,
             }),
           );
         });
+        if (unwritable) mkdirSync(join(c.home, `${UPDATER_RESULT}.tmp`));
         const told: { path: string; body: string }[] = [];
         const telegram = createServer((req, res) => {
           let body = '';
