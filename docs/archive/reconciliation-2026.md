@@ -1485,6 +1485,9 @@ Merge train #2442: #2431, #2437, merged together from main and tested by one CI 
 
 Merge train #2454: #2390, #2422, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-22 — 13 archive entries whole again (#2458)
+
+Records only: merges of entries added at the same place had kept their shared lines once, so B-049, B-058, B-071, B-082, B-137, B-151, B-168, B-372, F-021, F-075, F-123, F-125 and F-132 had lost lines to a neighbour (project-harness B-219). Each is back as it was before its merge, F-015 between B-058 and F-075 too, with every line main had kept; the PR names the source commit of each.
 ## 2026-12-22 — merge train #2457
 
 Merge train #2457: #2435, #2439, #2262, #2443, #2445, #2450, #2453, #2451, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
