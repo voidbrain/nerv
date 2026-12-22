@@ -438,6 +438,59 @@ test('F-265-T03: another launchd file with its label or folder refuses the id', 
   await assert.rejects(add(p), /two launchd files/);
 });
 
+test('F-265-T03: comment and CDATA marks in another launchd file hide nothing', posix, async (t) => {
+  const p = place(t);
+  installStandIn(p.userHome);
+  const other = join(p.userHome, 'daemons/other.plist');
+  const label = '<string>com.voidbrain.standin</string>';
+  for (const text of [
+    `<string><![CDATA[<!--]]></string>${label}<!-- x -->`,
+    `<!-- <![CDATA[ -->${label}<!-- ]]> -->`,
+    `<!-- a <!-- b -->${label}`,
+    `<!-<!-- x -->- ${label} -->`,
+    '<string>com.voidbrain.<!-- a --><!-- b -->standin</string>',
+    `<!-- never closed ${label}`,
+    `<![CDATA[ never closed ${label}`,
+  ]) {
+    writeFileSync(other, text);
+    await assert.rejects(add(p), /other\.plist/, text);
+  }
+  // Marks that are not XML: nobody can say what launchd makes of them, so the owner is told.
+  for (const text of ['<string>x</string><!-- never closed', '<![CDATA[ never closed', '<string>a <! b</string>']) {
+    writeFileSync(other, text);
+    const told = terminal(p, 'standin');
+    await runApps(['add', 'standin'], told.io);
+    assert.match(told.text(), /Not checked.*other\.plist/, text);
+  }
+  writeFileSync(other, '<!DOCTYPE plist PUBLIC "x" "y"><!-- com.voidbrain.standin --><string>org.other</string>');
+  const fine = terminal(p, 'standin');
+  await runApps(['add', 'standin'], fine.io);
+  assert.doesNotMatch(fine.text(), /Not checked/, 'a comment names nothing that runs');
+});
+
+test("F-265-T03: a variable must begin with the id's own name", posix, async (t) => {
+  const p = place(t);
+  const variable = (name: string) =>
+    installStandIn(p.userHome, {
+      keys: { EnvironmentVariables: `<dict><key>${name}</key><string>x</string></dict>` },
+    });
+  for (const name of [
+    'STANDIN_',
+    'STANDIN',
+    'STANDINS_A',
+    'standin_A',
+    'STANDIN_a',
+    'STANDIN_A.B',
+    'XSTANDIN_A',
+    '.*_A',
+  ]) {
+    variable(name);
+    await assert.rejects(add(p), /is not allowed/, name);
+  }
+  variable('STANDIN_A_2');
+  await add(p);
+});
+
 test('F-265-T03: an always-on app lives in LaunchAgents', posix, async (t) => {
   const p = place(t);
   installStandIn(p.userHome, { runs: 'always' });
