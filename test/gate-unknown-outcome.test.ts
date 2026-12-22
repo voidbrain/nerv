@@ -146,6 +146,20 @@ test('B-542: a gate that failed before the action was sent says that nothing ran
   }
 });
 
+test('B-542: a process that is gone before the action was sent also says that nothing ran', async () => {
+  const t = await setup([add('Renew the car insurance'), { reply: 'The gate is down.' }]);
+  try {
+    t.first('actions.preview', async () => {
+      throw new Error('nervous process unavailable.');
+    });
+    const out = await t.runtime.chat(EN);
+    assert.match(out.steps[0]?.reason ?? '', /was not started/);
+    assert.deepEqual(await titles(t.runtime), []);
+  } finally {
+    await t.close();
+  }
+});
+
 test('B-542: a read whose answer was lost may be read again', async () => {
   const list = { action: { tool: 'reminders.list', args: {} } };
   const t = await setup([list, list, { reply: 'You have no reminders.' }]);

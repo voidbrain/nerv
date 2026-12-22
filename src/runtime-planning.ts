@@ -121,8 +121,13 @@ function gateFailure(e: unknown, isRead: boolean): string {
   // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
   if (e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE) return e.message;
   if (e instanceof ActionStillRunning || e instanceof ActionOutcomeUnknown) return isRead ? READ_LOST : GATE_UNKNOWN;
-  // Timed out, queue full or not ready before the action was sent; a plain error is a process that is gone.
-  if (!(e instanceof RpcFault) || [-32001, -32004, -32006].includes(e.code)) return GATE_NOT_STARTED;
+  // Before the action was sent: timed out, queue full, not ready, or the process is gone (process-client.ts). Any other
+  // plain error is the gate refusing the action's shape, which may ask the cloud (F-155-T03).
+  const notStarted =
+    e instanceof RpcFault
+      ? [-32001, -32004, -32006].includes(e.code)
+      : e instanceof Error && e.message.endsWith(' process unavailable.');
+  if (notStarted) return GATE_NOT_STARTED;
   return GATE_MALFORMED;
 }
 /** The recorded error of an answer that was not one JSON action, question or reply: its repeat is invalid-after-repair. */
