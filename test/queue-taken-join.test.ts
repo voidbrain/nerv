@@ -15,6 +15,7 @@ import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { Runtime } from '../src/runtime.ts';
+import { readTaken } from '../src/step-taken.ts';
 
 const T = (n: number) => `alpha:F-001-T0${n}`;
 const node = (id: string): WorkGraphNode =>
@@ -43,7 +44,12 @@ interface Github {
 }
 
 /** Approves queue 1's batch of `steps` and runs one more pass; the steps started, and what the queue says. */
-async function pass(steps: string[], github: Github, language: 'en' | 'it' = 'en') {
+async function pass(
+  steps: string[],
+  github: Github,
+  language: 'en' | 'it' = 'en',
+  taken?: QueueSupervisorDeps['taken'],
+) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-taken-'));
   const bin = join(home, 'bin');
   mkdirSync(bin);
@@ -78,6 +84,7 @@ else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
     let approved = false;
     const supervisor = new QueueSupervisor({
       ...real,
+      ...(taken ? { taken } : {}),
       db,
       settings: () => ({ queues: 1 }),
       nodes: async () => steps.map(node),
@@ -150,6 +157,39 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     const r = await pass([T(1)], { prs: [{ ...jobPr, files: [{ path: 'docs/a.md' }] }] });
     assert.deepEqual(r.started, []);
     assert.match(r.wait, /PR #582/);
+  });
+
+  it('any open PR that names the step holds it: docs only, on any branch, by its title or its branch', async () => {
+    const docs = { number: 90, files: [{ path: 'docs/a.md' }] };
+    for (const pr of [
+      { ...docs, title: 'docs(F-001-T01): the invented notes', headRefName: 'docs/notes' },
+      { ...docs, title: 'Invented notes', headRefName: 'docs/f-001-t01-notes' },
+      { ...docs, title: 'Records: alpha:F-001-T01 ready', headRefName: 'records' },
+    ]) {
+      const r = await pass([T(1)], { prs: [pr] });
+      assert.deepEqual(r.started, [], pr.title);
+      assert.match(r.wait, /F-001-T01 is already in PR #90/);
+    }
+  });
+
+  it("a title that names another repository's step of the same ID holds nothing here", async () => {
+    const pr = { ...jobPr, title: 'Adopt beta:F-001-T01 here', headRefName: 'feat/adopt' };
+    assert.deepEqual((await pass([T(1)], { prs: [pr] })).started, [T(1)]);
+  });
+
+  it('a read that times out says so in plain words, in en and it, never the command', async () => {
+    const slow = (repo: string) =>
+      readTaken(repo, async (args) => {
+        if (args[0] === 'pr') return '[]';
+        throw Object.assign(new Error(`Command failed: gh ${args.join(' ')}`), { killed: true, stderr: '' });
+      });
+    const en = await pass([T(1)], {}, 'en', slow);
+    assert.deepEqual(en.started, []);
+    assert.match(en.wait, /alpha.*GitHub did not answer in time/);
+    assert.doesNotMatch(en.wait, /gh api|Command failed/);
+    const it = await pass([T(1)], {}, 'it', slow);
+    assert.deepEqual(it.started, []);
+    assert.match(it.wait, /alpha.*GitHub non ha risposto in tempo/);
   });
 
   it('a step claimed since the index was built is not started: the queue takes the next step', async () => {
