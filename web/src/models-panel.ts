@@ -376,7 +376,10 @@ export class ModelsPanel {
 
   protected readonly consultantOptions = computed<ComboboxOption[]>(() => {
     const current = this.consultantValue();
-    const opts: ComboboxOption[] = [{ value: CONSULTANT_OFF, label: this.t().mdlConsultantOff }];
+    // B-525: bx-combobox lists ungrouped options after grouped ones and keeps groups in the order given, so Off
+    // takes a first group of its own to stay on top.
+    const off = this.t().mdlConsultantOff;
+    const opts: ComboboxOption[] = [{ value: CONSULTANT_OFF, label: off, group: off }];
     opts.push(...this.modelOptions());
     if (current && current !== CONSULTANT_OFF && !opts.some((o) => o.value === current)) {
       const colon = current.indexOf(':');

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-459",
-  "kind": "bug",
-  "title": "Workshop River browser test: axe colour contrast comes back undecided on overlapped River elements in CI",
-  "priority": "P3",
-  "opened": "2026-12-18",
-  "reviewed": "2026-12-18"
-}
