@@ -211,9 +211,11 @@ test(
           assert.deepEqual([row.state, row.buttons], ['unfinished', ['back']], where);
           assert.equal(row.back?.version, '1.2.0');
           assert.equal((await m.runner.start('standin')).status, 409, 'NERV starts nothing');
-          const written = saved(m);
+          let written = saved(m);
           if (then && (await killAt(m, then, 'back')) && then !== 'done') {
             assert.equal((await shown(m)).state, 'unfinished', where);
+            // Such a login can be the new version's first run: what it saves then is its own too.
+            if (runs === 'always' && existsSync(m.agent) && readFileSync(m.agent, 'utf8') !== agent) written = 'new';
             login(m, runs);
           }
           if (then !== 'done') await job(m).run('standin', 'back');
@@ -621,23 +623,25 @@ const add = (m: Mac) =>
   });
 
 test('F-265-T07: registering again never closes a way back that is not done', posix, async (t) => {
-  const m = mac(t);
-  await start(m);
-  await killAt(m, 'try');
-  m.broken = NEWER;
-  m.loaded = null;
-  await job(m, { copy: () => Promise.reject(Error('disk full')) }).run('standin', 'back');
-  assert.ok(!existsSync(join(m.base, 'data')), 'its data is still aside');
-  const before = readApps(m.place.home);
-  await assert.rejects(add(m), (e: Error) => {
-    assert.match(e.message, /tap Put back/);
-    for (const part of ['snapshots/', 'data-set-aside-', 'app-updates/standin.json'])
-      assert.ok(e.message.includes(part));
-    return true;
-  });
-  assert.deepEqual([(await shown(m)).buttons, readApps(m.place.home)], [['back'], before]);
-  await job(m).run('standin', 'back');
-  assert.equal(saved(m), 'old');
+  for (const runs of ['on-demand', 'always'] as const) {
+    const m = mac(t, runs);
+    await start(m);
+    await killAt(m, 'try');
+    m.broken = NEWER;
+    m.loaded = null;
+    await job(m, { copy: () => Promise.reject(Error('disk full')) }).run('standin', 'back');
+    assert.ok(!existsSync(join(m.base, 'data')), 'its data is still aside');
+    const before = readApps(m.place.home);
+    await assert.rejects(add(m), (e: Error) => {
+      assert.match(e.message, /tap Put back/);
+      for (const part of ['snapshots/', 'data-set-aside-', 'app-updates/standin.json'])
+        assert.ok(e.message.includes(part));
+      return true;
+    });
+    assert.deepEqual([(await shown(m)).buttons, readApps(m.place.home)], [['back'], before]);
+    await job(m).run('standin', 'back');
+    assert.equal(saved(m), 'old');
+  }
 });
 
 test('F-265-T07: registering again ends an update that stopped before its way back', posix, async (t) => {

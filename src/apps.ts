@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import {
   appendFileSync,
   closeSync,
@@ -564,6 +565,21 @@ export function writeWhole(path: string, text: string, mode = 0o600): void {
     fsyncSync(folder);
   } finally {
     closeSync(folder);
+  }
+}
+/**
+ * F-265-T07: reads, changes and writes apps.json with no other process of NERV between: two updates can end at once.
+ * SQLite's lock on an empty file is the system's own, so a process that dies leaves none behind.
+ */
+export function changeApps(home: string, change: (apps: Map<string, AppEntry>) => void): void {
+  const lock = new DatabaseSync(join(home, 'apps-json.lock'), { timeout: 5000 });
+  try {
+    lock.exec('BEGIN EXCLUSIVE');
+    const apps = readApps(home);
+    change(apps);
+    writeApps(home, apps);
+  } finally {
+    lock.close();
   }
 }
 export const writeApps = (home: string, apps: Map<string, AppEntry>): void =>

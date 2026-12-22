@@ -43,6 +43,7 @@ export class AppRunner {
   readonly #failed = new Set<string>();
   readonly #watches = new Set<Promise<void>>();
   readonly #launching = new Set<string>();
+  readonly #unread = new Set<string>();
 
   constructor(
     place: AppsPlace,
@@ -74,7 +75,14 @@ export class AppRunner {
     const answer = await appRows(this.place, this.probes, platform, (id) => this.work(id));
     for (const { id, kind, state } of answer.apps)
       if (kind === 'mac' && state === 'running' && isOpen(readRecord(this.place.home, id)?.phase ?? 'done'))
-        await this.#locked(id, 'start', async (_, row) => ({ status: 200, row }));
+        try {
+          await this.#locked(id, 'start', async (_, row) => ({ status: 200, row }));
+          this.#unread.delete(id);
+        } catch (e) {
+          // One app's trouble hides no other app; the page asks often, so it is written once.
+          if (!this.#unread.has(id)) this.#log(id, `not looked at: ${e instanceof Error ? e.message : String(e)}`);
+          this.#unread.add(id);
+        }
     return answer;
   }
   /** Resolves when every start has its result. */
@@ -226,8 +234,8 @@ export class AppRunner {
           return { status: 202, row: await this.#look(app) };
         await this.#pause(200);
       }
-      this.#log(id, `${what} asked by a tap: its job did not begin`);
-      return { status: 502, row, error: 'Its update did not begin.' };
+      this.#log(id, `${what} asked by a tap: its job did not begin in ${JOB_LIMIT_MS / 1000} seconds`);
+      return { status: 502, row, error: 'It has not begun yet. This Mac may be busy: it may still start.' };
     } finally {
       this.#launching.delete(id);
     }

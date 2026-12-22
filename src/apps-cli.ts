@@ -3,6 +3,7 @@ import {
   IDLE_MINUTES,
   appBase,
   appsPlace,
+  changeApps,
   checkAppId,
   checkRoom,
   checkSite,
@@ -10,14 +11,21 @@ import {
   isIdleTime,
   logApp,
   readApps,
-  writeApps,
   type AppEntry,
   type AppsPlace,
   type InstalledApp,
 } from './apps.ts';
 import { lockHolder } from './apps-lock.ts';
 import { appRows, askLaunchd, macProbes, type Probes } from './apps-state.ts';
-import { isOpen, jobLabel, readRecord, updateWork, writeRecord } from './apps-update-record.ts';
+import {
+  isOpen,
+  jobLabel,
+  readRecord,
+  updateFile,
+  updateWork,
+  writeRecord,
+  type UpdateRecord,
+} from './apps-update-record.ts';
 import { UpdateJob } from './apps-update.ts';
 import { readConfig } from './config.ts';
 
@@ -92,6 +100,25 @@ function describe(
   for (const line of lines) io.print(line);
 }
 
+/** The last update's record, unless the app's data may still be aside: a registration would leave the app without it. */
+function lastUpdate({ place }: AppsTerminal, id: string): UpdateRecord | undefined {
+  const [base, file] = [appBase(place, id), updateFile(place.home, id, 'json')];
+  const byHand = (where: string) =>
+    `Its data can be in ${where}: put the right one in ${base}/data yourself, move ${file} away, and run this again.`;
+  let last: UpdateRecord | undefined;
+  try {
+    last = readRecord(place.home, id);
+  } catch (e) {
+    throw new Error(`${(e as Error).message} ${byHand(`${base}/data, ${base}/snapshots or ${base}/data-set-aside-…`)}`);
+  }
+  if (last?.phase === 'back')
+    throw new Error(
+      `${id} is only half put back: tap Put back on its card.` +
+        (last.ownData ? ` If that keeps failing: ${byHand(`${base}/${last.snapshot} or ${base}/${last.aside}`)}` : ''),
+    );
+  return last;
+}
+
 async function add(io: AppsTerminal, id: string): Promise<void> {
   const { place } = io;
   if (io.platform !== 'darwin')
@@ -100,18 +127,20 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   const look = async () => {
     const apps = readApps(place.home);
     if (apps.get(id)?.kind === 'site') throw new Error(`${id} is a website: remove it first.`);
+    // First: halfway back, an always-on app has no launchd file to look at.
+    const last = lastUpdate(io, id);
     const installed = inspectApp(place, id);
     const unread = checkRoom(place, installed, apps, io.nervPorts());
     const loaded = await askLaunchd(io.probes, place.uid, id);
     if (loaded && loaded.path !== installed.agent)
       throw new Error(`launchd has ${id} loaded from another file: ${loaded.path}`);
-    return { apps, installed, unread };
+    return { apps, installed, unread, last };
   };
   const shown = await look();
   describe(io, shown.installed, shown.unread);
   if (!(await confirmed(io, id))) return;
   // The yes is for what was printed: look again, and write only the same thing.
-  const { apps, installed } = await look();
+  const { apps, installed, last } = await look();
   await notUpdating(io, id);
   const { app, current, fingerprint } = installed;
   if (
@@ -130,9 +159,8 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
           ...(before.previous && before.current === current ? { previous: before.previous } : {}),
         }
       : {};
-  save(io, apps, { kind: 'mac', id, app, current, fingerprint, ...kept });
+  save(io, { kind: 'mac', id, app, current, fingerprint, ...kept });
   // The owner registered the app as it is now: there is nothing to put back any more.
-  const last = readRecord(place.home, id);
   if (last && isOpen(last.phase)) writeRecord(place.home, { ...last, phase: 'done' });
 }
 
@@ -146,8 +174,8 @@ async function notUpdating(io: AppsTerminal, id: string): Promise<void> {
 const logged = (io: AppsTerminal, id: string, what: string): string =>
   logApp(io.place.home, id, what, io.probes.now()) ? '' : ', but not logged: NERV cannot write its service.log';
 
-function save(io: AppsTerminal, apps: Map<string, AppEntry>, entry: AppEntry): void {
-  writeApps(io.place.home, apps.set(entry.id, entry));
+function save(io: AppsTerminal, entry: AppEntry): void {
+  changeApps(io.place.home, (apps) => apps.set(entry.id, entry));
   const what =
     entry.kind === 'site'
       ? new URL(entry.address).origin // the rest of an address can hold a key
@@ -172,7 +200,7 @@ async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<vo
     `${site.icon ? site.icon + ' ' : ''}${site.name} (${id}): a link to ${site.address}. NERV runs nothing for it.`,
   );
   if (site.what) io.print(`On its card: ${site.what.en} / ${site.what.it}`);
-  if (await confirmed(io, id)) save(io, readApps(io.place.home), site);
+  if (await confirmed(io, id)) save(io, site);
 }
 
 /** F-265-T06: how long an on-demand app may stay unused; the card has no control for it. */
@@ -185,7 +213,11 @@ async function setIdle(io: AppsTerminal, id: string, time: string): Promise<void
   if (entry?.kind !== 'mac') throw new Error(`No app ${id} on this Mac: nerv apps lists them.`);
   if (time !== 'always' && entry.app.runs === 'always')
     throw new Error(`${entry.app.name} is always on: macOS starts it at every login, so NERV does not stop it.`);
-  writeApps(io.place.home, apps.set(id, { ...entry, idleMinutes: time === 'always' ? null : Number(time) }));
+  const idleMinutes = time === 'always' ? null : Number(time);
+  changeApps(io.place.home, (now) => {
+    const app = now.get(id);
+    if (app?.kind === 'mac') now.set(id, { ...app, idleMinutes });
+  });
   const what = time === 'always' ? 'stays on until you stop it' : `stops after ${time} minutes without use`;
   io.print(`${entry.app.name} ${what}${logged(io, id, `${what}, set in a terminal`)}.`);
 }
@@ -212,9 +244,9 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     if (!mac) io.print('Apps on this machine need a Mac.');
   } else if (sub === 'remove' && id && !rest.length) {
     await notUpdating(io, id);
-    const apps = readApps(io.place.home);
-    if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
-    writeApps(io.place.home, apps);
+    changeApps(io.place.home, (apps) => {
+      if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
+    });
     const unlogged = logged(io, id, 'removed in a terminal');
     io.print(
       `${id} is no longer registered${unlogged}. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,

@@ -33,11 +33,11 @@ import {
 import {
   agentPath,
   appBase,
+  changeApps,
   checkOwned,
   inspectApp,
   logApp,
   readApps,
-  writeApps,
   writeWhole,
   type AppsPlace,
   type MacApp,
@@ -116,10 +116,11 @@ function movedAgent(text: string, from: string, to: string): string {
 }
 
 function setCurrent(place: AppsPlace, r: UpdateRecord): void {
-  const apps = readApps(place.home);
-  const app = apps.get(r.id);
-  if (app?.kind !== 'mac') throw new UpdateFailed('state', 'it is not registered');
-  writeApps(place.home, apps.set(r.id, { ...app, current: r.to, previous: r.from }));
+  changeApps(place.home, (apps) => {
+    const app = apps.get(r.id);
+    if (app?.kind !== 'mac') throw new UpdateFailed('state', 'it is not registered');
+    apps.set(r.id, { ...app, current: r.to, previous: r.from });
+  });
 }
 /** Under the lock: the app was seen Running from the new version after its update was killed, so the update worked. */
 export function keepNew(place: AppsPlace, id: string): void {
@@ -383,6 +384,8 @@ export class UpdateJob {
       const text = existsSync(agent) ? readFileSync(agent, 'utf8') : undefined;
       if (text !== undefined && text !== r.agent && text !== moved) throw new UpdateFailed('changed', agent);
       if (!look(join(base, r.from, 'app.json'))) throw new UpdateFailed('missing', join(base, r.from));
+      // Ended before the launchd file changed: the new version never ran, so what was saved since stays.
+      if (r.phase === 'switch' && text === r.agent) r.setAside = true;
       const restored = r.setAside && look(data);
       if (r.hadData && !restored && !look(snapshot)) throw new UpdateFailed('missing', snapshot);
       for (const path of [data, aside, snapshot]) checkOwned(this.#place, path, true);
@@ -391,7 +394,7 @@ export class UpdateJob {
       await this.#write(r, 'back');
       await this.#stop(app);
       await between('back: stopped');
-      if (app.app.runs === 'always' && text === moved) {
+      if (app.app.runs === 'always' && text !== undefined) {
         // No login may start it before its data is back; its text is in the record.
         rmSync(agent);
         flushFolder(dirname(agent));
@@ -414,7 +417,7 @@ export class UpdateJob {
       await between('back: file');
       const { previous: _previous, ...rest } = app;
       const before: MacApp = { ...rest, current: r.from, ...(r.previous ? { previous: r.previous } : {}) };
-      writeApps(this.#place.home, readApps(this.#place.home).set(r.id, before));
+      changeApps(this.#place.home, (apps) => apps.set(r.id, before));
       await between('back: apps.json');
       if (r.ran) await this.#start(before).catch((e: unknown) => this.#log(r.id, `put back, but ${said(e)}`));
       await this.#write(r, 'done');
