@@ -30,7 +30,8 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   the private pipe it was started with. This replaces the first plan, a Unix socket in NERV's data folder: any program
   of the same user could have opened that socket, and none can open the pipe. A crash in the host ends the terminals,
   never the service ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). A service stop,
-  crash or `nerv update` ends every terminal and what runs in it, also programs that ignore the hang-up.
+  crash or `nerv update` ends every terminal and what runs on it, also programs that ignore the hang-up; so do Close and
+  the shell's own exit. Limit: a program that left the terminal by itself (`setsid`, a daemon) goes on.
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
@@ -65,7 +66,7 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   `Origin` is this base's own dashboard origin; anything else gets a 401 before the socket opens.
 - **Paired devices.** A paired phone may open a terminal and type (answer 5), with the same ticket and page rule. The
   ledger names the phone; removing it in Settings ends its connection at the next key, or within 10 seconds. The admin
-  token, which programs hold, opens none.
+  token opens none directly. It can make a login code and with it a dashboard session, which may.
 - **The gate.** Opening a terminal is an owner action, `terminal.open`, through `Ledger.propose` and
   `Ledger.authorize` like every other. The signed-in owner's click is the approval, with no card (answer 2). Keystrokes are the
   owner's own input on an open terminal and are not gated one by one; a terminal is never opened by a model, a pilot

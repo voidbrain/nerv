@@ -309,8 +309,12 @@ test('the ledger holds the opening and the end, never what was typed or shown', 
   client.send(Buffer.from(SECRET));
   await until(() => out() === SECRET);
   b.host.say({ type: 'exit', id, code: 3 });
-  await until(() => text.length > 0);
-  assert.deepEqual(JSON.parse(text[0]!), { exit: 3 });
+  await until(() => text.length > 1);
+  assert.deepEqual(
+    text.map((x) => JSON.parse(x) as unknown),
+    [{ live: true }, { exit: 3 }],
+    'the page may type once the last output was shown again',
+  );
   const [sortie] = b.store.ledger.sorties(10) as { id: string; title: string; status: string }[];
   await until(() => b.store.ledger.events(sortie!.id).some((e) => e.kind === 'terminal.closed'));
   const events = b.store.ledger.events(sortie!.id);
@@ -358,8 +362,8 @@ test('when the terminal host fails, the service goes on and the next terminal ge
   const id = await b.open();
   const { text } = await joined(b, id);
   b.host.say({ type: 'gone' });
-  await until(() => text.length > 0);
-  assert.deepEqual(JSON.parse(text[0]!), { exit: null });
+  await until(() => text.length > 1);
+  assert.deepEqual(JSON.parse(text[1]!), { exit: null });
   assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 0);
   assert.ok(await b.open());
 });
@@ -428,6 +432,25 @@ test('the folders: home and the worktrees, never a primary checkout, the install
     ['relay/fix-1', 'relay/job-abc'],
     'nor a home that is one',
   );
+});
+
+test('the page may type at once in a new terminal, and after the kept output when it joins again', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  b.host.say({ type: 'data', id, data: Buffer.from('question') });
+  const order = async () => {
+    const heard: string[] = [];
+    const client = new WebSocket(`ws://${b.at}/terminal?ticket=${await b.ticket(id)}`, {
+      headers: { origin: `http://${b.at}` },
+    });
+    client.on('message', (d) => heard.push(String(d)));
+    await until(() => heard.length === 2);
+    client.terminate();
+    return heard;
+  };
+  const live = '{"live":true}';
+  assert.deepEqual(await order(), [live, 'question']);
+  assert.deepEqual(await order(), ['question', live]);
 });
 
 test('the RPC socket still refuses a browser, and /terminal is unknown without terminals', async (t) => {

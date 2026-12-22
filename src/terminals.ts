@@ -60,6 +60,8 @@ interface Entry extends TerminalView {
   device: string;
   sortieId: string;
   open: boolean;
+  /** Whether a page has shown it yet. */
+  joined: boolean;
   opened: { done: () => void; fail: (e: Error) => void };
   kept: Buffer[];
   keptBytes: number;
@@ -217,6 +219,7 @@ export class Terminals {
       started: new Date(this.now()).toISOString(),
       sortieId: '',
       open: false,
+      joined: false,
       opened,
       kept: [],
       keptBytes: 0,
@@ -315,7 +318,13 @@ export class Terminals {
       if (size) this.host?.send({ type: 'resize', id, ...size });
       else client.close(1003, 'Send bytes, or the size.');
     });
+    // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
+    // at its start; a later one after the kept output, whose questions nobody asks any more.
+    const live = () => client.send(JSON.stringify({ live: true }));
+    if (!entry.joined) live();
     if (entry.keptBytes) client.send(Buffer.concat(entry.kept));
+    if (entry.joined) live();
+    entry.joined = true;
     entry.viewers.add(client);
   }
 

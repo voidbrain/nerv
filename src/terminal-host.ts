@@ -22,6 +22,8 @@ const HANG_UP_MS = 1500;
 /** The part of node-pty NERV uses; its own types are missing where the package is. */
 interface Pty {
   readonly pid: number;
+  /** The terminal's device, `/dev/ttys001`. */
+  readonly ptsName: string;
   onData(hear: (data: Buffer) => void): void;
   onExit(hear: (e: { exitCode: number; signal?: number }) => void): void;
   write(data: Buffer): void;
@@ -116,25 +118,38 @@ export function startTerminalHost(hear: (event: HostEvent) => void): HostLink {
 
 interface Running {
   pid: number;
+  parent: number;
   tty: string;
   /** The process ID with its start time, so a reused ID is never taken for it. */
   key: string;
 }
+/** A pty with what still finds its processes once the shell is gone. */
+interface Terminal {
+  pty: Pty;
+  tty: string;
+  shell?: string;
+}
 function processes(): Running[] {
-  const { stdout } = spawnSync('/bin/ps', ['-A', '-o', 'pid=,tty=,lstart='], {
+  const { stdout } = spawnSync('/bin/ps', ['-A', '-o', 'pid=,ppid=,tty=,lstart='], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
   return (stdout ?? '').split('\n').flatMap((line) => {
-    const found = /^\s*(\d+)\s+(\S+)\s+(.+)$/.exec(line);
-    return found ? [{ pid: Number(found[1]), tty: found[2]!, key: `${found[1]} ${found[3]}` }] : [];
+    const found = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+)$/.exec(line);
+    if (!found) return [];
+    return [{ pid: Number(found[1]), parent: Number(found[2]), tty: found[3]!, key: `${found[1]} ${found[4]}` }];
   });
 }
-/** Every process on the shell's terminal: a job of the shell has a process group of its own. */
-function onTerminal(shell: number): Running[] {
-  const all = processes();
-  const tty = all.find((p) => p.pid === shell)?.tty;
-  return tty && /\d/.test(tty) ? all.filter((p) => p.tty === tty) : [];
+/**
+ * What runs on this terminal: the shell, what descends from it, and what lost its parent there. The name of a closed
+ * terminal is given to the next one that opens, whose shell has a living parent and so is not taken. A program that
+ * left the terminal (`setsid`) is not found: a known limit.
+ */
+function onTerminal(all: Running[], { tty, shell }: Terminal): Running[] {
+  const here = all.filter((p) => p.tty === tty);
+  const found = here.filter((p) => p.key === shell || p.parent === 1);
+  for (const p of found) found.push(...here.filter((x) => x.parent === p.pid && !found.includes(x)));
+  return found;
 }
 function signal(list: Running[], name: NodeJS.Signals): void {
   for (const { pid } of list)
@@ -149,7 +164,9 @@ function runHost(): void {
   const say = (event: HostEvent | { type: 'log'; line: string }) => {
     if (process.connected) process.send!(event, undefined, undefined, () => {});
   };
-  const ptys = new Map<string, { pty: Pty; held: number; waiting: boolean }>();
+  const ptys = new Map<string, Terminal & { held: number; waiting: boolean }>();
+  /** Every terminal until what ran on it has ended, also after its shell exited. */
+  const unfinished = new Set<Terminal>();
   let loaded: Promise<NodePty> | undefined;
   const load = async (): Promise<NodePty> => {
     // A name in a variable: the package is optional, so its types may be missing.
@@ -163,15 +180,17 @@ function runHost(): void {
     return module.default ?? module;
   };
   /** Hangs up everything that runs in these terminals, as closing a window does, then ends what ignored it. */
-  const hangUp = (list: Pty[], then?: () => void) => {
-    const running = list.flatMap((pty) => onTerminal(pty.pid));
+  const hangUp = (list: Terminal[], then?: () => void) => {
+    const first = processes();
+    const running = list.flatMap((terminal) => onTerminal(first, terminal));
     signal(running, 'SIGHUP');
     setTimeout(() => {
-      const now = new Set(processes().map((p) => p.key));
-      signal(
-        running.filter((p) => now.has(p.key)),
-        'SIGKILL',
-      );
+      // A second look: a hang-up handler may have started something.
+      const now = processes();
+      const known = new Set(running.map((p) => p.key));
+      const left = new Set([...now.filter((p) => known.has(p.key)), ...list.flatMap((x) => onTerminal(now, x))]);
+      signal([...left], 'SIGKILL');
+      for (const terminal of list) unfinished.delete(terminal);
       then?.();
     }, HANG_UP_MS);
   };
@@ -188,8 +207,10 @@ function runHost(): void {
         env,
         encoding: null,
       });
-      const entry = { pty, held: 0, waiting: false };
+      const shell = processes().find((p) => p.pid === pty.pid)?.key;
+      const entry = { pty, tty: pty.ptsName.replace('/dev/', ''), ...(shell && { shell }), held: 0, waiting: false };
       ptys.set(m.id, entry);
+      unfinished.add(entry);
       pty.onData((data) => {
         entry.held += data.length;
         say({ type: 'data', id: m.id, data });
@@ -200,6 +221,8 @@ function runHost(): void {
       });
       pty.onExit(({ exitCode, signal }) => {
         ptys.delete(m.id);
+        // What the shell left running ends with its terminal, as in a closed window.
+        hangUp([entry]);
         say({ type: 'exit', id: m.id, code: signal ? 128 + signal : exitCode });
       });
       say({ type: 'opened', id: m.id });
@@ -222,7 +245,7 @@ function runHost(): void {
       if (!entry) return;
       if (m.type === 'input') entry.pty.write(Buffer.from(m.data));
       else if (m.type === 'resize') entry.pty.resize(m.cols, m.rows);
-      else if (m.type === 'close') hangUp([entry.pty]);
+      else if (m.type === 'close') hangUp([entry]);
       else {
         entry.held = Math.max(0, entry.held - m.bytes);
         if (entry.waiting && entry.held < GO_ON) {
@@ -235,11 +258,8 @@ function runHost(): void {
   });
   // The service stopped or died: every shell goes with it.
   process.on('disconnect', () => {
-    if (!ptys.size) process.exit(0);
-    hangUp(
-      [...ptys.values()].map((e) => e.pty),
-      () => process.exit(0),
-    );
+    if (!unfinished.size) process.exit(0);
+    hangUp([...unfinished], () => process.exit(0));
   });
 }
 
