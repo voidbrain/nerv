@@ -4,7 +4,7 @@
   "parent": "F-250",
   "title": "One Misato conversation follows you across pages",
   "goal": "One Misato conversation follows you across pages",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "One floating chat on every page (Workshop, dashboard, Coding page) with one conversation id kept for the session: moving between pages keeps the messages and what Misato sees; the page and selected item travel as the About line; New conversation still starts fresh; a browser test moves River, dashboard, Coding page and Misato's next turn carries the earlier messages."
   ],
