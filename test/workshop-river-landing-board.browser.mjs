@@ -232,17 +232,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               'https://github.com/voidbrain/beta/actions/runs/7/job/8',
             ],
           );
-          // Its meter counts the train's CI jobs.
-          assert.deepEqual(
-            await evaluate(
-              `[...${board}.querySelectorAll('bx-meter')].map((m) => [m.getAttribute('aria-valuenow'), m.getAttribute('aria-valuemax')])`,
-            ),
-            [
-              ['12', '14'],
-              ['3', '14'],
-              ['8', '11'],
-            ],
-          );
+          // Its meter counts the train's CI jobs, in words too (F-181-T50), and has room for them.
+          const meters = `[...${board}.querySelectorAll('bx-meter')].map((m) => [m.getAttribute('aria-label'), m.getAttribute('aria-valuenow'), m.getAttribute('aria-valuemax'), m.getAttribute('aria-valuetext'), m.getBoundingClientRect().width > 40])`;
+          const said = language === 'it' ? 'controlli' : 'checks';
+          const name = language === 'it' ? 'Treno' : 'Train';
+          const alpha = [
+            [`${name} #69`, '12', '14', `${said} 12/14`, true],
+            [`${name} #71`, '3', '14', `${said} 3/14`, true],
+          ];
+          assert.deepEqual(await evaluate(meters), [...alpha, [`${name} #12`, '8', '11', `${said} 8/11`, true]]);
           // Owner 2026-12-22, on real data: nothing that matters is cut, a card says its step's ID without the project
           // its icon stands for (the hover and the accessible name say it), and no words stand over a batch.
           const cut = `[...document.querySelectorAll('[data-testid="wg-river"] :is([data-batch-id$="-b1"] .bx-bb-meta, .bx-sc-meta-text, [data-row="landers"] .bx-lb-head > *)')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.1; })`;
@@ -323,6 +321,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             };
           })()`);
           assert.deepEqual(phone.repos, ['alpha']);
+          assert.deepEqual(await evaluate(meters), alpha, 'the job meters at 390 px');
           assert.deepEqual(
             phone.tabs.map((/** @type {string} */ t) => t.replace(/ ✗.*/, '')),
             [`${REPOS[0].emoji} NERV`, '🧱 Bricks', '🦺 Harness'],
