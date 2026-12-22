@@ -22,7 +22,7 @@ const WORDS = {
   en: {
     button: 'What if: +1 agent now',
     summary: /^What if: \+1 agent now · \d+ batch(es)? move/,
-    earlier: /^starts \d+ h earlier$/,
+    earlier: /^steps \d+ h earlier$/,
     added: 'new',
     split: 'Side by side',
     plan: 'Plan',
@@ -33,7 +33,7 @@ const WORDS = {
   it: {
     button: 'E se: +1 agente adesso',
     summary: /^E se: \+1 agente adesso · \d+ lott[oi] si spost/,
-    earlier: /^parte \d+ h prima$/,
+    earlier: /^passi \d+ h prima$/,
     added: 'nuovo',
     split: 'Affiancati',
     plan: 'Piano',
@@ -226,7 +226,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: false,
           });
           await mock.open(b);
-          const plan = await evaluate(read);
+          // The batches come before the queues' state: both batches run, and the plan holds still, before it is read.
+          await until(`document.querySelectorAll('${river} bx-batch-band[data-status="running"]').length === 2`, 10000);
+          let plan = await evaluate(read);
+          for (let i = 0, same = 0; i < 40 && same < 3; i++) {
+            await new Promise((r) => setTimeout(r, 200));
+            const next = await evaluate(read);
+            same = JSON.stringify(next) === JSON.stringify(plan) ? same + 1 : 0;
+            plan = next;
+          }
           assert.deepEqual(plan.heads.slice(0, 2), ['Q-01 claude', 'Q-02 antigravity']);
 
           await evaluate(`document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]').click()`);
@@ -254,11 +262,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             }
           }
           assert.ok(moved > 0, 'some batches start earlier');
+          // Each label reads whole, on the desktop and on a phone.
+          const cut = `[...document.querySelectorAll('${river} .bx-rv-change')].filter((c) => c.offsetParent).flatMap((c) => {
+            const r = c.getBoundingClientRect();
+            const text = c.textContent.trim();
+            return c.scrollWidth > c.clientWidth + 1 || r.right > innerWidth + 1 || r.left < -1 ? [text] : [];
+          })`;
+          assert.deepEqual(await evaluate(cut), [], 'no label is cut at 1440 px');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun(river, { 'bx-river': 'textContrast(nerv-river)' })), {
             violations: [],
             undecided: [],
           });
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await new Promise((r) => setTimeout(r, 500));
+          assert.ok(
+            await evaluate(`[...document.querySelectorAll('${river} .bx-rv-change')].some((c) => c.offsetParent)`),
+            'the labels show on a phone',
+          );
+          assert.deepEqual(await evaluate(cut), [], 'no label is cut at 390 px');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
