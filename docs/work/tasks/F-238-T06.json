@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the landers and trains with docs/design/river-v2/matrix-1440.png; press Stack all and compare with compact-1440.png; then on the phone with river-phone.png. Expected: every zone matches",
-    "A PR sent back or a failed train has its return line, as return-lines-1440.png (once the owner approves that drawing: F-238-T08)",
+    "A PR sent back or a failed train has its return line, as return-lines-1440.png",
     "Answer in chat: \"landing accepted\", or the zones that differ (each becomes a step)"
   ],
   "dependsOn": [
