@@ -1014,8 +1014,8 @@ export class QueueSupervisor {
       this.busyUnread = unread;
       this.busy = !!waiting && waiting.count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
       if (this.busy) return waiting;
-      // An unread count does not end the hold: after a restart the first read can fail. BUSY_GAP_MS ends it then.
-      if (waiting && this.store.busyHold()) this.store.setBusyHold(null);
+      // An unread or partly read count does not end the hold: after a restart no last count fills the gap. BUSY_GAP_MS ends it then.
+      if (waiting && !waiting.unread.length && this.store.busyHold()) this.store.setBusyHold(null);
       return null;
     })());
   }
