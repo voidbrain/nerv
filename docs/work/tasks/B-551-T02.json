@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-551-T02",
+  "parent": "B-551",
+  "title": "A job that commits only a test and then skips its step reads as skipped, not as failed",
+  "goal": "The batch report gives a skipped step one outcome",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first, across runner, supervisor and batch report (test/queue-standing-grant.test.ts): a queue job on a 'Failing test first' step commits a test, skips the step with a reason and ends; the report says skipped with that reason and never 'job failed' beside it",
+    "Still no PR for that branch and no retry; a job that did not skip its step keeps cause fix-missing",
+    "Found in the review of B-551-T01, 2026-12-22: today the job ends failed (fix-missing) and the report shows 'job failed' beside the skip reason"
+  ],
+  "dependsOn": [
+    "B-551-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

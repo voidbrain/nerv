@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-436-T06",
+  "parent": "B-436",
+  "title": "A page whose read meets a full process queue says in plain words what waits and tries again by itself",
+  "goal": "A page whose read meets a full process queue says in plain words what waits and tries again by itself",
+  "status": "implemented",
+  "acceptance": [
+    "Owner, 2026-12-22: the Workshop opened empty with 'The service answered (400): Process queue is full.' A failing test first: the service answers a refused call (-32004: nothing was sent) with 503 and says it waits, never 400; the page's reads (every GET through web/src/session.ts) then try again by themselves, waiting longer each time up to 15 s, one request per address, until they are answered or the owner signs out; meanwhile the page says what waits in plain words, in English and Italian, and keeps its loading state instead of showing nothing. A write is never repeated by itself. F-013's bounded admission stays.",
+    "2026-12-22, implemented on fix/b-542-t03-internal-error with B-542-T03: the page's half, the service's half and the join test, each committed failing first, and a browser test of the Workshop with a full queue (axe, 320 px, English and Italian). src/server.ts is a shared file here: F-250-T01 holds its claim, and its agent (acbbce92074314d78) said yes on 2026-12-22 to exactly the change in makeServer's last catch; the coordinator's assignment stands in for the claim.",
+    "What fills the queue, as far as B-436 knows: git and gh calls that block the nervous process stop it from answering, so the pollers' calls pile up to the limit of 32; T02 and T05 moved most of them off its event loop, coding.push_pr's git push and gh pr create are left (T03), and T04 retries the Telegram and Kaji calls that are refused.",
+    "2026-12-22, after the review at 6803819e (tests failing first): a new sign-in never joins a read of the one before; only a read is answered 503 'waiting', a write keeps its 400 because part of it may have run (F-250-T01's agent said yes to this too); a hidden page asks nothing until it is shown, and open tabs ask at slightly different moments; the line goes when the owner opens another page; the order and positions drafts poll one at a time, so one answer is acted on once. The older test helper now looks at the line at the start of a pause, because a sign-out clears it at once. Not changed: the runner cards' poll in web/src/work-graph.ts, which only removes a card and saves nothing.",
+    "2026-12-22: the browser test also leaves the Workshop while a read only it makes still waits: the home page does not say it, and the test fails when the page change is not wired. Approved by aac96182005163d5c at ba9b8d08; this test and the move of B-552's record to its own branch came after that."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/server.ts",
+    "src/service-waiting.ts",
+    "web/src/session.ts",
+    "web/src/service-waiting.ts",
+    "web/src/app.ts",
+    "test/live-feed.test.ts",
+    "test/dashboard-shell.browser.mjs",
+    "docs/style-guide/entries/service-waiting.md",
+    "web/src/one-at-a-time.ts",
+    "web/src/positions-draft.ts",
+    "web/src/live-index-card.ts",
+    "docs/work/tasks/B-436-T06.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2445,
+      "note": "the page says what waits and tries again by itself"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -4,13 +4,23 @@
   "parent": "B-556",
   "title": "readConfig takes an absolute path of its own platform, and the tests skipped for it run on Windows",
   "goal": "readConfig takes an absolute path of its own platform, and the tests skipped for it run on Windows",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there."
+    "On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there.",
+    "Coding jobs stay refused on Windows: a claude-sdk job, the one kind with no refusal of its own, says so before a worktree is made, as every other agent does; a lane stops with that reason."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/config.ts",
+    "src/claude-sdk-runner.ts",
+    "test/coding-repos-path.test.ts",
+    "test/feature-mock.test.ts",
+    "test/workshop-doc.test.ts",
+    "test/coding-job-runner.test.ts",
+    "test/lanes.test.ts",
+    "test/lander-notices.test.ts",
+    "docs/work/records/B-556.md",
+    "docs/work/tasks/B-556-T01.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,7 +40,11 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2462
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

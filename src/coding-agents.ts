@@ -2,7 +2,13 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
-import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import {
+  gitCommandEnv,
+  lendJobGitFolder,
+  NO_CODING_ON_WINDOWS,
+  toolDirs,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 
@@ -127,6 +133,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'codex') {
     const args = ['exec', '--json', '-C', input.worktree, '--sandbox', 'workspace-write'];
+    // F-265-T10: with a network it reaches every port on this machine; the owner's own Codex settings may turn it on.
+    args.push('-c', 'sandbox_workspace_write.network_access=false');
     // F-185-T20: the queue's server as config overrides (TOML values); the sandbox stays workspace-write.
     if (input.queueMcp)
       args.push(
@@ -309,9 +317,8 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return async (worktree, prompt, signal, onOutput) => {
-    // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
-    if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput) => {
+    if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -448,4 +455,7 @@ export function createAgentRunner(
       });
     });
   };
+  // B-556: asked before the job's worktree is made, so a refused job leaves none.
+  run.refusal = () => (platform === 'win32' ? NO_CODING_ON_WINDOWS : undefined);
+  return run;
 }

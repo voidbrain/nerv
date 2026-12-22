@@ -8,6 +8,8 @@ import { toolDirs } from '../src/coding-job.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
 import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
 
+const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
+
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -67,7 +69,8 @@ describe('F-090-T06 coding agent adapters', () => {
       'opus',
     ]);
     const codex = buildAgentCommand('codex', { prompt: 'do X', worktree: '/w' });
-    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', 'do X']);
+    const closed = ['-c', 'sandbox_workspace_write.network_access=false'];
+    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', ...closed, 'do X']);
     const opencode = buildAgentCommand('opencode', { prompt: 'do X', worktree: '/w', model: 'qwen3-coder:30b' });
     assert.deepEqual(opencode.args, ['run', '--model', 'ollama/qwen3-coder:30b', 'do X']);
     for (const c of [claude, codex, opencode])
@@ -369,6 +372,13 @@ describe('F-090-T06 coding agent adapters', () => {
       createAgentRunner('claude', { timeoutMs: 1000 }, 'win32')('/w', 'p', new AbortController().signal),
       /setup: coding jobs run on macOS and Linux bases, not Windows/,
     );
+  });
+  it('B-556: every agent refuses there before a worktree is made, and none refuses elsewhere', () => {
+    for (const kind of ['claude', 'codex', 'antigravity', 'opencode'] as const) {
+      const options = { timeoutMs: 1000, model: 'm' };
+      assert.equal(createAgentRunner(kind, options, 'win32').refusal?.(), NO_CODING_ON_WINDOWS, kind);
+      assert.equal(createAgentRunner(kind, options, 'darwin').refusal?.(), undefined, kind);
+    }
   });
 });
 

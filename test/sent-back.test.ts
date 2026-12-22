@@ -170,6 +170,15 @@ describe('F-241-T08 the first finding, as one plain sentence', () => {
       'src/a.ts:3 sends the page to all, see /api/‹id›.',
     );
     assert.ok(!/[<\n]/.test(of('1. A <img src=x onerror=alert(1) and <script>y</script> stay.')!));
+    // CodeQL on #2462: a marker put together again from two halves once the middle is taken out.
+    for (const split of [
+      '<scr<script>ipt>alert(1)</scr</script>ipt>',
+      '<!<!---- x -->-- y -->',
+      '<<b>img src=x onerror=y>',
+    ]) {
+      const said = of(`1. A ${split} stays.`)!;
+      assert.ok(!said.includes('<'), said);
+    }
   });
   it('does not end at an abbreviation, nor cut an emoji in two', () => {
     assert.equal(of('1. The list, e.g. `Open`, is empty. More.'), 'The list, e.g. Open, is empty.');
