@@ -572,6 +572,8 @@ export class WorkerLink {
     });
   }
   private async upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+    // B-527: Node hands over an upgrade socket with no error listener; a client reset would end the process.
+    socket.on('error', () => socket.destroy());
     const refuse = (status: number) => {
       if (socket.destroyed) return;
       socket.end(`HTTP/1.1 ${status} Refused\r\nConnection: close\r\n\r\n`, () => socket.destroy());

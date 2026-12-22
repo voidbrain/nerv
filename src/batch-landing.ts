@@ -103,3 +103,48 @@ export function landingParts(l: BatchLanding, words: LandingWords): string[] {
         .replace('{total}', String(l.checks.total)),
     );
 }
+
+/** A PR's own state in words; `rvPrChecks` with {passed} and {total}. */
+export interface PrStateWords {
+  rvPrChecks: string;
+  rvCheckWaiting: string;
+  rvCheckPassed: string;
+  rvPrSentBack: string;
+  rvPrChecksFailed: string;
+  rvPrConflict: string;
+  rvPrBehind: string;
+  rvPrClosed: string;
+  rvPrMerged: string;
+  rvPrFork: string;
+}
+
+/** One PR's state in words ("checks 9/14", "sent back"); a PR with no check yet says its checks wait. */
+export function prStateText(p: PrLanding, words: PrStateWords): string {
+  switch (p.status) {
+    case 'pending':
+      return p.checks.total
+        ? words.rvPrChecks.replace('{passed}', String(p.checks.passed)).replace('{total}', String(p.checks.total))
+        : words.rvCheckWaiting;
+    case 'green':
+      return words.rvCheckPassed;
+    case 'draft':
+      return words.rvPrSentBack;
+    case 'failed':
+      return words.rvPrChecksFailed;
+    case 'conflict':
+      return words.rvPrConflict;
+    case 'behind':
+      return words.rvPrBehind;
+    case 'closed':
+      return words.rvPrClosed;
+    case 'merged':
+      return words.rvPrMerged;
+    case 'fork':
+      return words.rvPrFork;
+  }
+}
+
+/** F-238-T03: a tick's words on its step's PR ("PR #18: checks 9/14"); only the PR when it was not read. */
+export function stepPrLine(pr: number, landing: PrLanding | undefined, words: PrStateWords): string {
+  return `PR #${pr}` + (landing ? `: ${prStateText(landing, words)}` : '');
+}

@@ -8,6 +8,7 @@ import {
   generateQueue,
   nextInQueue,
   parkedPrerequisite,
+  shippedSteps,
 } from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -268,4 +269,14 @@ test('B-449-T01: a step waiting on a prerequisite implemented but not verified, 
     done: false,
     skipped: [],
   });
+});
+
+test("B-516-T01: a step named with its own repository's prefix, or a commit type's, is named; another repository's is not", () => {
+  const names = (repo: string, text: string) =>
+    shippedSteps([`${repo}:F-001-T01`], [{ repo, ref: 'PR #1', text }]).size === 1;
+  assert.ok(names('Harbor', 'Records: Harbor:F-001-T01 ready'));
+  assert.ok(names('project-harbor', 'harbor:F-001-T01 ready'));
+  assert.ok(names('alpha', 'fix:F-001-T01 invented'));
+  assert.ok(names('alpha', 'Adopt beta:F-001-T01 for F-001-T01'));
+  assert.ok(!names('alpha', 'Adopt beta:F-001-T01'));
 });
