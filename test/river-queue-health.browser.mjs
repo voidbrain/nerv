@@ -138,6 +138,11 @@ for (const [language, words] of /** @type {const} */ ([
           assert.doesNotMatch(bands['q1-b1'], clock, `the Stuck queue's batch, ${when}`);
           assert.doesNotMatch(bands['q1-b2'], clock, `its next batch, ${when}`);
           assert.match(bands['q2-b1'], words.next, `the working queue, ${when}`);
+          assert.equal(
+            await evaluate(`document.querySelectorAll('[data-testid="wg-river"] .bx-rv-axisday').length`),
+            0,
+            'no day line for the only later batch, whose day is not known',
+          );
           return bands;
         };
         await said('closed');
