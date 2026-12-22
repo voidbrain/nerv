@@ -6,7 +6,7 @@
   "goal": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
   "status": "implemented",
   "acceptance": [
-    "A proposed tool that is neither built in nor a granted MCP tool of this base is refused before the owner sees a card: printer.<U+200B>start, a Cyrillic letter, printer_start, kaji.run<U+200B>, another case or a space; inside kaji.run the action must have the shape of an offered name. Granted MCP tools, kaji.run of another base's own MCP tool and built-in tools keep their cards. Failing test first."
+    "A proposed tool that is neither built in nor a granted MCP tool of this base is refused before the owner sees a card: printer.<U+200B>start, a Cyrillic letter, printer_start, kaji.run<U+200B>, another case or a space; inside kaji.run the action must have the shape of an offered name. Granted MCP tools, kaji.run of another base's own MCP tool and built-in tools keep their cards. Failing test first. Not covered: inside kaji.run a name with the shape of an offered one that no base offers (prlnter.start, printer.starl, printer.start-) still gets a card that looks real, with free text in its arguments; the other base refuses it. That fix is B-497-T06."
   ],
   "dependsOn": [
     "B-497-T01"
