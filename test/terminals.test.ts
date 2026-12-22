@@ -1,0 +1,392 @@
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { WebSocket } from 'ws';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger.ts';
+import {
+  KEEP_BYTES,
+  MAX_TERMINALS,
+  terminalEnv,
+  terminalFolders,
+  Terminals,
+  type HostEvent,
+  type HostRequest,
+} from '../src/terminals.ts';
+
+const TOKEN = 't'.repeat(32);
+const SECRET = 'invented-secret-word';
+
+/** A stand-in for the terminal host: it echoes input, and the test ends terminals or the host itself. */
+class FakeHost {
+  readonly asked: HostRequest[] = [];
+  stopped = false;
+  private hear: (e: HostEvent) => void = () => {};
+  readonly start = (hear: (e: HostEvent) => void) => {
+    this.hear = hear;
+    return {
+      send: (m: HostRequest) => {
+        this.asked.push(m);
+        if (m.type === 'open') this.say({ type: 'opened', id: m.id });
+        if (m.type === 'input') this.say({ type: 'data', id: m.id, data: m.data });
+        if (m.type === 'close') this.say({ type: 'exit', id: m.id, code: 0 });
+      },
+      stop: async () => {
+        this.stopped = true;
+        this.say({ type: 'gone' });
+      },
+    };
+  };
+  say(e: HostEvent) {
+    queueMicrotask(() => this.hear(e));
+  }
+}
+
+async function base(t: TestContext, options: { clock?: () => number } = {}) {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-terminals-')));
+  const store = new Store(':memory:', undefined, { home });
+  const host = new FakeHost();
+  const terminals = new Terminals({
+    folders: () => [{ id: 'home', label: 'Home', path: home }],
+    record: {
+      open: async (x) => recordTerminalOpen(store.ledger, x),
+      close: async (x) => recordTerminalClosed(store.ledger, x),
+    },
+    startHost: host.start,
+    ...options,
+  });
+  const attacks: string[] = [];
+  const server = makeServer(store, TOKEN, { terminals, onAttack: (d) => attacks.push(d) });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const at = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+  t.after(async () => {
+    await new Promise<void>((done) => {
+      server.close(() => done());
+      server.closeAllConnections();
+    });
+    store.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  const call = async (method: string, path: string, bearer: string, value?: unknown) => {
+    const r = await fetch(`http://${at}${path}`, {
+      method,
+      headers: { 'authorization': `Bearer ${bearer}`, 'content-type': 'application/json' },
+      ...(value === undefined ? {} : { body: JSON.stringify(value) }),
+    });
+    return { status: r.status, body: (await r.json()) as Record<string, any> };
+  };
+  const { code } = (await call('POST', '/api/session/codes', TOKEN)).body;
+  const session = (await call('POST', '/api/session/exchange', '', { code })).body.token as string;
+  const open = async () => (await call('POST', '/api/terminals', session, { folder: 'home' })).body.id as string;
+  const ticket = async (id: string) =>
+    (await call('POST', `/api/terminals/${id}/ticket`, session)).body.ticket as string;
+  /** Opens the socket; resolves with the status of a refusal, or the client and what it received. */
+  const connect = (query: string, headers: Record<string, string> = { origin: `http://${at}` }) =>
+    new Promise<{ status: number } | { client: WebSocket; out: () => string; text: string[] }>((done, fail) => {
+      const client = new WebSocket(`ws://${at}/terminal${query}`, { headers });
+      let out = '';
+      const text: string[] = [];
+      client.on('message', (d, binary) => (binary ? (out += String(d)) : text.push(String(d))));
+      client.once('open', () => done({ client, out: () => out, text }));
+      client.once('unexpected-response', (_req, res) => {
+        res.resume();
+        done({ status: res.statusCode! });
+      });
+      client.on('error', (e) => (/Unexpected server response/.test(e.message) ? undefined : fail(e)));
+      t.after(() => client.terminate());
+    });
+  return { home, store, host, terminals, attacks, at, call, session, open, ticket, connect };
+}
+const until = async (ok: () => boolean) => {
+  const end = Date.now() + 5000;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error('Timed out.');
+    await new Promise((done) => setTimeout(done, 5));
+  }
+};
+const joined = async (b: Awaited<ReturnType<typeof base>>, id: string) => {
+  const r = await b.connect('?ticket=' + (await b.ticket(id)));
+  assert.ok('client' in r, 'the socket opens');
+  return r;
+};
+
+test('only a signed-in dashboard session uses terminals: not a paired device, the admin token or nobody', async (t) => {
+  const b = await base(t);
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const device = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token as string;
+  assert.ok(device, 'the phone is paired');
+  assert.equal((await b.call('GET', '/api/status', device)).status, 200, 'and may read the dashboard');
+  const id = await b.open();
+  for (const [who, bearer, status] of [
+    ['a paired device', device, 403],
+    ['the admin token', TOKEN, 403],
+    ['nobody', 'x'.repeat(64), 401],
+  ] as const)
+    for (const [method, path, value] of [
+      ['GET', '/api/terminals'],
+      ['POST', '/api/terminals', { folder: 'home' }],
+      ['POST', `/api/terminals/${id}/ticket`],
+      ['DELETE', `/api/terminals/${id}`],
+    ] as const)
+      assert.equal((await b.call(method, path, bearer, value)).status, status, `${who}: ${method} ${path}`);
+  assert.equal(b.host.asked.filter((m) => m.type === 'open').length, 1, 'only the session opened one');
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 1);
+});
+
+test('a terminal opens in a listed folder only, and malformed requests are refused', async (t) => {
+  const b = await base(t);
+  for (const value of [
+    {},
+    { folder: 'nope' },
+    { folder: b.home },
+    { folder: ['home'] },
+    { folder: 'home', shell: '/bin/sh' },
+    { folder: 'home', cols: 1 },
+    { folder: 'home', cols: 80, rows: 9999 },
+    { folder: 'home', cols: '80', rows: 24 },
+  ])
+    assert.equal((await b.call('POST', '/api/terminals', b.session, value)).status, 400, JSON.stringify(value));
+  assert.equal((await b.call('POST', '/api/terminals/none/ticket', b.session)).status, 404);
+  assert.equal(b.host.asked.length, 0, 'nothing reached the terminal host');
+});
+
+test('a ticket works once, for 30 seconds, for its own terminal', async (t) => {
+  let now = 1_000_000;
+  const b = await base(t, { clock: () => now });
+  const id = await b.open();
+  const first = await b.ticket(id);
+  assert.match(first, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok('client' in (await b.connect('?ticket=' + first)));
+  assert.deepEqual(await b.connect('?ticket=' + first), { status: 401 }, 'used');
+  const late = await b.ticket(id);
+  now += 30_001;
+  assert.deepEqual(await b.connect('?ticket=' + late), { status: 401 }, 'expired');
+  for (const query of ['', '?ticket=', '?ticket=' + 'a'.repeat(43), '?ticket=' + first + '&x=1'])
+    assert.deepEqual(await b.connect(query), { status: 401 }, query);
+});
+
+test("the socket takes only this base's own page: another origin, none, or a foreign host is refused", async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  for (const headers of [
+    { origin: 'https://elsewhere.example' },
+    { origin: 'null' },
+    { origin: `https://${b.at}.elsewhere.example` },
+    { origin: 'http://127.0.0.1:1' },
+    {},
+    { origin: 'http://elsewhere.example', host: 'elsewhere.example' },
+  ] as Record<string, string>[])
+    assert.deepEqual(await b.connect('?ticket=' + (await b.ticket(id)), headers), { status: 401 }, JSON.stringify(headers));
+  assert.ok(b.attacks.length >= 3, 'a foreign page is an attack signal');
+  assert.ok(!b.attacks.some((a) => a.includes('ticket=')), 'and never carries the ticket');
+  assert.ok('client' in (await joined(b, id)), 'the own page still gets in');
+});
+
+test('typed bytes reach the shell, output reaches the page, and a reload sees the last 256 KB', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const one = await joined(b, id);
+  one.client.send(Buffer.from('caffè\r'));
+  await until(() => one.out() === 'caffè\r');
+  one.client.send(JSON.stringify({ cols: 100, rows: 30 }));
+  await until(() => b.host.asked.some((m) => m.type === 'resize' && m.cols === 100 && m.rows === 30));
+  one.client.close();
+  b.host.say({ type: 'data', id, data: Buffer.alloc(KEEP_BYTES, 'x') });
+  b.host.say({ type: 'data', id, data: Buffer.from('end') });
+  await new Promise((done) => setTimeout(done, 20));
+  const two = await joined(b, id);
+  await until(() => two.out().endsWith('end'));
+  assert.equal(two.out().length, KEEP_BYTES);
+  assert.ok(!two.out().includes('caff'), 'older output is gone');
+});
+
+test('a malformed frame closes the socket, not the terminal', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  for (const bad of ['nope', '{"cols":1,"rows":1}', '{"cols":80}', '{"cols":80,"rows":24,"run":"ls"}', '[]']) {
+    const { client } = await joined(b, id);
+    const closed = new Promise<number>((done) => client.once('close', done));
+    client.send(bad);
+    assert.equal(await closed, 1003, bad);
+  }
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 1);
+});
+
+test('at most eight terminals, counted while they open too', async (t) => {
+  const b = await base(t);
+  const all = await Promise.all(
+    Array.from({ length: MAX_TERMINALS + 3 }, () => b.call('POST', '/api/terminals', b.session, { folder: 'home' })),
+  );
+  assert.equal(MAX_TERMINALS, 8);
+  assert.equal(all.filter((r) => r.status === 201).length, 8);
+  assert.equal(all.filter((r) => r.status === 409).length, 3);
+  await b.call('DELETE', `/api/terminals/${all.find((r) => r.status === 201)!.body.id}`, b.session);
+  assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 201, 'a closed one frees its place');
+});
+
+test('signing out ends the open sockets of that session', async (t) => {
+  const b = await base(t);
+  const { client } = await joined(b, await b.open());
+  const closed = new Promise<number>((done) => client.once('close', done));
+  assert.equal((await b.call('POST', '/api/session/revoke', TOKEN)).status, 200);
+  client.send(Buffer.from('ls\r'));
+  assert.equal(await closed, 4401);
+  assert.ok(!b.host.asked.some((m) => m.type === 'input'), 'what was typed after it did not arrive');
+});
+
+test('the ledger holds the opening and the end, never what was typed or shown', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const { client, out, text } = await joined(b, id);
+  client.send(Buffer.from(SECRET));
+  await until(() => out() === SECRET);
+  b.host.say({ type: 'exit', id, code: 3 });
+  await until(() => text.length > 0);
+  assert.deepEqual(JSON.parse(text[0]!), { exit: 3 });
+  const [sortie] = b.store.ledger.sorties(10) as { id: string; title: string; status: string }[];
+  await until(() => b.store.ledger.events(sortie!.id).some((e) => e.kind === 'terminal.closed'));
+  const events = b.store.ledger.events(sortie!.id);
+  assert.equal(sortie!.status, 'done');
+  assert.ok(events.some((e) => e.kind === 'approval.approve' && e.payload.source === 'owner-click'));
+  assert.ok(events.some((e) => e.kind === 'grant.used'), 'the executor used the grant');
+  const end = events.find((e) => e.kind === 'terminal.closed')!.payload as Record<string, unknown>;
+  assert.equal(end.exitCode, 3);
+  assert.equal(end.bytesIn, SECRET.length);
+  assert.equal(end.bytesOut, SECRET.length);
+  assert.equal(end.folder, b.home);
+  assert.ok(end.started && end.ended);
+  const dump = JSON.stringify(b.store.ledger.sorties(10)) + JSON.stringify(events);
+  assert.ok(!dump.includes(SECRET));
+  assert.equal(b.store.approvals(20).length, 0, 'no card waits for the owner');
+});
+
+test("the owner's rules may refuse a terminal, and nothing else may propose one", async (t) => {
+  const b = await base(t);
+  const sortieId = b.store.ledger.openSortie('misato', 'a terminal please', 'trusted');
+  for (const tool of ['terminal.open', 'terminal.close', 'Terminal.Open '])
+    await assert.rejects(
+      async () => b.store.prepareProposal({ tool, args: { folder: b.home }, stage: 'production' }, sortieId),
+      /no tool by that name|only from/,
+      tool,
+    );
+  const denied = new Store(':memory:', undefined, {
+    home: b.home,
+    policy: { ...b.store.ledger.policy, deny: ['terminal.open'] },
+  });
+  try {
+    assert.throws(() => recordTerminalOpen(denied.ledger, { folder: b.home, label: 'Home', device: 'dashboard' }));
+  } finally {
+    denied.close();
+  }
+});
+
+test('when the terminal host fails, the service goes on and the next terminal gets a new host', async (t) => {
+  const b = await base(t);
+  const id = await b.open();
+  const { text } = await joined(b, id);
+  b.host.say({ type: 'gone' });
+  await until(() => text.length > 0);
+  assert.deepEqual(JSON.parse(text[0]!), { exit: null });
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 0);
+  assert.ok(await b.open());
+});
+
+test('every terminal ends when NERV stops', async (t) => {
+  const b = await base(t);
+  await joined(b, await b.open());
+  await b.terminals.stop();
+  assert.ok(b.host.stopped);
+  assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 503);
+});
+
+test("the shell's environment is an allowlist: none of NERV's own values", () => {
+  const env = terminalEnv({
+    PATH: '/usr/bin',
+    HOME: '/home/x',
+    LANG: 'it_IT.UTF-8',
+    SHELL: '/bin/zsh',
+    TERM: 'dumb',
+    CODEX_HOME: '/home/x/.codex',
+    CLAUDE_CONFIG_DIR: '/home/x/.claude',
+    NERV_TOKEN: SECRET,
+    NERV_HOME: SECRET,
+    ANTHROPIC_API_KEY: SECRET,
+    GITHUB_TOKEN: SECRET,
+    NODE_OPTIONS: SECRET,
+    NODE_CHANNEL_FD: '3',
+  });
+  assert.deepEqual(env, {
+    PATH: '/usr/bin',
+    HOME: '/home/x',
+    LANG: 'it_IT.UTF-8',
+    SHELL: '/bin/zsh',
+    TERM: 'xterm-256color',
+    CODEX_HOME: '/home/x/.codex',
+    CLAUDE_CONFIG_DIR: '/home/x/.claude',
+  });
+});
+
+test('the folders: home and the worktrees, never a primary checkout, the install folder or a link to one', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-folders-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'relay');
+  const trees = join(root, 'relay.worktrees');
+  const install = join(root, '.nerv-app');
+  for (const d of [join(repo, '.git'), join(trees, 'fix-1'), join(trees, 'job-abc'), join(trees, 'plain'), install])
+    mkdirSync(d, { recursive: true });
+  for (const w of ['fix-1', 'job-abc'])
+    writeFileSync(join(trees, w, '.git'), `gitdir: ${join(repo, '.git', 'worktrees', w)}\n`);
+  symlinkSync(repo, join(trees, 'to-primary'));
+  symlinkSync(install, join(trees, 'to-install'));
+  const read = (home: string, installs = [install]) =>
+    terminalFolders({ home, repos: [{ id: 'relay', localPath: repo }], installs });
+  assert.deepEqual(
+    read(root).map((f) => f.id),
+    ['home', 'relay/fix-1', 'relay/job-abc'],
+  );
+  assert.equal(read(root)[1]!.path, join(trees, 'fix-1'));
+  assert.deepEqual(
+    read(root, [trees]).map((f) => f.id),
+    ['home'],
+    'a worktree inside a protected folder is not offered',
+  );
+  assert.deepEqual(read(repo).map((f) => f.id), ['relay/fix-1', 'relay/job-abc'], 'nor a home that is one');
+});
+
+test('the RPC socket still refuses a browser, and /terminal is unknown without terminals', async (t) => {
+  const store = new Store(':memory:');
+  const server = makeServer(store, TOKEN, {});
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  t.after(() => {
+    server.close();
+    store.close();
+  });
+  const port = (server.address() as AddressInfo).port;
+  for (const path of ['/rpc', '/terminal?ticket=x']) {
+    const status = await new Promise<number>((done, fail) => {
+      const req = request({
+        port,
+        path,
+        headers: {
+          'connection': 'Upgrade',
+          'upgrade': 'websocket',
+          'origin': `http://127.0.0.1:${port}`,
+          'sec-websocket-version': '13',
+          'sec-websocket-key': 'AAAAAAAAAAAAAAAAAAAAAA==',
+        },
+      });
+      req.on('response', (res) => {
+        res.resume();
+        done(res.statusCode!);
+      });
+      req.on('error', fail);
+      req.end();
+    });
+    assert.equal(status, 401, path);
+  }
+});
