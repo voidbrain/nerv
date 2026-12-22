@@ -99,7 +99,7 @@ nerv chat "stampa il gps del modello GPS O4"
 
 Expected: the reply says it was sliced on NERV-02 with time and grams, and that starting it on the printer waits for your approval card. Open the card (dashboard or Telegram): it is Blue and names `printer.start` on NERV-02 with the `.gcode.3mf` file and TPU. Check the plate is clear, then approve it.
 
-Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not printer …" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
+Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not the configured printer" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
 
 Record in F-087-T10: the reply, what the printer did, the first layer, and the printed part (TPU, orientation as F-087-T05 chose it).
 

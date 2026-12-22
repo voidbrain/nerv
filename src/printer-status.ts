@@ -21,8 +21,15 @@ export interface PrinterReading {
   /** The error codes the printer reports now; absent when its report does not say. */
   faults?: string[];
   base?: string;
-  why?: string;
+  why?: PrinterProblemCode;
 }
+
+/**
+ * Why a printer could not be read, as a fixed word: an error's own text may hold the printer's address or serial, and
+ * this crosses the Kaji line, the chat and the model (review of #2385).
+ */
+const PROBLEMS = ['CERTIFICATE', 'CONNECTION', 'CODE', 'SILENT', 'BASE_REFUSED', 'BASE_ANSWER'] as const;
+export type PrinterProblemCode = (typeof PROBLEMS)[number];
 
 const STATE = /^[A-Z][A-Z0-9_-]{0,19}$/;
 const FAULT = /^(?:[0-9A-F]{4}-[0-9A-F]{4}|HMS(?:_[0-9A-F]{4}){4})$/;
@@ -80,7 +87,7 @@ function checked(value: unknown): PrinterReading | undefined {
     ...(Array.isArray(v.faults)
       ? { faults: v.faults.filter((f): f is string => typeof f === 'string' && FAULT.test(f)).slice(0, 10) }
       : {}),
-    ...(typeof v.why === 'string' ? { why: v.why.replace(/[^\x20-\x7e]/g, ' ').slice(0, 300) } : {}),
+    ...(PROBLEMS.includes(v.why as PrinterProblemCode) ? { why: v.why as PrinterProblemCode } : {}),
   };
 }
 
@@ -101,12 +108,12 @@ export async function answerPrinterAsk(
 export async function askRemotePrinter(base: string, ask: () => Promise<unknown>): Promise<PrinterReading> {
   try {
     const answer = (await ask()) as { printer?: unknown } | undefined;
-    return checked(answer?.printer) ?? { state: 'UNREADABLE', why: `${base} gave an answer NERV does not understand.` };
+    return checked(answer?.printer) ?? { state: 'UNREADABLE', why: 'BASE_ANSWER' };
   } catch (error) {
-    const e = error as { code?: string; status?: number; message?: string };
+    const e = error as { code?: string; status?: number };
     if (e.code !== 'EREFUSED') return { state: 'BASE_OFFLINE', base };
     if (e.status === 404) return { state: 'BASE_OLD', base };
-    return { state: 'UNREADABLE', why: `${base}: ${(e.message ?? 'refused').slice(0, 250)}` };
+    return { state: 'UNREADABLE', why: 'BASE_REFUSED' };
   }
 }
 
@@ -168,7 +175,15 @@ const WORDS = {
     NOCODE: 'Il codice di accesso della stampante non è impostato: esegui nerv printer code sulla sua base',
     OFFLINE: 'La stampante non risponde: è spenta o non è in rete',
     other: (state: string) => `La stampante segnala lo stato ${state}`,
-    unreadable: (why: string) => `Non riesco a leggere la stampante. Motivo: ${why}`,
+    unreadable: 'Non riesco a leggere la stampante',
+    problems: {
+      CERTIFICATE: 'il dispositivo che risponde non è la stampante configurata (certificato diverso)',
+      CONNECTION: 'la connessione sicura con la stampante non è riuscita',
+      CODE: 'la stampante rifiuta il codice di accesso: controllalo con nerv printer code sulla sua base',
+      SILENT: 'la stampante si è collegata ma non ha mandato il suo stato',
+      BASE_REFUSED: 'la base della stampante non accetta domande da questa base (prints.accept)',
+      BASE_ANSWER: 'la base della stampante ha dato una risposta che NERV non capisce',
+    },
     baseOffline: (base: string) => `${base}, la base della stampante, non risponde: non so come sta la stampante`,
     baseOld: (base: string) => `${base}, la base della stampante, non sa ancora rispondere: va aggiornata`,
     layer: (n: number, of?: number) => `strato ${n}${of ? ` di ${of}` : ''}`,
@@ -189,7 +204,15 @@ const WORDS = {
     NOCODE: "The printer's access code is not set: run nerv printer code on its base",
     OFFLINE: 'The printer does not answer: it is off or not on the network',
     other: (state: string) => `The printer reports the state ${state}`,
-    unreadable: (why: string) => `I cannot read the printer. Reason: ${why}`,
+    unreadable: 'I cannot read the printer',
+    problems: {
+      CERTIFICATE: 'the device that answers is not the configured printer (another certificate)',
+      CONNECTION: 'the secure connection to the printer failed',
+      CODE: 'the printer refuses the access code: check it with nerv printer code on its base',
+      SILENT: 'the printer connected but did not send its state',
+      BASE_REFUSED: 'the base with the printer takes no questions from this base (prints.accept)',
+      BASE_ANSWER: 'the base with the printer gave an answer NERV does not understand',
+    },
     baseOffline: (base: string) =>
       `${base}, the base with the printer, does not answer: I do not know how the printer is`,
     baseOld: (base: string) => `${base}, the base with the printer, cannot answer yet: it needs an update`,
@@ -212,7 +235,7 @@ export function printerStatusText(
   at: { now: Date; timeZone: string },
 ): string {
   const w = WORDS[language];
-  if (r.state === 'UNREADABLE') return w.unreadable(r.why ?? '?');
+  if (r.state === 'UNREADABLE') return `${w.unreadable}${r.why ? `: ${w.problems[r.why]}` : ''}.`;
   if (r.state === 'BASE_OFFLINE') return `${w.baseOffline(r.base ?? '?')}.`;
   if (r.state === 'BASE_OLD') return `${w.baseOld(r.base ?? '?')}.`;
   const known = (w as Record<string, unknown>)[r.state];

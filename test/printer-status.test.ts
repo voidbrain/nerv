@@ -94,7 +94,8 @@ describe('F-087-T11: the printer reading', () => {
       async (home) => {
         const r = await readBasePrinter(home, fakePrinter().connect);
         assert.equal(r.state, 'UNREADABLE');
-        assert.match(r.why!, /refused the LAN access code/);
+        assert.equal(r.why, 'CODE');
+        assert.match(say(r, 'it'), /rifiuta il codice di accesso/);
         assert.doesNotMatch(JSON.stringify(r), /zz99zz99/);
       },
       undefined,

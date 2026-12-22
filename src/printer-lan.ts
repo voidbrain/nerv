@@ -5,7 +5,7 @@ import type { Duplex } from 'node:stream';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
-import { printerReading, type PrinterReading } from './printer-status.ts';
+import { printerReading, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
 /**
@@ -91,25 +91,25 @@ export function readPrinterAccessCode(home: string): string | undefined {
 }
 
 /**
- * B-456-T01: why a TLS connection to `port` is not the configured printer, or undefined when it is. Its certificate
+ * B-456-T01: why a TLS connection is not the configured printer, or undefined when it is. Its certificate
  * must name the serial; a resumed session may show no certificate (the FTPS data connection resumes the control
  * connection's session), and is accepted only when `controlVerified`: the session it resumes is one whose certificate
- * this module already checked. The CN the device sent is shown as short plain text.
+ * this module already checked. The reason reaches the chat and the model: it never holds the address, the serial or the
+ * name the device sent.
  */
 export function printerIdentityError(
   config: LanPrinterConfig,
-  port: number,
   peer: { cn?: string; resumed: boolean },
   controlVerified: boolean,
 ): string | undefined {
   if (peer.cn === config.serial) return undefined;
   if (!peer.cn && peer.resumed && controlVerified) return undefined;
   const seen = peer.cn
-    ? `its certificate names ${peer.cn.replace(/[^\x20-\x7e]/g, '?').slice(0, 64)}`
+    ? 'its certificate names another device'
     : peer.resumed
       ? 'no certificate on a resumed session'
       : 'no certificate';
-  return `The device at ${config.host} is not printer ${config.serial} on port ${port} (${seen}): nothing was sent.`;
+  return `The device that answers is not the configured printer (${seen}): nothing was sent.`;
 }
 
 /** The connections whose certificate named the serial: a data connection may resume only one of their sessions. */
@@ -121,25 +121,50 @@ const verified = new WeakSet<object>();
  */
 export function checkPrinterSocket(
   config: LanPrinterConfig,
-  port: number,
   socket: { getPeerCertificate(): { subject?: { CN?: string } } | undefined; isSessionReused(): boolean },
   reuse?: object,
 ): string | undefined {
   const cn = socket.getPeerCertificate()?.subject?.CN;
   const resumed = reuse !== undefined && socket.isSessionReused();
-  const problem = printerIdentityError(
-    config,
-    port,
-    { ...(cn ? { cn } : {}), resumed },
-    resumed && verified.has(reuse),
-  );
+  const problem = printerIdentityError(config, { ...(cn ? { cn } : {}), resumed }, resumed && verified.has(reuse));
   if (!problem && cn === config.serial) verified.add(socket);
   return problem;
 }
 
 /** F-087-T11: nothing answers at the printer's address: it is off or not on the network. */
 export class PrinterOffline extends Error {}
+/** F-087-T11: a fixed reason (`why`, in words in src/printer-status.ts) for a printer that could not be read. */
+class PrinterProblem extends Error {
+  readonly why: PrinterProblemCode;
+  constructor(why: PrinterProblemCode, message: string) {
+    super(message);
+    this.why = why;
+  }
+}
 const AWAY = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'EHOSTDOWN', 'ENETUNREACH', 'ETIMEDOUT']);
+
+/**
+ * Review of #2385: what a failed connection says. Node's own error holds the address, the certificate's names or a path,
+ * and this text reaches the chat, the Kaji line and the model: only the kind of failure is kept.
+ */
+export function printerConnectError(error: unknown): Error {
+  if (error instanceof PrinterOffline || error instanceof PrinterProblem) return error;
+  const code = String((error as NodeJS.ErrnoException | undefined)?.code ?? '');
+  if (AWAY.has(code))
+    return new PrinterOffline('The printer does not answer (it is off or not on the network): nothing was sent.');
+  if (/CERT|SIGNATURE|ISSUER/.test(code))
+    return new PrinterProblem('CERTIFICATE', "The printer's certificate did not pass the check: nothing was sent.");
+  return new PrinterProblem('CONNECTION', 'The secure connection to the printer failed: nothing was sent.');
+}
+
+/** Every connection to the printer goes through here, so no raw connection error leaves this module. */
+async function reach(connect: PrinterConnect, port: number, reuse?: Duplex): Promise<Duplex> {
+  try {
+    return await connect(port, reuse);
+  } catch (error) {
+    throw printerConnectError(error);
+  }
+}
 
 /**
  * The one connection NERV opens to a printer: TLS to the configured address. The certificate must chain to the
@@ -159,33 +184,28 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
         rejectUnauthorized: true,
         // Node calls this on a full handshake only; a resumed one is judged on secureConnect.
         checkServerIdentity: (_host, cert) => {
-          const problem = printerIdentityError(config, port, { cn: cert.subject?.CN, resumed: false }, false);
-          return problem ? new Error(problem) : undefined;
+          const problem = printerIdentityError(config, { cn: cert.subject?.CN, resumed: false }, false);
+          return problem ? new PrinterProblem('CERTIFICATE', problem) : undefined;
         },
         ...(session ? { session } : {}),
       });
       const timer = setTimeout(() => {
         socket.destroy();
-        fail(new PrinterOffline(`The printer at ${config.host} did not answer on port ${port}.`));
+        fail(new PrinterOffline('The printer did not answer in time: nothing was sent.'));
       }, 10_000);
       socket.once('secureConnect', () => {
         clearTimeout(timer);
-        const problem = checkPrinterSocket(config, port, socket, session ? reuse : undefined);
+        const problem = checkPrinterSocket(config, socket, session ? reuse : undefined);
         if (problem) {
           socket.destroy();
-          fail(new Error(problem));
+          fail(new PrinterProblem('CERTIFICATE', problem));
           return;
         }
         done(socket);
       });
       socket.once('error', (error) => {
         clearTimeout(timer);
-        const away = AWAY.has((error as NodeJS.ErrnoException).code ?? '');
-        fail(
-          new (away ? PrinterOffline : Error)(
-            `The printer at ${config.host} refused the connection: ${error.message.slice(0, 200)}`,
-          ),
-        );
+        fail(printerConnectError(error));
       });
     });
   };
@@ -375,15 +395,14 @@ async function upload(
   content: Buffer,
   deadline: number,
 ): Promise<void> {
-  const control = await connect(990);
+  const control = await reach(connect, 990);
   let data: Duplex | undefined;
   try {
     const replies = new FtpReader(control);
     const expect = async (codes: number[], step: string) => {
       const r = await replies.reply(deadline);
-      // The reply text is the printer's; the access code is never part of what is sent back.
-      if (!codes.includes(r.code))
-        throw new Error(`The printer refused the upload at ${step}: ${r.code} ${r.text.slice(0, 120)}`);
+      // Only the number is shown: the reply's text is the printer's and may name its address.
+      if (!codes.includes(r.code)) throw new Error(`The printer refused the upload at ${step} (code ${r.code}).`);
       return r;
     };
     const send = (line: string) => control.write(`${line}\r\n`);
@@ -403,7 +422,7 @@ async function upload(
     const p = /(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)/.exec(pasv.text);
     if (!p) throw new Error('The printer gave no data port.');
     // Only the port is taken from the reply: the data connection goes to the configured printer address.
-    const channel = (data = await connect(Number(p[5]) * 256 + Number(p[6]), control));
+    const channel = (data = await reach(connect, Number(p[5]) * 256 + Number(p[6]), control));
     send(`STOR ${name}`);
     await expect([125, 150], 'store');
     await new Promise<void>((done, fail) => {
@@ -413,7 +432,7 @@ async function upload(
       );
       channel.once('error', (error) => {
         clearTimeout(timer);
-        fail(error);
+        fail(printerConnectError(error));
       });
       channel.end(content, () => {
         clearTimeout(timer);
@@ -436,7 +455,7 @@ interface LanPrinter {
 
 /** Logs in to the printer's local broker and listens to its reports; `close` ends the connection. */
 async function openPrinter({ config: { serial }, accessCode, connect }: LanPrinter) {
-  const mqtt = await connect(8883);
+  const mqtt = await reach(connect, 8883);
   const reader = new MqttReader(mqtt);
   const close = () => {
     mqtt.write(Buffer.from([0xe0, 0]));
@@ -452,7 +471,8 @@ async function openPrinter({ config: { serial }, accessCode, connect }: LanPrint
     ]);
     mqtt.write(packet(0x10, login));
     const ack = await reader.next(2, Date.now() + 10_000, 'login');
-    if (ack[1] !== 0) throw new Error('The printer refused the LAN access code: check it with nerv printer code.');
+    if (ack[1] !== 0)
+      throw new PrinterProblem('CODE', 'The printer refused the LAN access code: check it with nerv printer code.');
     mqtt.write(packet(0x82, Buffer.concat([Buffer.from([0, 1]), str(`device/${serial}/report`), Buffer.from([0])])));
     await reader.next(9, Date.now() + 10_000, 'subscribe');
   } catch (error) {
@@ -587,6 +607,6 @@ export async function readBasePrinter(home: string, connect?: PrinterConnect): P
     return await readPrinter({ config, accessCode, connect: connect ?? tlsPrinterConnect(config) });
   } catch (error) {
     if (error instanceof PrinterOffline) return { state: 'OFFLINE' };
-    return { state: 'UNREADABLE', why: (error instanceof Error ? error.message : 'unknown error').slice(0, 300) };
+    return { state: 'UNREADABLE', why: error instanceof PrinterProblem ? error.why : 'SILENT' };
   }
 }
