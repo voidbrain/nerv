@@ -22,7 +22,7 @@ function check(t: TestContext, flakes: unknown, records: Record<string, string[]
   };
   put('docs/work/known-flakes.json', JSON.stringify({ repo: 'nerv', aggregates: {}, flakes }));
   put('docs/work/tasks/README.md', '');
-  put('test/a.test.ts', "test('one', f);\ntest('two', f);\ntest(`three ${language}`, f);\n");
+  put('test/a.test.ts', "test('one', f);\ntest('two', f);\ntest(`three (${language})`, f);\n");
   for (const [id, steps] of Object.entries(records)) {
     put(`docs/work/records/${id}.json`, JSON.stringify({ id }));
     steps.forEach((status, i) => put(`docs/work/tasks/${id}-T0${i + 1}.json`, JSON.stringify({ parent: id, status })));
