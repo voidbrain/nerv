@@ -134,7 +134,8 @@ test('F-258-T01: one report from invented transcripts: totals, procedures, top 1
 test('F-258-T01: the command prints aggregates only, never transcript text, arguments or paths', () => {
   const { home } = fixture();
   try {
-    const env = { ...process.env, HOME: home };
+    // os.homedir() reads HOME on macOS and Linux, USERPROFILE on Windows.
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
     const text = execFileSync(process.execPath, [TOOL, '--days', '60'], { env, encoding: 'utf8' });
     const json = execFileSync(process.execPath, [TOOL, '--json'], { env, encoding: 'utf8' });
     assert.match(text, /last 60 days: 4 transcripts/);

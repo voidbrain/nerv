@@ -292,7 +292,15 @@ function main(args) {
   console.log(json ? JSON.stringify({ days, ...report }, null, 2) : render(report, days));
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+// B-411: realpath on both sides, false on error, so a symlinked start runs and an unresolved argv[1] does nothing.
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     main(process.argv.slice(2));
   } catch (error) {
