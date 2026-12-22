@@ -41,6 +41,21 @@ export const OUTPUT_BOUND = 64 * 1024;
 /** A line with no newline yet is held back up to this long; then all but its end is redacted and kept. */
 const PENDING_BOUND = 4096;
 
+/**
+ * B-550-T04: a JSON value, `n` backslashes before each of its quotes: 0, or 1, 3 or 7 in JSON that is itself a string,
+ * one, two or three deep. A quote within the value has 2n + 1 of them, a backslash within it 2n + 2. It ends at its
+ * closing quote, or where the text around it does: at a quote with fewer, or at the end of the line.
+ */
+const nestedValue = (n: number): RegExp => {
+  const own = String.raw`\\{${2 * n + 2}}`;
+  return new RegExp(
+    String.raw`((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\{${n}}"\s*:\s*\\{${n}}")(?!\\{${n}}")` +
+      String.raw`[^"\\\n]*(?:(?:\\+[^"\\\n]|(?:${own})*\\{${2 * n + 1}}")[^"\\\n]*)*` +
+      String.raw`(?:(?:${own})*(\\{${n}}")|\\*(?=["\n]|$))`,
+    'gi',
+  );
+};
+
 const SECRET_PATTERNS: RegExp[] = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
@@ -50,6 +65,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
   // A JSON value to its closing quote, an escaped quote in it included.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,
+  ...[0, 1, 3, 7].map(nestedValue),
   // A JSON value, also in JSON that is itself a string (\"token\": \"…\"), and one cut before its closing quote.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\*"\s*:\s*\\*")(?!\\*")(?:[^"\\]*(?:\\+[^"\\]+)*(\\*")|[^"\n]+$)/gi,
   /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}\s*[=:]\s*)\S+/g,

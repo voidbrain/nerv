@@ -4,7 +4,7 @@
   "parent": "B-550",
   "title": "Redaction reads a value to its end in JSON inside a JSON string, an escaped quote in it included",
   "goal": "Redaction reads a value to its end in JSON inside a JSON string, an escaped quote in it included",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A failing test first, invented values: JSON.stringify of a JSON text whose secret value holds a quote shows no part of the value, one level deep, in one text and in the live output",
     "Every B-550 test stays as it is and passes, the time test on odd text included"
