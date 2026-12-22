@@ -15,6 +15,8 @@ export interface FakeOptions {
   after?: string;
   /** More fields of the full status report (progress, layers, temperatures, errors). */
   report?: Record<string, unknown>;
+  /** The state after a pause or resume command; none: it never reports one. */
+  controlled?: string;
   /** The broker drops the connection when the file service is asked to store. */
   dropOnStore?: boolean;
 }
@@ -23,6 +25,8 @@ export interface FakePrinter {
   connect: PrinterConnect;
   ports: number[];
   starts: Record<string, unknown>[];
+  /** Every other `print` command it got (pause, resume), whole. */
+  commands: Record<string, unknown>[];
   files: Map<string, Buffer>;
   logins: string[];
 }
@@ -47,6 +51,8 @@ const mqttString = (text: string) => {
 export function fakePrinter(options: FakeOptions = {}): FakePrinter {
   const ports: number[] = [];
   const starts: Record<string, unknown>[] = [];
+  const commands: Record<string, unknown>[] = [];
+  let state = options.state ?? 'IDLE';
   const files = new Map<string, Buffer>();
   const logins: string[] = [];
   let storing: { name: string; done: (bytes: Buffer) => void } | undefined;
@@ -98,11 +104,16 @@ export function fakePrinter(options: FakeOptions = {}): FakePrinter {
           if (message.pushing?.command === 'pushall') {
             // A partial update first: it has no external spool, so it decides nothing.
             report(server, { gcode_state: 'RUNNING' });
-            report(server, { gcode_state: options.state ?? 'IDLE', vt_tray: { tray_type: options.tray ?? 'TPU' }, ...options.report });
+            report(server, { gcode_state: state, vt_tray: { tray_type: options.tray ?? 'TPU' }, ...options.report });
           }
           if (message.print?.command === 'project_file') {
             starts.push(message.print);
             if (options.after) report(server, { gcode_state: options.after });
+          } else if (message.print) {
+            commands.push(message.print);
+            // A partial update that says nothing of the state comes first.
+            report(server, { nozzle_temper: 219 });
+            if (options.controlled) report(server, { gcode_state: (state = options.controlled) });
           }
         }
       }
@@ -149,6 +160,7 @@ export function fakePrinter(options: FakeOptions = {}): FakePrinter {
   return {
     ports,
     starts,
+    commands,
     files,
     logins,
     connect: async (port) => {
