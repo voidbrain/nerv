@@ -8,10 +8,14 @@
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
     "One button per installed agent CLI (missing ones greyed with the install hint); the window opens in the chosen repository or worktree with that agent's command typed in, on its own subscription or account; Claude via the API is not a terminal button (claude-sdk jobs cover it). Bricks first for the buttons; browser test en and it with axe",
-    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 4: a command he has not used before waits for his Enter; after its first run the button may run it"
+    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 4: a command he has not used before waits for his Enter; after its first run the button may run it",
+    "A test that no API key from NERV's environment or config reaches the window: each agent runs only on the subscription or account it is signed in with (owner asked 2026-12-22 in chat: \"coding page terminal too, also a shortcut to launch claude, agy, etc. (subs and token or only sub?)\"; answered: only that)",
+    "Owner 2026-12-22 in chat: \"1a\": the Codex button starts Codex with its own sandbox off, only inside the guard of F-174-T29; without the guard the button is off with its reason",
+    "Coordinator 2026-12-22, from the drawing of the whole page: on the phone the launch buttons sit behind one \"+\". \"Open in a terminal\" on a job follows F-174-T02: the same folder list, sign-in, ticket and guard"
   ],
   "dependsOn": [
-    "F-174-T02"
+    "F-174-T02",
+    "F-174-T29"
   ],
   "resources": [
     "AGENTS.md"

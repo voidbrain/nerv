@@ -115,7 +115,9 @@ import {
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
-import { serviceSource } from './install-source.ts';
+import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { startTerminalHost, terminalPackageInstalled } from './terminal-host.ts';
+import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
@@ -801,6 +803,7 @@ try {
         };
         let server: ReturnType<typeof makeServer>;
         let native: ReturnType<typeof makeServer> | undefined;
+        let terminals: Terminals;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
         // B-287: the names the listeners answer besides loopback: config phone.url and this machine's tailnet name.
@@ -814,7 +817,24 @@ try {
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
+          // F-174-T02: only on the dashboard's own listener, never the native one. No `guard` yet (F-174-T29), so every
+          // terminal is refused with that reason: a shell could write into this install and the primary checkouts.
+          terminals = new Terminals({
+            folders: () =>
+              terminalFolders({
+                home: homedir(),
+                repos: readConfig(home).codingRepos ?? [],
+                installs: [installFolder(homedir()), runningCheckout()],
+              }),
+            record: {
+              open: (opening) => runtime.recordTerminalOpen(opening),
+              close: (end) => runtime.recordTerminalClosed(end),
+            },
+            startHost: startTerminalHost,
+            installed: terminalPackageInstalled,
+          });
           server = makeServer(runtime, () => readToken(home), {
+            terminals,
             hostNames,
             onAttack,
             webRoot,
@@ -948,15 +968,16 @@ try {
           void kaji?.stop();
           stopLease?.();
           stopCommon?.();
-          void Promise.all(
-            servers.map(
+          void Promise.all([
+            terminals.stop(),
+            ...servers.map(
               (s) =>
                 new Promise<void>((done) => {
                   s.close(() => done());
                   s.closeIdleConnections();
                 }),
             ),
-          )
+          ])
             .then(() => runtime.close())
             .finally(() => nativeAuth?.close());
         };

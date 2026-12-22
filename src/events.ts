@@ -122,6 +122,16 @@ export interface EventPayloads {
     evaInstance?: EvaInstanceRef;
     executor?: Executor;
   };
+  /** F-174-T02: a terminal's end, on the sortie that opened it: counts and times, never what was typed or shown. */
+  'terminal.closed': {
+    folder: string;
+    device: string;
+    started: string;
+    ended: string;
+    exitCode: number | null;
+    bytesIn: number;
+    bytesOut: number;
+  };
   'sortie.done': Record<string, never>;
   /** B-495: why the turn failed, in words, when the service knows it. */
   'sortie.failed': { reason?: string };
@@ -168,6 +178,7 @@ export const EVENT_KINDS = [
   'misato.resumed',
   'action.done',
   'action.failed',
+  'terminal.closed',
   'sortie.done',
   'sortie.failed',
 ] as const satisfies readonly EventKind[];

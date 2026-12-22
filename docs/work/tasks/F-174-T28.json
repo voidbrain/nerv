@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "Owner: may a paired phone type in a terminal, and how do NERV's own folders stay read-only there?",
   "goal": "Owner: may a paired phone type in a terminal, and how do NERV's own folders stay read-only there?",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Question 1, paired phones: a terminal on the Coding page can do everything you can do on the Mac. A paired phone stays signed in until it has not been used for 90 days, so whoever holds it unlocked could type there. Recommended: a phone only watches, and you switch typing on for a device in Settings, from the Mac. The other choice: every paired device may type. Until you answer, F-174-T02 refuses terminals to every paired device",
     "Question 2, NERV's own folders: the design offers ~/.nerv-app and the primary checkouts read-only, but a real shell can write there, also after a cd from another folder. Is a warning enough, or should a sandbox refuse writes to them in every terminal? Until you answer, F-174-T02 opens no terminal in them",
-    "The answers and their dates go in docs/decisions/web-terminals.md and F-174's Notes; then a step for what they need (watching from a device and the switch in Settings; the sandbox)"
+    "The answers and their dates go in docs/decisions/web-terminals.md and F-174's Notes; then a step for what they need (watching from a device and the switch in Settings; the sandbox)",
+    "Owner 2026-12-22 in chat, question 2: \"3 y\": the sandbox that refuses writes (F-174-T29). Question 1: \"4 type\": a paired phone may type; the recommendation (watch only until switched on) is declined, and everything else decided stays: the signed-in owner, the one-time ticket, this base's own page"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,11 +27,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
+    "estimate": "0 h left",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

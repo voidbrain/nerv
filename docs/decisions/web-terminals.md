@@ -1,10 +1,11 @@
 # Web terminals, the Coding page and what moves over from herdr (F-174-T01)
 
-Status: **approved by the owner** (2026-12-09 and 2026-12-15, answers at the end); two questions are
-open, at the end. Owner direction 2026-12-03 ("part of the porting of herdr, with
+Status: **approved by the owner** (2026-12-09, 2026-12-15 and 2026-12-22, answers at the
+end). Owner direction 2026-12-03 ("part of the porting of herdr, with
 windows with magnetic borders"; "drag and drop in future terminal in browser for path") and 2026-12-04 (live coding
 gets its own page). This is stage 3 of [coding jobs](coding-jobs.md), which left web terminals out of scope. The
-Coding page is built (F-174-T11); the terminals are not.
+Coding page is built (F-174-T11). The terminals are built (F-174-T02) and stay refused until the guard of section 2
+is in place (F-174-T29).
 
 ## 1. The Coding page
 
@@ -25,10 +26,12 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 
 ## 2. Transport: a pty per session, on the owner's base only
 
-- **Terminal host.** A child process of the service (`nerv terminal-host`) owns every pty. The service talks to it over
-  a Unix socket in NERV's data folder (mode 0600). A crash in the host ends the terminals, never the service
-  ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). A service restart or `nerv update`
-  ends every terminal; the page says so and offers to reopen them in the same folders.
+- **Terminal host.** A child process of the service (`src/terminal-host.ts`) owns every pty. The service talks to it over
+  the private pipe it was started with. This replaces the first plan, a Unix socket in NERV's data folder: any program
+  of the same user could have opened that socket, and none can open the pipe. A crash in the host ends the terminals,
+  never the service ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). A service stop,
+  crash or `nerv update` ends every terminal and what runs in it, also programs that ignore the hang-up.
+- **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
   | Option | For | Against |
@@ -39,10 +42,14 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 
 - **The shell.** The owner's login shell (`$SHELL -l`) as the owner's user, in a folder chosen from: an allowlisted
   repository's worktree, a coding job's worktree ("open in a terminal" on the job view), or the home folder. The
-  primary checkouts and `~/.nerv-app` are offered read-only in the list (opening one there shows the AGENTS.md
-  warning) and never used as a default. A real shell can write there, so how to keep this is open question 2 below.
-  The environment is the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
-  the agents' own config variables); NERV's own secrets and variables are never passed.
+  primary checkouts and `~/.nerv-app` are offered read-only once the guard is there, and never used as a default.
+- **The guard** (F-174-T29, answer 6). A macOS sandbox around every terminal refuses writes to `~/.nerv-app` and the
+  primary checkouts, also after a `cd` from another folder; what a worktree needs of its repository's `.git` stays
+  writable. It stops mistakes; it is not a wall against a program that asks another app to write. Without it NERV refuses
+  every terminal and says why.
+- **The environment.**
+  Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
+  the agents' own config folders); NERV's own secrets and variables are never passed.
 - **Limits.** At most 8 terminals per base. A terminal ends when its shell exits or the owner closes it; there is no
   idle kill (an agent may run for hours). Each keeps the last 256 KB of output in memory only, so a reload or a second
   device redraws it; nothing of a terminal's output is written to disk.
@@ -56,14 +63,14 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   `POST /api/terminals/:id/ticket` (bearer session) for a single-use ticket that lives 30 seconds, then opens
   `GET /terminal?ticket=…` as a WebSocket. The upgrade checks the ticket (constant-time, then deletes it) and that
   `Origin` is this base's own dashboard origin; anything else gets a 401 before the socket opens.
-- **Paired devices.** A paired phone has the owner's full powers and stays signed in until 90 days without use. Whether
-  it may type in a terminal is open (F-174-T28); until the owner answers, the server refuses terminals to every paired
-  device.
+- **Paired devices.** A paired phone may open a terminal and type (answer 5), with the same ticket and page rule. The
+  ledger names the phone; removing it in Settings ends its connection at the next key, or within 10 seconds. The admin
+  token, which programs hold, opens none.
 - **The gate.** Opening a terminal is an owner action, `terminal.open`, through `Ledger.propose` and
   `Ledger.authorize` like every other. The signed-in owner's click is the approval, with no card (answer 2). Keystrokes are the
   owner's own input on an open terminal and are not gated one by one; a terminal is never opened by a model, a pilot
   or a scheduled job.
-- **Ledger.** `terminal.open` and `terminal.close` with the folder, the device, start and end, exit code and the byte
+- **Ledger.** `terminal.open` and the event `terminal.closed` with the folder, the device, start and end, exit code and the byte
   counts in and out. Never what was typed or shown.
 - **Redaction.** Redacting the live byte stream
   breaks full-screen programs (escape sequences, a secret split across redraws) and hides from the owner what their
@@ -128,14 +135,9 @@ a reload).
 4. **A file dropped from the Mac:** found on the base by name, size and date. 2026-12-09, the same "yes"; 2026-12-15:
    "but if dragged in file viewer can upload", so a drop on the folder tree or the viewer uploads (F-174-T13).
 
-## Open questions for the owner
-
-F-174-T28 holds both.
-
-1. **Paired phones.** May a paired phone type in a terminal, or only watch? A terminal can do everything the owner can do on the Mac, and a
-   paired phone stays signed in until 90 days without use, so whoever holds it unlocked could type there. Recommended: a
-   phone only watches, and the owner switches typing on for a device in Settings, from the Mac. The four answers above did
-   not ask this. Until it is answered, F-174-T02 refuses terminals to every paired device.
-2. **`~/.nerv-app` and the primary checkouts.** This design offers them read-only, but a real shell can write there, also
-   after a `cd` from another folder. Is a warning enough, or should a sandbox refuse writes to them in every terminal?
-   Until it is answered, F-174-T02 opens no terminal in them.
+5. **Paired phones** (F-174-T28). 2026-12-22 in chat: "4 type": a paired phone may type; the recommendation, watching
+   only until switched on, is declined.
+6. **`~/.nerv-app` and the primary checkouts** (F-174-T28). 2026-12-22 in chat: "3 y": a sandbox refuses writes to them,
+   in every terminal (F-174-T29).
+7. **Codex**, whose own sandbox cannot start inside another. 2026-12-22 in chat: "1a": the window of the Codex button
+   runs with Codex's own sandbox off, inside a tighter guard (F-174-T29).

@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat, after the file viewer and editor: \"git? fetch, push, pull, branches..\"",
-    "Per repository or worktree: status (changed files, ahead and behind), fetch, pull (fast-forward only), commit of chosen files with a message, push of the current branch, create and switch branches, new worktree from origin/main; beside the F-174-T08 git graph. The same rules as agents, enforced by NERV and by the push guard: no push to main, no force-push, no history rewrite; the primary checkouts stay on main and ~/.nerv-app is never touched; pull/push errors and conflicts shown in words with \"open a terminal here\". Bricks first; a join test across the git calls and the panel; browser test with axe"
+    "Per repository or worktree: status (changed files, ahead and behind), fetch, pull (fast-forward only), commit of chosen files with a message, push of the current branch, create and switch branches, new worktree from origin/main; beside the F-174-T08 git graph. The same rules as agents, enforced by NERV and by the push guard: no push to main, no force-push, no history rewrite; the primary checkouts stay on main and ~/.nerv-app is never touched; pull/push errors and conflicts shown in words with \"open a terminal here\". Bricks first; a join test across the git calls and the panel; browser test with axe",
+    "Coordinator 2026-12-22, from the drawing of the whole page: the Git window has a close button like the terminals"
   ],
   "dependsOn": [
     "F-174-T13"
