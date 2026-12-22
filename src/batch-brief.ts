@@ -26,7 +26,7 @@ function brief(b: Batch, job: boolean): string {
     `${queueName(q)}, batch ${b.batch}: read this brief before step 1.`,
     '',
     job
-      ? "The batch's steps; your job is only the step named above, each other one is a job of its own:"
+      ? "The batch's steps; your job is only the step it was started for, each other one is a job of its own:"
       : 'Steps, in this order, one after another; then the closing sweep and the report:',
     ...b.steps.map((s, i) => `${i + 1}. ${s.step}${s.brief ? ` (${s.brief})` : ''}`),
     '',
@@ -43,12 +43,12 @@ function brief(b: Batch, job: boolean): string {
     '- A bug fix, and any step titled "Failing test first", makes two commits in this order: first a commit holding only the failing test (run it and see it fail), then a second commit with the fix. Never one commit with test and source together, and never edit that test to pass; NERV sends back a "Failing test first" job whose commits do not.',
     '- UI work follows docs/STYLE-GUIDE.md, Bricks first; the PR carries a screenshot beside any approved mock.',
     job
-      ? '- When its acceptance is met, mark the step implemented in its record with the hours that remain, and commit. Do not push: NERV pushes, opens the PR and adds its number. Then report the step with queue_progress: done, with no PR.'
+      ? '- When its acceptance is met, mark the step implemented in its record with the hours that remain, and commit. Do not push: NERV pushes, opens the PR and adds its number. Then report the step with queue_progress: done, with no PR; without queue_progress, say done or skipped, with the reason, in your last message.'
       : `- Mark the step implemented in its record with the branch, commit and push, then write it back: nerv queue ${q} done STEP --pr N.`,
     // F-252-T01 (review of #2170): a verify step never closes or reopens on an owner check its acceptance names.
     ...(b.steps.some((s) => s.brief?.startsWith('verify and close'))
       ? [
-          '- A "verify and close" step: an acceptance item that needs a look, the phone, a device or the owner leaves the step implemented; name that item in the step and the report, and never close or reopen the step for it.',
+          `- A "verify and close" step: an acceptance item that needs a look, the phone, a device or the owner leaves the step implemented; name that item in the step and ${job ? 'in your note' : 'the report'}, and never close or reopen the step for it.`,
         ]
       : []),
     '',
@@ -57,7 +57,7 @@ function brief(b: Batch, job: boolean): string {
     job
       ? 'PR: NERV opens one for your step. Never push, open, merge or land one.'
       : 'PRs: one per repository for the batch, against main, marked ready, its number named in every record it touches; never merge: PRs land through the landing queue.',
-    'Owner decisions: never decide for the owner; a question the records do not answer stays open: skip the step and name the question in the report. Never force-push, never print secrets, never rewrite published history.',
+    `Owner decisions: never decide for the owner; a question the records do not answer stays open: skip the step and name the question in the ${job ? 'skip note' : 'report'}. Never force-push, never print secrets, never rewrite published history.`,
     'Processes: stop every process you started, by PID, never by pattern; a browser test server runs on a port of your own and stops after the run. Before you end, leave the worktree clean and delete its node_modules, dist and .angular/cache.',
     '',
     job

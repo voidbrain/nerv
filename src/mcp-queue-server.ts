@@ -150,7 +150,12 @@ export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServ
             { type: 'text', text: queueBatchText(b, deps.queue, wait, closing) },
             // F-185-T09: the opening instructions step, for an agent with no shell to run `nerv queue N brief`.
             ...(name === 'queue_batch' && b
-              ? [{ type: 'text', text: deps.step === undefined ? batchBrief(b) : jobBrief(b) }]
+              ? [
+                  {
+                    type: 'text',
+                    text: deps.step === undefined ? batchBrief(b) : `Your step: ${deps.step}.\n\n${jobBrief(b)}`,
+                  },
+                ]
               : []),
           ],
           ...(b ? { structuredContent: { ...b, prWait: wait, closing } } : {}),
