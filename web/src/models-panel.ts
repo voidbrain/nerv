@@ -35,6 +35,19 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
 }
 
 /**
+ * F-130-T25: bx-combobox keeps groups in the order given and sorts inside each, so the options come in the chosen sort:
+ * each category then follows its first model, as with NERV's former combobox (F-161-T02: A to Z or strongest first).
+ */
+function inSortOrder(options: ComboboxOption[], sort: ComboboxSort): ComboboxOption[] {
+  if (sort === 'given') return options;
+  return [...options].sort(
+    (a, b) =>
+      (sort === 'rank' ? (b.rank ?? -Infinity) - (a.rank ?? -Infinity) : 0) ||
+      a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
+  );
+}
+
+/**
  * F-161-T02: Settings panel for role models (Misato, Casper, Consultant) and specialist pilots.
  * Uses the grouped, filterable, sortable combobox over GET /api/models/catalogue, PUT /api/models,
  * and PATCH /api/pilots/:id/model (same validation as `nerv models set` and `nerv pilots`).
@@ -301,15 +314,18 @@ export class ModelsPanel {
   protected readonly localOptions = computed<ComboboxOption[]>(() => {
     const cat = this.catalogue();
     if (!cat) return [];
-    return cat.models
-      .filter((m) => m.route === 'local')
-      .map((m) => ({
-        value: m.name,
-        label: m.name,
-        group: this.categoryLabel(m.category),
-        rank: strengthRank(m),
-        hint: modelHint(m),
-      }));
+    return inSortOrder(
+      cat.models
+        .filter((m) => m.route === 'local')
+        .map((m) => ({
+          value: m.name,
+          label: m.name,
+          group: this.categoryLabel(m.category),
+          rank: strengthRank(m),
+          hint: modelHint(m),
+        })),
+      this.sort(),
+    );
   });
 
   /** F-154-T03: every model the catalogue offers, local and the three cloud Claude models, with prices where known. */
@@ -317,7 +333,7 @@ export class ModelsPanel {
     const cat = this.catalogue();
     if (!cat) return [];
     const t = this.t();
-    return cat.models.map((m) => {
+    const options = cat.models.map((m) => {
       const isCloud = m.route === 'cloud';
       const cloudOff = isCloud && !cat.cloud.enabled;
       return {
@@ -329,6 +345,7 @@ export class ModelsPanel {
         disabled: cloudOff,
       };
     });
+    return inSortOrder(options, this.sort());
   }
 
   /** The price snapshot in plain words: in/out per million tokens, only when the owner has one for this model. */
