@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-549",
+  "kind": "bug",
+  "title": "On a phone the Workshop grows past the screen after a runner choice: the waiting sentence never wraps",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

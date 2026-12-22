@@ -264,6 +264,24 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${pending('alpha:F-001-T01')} === null && ${pending('alpha:F-001-T02')} === null`, 15000);
         assert.equal(await evaluate(pending('alpha:F-002-T01')), words.pending);
 
+        // B-549: the waiting sentence wraps on a phone: the page is no wider than the screen.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await until(`innerWidth === 390`, 10000);
+        assert.ok((await evaluate(state)).includes(words.waiting));
+        await evaluate(`document.querySelector('[data-testid="wg-runner-state"]').scrollIntoView({ block: 'center' })`);
+        await shot(page, 'runner-state-390');
+        assert.equal(
+          await evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`),
+          0,
+          'the page fits 390 px',
+        );
+        await page('Emulation.clearDeviceMetricsOverride');
+
         // The check opens the owner's card in Needs.
         await until(choose(words.posted), 10000);
         await until(`location.pathname === '/full' && location.hash === '#needs'`, 10000);

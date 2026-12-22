@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-548-T01",
+  "parent": "B-548",
+  "title": "A card's menu keeps a key pressed as Suggest runner's answer arrives",
+  "goal": "A card's menu keeps a key pressed as Suggest runner's answer arrives",
+  "status": "implemented",
+  "acceptance": [
+    "A browser test, committed failing first, presses Escape and an arrow at the moment the answer arrives: Escape closes the menu and it stays closed, the arrow's move stays; English and Italian",
+    "The menu still fits the screen at 390 px when the answer makes an item longer"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-card-menu.browser.mjs",
+    "docs/work/records/B-548.md",
+    "docs/work/records/B-548.json",
+    "docs/work/tasks/B-548-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2431,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
