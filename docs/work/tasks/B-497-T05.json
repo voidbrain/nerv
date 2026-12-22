@@ -49,7 +49,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2408,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "fpv"
   ]
