@@ -265,7 +265,7 @@ test(
           5000,
         );
         const headings = await evaluate(
-          `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .group-head')].map(n => n.textContent.trim())`,
+          `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-listbox-group-heading')].map(n => n.textContent.trim())`,
         );
         assert.deepEqual(headings, ['Coding', 'General', 'Vision']);
 
@@ -281,21 +281,23 @@ test(
         );
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .opt-label')].map(n => n.textContent.trim())`,
+            `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-listbox-label')].map(n => n.textContent.trim())`,
           ),
           ['a-coder:7b', 'z-coder:27b'],
           'default A-Z puts a-coder before z-coder',
         );
 
         // Sort strongest first: z-coder:27b (100%) comes before a-coder:7b (50%)
-        await evaluate(`document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .sort-btn')[1].click()`);
+        await evaluate(
+          `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-combobox-sort-btn')[2].click()`,
+        );
         await until(
-          `document.querySelector('nerv-models-panel [data-pilot="printer"] .opt-label')?.textContent.trim() === 'z-coder:27b'`,
+          `document.querySelector('nerv-models-panel [data-pilot="printer"] .bx-listbox-label')?.textContent.trim() === 'z-coder:27b'`,
           5000,
         );
         assert.deepEqual(
           await evaluate(
-            `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .opt-label')].map(n => n.textContent.trim())`,
+            `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-listbox-label')].map(n => n.textContent.trim())`,
           ),
           ['z-coder:27b', 'a-coder:7b'],
         );
@@ -313,10 +315,11 @@ test(
         assert.equal(readConfig(home).pilots?.find((p) => p.id === 'printer')?.model, 'z-coder:27b');
 
         // Change Misato to z-coder:27b -> persists via PUT /api/models
-        // F-154-T03: the picker lists the three current Claude models beside the configured one (4 local + 4 cloud).
+        // F-154-T03: the picker lists the current Claude models beside the configured one (4 local + 5 cloud; F-259-T01:
+        // claude-opus-5-6 joined on purpose).
         await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 8`,
+          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 9`,
           5000,
         );
         await evaluate(`(() => {
@@ -341,11 +344,11 @@ test(
         // F-154-T03: the consultant picks a cloud model with its price per million tokens shown in the hint.
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 9`,
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 10`,
           5000,
         );
         const haikuHint = await evaluate(
-          `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-haiku-5-5'))?.querySelector('.opt-hint')?.textContent`,
+          `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-haiku-5-5'))?.querySelector('.bx-listbox-description')?.textContent`,
         );
         assert.match(haikuHint, /in \$0\.10 · out \$0\.50/, `Haiku price hint: ${haikuHint}`);
         await evaluate(`(() => {
@@ -364,7 +367,7 @@ test(
         // Turn Consultant off -> removes roles.consultant. Right after a save the panel refetches and can rebuild
         // the input under the focus, so the wait re-opens the popup until the Off option is painted.
         await until(
-          `(() => { const el = document.querySelector('nerv-models-panel [data-role="consultant"] input'); if (!document.querySelector('nerv-models-panel [data-role="consultant"] .popup')) { el.blur(); el.focus(); } return [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Off'); })()`,
+          `(() => { const el = document.querySelector('nerv-models-panel [data-role="consultant"] input'); if (!document.querySelector('nerv-models-panel [data-role="consultant"] .bx-combobox-popup')) { el.blur(); el.focus(); } return [...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Off'); })()`,
           8000,
         );
         await evaluate(`(() => {
@@ -427,16 +430,16 @@ test(
         assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Modelli');
         await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .group-head').length >= 1`,
+          `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-listbox-group-heading').length >= 1`,
           5000,
         );
         const itHeadings = await evaluate(
-          `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .group-head')].map(n => n.textContent.trim())`,
+          `[...document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-listbox-group-heading')].map(n => n.textContent.trim())`,
         );
         assert.ok(itHeadings.includes('Programmazione'), `Italian Coding heading: ${itHeadings.join(', ')}`);
         assert.equal(
           await evaluate(
-            `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .sort-btn')[1].textContent.trim()`,
+            `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-combobox-sort-btn')[2].textContent.trim()`,
           ),
           'Più forte',
         );
