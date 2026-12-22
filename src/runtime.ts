@@ -217,6 +217,8 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
+import type { PrinterControl } from './printer-control.ts';
+import type { PrinterReading } from './printer-status.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
 import type { LaneStart } from './lanes.ts';
@@ -635,6 +637,17 @@ export class Runtime implements StoreApi {
   ): void {
     this.approvalsController.useRemotePrint(send);
   }
+  /** F-087-T11: how this base reads the printer of its slicing base; serve wires the Kaji line. */
+  useRemotePrinter(
+    read: (base: string) => Promise<PrinterReading>,
+    pause?: (base: string, words: string, id: string) => Promise<PrinterControl>,
+  ): void {
+    this.approvalsController.useRemotePrinter(read, pause);
+  }
+  /** F-087-T16: the main base's owner asked to pause this base's print; the store checks who asks and the words. */
+  async pausePrinterFor(from: string, words: string, id: string): Promise<PrinterControl> {
+    return (await this.approvalsController.pausePrinter(words, { from }, id)).control;
+  }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
   useRemoteConsultant(consultant: RemoteConsultant | undefined): void {
     this.approvalsController.useRemoteConsultant(consultant);
@@ -722,6 +735,8 @@ export class Runtime implements StoreApi {
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      pausePrinter: (words, conversation, id) =>
+        this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
   }
   language(): 'it' | 'en' {
@@ -735,6 +750,7 @@ export class Runtime implements StoreApi {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      quoted?: boolean;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
@@ -784,6 +800,10 @@ export class Runtime implements StoreApi {
       spear: (id, reason) => this.spear(id, reason),
       chatOnce: (message, conversation) => this.chatController.chatOnce(message, conversation),
       gate: (sortieId, action, askCasper, worker) => this.gate(sortieId, action, askCasper, worker),
+      resumePrinter: (sortieId) =>
+        this.approvalsController.resumePrinter(sortieId, async (base) =>
+          (await this.remoteOffers()).some((o) => o.base === base && o.tools.includes('printer.resume')),
+        ),
       toolsProcess: () => this.toolsProcess(),
     }));
   }
@@ -1199,6 +1219,7 @@ export class Runtime implements StoreApi {
         act: (action, worker) => this.act(action, worker),
         externalTools: () => this.externalTools(),
         toolsProcess: () => this.toolsProcess(),
+        language: () => this.language(),
       });
     }
     return this._peersController;

@@ -152,7 +152,7 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties } from './store-sorties.ts';
+import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -1487,6 +1487,22 @@ export class Store {
       if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
       throw e;
     }
+  }
+  /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    if (ask.from === undefined)
+      try {
+        this.assertActiveCoordinator();
+      } catch {
+        const refused = { sortieId: '', actionId: '', outcome: 'reject', refused: 'standby' } as const;
+        return { ...refused, reason: 'This base is not the active coordinator.' };
+      }
+    return this.sortiesController.pausePrinter(ask);
+  }
+  /** F-087-T16: the owner's card to resume the print, from his own words (StoreSorties.resumePrinter). */
+  async resumePrinter(ask: Parameters<StoreSorties['resumePrinter']>[0]): Promise<ResumeAsked> {
+    this.assertActiveCoordinator();
+    return this.sortiesController.resumePrinter(ask);
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
