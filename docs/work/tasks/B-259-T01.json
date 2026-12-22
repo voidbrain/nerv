@@ -27,7 +27,8 @@
     "Each Gauntlet test reads and writes in a folder of its own, or writes atomically (temporary file and rename), so an overrun test never leaves another a half-written file",
     "B-165 passes in npm test with other jobs running on the machine",
     "2026-12-10, kept implemented (𖣂 NERV:F-195-T04): #1324 merged with every check green; B-280 (open) records the B-165 Gauntlet ledger test failing once under load on the night of 2026-12-09, after #1324 merged, and this record's Check asks B-165 to pass under load; the check moves to B-259-T02",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): \"B-165: the Gauntlet tests on a slow host leave the tracked ledger byte-identical\" failed in 3 PR CI jobs on 2026-12-15/16, so \"B-165 passes with other jobs running\" is not shown"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): \"B-165: the Gauntlet tests on a slow host leave the tracked ledger byte-identical\" failed in 3 PR CI jobs on 2026-12-15/16, so \"B-165 passes with other jobs running\" is not shown",
+    "2026-12-22 (sweep #2391), kept implemented: B-165 failed in none of 159 full Linux and 153 full Windows CI runs since 2026-12-20 18:00Z; missing: one full npm test on a loaded Mac (B-259-T02)."
   ],
   "dependsOn": [],
   "resources": [
@@ -46,6 +47,10 @@
   "prs": [
     {
       "pr": 1324
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ]
 }
