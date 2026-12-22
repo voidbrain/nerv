@@ -12,6 +12,7 @@ import {
   type PhoneBase,
   type QrEncoder,
 } from './pairing-qr.ts';
+import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
@@ -51,7 +52,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
+import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -304,9 +305,12 @@ export function makeServer(
           '.webmanifest': 'application/manifest+json',
         };
         res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream');
+        // F-163-T01: the page may ask the known bases' /api/alive, nothing else. Each address came from another base, so
+        // it is checked again here, where it becomes part of a header.
+        const others = (store.dashboards?.().origins ?? []).filter((o) => plainHttpsOrigin(o));
         res.setHeader(
           'Content-Security-Policy',
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
         );
         // B-310: read before the head, so a file that cannot be read still answers 404 once.
         const content = req.method === 'HEAD' ? undefined : await readFile(file);
@@ -414,6 +418,20 @@ export function makeServer(
       } catch {
         reply(400, { error: 'Invalid request.' });
       }
+      return;
+    }
+    // F-163-T01 (docs/decisions/base-addresses.md §2): a phone whose own base is off asks another base whether it is up.
+    // No credential: the base id only, never cached, readable cross-origin only from the known bases' dashboard origins.
+    if (!options.native && req.method === 'GET' && path === '/api/alive') {
+      const known = store.dashboards?.();
+      if (!known?.self) {
+        reply(503, { error: 'Kaji unavailable.' });
+        return;
+      }
+      res.setHeader('Vary', 'Origin');
+      const origin = req.headers.origin;
+      if (origin && known.origins.includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+      reply(200, { ok: true, base: known.self });
       return;
     }
     const supplied = Buffer.from(req.headers.authorization ?? '');
@@ -907,15 +925,26 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        let snapshots;
+        const hit = store.codexLimitHit?.() ?? null;
+        // B-512-T01: a Codex job by hand is in no queue table: one that started after the limit and got through ends it.
+        const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
+        const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
+        const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
+        let snapshots: AllowanceSnapshot[] = [];
         try {
           snapshots = readAllowances(usageStore());
         } catch {
-          reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
-          return;
+          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
+          if (!codexLimit) {
+            reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
+            return;
+          }
         }
         const credit = store.apiCreditGrants?.();
-        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince));
+        reply(
+          200,
+          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+        );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');

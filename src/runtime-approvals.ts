@@ -92,8 +92,17 @@ export interface RuntimeApprovalsHost {
     request: string,
     steps: Step[],
     context: Turn[],
-    opts?: { consult: boolean; advice?: string; conversation?: string; watch?: WatchWork; skillRequest?: string },
+    opts?: {
+      consult: boolean;
+      advice?: string;
+      conversation?: string;
+      watch?: WatchWork;
+      skillRequest?: string;
+      alone?: string;
+    },
   ): Promise<ChatReply>;
+  /** B-537: the main base's name when it is another one: a resumed sortie, too, then only reads. */
+  alone(): Promise<{ alone?: string }>;
   /** F-123: granted MCP tools and the process that calls them, for an MCP action the owner approved. */
   externalTools?(force?: boolean): Promise<ExternalTools>;
   toolsProcess?(): ProcessClient;
@@ -766,6 +775,7 @@ export class RuntimeApprovals {
       conversation: history.conversation ?? 'cli',
       skillRequest: history.original || claim.request,
       ...(proactive ? { watch: proactive } : {}),
+      ...(await this.host.alone()),
     });
   }
 }

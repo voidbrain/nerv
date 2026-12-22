@@ -310,6 +310,8 @@ export interface StoreApi {
   queuesRan?(): number;
   /** B-439-T06: each runner's newest queue job start, so /api/usage can say a usage source stopped. */
   runnerLastStarts?(): Map<string, string>;
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
+  codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -553,6 +555,8 @@ export interface StoreApi {
   changeModels?(change: ModelChange): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   /** Kaji bases with their live status (F-036): online when heard from within the last 90 s. */
   bases?(): Promise<(BaseEntry & { lastSeen: string | null; online: boolean; self: boolean })[]>;
+  /** F-163-T01: this base's id and the other enrolled bases' dashboard origins, the last known, at once. */
+  dashboards?(): { self?: string; origins: string[] };
   /** F-070: authenticated public operator directory (no private channel IDs). */
   operators?(): Promise<PublicOperatorInfo[]>;
   resolveOperator?(query: string): Promise<OperatorResolution>;

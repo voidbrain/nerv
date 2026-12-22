@@ -178,12 +178,12 @@ export interface AllowCard {
   /** Review of #1888: the steps it starts (a + Queue run of N steps). */
   steps?: number;
   /** B-444-T07: the queue grant this card was made for; the executor approves no other grant with it. */
-  grant?: string;
+  grant: string;
 }
 
-/** B-444-T07: a card's grant id: a short text, as randomUUID makes. */
-function parseGrantId(value: unknown): string | undefined {
-  if (value === undefined) return undefined;
+/** B-444-T07: a card's grant id: a short text, as randomUUID makes. B-444-T09: a card without one approves nothing. */
+function parseGrantId(value: unknown): string {
+  if (value === undefined) throw new Error('This card names no queue grant: nothing runs.');
   if (typeof value !== 'string' || !value || value.length > 64) throw new Error('grant is a grant id.');
   return value;
 }
@@ -214,7 +214,7 @@ export function parseAllowCard(value: unknown): AllowCard {
     model: v.model,
     ...(v.until !== undefined ? { until: v.until as string } : {}),
     ...(v.steps !== undefined ? { steps: v.steps as number } : {}),
-    ...(grant !== undefined ? { grant } : {}),
+    grant,
   };
 }
 
@@ -288,7 +288,7 @@ export function approveQueueAllow(
     !s ||
     s.state !== 'proposed' ||
     !approvalId ||
-    (card.grant !== undefined && card.grant !== s.id) ||
+    card.grant !== s.id ||
     (s.approval !== null && s.approval !== approvalId)
   )
     throw new Error(
@@ -324,7 +324,7 @@ export interface NightQueue {
   model: string;
   until: string;
   /** B-444-T07: the queue grant this night card was made for. */
-  grant?: string;
+  grant: string;
 }
 
 /** F-185-T35: the queue.allow_night card's arguments: every running queue's grant, each ending with quiet hours. */
@@ -360,7 +360,7 @@ export function parseNightCard(value: unknown): NightCard {
       runner: a.runner,
       model: a.model,
       until: one.until,
-      ...(a.grant !== undefined ? { grant: a.grant } : {}),
+      grant: a.grant,
     };
   });
   return { queues };
@@ -417,7 +417,7 @@ export function approveQueueNight(
     // this card's when every check below holds, and binds it; a different card id still refuses.
     if (!s || s.state !== 'proposed' || !approvalId || (s.approval !== null && s.approval !== approvalId)) continue;
     // B-444-T07: a night card made with a grant's id approves that grant only, never a newer one with the same terms.
-    if (q.grant !== undefined && q.grant !== s.id) continue;
+    if (q.grant !== s.id) continue;
     const terms = s.runner === q.runner && s.model === q.model && s.until === q.until && s.steps === null;
     // As queue.allow: other terms than the grant's leave it as it is.
     if (!terms) continue;
