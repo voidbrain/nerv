@@ -89,3 +89,50 @@ test('B-444-T11: another process cannot add a queue column between the look and 
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// B-444-T12: the same race for the columns the Store, Memory and DeliveryChannels add at open: each reads table_info and
+// then runs ALTER TABLE outside a transaction, so two processes opening one new database can both add the column ("duplicate
+// column name"). The look and the ALTER must be one write transaction: a second connection is then locked out between them.
+const columns: { table: string; column: string; drop?: string }[] = [
+  { table: 'delivery_channels', column: 'receipt', drop: 'DROP INDEX delivery_channels_receipt' },
+  { table: 'delivery_channels', column: 'attempt_at' },
+  { table: 'episodes', column: 'tainted' },
+  { table: 'episodes', column: 'forgotten' },
+  { table: 'events', column: 'v' },
+  { table: 'push_subscriptions', column: 'device_id' },
+];
+for (const { table, column, drop } of columns) {
+  test(`B-444-T12: another process cannot add ${table}.${column} between the look and the ALTER while the Store opens`, () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-startup-column-'));
+    const path = join(home, 'nerv.sqlite');
+    const exec = DatabaseSync.prototype.exec;
+    try {
+      new Store(path, undefined, { home }).close();
+      const older = new DatabaseSync(path);
+      if (drop) older.exec(drop);
+      older.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+      older.close();
+      let other = 'never tried';
+      DatabaseSync.prototype.exec = function (this: DatabaseSync, sql: string) {
+        if (sql.startsWith(`ALTER TABLE ${table} ADD COLUMN ${column} `)) {
+          DatabaseSync.prototype.exec = exec;
+          const second = new DatabaseSync(path, { timeout: 0 });
+          try {
+            second.exec(sql);
+            other = 'added it';
+          } catch (e) {
+            other = (e as Error).message;
+          } finally {
+            second.close();
+          }
+        }
+        return exec.call(this, sql);
+      };
+      new Store(path, undefined, { home }).close();
+      assert.match(other, /locked/);
+    } finally {
+      DatabaseSync.prototype.exec = exec;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}
