@@ -1,0 +1,148 @@
+# Telegram notice levels (F-249-T01)
+
+2026-12-22, read from `src/` at `3db74a3c1`. Status: proposed; the levels are the owner's choice. F-249-T02 builds them.
+
+**To answer:** "ok" accepts every level below. To change some, name the numbers: "ok, but 20 important, 14 info".
+
+| Level | What it means | What Telegram gets |
+|---|---|---|
+| **important** | the owner must act, something is broken, or the owner set this reminder or timer | at once |
+| **info** | an outcome, a recovery, or a problem NERV retries itself | the daily digest; the dashboard at once |
+| **debug** | a trace of what NERV is doing | only with the setting at `all`; the dashboard always |
+
+`/log` sets the detail of chat replies and is not part of this. Example texts are shortened and use invented names.
+
+## Notices
+
+"Sender" is where the notice is written. Every path is in `src/`.
+
+### Cards, reminders and the brief
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 1 | Approval card, any tool (open a PR, install a package, start or allow a queue, night facts, mail…) | "Needs you · Pattern BLUE…" with ✅ ❌ | `telegram.ts:1043`, `telegram.ts:1053` (facts together) | **important** | waits for the owner and expires |
+| 2 | Reminder due | "⏰ Call the plumber" | `store-reminders.ts:270` | **important** | the owner asked for it at that time |
+| 3 | Cooking timer ended | the timer's line | `cooking-pack.ts:30` | **important** | late is useless |
+| 4 | Morning brief | "Hyuga's brief…" | `runtime-instrumentality.ts:174` | info | one a day at its set time; it can carry the digest |
+| 5 | Result of a watch, or "An automatic check was interrupted" | the check's answer | `store-watch.ts:169` | info | an outcome |
+| 6 | Blueprints parts check | the parts list's changes | `runtime-tools.ts:252` | info | nothing breaks if read later |
+| 7 | Battery resistance check due | "Measure the resistance of…" | `batteries.ts:429` | info | due every 90 days or after enough cycles |
+
+### Modules (Grover, FPVBuddy)
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 8 | Alert at level `bad`: raised, got worse, repeated | "Grover · Room 1: soil too dry" | `store-alerts.ts:153`, `store-alerts.ts:158`, `store-alerts.ts:161` | **important** | something real is going wrong |
+| 9 | Alert at level `warn`: raised, repeated | "FPVBuddy: battery left charged" | `store-alerts.ts:153`, `store-alerts.ts:161` | info | goes up to 8 if it gets worse |
+| 10 | Alert cleared | "Grover · Room 1 cleared after 2 h…" | `store-alerts.ts:199` | info | a recovery |
+
+### Security, bases, backups
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 11 | Possible attack | "Possible attack: a Kaji message failed its signature check…" | `attack-alerts.ts:57` | **important** | security |
+| 12 | A token or key was refused | "The Gmail connection was refused… Replace it: …" | `auth-failures.ts:57` | **important** | only the owner can replace it |
+| 13 | Main base silent for 15 minutes | "⚠️ The main base … does not answer since…" | `main-watcher.ts:83` | **important** | reminders and cards are stopped |
+| 14 | Main base answers again; what happened at night | "✅ The main base … answers again" | `main-watcher.ts:77`, `main-watcher.ts:118` | info | a recovery |
+| 15 | Snapshot or backup copy failed two nights in a row; NERV's disk under 1 GB | "The nightly snapshot failed two nights in a row…" | `failure-tracker.ts:43` (called in `snapshots.ts`), `snapshots.ts:148` | **important** | no fresh backup |
+| 16 | Update check or phone push failed twice in a row | "… failed twice in a row…" | `failure-tracker.ts:43` (called in `update-scheduler.ts`, `store-push.ts`) | info | NERV retries; Telegram still works |
+| 17 | Any of 15 or 16 works again | "The nightly snapshot works again." | `failure-tracker.ts:51`, `snapshots.ts:148` | info | a recovery |
+
+### NERV updates
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 18 | Update failed, is uncertain, or its result cannot be read | "⚠️ Update abc1234 failed: …" | `update-scheduler.ts:320`, `updater-result.ts:87` | **important** | NERV may be down or on an old copy |
+| 19 | Update applied, refused with a next try, or skipped | "✅ Update abc1234 applied…" | `update-scheduler.ts:320`, `updater-result.ts:87` | info | an outcome |
+| 20 | Update available, applied at 03:00 unless "wait"; notify only; cancelled | "🔄 Update abc1234 available…" | `update-scheduler.ts:368`, `update-scheduler.ts:351`, `update-scheduler.ts:289` | info | see "Choices to look at" |
+| 21 | Applying now; update started | "🔄 Applying update abc1234 now…" | `update-scheduler.ts:300`, `update-scheduler.ts:320` | debug | 18 or 19 follows |
+| 22 | NERV drains for an update; drain ended | "NERV is draining for an update…" | `drain-notices.ts:63`, `drain-notices.ts:47` | debug | a step on the way |
+
+### Queues
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 23 | Queue stuck on a failed step | "Q-02 is stuck on nerv:F-001-T01: …" | `queue-supervisor.ts:1590` | **important** | stopped until the owner acts |
+| 24 | Queue cannot start anything | "Q-02 cannot start anything… what would unstick it" | `queue-supervisor.ts:1066` | **important** | stopped until something changes |
+| 25 | "Nothing is moving": idle queue or no agent for 1 h, a set queue did not start, a self-update is uncertain | "Q-02 starts nothing since 10:15…" | `stall-watch.ts:220` | **important** | work stands still |
+| 26 | "Nothing is moving": green PRs with no lander, an overdue procedure | "Bricks: 3 green PRs wait for a lander…" | `stall-watch.ts:220` | info | nothing is broken |
+| 27 | Disk still low after the cleanup | "… Free space by hand; the queues stay paused" | `queue-supervisor.ts:901` | **important** | every queue is stopped |
+| 28 | Disk low, cleanup running | "The disk is nearly full: 18 GB free…" | `queue-supervisor.ts:901` | info | 27 follows if the cleanup is not enough |
+| 29 | Queue paused by NERV | "Q-02 is paused by NERV… resumes by itself" | `queue-supervisor.ts:852` | info | resumes alone; a hold over 2 h counts as idle and shows in 25 |
+| 30 | Job ended without reporting its step | "Q-02: the job on … ended without reporting…" | `queue-supervisor.ts:1550` | info | one step waits, not the queue |
+| 31 | Closing sweep: what can close, what only the owner can check | "Closing sweep: PRs that merged after…" | `queue-supervisor.ts:810` | info | already a digest |
+| 32 | Step marked done from its PR | "Q-02: … marked done from its PR #12" | `queue-supervisor.ts:1549` | debug | bookkeeping |
+| 33 | Queue over the open-PR limit | "Q-02 waits on bricks's 9 open PRs (limit 8)…" | `queue-supervisor.ts:943` | debug | can repeat every 10 minutes per repository |
+| 34 | "Moving again" | "Moving again: Q-02 runs again" | `stall-watch.ts:171` | info | a recovery |
+
+### Coding jobs and lanes
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 35 | Job needs the owner and has no card (limit hit again, could not be queued to resume, package approval without a card); session not resumed | "⏸️ … Needs attention: coding job … hit its usage limit again" | `coding-job-runner.ts:578`, `coding-job-runner.ts:618`, `session-limit-resume.ts:238` | **important** | nothing else asks the owner |
+| 36 | Lane stopped by itself | "Lane L-1 stopped: two failed jobs in a row…" | `store.ts:454` | **important** | the rest of the lane does not run |
+| 37 | Job done, lane finished | "✅ Q-02 · F-001-T01 · title, PR #12 · 25 min" | `coding-job-runner.ts:656`, `store.ts:536`, `store.ts:679`, `store.ts:454` | info | an outcome |
+| 38 | Job failed, sent back, could not run, or its PR did not open; an approved install stopped | "❌ Q-02 · F-001-T01…" | `coding-job-runner.ts:595`, `coding-job-runner.ts:601`, `coding-job-runner.ts:618`, `coding-job-runner.ts:627`, `coding-job-runner.ts:656`, `coding-job-runner.ts:672`, `coding-job-runner.ts:809`, `coding-job-runner.ts:880`, `store.ts:679`, `store.ts:683` | info | the queue retries; 23 speaks if it cannot |
+| 39 | Job skipped, stopped, or paused at its limit and resuming alone; session resumed | "⏭️ …", "🛑 …" | `coding-job-runner.ts:578`, `coding-job-runner.ts:640`, `coding-job-runner.ts:656`, `coding-job-runner.ts:825`, `session-limit-resume.ts:238` | info | an outcome |
+| 40 | Owner-check step not added; PR not named in its record | "PR #12 is still not named… Name it by hand." | `coding-job-runner.ts:894`, `pr-threads.ts:350` | info | small, not urgent |
+| 41 | Job waits on a card | "⏸️ Q-02 · F-001-T01…" | `store.ts:596`, `coding-job-runner.ts:610` | debug | repeats card 1 |
+| 42 | Package installed, job restarted | "▶️ …" | `coding-job-runner.ts:634`, `coding-job-runner.ts:813` | debug | a trace |
+
+The quiet-hours digest of coding jobs (`telegram.ts:1121`) sends 35 to 42 as one message, so it has no level of its own.
+
+### Landing
+
+| No. | Notice | Example | Sender | Proposed | Why |
+|---|---|---|---|---|---|
+| 43 | Lander cannot work: no `gh`, did not start, over its time limit, an old train branch to delete | "Lander for nerv stopped before anything was pushed… Delete that branch" | `lander.ts:388`, `lander.ts:409` | **important** | nothing lands until it is fixed |
+| 44 | A PR did not land | "Landing nerv#12 (coding job …) did not land: …" | `lander.ts:298`, `lander.ts:435` | info | an outcome; one per PR |
+| 45 | What a lander run landed | "Lander for nerv landed #12, #13…" | `lander.ts:438` | info | an outcome |
+| 46 | Lander waits for another one | "Lander for nerv is waiting…" | `lander.ts:400` | debug | tries again alone |
+
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 23, 24, 25, 27, 35, 36, 43. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 20, 26, 28 to 31, 34, 37 to 40, 44, 45. Debug: 21, 22, 32, 33, 41, 42, 46.
+
+## Choices to look at
+
+- **20, update available.** It is sent from 20:00 and applied at 03:00. As info, a morning digest arrives after the
+  update, so "wait" is only possible from the dashboard. Make it important to keep the veto on the phone, at the cost of
+  up to one message a day.
+- **38, a failed job.** Info relies on 23 for queue jobs. A job the owner started by hand has no queue behind it, so its
+  failure waits for the digest too.
+- **1, night facts.** Facts to remember arrive as one card message a night. They are cards, so they are important here.
+
+## Not in the list
+
+- **Answers to the owner:** chat replies, the result after a button, the follow-up after an approval
+  (`telegram.ts:681`), a photo's outcome, and "I was offline when you sent that".
+- **Inbox only, never sent:** a clear the owner caused (`alert_inbox`) and overdue procedures of repositories no queue
+  works on (`brief_inbox`).
+- **Releases:** no code in `src/` sends a notice when a release fails. The step's example "a failed release" has no
+  sender today.
+
+## How a notice reaches Telegram
+
+Senders write to the inbox (`deliveries`): `StoreInbox.addBrief` (`store-inbox.ts:134`), `Store.addCodingJobNotice`
+(`store.ts:396`), and the reminder, alert, battery and lane inserts named above. `TelegramChannel.deliverOnce`
+(`telegram.ts:1025`) reads it every 2 seconds and sends each item once. Cards are read from the pending approvals
+instead. A base that is not the main one relays through the main base's bot (`telegram.ts:568`), with the same notices.
+
+Three facts for F-249-T02:
+
+- With a phone subscribed to push, reminders, `brief` and `alert` items go to the phone first and to Telegram after 10
+  minutes unopened (`telegram.ts:1139`). A filter in Telegram alone would leave the push buzzing, so the level has to
+  apply before both.
+- Most notices are written as plain `brief` text. Nothing on the inbox item says which kind it is, so each sender has to
+  pass its level; it cannot be read back from the kind.
+- Some senders put two levels in one message: 25 with 26, and 27 with 28. These need splitting, or take the higher level.
+
+## How many on 2026-12-19
+
+Not counted. The numbers are only in the live inbox, which also holds the owner's messages, and this step was told not to
+read it. This command, run by the owner on the main Mac, prints counts per stored kind and no text:
+
+```bash
+sqlite3 -readonly ~/.nerv/nerv.sqlite "SELECT kind, count(*) FROM deliveries WHERE date(created,'localtime')='2026-12-19' GROUP BY kind"
+```
+
+Expected: one line per kind, such as `coding_job|40`. It counts inbox items, not Telegram sends, and cannot split `brief`
+or `coding_job` into the numbers above.
