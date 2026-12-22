@@ -1,6 +1,6 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type CodingJobPushRequest } from './coding-job.ts';
-import { PR_LIMITS, type ActionLine } from './executors.ts';
+import { OutcomeUnknown, PR_LIMITS, type ActionLine } from './executors.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -100,7 +100,7 @@ export function openPr<K extends keyof Openers, T>(
       const running = setTimeout(() => {
         over = true;
         fail(
-          new Error(
+          new OutcomeUnknown(
             `${tool} did not finish in time: outcome unknown${branch ? `, branch ${branch}` : ''}. Look at the open PRs on GitHub before you ask again.`,
           ),
         );
@@ -130,7 +130,7 @@ function inWorker(tool: keyof Openers, options: unknown): Promise<unknown> {
     worker.once('error', fail);
     worker.once('exit', (code) =>
       fail(
-        new Error(
+        new OutcomeUnknown(
           `${tool} stopped before it answered (code ${code}): outcome unknown. Look at the open PRs on GitHub before you ask again.`,
         ),
       ),

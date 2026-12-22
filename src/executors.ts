@@ -1114,8 +1114,10 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
  * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
  */
 export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
+/** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
+export class OutcomeUnknown extends Error {}
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
-const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
+export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
 /**
  * Executors that answer later (a promise) and how long the store waits for each before it records action.failed
  * (B-132). The browser driver makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.

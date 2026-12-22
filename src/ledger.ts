@@ -872,7 +872,7 @@ export class Ledger {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { result: unknown } | { error: string },
+    outcome: { result: unknown } | { error: string; unknown?: true },
     now = new Date(),
     durationMs?: number,
     evaInstance?: EvaInstanceRef,
@@ -887,6 +887,7 @@ export class Ledger {
           {
             tool,
             error: outcome.error.slice(0, 500),
+            ...(outcome.unknown ? { unknown: true } : {}),
             ...(durationMs !== undefined ? { durationMs } : {}),
             ...(evaInstance ? { evaInstance } : {}),
             ...(executor ? { executor } : {}),

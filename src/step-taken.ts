@@ -6,6 +6,7 @@
 import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { branchStep, jobRepoPath } from './coding-job.ts';
+import { PR_WORKER_MS } from './executors.ts';
 import type { StepClaim, WorkGraphNode } from './live-index.ts';
 import { shippedSteps, type ShippedWork } from './queues.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
@@ -75,14 +76,15 @@ async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClai
 export interface WaitingJobCard {
   approval: string;
   job: string;
-  /** The owner approved it, and its push runs or waits in line. */
+  /** It is approved, and its push has not said yet how it ended. */
   opening?: boolean;
 }
 
 /**
  * B-516-T03: the steps (repo:ID) whose job ended with a commit and whose `coding.push_pr` card is still open: work that
- * is only on this Mac, which GitHub cannot name. B-436-T03: also an approved one whose push has not answered yet (its
- * grant is used, no result recorded). A rejected or expired card holds nothing. The repository is the
+ * is only on this Mac, which GitHub cannot name. B-436-T03: also an approved one until its push has succeeded or
+ * failed. After a restart, or when its time was over, nobody knows: it holds for as long as a push may take, and then
+ * GitHub names the PR if there is one. A rejected or expired card holds nothing. The repository is the
  * folder the job's worktree belongs to.
  */
 export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, WaitingJobCard> {
@@ -90,10 +92,16 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
     .prepare(
       `SELECT a.id AS id, a.decision AS decision, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id
    WHERE x.tool = 'coding.push_pr' AND ((a.decision IS NULL AND a.expires > ?) OR (a.decision = 'approve'
-    AND EXISTS (SELECT 1 FROM grants g WHERE g.action_id = x.id AND g.used IS NOT NULL)
-    AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id = x.sortie_id AND e.action_id = x.id AND e.kind IN ('action.done','action.failed'))))`,
+    AND EXISTS (SELECT 1 FROM grants g WHERE g.action_id = x.id AND g.revoked IS NULL
+     AND (g.used > ? OR (g.used IS NULL AND a.source LIKE 'grant:%')))
+    AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id = x.sortie_id AND e.action_id = x.id
+     AND e.kind IN ('action.done','action.failed') AND json_extract(e.payload,'$.unknown') IS NULL)))`,
     )
-    .all(now.toISOString()) as { id: string; decision: string | null; args: string }[];
+    .all(now.toISOString(), new Date(now.getTime() - PR_WORKER_MS).toISOString()) as {
+    id: string;
+    decision: string | null;
+    args: string;
+  }[];
   const cards = new Map<string, WaitingJobCard>();
   for (const r of rows) {
     const { branch, worktreePath } = JSON.parse(r.args) as { branch: string; worktreePath: string };

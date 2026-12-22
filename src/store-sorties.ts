@@ -14,6 +14,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
 import {
+  OutcomeUnknown,
   builtinTools,
   CONTENT_TRUST,
   ERROR_FROM_GITHUB,
@@ -928,7 +929,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
     const execT0 = performance.now();
-    const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
+    const failed = (e: unknown): RunOutcome => ({
+      error: e instanceof Error ? e.message : 'Executor failed.',
+      ...(e instanceof OutcomeUnknown ? { unknown: true } : {}),
+    });
     let raw: unknown;
     try {
       raw = execute(this.host.store, tool, args, {
@@ -1162,7 +1166,13 @@ export class StoreSorties {
       // B-436-T03: an action an earlier run of NERV started and never finished: nobody waits for it any more.
       for (const { sortieId, actionId, tool } of this.host.ledger.running())
         if (!this.runningActions.has(actionId))
-          this.host.ledger.finished(sortieId, actionId, tool, { error: effectUnknown(tool, this.language()) }, now);
+          this.host.ledger.finished(
+            sortieId,
+            actionId,
+            tool,
+            { error: effectUnknown(tool, this.language()), unknown: true },
+            now,
+          );
     if (n || !this.settledOnce) {
       this.settledOnce = true;
       const busy = this.host.ledger.busySorties();

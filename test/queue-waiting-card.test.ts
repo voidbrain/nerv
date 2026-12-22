@@ -108,9 +108,9 @@ describe('B-516-T03 a job whose Open PR card waits holds its step for later batc
   it('B-436-T03: an approved card whose push still runs holds the step too, and says so', async () => {
     const en = await later(['alpha:F-001-T01'], { pushing: true });
     assert.deepEqual([en.started, en.causes, en.approval ?? null], [[], ['in-pr'], null]);
-    assert.match(en.wait, /F-001-T01 .*f-001-t01-742ada24.*NERV is opening its PR/);
+    assert.match(en.wait, /F-001-T01 .*f-001-t01-742ada24.*its approved PR is not open yet/);
     const it = await later(['alpha:F-001-T01'], { pushing: true, language: 'it' });
-    assert.match(it.wait, /F-001-T01 .*NERV sta aprendo la sua PR/);
+    assert.match(it.wait, /F-001-T01 .*la sua PR è approvata ma non ancora aperta/);
   });
 
   it('the step does not start, and the River names the waiting card (en, it)', async () => {
