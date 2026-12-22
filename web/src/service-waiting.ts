@@ -29,7 +29,9 @@ import { Session } from './session.ts';
   `,
 })
 export class ServiceWaiting {
-  protected readonly waiting = inject(Session).waiting;
+  private readonly session = inject(Session);
+  // F-267-T03: during NERV's own update the update banner says why, so never two lines.
+  protected readonly waiting = computed(() => this.session.waiting() && !this.session.updating());
   private readonly lang = inject(Language).lang;
   protected readonly text = computed(() => waitingText(this.lang()));
 }

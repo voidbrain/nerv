@@ -190,17 +190,23 @@ function refreshParts(data: string | undefined): readonly DashboardPart[] {
  * Reads one chunk of GET /api/dashboard/stream: server-sent messages separated by a blank line. Returns what is
  * still unfinished and the union of the parts every `refresh` event named (none: no refresh). The stream only says
  * what changed; the feed then re-reads those pages, so a missed message costs one poll, never a wrong state.
+ * F-267-T03: `updater` when an `updater` event came: NERV's own update began, moved a step or ended.
  */
-export function readStream(pending: string, chunk: string): { pending: string; parts: DashboardPart[] } {
+export function readStream(
+  pending: string,
+  chunk: string,
+): { pending: string; parts: DashboardPart[]; updater?: true } {
   let rest = pending + chunk,
     end: number;
   const parts = new Set<DashboardPart>();
+  let updater = false;
   while ((end = rest.indexOf('\n\n')) >= 0) {
     const lines = rest.slice(0, end).split('\n');
     if (lines.includes('event: refresh'))
       for (const p of refreshParts(lines.find((l) => l.startsWith('data: '))?.slice(6))) parts.add(p);
+    if (lines.includes('event: updater')) updater = true;
     rest = rest.slice(end + 2);
   }
   if (rest.length > STREAM_BOUND) throw new Error('Dashboard notification exceeds bound.');
-  return { pending: rest, parts: [...parts] };
+  return { pending: rest, parts: [...parts], ...(updater ? { updater } : {}) };
 }

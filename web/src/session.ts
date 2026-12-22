@@ -51,6 +51,9 @@ export class RequestError extends Error {
   }
 }
 
+/** F-267-T03: NERV itself did not answer: no connection, or a proxy in front of it says so. */
+export const notReached = (status: number): boolean => status === 0 || status >= 500;
+
 /** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
 export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
 
@@ -61,6 +64,8 @@ export class Session {
   readonly ended = signal<Ended>('');
   /** B-436-T06: a read waits for a place in the service's full queue. */
   readonly waiting = signal(false);
+  /** F-267-T03: NERV updates itself: a read that does not reach it waits until it is back. */
+  readonly updating = signal(false);
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
@@ -207,7 +212,7 @@ export class Session {
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
       });
     } catch {
-      throw new RequestError(0, 'Service not reached.');
+      throw new RequestError(0, 'Service not reached.', this.updating());
     }
     const data: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -215,7 +220,8 @@ export class Session {
       throw new RequestError(
         response.status,
         typeof message === 'string' && message ? message : 'Request failed',
-        response.status === 503 && (data as { waiting?: unknown }).waiting === true,
+        (response.status === 503 && (data as { waiting?: unknown }).waiting === true) ||
+          (this.updating() && notReached(response.status)),
       );
     }
     return data;

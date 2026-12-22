@@ -72,6 +72,7 @@ export const messages = {
     updateBroken: 'La copia offline di questa pagina non è più valida. Ricarica per continuare.',
     updateReload: 'Ricarica',
     updateLater: 'Più tardi',
+    updateClose: 'Chiudi',
     baseSwitcher: 'Basi',
     baseHere: 'questa base',
     baseOff: 'spenta',
@@ -345,6 +346,7 @@ export const messages = {
     feedConnecting: 'connessione in corso',
     feedPaused: 'in pausa mentre la pagina è nascosta',
     feedOffline: 'Servizio non raggiunto',
+    feedUpdating: 'NERV si aggiorna',
     feedServerError: 'Il servizio ha risposto',
     signInTitle: 'Accedi',
     signInHint:
@@ -1747,6 +1749,7 @@ export const messages = {
     updateBroken: 'The offline copy of this page is out of date. Reload to continue.',
     updateReload: 'Reload',
     updateLater: 'Later',
+    updateClose: 'Close',
     baseSwitcher: 'Bases',
     baseHere: 'this base',
     baseOff: 'off',
@@ -2017,6 +2020,7 @@ export const messages = {
     feedConnecting: 'connecting',
     feedPaused: 'paused while the page is hidden',
     feedOffline: 'Service not reached',
+    feedUpdating: 'NERV is updating',
     feedServerError: 'The service answered',
     signInTitle: 'Sign in',
     signInHint:

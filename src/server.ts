@@ -33,6 +33,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { readUpdaterStatus } from './updater-status.ts';
 import { validCodingJobId } from './coding-job-view.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
@@ -167,12 +168,16 @@ export function makeServer(
   let outputStreams = 0;
   // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
   const feed = store.dashboardRevision
-    ? new DashboardFeed(() => store.dashboardRevision!(), {
-        sorties: () => store.sorties(20),
-        approvals: () => store.approvals(20),
-        history: (since) => store.dashboardHistory(since),
-        events: () => store.openEventCursors?.() ?? [],
-      })
+    ? new DashboardFeed(
+        () => store.dashboardRevision!(),
+        {
+          sorties: () => store.sorties(20),
+          approvals: () => store.approvals(20),
+          history: (since) => store.dashboardHistory(since),
+          events: () => store.openEventCursors?.() ?? [],
+        },
+        () => (options.updaterHome ? readUpdaterStatus(options.updaterHome) : null),
+      )
     : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
   let lastGood: LastGoodReads | undefined;

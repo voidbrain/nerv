@@ -13,6 +13,7 @@ import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { feedLabel } from '../../../src/feed-label.ts';
+import { UpdateWatch } from '../update-watch.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
@@ -610,7 +611,10 @@ export class DashboardShell {
       { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
     ];
   });
+  private readonly updates = inject(UpdateWatch);
   protected readonly feedLabel = computed(() => {
+    // F-267-T03: off for its own update, not a lost connection.
+    if (this.updates.off()) return this.t().feedUpdating;
     return feedLabel(this.t(), {
       signedIn: !!this.session.token(),
       mode: this.feed.mode(),
