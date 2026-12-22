@@ -205,12 +205,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const w = WORDS[language];
       const mock = await riverMock({ language, clock: CLOCK });
       const river = '[data-testid="wg-river"] bx-river';
-      // Each band: its drawn time in hours, its first step and its change label; each queue head's words.
+      // Each band: its drawn time in hours (none while it runs), its first step (a tick) and its change label; each queue head's words.
       const read = `({
         bands: [...document.querySelectorAll('${river} bx-batch-band')].map((b) => ({
           id: b.dataset.batchId,
-          at: b.querySelector('.bx-bb-meta').textContent.match(/(\\d\\d):(\\d\\d)/).slice(1).reduce((h, m) => Number(h) + m / 60),
-          step: b.textContent.match(/F-001-T\\d+/)[0],
+          at: b.querySelector('.bx-bb-time')?.textContent.match(/(\\d\\d):(\\d\\d)/).slice(1).reduce((h, m) => Number(h) + m / 60) ?? null,
+          step: b.querySelector('.bx-bb-tick').getAttribute('aria-label').match(/F-001-T\\d+/)[0],
           label: b.parentElement.querySelector('.bx-rv-change')?.textContent.trim() ?? null,
         })),
         heads: [...document.querySelectorAll('${river} .bx-rv-head')].map((h) =>
