@@ -19,8 +19,7 @@
   "dependsOn": [
     "F-193-T03",
     "F-238-T04",
-    "F-087-T11",
-    "F-087-T16"
+    "F-087-T11"
   ],
   "resources": [
     "AGENTS.md"

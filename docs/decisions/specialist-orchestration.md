@@ -38,6 +38,10 @@ Every orchestration plan is decomposed and validated **before** any chunk runs:
   - The coder may name only the tools of a fixed list; any other tool, and a change to an item outside the piece's keys, is refused before the gate. Every other call goes through `Ledger.propose` in the piece's own sortie, with the pilot's stage and at most 6 actions. NERV asks no Casper vote here, so an action that needs one waits for the owner's card.
   - A change runs with no person present only when it is Green, the pilot is at Production and the item is one of the piece's keys. In practice these are `reminders.update` and `reminders.restore`.
   - At most 6 model calls in a coder turn, 1 per review, 60 per approved plan. A cloud pilot passes the same category, Scrolls and monthly-limit checks as Misato; text from outside keeps a piece, and those that build on it, on the local route.
+  - What ran goes to the reviewer and to the pieces that build on the result as data of its own (`recordedByNerv`, from the ledger), apart from the pilot's text, so a pilot cannot write a false record.
+  - Cancelling a plan rejects its open cards, also one approved whose action had not run yet.
+  - The 5 minutes per piece start again after a Resume or a restart of the service; the 60 model calls do not.
+  - `beforeRun` writes that a change starts, and stays outside the code that reports "it may have run": a refusal before the action is not a possible effect (for merges with B-542-T03 and B-552).
   - The turns run beside the ledger in the nervous process. Their model calls go to the coordinator and from there to the brain (`src/orchestration-link.ts`), and an abort drops the model's connection.
 
 ### 3. Ordered dependencies and item locks
