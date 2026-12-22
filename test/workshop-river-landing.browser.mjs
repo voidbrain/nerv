@@ -1,8 +1,7 @@
 // @ts-check
-// F-191-T03: the batch river's Landing zone. The merge trains from GET /api/landing-zone are drawn by 🧱 Bricks
-// bx-river: an open train in the Landing zone between Running and the now line, named by its project and number, its
-// PRs and its checks in words, each failed check a link that opens its run; a train merged in the last day in the
-// past. Italian and English; axe clean at 1440 and 320 px. In Chrome (run `npm run build` first). Neutral invented
+// F-191-T03, F-238-T04: the River's merge trains, from GET /api/landing-zone: one in flight on the landing board, named
+// by its number, with its PRs as links, its checks in words and each failed check by name; its panel opens the failed
+// run; a train merged in the last day in the past. Italian and English; axe clean at 1440 and 320 px. In Chrome (run `npm run build` first). Neutral invented
 // data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,32 +12,27 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
 const WORDS = {
   en: {
-    landing: 'Landing',
     train: 'Train #101',
-    // The train head says its failed check, then the chip's word: 🧱 Bricks 0.36.0 words the landing head and the
-    // chips from one `checks` map; trainChecks ('checks {state}') words the past rows only.
-    failed: 'browser (it) failed',
-    checksOf: 'checks 4 of 6',
-    chipWaiting: 'waiting',
-    chipFailed: 'failed',
-    landed: 'Train #99 · landed ',
+    failed: '1 check failed',
+    checksOf: 'checks 4/6',
+    waiting: 'waiting',
+    landed: '✓ Train Alpha#99 · landed ',
     newTab: 'opens in a new tab',
     panelPrs: 'Pull requests',
     panelChecks: 'Checks',
   },
   it: {
-    landing: 'Atterraggio',
     train: 'Treno #101',
-    failed: 'browser (it) falliti',
-    checksOf: 'controlli 4 di 6',
-    chipWaiting: 'in attesa',
-    chipFailed: 'falliti',
-    landed: 'Treno #99 · atterrato alle ',
+    failed: '1 controllo fallito',
+    checksOf: 'controlli 4/6',
+    waiting: 'in attesa',
+    landed: '✓ Treno Alpha#99 · atterrato alle ',
     newTab: 'si apre in una nuova scheda',
     panelPrs: 'Pull request',
     panelChecks: 'Controlli',
@@ -47,7 +41,7 @@ const WORDS = {
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `the Landing zone draws each train in flight and the landed ones in the past (${language})`,
+    `the landing board draws each train in flight, the past the landed ones (${language})`,
     {
       timeout: 180000,
     },
@@ -83,6 +77,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         landingZone: async () => ({
           state: 'ready',
+          prs: [],
           trains: [
             {
               repo: 'alpha',
@@ -135,7 +130,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
       const text = (sel) => `(${q(sel)}?.innerText ?? '').replace(/\\s+/g, ' ')`;
-      const zone = '[data-testid="wg-river"] [data-zone="landing"]';
+      const zone = '[data-testid="wg-river"] [data-testid="rv-board"]';
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
@@ -150,48 +145,36 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
-          await until(`!!${q(zone)}`, 10000);
+          await until(`!!${q(zone + ' .bx-lb-train')}`, 10000);
+          await stackAll({ evaluate, until });
           const landing = await evaluate(text(zone));
-          assert.ok(landing.includes(w.landing), landing);
           assert.ok(landing.includes(w.train), landing);
           assert.ok(landing.includes('#11') && landing.includes('#12'), landing);
-          assert.ok(landing.includes(w.failed), landing);
+          assert.ok(landing.includes(w.failed) && landing.includes('browser (it)'), landing);
+          assert.ok(landing.includes(w.checksOf) && landing.includes(w.waiting), landing);
           assert.ok(!landing.includes(w.landed), 'a landed train is not landing');
-          assert.ok(landing.includes('browser (it)'), 'the train names its failed check');
-          assert.ok(landing.includes(language === 'it' ? '0 di 2 unite' : '0 of 2 merged'), landing);
-          assert.equal(
-            await evaluate(
-              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.includes('#11'))?.href ?? null`,
-            ),
-            RUN,
-            'the failed check opens its run',
-          );
           // 🧱 Bricks 0.34.0 (B-055-T01): a PR link opens a new tab and says so in the page's words.
-          assert.equal(
+          assert.deepEqual(
             await evaluate(
-              `[...document.querySelectorAll(${JSON.stringify(zone + ' a[target="_blank"] .bx-sr-only')})][0]?.textContent.trim() ?? null`,
+              `(() => { const a = document.querySelector(${JSON.stringify(zone + ' li a[href*="/pull/"]')}); return [a.href, a.target, a.querySelector('.bx-sr-only').textContent.trim()]; })()`,
             ),
-            w.newTab,
+            ['https://github.com/voidbrain/alpha/pull/11', '_blank', w.newTab],
           );
-          // F-181-T46: the mock's chips: a state icon first, then the PR, then ' · ' and the state word; a running PR
-          // counts its checks from the train's jobs, a waiting one says so, a failed one is not told by colour alone.
-          assert.ok(landing.includes(` · ${w.checksOf}`), landing);
-          assert.ok(landing.includes(` · ${w.chipWaiting}`), landing);
-          assert.ok(landing.includes(` · ${w.chipFailed}`), landing);
-          // bx-icon's name is an input, not an attribute: each chip's first child is its icon, one shape per state.
-          const chips = await evaluate(
-            `[...document.querySelectorAll(${JSON.stringify(zone + ' li.bx-rv-pr')})].map((li) => [li.dataset.state, li.firstElementChild?.matches('.bx-rv-pr-state') ? (li.firstElementChild.querySelector('svg')?.innerHTML ?? 'no icon') : 'no icon first'])`,
+          // F-181-T46: each PR starts with its state icon, one shape per state, so none is told by colour alone.
+          const rows = await evaluate(
+            `[...document.querySelectorAll(${JSON.stringify(zone + ' .bx-lb-train li')})].map((li) => [li.dataset.state, li.firstElementChild?.querySelector('svg')?.innerHTML ?? 'no icon'])`,
           );
-          assert.deepEqual(chips.map(([state]) => state).sort(), ['failed', 'failed', 'running', 'waiting']);
-          assert.ok(!chips.some(([, icon]) => icon.startsWith('no icon')), 'each PR chip starts with its state icon');
-          assert.equal(new Set(chips.map(([, icon]) => icon)).size, 3, 'each state its own icon');
-          assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
-          // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
+          assert.deepEqual(rows.map(([state]) => state).sort(), ['failed', 'failed', 'running', 'waiting']);
+          assert.ok(!rows.some(([, icon]) => icon === 'no icon'), 'each PR starts with its state icon');
+          assert.equal(new Set(rows.map(([, icon]) => icon)).size, 3, 'each state its own icon');
+          const pastText = await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'));
+          assert.ok(pastText.includes(w.landed), pastText);
+          // F-181-T18: the past is grouped by train, and a train of today has no day line (F-238-T04).
           assert.deepEqual(
             await evaluate(
               `[...document.querySelectorAll('[data-testid="wg-river"] [data-zone="past"] .bx-rv-dayline')].map((l) => [!!l.querySelector('bx-icon[name="calendar"] svg'), l.textContent.trim().length > 0])`,
             ),
-            [[true, true]],
+            [],
           );
           await evaluate(AXE_SOURCE);
           for (const width of [1440, 320]) {
@@ -210,7 +193,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }
           // B-356-T01: a train's head is a button that opens its panel (🧱 Bricks bx-train-panel): its PRs as links in a
           // new tab, its checks, and focus back on the head when it closes.
-          const head = `${zone} [data-train-id="alpha#101"] button.bx-rv-train-open`;
+          const head = `${zone} [data-train-id="alpha#101"] button.bx-lb-train-open`;
           const panel = '[data-testid="wg-river"] bx-train-panel';
           assert.equal(await evaluate(`!!${q(panel)}`), false, 'the panel is closed until a head is pressed');
           await evaluate(`${q(head)}.click()`);
@@ -226,6 +209,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               [true, '_blank'],
             ],
             'each PR is a link that opens a new tab',
+          );
+          assert.ok(
+            await evaluate(
+              `[...document.querySelectorAll(${JSON.stringify(panel + ' a')})].some((a) => a.href === ${JSON.stringify(RUN)})`,
+            ),
+            'the failed check opens its run',
           );
           // Review of #1925: the panel takes focus on its heading, not its close button, whose tooltip covered the facts
           // below it; axe measures the panel as it opens, with no blur.

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-261-T01",
+  "parent": "F-261",
+  "title": "The River's right column is one 320 px Bricks dock with Run, Calendar, Planned and Unplanned as panels",
+  "goal": "The River's right column is one 320 px Bricks dock with Run, Calendar, Planned and Unplanned as panels",
+  "status": "planned",
+  "acceptance": [
+    "Bricks first: 🧱 Bricks gets the dock (one column of panels), reusing bx-floating-panel and the bx-dialog side sheet's resize handle, and bx-window-layout's snapping where it fits; its step is in Bricks' own backlog. NERV keeps no local copy and starts once a Bricks release or published next build has it",
+    "At 1440 px the River's right column is 320 px, whatever it shows, and holds Run, Calendar, Planned and Unplanned as panels, as docs/design/river-v2/panels-default-1440.png. The 370 px and 480 px widths in web/src/river-view.ts go",
+    "Each panel folds to its title line (with a short summary), resizes, reorders by dragging, floats over the page when dragged out and snaps back into the column; everything also works by keyboard, and a change of place is said to screen readers",
+    "Planned gets the free height of the column, so its slots show without a small scroll box",
+    "The arrangement (order, folded, heights, floating place) is remembered in the browser; an unreadable or old value falls back to the default",
+    "On the phone the panels stay full screen, as docs/design/river-v2/river-phone.png; no dragging or floating there",
+    "Failing browser tests first; en and it, axe, 390 and 1440 px; the style guide follows",
+    "Before any PR is marked ready: a real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing, and every difference is fixed or named (docs/design/river-v2/panels-default-1440.png, panels-open-1440.png, river-phone.png)",
+    "2026-12-22: the owner approved the drawings in chat (\"approve\"), through the coordinator; no owner step is left before the build. Related: F-178-T08 (one panel shell for every page) and F-181-T38 (the four panels of today)",
+    "From the review of #2392, 2026-12-22: the Run panel opens folded to its one line (\"4 agents until 07:00\", compact-1440.png). The 370 px width F-238-T04 set goes with the 480 px one"
+  ],
+  "dependsOn": [
+    "bricks:F-056-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "ui",
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-174-T03",
+      "kind": "distinct",
+      "why": "F-174-T03 is free windows for terminals and job views on 🧱 Bricks' bx-window-layout; this step is one narrow column of panels on the River, where a panel floats only while dragged out."
+    }
+  ]
+}

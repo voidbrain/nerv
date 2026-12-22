@@ -296,14 +296,15 @@ function readLines(): { dependency: boolean; flow: boolean } {
 }
 
 /**
- * F-181-T29: the River's dependency lines, remembered on this device; on by default since 🧱 Bricks routes them as side
- * rails (owner 2026-12-13, "ok, go side rails then"), the Graph's lines keep their own default.
+ * F-181-T29: whether the River draws every line, remembered on this device; off by default since F-238-T08 (the approved
+ * return-lines drawing has no grey lines: a card's own show when it is picked, focused or under the pointer). The Graph's
+ * lines keep their own default.
  */
 function readRiverLines(): boolean {
   try {
-    return localStorage.getItem(RIVER_LINES_KEY) !== 'false';
+    return localStorage.getItem(RIVER_LINES_KEY) === 'true';
   } catch {
-    return true;
+    return false;
   }
 }
 
