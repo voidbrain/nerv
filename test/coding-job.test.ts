@@ -8,6 +8,8 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -30,6 +32,7 @@ import {
   runHarnessJobInWorktree,
   transientPushError,
   type AllowedCodingRepo,
+  type CodingJobAgentRunner,
 } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
 import { jobGitEnv } from '../src/job-commands.ts';
@@ -1497,6 +1500,248 @@ describe("B-452-T03: a running job's commit never breaks git in the primary repo
     git('fetch', '-q', 'origin');
     git('worktree', 'add', '-q', '-b', 'other', join(worktrees, 'other'), 'main');
     git('rev-list', '--all', '--reflog', '--indexed-objects');
+  });
+});
+
+describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win32' }, () => {
+  const setup = (jobId: string) => {
+    const { repoPath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+    const worktree = join(realpathSync(dirname(repoPath)), 'sample-repo.worktrees', `job-${jobId}`);
+    const common = join(realpathSync(repoPath), '.git');
+    const registered = join(common, 'worktrees', `job-${jobId}`);
+    const run = join(common, 'nerv-runs', `job-${jobId}`);
+    const start = git('rev-parse', 'main');
+    const inJob = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: worktree,
+        env: { ...process.env, ...jobGitEnv(worktree) },
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }).trim();
+    /** Once no job runs: the worktree's own git, through its `.git` file. */
+    const after = (...args: string[]) =>
+      execFileSync('git', args, { cwd: worktree, encoding: 'utf8', stdio: 'pipe' }).trim();
+    const commitInJob = () => {
+      writeFileSync(join(worktree, 'index.ts'), 'export const value = 2;\n');
+      inJob('add', 'index.ts');
+      inJob('commit', '-q', '-m', 'Change');
+    };
+    const job = (runner: CodingJobAgentRunner, signal?: AbortSignal) =>
+      runCodingJobInWorktree(
+        { repoId: 'sample', jobId, prompt: 'Change' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        runner,
+        signal ? { signal } : {},
+      );
+    /** Every git process of the repository reads each worktree's HEAD, index and log: all must name objects it has. */
+    const healthy = () => {
+      git('fetch', '-q', 'origin');
+      git('rev-list', '--all', '--reflog', '--indexed-objects');
+      git('fsck', '--no-dangling');
+    };
+    const closed = () => {
+      assert.equal(readFileSync(join(worktree, '.git'), 'utf8'), `gitdir: ${registered}\n`);
+      assert.equal(lstatSync(run, { throwIfNoEntry: false }), undefined, 'the run folder is gone');
+      healthy();
+    };
+    const ok = { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+    return { git, worktree, registered, run, start, inJob, after, commitInJob, job, healthy, closed, ok };
+  };
+
+  it('holds the commit while the registered folder stays at the start commit, through prune and gc', async () => {
+    const t = setup('b452a');
+    const result = await t.job(async () => {
+      assert.equal(readFileSync(join(t.worktree, '.git'), 'utf8'), `gitdir: ${t.run}\n`);
+      const files = ['HEAD', 'index', 'logs/HEAD'];
+      const registered = () => files.map((f) => readFileSync(join(t.registered, f), 'latin1'));
+      const [before, listed] = [registered(), t.git('worktree', 'list', '--porcelain')];
+      t.commitInJob();
+      const made = t.inJob('rev-parse', 'HEAD');
+      assert.deepEqual(registered(), before, 'the registered HEAD, index and log did not move');
+      t.git('worktree', 'prune');
+      t.git('gc', '-q', '--prune=now');
+      t.healthy();
+      // gc rewrites a log in its own form.
+      assert.deepEqual(registered().slice(0, 2), before.slice(0, 2), 'nor through prune and gc');
+      assert.equal(before[0], `${t.start}\n`);
+      assert.equal(t.git('worktree', 'list', '--porcelain'), listed, 'the job worktree is listed as before');
+      assert.throws(() => t.git('cat-file', '-e', made), 'the commit is only in the run folder');
+      assert.equal(t.inJob('show', '--format=%s', '--no-patch', made), 'Change', 'the job still reads it');
+      return t.ok;
+    });
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    t.closed();
+    assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452a'), 'Change');
+    assert.equal(t.after('rev-parse', 'HEAD'), t.git('rev-parse', 'coding/b452a'));
+    assert.equal(t.after('status', '--porcelain'), '', 'the index is the commit made');
+  });
+
+  const ends: [string, string, (stop: AbortController) => void][] = [
+    [
+      'failed',
+      'failed',
+      () => {
+        throw new Error('agent broke');
+      },
+    ],
+    [
+      'timed out',
+      'failed',
+      () => {
+        throw new Error('claude timed out after 5 ms');
+      },
+    ],
+    ['cancelled', 'cancelled', (stop) => stop.abort()],
+  ];
+  for (const [what, status, end] of ends)
+    it(`is closed and its commit taken after a run that ${what}`, async () => {
+      const t = setup('b452b');
+      const stop = new AbortController();
+      const result = await t.job(async () => {
+        t.commitInJob();
+        end(stop);
+        return t.ok;
+      }, stop.signal);
+      assert.equal(result.status, status, result.testResult.summary);
+      t.closed();
+      assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452b'), 'Change');
+    });
+
+  it('is closed when the job is stopped before its agent starts', async () => {
+    const t = setup('b452c');
+    const stop = new AbortController();
+    stop.abort();
+    assert.equal((await t.job(async () => t.ok, stop.signal)).status, 'cancelled');
+    t.closed();
+  });
+
+  it('a job that points its .git file at the registered folder gets no commit taken, and the repository stays readable', async () => {
+    const t = setup('b452d');
+    const result = await t.job(async () => {
+      writeFileSync(join(t.worktree, '.git'), `gitdir: ${t.registered}\n`);
+      t.commitInJob();
+      return t.ok;
+    });
+    assert.equal(t.git('rev-parse', 'coding/b452d'), t.start, result.testResult.summary);
+    t.closed();
+    assert.equal(t.after('rev-parse', 'HEAD'), t.start);
+    assert.match(t.after('status', '--porcelain'), /M index\.ts/, 'the work stays uncommitted');
+  });
+
+  const plants: [string, (run: string) => void][] = [
+    [
+      'a HEAD that is a link',
+      (run) => {
+        rmSync(join(run, 'HEAD'));
+        symlinkSync('/etc/hosts', join(run, 'HEAD'));
+      },
+    ],
+    [
+      'a HEAD that is a FIFO',
+      (run) => {
+        rmSync(join(run, 'HEAD'));
+        execFileSync('mkfifo', [join(run, 'HEAD')]);
+      },
+    ],
+    [
+      'a run folder that is a link',
+      (run) => {
+        renameSync(run, `${run}-moved`);
+        symlinkSync(`${run}-moved`, run);
+      },
+    ],
+  ];
+  for (const [what, plant] of plants)
+    it(`refuses ${what}, follows no link, and leaves the work uncommitted`, { timeout: 30_000 }, async () => {
+      const t = setup('b452e');
+      const result = await t.job(async () => {
+        t.commitInJob();
+        plant(t.run);
+        return t.ok;
+      });
+      assert.equal(result.status, 'failed', result.testResult.summary);
+      t.closed();
+      assert.equal(t.git('rev-parse', 'coding/b452e'), t.start, 'the branch did not move');
+      if (what.startsWith('a run folder')) assert.ok(existsSync(join(`${t.run}-moved`, 'HEAD')), 'not deleted through');
+      assert.match(t.after('status', '--porcelain'), /M index\.ts/);
+    });
+
+  it('a job that deletes its run folder has no commit taken and its worktree still works', async () => {
+    const t = setup('b452j');
+    await t.job(async () => {
+      t.commitInJob();
+      rmSync(t.run, { recursive: true });
+      return t.ok;
+    });
+    t.closed();
+    assert.equal(t.git('rev-parse', 'coding/b452j'), t.start);
+    assert.match(t.after('status', '--porcelain'), /M index\.ts/);
+  });
+
+  it('an index that names an object the repository lacks is replaced by the commit index', async () => {
+    const t = setup('b452f');
+    const result = await t.job(async () => {
+      t.commitInJob();
+      t.inJob('update-index', '--add', '--cacheinfo', `100644,${'a'.repeat(40)},missing.txt`);
+      return t.ok;
+    });
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    t.closed();
+    assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452f'), 'Change');
+    assert.equal(t.after('ls-files'), 'index.ts');
+  });
+
+  it('what the job staged and did not commit stays staged', async () => {
+    const t = setup('b452g');
+    await t.job(async () => {
+      t.commitInJob();
+      writeFileSync(join(t.worktree, 'more.ts'), 'export {};\n');
+      t.inJob('add', 'more.ts');
+      return t.ok;
+    });
+    t.closed();
+    assert.equal(t.after('status', '--porcelain'), 'A  more.ts');
+  });
+
+  it('left by a stopped service is dropped before the next run; the files stay as uncommitted work', async () => {
+    const t = setup('b452h');
+    t.git('worktree', 'add', '-q', '-b', 'coding/b452h', t.worktree, 'main');
+    await detachJobHeadAsync(t.worktree);
+    t.commitInJob();
+    const lost = t.inJob('rev-parse', 'HEAD');
+    let ran = false;
+    const result = await t.job(async () => {
+      ran = true;
+      assert.equal(t.inJob('rev-parse', 'HEAD'), t.start);
+      assert.throws(() => t.inJob('cat-file', '-e', lost), 'its private objects are gone');
+      assert.match(t.inJob('status', '--porcelain'), /M index\.ts/);
+      return t.ok;
+    });
+    assert.ok(ran, result.testResult.summary);
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    t.closed();
+  });
+
+  it('a job stopped under the NERV before run folders, its commit in the registered folder, runs again', async () => {
+    const t = setup('b452i');
+    t.git('worktree', 'add', '-q', '--detach', t.worktree, 'main');
+    t.git('branch', 'coding/b452i', 'main');
+    const env = {
+      ...process.env,
+      GIT_OBJECT_DIRECTORY: join(t.registered, 'objects'),
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: join(t.registered, '..', '..', 'objects'),
+    };
+    mkdirSync(env.GIT_OBJECT_DIRECTORY);
+    writeFileSync(join(t.worktree, 'index.ts'), 'export const value = 2;\n');
+    execFileSync('git', ['commit', '-q', '-a', '-m', 'Old'], { cwd: t.worktree, env, stdio: 'pipe' });
+    const branchTip = t.git('for-each-ref', '--format=%(objectname)', 'refs/heads/coding/b452i');
+    assert.equal(branchTip, t.start);
+    await detachJobHeadAsync(t.worktree);
+    t.healthy();
+    assert.match(t.inJob('status', '--porcelain'), /M index\.ts/);
+    assert.equal(existsSync(env.GIT_OBJECT_DIRECTORY), false);
   });
 });
 

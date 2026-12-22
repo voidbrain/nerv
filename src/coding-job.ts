@@ -20,6 +20,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -338,16 +339,24 @@ function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>):
 
 /**
  * B-390: a coding job's Git folders, from the job layout alone (never from a `.git` file or `commondir` the job could
- * write): the repository's own `.git` folder and the job's admin folder in it, `worktrees/job-<id>`, real paths.
+ * write): the repository's own `.git` folder, the job's registered admin folder in it, `worktrees/job-<id>`, and
+ * (B-452-T03) its run folder, `nerv-runs/job-<id>`, which exists only while it runs (`openJobRun`); real paths.
  */
-export function jobGitDirs(worktreePath: string): { repoPath: string; common: string; admin: string; branch: string } {
+export function jobGitDirs(worktreePath: string): {
+  repoPath: string;
+  common: string;
+  admin: string;
+  run: string;
+  branch: string;
+} {
   const repoPath = jobRepoPath(resolve(worktreePath));
   const dotGit = join(repoPath, '.git');
   if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isDirectory())
     throw new Error(`${repoPath} has no .git folder: NERV runs git about a job only from a repository's own checkout.`);
   const common = realpathSync.native(dotGit);
   const admin = join(common, 'worktrees', basename(worktreePath));
-  return { repoPath, common, admin, branch: `coding/${basename(worktreePath).slice('job-'.length)}` };
+  const run = join(common, 'nerv-runs', basename(worktreePath));
+  return { repoPath, common, admin, run, branch: `coding/${basename(worktreePath).slice('job-'.length)}` };
 }
 
 /**
@@ -355,7 +364,7 @@ export function jobGitDirs(worktreePath: string): { repoPath: string; common: st
  * as on the push path (B-376): its Git folders are named outright, so a `.git` file or `commondir` the job wrote is not
  * followed; a repository that reads per-worktree config, which the job could write, is refused; no fsmonitor, hook,
  * signing or submodule runs; and only PATH and HOME come from NERV's environment. Run it with the worktree as the
- * working directory.
+ * working directory. B-452-T03: `GIT_DIR` is the registered admin folder, at the job's start commit while it runs.
  */
 export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
   const { repoPath } = jobGitDirs(worktreePath);
@@ -393,7 +402,7 @@ function jobEnvFrom(worktreePath: string, repoEnv: NodeJS.ProcessEnv): NodeJS.Pr
 }
 
 /**
- * B-376: NERV never writes through a file in the job's admin folder, where the job may have left a link to a file
+ * B-376: NERV never writes through a file in a Git folder of the job's, where the job may have left a link to a file
  * elsewhere: a new file of NERV's own (created exclusively) is renamed over the name, which replaces a link and
  * never follows it.
  */
@@ -419,20 +428,83 @@ function pointJobHead(worktreePath: string, commit: string, checked = false): vo
   replaceAdminFile(jobGitDirs(worktreePath).admin, 'HEAD', `${commit}\n`);
 }
 
+/** Points a job worktree's `.git` file at `to` by renaming: a link the job left is replaced, never followed. */
+function pointGitFile(worktreePath: string, to: string): void {
+  const dotGit = join(worktreePath, '.git');
+  const own = join(worktreePath, `.git.nerv-${randomBytes(8).toString('hex')}`);
+  // A folder the job put there cannot be renamed over.
+  if (lstatSync(dotGit, { throwIfNoEntry: false })?.isDirectory()) rmSync(dotGit, { recursive: true, force: true });
+  writeFileSync(own, `gitdir: ${to}\n`, { flag: 'wx' });
+  renameSync(own, dotGit);
+}
+
 /**
- * B-392: before a run, the job's object folder is made and its HEAD is detached at its branch, so a commit in the job moves only the job's own HEAD and
- * writes no shared ref (the sandbox lets it write none, `jobSandbox`).
+ * B-452-T03: git lists a repository's worktrees from `<common>/worktrees/` and reads each one's HEAD, index and log in a
+ * fetch, a gc or a `rev-list --all`, so a running job's commit, whose objects are only in the job's private folder
+ * (B-392), failed them all. For the run the job's HEAD, index, log and objects live in a run folder outside that list,
+ * `<common>/nerv-runs/job-<id>/`, which the worktree's `.git` file names; the registered admin folder stays at `tip`, the
+ * job's start commit, until `adoptJobCommits` has the job's objects in the repository. A run folder left by a stopped
+ * service is dropped first: its files stay in the worktree as uncommitted work.
+ */
+function openJobRun(worktreePath: string, tip: string): void {
+  const { admin, run } = jobGitDirs(worktreePath);
+  closeJobRun(worktreePath);
+  pointJobHead(worktreePath, tip, true);
+  mkdirSync(dirname(run), { recursive: true });
+  if (!lstatSync(dirname(run)).isDirectory()) throw new Error(`${dirname(run)} is not a folder.`);
+  mkdirSync(run);
+  mkdirSync(join(run, 'objects'));
+  mkdirSync(join(run, 'logs'));
+  writeFileSync(join(run, 'HEAD'), `${tip}\n`);
+  writeFileSync(join(run, 'commondir'), '../..\n');
+  if (existsSync(join(admin, 'index'))) copyIndex(admin, run);
+  pointGitFile(worktreePath, run);
+}
+
+/** B-452-T03: points the worktree's `.git` file back at its registered admin folder and deletes the run folder. */
+function closeJobRun(worktreePath: string): void {
+  const { admin, run } = jobGitDirs(worktreePath);
+  pointGitFile(worktreePath, admin);
+  rmSync(run, { recursive: true, force: true }); // a link is removed, never followed
+}
+
+/**
+ * Copies one Git folder's index into another by renaming (`replaceAdminFile`). It keeps the file's time: git compares it
+ * with a tracked file's to see an edit of the same size made in the second the index was written.
+ */
+function copyIndex(from: string, to: string): void {
+  const index = join(from, 'index');
+  const data = readJobFile(index);
+  const { atime, mtime } = lstatSync(index);
+  replaceAdminFile(to, 'index', data);
+  utimesSync(join(to, 'index'), atime, mtime);
+}
+
+/** A file the job could have replaced, read without following a link or waiting on a FIFO. */
+function readJobFile(path: string): Buffer {
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error(`${path} is not a regular file.`);
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * B-392: before a run, the job's HEAD is detached at its branch, in a run folder of its own (`openJobRun`), so a commit
+ * in the job moves only the job's own HEAD and writes no shared ref (the sandbox lets it write none, `jobSandbox`).
  */
 export function detachJobHead(worktreePath: string): void {
-  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
-  mkdirSync(join(admin, 'objects'), { recursive: true });
+  const { repoPath, branch } = jobGitDirs(worktreePath);
   const tip = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
     cwd: repoPath,
     encoding: 'utf8',
     stdio: 'pipe',
     env: repositoryGitEnv(repoPath),
   }).trim();
-  pointJobHead(worktreePath, tip);
+  jobWorktreeGitEnv(worktreePath);
+  openJobRun(worktreePath, tip);
 }
 
 /**
@@ -440,7 +512,6 @@ export function detachJobHead(worktreePath: string): void {
  */
 export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
-  mkdirSync(join(admin, 'objects'), { recursive: true });
   const tip = (
     await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
       cwd: repoPath,
@@ -449,7 +520,13 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
     })
   ).stdout.trim();
   await jobWorktreeGitEnvAsync(worktreePath);
-  pointJobHead(worktreePath, tip, true);
+  // A job of a NERV before B-452-T03 that a stop interrupted left its HEAD, index and log at objects only this folder has.
+  const before = join(admin, 'objects');
+  if (existsSync(before)) {
+    await restoreJobHead(worktreePath);
+    rmSync(before, { recursive: true, force: true });
+  }
+  openJobRun(worktreePath, tip);
 }
 
 /**
@@ -458,13 +535,13 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  * next to its worktree, `job-<id>.git`, with a shallow copy of its start commit, and the worktree's `.git` file names
  * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
  * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
- * loose objects as files, puts them in the job's admin folder for `adoptJobCommits` (B-392), with its index, then
- * deletes the folder and points the worktree's `.git` file at its admin folder again.
+ * loose objects as files, puts them in the job's run folder (`openJobRun`) for `adoptJobCommits` (B-392), with its index,
+ * then deletes the folder and points the worktree's `.git` file at the run folder again.
  */
 export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: string; giveBack: () => void }> {
   // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
   const worktree = realpathSync.native(worktreePath);
-  const { repoPath, admin } = jobGitDirs(worktree);
+  const { repoPath, run } = jobGitDirs(worktree);
   const start = (
     await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
       cwd: worktree,
@@ -498,12 +575,7 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   await own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
   await own('update-ref', '--no-deref', 'HEAD', start);
   await own('read-tree', start);
-  const point = (to: string) => {
-    const tmp = join(worktree, `.git.nerv-${randomBytes(8).toString('hex')}`);
-    writeFileSync(tmp, `gitdir: ${to}\n`, { flag: 'wx' });
-    renameSync(tmp, join(worktree, '.git')); // replaces a link the job left, never follows it
-  };
-  point(gitDir);
+  pointGitFile(worktree, gitDir);
   let given = false;
   const giveBack = () => {
     if (given) return;
@@ -529,9 +601,9 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       const objects = join(gitDir, 'objects');
       for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
-        mkdirSync(join(admin, 'objects', dir), { recursive: true });
+        mkdirSync(join(run, 'objects', dir), { recursive: true });
         for (const name of readdirSync(join(objects, dir))) {
-          const to = join(admin, 'objects', dir, name);
+          const to = join(run, 'objects', dir, name);
           if (
             /^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name) &&
             lstatSync(join(objects, dir, name)).isFile() &&
@@ -540,12 +612,10 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
             copyFileSync(join(objects, dir, name), to);
         }
       }
-      point(admin);
-      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) pointJobHead(worktree, head);
-      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile())
-        replaceAdminFile(admin, 'index', readFileSync(join(gitDir, 'index')));
+      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
+      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run);
     } finally {
-      if (file(join(worktree, '.git')) !== `gitdir: ${admin}\n`) point(admin);
+      pointGitFile(worktree, run);
       rmSync(gitDir, { recursive: true, force: true });
     }
   };
@@ -564,14 +634,17 @@ const ADOPT_TIMEOUT_MS = 10 * 60_000;
  * folder may hold only loose objects as regular files, and git's own empty pack and info folders (B-433); no FIFO, link,
  * pack or `info/alternates` the job put there;
  * anything else refuses the run's commits. The import runs as child processes with a time limit, never blocking NERV.
- * B-452: a refusal puts the job's HEAD and index back at its start commit (`restoreJobHead`), so no worktree HEAD names
- * an object the repository lacks, which fails every `git fetch` in it.
+ * B-452: a refusal leaves the job's HEAD and index at its start commit (`restoreJobHead`), so no worktree HEAD names
+ * an object the repository lacks, which fails every `git fetch` in it. B-452-T03: the registered HEAD and index move to
+ * the job's only once its objects are in the repository, and the run folder is deleted either way.
  */
 export async function adoptJobCommits(worktreePath: string): Promise<void> {
   try {
     await takeJobCommits(worktreePath);
   } catch (e) {
     throw new Error(`${e instanceof Error ? e.message : String(e)} ${await restoreJobHead(worktreePath)}`);
+  } finally {
+    closeJobRun(worktreePath);
   }
 }
 
@@ -602,8 +675,15 @@ async function restoreJobHead(worktreePath: string): Promise<string> {
 }
 
 async function takeJobCommits(worktreePath: string): Promise<void> {
-  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
-  const own = join(admin, 'objects');
+  const { repoPath, admin, run: runDir, branch } = jobGitDirs(worktreePath);
+  const folder = lstatSync(runDir, { throwIfNoEntry: false });
+  if (!folder) {
+    // No run folder, so nothing to take.
+    await restoreJobHead(worktreePath);
+    return;
+  }
+  if (!folder.isDirectory()) throw new Error(`${runDir} is not a folder: NERV takes nothing from it.`);
+  const own = join(runDir, 'objects');
   const {
     GIT_OBJECT_DIRECTORY: _o,
     GIT_ALTERNATE_OBJECT_DIRECTORIES: _a,
@@ -683,24 +763,47 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
       closeSync(fd);
     }
   }
-  rmSync(own, { recursive: true, force: true });
-  mkdirSync(own);
-  const jobEnv = await jobWorktreeGitEnvAsync(worktreePath);
-  const at = (args: string[]) =>
-    execFileAsync('git', args, { cwd: worktreePath, env: jobEnv, timeout: ADOPT_TIMEOUT_MS });
-  // A HEAD that names a branch (main, another job's) would give the job's branch commits the job did not make.
-  if (
-    await at(['symbolic-ref', '-q', 'HEAD']).then(
-      () => true,
-      () => false,
-    )
-  )
+  // The run folder's HEAD is read as a file: git never runs in a folder the job wrote. One that names a branch (main,
+  // another job's) would give the job's branch commits the job did not make.
+  const named = readJobFile(join(runDir, 'HEAD')).toString('utf8').trim();
+  if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(named))
     throw new Error(
       `${worktreePath}: the job's HEAD names a branch, not its own commit; NERV does not move ${branch}.`,
     );
-  const head = (await at(['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'])).stdout.trim();
+  const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
   await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
+  await takeJobIndex(worktreePath, head);
+  pointJobHead(worktreePath, head, true);
+  // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
+  rmSync(join(admin, 'logs'), { recursive: true, force: true });
   await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+}
+
+/**
+ * B-452-T03: the run folder's index becomes the registered one, whose entries every fetch and gc of the repository may
+ * read, so only when the repository has each object it names (`write-tree` checks them); else the index is `head`'s, and
+ * what was staged stays as files.
+ */
+async function takeJobIndex(worktreePath: string, head: string): Promise<void> {
+  const { admin, run } = jobGitDirs(worktreePath);
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-index-'));
+  try {
+    const index = join(scratch, 'index');
+    const env = { ...(await jobWorktreeGitEnvAsync(worktreePath)), GIT_INDEX_FILE: index };
+    const git = (...args: string[]) =>
+      execFileAsync('git', args, { cwd: worktreePath, env, timeout: ADOPT_TIMEOUT_MS });
+    try {
+      copyIndex(run, scratch);
+      await git('write-tree');
+    } catch {
+      rmSync(index, { force: true });
+      await git('read-tree', head);
+    }
+    copyIndex(scratch, admin);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -1548,10 +1651,16 @@ export async function runCodingJobInWorktree(
         () => '',
         (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
       );
-    // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
-    if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
-    const prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, request.stepId);
+    let prompt: string;
+    try {
+      // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
+      if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
+      prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, request.stepId);
+    } catch (e) {
+      closeJobRun(worktreePath); // no agent ran: nothing to adopt
+      throw e;
+    }
     startAgentsMd.set(resolve(worktreePath), agentsMd);
     try {
       out = await runner(worktreePath, prompt, controller.signal, options.onOutput, options.onMessage);
