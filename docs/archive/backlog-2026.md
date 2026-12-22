@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 3 | 23 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 3 | 24 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -16944,6 +16944,44 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+## Closed 2026-12-22
+
+### B-397
+
+**The List's dependency lines hug the rows' right edge and read as extra stacked borders**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #1697 merged 2026-12-15 on green CI; test/workshop-list-layout.test.ts; pictures docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png (en, it, Simple, Eva; axe clean).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the right edge of the rows shows 2 or 3 offset outlines. They are the B-238 dependency lines in the gutter: drawn in the border colour, their first lane only 8 px from the row edge with 4 px corners, so they look like stacked card borders cut off. |
+| **Reproduce** | Workshop, Steps, List layout with lines on and every step shown: the lines beside the first rows look like borders |
+| **Check** | B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1697 merged 2026-12-15 on green CI; test/workshop-list-layout.test.ts; pictures docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png (en, it, Simple, Eva; axe clean). 2026-12-14: opened; first step B-397-T01. 2026-12-14: B-397-T01 implemented (owner screenshots of the Workshop List, Select mode); real screenshots dark and light in the PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
