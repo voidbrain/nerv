@@ -2434,6 +2434,8 @@ function readRiverLines(): boolean {
     .wg-pos-bar {
       display: inline-flex;
       flex-wrap: wrap;
+      /* B-549: the toolbar group keeps its controls on one line; a sentence in it wraps. */
+      white-space: normal;
       align-items: center;
       gap: 6px;
       color: var(--muted);
