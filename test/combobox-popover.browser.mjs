@@ -129,8 +129,9 @@ test(
         );
 
         await evaluate(`document.querySelector('${MISATO} input').focus()`);
-        // F-154-T03: the picker now also lists the three cloud models (disabled while cloud is off), 6 local + 3.
-        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 9`, 5000);
+        // F-154-T03: the picker now also lists the cloud models (disabled while cloud is off), 6 local + 4 (F-259-T01:
+        // claude-opus-5-6 joined on purpose).
+        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
 
         // The popup overlays: nothing below moved.
         const after = [];
@@ -208,7 +209,7 @@ test(
         const settled = [];
         for (const sel of BELOW) settled.push(await evaluate(rect(sel)));
         await evaluate(reopen(`${MISATO} input`));
-        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 9`, 5000);
+        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
         const reopened = [];
         for (const sel of BELOW) reopened.push(await evaluate(rect(sel)));
         assert.deepEqual(reopened, settled, 're-opening the popup moves nothing below it');
@@ -220,14 +221,14 @@ test(
 
         // Axe with the popup open, then at phone width.
         await evaluate(reopen(`${MISATO} input`));
-        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 9`, 5000);
+        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the popup open');
         await evaluate(key(`${MISATO} input`, 'Escape'));
         await until(`!document.querySelector('${MISATO} .popup')`, 5000);
         assert.deepEqual(await evaluate(AXE_CLOSED), NO_FINDINGS, 'axe closed measures the controls the popup covered');
         await evaluate(reopen(`${MISATO} input`));
-        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 9`, 5000);
+        await until(`document.querySelectorAll('${MISATO} [role="option"]').length === 10`, 5000);
         await page('Emulation.setDeviceMetricsOverride', {
           width: 320,
           height: 800,
