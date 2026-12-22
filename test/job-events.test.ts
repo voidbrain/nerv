@@ -189,3 +189,18 @@ test('B-550-T02: a secret cut by the shown tail or diff is hidden all the same',
     assert.doesNotMatch(JSON.stringify(said.read()), /ghp_inv/);
   }
 });
+
+test('F-216-T03: the tokens claude reports are counted once a message, however many blocks it comes in', () => {
+  const p = new JobEventParser(() => 't');
+  assert.equal(p.tokens, 0);
+  const said = (id: string, usage: unknown) =>
+    p.feedMessage({ type: 'assistant', message: { id, usage, content: [{ type: 'text', text: 'x' }] } });
+  const first = { input_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 200, output_tokens: 5 };
+  said('m1', first);
+  said('m1', { ...first, output_tokens: 40 });
+  assert.equal(p.tokens, 1250);
+  said('m2', { input_tokens: 7, output_tokens: 3 });
+  said('m3', undefined);
+  said('m4', { input_tokens: 'many', output_tokens: -4 });
+  assert.equal(p.tokens, 1260);
+});

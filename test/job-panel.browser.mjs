@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { CodingAgentError } from '../src/coding-job.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
@@ -25,7 +26,7 @@ const WORDS = {
     failed: 'failed 12 passed, 2 failed',
     opened: 'opened #9001',
     sofar: /^claude · opus · started \d\d:\d\d · \d+ (?:s|min) so far$/,
-    subscription: 'Claude subscription',
+    subscription: 'Claude subscription · 41k tokens so far',
     spent: '$0.84 · 412k tokens · API credit',
     running: 'running',
   },
@@ -36,7 +37,7 @@ const WORDS = {
     failed: 'falliti 12 superati, 2 falliti',
     opened: 'aperta #9001',
     sofar: /^claude · opus · iniziato \d\d:\d\d · \d+ (?:s|min) finora$/,
-    subscription: 'abbonamento Claude',
+    subscription: 'abbonamento Claude · 41k token finora',
     spent: '$0.84 · 412k token · credito API',
     running: 'in corso',
   },
@@ -56,7 +57,14 @@ const call = (name, input, output = '', isError = false) => {
 };
 const say = (text) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
 const RUNNING = [
-  say('I read the reminders list and its tests first.'),
+  {
+    type: 'assistant',
+    message: {
+      id: 'first',
+      usage: { input_tokens: 41_200, output_tokens: 90 },
+      content: [{ type: 'text', text: 'I read the reminders list and its tests first.' }],
+    },
+  },
   ...Array.from({ length: 12 }, (_, i) => call('Read', { file_path: `src/reminders/part-${i + 1}.ts` }, 'x')).flat(),
   ...call('Grep', { pattern: 'dueDay' }, 'src/a.ts'),
   ...['src/reminders/sort.ts', 'src/reminders/list.ts', 'test/reminders-sort.test.ts'].flatMap((file_path) =>
@@ -132,7 +140,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         onOutput?.('invented words\n');
         if (agent === 'claude-sdk') {
           for (const m of FAILED) onMessage?.(m);
-          return { testPassed: false, testSummary: 'The build fails', tokens: 412_300, costUsd: 0.84 };
+          throw new CodingAgentError('The build fails', { tokens: 412_300, costUsd: 0.84 });
         }
         for (const m of RUNNING) onMessage?.(m);
         onMessage?.(typecheck);

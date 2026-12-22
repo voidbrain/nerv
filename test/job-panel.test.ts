@@ -95,6 +95,24 @@ test('the header says who runs it, since when, how long and what it bills', () =
     who: 'claude · opus · started 10:12 · 9 min so far',
     cost: 'Claude subscription',
   });
+  // Owner 2026-12-22: "tokens in the subscription too": what claude has reported so far, else nothing.
+  assert.equal(
+    jobLines({ ...job, tokensSoFar: 41_200 }, now, 'en', rome).cost,
+    'Claude subscription · 41k tokens so far',
+  );
+  assert.equal(
+    jobLines({ ...job, tokensSoFar: 41_200 }, now, 'it', rome).cost,
+    'abbonamento Claude · 41k token finora',
+  );
+  const done = { ...job, state: 'completed' as const, tokensSoFar: 41_200 };
+  assert.equal(
+    jobLines({ ...done, spend: { tokens: 96_000, costUsd: 0 } }, now, 'en', rome).cost,
+    'Claude subscription · 96k tokens',
+  );
+  assert.equal(
+    jobLines({ ...done, spend: { tokens: 0, costUsd: 0 } }, now, 'en', rome).cost,
+    'Claude subscription · 41k tokens',
+  );
   const ended: CodingJobSummary = {
     ...job,
     agent: 'claude-sdk',
