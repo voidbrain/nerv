@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 6 | 3 | 27 | 23 |
+| **This week** | 6 | 3 | 28 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 128 | 174 |
+| **Open** | 128 | 175 |
 | **Require Human 🧑** | 26 | 13 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 961.25 h agent + 31.75 h owner across 635 open steps of 124 features and 130 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 962.25 h agent + 31.75 h owner across 636 open steps of 124 features and 131 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2567,7 +2567,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 7.5 h | `bricks:F-033-T47`, `bricks:F-033-T43` | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason (Implemented; verification pending).
 
@@ -2579,13 +2579,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟢 Small | <a id="f-238-t05"></a>F-238-T05 — The landing read covers every PR a shown batch names | — | 0 h | 1 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation |
-| 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick's hover names the step's PR and its state | — | 0 h | 1.5 h | Planned | `bricks:F-033-T47` | — | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first |
-| 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Planned | `bricks:F-033-T43` | — | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first |
-| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7.5 h | 1 of 5 completed | | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
+| 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick's hover names the step's PR and its state | — | 0 h | 1.5 h | Ready | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded |
+| 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Ready | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded |
+| 🟢 Small | <a id="f-238-t05"></a>F-238-T05 — The landing read covers every PR a shown batch names | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation |
+| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7.5 h | 1 of 5 completed | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -2598,11 +2598,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-[Full notes & evidence](work/records/F-238.md)
+[Full notes & evidence](work/records/F-238.md) · [Notes](work/notes/F-238/)
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first · F-238-T05: [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation. — |
+| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records; [PR #1948](https://github.com/voidbrain/nerv/pull/1948) records: skipped, Bricks first; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first; [PR #1972](https://github.com/voidbrain/nerv/pull/1972) owner layout recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2302](https://github.com/voidbrain/nerv/pull/2302) records: back to planned, Bricks first; [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded · F-238-T05: [PR #2272](https://github.com/voidbrain/nerv/pull/2272) status set; [PR #2285](https://github.com/voidbrain/nerv/pull/2285) implementation. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -12326,6 +12326,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-525"></a>[🐞 B-525](#top)
+
+**The Consultant picker lists its Off option last, after every model**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-525-T01 — The Consultant picker lists Off first again (Planned).
+
+| | |
+|---|---|
+| **Issue** | Since #2331 (F-130-T25, 2026-12-22) the Models panel's Consultant picker shows Off after every model group. NERV passes Off first (consultantOptions, web/src/models-panel.ts), but 🧱 Bricks' bx-combobox puts options without a group after the grouped ones; NERV's former combobox put them first. A current model missing from the catalogue has no group either, so it drops to the end in all four pickers. |
+| **Reproduce** | Open the Models panel and focus the Consultant picker: Off is the last option, below the cloud models. |
+| **Check** | Off is the first option of the Consultant picker in every sort (as listed, A to Z, strongest), in English and Italian. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-525-t01"></a>B-525-T01 — The Consultant picker lists Off first again | — | 0 h | 1 h | Planned | models-and-pilots | [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-525.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-525-T01: [PR #2360](https://github.com/voidbrain/nerv/pull/2360) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
