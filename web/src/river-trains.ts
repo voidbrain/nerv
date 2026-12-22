@@ -31,6 +31,8 @@ export function riverTrain(
     hours: number | null | undefined;
     now: number;
     several: boolean;
+    /** Drawn in bx-train-panel, not as the River's head. */
+    panel?: boolean;
   },
 ): RiverTrain {
   const { t, lang } = c;
@@ -44,7 +46,9 @@ export function riverTrain(
     .trim();
   // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
   const at = expectedMerge(x, c.hours);
-  const expected = at === null ? null : t.rvTrainExpected.replace('{time}', nearWhen(at, c.now, lang));
+  const when = at === null ? null : nearWhen(at, c.now, lang);
+  // B-510: the panel's Merge fact (rvTpMerge) already says merge, so there it is the time alone.
+  const expected = when && !c.panel ? t.rvTrainExpected.replace('{time}', when) : when;
   // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
   const head =
     x.landed && x.mergedAt ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt)) : train;

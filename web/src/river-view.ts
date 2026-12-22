@@ -104,7 +104,7 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
-import { expectedMerge, riverTrain, trainPanelLabels } from './river-trains.ts';
+import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -1195,16 +1195,16 @@ export class RiverView {
     return l ? this.landingLine(l) : null;
   });
   protected readonly trains = computed((): RiverTrain[] => {
-    // A train names its project only when trains of more than one project are drawn; each PR cell always does.
-    const several = new Set(this.landing().map((x) => x.repo)).size > 1;
     // The past goes down to now, whatever its repository; the reader's lists come one repository at a time.
     const landed = this.landing()
       .filter((x) => x.landed)
       .sort((a, b) => (a.mergedAt ?? '').localeCompare(b.mergedAt ?? ''));
     // A lander with no train PR yet is its card on the landing board, not a train.
     const open = this.landing().filter((x) => !x.landed && x.number !== null);
-    return [...landed, ...open].map((x) => this.drawnTrain(x, several));
+    return [...landed, ...open].map((x) => this.drawnTrain(x, this.several()));
   });
+  /** A train names its project only when trains of more than one project are drawn; each PR cell always does. */
+  private readonly several = computed(() => new Set(this.landing().map((x) => x.repo)).size > 1);
   /** The past's count, today's trains only (🧱 Bricks:B-096-T01 folds the past to its last train and opens it). */
   private readonly landedToday = computed(() => {
     const n = this.landing().filter((x) => x.landed && isoDay(Date.parse(x.mergedAt!)) === this.today).length;
@@ -1218,7 +1218,7 @@ export class RiverView {
     const today = isoDay(at) === this.today;
     return `~${today ? formatDate(new Date(at).toISOString(), lang).time : nearWhen(at, this.now, lang)}`;
   }
-  private drawnTrain(x: LandingTrainView, several: boolean): RiverTrain {
+  private drawnTrain(x: LandingTrainView, several: boolean, panel = false): RiverTrain {
     const { mark, name } = repoMark(this.repos(), x.repo);
     const train = riverTrain(x, {
       t: this.t(),
@@ -1227,6 +1227,7 @@ export class RiverView {
       hours: this.repoHours(x.repo),
       now: this.now,
       several,
+      panel,
     });
     // F-238-T04 (owner 2026-12-22): every train shows its project's icon, its name for the hover and a screen reader.
     const marked = { ...train, ...(mark === name ? {} : { mark, project: name }) };
@@ -1298,9 +1299,10 @@ export class RiverView {
   /** B-356-T01: the open train with its project and the batches it carried. */
   protected readonly trainPanel = computed(() => {
     const id = this.openedTrain();
-    const train = this.trains().find((x) => x.id === id);
-    if (!train) return null;
-    const { mark, name } = repoMark(this.repos(), train.id.split('#')[0]);
+    const x = this.landing().find((l) => trainId(l) === id);
+    if (!x) return null;
+    const train = this.drawnTrain(x, this.several(), true);
+    const { mark, name } = repoMark(this.repos(), x.repo);
     return {
       train,
       project: mark === name ? name : `${mark} ${name}`,

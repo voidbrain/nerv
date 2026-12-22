@@ -155,17 +155,28 @@ export interface ShippedWork {
   text: string;
 }
 
+const COMMIT_TYPES = new Set('build chore ci docs feat fix perf records refactor revert style test'.split(' '));
+
 /**
  * B-445-T02: for each step of `steps` (repo:ID), the first of `sources` (newest first) of its repository whose text
  * names its ID, alone or inside a broader change ("B-441-T03, B-441-T04 and ..."). The ID is a whole token: B-001-T05
- * is not named by B-001-T050.
+ * is not named by B-001-T050. B-516-T01: nor is it by another repository's step ("beta:B-001-T05"); a commit type
+ * ("fix:B-001-T05") is no repository, and "harness:" is project-harness.
  */
 export function shippedSteps(steps: readonly string[], sources: readonly ShippedWork[]): Map<string, string> {
   const found = new Map<string, string>();
   for (const step of steps) {
     const [repo, id] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
-    const named = new RegExp(`(?<![A-Za-z0-9-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
-    const source = sources.find((s) => s.repo === repo && named.test(s.text));
+    const named = new RegExp(
+      `(?<![A-Za-z0-9-])(?:([A-Za-z0-9-]+):)?${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`,
+      'g',
+    );
+    const here = (prefix = repo) => {
+      const p = prefix.toLowerCase();
+      const own = repo.toLowerCase();
+      return p === own || own.endsWith(`-${p}`) || COMMIT_TYPES.has(p);
+    };
+    const source = sources.find((s) => s.repo === repo && [...s.text.matchAll(named)].some((m) => here(m[1])));
     if (source) found.set(step, source.ref);
   }
   return found;

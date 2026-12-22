@@ -167,7 +167,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const panel = '[data-testid="wg-river"] bx-train-panel';
           await until(`!!${q(panel)}`, 10000);
           const landing = await evaluate(text(panel));
-          assert.ok(landing.includes(w.expected), landing);
           assert.ok(landing.includes('Invented PR 11'), 'a PR cell names its title');
           assert.equal(
             await evaluate(
@@ -182,6 +181,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'river axe',
           );
+          // B-510: the train's panel says merge once: its Merge fact, then the time.
+          const facts = await evaluate(text(panel));
+          assert.match(facts, /Merge \S/);
+          assert.ok(!facts.includes(w.expected), `the panel does not repeat merge: ${facts}`);
+          assert.doesNotMatch(facts, /merge\s+merge/i);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
