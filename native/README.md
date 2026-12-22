@@ -37,6 +37,8 @@ The build script creates a local **ad-hoc signed** app. It is not Developer ID s
 
 The app does not update with NERV: after a change under `native/` is on `main`, build it again. These steps are for the copy in `~/Applications/NERV.app`.
 
+**Until you do this, with NERV already updated (B-543):** no important notice is lost and none is shown twice in one place. The phone, Telegram, the inbox and the dashboard get each one as usual. Only the Mac banners are missing: the old app stops at the first alert, coding-job notice or text over 500 characters, so it has probably been silent already. If it has not stopped yet, it also shows banners for info notices, and can show them again in a short daily digest. Do the steps after NERV's own update. Banners missed before step 4 are not shown later; those notices are in the inbox.
+
 1. In the menu-bar app choose **Turn notifications off**, then **Quit companion**. Off first: an app that had stopped would otherwise show every notice it missed.
 2. In Terminal (the build takes a few minutes; it ends with `Built dist/NERV.app`):
 
