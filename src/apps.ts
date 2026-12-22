@@ -110,6 +110,9 @@ const AGENT_KEYS = new Set([
   'ProcessType',
 ]);
 
+/** Minutes without use before NERV stops it; null: never. */
+export const idleMinutes = ({ app, idleMinutes: own }: MacApp): number | null =>
+  own !== undefined ? own : app.runs === 'always' ? null : IDLE_MINUTES;
 export const appLabel = (id: string) => `com.voidbrain.${id}`;
 export const appBase = (place: AppsPlace, id: string) => join(place.userHome, `.${id}`);
 export const appPort = (address: string) => Number(address.slice(address.lastIndexOf(':') + 1));

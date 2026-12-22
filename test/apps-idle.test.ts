@@ -189,3 +189,17 @@ test('F-265-T06: an always-on app takes no time: launchd would start it again', 
   };
   await assert.rejects(runApps(['idle', 'standin', '30'], { ...io, place: m.place, probes: m.probes }), /always on/);
 });
+
+test('F-265-T06: the service looks once a minute until it closes', posix, (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const m = mac(t);
+  const watch = new IdleWatch(m.runner);
+  let looks = 0;
+  watch.check = async () => void looks++;
+  const end = watch.start();
+  t.mock.timers.tick(120_000);
+  assert.equal(looks, 2);
+  end();
+  t.mock.timers.tick(120_000);
+  assert.equal(looks, 2);
+});

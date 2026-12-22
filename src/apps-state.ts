@@ -3,11 +3,11 @@ import { request } from 'node:http';
 import { connect } from 'node:net';
 import type { AppButton, AppRow, AppsAnswer, AppState } from './app-row.ts';
 import {
-  IDLE_MINUTES,
   NotInstalled,
   agentPath,
   appLabel,
   appPort,
+  idleMinutes,
   inspectApp,
   readApps,
   type AppsPlace,
@@ -17,7 +17,8 @@ import {
 
 /**
  * F-265-T03: whether each registered app runs, by the proofs of docs/decisions/app-contract.md ("The states and what
- * proves them"). NERV looks when somebody asks, never in the background, and only asks: src/apps-launchd.ts starts and stops.
+ * proves them"). NERV looks when somebody asks, never in the
+ * background, and only asks: src/apps-launchd.ts starts and stops. Once a minute src/apps-idle.ts asks for health alone.
  */
 export interface AppHealth {
   app: string;
@@ -255,7 +256,7 @@ export async function appRow(place: AppsPlace, probes: Probes, entry: MacApp, wo
     state: 'not-answering',
     buttons: [],
     runs: app.runs,
-    idleMinutes: entry.idleMinutes === undefined ? (always ? null : IDLE_MINUTES) : entry.idleMinutes,
+    idleMinutes: idleMinutes(entry),
   };
   let now: InstalledApp | undefined;
   let installed = true;

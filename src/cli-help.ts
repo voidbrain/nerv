@@ -151,9 +151,11 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'apps',
-        args: '[add|add-site|remove ID]',
+        args: '[add|add-site|idle|remove ID]',
         about: 'The apps on the Apps page and their state; only you register one, in a terminal',
-        usage: ['apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps remove ID'],
+        usage: [
+          'apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps idle ID MINUTES|always | apps remove ID',
+        ],
       },
       {
         name: 'queue',

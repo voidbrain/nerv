@@ -19,7 +19,9 @@
     "src/apps-cli.ts",
     "src/cli.ts",
     "test/apps-idle.test.ts",
-    "src/apps-launchd.ts"
+    "src/apps-launchd.ts",
+    "src/cli-help.ts",
+    "test/fixtures/fake-mac.ts"
   ],
   "capabilities": [
     "bounded-edit"
