@@ -219,7 +219,8 @@ export function defaultPrOpener(
 export const inOtherPr = (error: string): boolean => /^PR #\d+ already has /.test(error);
 
 /** The step a queue job's branch names (`coding/<id>-<8 hex>`), or undefined. */
-export const branchStep = (branch: string) => /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+export const branchStep = (branch: string) =>
+  /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
 
 /**
  * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
