@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-263-T10",
+  "parent": "F-263",
+  "title": "Owner: NERV-02's own answers, API key or subscription",
+  "goal": "The owner decides what NERV-02 uses while NERV-01 is off",
+  "status": "planned",
+  "acceptance": [
+    "The owner's choice for NERV-02 (its own API key, a subscription login, or neither) is recorded in his words in docs/design/F-263.md and in F-263. The page lays out what each needs, costs, can do on Windows and exposes; recommended: the API key"
+  ],
+  "dependsOn": [
+    "F-263-T01"
+  ],
+  "resources": [
+    "docs/design/F-263.md",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "owner-check"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Split from F-263-T02 on 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ],
+  "ownerLink": "docs/design/F-263.md#nerv-02-api-key-or-subscription-question-2-open"
+}

@@ -2,13 +2,15 @@
   "version": 1,
   "id": "F-263-T06",
   "parent": "F-263",
-  "title": "Owner: give NERV-02 its own key, if the answer is yes",
-  "goal": "NERV-02 can answer with its own key and a low limit",
+  "title": "Owner: set up on NERV-02 what F-263-T10 chose",
+  "goal": "NERV-02 can answer with its own credential and a low limit",
   "status": "planned",
   "acceptance": [
-    "A copy-paste page with the expected result of each line: a new key named NERV-02 with a console limit first, nerv models key and the monthly limit on NERV-02, one question with NERV-01 off; no value is pasted anywhere else. Closed as not wanted if the answer is no"
+    "If F-263-T10 chose the API key: a copy-paste page with the expected result of each line: a console workspace named NERV-02 with its monthly limit first, a key in it, nerv models key and the monthly limit on NERV-02, one question with NERV-01 off; no value is pasted anywhere else. The page also corrects docs/guides/models-and-pilots.md, which says that Max plans include no API access",
+    "If it chose the subscription, this step is written again for it first; if neither, it is closed as not wanted"
   ],
   "dependsOn": [
+    "F-263-T10",
     "F-263-T05",
     "B-537-T02",
     "B-537-T03",

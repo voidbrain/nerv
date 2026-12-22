@@ -4,7 +4,7 @@
   "parent": "F-263",
   "title": "Design: a base on its own, options and owner questions",
   "goal": "Design: a base on its own, options and owner questions",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/design/F-263.md: what each base can do alone today, an 'on its own' mode that is always shown, a choice per role, keys set by the owner on each base and never copied, what a stolen base exposes, a checklist for a new base, options with a recommendation and the owner's questions in plain words",
     "Small steps for the build in F-263"
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 hours",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
