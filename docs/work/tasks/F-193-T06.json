@@ -4,7 +4,7 @@
   "parent": "F-193",
   "title": "Blocked pieces reach the owner; resume or cancel the run",
   "goal": "Blocked pieces reach the owner; resume or cancel the run",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "owner_decision_required, review_budget_exhausted, uncertain_effect and interrupted_during_mutation each reach the owner once as a card with the piece, its last diff or output and the reviewer's notes; the owner resumes the piece, cancels it or cancels the run",
     "Tests failing first; Italian and English"
@@ -43,6 +43,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2368,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
