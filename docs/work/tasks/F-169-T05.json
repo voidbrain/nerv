@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "Search filters the Workshop in place: matching cards and areas, words marked, scopes",
   "goal": "A search result says enough to choose without opening it, and points at its card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the search box: a result \"shows id, no icon, should add area, time, status (ready, blocked); should select matching words\"; \"visually select when hover\"; \"useful to add search in areas, features, tasks options?\"; \"add new if none found?\"",
     "Each result shows the project icon (repo name for screen readers), area, remaining hours and state in words (ready, waiting, blocked, to verify), from coordinator:F-036-T02's hits; the words of the query are marked in the title and snippet (<mark>, not colour alone)",
@@ -15,7 +15,8 @@
     "Owner 2026-12-05 in chat, replacing the popover of the line above: \"search, instead of popover, filter directly in tasks / areas area\": typing filters the Workshop's own views (graph, list, tree) and its areas panel to the matching steps, records and areas, the others hidden or dimmed as the area pick does; each match keeps its card (icon, area, hours, state) with the query's words marked; clearing the box restores the view; the page does not jump while results arrive; an item outside the loaded graph is listed under the views with what it is. The popover and the separate result cards are dropped",
     "2026-12-05, implemented, split: the search filters the Workshop in place (owner, #1064): only the matching cards stay in the graph, list and tree, the areas panel keeps the areas found or holding a match, the query's words are marked (<mark>, underlined, not colour alone) on card titles; what the loaded graph has no card or area for is listed under the views with project icon (name read aloud), ID, kind, area, remaining hours and state in words (web/src/live-index-search.ts); clearing restores the view; the status line keeps its height, so nothing jumps; scope chips for records, steps, areas and ID, title, description go to the index's search only when narrowed (/api/live-index/search kinds, fields; validated); a list of IDs shows those items unmarked. The F-169-T01 result list and its click-to-open are removed (replaced by the cards themselves). Hover-to-highlight no longer applies (the results are the cards). New record when nothing is found split to F-169-T07 (an approval-card PR into another repository is past the 2 h this step allowed). Tests: test/live-index-search.test.ts (hits with area, hours, state and area hits; marks; ID lists; matches; outside list; scope validation through the server) and test/workshop-search.browser.mjs (filter, areas, marks, outside list, chips, IDs, no jump, axe, phone), committed failing first",
     "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: owner picks, phone"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: owner picks, phone",
+    "2026-12-22, closed (closing sweep #2390): the owner's final form (filter in place) is live in web/src/live-index-search.ts; test/live-index-search.test.ts and test/workshop-search.browser.mjs (en, it, marks, outside list, chips, IDs, axe, 390 px) pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). \"Owner picks\" is F-169-T07's project select, closed."
   ],
   "dependsOn": [
     "F-169-T01",
@@ -44,10 +45,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 5,
     "estimateAgentHours": 5
   },
@@ -60,6 +61,10 @@
     {
       "pr": 1064,
       "note": "search filters in place (owner)"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

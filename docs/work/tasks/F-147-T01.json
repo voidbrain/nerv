@@ -4,14 +4,15 @@
   "parent": "F-147",
   "title": "Read-only MCP connection to the live index and its surface card",
   "goal": "The index's answers show in NERV as a bricks surface card, read-only, with Italian labels in chat",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first, across the API and the component, on an invented fake index server: a \"waiting on me\" answer renders the bricks surface card with each row's source link, the snapshot time and a link to the index screen; a tool that writes is refused at registration; an unreachable index is reported, not shown as no work",
     "The index registers through the remote MCP path of F-123-T01 with every tool Green; the tool names and shapes follow the contract row coordinator:F-024-T04 writes in the coordinator's docs/SOLUTION.md; NERV stores none of the index's data",
     "Chat labels in Italian (for example \"In attesa di te\", \"Bloccato da\", \"Indice live\"); an Italian Gauntlet case for the chat request, or a recorded skip with its reason",
     "2026-11-27, as built: bricks surface cards are not consumed yet (F-130-T19 is planned), so the card is a full-dashboard panel on web/src/ui.ts, which F-130-T19 moves to bricks with the other sections; it reads waiting_on_me and blocked_by through read grants of the server registered as `coordinator`, structuredContent only (tools process carries it up to 32 KB), every 5 minutes and on Refresh, without the ledger (a display read, like doctor's listing). Chat: no NERV wording changed; a granted record_lookup, waiting_on_me or blocked_by answers in chat like any MCP read, so the Italian Gauntlet case is skipped (no model-facing code changed); in chat Misato sees the text cut at 8000 characters, so a full waiting_on_me (about 17 KB) reaches her partly: the owner's check F-147-T02 shows whether that needs a record",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
-    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: as built: bricks surface cards are not consumed yet (F-130-T19 is planned), so the card is a full-dashboard pa; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check"
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: as built: bricks surface cards are not consumed yet (F-130-T19 is planned), so the card is a full-dashboard pa; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
+    "2026-12-22, closed (closing sweep #2390): #875 merged on green CI (#835 only planned it); waiting_on_me is read through read grants in src/runtime-tools.ts; test/live-index.test.ts and test/live-index.browser.mjs pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). The owner moved the dashboard list into the Workshop's Your turn on 2026-12-03 (F-164-T23). The chat check on the live base is F-147-T02."
   ],
   "dependsOn": [
     "coordinator:F-024-T04"
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-26 from the coordinator proposal's 1 h (live index decision page, row S6), at agent speed, failing test first; the remote MCP path (F-123-T01) and bricks surface cards (F-130-T19) already exist. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26 from the coordinator proposal's 1 h (live index decision page, row S6), at agent speed, failing test first; the remote MCP path (F-123-T01) and bricks surface cards (F-130-T19) already exist. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -50,6 +51,10 @@
   "prs": [
     {
       "pr": 835
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

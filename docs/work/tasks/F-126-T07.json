@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Night run: gauntlet all on gemma4:12b for the main-model comparison",
   "goal": "Every model pack has a gemma4:12b result from the same release and limits as gemma4:26b, so the owner chooses the main model on one comparison",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-11-27: \"Keep 26b, test more\"; planned as the 2026-11-29 night in gauntlet-protocol docs/NIGHTS.md (\"gauntlet all on gemma4:12b\")",
     "In a night model plan on a quiet Mac (no owner use of the local model), from a development worktree at origin/main with node_modules installed, never ~/.nerv-app; OUT is a new private directory outside any checkout",
@@ -13,7 +13,8 @@
     "A comparison table (gemma4:12b against gemma4:26b per pack) is added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md and summarised in F-126 for F-126-T03",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: in a night; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, closed (closing sweep #2390): the 2026-11-29 night ran every model pack on gemma4:12b; ledger rows of that date and the comparison in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md, merged in #893 on green CI."
   ],
   "dependsOn": [
     "F-126-T02"
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-27: up to about 2 h 15 min of model time overnight, then the ledger PR and a comparison table. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27: up to about 2 h 15 min of model time overnight, then the ledger PR and a comparison table. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
@@ -49,6 +50,10 @@
     {
       "pr": 893,
       "note": "night 2026-11-29"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

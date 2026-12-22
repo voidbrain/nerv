@@ -4,7 +4,7 @@
   "parent": "F-148",
   "title": "Show the thinking pilot in the Pilots panel and on the sortie",
   "goal": "While a pilot thinks, the dashboard names it, its role, model, sortie and how long, and clears when the call ends",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Before the change read docs/STYLE-GUIDE.md (voice, tokens, type, spacing: var(--...) tokens only, no new literal colour; a new token or shared component updates the guide in the same change) and, if web/src is touched, docs/agents/angular.md; the dashboard files are web/public/dashboard/dashboard.js and live.js (renderMelons, renderSorties); the Angular migration (F-130-T10) keeps this requirement",
     "The Pilots panel (Marduk Institute, melons) marks the thinking pilot's card with a live state naming pilot, role, model and sortie ID (e.g. Maya, Consultant, gemma4:26b, S-19EE) and the time it has been thinking; the sortie shows the same state in the same wording as its line (Maya S-19EE · Consultant (gemma4:26b)); a pilot not in the roster still shows, as Generic pilot, so no thinking is hidden",
@@ -14,7 +14,8 @@
     "A test across the endpoint, the feed and the rendered panel (test/dashboard-live-views.test.mjs style): a begin shows the entry with the elapsed time, an end removes it, an empty state shows nothing extra, and the cage count is unchanged; failing first",
     "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs",
     "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): its PRs change no test that CI runs",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): implemented in #888 (green first attempt), but the acceptance asks for a check on a narrow viewport and screen-reader announcement that no recorded test or screenshot shows"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): implemented in #888 (green first attempt), but the acceptance asks for a check on a narrow viewport and screen-reader announcement that no recorded test or screenshot shows",
+    "2026-12-22, closed (closing sweep #2390): #888 merged on green CI; on /full web/src/pilots-panel.ts shows who thinks in a role=status, aria-live=polite line; test/pilots-panel.browser.mjs checks the line, the counted seconds, the badge, its end, axe and 390 px (the narrow view and announcement the last sweep missed) and test/thinking-view.test.mjs the sortie and the cage count, both in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). The live watch is F-148-T06."
   ],
   "dependsOn": [
     "F-148-T03"
@@ -45,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.75 h",
-    "basis": "Estimated 2026-11-26: one marker in two renderers, one client timer, both voices and the join test. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one marker in two renderers, one client timer, both voices and the join test. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1.75,
     "estimateAgentHours": 1.75
   },
@@ -56,6 +57,10 @@
   "prs": [
     {
       "pr": 847
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

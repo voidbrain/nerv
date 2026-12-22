@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14: \"Suggest runner … should have a feedback. its on right click, so maybe a loader and a check at least. think if something better\" and \"disable if already know there is no candidate\". Today it fails quietly into a status line away from the menu. Agreed shape: when the card menu opens, the suggestion is fetched in the background (cached evidence, so it is cheap); the item shows a loader, then reads 'Suggest: <runner> (<n>/<m> coding cases)'; one click posts the Orange card and the menu item turns into a check with 'Card posted · open' linking the approval; the step's card shows a 'runner pending ok' mark until decided. With no Gauntlet evidence for any runner the item is disabled with 'No Gauntlet runs yet' as its reason (and a link to run the coding pack). Errors show beside the item, never only in the status line. Italian and English; browser test in en and it; screenshot beside the Bricks menu pattern.",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the screenshot of the menu item beside the Bricks menu pattern that its acceptance names."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1724,
       "note": "recorded"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

@@ -9,7 +9,8 @@
     "Test on the card markup and the combined save",
     "Owner confirms on the live dashboard",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
-    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check"
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms the card and its one Apply on the live dashboard (the cards are now the Pilots panel on /full, F-130-T29)."
   ],
   "dependsOn": [
     "F-109-T02"
@@ -50,6 +51,10 @@
     {
       "pr": 594,
       "note": "implementation"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

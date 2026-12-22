@@ -4,11 +4,12 @@
   "parent": "F-155",
   "title": "Apply the table: pilots read their model from the chosen result",
   "goal": "Pilot model assignment written to config only after the owner confirms the proposed table; shown in the models report with its evidence",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Proposal command prints pilot, chosen model, pack, pass rate and run date; nothing applied without the owner's yes",
     "Example outcome checked against real evidence, not assumed: reminders gemma4:12b, coding qwen3-coder:30b, hard planning cloud Sonnet 5.5 only if local fails",
-    "2026-12-06, kept implemented (verify sweep): live: checked against real model evidence"
+    "2026-12-06, kept implemented (verify sweep): live: checked against real model evidence",
+    "2026-12-22, closed (closing sweep #2390): #923 merged on green CI; nerv models pilot-choice (src/pilot-choice-cli.ts, test/pilot-choice-cli.test.ts) prints the proposal and writes nothing. The owner ran it on the real ledger on 2026-12-12, said \"ok coder\", and only then was coder's model set (F-155-T05, closed)."
   ],
   "dependsOn": [
     "F-155-T01",
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -53,6 +54,10 @@
     {
       "pr": 923,
       "note": "found from git log by B-370-T01"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

@@ -4,12 +4,13 @@
   "parent": "F-090",
   "title": "Live job output: a read-only stream on the dashboard",
   "goal": "The owner watches a running job without a terminal",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A bounded, read-only output stream per job (server-sent events) with secrets and tokens redacted; it survives a page reload and ends with the job; works on the phone",
     "Read docs/STYLE-GUIDE.md first; tests for redaction and the bound",
     "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-22, closed (closing sweep #2390): #950 merged on green CI; GET /api/coding/jobs/<id>/output is served (src/server.ts) and read by web/src/coding-jobs-card.ts on /coding; test/coding-job-output.test.ts (redaction, bound) and test/coding-jobs-card.browser.mjs (stream, reload, end, axe, 320 px) pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). The owner's look at a real job on the phone is F-090-T13."
   ],
   "dependsOn": [
     "F-090-T07"
@@ -36,9 +37,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
@@ -52,6 +53,10 @@
     {
       "pr": 950,
       "note": "implementation"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

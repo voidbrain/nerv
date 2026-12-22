@@ -4,13 +4,14 @@
   "parent": "F-090",
   "title": "Job view on the dashboard: approve, ask changes, stop",
   "goal": "The owner reviews and steers a job from the Mac or the phone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A Jobs list and a job view with live output (F-090-T10) and the job data (F-090-T11); approve, ask for changes (a follow-up prompt) and stop are approval cards; merge stays automatic only on all-green (merge-when-green), never a button that bypasses checks",
     "Read docs/STYLE-GUIDE.md and docs/agents/angular.md first; bricks components; a join test across the view and the API",
     "Stated assumption (owner away, cheap to undo; coordinator 2026-12-03): \"approve\" has two readings, both built: Open PR (the coding.push_pr card) while the job has no PR, Approve (`gh pr review --approve`, a card) once it has one; merging only through merge-when-green. 🧑 The owner confirms or picks one",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: the owner confirms; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: the owner confirms; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
+    "2026-12-22, closed (closing sweep #2390): #951 merged on green CI; the job view lives on /coding (F-174-T11); test/coding-job-actions.test.ts and test/coding-jobs-card.browser.mjs (view across the API, no merge button) pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). The owner's reading of \"approve\" is F-090-T16 and the Mac and phone check F-090-T13, both open."
   ],
   "dependsOn": [
     "F-090-T10",
@@ -38,9 +39,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
@@ -54,6 +55,10 @@
     {
       "pr": 951,
       "note": "implementation"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

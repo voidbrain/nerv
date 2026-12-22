@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Proposals in the panel: list and read, Inspect more",
   "goal": "The owner sees every open review and evaluation proposal of a step in the Workshop panel and can read more about it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Narrowed 2026-12-14 (owner \"ok split T11\"): this step is (a) list and read. The Workshop panel lists each step's open proposals (from 🚦 coordinator:F-042-T01's served proposals and the docs/decisions/workshop-v2.md §7 `proposals` block), with Inspect more (read only); a proposal without a decision stays visible",
     "2026-12-14, owner check (chat): screenshots in PR #1669 approved (\"approve the rest\"). The look is approved; the step still lands with the PR.",
@@ -12,7 +12,8 @@
     "A structured `proposals` block for every project through a harness release (hand-off to the harness): see 🦺 project-harness:F-137-T01/T02, which this step waits on",
     "Earlier acceptance lines, kept as history (before the split): Owner 2026-12-09 (\"questions to answer in a step should be easy to find, clear and doable from inside the details\"): an owner step (🧑 Decision) lists its questions in the task panel, one per line in plain words, each linking to what it deci | 2026-12-09: waits on 🦺 project-harness:F-137-T02 (structured proposals file and release, project-harness#443): today proposals are prose in audit reports, with no ID, state or answer, so the panel has nothing to list. The approval path for  | 2026-12-09, correcting the line above: the format is the one already decided in docs/decisions/workshop-v2.md §7 (a ```proposals block and a task proposals field, check:backlog validating them), not a new file. What was missing was the step",
     "2026-12-14, implemented: the task panel lists the step's open proposals (each by id and title) from the coordinator's record_lookup through its own route GET /api/live-index/proposals, so the record never waits on it (src/runtime-tools.ts readLiveIndexProposals, 10 s; without the record_lookup grant it names the grant command; a failed call is marked failed so the service answers its last good copy; src/live-index.ts openProposalsOf, open only, at most 40); a proposal without a decision stays listed. Inspect more (bricks' bx-disclosure) expands the detail, rendered and sanitised, and opens the document in the panel (a docs/ path) or outside (a web address) (web/src/work-graph-layout.ts proposalDocTarget); read only. No approved mock for this step: screenshots in docs/design/proposals/ (en and it, light and dark). Fresh-context design review (Opus): its four should-fix findings (record waiting on record_lookup, wasted record-level calls, a failure cached as no proposals, no failure test) fixed by the separate route. Tests committed failing first: test/step-proposals.test.ts, test/live-index-record.test.ts (fake index -> tools process -> /api/live-index/proposals, incl. no grant and a failed lookup), test/workshop-proposals.browser.mjs (en and it, light and dark, axe, 390 px). No repository holds a proposals block yet, so the live panel lists none until one does",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): its acceptance waits on 🦺 Harness:F-137-T01/T02 for the proposals block"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): its acceptance waits on 🦺 Harness:F-137-T01/T02 for the proposals block",
+    "2026-12-22, closed (closing sweep #2390): #1669 merged on green CI; the owner approved its screenshots on 2026-12-14; GET /api/live-index/proposals is served and read by the panel; test/workshop-proposals.browser.mjs passes in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). What it waited on is done: 🦺 Harness:F-137-T01, F-137-T02 and 🚦 Coordinator:F-042-T01 are closed."
   ],
   "dependsOn": [
     "F-164-T10",
@@ -42,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h, Postpone and Re-evaluate. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-14: split into T11 (a), F-220-T01 (b), F-220-T02 (c), 2.5 h, 2.5 h and 2 h; owner \"ok split T11\".",
-    "reviewed": "2026-12-14",
-    "agentHours": 2.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h, Postpone and Re-evaluate. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-14: split into T11 (a), F-220-T01 (b), F-220-T02 (c), 2.5 h, 2.5 h and 2 h; owner \"ok split T11\". Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
@@ -81,6 +82,10 @@
     {
       "pr": 1669,
       "note": "recorded"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

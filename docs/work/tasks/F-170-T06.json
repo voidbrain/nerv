@@ -15,7 +15,8 @@
     "2026-12-06: the donuts wait on 🧱 Bricks:F-026-T01 (ring meter: filled arc, pace mark, letter inside, tone), recorded in bricks#116; NERV draws them with it",
     "2026-12-06, implemented on @voidbrain/bricks 0.12.0 (bx-ring-meter, bricks:F-026-T01): src/usage-allowance.ts reads the newest work-usage allowance snapshot per provider (project-harness:F-048, the store at NERV_WORK_USAGE_STORE, default ~/.local/state/project-harness/work-usage) and gives each window its letter, % used, the even-pace % and the tone (10-point band); GET /api/usage serves it; web/src/usage-rings.ts draws the rings on the header line of /full and /workshop with the snapshot age, each named in words. Unit and route tests (test/usage-allowance.test.ts) and test/usage-rings.browser.mjs (en, it, axe, 390 px, added to the CI browser suite), committed failing first. Not done here: typed values where no snapshot exists, the shared source with the forecast (F-170-T01 reads the same endpoint when it is built) and the herdr panel comparison: providers other than Claude and Codex show only when the store holds their snapshot. Owner check: the rings match the owner's herdr panel on the Mac",
     "2026-12-06, kept implemented (batch closing sweep): #1180 merged on green CI with test/usage-rings.browser.mjs in the CI suite, but the rings still need a live check on the Mac's own allowance snapshots, and the shared source with the forecast (F-170-T01) and the typed values are not shown yet",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (batch closing sweep): #1180 merged on green CI with test/usage-rings.browser.mjs in the CI s"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (batch closing sweep): #1180 merged on green CI with test/usage-rings.browser.mjs in the CI s",
+    "2026-12-22, kept implemented (closing sweep #2390): left: a live look: the rings beside the Mac's own allowance figures."
   ],
   "dependsOn": [],
   "resources": [
@@ -60,6 +61,10 @@
     {
       "pr": 987,
       "note": "Donut design"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ]
 }

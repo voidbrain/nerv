@@ -4,13 +4,14 @@
   "parent": "F-138",
   "title": "Record auth failures per credential and notify the owner once",
   "goal": "A rejected credential is recorded with its time and the owner gets one notice naming it and the rotate command",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "One failing-first test per kind: Telegram 401, cloud 401, APNs rejected JWT, Gmail invalid_grant",
     "One notice per failure streak; a later success clears it",
     "2026-12-14, implemented: src/auth-failures.ts keeps each credential's streak, last failure and reason in auth-failures.json in the data home (mode 600, written by rename), never a value; the first failure of a streak sends one inbox notice naming the credential and its fix (nerv credentials rotate telegram|cloud, nerv gmail connect, push.subject for the Web Push key), at most once an hour; a success ends the streak. Fed by TelegramApi (HTTP 401), the cloud route (SDK AuthenticationError, reported by the brain to the service over IPC, role and credential checked), Web Push (one outcome per send: no device accepted and a 401, or a 403 with an Apple JWT reason) and Gmail's token refresh (invalid_grant, invalid_client, unauthorized_client). Tests, failing first: test/auth-failures.test.ts, one per kind plus the review's regressions (a stale device beside a working one, a non-JWT 403, flapping). Review: fresh-context design-reviewer; its blocker (a notice and push loop with two devices) and should-fixes done. Not verified: real 401/403 bodies from live services. Next: F-138-T03 shows the last failure in credentials list and the dashboard.",
     "2026-12-15 (Queue RED, #1712): validate failed on B-155 (test/fixtures/auth-brain.mjs now // @ts-check and type-clean); Windows failed on the private-file mode check in test/auth-failures.test.ts, which Windows cannot keep (now macOS and Linux only, as test/device-pairing.test.ts); merged main (src/cli.ts imports and F-138-T03's prs, both kept); group F's browser budget is fixed on main by #1701.",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, closed (closing sweep #2390): #1712 merged on green CI; src/cli.ts wires authFailures to the running service's notice, and Telegram, cloud, Web Push and Gmail feed it; test/auth-failures.test.ts has one test per kind, the single notice per streak and the clearing success. The look at the live base is F-138-T04."
   ],
   "dependsOn": [
     "F-138-T01"
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: four call sites into one recorder. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: four call sites into one recorder. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -55,6 +56,10 @@
     {
       "pr": 1712,
       "note": "recorded"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

@@ -8,7 +8,8 @@
   "acceptance": [
     "nerv update puts NERV in draining: no new coding job starts (EvaJobs.begin refuses, an approval of a job card stays pending), the running ones finish within their time limit, then the update runs and NERV starts jobs again; it never kills running agent work; the CLI names the jobs and the latest time it waits, can run in the background (--background) and the drain can be cancelled (--cancel-drain); the Health page shows the drain as the updater's step; tests across the lifecycle and the job start gate",
     "2026-12-14, implemented in #1671: eva_drain row owned by the updater pid; EvaJobs.begin refuses in its write transaction; coding job card approvals stay pending; bound = min(newest job start, drain start) + 30 min + 5 min; cancel only while waiting (phase updating set in the transaction that sees no job); --background, --cancel-drain; Health step. Tests committed failing first (test/update-drain.test.ts, join across lifecycle and job gate); fresh-context design review: four should-fix findings fixed with tests. The live check is the owner's next nerv update while a job runs",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, kept implemented (closing sweep #2390): left: a live nerv update while a coding job runs (the drain on Health, then jobs start again)."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
   "prs": [
     {
       "pr": 1671
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [
