@@ -195,6 +195,32 @@ describe('F-090-T10 redaction', () => {
     assert.equal(redactOutput(`{"token": "${x}`), '{"token": "[redacted]');
   });
 
+  it('B-550-T02: a value on the line after its name is hidden in the live output too', () => {
+    for (const [name, value] of [
+      ['password:', x],
+      ['api_key =', x],
+      ['Bearer', x],
+      ['token', x],
+      ['INVENTED_SECRET=', x],
+      ['"token":', `"${x}"`],
+    ] as const) {
+      const text = `start\n${name}\n${value}\nafter\n`;
+      const out = new JobOutput();
+      for (const line of text.split(/(?<=\n)/)) out.append(line);
+      assert.equal(out.read(0).text, redactOutput(text), name);
+      assert.doesNotMatch(out.read(0).text, /inventedINV/, name);
+    }
+    const prose = new JobOutput();
+    prose.append('the next token\n');
+    prose.append('is a word\n');
+    assert.equal(prose.read(0).text, 'the next token\nis a word\n');
+  });
+
+  it('B-550-T02: a JSON value with a quote in it is hidden to its end', () => {
+    const text = JSON.stringify({ password: `ab"${x}`, other: 'shown' });
+    assert.equal(redactOutput(text), '{"password":"[redacted]","other":"shown"}');
+  });
+
   it('B-550-T02: odd text is read at once', () => {
     for (const part of [
       'TOKEN',
