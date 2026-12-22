@@ -39,6 +39,8 @@ export interface QueueIdleStatus {
   held?: string | null;
   /** B-441-T04, review of #1907: the hold lasted past QUEUE_HOLD_STUCK_MS (src/queue-hold.ts): it counts as idle again. */
   heldStuck?: boolean;
+  /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
+  drains?: boolean;
   batch: number | null;
   job: unknown;
   wait: string | null;
@@ -59,6 +61,8 @@ export interface QueueHealth {
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
+  /** B-505-T02: a wait with no known end: NERV's hold past its limit (stuck) or a drain; the River times none of its batches. */
+  noEnd: 'stuck' | 'drain' | null;
   /** Since when it starts nothing (ISO); null while it works. */
   since: string | null;
   /** What NERV does about it, in NERV's language; null while it works. */
@@ -145,6 +149,18 @@ export function queueHealth(
   now: Date,
   language: DateLanguage,
 ): QueueHealth[] {
+  return healthOf(statuses, since, now, language).map((h, i) => ({
+    ...h,
+    noEnd: statuses[i]!.heldStuck ? 'stuck' : statuses[i]!.drains ? 'drain' : null,
+  }));
+}
+
+function healthOf(
+  statuses: readonly QueueIdleStatus[],
+  since: ReadonlyMap<number, string>,
+  now: Date,
+  language: DateLanguage,
+): Omit<QueueHealth, 'noEnd'>[] {
   return statuses.map((s) => {
     const from = since.get(s.queue);
     if (s.job)

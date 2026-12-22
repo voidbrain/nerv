@@ -4,10 +4,11 @@
   "parent": "B-505",
   "title": "River times: a drained or Stuck queue's wait moves its batches' times",
   "goal": "River times: a drained or Stuck queue's wait moves its batches' times",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The River's times for a queue that drains or is Stuck (src/queue-hold.ts heldStuck, a drain) start no earlier than when that wait is known to end, from a source NERV already has, never a new estimate; a wait with no known end is shown as such rather than timed; a failing test first in the batch-river tests.",
-    "Split from B-505-T01 (2026-12-21, review of #2276): T01 wired the landing and the PR-limit and repository-lock waits; drain and Stuck have no known end in GET /api/queues/health yet, so naming one needs design first."
+    "Split from B-505-T01 (2026-12-21, review of #2276): T01 wired the landing and the PR-limit and repository-lock waits; drain and Stuck have no known end in GET /api/queues/health yet, so naming one needs design first.",
+    "2026-12-22 implemented on branch queue/q4-b13 (failing tests 66d36395a, then the fix): no source NERV has gives a drain or a Stuck hold an end, so none is invented. GET /api/queues/health serves noEnd ('stuck' | 'drain' | null) per queue (src/queue-idle.ts; the supervisor marks a queue above the count as draining); unknownWaitQueues (src/batch-river.ts) names those queues and riverTimes leaves them untimed, as it does a queue with no running batch; the queue's own wait text stays on the River. Tests: test/batch-river.test.ts, test/queue-idle.test.ts. Not verified on the live service."
   ],
   "dependsOn": [
     "B-505-T01"

@@ -49,6 +49,7 @@ import {
   riverPool,
   riverTimes,
   knownWaitEnds,
+  unknownWaitQueues,
   repoLanding,
   heldSkipSteps,
   laneStatus,
@@ -1807,7 +1808,11 @@ export class RiverView {
       }),
     );
     const holds = knownWaitEnds([...this.health().values()], this.landing(), (r) => this.repoHours(r), this.now);
-    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), { landing: landingHours, holds });
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), {
+      landing: landingHours,
+      holds,
+      unknown: unknownWaitQueues([...this.health().values()]),
+    });
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();

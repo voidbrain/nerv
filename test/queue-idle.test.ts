@@ -191,6 +191,7 @@ describe('B-441-T06 queue health words for the River', () => {
     batch: 1,
     wait: null,
     causes: [],
+    noEnd: null,
     since: null,
     action: null,
     ...over,

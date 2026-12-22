@@ -182,6 +182,8 @@ export interface QueueStatus {
   held: string | null;
   /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
   heldStuck?: boolean;
+  /** B-505-T02: the queue is above the count: its running job finishes and nothing new starts. */
+  drains?: boolean;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
@@ -633,6 +635,7 @@ export class QueueSupervisor {
         if (this.deps.coverBatch) this.store.grants.endStanding(queue, this.words.aboveCount, now);
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : this.words.above;
+        st.drains = true;
         continue;
       }
       let outside = this.store.agent(queue, b.batch);
