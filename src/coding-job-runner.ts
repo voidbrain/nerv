@@ -20,7 +20,7 @@ import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
-import { JobEventParser, JobEvents, actionsParsed, type JobActionsRead } from './job-events.ts';
+import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
@@ -236,8 +236,8 @@ export class CodingJobs {
   actions(runId: string, after: number): JobActionsRead | undefined {
     const job = this.recent.get(runId);
     if (!job) return undefined;
-    const parsed = actionsParsed(job.summary.agent);
-    return { ...job.events.since(after), ...(parsed.parsed ? {} : { reason: parsed.reason }) };
+    const { reason } = parseRunnerEvents(job.summary.agent, []);
+    return { ...job.events.since(after), ...(reason ? { reason } : {}) };
   }
 
   /** F-090-T14: local model slots held by running coding jobs, per model. */

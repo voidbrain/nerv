@@ -34,7 +34,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
 import { validCodingJobId } from './coding-job-view.ts';
-import { actionsParsed } from './job-events.ts';
+import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
@@ -1604,7 +1604,9 @@ export function makeServer(
           const view = await store.codingJobView(jobId);
           if (view) {
             const job = (await store.codingJobList?.())?.find((j) => j.jobId === jobId || j.worktreeJob === jobId);
-            reply(200, { ...view, ...(job ? { actions: actionsParsed(job.agent) } : {}) });
+            const reason = job && parseRunnerEvents(job.agent, []).reason;
+            const actions = reason ? { parsed: false, reason } : { parsed: true };
+            reply(200, { ...view, ...(job ? { actions } : {}) });
           } else reply(404, { error: 'No such coding job.' });
         }
       } else if (req.method === 'GET' && path === '/api/eva/instances') {

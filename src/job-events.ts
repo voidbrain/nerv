@@ -251,18 +251,13 @@ function running({ end: _end, result: _result, details, ...event }: JobEvent): J
   return { ...event, ...(Object.keys(known).length ? { details: known } : {}) };
 }
 
-/** F-216-T02: whether a runner's stream is parsed into actions, for the job view. */
-export const actionsParsed = (agent: string): { parsed: true } | { parsed: false; reason: string } =>
-  agent === 'claude' || agent === 'claude-sdk' ? { parsed: true } : { parsed: false, reason: NOT_PARSED_REASON };
-
 /** Events of one runner's stream lines; runners with no parsed stream keep their raw output, with the reason. */
 export function parseRunnerEvents(
   agent: string,
   lines: string[],
   now?: () => string,
 ): { events: JobEvent[]; skipped: number; reason?: string } {
-  const parsed = actionsParsed(agent);
-  if (!parsed.parsed) return { events: [], skipped: 0, reason: parsed.reason };
+  if (agent !== 'claude' && agent !== 'claude-sdk') return { events: [], skipped: 0, reason: NOT_PARSED_REASON };
   const parser = new JobEventParser(now);
   const events = lines.flatMap((l) => parser.feed(l));
   events.push(...parser.finish());
