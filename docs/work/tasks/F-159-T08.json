@@ -38,7 +38,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ],
