@@ -4,17 +4,22 @@
   "parent": "B-436",
   "title": "Failing test, then fix: coding.push_pr's git push and gh pr create still run synchronously on the nervous event loop (bounded at 120 s and 60 s since B-436-T02)",
   "goal": "pushBranchAndOpenPr and the solution PR openers run git push and gh pr create as asynchronous child processes, so an RPC answers while a push runs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: while a slow fake git push runs for coding.push_pr, a concurrent nervous approvals.pending call answers in under 1 s; a hung push still ends at its limit with a clear job error",
     "Same env, args and hook rules as the synchronous calls (B-376, B-390, B-392, B-409 unchanged, compared line by line); pushBranchAndOpenPr and the solution-order-job openers (openReorderPr, openPositionsPr, openAreaEditPrs, openNotesPrs, openRunnerPrs, openNewRecordPr) become async and their callers await",
-    "Design point: an executor that returns a Promise takes the late-executor path (src/store-sorties.ts, 60 s default bound, 'outcome unknown' after it), so coding.push_pr and the solution.*_pr tools need LATE_EXECUTOR_MS entries that cover push + gh + branch delete, and gateCallTimeoutMs changes for them; review that change on the approval path before adopting it"
+    "Design point: an executor that returns a Promise takes the late-executor path (src/store-sorties.ts, 60 s default bound, 'outcome unknown' after it), so coding.push_pr and the solution.*_pr tools need LATE_EXECUTOR_MS entries that cover push + gh + branch delete, and gateCallTimeoutMs changes for them; review that change on the approval path before adopting it",
+    "Implemented 2026-12-22, tests failing first, with a worker thread instead of asynchronous functions (src/pr-worker.ts): the functions of coding-job.ts and solution-order-job.ts are unchanged, so their environment, arguments and hook rules are too. One PR is opened at a time, as before. With a test's injected opener they still run at once. The seven tools have a limit of 360 s in LATE_EXECUTOR_MS; after it the outcome is unknown and nothing is sent again. POST /api/approvals/<id> waits as long as the longest action instead of the service's 15 s idle limit (src/server.ts, F-250-T01's claim: acbbce92074314d78 said yes on 2026-12-22 to exactly these lines)."
   ],
   "dependsOn": [
     "B-436-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/pr-worker.ts",
+    "src/executors.ts",
+    "src/server.ts",
+    "test/pr-worker.test.ts",
+    "docs/work/tasks/B-436-T03.json"
   ],
   "capabilities": [
     "bounded-edit"

@@ -10,16 +10,9 @@ import { printerStatusResult, type PendingPrinterStatus } from './printer-status
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
+import type { CodingJobPrOpener, PrNaming } from './coding-job.ts';
+import { openPr } from './pr-worker.ts';
 import { prReviewClass, type ReviewClass } from './review-class.ts';
-import {
-  openAreaEditPrs,
-  openNewRecordPr,
-  openNotesPrs,
-  openRunnerPrs,
-  openPositionsPr,
-  openReorderPr,
-} from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
 import { parseRunnerPrRequest, suggestRunnersFromEvidence } from './step-runner.ts';
@@ -1137,6 +1130,15 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
   'printer.pause': 80_000,
   'printer.resume': 80_000,
+  // B-436-T03: the push (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the
+  // git calls around them; one waits for the one before it.
+  'coding.push_pr': 360_000,
+  'solution.reorder_pr': 360_000,
+  'solution.positions_pr': 360_000,
+  'solution.area_edit_pr': 360_000,
+  'solution.notes_pr': 360_000,
+  'solution.runner_pr': 360_000,
+  'solution.new_record_pr': 360_000,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1820,27 +1822,28 @@ function executeRaw(
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
       };
-      const pushed = pushBranchAndOpenPr(request, backend.codingPrOpener);
-      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
-      // review class is set now, from the files the pushed head changes, and stored with the thread.
-      try {
-        backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
-      } catch (e) {
-        console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
-      try {
-        backend.jobPrOpened?.(request.branch, pushed.prUrl);
-      } catch (e) {
-        console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
-      try {
-        if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
-      } catch (e) {
-        console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      return pushed;
+      return openPr('coding.push_pr', request, backend.codingPrOpener, ({ pushed, files }) => {
+        // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
+        // review class is set now, from the files the pushed head changes, and stored with the thread.
+        try {
+          backend.watchPr?.(pushed.prUrl, prReviewClass(files));
+        } catch (e) {
+          console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+        try {
+          backend.jobPrOpened?.(request.branch, pushed.prUrl);
+        } catch (e) {
+          console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
+        try {
+          if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
+        } catch (e) {
+          console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        return pushed;
+      });
     }
     case 'coding.install_package': {
       only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
@@ -1854,51 +1857,55 @@ function executeRaw(
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
-      return openReorderPr({
-        checkout: solutionCheckout(backend),
-        ...parseReorderRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      const request = { checkout: solutionCheckout(backend), ...parseReorderRequest(args) };
+      return openPr('solution.reorder_pr', request, backend.codingPrOpener, (out) => out);
     }
     case 'solution.positions_pr':
-      return openPositionsPr({
-        checkout: solutionCheckout(backend),
-        ...parsePositionsRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.positions_pr',
+        { checkout: solutionCheckout(backend), ...parsePositionsRequest(args) },
+        backend.codingPrOpener,
+        (out) => out,
+      );
     case 'solution.area_edit_pr':
-      return openAreaEditPrs({
-        checkout: solutionCheckout(backend),
-        ...parseAreaEditRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.area_edit_pr',
+        { checkout: solutionCheckout(backend), ...parseAreaEditRequest(args) },
+        backend.codingPrOpener,
+        (out) => out,
+      );
     case 'solution.notes_pr': {
       const request = parseNotesPrRequest(args);
-      const out = openNotesPrs({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
-      // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
-      const notes = backend.stepNotes?.();
-      if (notes) {
-        const now = new Map(notes.list().map((n) => [n.ref, n.text]));
-        for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
-      }
-      return out;
+      const options = { checkout: solutionCheckout(backend), ...request };
+      return openPr('solution.notes_pr', options, backend.codingPrOpener, (out) => {
+        // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
+        const notes = backend.stepNotes?.();
+        if (notes) {
+          const now = new Map(notes.list().map((n) => [n.ref, n.text]));
+          for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
+        }
+        return out;
+      });
     }
     case 'solution.runner_suggest':
       return suggestRunnersFromEvidence(args, backend.home);
     case 'solution.runner_pr':
-      return openRunnerPrs({
-        checkout: solutionCheckout(backend),
-        ...parseRunnerPrRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.runner_pr',
+        { checkout: solutionCheckout(backend), ...parseRunnerPrRequest(args) },
+        backend.codingPrOpener,
+        (out) => out,
+      );
     case 'solution.new_record_pr': {
       const request = parseNewRecordRequest(args);
-      const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
-      // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
-      if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
-      // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
-      if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
-      return out;
+      const options = { checkout: solutionCheckout(backend), ...request };
+      return openPr('solution.new_record_pr', options, backend.codingPrOpener, (out) => {
+        // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
+        if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
+        // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
+        if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
+        return out;
+      });
     }
     case 'coding.stop_job': {
       only(args, ['jobId']);
