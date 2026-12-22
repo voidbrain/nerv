@@ -250,22 +250,64 @@ cat ~/calvary-rollback/calvary-bullseye-2026-12.img.sha256
 
 Expected: the last two checksums are the same (on the same card). Then put the card back and boot: Calvary is as before the upgrade, on archive.debian.org.
 
-**If they differ**, the card may still be good: a Mac mounts the card's small boot partition by itself as soon as `dd` ends, and writes its own hidden files there. It cannot write to the Linux partition. So compare the two partitions apart (`s1` is the boot partition, `s2` the Linux one; if `diskutil list` shows another layout, stop and tell the agent). Open the image read-only; the first line it prints is the image's own disk, and its number is `M` below:
+**If they differ**, the card may still be good: a Mac mounts the card's small boot partition by itself as soon as `dd` ends, and writes its own hidden files there. It cannot write to the Linux partition. So compare the card with the image in three parts, in this order; a part counts only when its whole expected result is there, because two failed reads look the same too. If `diskutil list` shows another layout than `s1` (boot) and `s2` (Linux), stop and tell the agent.
+
+a. Open the image, read-only:
 
 ```bash
 hdiutil attach -nomount -readonly -imagekey diskimage-class=CRawDiskImage ~/calvary-rollback/calvary-bullseye-2026-12.img
+```
+
+Expected: `hdiutil` may print a warning first. The first line that begins with `/dev/disk` is the image's own disk: its number is `M` below. It is not `N`.
+
+b. Compare the start of both disks (the partition table and the disk ID that the boot needs):
+
+```bash
 diskutil unmountDisk /dev/diskN
+sudo dd if=/dev/rdiskN bs=512 count=2048 | shasum -a 256
+sudo dd if=/dev/rdiskM bs=512 count=2048 | shasum -a 256
+```
+
+Expected: `dd` says `1048576 bytes transferred` both times, and the two checksums are the same.
+
+c. Compare the Linux partitions (this takes as long as the write):
+
+```bash
 sudo dd if=/dev/rdiskNs2 bs=4m | shasum -a 256
 sudo dd if=/dev/rdiskMs2 bs=4m | shasum -a 256
+```
+
+Expected: `dd` prints no error, both `bytes transferred` counts are the same and not 0, and the two checksums are the same.
+
+d. Mount both boot partitions, read-only:
+
+```bash
 mkdir -p ~/calvary-rollback/card ~/calvary-rollback/image
 diskutil mount readOnly -mountPoint ~/calvary-rollback/card /dev/diskNs1
 diskutil mount readOnly -mountPoint ~/calvary-rollback/image /dev/diskMs1
-diff -rq ~/calvary-rollback/card ~/calvary-rollback/image
+mount | grep calvary-rollback
+```
+
+Expected: the last command prints two lines, one for `calvary-rollback/card` and one for `calvary-rollback/image`, both with `read-only`. With fewer, do not go on: the next compare would mean nothing.
+
+e. Compare their files, without the Mac's own hidden ones:
+
+```bash
+diff -rq -x .fseventsd -x .Spotlight-V100 -x .Trashes -x '._*' ~/calvary-rollback/card ~/calvary-rollback/image && echo boot files same
+```
+
+Expected: only `boot files same`.
+
+f. Close both:
+
+```bash
 diskutil unmountDisk /dev/diskN
 hdiutil detach /dev/diskM
 ```
 
-Expected: the two checksums are the same, and `diff` prints nothing or only `Only in …/card` lines for names that begin with a dot (`.fseventsd`, `.Spotlight-V100`, `.Trashes`, `._…`). Then the card is good: put it back and boot. Anything else means a bad write: do not boot it, run the write again once, and if it differs again use another card of at least the same size and tell the agent. On another, larger card the first compare always differs, so use this one.
+Expected: `diskN` is unmounted and `diskM` is ejected.
+
+If b, c, d and e all gave their expected result, the card is good: put it back and boot. If a command failed, repeat that part once. If b, c or e shows a difference, it is a bad write: do not boot it, run the write again once, and if it differs again use another card of at least the same size and tell the agent. On another, larger card the first compare always differs, so use this one.
 
 **Rollback B: only NERV's data, when the system is fine.** The present folder is moved aside first: files left in it, such as SQLite's `-wal`, would otherwise be replayed over the restored database. On Calvary:
 
