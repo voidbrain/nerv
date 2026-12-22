@@ -205,8 +205,8 @@ describe('B-441-T12 the lander starts once', () => {
     assert.equal(second.running, true);
     assert.deepEqual(l.requests, [1, 2], 'no second lander, no second request');
     // Review of #2023 (security): a train of one joins every other green PR (tools/merge-when-green.mjs, F-141-T02),
-    // with no verdict or fork check; --one lands only the PRs named.
-    assert.deepEqual(l.modes, ['one', 'one'], 'each approved PR is requested alone, so the tool runs with --one');
+    // with no verdict or fork check; --no-join lands only the PRs named (B-538).
+    assert.deepEqual(l.modes, ['one', 'one'], 'each approved PR is requested alone, so the tool runs with --no-join');
   });
 
   it('a lander outside NERV holding the repository lock is said, and NERV requests nothing', async () => {
@@ -505,6 +505,7 @@ if (a[0] === 'pr' && a[1] === 'view') {
 else if (a[0] === 'pr' && a[1] === 'merge') { prs[a[2]].state = 'MERGED'; fs.writeFileSync(f, JSON.stringify(prs)); }
 else if (a[0] === 'repo' && a[1] === 'view') out({ nameWithOwner: 'voidbrain/alpha', defaultBranchRef: { name: 'main' } });
 else if (a[0] === 'api' && a[1] === 'graphql') out({ data: { repository: { pullRequest: { isMergeQueueEnabled: false, isInMergeQueue: false } } } });
+else if (a[0] === 'api' && a[1].includes('/contents/.harness.json')) { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); } // B-538: no planner
 else if (a[0] === 'api') out({ behind_by: 0, base_commit: { sha: 'c'.repeat(40) } });
 else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
 `,
