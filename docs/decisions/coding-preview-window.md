@@ -3,6 +3,8 @@
 Status: **proposed**, 2026-12-22. Nothing here is built or tried. The owner said yes to having it designed (F-174-T35, his
 words there); he sees a picture and this page before anything is built. A security review in a fresh context comes first.
 
+Picture: [a job beside its page](../design/F-174-T36/README.md).
+
 ## In plain words
 
 - A Preview window shows the page a coding job is working on, next to its code. You change nothing: it is there when the

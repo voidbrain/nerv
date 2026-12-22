@@ -12,7 +12,8 @@
     "What a coding job's page may do is treated as untrusted code: network, pop-ups, downloads, camera, clipboard, full screen; what the page says when an app refuses to be framed or stops",
     "How it works from a paired phone and over Tailscale, or that it does not",
     "Read F-234-T01 and T02 first (MCP Apps in a sandboxed frame) and share one frame and one policy; a review in a fresh context looks at security",
-    "2026-12-22: the note is written, docs/decisions/coding-preview-window.md, proposed. Left: its security review, the picture, and the owner's answer"
+    "2026-12-22: the note is written, docs/decisions/coding-preview-window.md, proposed. Left: its security review, the picture, and the owner's answer",
+    "2026-12-22: the picture is docs/design/F-174-T36/preview-1440.png, a running job beside its page; it goes to the owner with the note's two questions"
   ],
   "dependsOn": [
     "F-174-T35"
