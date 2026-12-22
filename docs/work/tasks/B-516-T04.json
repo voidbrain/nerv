@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2420,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
