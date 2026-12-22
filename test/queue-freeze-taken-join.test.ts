@@ -110,4 +110,31 @@ describe('B-445-T05 the freeze reads open PRs', () => {
       store.close();
     }
   });
+
+  it("B-516-T01: a coding job's PR takes its step though it changes only docs/", async () => {
+    const { home, store } = closedQueue();
+    const shipped = new ShippedReader(async (args) =>
+      args.includes('open')
+        ? JSON.stringify([
+            {
+              number: 2044,
+              title: 'B-001-T02: coding job',
+              body: '',
+              headRefName: 'coding/b-001-t02-4afe84b4',
+              files: [{ path: 'docs/x.md' }],
+            },
+          ])
+        : '[]',
+    );
+    try {
+      const r = await readQueueNext({ home, toolsProcess, shipped }, store.queues(), 1);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        [T(3)],
+      );
+      assert.match(r.note, /alpha:B-001-T02 taken: open PR #2044 names it/);
+    } finally {
+      store.close();
+    }
+  });
 });
