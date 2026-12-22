@@ -30,7 +30,9 @@ export const UNDOABLE_WORDS: Record<UndoableNeed, string> = {
 const OWNER_CATEGORIES = new Set(['owner-check', 'purchase', 'night-run']);
 // An open owner question, or an approval or check only the owner gives; a line that says it was answered is not one.
 const OWNER = [/\bowner question\b/i, /\bapproval is the owner's\b/i, /\bstep waits (for|on) the owner\b/i];
-const ANSWERED = /\banswered\b/i;
+const ANSWERED = /(?<!\bnot )\banswered\b/i;
+// A browser check committed with the step and run by CI is part of a code step, not evidence a job cannot make.
+const COMMITTED_CHECK = /\b(committed|CI runs? it|run in CI)\b/i;
 // Evidence a queue job cannot make: no browser, no live service, no device in a job.
 const CHECK = [
   /\bbrowser (automation|check)\b/i,
@@ -59,7 +61,9 @@ export function undoableNeed(task: TaskText): UndoableNeed | undefined {
   if (category === 'hardware') return 'check';
   const text = [...lines(task.title), ...lines(task.acceptance), ...lines(task.notes), ...lines(task.validation)];
   if (text.some((l) => !ANSWERED.test(l) && OWNER.some((re) => re.test(l)))) return 'owner';
-  if (text.some((l) => CHECK.some((re) => re.test(l)) || (category !== 'code' && SCREENSHOT.test(l)))) return 'check';
+  const check = (l: string): boolean =>
+    CHECK.some((re) => re.test(l)) && !(category === 'code' && COMMITTED_CHECK.test(l));
+  if (text.some((l) => check(l) || (category !== 'code' && SCREENSHOT.test(l)))) return 'check';
   if (text.some((l) => PACKAGE.some((re) => re.test(l)) || (BRICKS_FIRST.test(l) && !BRICKS_STEP.test(l))))
     return 'package';
   return undefined;
