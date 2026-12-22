@@ -928,7 +928,18 @@ export class QueueStore {
         takenBy.set(h.step, `skipped in ${queueName(h.queue)} batch ${h.batch} (${h.note}), unchanged since`);
       if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
     }
-    const first = namedSteps(named, nodes, { taken, earlier });
+    // B-445-T09: a step this queue itself did (in the week) is refused when named again, with where it was taken.
+    const doneHere = new Map(
+      (
+        this.db
+          .prepare("SELECT batch, step, pr FROM queue_steps WHERE queue = ? AND state = 'done' ORDER BY batch")
+          .all(queue) as { batch: number; step: string; pr: number | null }[]
+      ).map((r) => [
+        r.step,
+        `taken by ${queueName(queue)} batch ${r.batch}${r.pr === null ? ' (done)' : `, PR #${r.pr}`}`,
+      ]),
+    );
+    const first = namedSteps(named, nodes, { taken, earlier, doneHere });
     notes.push(...first.skipped);
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
     // named and wait for the next batch, out of this one's Workshop-order picks.
