@@ -4,10 +4,11 @@
   "parent": "F-259",
   "title": "Offer claude-opus-5-6 next to claude-opus-5-5 (roles, picker, queue runner, effort map)",
   "goal": "Offer claude-opus-5-6 next to claude-opus-5-5 (roles, picker, queue runner, effort map)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "claude-opus-5-6 is selectable everywhere claude-opus-5-5 is (role routes, models picker, claude queue runner), with default effort medium; claude-opus-5-5 stays selectable; the configured defaults (models.cloud.model fallback, the short name opus) are unchanged until the owner decides; tests came first.",
-    "Breaking changes from Opus 5.5 checked against NERV's request shapes (docs/en/models/opus-5-6/whats-new-opus-5-6 and migration-guide, read 2026-12-21): the Umbilical call (src/engine-provider.ts completeAnthropicCompatible) is one user turn with no thinking parameter, effort only, fallbacks 'default', no structured outputs, strict tools, MCP connector, fast mode or batches, so none of the 400s applies to it; queue jobs run Claude Code's own requests. Not covered by code: the account's 30-day data retention requirement (400 if unmet) and the price snapshot (below)."
+    "Breaking changes from Opus 5.5 checked against NERV's request shapes (docs/en/models/opus-5-6/whats-new-opus-5-6 and migration-guide, read 2026-12-21): the Umbilical call (src/engine-provider.ts completeAnthropicCompatible) is one user turn with no thinking parameter, effort only, fallbacks 'default', no structured outputs, strict tools, MCP connector, fast mode or batches, so none of the 400s applies to it; queue jobs run Claude Code's own requests. Not covered by code: the account's 30-day data retention requirement (400 if unmet) and the price snapshot (below).",
+    "2026-12-22, closed: #2350 merged 2026-12-22 in train #2359 on green CI; its tests (test/model-cli-choice, model-params, model-roles, model-catalogue) pass again on top of #2375, 23 of 23"
   ],
   "dependsOn": [],
   "resources": [
@@ -31,8 +32,8 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 1
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
