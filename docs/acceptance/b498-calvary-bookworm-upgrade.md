@@ -17,6 +17,27 @@ Plan for [B-498](../work/records/B-498.md), written 2026-12-21 as B-498-T01. Own
 - `sense-hat` 1.5 needs `raspi-firmware`, which could write other boot files beside the held `raspberrypi-bootloader`: `raspi-firmware` is refused by a pin. `sense-hat` then stays at 1.3 or is removed; the DevTerm needs neither.
 - `debian-archive-keyring` 2021.1.1+deb11u1 has the bookworm keys and comes with the first upgrade: its version is checked before the sources change.
 
+**What the rehearsal said (run twice on 2026-12-22, read-only, the same both times; every source was read, with bookworm's keys):**
+
+- Bringing bullseye up to date: 473 packages upgraded, 11 new, none removed, 7 kept.
+- Then bookworm: 1366 upgraded, 569 new, 22 removed, 4 kept. No kernel, `devterm-*`, network, ssh, Tailscale, X server or `lightdm` package is removed, and `raspberrypi-sys-mods` goes from 20220224 to 20250930. apt names 23 packages and counts 22, because one is taken out and put back at once: from the package lists that is `cron`, whose old version bookworm's `cron-daemon-common` does not allow. The 23 names (**the expected list**, used in step 3):
+
+```text
+python3.9-venv python-pip-whl libsemanage1 hardlink libgs9 android-libadb arandr
+rpi-wayland gnome-session-noshell raspberrypi-ui-mods mutter libmutter-7-0 libgnome-desktop-3-19 libnfsidmap2
+libnode72 raspinfo rpi-eeprom libraspberrypi-bin libwacom2 lxinput lxplug-ptbatt system-config-printer cron
+```
+
+- 16 GB of 29 are free. `lightdm` runs and the default target is graphical. No Sense HAT board was seen (the owner has not confirmed it yet).
+
+**What comes back after the upgrade:**
+
+- `cron`: yes, it must be there. Step 4 checks it before the reboot and installs it if it is missing.
+- `raspberrypi-ui-mods` (the look and the panel of the Raspberry Pi desktop): not before the reboot, and only if the owner wants it. NERV does not need it. Its bookworm version brings two new Wayland desktops and deletes `/etc/X11/xorg.conf.d/99-vc4.conf`, a risk for the DevTerm's own screen. Without it `lightdm` starts a plainer X desktop. Step 5 has the optional lines, to run once everything else is right.
+- `rpi-eeprom`, `raspinfo` and `libraspberrypi-bin`: no. `rpi-eeprom` updates the board's boot chip, which is not wanted here, and `raspi-utils` replaces the tools of the other two.
+- `python3.9-venv`: a Python environment made with 3.9 has to be made again; NERV uses none.
+- `system-config-printer`, `arandr`, `lxinput` and the rest: only if the owner misses one (`sudo apt install NAME`).
+
 The plan itself was written from the records, without ssh. If an answer differs from what a step expects, stop and tell the agent.
 
 ## Decision: in-place upgrade, with a full card image first
@@ -28,7 +49,7 @@ The plan itself was written from the records, without ssh. If an answer differs 
 | Time | about 1 h of apt work | about 2 h plus driver work |
 | Rollback | Write the card image back | Write the card image back |
 
-**Chosen: in-place**, because it is the only path that keeps the vendor kernel and drivers. **Reflash only if** the rehearsal of step 0 shows that bookworm would remove a vendor package, or the upgrade stalls; then reflash (the vendor image first, then the kernel and drivers kept and the userland moved to bookworm) and the backup/restore list below applies. That is a new plan, not part of this one.
+**Chosen: in-place**, because it is the only path that keeps the vendor kernel and drivers. The rehearsal of 2026-12-22 removes no vendor package. **Reflash only if** a later removal check shows one, or the upgrade stalls; then reflash (the vendor image first, then the kernel and drivers kept and the userland moved to bookworm) and the backup/restore list below applies. That is a new plan, not part of this one.
 
 ## What stays and what to check
 
@@ -70,7 +91,7 @@ systemctl is-active NetworkManager dhcpcd networking systemd-networkd wpa_suppli
 loginctl show-user "$USER" -p Linger
 ```
 
-Done on 2026-12-22; the answers are at the top of this page. Then, still on Calvary, rehearse both upgrades. Run this as your normal user, **without `sudo`**. It downloads package lists into a new temporary folder, asks apt what it would do with them, and deletes the folder. It installs, removes and holds nothing.
+Done on 2026-12-22; the answers are at the top of this page. The rehearsal was done too, with the same method; the lines below repeat it when some days have passed since. Run this as your normal user, **without `sudo`**. It downloads package lists into a new temporary folder, asks apt what it would do with them, and deletes the folder. It installs, removes and holds nothing.
 
 ```bash
 bash <<'EOF'
@@ -198,14 +219,16 @@ sudo apt update
 apt-get -s full-upgrade | grep '^Remv'
 ```
 
-Expected: the first count is above 0, and the last line prints the packages the upgrade would remove. **The removal check**, used each time below: none of them may be a kernel, `raspberrypi-bootloader` or `devterm-*` package, the desktop (`raspberrypi-ui-mods`, `lightdm`, `xserver-xorg`), `openssh-server`, `sudo`, `tailscale`, or a network package (`network-manager`, `dhcpcd5` or `dhcpcd`, `ifupdown`, `wpasupplicant`, `firmware-brcm80211`, and those the reply to step 0 named). If one is, stop and tell the agent. Then:
+Expected: the first count is above 0, and the last line prints the packages the upgrade would remove. **The removal check**, used each time below: none of them may be a kernel, `raspberrypi-bootloader` or `devterm-*` package, the X server or login screen (`xserver-xorg`, `lightdm`, `openbox`), `openssh-server`, `sudo`, `tailscale`, or a network package (`network-manager`, `dhcpcd5` or `dhcpcd`, `ifupdown`, `wpasupplicant`, `firmware-brcm80211`, and those the reply to step 0 named). If one is, stop and tell the agent. In the rehearsal this first list was empty. Then:
 
 ```bash
 sudo apt full-upgrade
+sudo apt clean
+df -h /
 dpkg-query -W debian-archive-keyring
 ```
 
-This is years of updates: keep the power connected. Answer "keep the current version" for config files the vendor changed. Expected: the upgrade ends without errors, and the last line reads `debian-archive-keyring 2021.1.1+deb11u1` or newer: that version has bookworm's keys. Go on only then; at an `E:` line, "Errors were encountered" or an older version, change no source: paste the output and wait. Then turn off the other extra sources:
+This is years of updates: keep the power connected. Answer "keep the current version" for config files the vendor changed. Expected: the upgrade ends without errors, at least 8 GB are free on `/`, and the last line reads `debian-archive-keyring 2021.1.1+deb11u1` or newer: that version has bookworm's keys. Go on only then; at an `E:` line, "Errors were encountered", less space or an older version, change no source: paste the output and wait. Then turn off the other extra sources:
 
 ```bash
 sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak.bullseye-final
@@ -247,7 +270,7 @@ sudo apt upgrade --without-new-pkgs
 apt-get -s full-upgrade | grep '^Remv'
 ```
 
-Do the removal check on that list. Then:
+Do the removal check on that list, and compare it with the expected list at the top of this page: `raspberrypi-ui-mods` and `cron` may be on it. If it names a package that is not on the expected list, paste it and wait. Then:
 
 ```bash
 sudo apt full-upgrade
@@ -262,7 +285,14 @@ sudo mv /etc/apt/sources.list.d/tailscale.list.off /etc/apt/sources.list.d/tails
 sudo sed -i 's/bullseye/bookworm/g' /etc/apt/sources.list.d/tailscale.list
 ```
 
-Any other `.off` file stays off: name it in the reply to step 5. Then:
+Any other `.off` file stays off: name it in the reply to step 5. Then check `cron`:
+
+```bash
+dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' cron || sudo apt install cron
+systemctl is-enabled cron
+```
+
+Expected: `ii  cron`, or apt installs it; then `enabled`. Then:
 
 ```bash
 sudo apt update
@@ -273,16 +303,17 @@ dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' openssh-server sudo tailscal
 sha256sum --quiet -c ~/boot-before.sha256 && echo boot files same
 ls -d /lib/modules/5.10.17-v8+
 apt-mark showhold
-systemctl is-enabled dhcpcd NetworkManager systemd-networkd
+systemctl is-enabled dhcpcd NetworkManager systemd-networkd lightdm
+update-alternatives --query x-session-manager | grep '^Value'
 ```
 
-Expected: `dpkg --audit` prints nothing; `sshd ok`; `enabled`; the three packages read `ii`; `boot files same`; the modules folder is listed; the ten held names; `dhcpcd` is `enabled`, NetworkManager `masked`, and systemd-networkd anything but `enabled`. If any differs, do not reboot: paste the output and wait. Then:
+Expected: `dpkg --audit` prints nothing; `sshd ok`; `enabled`; the three packages read `ii`; `boot files same`; the modules folder is listed; the ten held names; `dhcpcd` is `enabled`, NetworkManager `masked`, systemd-networkd anything but `enabled`, and `lightdm` is `enabled` or `indirect`; the last line names a program, the desktop that `lightdm` will start. If any differs, do not reboot: paste the output and wait. Then:
 
 ```bash
 sudo reboot
 ```
 
-Expected: Calvary boots to the DevTerm screen with the keyboard working.
+Expected: Calvary boots to the DevTerm screen with the keyboard working. The desktop looks plainer than before: that is expected.
 
 **5. On Calvary: confirm and start.**
 
@@ -306,7 +337,25 @@ Only when all of this is right, clean up on Calvary:
 apt-get -s autoremove --purge | grep -E '^(Remv|Purg)'
 ```
 
-Do the removal check on that list, then `sudo apt autoremove --purge`. Reply `B-498-T02 done` with those outputs; the agent runs B-498-T03.
+Do the removal check on that list: parts of the old desktop may be on it. Then `sudo apt autoremove --purge`.
+
+Optional, only if the owner wants the Raspberry Pi desktop's look and panel back. First keep the screen's own settings and look at what would change:
+
+```bash
+sudo cp -a /etc/X11/xorg.conf.d /etc/X11/xorg.conf.d.before-ui
+apt-get -s install --no-install-recommends raspberrypi-ui-mods | grep -E '^(Remv|Inst (raspi-firmware|linux-image|network-manager|devterm))'
+```
+
+Expected: the second command prints nothing. If it prints a line, do not install it: paste the line. Then:
+
+```bash
+sudo apt install --no-install-recommends raspberrypi-ui-mods
+diff -r /etc/X11/xorg.conf.d.before-ui /etc/X11/xorg.conf.d
+```
+
+Expected: the install ends without errors and `diff` prints nothing. If it names a missing file, put it back with `sudo cp -a /etc/X11/xorg.conf.d.before-ui/. /etc/X11/xorg.conf.d/`. At the login screen choose "Raspberry Pi Desktop on X", not a Wayland one. If the screen stays black, over ssh: `sudo apt remove raspberrypi-ui-mods`, then `sudo reboot`.
+
+ Reply `B-498-T02 done` with those outputs; the agent runs B-498-T03.
 
 **6. Delete the copies.**
 
