@@ -10,7 +10,7 @@
     "First, before any code: run `agy models` once with `agy usage` before and after, and record whether the quota, the sign-in or a running server changed. If one did, this step stops here and the static list stays.",
     "Then failing tests first, on an invented output: names read line by line, an unknown line ignored. The owner's three choices stay (Hydrogen and Neon at medium, Carbon at high, 2026-12-13); a new tier or a new generation raises one notice and an owner choice of its effort level, and is offered only after it.",
     "A model the CLI no longer lists is not offered and a queue that names it is refused by name; with no CLI, an error or a timeout, the last good list and then the static one are used. The runner's default is never changed.",
-    "Antigravity has no job adapter yet (F-232-T01), so until then this changes the pick list only."
+    "A queue cannot start Antigravity yet (runnerAgent gives none; a single coding job can, F-232-T01), so for queues this changes the pick list only."
   ],
   "dependsOn": [
     "F-259-T03"
