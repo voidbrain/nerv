@@ -8,7 +8,6 @@ import {
   rememberedLines,
   replyLines,
   savedConversation,
-  withContext,
   type CommsLine,
 } from '../../src/comms-view.ts';
 import { cancelledLine, queuedLine, type TraceLine } from '../../src/comms-trace.ts';
@@ -53,21 +52,26 @@ export class MisatoChat {
   readonly pending = computed(() => this.waiting().includes(this.conversation()));
   /** The floating chat's lines: this conversation's, without the progress the chat shows on a line of its own. */
   readonly lines = computed(() => this.said().filter((l) => l.conversation === this.conversation() && !l.progress));
+  /** The messages kept by the service could not be read: the chat says so and offers to try again. */
+  readonly unread = signal(false);
   private seq = 0;
+  /** Counts sign-ins and sign-outs: what was asked before one never shows after it. */
+  private signIn = 0;
 
   constructor() {
     const kept = savedConversation(this.kept());
     if (kept) this.conversation.set(kept);
     else this.start();
-    let remembered = !kept;
+    // Signing out clears what was said here, and a reply still on its way is dropped; signing in again reads back what
+    // Misato still sees, as a reload does.
     effect(() => {
       const signedIn = !!this.session.token();
       untracked(() => {
-        if (!signedIn) this.said.set([]);
-        else if (!remembered) {
-          remembered = true;
-          void this.remember();
-        }
+        this.signIn++;
+        this.said.set([]);
+        this.waiting.set([]);
+        this.unread.set(false);
+        if (signedIn) void this.remember();
       });
     });
   }
@@ -86,8 +90,9 @@ export class MisatoChat {
     const lang = this.lang();
     this.keep();
     const conversation = this.conversation();
+    const signIn = this.signIn;
     const add = (progress: boolean, ...lines: (CommsLine & { cancel?: string })[]) =>
-      this.add(conversation, lines, progress);
+      signIn === this.signIn && this.add(conversation, lines, progress);
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
     this.waiting.update((w) => [...w, conversation]);
@@ -106,7 +111,7 @@ export class MisatoChat {
     try {
       const reply = await this.session.request('chat', {
         method: 'POST',
-        body: JSON.stringify({ message: withContext(message, about), conversation, requestId }),
+        body: JSON.stringify({ message, conversation, requestId, ...(about ? { about: about.slice(0, 300) } : {}) }),
       });
       add(false, ...replyLines(reply, lang));
       const sortieId = (reply as { sortieId?: unknown } | null)?.sortieId;
@@ -117,7 +122,7 @@ export class MisatoChat {
     } finally {
       settled = true;
       if (queueTimer) clearTimeout(queueTimer);
-      this.waiting.update((w) => w.filter((_, i) => i !== w.indexOf(conversation)));
+      if (signIn === this.signIn) this.waiting.update((w) => w.filter((_, i) => i !== w.indexOf(conversation)));
     }
   }
 
@@ -137,6 +142,7 @@ export class MisatoChat {
 
   /** New conversation: Misato no longer sees the earlier messages, and the floating chat starts with Maya saying so. */
   fresh(): void {
+    this.unread.set(false);
     this.start();
     this.keep();
     this.say(freshLine(this.lang()));
@@ -155,20 +161,28 @@ export class MisatoChat {
     ]);
   }
 
-  /** After a reload: the messages Misato still sees, from the service; the browser keeps none. */
-  private async remember(): Promise<void> {
-    const conversation = this.conversation();
-    const body = await this.session.request('chat?conversation=' + encodeURIComponent(conversation)).catch(() => null);
-    const lines = rememberedLines(body).map((l) => ({
-      ...l,
-      at: 0,
-      kept: true,
-      key: `kept:${this.seq++}`,
-      sortie: '',
-      chat: true,
-      conversation,
-    }));
-    this.said.update((shown) => [...lines, ...shown]);
+  /** After a reload or a sign-in: the messages Misato still sees, from the service; the browser keeps none. */
+  async remember(): Promise<void> {
+    const conversation = savedConversation(this.kept());
+    if (!conversation) return;
+    const signIn = this.signIn;
+    this.unread.set(false);
+    try {
+      const body = await this.session.request('chat?conversation=' + encodeURIComponent(conversation));
+      if (signIn !== this.signIn) return;
+      const lines = rememberedLines(body).map((l) => ({
+        ...l,
+        at: 0,
+        kept: true,
+        key: `kept:${this.seq++}`,
+        sortie: '',
+        chat: true,
+        conversation,
+      }));
+      this.said.update((shown) => [...lines, ...shown]);
+    } catch {
+      if (signIn === this.signIn) this.unread.set(true);
+    }
   }
 
   private start(): void {

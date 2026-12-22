@@ -79,9 +79,9 @@ export function isCommand(text: string): boolean {
   return /^\/|^ask .*\/status[.!?]?$/i.test(text.trim());
 }
 
-/** F-164-T57: the floating chat's message with its page and selection as an About line first; a command goes as typed. */
+/** F-250-T01: what a model reads: the words, after an About line with the page they were written from, if any. */
 export function withContext(message: string, context: string): string {
-  return context && !isCommand(message) ? `About: ${context}\n${message}` : message;
+  return context ? `About: ${context}\n${message}` : message;
 }
 
 /** What the trace says the moment a message is sent, before the answer. */
@@ -115,17 +115,12 @@ export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[]
   return lines;
 }
 
-/** A request as the owner wrote it: without the About line withContext put first. */
-export const withoutAbout = (request: string): string => request.replace(/^About: [^\n]*\n/, '');
-
-/** GET /api/chat: the exchanges Misato still sees, as they were said, without the About line. */
+/** GET /api/chat: the exchanges Misato still sees, as they were said. */
 export function rememberedLines(body: unknown): CommsLine[] {
   const list = (body as { exchanges?: unknown } | null)?.exchanges;
   if (!Array.isArray(list)) return [];
   return list.flatMap((e: { request?: unknown; reply?: unknown }): CommsLine[] => [
-    ...(typeof e.request === 'string'
-      ? [{ who: 'you' as const, text: withoutAbout(e.request), tone: 'none' as const }]
-      : []),
+    ...(typeof e.request === 'string' ? [{ who: 'you' as const, text: e.request, tone: 'none' as const }] : []),
     ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const }] : []),
   ]);
 }

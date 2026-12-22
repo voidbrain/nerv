@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, ElementRef, inject } from '@angular/core';
 import { BxButton, BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
 import { speaker, type CommsWho } from '../../src/comms-view.ts';
 import { Language } from './language.ts';
@@ -17,10 +17,20 @@ import { MisatoChat } from './misato-chat.ts';
   imports: [BxButton, BxChat, BxChatPopover],
   template: `
     <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="chat.open">
-      <bx-button class="wc-new" size="sm" variant="secondary" data-testid="wc-new" [attr.title]="t().cmNewWhat" (pressed)="chat.fresh()">{{
-        t().cmNew
-      }}</bx-button>
-      @if (!chat.lines().length) {
+      <div class="wc-head">
+        <bx-button size="sm" variant="secondary" data-testid="wc-new" [attr.title]="t().cmNewWhat" (pressed)="chat.fresh()">{{
+          t().cmNew
+        }}</bx-button>
+        <bx-button class="wc-close" size="sm" variant="secondary" data-testid="wc-close" (pressed)="close()">{{
+          t().wcClose
+        }}</bx-button>
+      </div>
+      @if (chat.unread()) {
+        <p class="wc-start" role="status" data-testid="wc-unread">
+          {{ t().wcUnread }}
+          <bx-button size="sm" variant="secondary" (pressed)="chat.remember()">{{ t().smTryAgain }}</bx-button>
+        </p>
+      } @else if (!chat.lines().length) {
         <p class="wc-start">{{ t().wcStart }}</p>
       }
       <bx-chat
@@ -58,10 +68,21 @@ import { MisatoChat } from './misato-chat.ts';
       --bx-control-border: var(--border);
       --bx-danger: var(--warn);
     }
-    .wc-new {
-      display: block;
+    .wc-head {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
       margin-block-end: 8px;
-      text-align: end;
+    }
+    /* On a phone the open chat lies over its round button, the only one that closes it. */
+    @media (min-width: 480px) {
+      .wc-close {
+        display: none;
+      }
+      /* Beside an open step panel, as wide as that is (--wg-sheet-room), while the window has room for both. */
+      bx-chat-popover {
+        margin-inline-end: clamp(0px, var(--wg-sheet-room, 0px), 100vw - 26rem);
+      }
     }
     .wc-start {
       margin: 0;
@@ -74,6 +95,12 @@ export class WorkshopChat {
   protected readonly chat = inject(MisatoChat);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** As Bricks' own button closes it: the focus goes back to that button. */
+  protected close(): void {
+    this.chat.open.set(false);
+    this.host.nativeElement.querySelector<HTMLElement>('.bx-chat-fab')?.focus();
+  }
   protected readonly messages = computed((): ChatMessage[] =>
     this.chat.lines().map((l) => ({
       id: l.key,

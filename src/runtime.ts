@@ -755,6 +755,7 @@ export class Runtime implements StoreApi {
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
       quoted?: boolean;
+      about?: string;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
@@ -833,6 +834,7 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
     },

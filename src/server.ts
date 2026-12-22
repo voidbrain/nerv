@@ -1791,15 +1791,16 @@ export function makeServer(
         }
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['message', 'conversation', 'requestId'].includes(k)) ||
+          Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about'].includes(k)) ||
           typeof b.message !== 'string' ||
           !b.message.trim() ||
           b.message.length > 4000 ||
+          (b.about !== undefined && (typeof b.about !== 'string' || !/^[^\p{Cc}]{1,300}$/u.test(b.about))) ||
           (b.conversation !== undefined && !validChatConversation(b.conversation)) ||
           (b.requestId !== undefined && (typeof b.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(b.requestId)))
         )
           throw new Error(
-            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>.',
+            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>; about is one line, up to 300 characters.',
           );
         // Each step may wait for Misato and Casper.
         const budget = MODEL_TIMEOUT_MS * MAX_STEPS * 2 + 5000;
@@ -1815,6 +1816,7 @@ export function makeServer(
             200,
             await store.chat(b.message.trim(), b.conversation as string | undefined, {
               ...(typeof b.requestId === 'string' ? { requestId: b.requestId } : {}),
+              ...(typeof b.about === 'string' ? { about: b.about } : {}),
               signal: ac.signal,
             }),
           );

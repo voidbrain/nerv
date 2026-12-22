@@ -4,7 +4,6 @@
  * nothing changes no signal and touches no DOM (the live-view rule, docs/STYLE-GUIDE.md). live.js keeps its own copy
  * of mapStatus, toSortie and toApproval until its sections move (F-130-T02 to F-130-T12).
  */
-import { withoutAbout } from './comms-view.ts';
 
 /** A sortie as GET /api/sorties returns it (src/ledger.ts, SortieSummary). */
 export interface FeedSortie {
@@ -92,7 +91,7 @@ export function toSortie(s: FeedSortie): SortieRow {
   return {
     id: shortId(s.id),
     realId: s.id,
-    title: withoutAbout(s.title),
+    title: s.title,
     pilot: s.source === 'misato' ? 'misato' : 'owner',
     status: mapStatus(s),
     trust: s.trust,

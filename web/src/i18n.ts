@@ -401,6 +401,8 @@ export const messages = {
     wcClearContext: 'Togli il contesto',
     wcMessage: 'Messaggio a Misato: chiedi di un passo, di un progetto o di cosa fare dopo',
     wcSend: 'Invia',
+    wcClose: 'Chiudi',
+    wcUnread: 'I messaggi di prima non si sono caricati.',
     wcPlaceholder: 'Chiedi a Misato di un passo',
     wcStart:
       'Chiedi a Misato: scrivi qui sotto e premi Invia. La pagina e ciò che hai selezionato vanno con il messaggio.',
@@ -2062,6 +2064,8 @@ export const messages = {
     wcClearContext: 'Clear context',
     wcMessage: 'Message to Misato: ask about a step, a project or what to do next',
     wcSend: 'Send',
+    wcClose: 'Close',
+    wcUnread: 'The earlier messages did not load.',
     wcPlaceholder: 'Ask Misato about a step or project',
     wcStart: 'Ask Misato: write below and press Send. The page and what you selected go with the message.',
     agDone: 'Done today',
