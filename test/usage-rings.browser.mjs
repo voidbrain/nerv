@@ -16,12 +16,12 @@ const WORDS = {
   en: {
     week: /^Claude week: 27% used, \d+% expected by now, resets /,
     rings: 'Agent usage',
-    noLimit: ['Antigravity no limit known', 'Qwen local, no quota'],
+    noLimit: ['Antigravity no limit known', 'Qwen cloud plan, limit unknown'],
   },
   it: {
     week: /^Claude settimana: 27% usato, \d+% previsto a questo punto, si azzera /,
     rings: 'Uso degli agenti',
-    noLimit: ['Antigravity nessun limite noto', 'Qwen locale, nessuna quota'],
+    noLimit: ['Antigravity nessun limite noto', 'Qwen piano cloud, limite sconosciuto'],
   },
 };
 

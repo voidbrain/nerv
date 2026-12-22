@@ -1016,7 +1016,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-509-t01"></a>B-509-T01 — Merge trains run as pull&#95;request on train/&#42; branches, so NERV&#95;FULL&#95;CHECKS stays false and the full suite never runs on a train | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #2282](https://github.com/voidbrain/nerv/pull/2282) recorded in the closing sweep |
+| 🟢 Small | <a id="b-509-t01"></a>B-509-T01 — Merge trains run as pull&#95;request on train/&#42; branches, so NERV&#95;FULL&#95;CHECKS stays false and the full suite never runs on a train | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #2282](https://github.com/voidbrain/nerv/pull/2282) recorded in the closing sweep; [PR #2332](https://github.com/voidbrain/nerv/pull/2332) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -1026,7 +1026,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-509-T01: [PR #2282](https://github.com/voidbrain/nerv/pull/2282) recorded in the closing sweep. — |
+| PR / evidence | Steps: B-509-T01: [PR #2282](https://github.com/voidbrain/nerv/pull/2282) recorded in the closing sweep; [PR #2332](https://github.com/voidbrain/nerv/pull/2332) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -5591,9 +5591,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-504-T01 — Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota (Planned).
+💻 **→** Next: B-504-T01 — Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5605,7 +5605,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-504-t01"></a>B-504-T01 — Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota | — | 0 h | 1 h | Planned | coding-agents | [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded |
+| 🟢 Small | <a id="b-504-t01"></a>B-504-T01 — Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded; [PR #2333](https://github.com/voidbrain/nerv/pull/2333) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -5615,7 +5615,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-504-T01: [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded. — |
+| PR / evidence | Steps: B-504-T01: [PR #2263](https://github.com/voidbrain/nerv/pull/2263) step recorded; [PR #2333](https://github.com/voidbrain/nerv/pull/2333) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
