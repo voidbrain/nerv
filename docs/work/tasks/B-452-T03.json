@@ -65,7 +65,11 @@
     },
     {
       "pr": 2365,
-      "note": "recorded"
+      "note": "superseded: carried by #2383"
+    },
+    {
+      "pr": 2383,
+      "note": "implementation, carries #2365"
     }
   ],
   "areas": [
