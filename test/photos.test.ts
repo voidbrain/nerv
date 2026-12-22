@@ -411,12 +411,14 @@ describe('F-098-T03: photos on crashes, parts and batteries', () => {
 
 it('B-558: a store in memory makes its photo folder only for a photo', (t) => {
   const temp = mkdtempSync(join(tmpdir(), 'nerv-photos-test-'));
-  const before = { ...process.env };
+  const names = ['TMPDIR', 'TEMP', 'TMP'];
+  const before = names.map((name) => process.env[name]);
   Object.assign(process.env, { TMPDIR: temp, TEMP: temp, TMP: temp });
   t.after(() => {
-    for (const name of ['TMPDIR', 'TEMP', 'TMP'])
-      if (before[name] === undefined) delete process.env[name];
-      else process.env[name] = before[name];
+    names.forEach((name, i) => {
+      if (before[i] === undefined) delete process.env[name];
+      else process.env[name] = before[i];
+    });
     rmSync(temp, { recursive: true, force: true });
   });
   const store = new Store(':memory:');
