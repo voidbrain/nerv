@@ -1,5 +1,5 @@
 import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv } from './coding-job.ts';
-import { redactOutput } from './coding-job-output.ts';
+import { redactDiff, redactOutput } from './coding-job-output.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -35,6 +35,8 @@ export interface CodingJobView {
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
   diff: string;
+  /** B-565: how many secret values the diff hides; the owner reads it before approving the diff. */
+  hidden: number;
   changedFiles: string[];
   docs: { path: string; html: string }[];
   files: string[];
@@ -110,12 +112,9 @@ const gitOut = (worktreePath: string, args: string[]) =>
     env: jobWorktreeGitEnv(worktreePath),
   });
 
-/**
- * B-565: a text as the page may show it: at most `max` characters, cut at the end of a line, which leaves no half of a
- * secret, then its secrets hidden as in the job's raw output.
- */
-function shown(text: string, max: number): string {
-  return redactOutput(text.length > max ? text.slice(0, text.lastIndexOf('\n', max - 1) + 1) : text);
+/** B-565: at most `max` characters, cut at the end of a line, so that no half of a secret is left; `note` says so. */
+function cut(text: string, max: number, note: string): string {
+  return text.length > max ? `${text.slice(0, text.lastIndexOf('\n', max - 1) + 1)}\n[${note} truncated]\n` : text;
 }
 
 const lines = (s: string) => s.split('\n').filter(Boolean);
@@ -143,14 +142,13 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   // commit, so the card's diff and the head it approves are the same commit.
   const head = gitOut(worktreePath, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]).trim();
   const range = `${baseBranch}...${head}`;
-  const whole = gitOut(worktreePath, ['diff', range]);
-  const diff = shown(whole, MAX_DIFF) + (whole.length > MAX_DIFF ? '\n[diff truncated]\n' : '');
+  const { text: diff, hidden } = redactDiff(cut(gitOut(worktreePath, ['diff', range]), MAX_DIFF, 'diff'));
   const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));
   const docs = changedFiles
     .filter((p) => p.toLowerCase().endsWith('.md') && insideWorktree(worktreePath, p))
     .map((p) => ({
       path: redactOutput(p),
-      html: renderMarkdown(shown(readFileSync(join(worktreePath, p), 'utf8'), MAX_DOC)),
+      html: renderMarkdown(redactOutput(cut(readFileSync(join(worktreePath, p), 'utf8'), MAX_DOC, 'document'))),
     }));
   const files = lines(gitOut(worktreePath, ['ls-files', '--cached', '--others', '--exclude-standard']));
   return {
@@ -161,7 +159,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
     head,
     pr: pr ? { number: pr.number, state: pr.state, url: pr.url } : null,
     checks: (pr?.statusCheckRollup ?? []).map((c) => ({
-      name: c.name ?? c.context ?? '',
+      name: redactOutput(c.name ?? c.context ?? ''),
       status: c.status ?? c.state ?? '',
       conclusion: c.conclusion ?? '',
     })),
@@ -174,6 +172,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
       ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactOutput(c.body ?? '') })),
     ],
     diff,
+    hidden,
     changedFiles: changedFiles.map(redactOutput),
     docs,
     files: files.map(redactOutput),
