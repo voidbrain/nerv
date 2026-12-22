@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "The project panel's Launch and Open result buttons name their procedure and project",
   "goal": "The project panel's Launch and Open result buttons name their procedure and project",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Review of F-166-T24 (2026-12-14): the panel table's actions are Bricks action cells whose accessible name is the visible label only, so a screen reader hears several identical Launch buttons; before F-166-T24 each was named 'Launch · <procedure> · <project>'. With 🧱 Bricks:F-044-T04 (an action's accessible name apart from its label) each action is named again",
     "Italian and English; axe; browser test committed failing first",
@@ -42,6 +42,10 @@
     {
       "pr": 2283,
       "note": "externalMet from the 2026-12-21 gap review"
+    },
+    {
+      "pr": 2330,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

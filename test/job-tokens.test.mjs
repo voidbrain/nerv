@@ -151,3 +151,49 @@ test('F-258-T01: the command prints aggregates only, never transcript text, argu
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('F-258-T02: a per-repository section: jobs, median and p90 tokens, share, AGENTS.md opens, check:fast failures', () => {
+  const { home, projects } = fixture();
+  try {
+    const report = analyse(findTranscripts(projects, 14).map(readJob));
+    // demo: F-001-T01 9,330 and B-002-T03 1,110 tokens; other: F-003-T02 4,220; 14,660 in all
+    assert.deepEqual(report.repos, [
+      { repo: 'demo', jobs: 2, median: 5220, p90: 9330, share: 71, agentsOpened: 50, checkFastFailed: 100 },
+      { repo: 'other', jobs: 1, median: 4220, p90: 4220, share: 29, agentsOpened: 0, checkFastFailed: null },
+    ]);
+    const text = render(report, 14);
+    assert.match(text, /Per repository/);
+    assert.match(text, /Covers: NERV queue jobs with a Claude Code transcript/);
+    assert.match(
+      text,
+      /Not covered: agy, codex and opencode jobs, sub-agents of jobs and sessions, interactive sessions/,
+    );
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-258-T02: --repo keeps one repository folder; a missing value is refused', () => {
+  const { home } = fixture();
+  try {
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
+    const json = JSON.parse(
+      execFileSync(process.execPath, [TOOL, '--repo', 'other', '--json'], { env, encoding: 'utf8' }),
+    );
+    assert.equal(json.repo, 'other');
+    assert.equal(json.jobs, 1);
+    assert.deepEqual(
+      json.repos.map((/** @type {{ repo: string }} */ r) => r.repo),
+      ['other'],
+    );
+    const text = execFileSync(process.execPath, [TOOL, '--repo', 'demo'], { env, encoding: 'utf8' });
+    assert.match(text, /repository demo: 2 transcripts/);
+    for (const args of [['--repo'], ['--repo', '--json']]) {
+      const bad = spawnSync(process.execPath, [TOOL, ...args], { env, encoding: 'utf8' });
+      assert.equal(bad.status, 2);
+      assert.match(bad.stderr, /Usage/);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

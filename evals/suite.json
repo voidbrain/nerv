@@ -400,7 +400,8 @@
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
         "test/workshop-river-queue-menu.browser.mjs",
-        "test/workshop-river-carried-card.browser.mjs"
+        "test/workshop-river-carried-card.browser.mjs",
+        "test/workshop-river-now-next.browser.mjs"
       ],
       "families": [
         "workshop-river",
