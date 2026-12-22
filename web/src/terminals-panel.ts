@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { BxButton, BxSelect } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
+import { PasteMode } from '../../src/terminal-paste.ts';
 import type { TerminalList, TerminalView } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -67,7 +68,7 @@ const FRAME = 32 * 1024;
               data-testid="tm-screen"
               [label]="t().tmTitle + ' · ' + label()"
               (key)="type($event)"
-              (pasted)="type($event)"
+              (pasted)="paste($event)"
               (resized)="fit($event)"
             />
           }
@@ -156,6 +157,9 @@ export class TerminalsPanel {
   private readonly screen = viewChild(BxTerminal);
   private socket: WebSocket | undefined;
   private size: TerminalSize | undefined;
+  /** Off while the last output is shown again: the emulator would answer the questions in it. */
+  private live = false;
+  private pasting = new PasteMode();
 
   constructor() {
     effect(() => {
@@ -223,6 +227,8 @@ export class TerminalsPanel {
   private drop(): void {
     const socket = this.socket;
     this.socket = undefined;
+    this.live = false;
+    this.pasting = new PasteMode();
     socket?.close();
   }
 
@@ -243,18 +249,26 @@ export class TerminalsPanel {
     let ended = false;
     socket.onopen = () => {
       if (this.size) this.fit(this.size);
-      // The emulator loads on its own: focus works once it is there.
-      void screen.write('').then(() => {
-        if (this.socket === socket) screen.focus();
-      });
     };
     socket.onmessage = ({ data }) => {
       if (typeof data !== 'string') {
-        void screen.write(new Uint8Array(data as ArrayBuffer));
+        const output = new Uint8Array(data as ArrayBuffer);
+        if (this.socket === socket) this.pasting.see(output);
+        void screen.write(output);
+        return;
+      }
+      const said = JSON.parse(data) as { live: true } | { exit: number | null };
+      if ('live' in said) {
+        // The emulator loads on its own: focus works once it is there.
+        void screen.write('').then(() => {
+          if (this.socket !== socket) return;
+          this.live = true;
+          screen.focus();
+        });
         return;
       }
       ended = true;
-      const { exit } = JSON.parse(data) as { exit: number | null };
+      const { exit } = said;
       this.note.set(exit === null ? this.t().tmEnded : `${this.t().tmExit} ${exit}`);
     };
     socket.onclose = () => {
@@ -269,7 +283,11 @@ export class TerminalsPanel {
     };
   }
 
+  protected paste(text: string): void {
+    this.type(this.pasting.text(text));
+  }
   protected type(text: string): void {
+    if (!this.live) return;
     const bytes = new TextEncoder().encode(text);
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
     for (let i = 0; i < bytes.length; i += FRAME)

@@ -59,7 +59,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           queueMicrotask(() => {
             if (m.type === 'open') {
               hear({ type: 'opened', id });
-              hear({ type: 'data', id, data: Buffer.from('ready> ') });
+              hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
             } else if (m.type === 'input') hear({ type: 'data', id, data: Buffer.from(m.data) });
             else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
           });
@@ -128,7 +128,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
         })()`);
         for (let i = 0; i < 100 && typed() < before + 100000; i++) await new Promise((done) => setTimeout(done, 50));
-        assert.equal(typed() - before, 100000, 'the whole paste');
+        const marks = '\x1b[200~\x1b[201~'.length;
+        for (let i = 0; i < 20 && typed() < before + 100000 + marks; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(typed() - before, 100000 + marks, 'the whole paste, between the marks the shell asked for');
+        const answers = () => asked.filter((m) => m.type === 'input' && String(m.data).startsWith('\x1b[?')).length;
+        assert.equal(answers(), 1, 'the emulator answers what the program asked at its start');
 
         await evaluate(AXE_SOURCE);
         // xterm lays its cursor layer over the rows, so axe cannot decide their contrast: it is measured below.
@@ -145,6 +149,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelectorAll('[data-testid="tm-list"] li').length === 1`, 30000);
         await evaluate(`document.querySelector('[data-testid="tm-list"] li button').click()`);
         await until(`${screen}.includes('ready>') || ${screen}.includes('xxx')`, 30000);
+        await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
+        assert.equal(answers(), 1, 'the question in the replay is not answered again');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,

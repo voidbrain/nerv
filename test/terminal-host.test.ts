@@ -1,7 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,4 +137,32 @@ test('the shells end when NERV stops, and when it is killed', mac, async (t) => 
     nerv.kill(signal);
     await until(() => !pids.some(alive), `ended after ${signal}, even ones that ignore the hang-up`);
   }
+});
+
+test('closing a terminal ends what its hang-up handler starts and what an exited shell left', mac, async (t) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-pty-left-')));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const host = startTerminalHost(() => {});
+  t.after(() => host.stop());
+  const env = { PATH: '/usr/bin:/bin', HOME: home, TERM: 'xterm' };
+  const read = (name: string) => (existsSync(join(home, name)) ? readFileSync(join(home, name), 'utf8') : '');
+  const started = async (name: string) => {
+    await until(() => read(name).endsWith('\n'), name);
+    const pid = Number(read(name));
+    t.after(() => alive(pid) && process.kill(pid, 'SIGKILL'));
+    return pid;
+  };
+  // $1 names the file its process ID goes to; it ignores the hang-up.
+  writeFileSync(join(home, 'deaf.sh'), 'trap "" HUP; sleep 300 & echo $! > "$1"');
+  writeFileSync(join(home, 'handler.sh'), 'trap "/bin/sh deaf.sh late; exit" HUP; echo $$ > ready; while :; do sleep 0.1; done');
+  const run = (...command: string[]) =>
+    host.send({ type: 'open', id: command[1]!, cwd: home, command: ['/bin/sh', ...command], env, cols: 80, rows: 24 });
+  run('handler.sh');
+  await started('ready');
+  host.send({ type: 'close', id: 'handler.sh' });
+  const late = await started('late');
+  await until(() => !alive(late), 'started by the hang-up handler');
+  run('deaf.sh', 'orphan');
+  const orphan = await started('orphan');
+  await until(() => !alive(orphan), 'left by a shell that exited');
 });
