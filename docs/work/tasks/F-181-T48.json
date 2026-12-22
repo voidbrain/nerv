@@ -4,11 +4,12 @@
   "parent": "F-181",
   "title": "NERV adopts Bricks 0.36.0",
   "goal": "NERV's web app runs on @voidbrain/bricks 0.36.0 and gets the 0.35.0 and 0.36.0 changes.",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "package.json asks for ^0.36.0 and package-lock.json resolves 0.36.0",
     "build, typecheck, web unit tests and check:fast pass; the PR lists the changelog items NERV gets and any visual change to look at",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1916 merged on green CI; not yet in the live install (~/.nerv-app at 9039ac9); left: the River visual on Bricks 0.36.0."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1916 merged on green CI; not yet in the live install (~/.nerv-app at 9039ac9); left: the River visual on Bricks 0.36.0.",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line had its evidence when it landed: #1916 merged on green CI with ^0.36.0 and its lockfile; NERV has since moved to ^0.38.0 (#2075, F-181-T51) and ^0.39.0 from npm (#2325, F-181-T57), so the 0.36.0 pin itself is superseded. The River visual it left open was done on 0.39.0 today (F-181-T33)"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): #1916 merged on green CI; superseded by later Bricks bumps.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [
