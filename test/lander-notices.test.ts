@@ -321,7 +321,8 @@ describe('B-538-T02 the answer to a landing the owner asks for, when it needs hi
   });
 });
 
-describe('B-538-T02 the Store gives its lander the quiet hours of config.json', () => {
+const posix = process.platform === 'win32' ? 'codingRepos takes POSIX paths only' : false;
+describe('B-538-T02 the Store gives its lander the quiet hours of config.json', { skip: posix }, () => {
   it("holds the queue's wait in them, answers the owner at once, and says the wait when they end", async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-lander-quiet-'));
     after(() => rmSync(home, { recursive: true, force: true }));
