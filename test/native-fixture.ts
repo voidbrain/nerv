@@ -17,7 +17,7 @@ store.runAction(sortie, {
   args: { recipients: ['review@example.invalid'], diff: '+ neutral change' },
   stage: 'production',
 });
-// B-533: one of each kind of notice the inbox feed holds, as the senders write them (invented text), then a plain one.
+// B-535: one of each kind of notice the inbox feed holds, as the senders write them (invented text), then a plain one.
 store.ingestAlerts(
   'grover',
   {

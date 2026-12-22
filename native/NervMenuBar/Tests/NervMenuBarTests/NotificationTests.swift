@@ -174,7 +174,7 @@ extension NotificationTests {
             XCTAssertEqual(storage.checkpoint, page.next)
         }
     }
-    // B-533: one item the app cannot use is skipped; before, it stopped every later notification.
+    // B-535: one item the app cannot use is skipped; before, it stopped every later notification.
     func testMalformedApprovalMetadataIsSkippedAndTheRestGoesOn() async throws {
         let (sink, storage) = try await consumed([
             InboxEntry(sequence: 1, id: UUID().uuidString, message: "No approval data", created: "x", kind: "approval"),
@@ -209,7 +209,7 @@ extension NotificationTests {
     }
 }
 
-/// B-533: every kind the inbox feed holds, and what the app shows for it. Invented texts.
+/// B-535: every kind the inbox feed holds, and what the app shows for it. Invented texts.
 extension NotificationTests {
     private func consumed(_ items: [InboxEntry]) async throws -> (FakeNotifications, MemoryCheckpoint) {
         let storage = MemoryCheckpoint(), sink = FakeNotifications(), engine = NotificationEngine(storage: storage)

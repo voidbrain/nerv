@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-535-T04",
+  "parent": "B-535",
+  "title": "The Mac app reads the inbox even when it rejects an approval card",
+  "goal": "The Mac app reads the inbox even when it rejects an approval card",
+  "status": "planned",
+  "acceptance": [
+    "In refresh() (native/NervMenuBar/Sources/NervMenuBar/NervMenuBar.swift) the inbox is read after the reminders and the approval cards, in the same do block: a card NativeApproval.page rejects ends the refresh, so no banner is shown while that card waits. Read the inbox on its own, so a rejected card or reminder list never holds back banners; the app still says the cards could not be read",
+    "A Swift test, committed failing first, with a rejected card and a waiting notice: the notice gets its banner"
+  ],
+  "dependsOn": [
+    "B-535-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

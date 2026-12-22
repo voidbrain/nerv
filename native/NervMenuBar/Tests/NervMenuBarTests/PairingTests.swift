@@ -61,7 +61,7 @@ extension PairingTests {
         _ = try await consumer.consume(runtime: claim.runtimeId, page: inbox, sink: sink)
         XCTAssertEqual(sink.delivered, [NotificationEngine.identifier(runtime: claim.runtimeId, delivery: notice.id)])
         XCTAssertEqual(try NotificationEngine(storage: storage).checkpoint(claim.runtimeId), inbox.next)
-        // B-533: the notices the service really writes, read page by page as the app does: none of them stops the others.
+        // B-535: the notices the service really writes, read page by page as the app does: none of them stops the others.
         sink.bodies = []
         for _ in 0..<3 {
             let at = try consumer.checkpoint(claim.runtimeId), after = try XCTUnwrap(at.id)

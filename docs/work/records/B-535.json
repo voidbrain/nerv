@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-533",
+  "id": "B-535",
   "kind": "bug",
   "title": "The Mac menu bar app stops showing notifications at the first alert, coding-job or long notice",
   "priority": "P2",

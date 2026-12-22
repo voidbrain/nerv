@@ -5,7 +5,7 @@ struct InboxCheckpoint: Codable, Equatable {
     let sequence: Int64
     let id: String?
     var valid: Bool { sequence >= 0 && (sequence == 0 ? id == nil : id.map(Self.validId) == true) }
-    /// B-533: the ids NERV's inbox accepts: a UUID, or an alert's `alert-<hash>`. Safe in the page request's URL.
+    /// B-535: the ids NERV's inbox accepts: a UUID, or an alert's `alert-<hash>`. Safe in the page request's URL.
     static func validId(_ id: String) -> Bool { id.range(of: "^[A-Za-z0-9_-]{1,64}\\z", options: .regularExpression) != nil }
 }
 struct ApprovalNotice: Decodable { let id: String; let expires: String; let pending: Bool }
@@ -16,7 +16,7 @@ struct InboxEntry: Decodable {
     /// nor does an inbox-only item.
     let held: Bool?; let digest: Bool?
     var silent: Bool { held == true || digest == true || kind == "alert_inbox" || kind == "brief_inbox" }
-    /// B-533: a banner shows a few lines; the whole text is in the inbox.
+    /// B-535: a banner shows a few lines; the whole text is in the inbox.
     var banner: String { message.count > 500 ? message.prefix(499) + "…" : message }
     init(sequence: Int64, id: String, message: String, created: String, kind: String? = nil, approval: ApprovalNotice? = nil, held: Bool? = nil, digest: Bool? = nil) {
         self.sequence = sequence; self.id = id; self.message = message; self.created = created; self.kind = kind; self.approval = approval; self.held = held; self.digest = digest
@@ -94,7 +94,7 @@ final class NotificationEngine {
             let position = InboxCheckpoint(sequence: entry.sequence, id: entry.id)
             var expires: Date?
             if entry.kind == "approval" {
-                // B-533: an item the app cannot use is skipped and logged; refusing the page stopped every later notification.
+                // B-535: an item the app cannot use is skipped and logged; refusing the page stopped every later notification.
                 guard let approval = entry.approval, UUID(uuidString: approval.id) != nil, let date = NativeApproval.date(approval.expires),
                       approvals.insert(approval.id).inserted else {
                     log("Inbox item \(entry.sequence) skipped: its approval data is missing, not valid or repeated.")

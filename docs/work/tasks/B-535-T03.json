@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-533-T03",
-  "parent": "B-533",
+  "id": "B-535-T03",
+  "parent": "B-535",
   "title": "Run the Mac app's notification tests on pull requests, on Linux",
   "goal": "Run the Mac app's notification tests on pull requests, on Linux",
   "status": "planned",
@@ -11,7 +11,7 @@
     "The job adds no time to a pull request that does not touch native/; if Linux cannot run it, close the step with the reason"
   ],
   "dependsOn": [
-    "B-533-T01"
+    "B-535-T01"
   ],
   "resources": [
     "AGENTS.md"
