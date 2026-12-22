@@ -580,6 +580,11 @@ const prText = (t, repository) =>
         (p.note ? ` ${cell(p.note)}` : ''),
     )
     .join('; ');
+// F-155-T02: evidence is kept verbatim and may cite a review or a test; its label is shown with an escaped colon, so
+// check-backlog never takes it for the record's own citation.
+const proofText = (value) => cell(value).replace(/(No review|Review|No test|Test):/g, '$1&#58;');
+// The entry with the latest date; the last in the list wins a tie.
+const newest = (list) => (list?.length ? list.reduce((a, b) => (b.date >= a.date ? b : a)) : undefined);
 const NEXT_FROM_TASKS = /^(💻 \*\*→ Human action required: No\*\*<br \/>)Next: from tasks\.$/m;
 function featurePlan(text, id, tasks, repository, ownerHref = (link) => link, externals = {}) {
   const steps = tasks.filter((t) => t.parent === id);
@@ -597,15 +602,25 @@ function featurePlan(text, id, tasks, repository, ownerHref = (link) => link, ex
   const word = (t) => (notBeforeOf(t) ? states.planned : states[t.status]);
   for (const t of steps) validateEffort(t.effort, t.status);
   // F-066: a step's PRs and review live in its task file; they lead the record's PR / evidence cell.
-  const evidenced = steps.filter((t) => t.prs?.length || t.review);
+  // F-155-T02: and the newest of its evidence and check results, from the step's evidence and results fields.
+  const evidenced = steps.filter((t) => t.prs?.length || t.review || t.evidence?.length || t.results?.length);
   if (evidenced.length) {
     const row = /^\| PR \/ evidence \| /m;
     if (!row.test(text)) throw Error(`${id}: no PR / evidence row to place the step evidence in`);
     const summary = evidenced
-      .map(
-        (t) =>
-          `${t.id}: ${[prText(t, repository), t.review && `step review: ${cell(t.review)}`].filter(Boolean).join('; ')}`,
-      )
+      .map((t) => {
+        const e = newest(t.evidence),
+          r = newest(t.results);
+        return `${t.id}: ${[
+          prText(t, repository),
+          t.review && `step review: ${cell(t.review)}`,
+          e &&
+            `evidence: ${t.evidence.length} ${t.evidence.length === 1 ? 'entry' : 'entries'}, newest ${e.date} ${proofText(e.text)}`,
+          r && `result: ${r.date} ${proofText(r.by)} ${r.kind} ${proofText(r.result)}`,
+        ]
+          .filter(Boolean)
+          .join('; ')}`;
+      })
       .join(' · ');
     text = text.replace(row, (m) => `${m}Steps: ${summary}. `);
   }
@@ -1598,7 +1613,17 @@ export function overlaps(a, b) {
     (b.endsWith('/**') && (a === b.slice(0, -3) || a.startsWith(b.slice(0, -2))))
   );
 }
-export function taskCatalog(root, config) {
+/** The step files, checked. `edits` (file name to step) stands in for files not written yet; an error names its file. */
+export function taskCatalog(root, config, edits = {}) {
+  const at = {};
+  try {
+    return readCatalog(root, config, edits, at);
+  } catch (e) {
+    if (at.file && !e.message.includes(at.file)) e.message += `: ${at.file}`;
+    throw e;
+  }
+}
+function readCatalog(root, config, edits, at) {
   const ledger = renderLedger(root, config, false),
     parents = new Set(
       [...ledger.matchAll(/^### (?:<a id="[fb]-\d+"><\/a>)?(?:\[(?:✨|🐞) )?([BF]-\d{3})(?:\]\(#top\))?$/gm)].map(
@@ -1634,8 +1659,9 @@ export function taskCatalog(root, config) {
     tasks = [];
   if (!existsSync(dir)) return { version: 1, tasks, profiles: profiles.profiles };
   for (const file of readdirSync(dir).sort()) {
+    at.file = file;
     if (!/^[BF]-\d{3}-T\d{2}\.json$/.test(file)) throw Error('Invalid task filename');
-    const t = readJSON(local(root, config.tasks + '/' + file));
+    const t = edits[file] ?? readJSON(local(root, config.tasks + '/' + file));
     const allowed = [
       'version',
       'id',
@@ -1663,6 +1689,8 @@ export function taskCatalog(root, config) {
       'relates',
       'notBefore',
       'proposals', // F-137-T01: <path>.md#<anchor>, validated by check:backlog
+      'evidence', // F-155-T02: [{ date, text, link? }], append only (check:backlog)
+      'results', // F-155-T02: [{ date, by, kind: owner | live, result, link? }], append only (check:backlog)
     ];
     if (
       Object.keys(t).some((k) => !allowed.includes(k)) ||
@@ -1779,6 +1807,33 @@ export function taskCatalog(root, config) {
       throw Error('Invalid prs: ' + file);
     if (t.review !== undefined && (typeof t.review !== 'string' || !t.review.trim() || t.review.length > 2000))
       throw Error('Invalid review: ' + file);
+    // F-155-T02: what proves the step (evidence) and what the owner or a live run found (results), dated entries kept on
+    // the step in place of docs/archive/evidence-<year>.md and the Markdown result pages.
+    for (const [field, keys, texts] of [
+      ['evidence', ['date', 'text', 'link'], ['text']],
+      ['results', ['date', 'by', 'kind', 'result', 'link'], ['by', 'result']],
+    ])
+      if (
+        t[field] !== undefined &&
+        (!Array.isArray(t[field]) ||
+          t[field].length > 200 ||
+          t[field].some(
+            (e) =>
+              !e ||
+              typeof e !== 'object' ||
+              Object.keys(e).some((k) => !keys.includes(k)) ||
+              !/^\d{4}-\d{2}-\d{2}$/.test(e.date) ||
+              !Number.isFinite(Date.parse(e.date)) ||
+              new Date(e.date).toISOString().slice(0, 10) !== e.date ||
+              texts.some((k) => typeof e[k] !== 'string' || !e[k].trim() || e[k].length > 2000) ||
+              (field === 'results' && !['owner', 'live'].includes(e.kind)) ||
+              (e.link !== undefined &&
+                (typeof e.link !== 'string' || !e.link || e.link.length > 500 || /\s/.test(e.link))),
+          ))
+      )
+        throw Error(
+          `Invalid ${field} (up to 200 dated entries ${keys.join(', ')}; link optional, up to 500 characters; texts up to 2,000): ${file}`,
+        );
     // Step evidence never stands in for the record's own: the labels check-backlog reads at record level are refused.
     if (
       [...(t.prs ?? []).map((p) => p.note ?? ''), t.review ?? ''].some((v) =>
@@ -1811,9 +1866,11 @@ export function taskCatalog(root, config) {
     visiting = new Set();
   function visit(id) {
     if (done.has(id)) return;
+    at.file = id + '.json';
     if (visiting.has(id)) throw Error('Task dependency cycle');
     visiting.add(id);
     for (const dep of byId.get(id).dependsOn) {
+      at.file = id + '.json';
       if (EXTERNAL_STEP.test(dep)) continue; // resolved by the solution coordinator, never here
       if (!byId.has(dep)) throw Error('Unknown task prerequisite');
       visit(dep);
@@ -2092,6 +2149,11 @@ export function checkWorkItems(root = process.cwd()) {
     }
     for (const [parent, steps] of byParent) {
       if (!steps.every((t) => t.status === 'closed')) continue;
+      // B-214: a JSON record has no status cell; it is active until work:close archives it
+      if (existsSync(join(root, config.records, `${parent}.json`))) {
+        allStepsClosed.push(parent);
+        continue;
+      }
       const recFile = join(root, config.records, `${parent}.md`);
       if (!existsSync(recFile)) continue;
       const recLines = readFileSync(recFile, 'utf8').split(/\r?\n/);
@@ -2214,7 +2276,7 @@ const remoteTagExists = (root, tag) => {
   if (result.status !== 0) throw Error(`Cannot read tags from origin: ${(result.stderr || '').trim()}`);
   return result.stdout.trim() !== '';
 };
-const localDate = (now) => {
+export const localDate = (now) => {
   const d = new Date(now);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
