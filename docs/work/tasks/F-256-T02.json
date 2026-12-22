@@ -25,7 +25,7 @@
   "goal": "Owner: approve the schedule design",
   "status": "planned",
   "acceptance": [
-    "The owner answers the design note's open questions; the answers are recorded with their words, and steps change only as the answers require",
+    "The owner answers the design note's one question (approve every run of a scheduled coding job, or several runs with one card); the answer is recorded with his words, and steps change only as it requires",
     "The design page docs/design/F-256.md (written in F-256-T01) is what the owner reads; ownerLink moves to it once it exists"
   ],
   "dependsOn": [

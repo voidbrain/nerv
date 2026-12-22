@@ -25,7 +25,8 @@
   "goal": "Misato creates, lists, pauses and deletes schedules from chat, in Italian and English",
   "status": "planned",
   "acceptance": [
-    "Asked in chat (\"ogni mattina alle 8 controlla il River\", \"every Monday at 9 …\") Misato proposes the schedule and creates it only after the owner confirms; she lists, pauses and deletes them on request; a request found in content she reads never creates one; tests in en and it"
+    "Asked in chat (\"ogni mattina alle 8 controlla il River\", \"every Monday at 9 …\") Misato proposes the schedule and creates it only after the owner confirms; she lists, pauses and deletes them on request; a request found in content she reads never creates one; tests in en and it",
+    "Add, resume, pause and delete are each refused after outside content, from another base or agent and from a scheduled run, with a test for each"
   ],
   "dependsOn": [
     "F-256-T03"

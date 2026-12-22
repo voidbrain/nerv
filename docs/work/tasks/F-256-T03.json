@@ -26,7 +26,8 @@
   "status": "planned",
   "acceptance": [
     "A failing test committed first with a fake clock: a daily and a weekly schedule start their job at the set Europe/Rome time across a DST change; a run past the 90 % share or the 5-dollar day does not start and says why; a missed run follows the approved rule; deleting or pausing a schedule stops its next run",
-    "Schedules live in SQLite through a validated interface, with tests for invalid input (bad time, unknown job kind, empty name)"
+    "Schedules live in SQLite through a validated interface, with tests for invalid input (bad time, unknown job kind, empty name)",
+    "As docs/design/F-256.md says: a due code job shows the owner's card through Runtime.act while a scheduled request that tries a write is still refused; a card not tapped in an hour ends the run as \"not approved in time\"; a one-time or weekly run missed at 23:55 by a sleeping Mac still runs once; schedules and watches run only on the active main base"
   ],
   "dependsOn": [
     "F-256-T02"
@@ -45,9 +46,9 @@
   "category": "code",
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-21. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 3
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-21 at 3 h; 4 h on 2026-12-22, with the code job's card, its expiry and the main-base check. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
   }
 }

@@ -25,7 +25,8 @@
   "goal": "Schedules on the dashboard: list, next run, pause and delete",
   "status": "planned",
   "acceptance": [
-    "Built from 🧱 Bricks parts (a new part starts in Bricks): each schedule with its job, next run, last result and Pause/Delete; en and it at 390 and 1440 px, axe clean; a browser test and a screenshot in the PR"
+    "Built from 🧱 Bricks parts (a new part starts in Bricks): each schedule with its job, next run, last result and Pause/Delete; en and it at 390 and 1440 px, axe clean; a browser test and a screenshot in the PR",
+    "A code job's run that was not approved in time has \"Ask again\", which proposes the same job with a new card"
   ],
   "dependsOn": [
     "F-256-T03"
