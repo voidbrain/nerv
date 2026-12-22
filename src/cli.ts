@@ -7,7 +7,7 @@ import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { servedHostNames } from './host-check.ts';
-import { tailnetBase } from './pairing-qr.ts';
+import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
@@ -109,6 +109,7 @@ import {
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
+  serviceNodeWarning,
   type ServiceHost,
   command as runCommand,
 } from './node-lifecycle-execution.ts';
@@ -666,6 +667,12 @@ try {
                 node: process.execPath,
                 pathEnv: process.env.PATH ?? '',
               }),
+              // B-539: only when the installed service runs a Node that is gone or that a Homebrew upgrade removes.
+              serviceNode: serviceNodeWarning(process.platform, {
+                userHome: homedir(),
+                home,
+                source: serviceSource({ userHome: homedir() }),
+              }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
                 protocol: 1,
@@ -861,6 +868,29 @@ try {
         const servers = native ? [server, native] : [server];
         let stopped = false;
         let aoba: TelegramChannel | undefined;
+        // F-163-T01: the dashboard origin this base announces to the others (the Kaji heartbeat reads it synchronously, so
+        // the resolver, cached for a minute, is asked in the background and its last answer is used).
+        const dashboardResolver = phoneBaseFor(home, config.port);
+        let dashboardOrigin: string | undefined;
+        const refreshDashboard = () =>
+          void dashboardResolver()
+            .then((v) => {
+              dashboardOrigin = v;
+            })
+            .catch(() => {});
+        refreshDashboard();
+        // Whose a tailnet name is, asked of Tailscale at most once a minute.
+        let names: { at: number; value: ReturnType<typeof tailnetNames> } | undefined;
+        runtime.setDashboardOrigin(
+          () => {
+            refreshDashboard();
+            return dashboardOrigin;
+          },
+          () => {
+            if (!names || Date.now() - names.at >= 60_000) names = { at: Date.now(), value: tailnetNames() };
+            return names.value;
+          },
+        );
         runtime.setChannelState(() =>
           aoba ? aoba.channelState() : { mode: 'unavailable', checkedAt: new Date().toISOString() },
         );
@@ -1061,6 +1091,8 @@ try {
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),
             channel: () => runtime.channelState(),
             onChannel: (id, c) => runtime.notePeerChannel(id, c),
+            dashboard: () => runtime.dashboardOrigin(),
+            onDashboard: (id, origin) => runtime.notePeerDashboard(id, origin),
             onBackup: async (from, date, copy) => {
               try {
                 return storeReceived(home, live().backup, from, date, copy);

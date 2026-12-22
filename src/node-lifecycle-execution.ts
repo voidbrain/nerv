@@ -21,7 +21,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { spawn } from 'node:child_process';
 import { databasePath, readConfig, readToken } from './config.ts';
 import { canonical, keyIdentity } from './kaji.ts';
-import { renderService } from './service.ts';
+import { lastingNode, renderService } from './service.ts';
 import { NODE_FLAGS } from './process-client.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
 import { READER_ENTRY, type RehearsalReport } from './upgrade-rehearsal.ts';
@@ -88,30 +88,61 @@ export interface NodeMismatch {
   definition: string;
   cli: string;
   command: string;
+  /** B-539: the definition's Node no longer exists; `command` reinstalls the service with the present one. */
+  gone?: true;
 }
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 /** B-367-T01: the CLI run with the definition's Node, its flags and the install's cli.ts, then `args`. */
 export function withDefinitionNode(node: string, source: string, args: readonly string[]): string {
   return [shellQuote(node), ...NODE_FLAGS, shellQuote(join(source, 'src/cli.ts')), ...args].join(' ');
 }
+/** B-539: removes the definition and writes a new one, both with a Node that exists. */
+const reinstall = (node: string, source: string): string =>
+  ['uninstall', 'install'].map((action) => withDefinitionNode(node, source, ['service', action])).join(' && ');
 /**
- * B-367-T01: the Node a macOS definition runs (its first ProgramArguments item) when it is not this command's Node;
- * undefined when it is the same or cannot be read.
+ * B-539 (`nerv doctor`): the installed definition runs a Node that is gone, or a version folder Homebrew removes on an
+ * upgrade, so the next start fails; undefined when there is nothing to do, on Windows, and for a service of another data home.
+ */
+export function serviceNodeWarning(
+  platform: string,
+  c: Pick<ServiceContext, 'userHome' | 'home' | 'source'>,
+): { warning: string; fix: string } | undefined {
+  const path = definition(c, platform === 'linux' ? 'linux-service' : 'mac-service');
+  if (platform === 'win32' || !existsSync(path)) return;
+  const text = readFileSync(path, 'utf8');
+  if (!text.includes(c.home)) return;
+  const unit = text.match(/^ExecStart="((?:[^"\\]|\\.)*)"/m)?.[1];
+  const node = unit === undefined ? plistNode(text) : unit.replace(/\\(.)|%(%)|\$(\$)/g, '$1$2$3');
+  if (!node) return;
+  const gone = !existsSync(node);
+  if (!gone && lastingNode(node) === node) return;
+  return {
+    warning: `The service runs Node ${node}, which ${gone ? 'is gone' : 'Homebrew removes on an upgrade'}: its next start ${gone ? 'fails' : 'after that fails'}. The fix stops and reinstalls the service; data is kept.`,
+    fix: reinstall(lastingNode(process.execPath), c.source),
+  };
+}
+/** The Node a macOS definition runs: its first ProgramArguments item. */
+function plistNode(plist: string): string | undefined {
+  return plist
+    .match(/<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/)?.[1]
+    ?.replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+/**
+ * B-367-T01: the Node a macOS definition runs when it is not this command's Node; undefined when it is the same or
+ * cannot be read.
  */
 export function definitionNodeMismatch(
   plist: string,
   c: ServiceContext,
   args: readonly string[],
 ): NodeMismatch | undefined {
-  const raw = plist.match(/<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/)?.[1];
-  if (!raw) return;
-  const node = raw
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
-  if (node === c.node) return;
+  const node = plistNode(plist);
+  if (!node || node === c.node) return;
+  if (!existsSync(node)) return { definition: node, cli: c.node, command: reinstall(c.node, c.source), gone: true };
   return { definition: node, cli: c.node, command: withDefinitionNode(node, c.source, args) };
 }
 export interface ServicePlan {
@@ -189,7 +220,11 @@ export const object = (v: unknown): v is Record<string, unknown> => !!v && typeo
 export const hostKind = (host: ServiceHost): ServiceKind => host.kind ?? 'mac-service';
 export const platformOf = (kind: ServiceKind): 'darwin' | 'linux' | 'win32' =>
   kind === 'windows-service' ? 'win32' : kind === 'linux-service' ? 'linux' : 'darwin';
-export const definition = (c: ServiceContext, kind: ServiceKind = 'mac-service', overridePath?: string) =>
+export const definition = (
+  c: Pick<ServiceContext, 'userHome' | 'home'>,
+  kind: ServiceKind = 'mac-service',
+  overridePath?: string,
+) =>
   overridePath ??
   (kind === 'windows-service'
     ? join(c.home, 'nerv-task.xml')
@@ -456,7 +491,9 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
   if (!o.built && action !== 'uninstall') out.push('Build the selected source first.');
   if (o.nodeMismatch)
     out.push(
-      `The service definition runs Node ${o.nodeMismatch.definition}, but this command runs Node ${o.nodeMismatch.cli}. Run it with the definition's Node: ${o.nodeMismatch.command}`,
+      o.nodeMismatch.gone
+        ? `The service definition runs Node ${o.nodeMismatch.definition}, which is gone. Reinstall the service with the present Node: ${o.nodeMismatch.command}`
+        : `The service definition runs Node ${o.nodeMismatch.definition}, but this command runs Node ${o.nodeMismatch.cli}. Run it with the definition's Node: ${o.nodeMismatch.command}`,
     );
   if ((o.definition === 'foreign' && !o.nodeMismatch) || o.registration === 'foreign') out.push(OWNERSHIP_UNKNOWN);
   else if (o.runtime === 'unknown')
@@ -861,6 +898,20 @@ export function serviceProfileIdentity(c: ServiceContext): string {
   );
 }
 /**
+ * B-539: the binary to check for a Node path. Homebrew's opt/<formula> is a link on purpose: it must belong to this user
+ * or root and lead into the same Homebrew's Cellar. Every other path is checked as it is, so a link is refused.
+ */
+function nodeBinary(node: string, uid: number): string {
+  const [, prefix, formula] = /^(.+)\/opt\/([^/]+)\/bin\/node$/.exec(node) ?? [];
+  if (!prefix || !formula) return node;
+  const link = lstatSync(join(prefix, 'opt', formula));
+  if (!link.isSymbolicLink()) return node;
+  const actual = realpathSync(node);
+  if ((link.uid !== uid && link.uid !== 0) || !actual.startsWith(join(prefix, 'Cellar') + '/'))
+    throw Error('The Homebrew link to Node requires review.');
+  return actual;
+}
+/**
  * Checks Node version, Node/CLI executable readiness, and non-interactive service environment
  * before install, start, or update.
  */
@@ -887,8 +938,9 @@ export async function checkServicePrerequisites(
   let executableOk = true;
   let nodeVersion: string | null = null;
   try {
-    safe(c.node, c.uid);
-    const stat = lstatSync(c.node);
+    const binary = nodeBinary(c.node, c.uid);
+    safe(binary, c.uid);
+    const stat = lstatSync(binary);
     if (!stat.isFile() || (process.platform !== 'win32' && (stat.mode & 0o111) === 0)) {
       executableOk = false;
       issues.push('Configured Node binary is not a regular executable file.');
