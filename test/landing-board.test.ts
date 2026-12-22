@@ -1,0 +1,156 @@
+// F-238-T04: the landing board's data (owner layout 2026-12-18): one lander per repository with a lander running, the
+// PRs it waits on and why in plain words, the queues its PRs came from, and its trains in flight or why there is none.
+// Neutral invented data.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { landingBoard } from '../src/landing-board.ts';
+import { LandingZoneReader, type LandingZoneView } from '../src/landing-zone.ts';
+import { messages } from '../web/src/i18n.ts';
+
+const NOW = Date.parse('2030-01-07T09:00:00Z');
+const PASSED = [{ name: 'unit', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+const RUNNING = [...PASSED, { name: 'browser', status: 'IN_PROGRESS', conclusion: '' }];
+const pr = (n: number, extra: Record<string, unknown> = {}) => ({
+  number: n,
+  title: `Invented ${n}`,
+  state: 'OPEN',
+  isDraft: false,
+  isCrossRepository: false,
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'BLOCKED',
+  headRefOid: 'b'.repeat(40),
+  headRefName: `coding/job-${n}`,
+  mergedAt: null,
+  createdAt: '2030-01-07T08:00:00Z',
+  statusCheckRollup: PASSED,
+  ...extra,
+});
+/** The view the server serves, read through the Landing zone's own reader: gh's lists and the landers' locks. */
+const read = async (
+  lists: Record<string, object[]>,
+  held: Record<string, number[]>,
+): Promise<Extract<LandingZoneView, { state: 'ready' }>> => {
+  const reader = new LandingZoneReader(
+    (args) => {
+      if (args[0] !== 'pr' || args[1] !== 'list') throw new Error('not listed');
+      return JSON.stringify(lists[args[args.indexOf('--repo') + 1]!.split('/')[1]!]);
+    },
+    () => NOW,
+    (repo) => (held[repo] ? { prs: held[repo], since: '2030-01-07T08:30:00Z' } : null),
+  );
+  const repos = Object.keys(lists);
+  const view = await reader.read({ allowlist: () => repos, solution: async () => repos });
+  assert.equal(view.state, 'ready');
+  return view as Extract<LandingZoneView, { state: 'ready' }>;
+};
+const row = (repo: string, n: number) => ({ step: `${repo}:F-001-T${n}`, pr: n });
+
+describe('F-238-T04 the landing board', () => {
+  it('names each PR a lander waits on with its reason, and why no train runs yet, en and it', async () => {
+    const view = await read(
+      {
+        alpha: [
+          pr(11),
+          pr(12, { statusCheckRollup: RUNNING }),
+          pr(13, { isDraft: true }),
+          pr(14, { mergeable: 'CONFLICTING' }),
+          pr(15, { statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE' }] }),
+          pr(16, { reviewDecision: 'REVIEW_REQUIRED' }),
+          pr(17, { reviewDecision: 'CHANGES_REQUESTED' }),
+        ],
+      },
+      { alpha: [11, 12, 13, 14, 15, 16, 17, 99] },
+    );
+    const board = (t: (typeof messages)['en']) => landingBoard(view, [], t);
+    const [en] = board(messages.en);
+    assert.deepEqual(
+      en!.waiting.map((w) => [w.number, w.why]),
+      [
+        [11, 'checks passed, waits for the train'],
+        [12, 'checks 1/2'],
+        [13, 'sent back'],
+        [14, 'in conflict'],
+        [15, 'checks failed'],
+        [16, 'waiting for review'],
+        [17, 'changes requested by the review'],
+        [99, 'not read from GitHub'],
+      ],
+    );
+    assert.equal(en!.waiting[0]!.title, 'Invented 11');
+    assert.deepEqual(en!.trains, []);
+    assert.equal(en!.noTrain, 'no train yet: 1 PR waiting on checks');
+    const [it] = board(messages.it as unknown as (typeof messages)['en']);
+    assert.deepEqual(
+      it!.waiting.map((w) => w.why),
+      [
+        'controlli superati, aspetta il treno',
+        'controlli 1/2',
+        'da rifare',
+        'in conflitto',
+        'controlli falliti',
+        'in attesa di revisione',
+        'modifiche chieste dalla revisione',
+        'non letta da GitHub',
+      ],
+    );
+    assert.equal(it!.noTrain, 'ancora nessun treno: 1 PR aspetta i controlli');
+  });
+
+  it('puts every open train under its lander, a carried PR out of what it waits on', async () => {
+    const view = await read(
+      {
+        alpha: [
+          pr(101, { headRefName: 'train/11-12', statusCheckRollup: RUNNING }),
+          pr(102, { headRefName: 'train/13' }),
+          pr(90, { headRefName: 'train/8', state: 'MERGED', mergedAt: '2030-01-07T08:10:00Z' }),
+          pr(11),
+          pr(12),
+          pr(13),
+          pr(14),
+        ],
+      },
+      { alpha: [11, 12, 13, 14] },
+    );
+    const [alpha] = landingBoard(view, [], messages.en);
+    assert.deepEqual(
+      alpha!.trains.map((x) => x.number),
+      [101, 102],
+    );
+    assert.deepEqual(
+      alpha!.waiting.map((w) => w.number),
+      [14],
+    );
+  });
+
+  it('keeps the card of a lander whose PRs all ride a train, and leaves out a repository with no lander', async () => {
+    const view = await read(
+      { alpha: [pr(101, { headRefName: 'train/11' }), pr(11)], beta: [pr(21)] },
+      { alpha: [11] },
+    );
+    const board = landingBoard(view, [], messages.en);
+    assert.deepEqual(
+      board.map((l) => [l.repo, l.waiting.length, l.trains.length]),
+      [['alpha', 0, 1]],
+    );
+  });
+
+  it('names the queues whose steps opened its PRs, many to many, and none for a PR no queue opened', async () => {
+    const view = await read(
+      { alpha: [pr(101, { headRefName: 'train/11' }), pr(11), pr(12), pr(13)], beta: [pr(11)] },
+      { alpha: [11, 12, 13], beta: [11] },
+    );
+    const queues = [
+      { queue: 2, steps: [row('alpha', 12), { step: 'alpha:F-001-T50', pr: null }] },
+      { queue: 1, steps: [row('alpha', 11), row('beta', 11)] },
+      { queue: 1, steps: [row('alpha', 12)] },
+    ];
+    assert.deepEqual(
+      landingBoard(view, queues, messages.en).map((l) => [l.repo, l.queues]),
+      [
+        ['alpha', [1, 2]],
+        ['beta', [1]],
+      ],
+    );
+    assert.deepEqual(landingBoard(view, [], messages.en)[0]!.queues, []);
+  });
+});
