@@ -3,14 +3,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { serviceFixture } from './mac-service-fixture.ts';
 import { INSTALLED, movedHost, NEXT, supported as macOnly } from './moved-service-fixture.ts';
-import { executeManualUpdate, type ManualUpdateDeps } from '../src/manual-update.ts';
-import { applyService, planService } from '../src/node-lifecycle-execution.ts';
+import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from '../src/manual-update.ts';
+import { applyService, command, CommandUnfinished, journal, planService } from '../src/node-lifecycle-execution.ts';
 import { NODE_FLAGS } from '../src/process-client.ts';
 import { lifecycleNode, renderService } from '../src/service.ts';
+import { outsideUpdaterDeps } from '../src/nerv-update.ts';
+import { noticeStopped } from '../src/updater-notice.ts';
 import { readUpdaterStatus } from '../src/updater-status.ts';
 import type { UpdateAvailability } from '../src/update-availability.ts';
 
@@ -125,7 +130,7 @@ test('B-555-T01: NERV does not start again: the result is uncertain and says wha
 });
 
 test('B-555-T01: an uncertain update is never followed by a start: the owner recovers it', supported, async () => {
-  for (const failing of ['fetch', 'checkout', 'dependencies', 'build']) {
+  for (const failing of ['dependencies', 'build']) {
     const { f, update, runs } = await runningService();
     try {
       f.setBeforeCommand((step) => {
@@ -231,13 +236,193 @@ test('B-555-T01: the owner stopped NERV just before the updater would: it stays 
   }
 });
 
+test(
+  'B-555-T02: a failure before the installed code changes proves that nothing changed: NERV starts again',
+  supported,
+  async () => {
+    for (const failing of ['backup', 'fetch', 'trial', 'checkout'] as const) {
+      const { f, update, runs } = await runningService();
+      try {
+        let backup = '';
+        const take = f.host.backup;
+        f.host.backup = async (dest) => {
+          backup = dest;
+          if (failing !== 'backup') return take(dest);
+          writeFileSync(join(dest, 'database.sqlite'), 'half a copy');
+          throw Error('Neutral failure: no space left');
+        };
+        if (failing === 'trial')
+          f.host.rehearse = async () => {
+            throw Error('Neutral failure');
+          };
+        f.setBeforeCommand((step) => {
+          if (step === failing) throw Error('Neutral failure');
+        });
+        const result = await update();
+        assert.equal(result.outcome, 'refused', `${failing}: ${JSON.stringify(result)}`);
+        assert.match(result.reasons.join(' '), /Neutral failure/);
+        assert.equal(result.receipt?.state, 'refused');
+        assert.equal(result.recovery[0], STARTED_AGAIN);
+        assert.ok(await runs(), failing);
+        assert.equal(readFileSync(f.revision, 'utf8'), INSTALLED);
+        assert.equal(existsSync(backup), failing !== 'backup', 'only an unfinished backup is removed');
+        // The claim is released: the same update can be tried again.
+        f.host.backup = take;
+        assert.ok(!(await planService(f.host, 'stop')).blockers.length);
+      } finally {
+        f.close();
+      }
+    }
+  },
+);
+
+test('B-555-T02: NERV stays stopped when it cannot prove that nothing changed', supported, async () => {
+  for (const fault of ['checkout moved', 'checkout unfinished', 'source changed', 'data changed'] as const) {
+    const { f, update, runs } = await runningService();
+    try {
+      f.setBeforeCommand((step) => {
+        if (fault === 'source changed' && step === 'fetch') f.controls.clean = false;
+        if (fault === 'data changed' && step === 'fetch') {
+          const db = new DatabaseSync(f.data);
+          db.exec('PRAGMA user_version=6');
+          db.close();
+          throw Error('Neutral failure');
+        }
+        if (step !== 'checkout') return;
+        if (fault === 'checkout moved') writeFileSync(f.revision, NEXT);
+        // The command was given up on and may still be writing.
+        if (fault === 'checkout unfinished') throw new CommandUnfinished('Neutral timeout');
+        throw Error('Neutral failure');
+      });
+      const result = await update();
+      assert.equal(result.outcome, 'uncertain', `${fault}: ${JSON.stringify(result)}`);
+      assert.match(result.recovery[0]!, /^NERV is stopped/);
+      assert.equal(result.stopped, true);
+      assert.equal(await runs(), false, fault);
+    } finally {
+      f.close();
+    }
+  }
+});
+
+test('B-555-T02: a command that is given up on says so by its class', supported, async () => {
+  await assert.rejects(
+    command(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], undefined, 50),
+    CommandUnfinished,
+  );
+});
+
+test(
+  'B-555-T02: too little free space refuses before anything is stopped and says how much is missing',
+  supported,
+  async () => {
+    const { f, runs } = await runningService();
+    try {
+      mkdirSync(join(f.host.context.source, 'node_modules/neutral'), { recursive: true });
+      writeFileSync(join(f.host.context.source, 'node_modules/neutral/index.js'), Buffer.alloc(3 * 1024 ** 2));
+      const update = (freeGB: () => number) =>
+        executeManualUpdate(
+          {
+            ...outsideUpdaterDeps({ host: f.host, git: async () => ({ status: 0, out: '', err: '' }), freeGB }),
+            resolveUpdate: async () =>
+              ({
+                status: 'update-available',
+                channel: 'main',
+                availableRevision: NEXT,
+              }) as unknown as UpdateAvailability,
+          },
+          { revision: NEXT },
+        );
+      const short = await update(() => 0.25);
+      assert.equal(short.outcome, 'refused');
+      assert.match(
+        short.reasons.join(' '),
+        /needs about 1\.0 GB of free disk space; 0\.3 GB is free, 0\.8 GB is missing/,
+      );
+      assert.match(short.recovery.join(' '), /Nothing was stopped/);
+      assert.ok(await runs());
+      assert.deepEqual(f.calls, []);
+      // The size cannot be read: the update is not held back by the check.
+      const unread = await update(() => {
+        throw Error('Neutral');
+      });
+      assert.equal(unread.outcome, 'completed', JSON.stringify(unread));
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test(
+  'B-555-T02: another operation took the service: the next step is to look at it, not a release that is not there',
+  supported,
+  async () => {
+    const { f, update } = await runningService();
+    try {
+      refuseTrial(f);
+      const result = await update({
+        plan: async (host, action, revision) => {
+          const plan = await planService(host, action, revision);
+          if (action === 'start') {
+            const db = journal(f.host.context, true)!;
+            db.prepare('INSERT INTO resource VALUES(1,?,?,?,?)').run('e'.repeat(64), 99, 'neutral', process.pid);
+            db.close();
+            return { ...plan, blockers: ['Neutral blocker'] };
+          }
+          return plan;
+        },
+      });
+      assert.equal(result.outcome, 'uncertain');
+      assert.doesNotMatch(result.recovery.join('\n'), /as above/);
+      assert.match(result.recovery.at(-1)!, /nerv nodes lifecycle-inspect --action start/);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('B-555-T02: the notice that NERV is stopped goes to the linked chat only, says where, and never fails the update', async () => {
+  const home = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-b555-'));
+  try {
+    const sent: { chatId: number; text: string }[] = [];
+    const send = async (chatId: number, text: string) => void sent.push({ chatId, text });
+    const stopped = { outcome: 'uncertain', revision: NEXT, stopped: true } as unknown as ManualUpdateResult;
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' } }));
+    await noticeStopped(home, stopped, send);
+    assert.equal(sent.length, 0, 'no chat is linked');
+    for (const [language, words] of [
+      ['en', /NERV is stopped on BASE-01/],
+      ['it', /NERV è fermo su BASE-01/],
+    ] as const) {
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' }, language, telegram: { chatId: 4242 } }),
+      );
+      await noticeStopped(home, stopped, send);
+      assert.equal(sent.at(-1)!.chatId, 4242);
+      assert.match(sent.at(-1)!.text, words);
+    }
+    await noticeStopped(home, { ...stopped, stopped: undefined } as unknown as ManualUpdateResult, send);
+    assert.equal(sent.length, 2, 'nothing when NERV runs or is not known to be stopped');
+    await noticeStopped(home, stopped, async () => {
+      throw Error('Neutral network failure');
+    });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 /**
  * The commands NERV itself runs: `nodes self-update` is what the service starts at 04:00 and for Update now. launchctl,
  * ps and git are stand-ins on PATH, and the sandbox refuses the real launchctl, so the machine's own NERV is out of reach.
  */
-for (const args of [['nodes', 'self-update', '--revision', NEXT], ['update']])
+for (const [args, starts] of [
+  [['nodes', 'self-update', '--revision', NEXT], true],
+  [['update'], true],
+  [['nodes', 'self-update', '--revision', NEXT], false],
+] as const)
   test(
-    `B-555-T01 the join: nerv ${args.slice(0, 2).join(' ')} leaves NERV running when the trial refuses`,
+    `B-555-T01 the join: nerv ${args.slice(0, 2).join(' ')} ${starts ? 'leaves NERV running when the trial refuses' : 'tells the phone when NERV does not start again'}`,
     macOnly,
     async () => {
       const m = await movedHost();
@@ -275,7 +460,7 @@ for (const args of [['nodes', 'self-update', '--revision', NEXT], ['update']])
     */io.nodo.agent) echo 'Could not find service' >&2; exit 113;;
     *) echo 'Neutral GUI session';;
   esac;;
-  bootstrap) touch '${registered}';;
+  bootstrap) ${starts ? `touch '${registered}'` : 'exit 5'};;
   bootout) rm -f '${registered}';;
   *) exit 64;;
 esac`,
@@ -315,6 +500,20 @@ esac`,
             }),
           );
         });
+        const told: { path: string; body: string }[] = [];
+        const telegram = createServer((req, res) => {
+          let body = '';
+          req.on('data', (d: Buffer) => (body += d));
+          req.on('end', () => {
+            told.push({ path: req.url ?? '', body });
+            res.setHeader('content-type', 'application/json');
+            res.end('{"ok":true,"result":{"message_id":1}}');
+          });
+        });
+        await new Promise<void>((r) => telegram.listen(0, '127.0.0.1', r));
+        const config = JSON.parse(readFileSync(join(c.home, 'config.json'), 'utf8')) as object;
+        writeFileSync(join(c.home, 'config.json'), JSON.stringify({ ...config, telegram: { chatId: 4242 } }));
+        writeFileSync(join(c.home, 'telegram-token'), `12345:${'n'.repeat(35)}`, { mode: 0o600 });
         const child = spawn(
           '/usr/bin/sandbox-exec',
           [
@@ -325,7 +524,13 @@ esac`,
             ...args,
           ],
           {
-            env: { HOME: f.directory, NERV_HOME: c.home, NERV_INSTALL: c.source, PATH: `${bin}:/usr/bin:/bin` },
+            env: {
+              NERV_TELEGRAM_API: `http://127.0.0.1:${(telegram.address() as { port: number }).port}`,
+              HOME: f.directory,
+              NERV_HOME: c.home,
+              NERV_INSTALL: c.source,
+              PATH: `${bin}:/usr/bin:/bin`,
+            },
             stdio: ['ignore', 'pipe', 'pipe'],
             cwd: dirname(bin),
           },
@@ -334,9 +539,20 @@ esac`,
         child.stdout.on('data', (d: Buffer) => (out += d));
         child.stderr.on('data', (d: Buffer) => (out += d));
         await new Promise((r) => child.once('close', r));
+        telegram.closeAllConnections();
+        await new Promise<void>((r) => telegram.close(() => r()));
         const calls = readFileSync(log, 'utf8');
         assert.match(calls, /launchctl bootout/, out);
         assert.match(calls, /git archive|archive --format=tar/, out);
+        if (!starts) {
+          assert.equal(existsSync(registered), false);
+          assert.equal(told.length, 1, out);
+          assert.match(told[0]!.path, /\/sendMessage$/);
+          assert.match(told[0]!.body, /NERV is stopped on BASE-01/);
+          assert.doesNotMatch(out, /12345:n/, 'the token is never printed');
+          return;
+        }
+        assert.deepEqual(told, []);
         assert.ok(existsSync(registered), `NERV was left stopped:\n${out}`);
         assert.ok(calls.lastIndexOf('launchctl bootstrap') > calls.indexOf('launchctl bootout'));
         assert.ok(out.includes(STARTED_AGAIN), out);
