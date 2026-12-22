@@ -27,7 +27,6 @@
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
   "escalation": [
-    "Dropped if the owner does not want Update in the drawing (F-265-T01)",
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {

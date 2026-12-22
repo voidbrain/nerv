@@ -1,16 +1,12 @@
 import { Component } from '@angular/core';
 import { BxAppHeader, BxBadge, BxButton, BxCard } from '@voidbrain/bricks/components';
 
-type Tone = 'ok' | 'neutral' | 'warn' | 'info';
 interface App {
-  icon: string;
   name: string;
   what: string;
-  tone: Tone;
+  tone: 'ok' | 'neutral' | 'warn' | 'info';
   state: string;
-  detail: string;
-  runs: string;
-  phone: string;
+  note: string;
   phoneOk?: boolean;
   main?: string;
   busy?: boolean;
@@ -18,20 +14,30 @@ interface App {
 }
 
 const phone = new URLSearchParams(location.search).has('phone');
-const MAC = 'Phone: no, opens on the Mac only';
 
+// The card's spacing is set through Bricks' own card and control tokens: the look asked of Bricks as a compact card
+// that stretches to its row and a 44 px touch button; the fixed row heights stand in for the stretching.
 @Component({
   selector: 'apps-drawing',
   imports: [BxAppHeader, BxBadge, BxButton, BxCard],
   styles: `
-    main { display: grid; gap: var(--bx-space-4); padding: var(--bx-space-4); max-inline-size: 1360px; margin-inline: auto; }
+    main { display: grid; gap: var(--bx-space-3); padding: var(--bx-space-4); max-inline-size: 1360px; margin-inline: auto; }
     h1 { margin: 0; font-size: var(--bx-font-size-xl); }
     p { margin: 0; }
     .muted { color: var(--bx-text-muted); font-size: var(--bx-font-size-sm); }
-    .grid { display: grid; gap: var(--bx-space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-    .body { display: grid; gap: var(--bx-space-2); align-content: start; }
-    .row { display: flex; flex-wrap: wrap; gap: var(--bx-space-2); align-items: center; }
-    .foot { margin-block-start: var(--bx-space-2); min-block-size: 40px; }
+    .grid {
+      display: grid; gap: var(--bx-space-3); grid-auto-rows: 118px;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+      --bx-card-padding: 2px var(--bx-space-3) var(--bx-space-2);
+      --bx-card-gap: 0px;
+      --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
+    }
+    .body { display: flex; flex-direction: column; flex: 1; }
+    .row { display: flex; gap: var(--bx-space-2); margin-block-start: auto; padding-block-start: var(--bx-space-2); }
+    .phone { grid-auto-rows: 90px; --bx-card-padding: 0 var(--bx-space-3) var(--bx-space-2); --bx-card-gap: 0px; --bx-card-header-padding: var(--bx-space-1) var(--bx-space-3) 0; gap: var(--bx-space-2); --bx-control-padding: 12px var(--bx-space-3); }
+    .phone .body { flex-direction: row; align-items: end; justify-content: space-between; gap: var(--bx-space-2); }
+    .phone .body > div:first-child { align-self: start; }
+    .phone .row { margin: 0; padding: 0; }
   `,
   template: `
     <bx-app-header [brand]="{ id: 'home', label: 'NERV', href: '#' }" [links]="links" current="apps" label="Pages" />
@@ -40,53 +46,46 @@ const MAC = 'Phone: no, opens on the Mac only';
         <h1>Apps</h1>
         <p class="muted">{{ intro }}</p>
       </div>
-      <div class="grid">
+      <div class="grid" [class.phone]="onPhone">
         @for (a of apps; track a.name) {
-          <bx-card [heading]="a.icon + ' ' + a.name" [quiet]="true">
-            <div class="body">
-              <p>{{ a.what }}</p>
-              <div class="row">
-                <bx-badge [tone]="a.tone">{{ a.state }}</bx-badge>
-                <span class="muted">{{ a.detail }}</span>
+          <bx-card [heading]="a.name" [quiet]="true" [fill]="true">
+            <bx-badge bx-card-meta [tone]="a.tone">{{ a.state }}</bx-badge>
+            <div class="body" bx-card-grow>
+              <div>
+                <p>{{ a.what }}</p>
+                <p class="muted">{{ a.note }}</p>
               </div>
-              <p class="muted">{{ a.runs }}</p>
-              <p class="muted">{{ a.phone }}</p>
               @if (a.second || (a.main && (!onPhone || a.phoneOk))) {
-              <div class="row foot">
-                @if (a.main && (!onPhone || a.phoneOk)) {
-                  <bx-button variant="primary" [disabled]="!!a.busy">{{ a.main }}</bx-button>
-                }
-                @if (a.second) {
-                  <bx-button variant="secondary">{{ a.second }}</bx-button>
-                }
-              </div>
+                <div class="row">
+                  @if (a.main && (!onPhone || a.phoneOk)) {
+                    <bx-button variant="primary" [size]="onPhone ? 'md' : 'sm'" [disabled]="!!a.busy">{{ a.main }}</bx-button>
+                  }
+                  @if (a.second) {
+                    <bx-button [size]="onPhone ? 'md' : 'sm'">{{ a.second }}</bx-button>
+                  }
+                </div>
               }
             </div>
           </bx-card>
         }
       </div>
-      <p class="muted">Drawing for approval. The states are examples, one of each kind.</p>
+      <p class="muted">Drawing. The states are examples, one of each kind.</p>
     </main>
   `,
 })
 export class AppsDrawing {
   readonly onPhone = phone;
   readonly intro = phone
-    ? 'You are on the phone. Apps that open only on the Mac show their state here, without Open.'
-    : 'Open starts an app that is off and opens it when it answers.';
-  readonly links = [
-    { id: 'dashboard', label: 'Dashboard', href: '#' },
-    { id: 'workshop', label: 'Workshop', href: '#' },
-    { id: 'coding', label: 'Coding', href: '#' },
-    { id: 'apps', label: 'Apps', href: '#' },
-  ];
+    ? 'Apps open on the Mac, unless the card says it opens here too.'
+    : 'Open starts an app that is off. Apps open on this Mac only, unless the card says phone.';
+  readonly links = ['Dashboard', 'Workshop', 'Coding', 'Apps'].map((label) => ({ id: label.toLowerCase(), label, href: '#' }));
   readonly apps: App[] = [
-    { icon: '🗺️', name: 'Hobo', what: 'Trips and places', tone: 'ok', state: 'Running', detail: 'since 08:10', runs: 'Always on', phone: MAC, main: 'Open', second: 'Stop' },
-    { icon: '🗿', name: 'Clay', what: 'Drawings and boards', tone: 'neutral', state: 'Off', detail: 'last used yesterday', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Open' },
-    { icon: '🏗️', name: 'Blueprints', what: 'Parts lists and build notes', tone: 'info', state: 'Starting', detail: 'waiting for its answer', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Opening…', busy: true, second: 'Stop' },
-    { icon: '🚁', name: 'FPVBuddy', what: 'Batteries, drones and spares', tone: 'warn', state: 'Needs an update', detail: 'version ready', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Open', second: 'Update' },
-    { icon: '🏚️', name: 'OpenBando', what: 'Flying spots, a public website', tone: 'ok', state: 'Online', detail: 'nothing to start', runs: 'Runs on the web, not on this Mac', phone: 'Phone: yes', phoneOk: true, main: 'Open' },
-    { icon: '🧱', name: 'Bricks', what: 'Catalogue of the screen parts', tone: 'neutral', state: 'Off', detail: 'last used Sunday', runs: 'Stops after 30 minutes without use', phone: MAC, main: 'Open' },
-    { icon: '🪴', name: 'Grover', what: 'Grow tent', tone: 'neutral', state: 'Not installed', detail: 'not built yet', runs: 'Nothing to start yet', phone: 'Phone: decided when it exists' },
+    { name: '🗺️ Hobo', what: 'Trips and places', tone: 'ok', state: 'Running', note: 'Always on', main: 'Open', second: 'Stop' },
+    { name: '🗿 Clay', what: 'Drawings and boards', tone: 'neutral', state: 'Off', note: 'Stops after 30 min unused', main: 'Open' },
+    { name: '🏗️ Blueprints', what: 'Parts lists and build notes', tone: 'info', state: 'Starting', note: 'Stops after 30 min unused', main: 'Opening…', busy: true, second: 'Stop' },
+    { name: '🚁 FPVBuddy', what: 'Batteries, drones and spares', tone: 'warn', state: 'Needs an update', note: 'Stops after 30 min unused', main: 'Open', second: 'Update' },
+    { name: '🏚️ OpenBando', what: 'Flying spots', tone: 'ok', state: 'Online', note: 'Public website · opens on the phone', phoneOk: true, main: 'Open' },
+    { name: '🧱 Bricks', what: 'Catalogue of the screen parts', tone: 'neutral', state: 'Off', note: 'Stops after 30 min unused', main: 'Open' },
+    { name: '🪴 Grover', what: 'Grow tent', tone: 'neutral', state: 'Not installed', note: 'Not built yet' },
   ];
 }
