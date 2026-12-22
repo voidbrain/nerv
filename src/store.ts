@@ -858,8 +858,11 @@ export class Store {
     );
     step('schema migrations');
     // Schema 3: events record the event schema version they were written under (F-024); earlier rows read as version 1.
-    if (!(this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).some((c) => c.name === 'v'))
-      this.db.exec('ALTER TABLE events ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    // B-444-T12: the look and the ALTER are one write transaction, so a second process cannot add the column between them.
+    transaction(this.db, () => {
+      if (!(this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).some((c) => c.name === 'v'))
+        this.db.exec('ALTER TABLE events ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    });
     // Schema 4: Lilith's facts, their append-only history and the FTS5 index (F-022).
     this.db.exec(MEMORY_SCHEMA);
     this.db.exec(DOCUMENTS_SCHEMA);
@@ -929,12 +932,14 @@ export class Store {
     );
     // B-170, additive: the paired device that made a subscription (its next one replaces it, a revoke removes it), and
     // when the owner marked a delivered reminder done.
-    if (
-      !(this.db.prepare('PRAGMA table_info(push_subscriptions)').all() as { name: string }[]).some(
-        (c) => c.name === 'device_id',
+    transaction(this.db, () => {
+      if (
+        !(this.db.prepare('PRAGMA table_info(push_subscriptions)').all() as { name: string }[]).some(
+          (c) => c.name === 'device_id',
+        )
       )
-    )
-      this.db.exec('ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT');
+        this.db.exec('ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT');
+    });
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS reminder_done(reminder_id TEXT PRIMARY KEY REFERENCES reminders(id), at TEXT NOT NULL)',
     );

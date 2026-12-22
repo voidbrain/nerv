@@ -4,10 +4,11 @@
   "parent": "B-444",
   "title": "Failing test first: two processes opening the same new database at once can fail (duplicate column, database is locked)",
   "goal": "Two processes can open one new database at once, and both succeed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Measured on main's Store on 2026-12-22 (macOS): two processes opening the same new database at once, 12 rounds: 1 of 24 openings failed with 'duplicate column name: receipt' (src/delivery-state.ts); on the B-444-T11 branch before its transaction, 1 of 24 failed with 'duplicate column name: tainted' (src/memory.ts). Each reads table_info, then runs ALTER TABLE outside a transaction; src/store.ts does the same for events.v and push_subscriptions.device_id. The process that loses cannot open its database and a new start works. A failing test first, as B-444-T11's in test/startup-tables.test.ts, for each such column; then one write transaction around the look and the ALTER",
-    "The review of B-444-T11 (2026-12-22, macOS): two processes opening a new database failed 4 of 168 openings on main and 4 of 168 on the branch. The same race also gives 'database is locked' at the switch to WAL (src/store.ts, on both) and once 'vtable constructor failed: episodes_fts' (src/memory.ts, on main), so a transaction around each ALTER may not cure all of it: cover the whole first opening"
+    "The review of B-444-T11 (2026-12-22, macOS): two processes opening a new database failed 4 of 168 openings on main and 4 of 168 on the branch. The same race also gives 'database is locked' at the switch to WAL (src/store.ts, on both) and once 'vtable constructor failed: episodes_fts' (src/memory.ts, on main), so a transaction around each ALTER may not cure all of it: cover the whole first opening",
+    "2026-12-23, implemented on queue job branch queue/q1-b277 (PR number named by NERV): failing test first in its own commit: test/startup-tables.test.ts, one test per column (delivery_channels.receipt and attempt_at, episodes.tainted and forgotten, events.v, push_subscriptions.device_id): a second connection adds the column between the look and the ALTER. Fix: the look and the ALTER(s) are one write transaction (src/store.ts, src/memory.ts, src/delivery-state.ts). Not covered, still open: the 'database is locked' at the switch to WAL (src/store.ts) and 'vtable constructor failed: episodes_fts' (src/memory.ts) seen in the review of B-444-T11; no failing test was written for them, so this record stays open for them (a new step)"
   ],
   "dependsOn": [],
   "resources": [

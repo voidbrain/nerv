@@ -139,11 +139,14 @@ export class Memory {
   readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
-    const episodeColumns = db.prepare('PRAGMA table_info(episodes)').all() as { name: string }[];
-    if (!episodeColumns.some((c) => c.name === 'tainted'))
-      db.exec('ALTER TABLE episodes ADD COLUMN tainted INTEGER NOT NULL DEFAULT 1');
-    if (!episodeColumns.some((c) => c.name === 'forgotten'))
-      db.exec('ALTER TABLE episodes ADD COLUMN forgotten INTEGER NOT NULL DEFAULT 0');
+    // B-444-T12: the look and the ALTERs are one write transaction (a second process cannot add a column between them).
+    this.tx(() => {
+      const episodeColumns = db.prepare('PRAGMA table_info(episodes)').all() as { name: string }[];
+      if (!episodeColumns.some((c) => c.name === 'tainted'))
+        db.exec('ALTER TABLE episodes ADD COLUMN tainted INTEGER NOT NULL DEFAULT 1');
+      if (!episodeColumns.some((c) => c.name === 'forgotten'))
+        db.exec('ALTER TABLE episodes ADD COLUMN forgotten INTEGER NOT NULL DEFAULT 0');
+    });
     // Pre-provenance model-written facts may have come from any earlier untrusted context.
     this.tx(() => {
       db.exec('CREATE TABLE IF NOT EXISTS provenance_migrations(id TEXT PRIMARY KEY)');
