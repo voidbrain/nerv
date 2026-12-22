@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "Start, wait and Stop an app through launchd",
   "goal": "The owner's tap starts a registered app and NERV says when it answers, or why it does not",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Start and Stop take only a registered app's id from the signed-in owner's own page; the label and file come from the registration, passed as separate arguments with no shell. An unknown id, a suspended app, another base or a request from another site starts nothing",
     "Start checks the port and the pinned file first; a port in use is refused with the program's name, and that program is never ended. NERV then waits for the app's own answer up to 60 seconds and says running or did not start, with the log's place; a second tap while it starts does not start it twice; Stop also works while it starts, asks once more when the app says busy, and says Off only when launchd no longer lists the label and nothing listens on the port",
@@ -42,7 +42,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Review and one real launchd rehearsal included. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "NERV's coding jobs cannot reach the apps' ports",
   "goal": "A coding job can neither read nor change the owner's data through an app that runs on this Mac",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "First, a short test of what each sandbox can block: for EVA, Claude and Codex, a listener on a registered port and one on a free port, both on 127.0.0.1, and whether a job reaches each; the result per agent is written in docs/decisions/app-contract.md before any rule is built",
     "EVA jobs are refused at the ports of every registered app and at 8787 (FPVBuddy's tools service), next to 4317 and 4319, read from apps.json when the job starts; a test fails first for each way out (the sandbox rule and the egress proxy)",
@@ -36,7 +36,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. The EVA rule exists for two ports; what the agents' own sandboxes can block is not known yet. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
