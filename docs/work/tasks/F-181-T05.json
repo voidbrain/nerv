@@ -4,14 +4,15 @@
   "parent": "F-181",
   "title": "River future zone by day: date lines, nights with their free slots, owner sessions, and time zoom",
   "goal": "Scrolling down shows the coming days, each with its nights and slots",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"scrolling down ... will i see a big future zone (how planned tasks, nights, humans handled) or the strip, day by day, every one with its nites and slots? will have a zoom in out/day-week-...?\"",
     "The future zone is one long zone divided by day: a date line with the weekday (\"Wed 10 Dec\"), each day's batches per queue, its night as a band with the night queue's free slot (F-170-T15), and the owner's session at 19:00 as a mark; planned dashed, unplanned dotted (F-181-T01)",
     "Zoom: hours, day and week levels besides the genes view; zooming keeps the now line and the selected step in view; Ctrl/pinch and two buttons",
     "Drawn by 🧱 bricks:F-033-T03 (day lines and time zoom in bx-river), Bricks first; Italian and English; axe clean; tests committed failing first",
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): its 2026-12-14 note asks for a look at the River on a running build; not done here"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): its 2026-12-14 note asks for a look at the River on a running build; not done here",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): superseded by the approved second pass (docs/design/river-v2.md, mock2-1440.png, owner 2026-12-11): the nights and owner sessions left the river for the plan column calendar (F-181-T13), the date strips left the future for the pool flow (F-181-T14), and the zoom became one Zoom select with Day, Week, Month, 3 months, 6 months and All (F-181-T18, asserted in test/workshop-river.browser.mjs). Nothing of this step is still wanted; seen on the build docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png"
   ],
   "dependsOn": [
     "F-181-T03",
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): superseded by F-181-T13, F-181-T14 and F-181-T18 (approved second pass); no work left.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +46,10 @@
     {
       "pr": 1411,
       "note": "batch 10"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

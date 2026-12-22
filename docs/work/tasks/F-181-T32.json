@@ -4,13 +4,14 @@
   "parent": "F-181",
   "title": "River: a one-line Run summary at the top of the right column while a batch panel takes it",
   "goal": "The owner still sees the runs and queues in parallel while a batch is open",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-13 in chat, \"2 ok\" to: while a batch panel takes the River's right column, a one-line Run summary stays at its top (runs and queues in parallel, opens the Run block). Answers batch 52's question on F-181-T17",
     "The line says the runs and the queues in parallel in words; a click or Enter opens the Run block (the plan column) in place of the batch panel; Italian and English; axe; unit and browser tests committed failing first",
     "2026-12-14 (#1628): \"Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C\" on top of the column while a batch panel is open; test/workshop-river-panels.browser.mjs (en, it, axe). Not verified on the owner's live River.",
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): \"not verified on the owner's live River\" (its 2026-12-14 note); live service not touched here"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): \"not verified on the owner's live River\" (its 2026-12-14 note); live service not touched here",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-panel.png beside docs/design/river-v2/mock2-1440.png shows \"Run · 2 queues in parallel · Start 1 agent at to…\" on top of the column while Q-01·1's batch panel takes it (one line, ellipsis); test/workshop-river-panels.browser.mjs asserts the words, that a click or Enter opens the Run block in the panel's place with focus in it, en and it, axe; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence"
   ],
   "dependsOn": [
     "F-181-T17"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -44,6 +45,10 @@
     {
       "pr": 1628,
       "note": "built: runLine over the batch panel; a click or Enter opens the Run panel and focuses it"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

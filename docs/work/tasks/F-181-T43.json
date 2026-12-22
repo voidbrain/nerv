@@ -4,13 +4,14 @@
   "parent": "F-181",
   "title": "River times follow NERV's batches: a running step ends at now plus its hours, its batch's next steps after it",
   "goal": "The River's step times and ETAs agree with the batches it draws",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-14 by F-181-T40 (Queue A batch 58): the cards' expected finish comes from the Workshop forecast (src/forecast.ts), which plans every open step by Workshop order over the queues and hours per day and knows nothing of NERV's kept batches: on the mock fixture B·1's running step reads \"code · running now · 1 h · ~Tue 8 Dec 17:00\" at Mon 7 Dec 11:00 and its first to-do steps \"~Tue 8 Dec 11:00\", before the running one ends. The mock reads \"runs now 1.5 h · ~00:00\" at 22:30",
     "The forecast (or the River's own pass over it, plain TypeScript in src/) places a kept batch's steps in its queue in the batch's order from now: the running step ends at now plus its remaining hours, each next step after the one before, within the queue's run window; the band notes, the cards and the time rail use the same times; unit tests first; the mock suite asserts the running card's finish is after now and before the next card's, en and it",
     "2026-12-14 (River line 2, #1626, on #1614): implemented, tests first (test/batch-river.test.ts riverTimes; zone 11 of test/workshop-river-mock.browser.mjs, en and it: the running card ends at now plus its hours, before the next card). A queue with a running batch is timed from now in its batches' order, within a run's end; the band notes, the cards' finish and the later bands' starts on the rail read the same times; a queue with no running batch keeps the forecast's. A run's end in steps (until steps) is not applied. Picture: line2-compare-1440.png (local). Not verified on the owner's live River.",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440.",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: on the fixture at 11:02 Q-01·1's running card reads \"running now · 1 h · ~12:02\" and the next cards ~13:02, ~14:02, ~15:02; the band notes and the rail use the same times (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-panel.png); test/batch-river.test.ts riverTimes and test/workshop-river-mock.browser.mjs zone 11 (en, it); every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence. The what-if's change labels still compare the forecast's starts, not these times: B-520"
   ],
   "dependsOn": [
     "F-181-T40"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +49,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

@@ -13,12 +13,14 @@
     "2026-12-11, owner decision in chat: \"ok\": one calendar component with two looks: the river side panel uses the day-cell planner look (🧱 Bricks:F-033-T10); the Timeline's Calendar tab keeps the hour grid by default (sessions at their times, F-170-T30) with a switch to the day-cell look, so planning by drag works there too; the Gantt is unchanged",
     "2026-12-11 (Queue A batch 27): skipped: Bricks 0.23.0 is not on npm yet (0.22.0); it starts once the release is out.",
     "2026-12-11 (Queue A batch 31), implemented on Bricks 0.23.0: web/src/plan-column.ts is the river's right column with no batch open: bx-calendar in its planner look (Week and Month), Nights and Me toggles (both on), the picked day's slots under it and Planned, each slot kept or planned in words on one line (ellipsis, full text as the title); a slot opens the F-181-T10 group panel there, its close button reads Back. Under 900 px a Plan button in the river's toolbar opens the column full screen. The Timeline's calendar keeps its hour grid with a Day cells switch to the planner look. The river's night bands and owner marks went with the Bricks 0.23.0 bump (same PR). Browser test committed failing first (en, it, axe on the plan, phone). Not built: the Run block above the calendar (F-181-T17) and drag planning into the calendar's slots (stepDrop; F-181-T15). Owner check: the column's look against mock2-1440.png and mock2-390.png.",
-    "2026-12-12 (closing sweep #1536): kept implemented: the owner compares the plan column with the approved mock (kept by the #1512 sweep), not done"
+    "2026-12-12 (closing sweep #1536): kept implemented: the owner compares the plan column with the approved mock (kept by the #1512 sweep), not done",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): everything is there except the Italian words: on the Italian page the calendar's view buttons read \"Week\" and \"Month\" (docs/design/river-v2/side-by-side-2026-12-21-sweep-it-dark-1440.png): 🧱 Bricks bx-calendar 0.39.0 writes them in its template with no input (🧱 Bricks:F-029-T15, planned, draft bricks#458). Left: once a Bricks release carries F-029-T15, NERV passes rvWeek and rvMonth (web/src/i18n.ts already has Settimana and Mese) to bx-calendar in web/src/plan-column.ts, with an Italian assertion in test/workshop-river-panels.browser.mjs failing first. The rest has evidence: the calendar with Week and Month, Nights and Me, today picked with its slots, Planned, Plan full screen on a phone (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390-plan.png beside docs/design/river-v2/mock2-1440.png and docs/design/river-v2/mock2-390.png); tests workshop-river-panels, workshop-river-mock zone 9; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence"
   ],
   "dependsOn": [
     "F-181-T10",
     "bricks:F-033-T10",
-    "F-181-T20"
+    "F-181-T20",
+    "bricks:F-029-T15"
   ],
   "resources": [
     "AGENTS.md"
@@ -37,7 +39,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
+    "reviewed": "2026-12-21",
     "agentHours": 3
   },
   "category": "code",
@@ -65,6 +67,10 @@
     {
       "pr": 1536,
       "note": "closing sweep: kept"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, Italian Week and Month"
     }
   ]
 }

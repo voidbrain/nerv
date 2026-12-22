@@ -9,7 +9,8 @@
     "docs/acceptance/ page linked from F-139 Verification"
   ],
   "dependsOn": [
-    "F-139-T02"
+    "F-139-T02",
+    "F-139-T04"
   ],
   "resources": [
     "docs/work/records/F-139.md",
@@ -36,7 +37,12 @@
     "estimateAgentHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
   "areas": [
     "security"
   ]

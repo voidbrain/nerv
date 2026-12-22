@@ -281,8 +281,18 @@ const askWithCard = (h: ReturnType<typeof setup>, card: StartBatchCard) => {
 };
 
 // B-447-T05: a card made without an end carries the default one, about 12 hours on; the rest of its arguments are as given.
+/** B-444-T07: a card's arguments without the id of the grant it was made for (which it must carry). */
+const withoutGrant = (args: Record<string, unknown>) => {
+  const { grant, ...rest } = args;
+  assert.equal(typeof grant, 'string', 'the card names its grant');
+  return rest;
+};
+/** B-444-T07: a night card's arguments without each queue's grant id. */
+const withoutNightGrants = (args: Record<string, unknown>) => ({
+  queues: (args.queues as Record<string, unknown>[]).map(withoutGrant),
+});
 const withoutDefaultEnd = (args: Record<string, unknown>) => {
-  const { until, ...rest } = args;
+  const { until, ...rest } = withoutGrant(args);
   const ahead = Date.parse(String(until)) - Date.now();
   assert.ok(Math.abs(ahead - 12 * 3_600_000) < 60_000, `the card's default end is 12 hours on (${String(until)})`);
   return rest;
@@ -301,7 +311,7 @@ describe('B-447-T05 a standing approval with no end time ends 12 hours on', { sk
     const end = new Date(now.getTime() + 12 * 3_600_000).toISOString();
     const card = h.pending().find((r) => r.tool === 'queue.allow');
     assert.ok(card, 'a queue card waits');
-    assert.deepEqual(card.args, { queue: 1, runner: 'claude', model: 'default', until: end });
+    assert.deepEqual(withoutGrant(card.args), { queue: 1, runner: 'claude', model: 'default', until: end });
     assert.match(h.requests[0]!.request, /until .*22:00/, 'the card text shows the end time');
     assert.doesNotMatch(h.requests[0]!.request, /until you stop it/);
     const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
@@ -746,7 +756,7 @@ describe(
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
       const until = new Date(at).toISOString();
-      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', until });
+      assert.deepEqual(withoutGrant(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default', until });
       assert.match(
         h.requests[0]!.request,
         /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it \(repository: alpha\):/,
@@ -1109,7 +1119,7 @@ describe(
       });
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
-      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', steps: 1 });
+      assert.deepEqual(withoutGrant(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default', steps: 1 });
       assert.match(
         h.requests[0]!.request,
         /^Q-01 runs on claude for 1 step or until you stop it \(repository: alpha\):/,
@@ -1265,7 +1275,7 @@ describe(
         ['queue.allow_night'],
         'one card, no per-queue card',
       );
-      assert.deepEqual(h.pending()[0]!.args, {
+      assert.deepEqual(withoutNightGrants(h.pending()[0]!.args), {
         queues: [
           { queue: 1, runner: 'claude', model: 'default', until },
           { queue: 2, runner: 'claude', model: 'default', until },
@@ -1312,7 +1322,9 @@ describe(
       await h.supervisor.tick();
       const card = nightCard(h);
       assert.ok(card);
-      assert.deepEqual(card.args, { queues: [{ queue: 1, runner: 'claude', model: 'default', until }] });
+      assert.deepEqual(withoutNightGrants(card.args), {
+        queues: [{ queue: 1, runner: 'claude', model: 'default', until }],
+      });
       const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
       assert.match(request, /^Night, until .*, with no more cards: Q-01 on claude\. /);
       assert.match(request, /Q-02 runs on opencode-local, unsandboxed: it asks with its own cards\./);
