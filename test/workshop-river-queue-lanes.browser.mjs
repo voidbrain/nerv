@@ -20,7 +20,7 @@ const WORDS = {
     waiting: 'waiting',
     noJob: 'no job runs',
     count: '1 done, 3 skipped of 5',
-    carried: 'skipped in Q-01·1',
+    carried: 'carried from Q-01·1',
     card: 'skipped in Q-01·1: waits on a design',
     next: 'next',
     queues: '2 queues in parallel',
@@ -29,7 +29,7 @@ const WORDS = {
     waiting: 'in attesa',
     noJob: 'nessun job in corso',
     count: '1 fatti, 3 saltati di 5',
-    carried: 'saltato in Q-01·1',
+    carried: 'portato da Q-01·1',
     card: 'saltato in Q-01·1: waits on a design',
     next: 'il prossimo',
     queues: '2 code in parallelo',
@@ -102,7 +102,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(note, /T05/);
         assert.match(await text(`${a}.querySelector('.bx-bb-meta')`), new RegExp(w.count));
         const carried = `[...${a}.querySelectorAll('.bx-bb-tick')].find((t) => t.getAttribute('aria-label').includes(', ${w.carried}'))`;
-        assert.ok(await evaluate(`!!${carried}`), 'a tick names where its step was skipped');
+        assert.ok(await evaluate(`!!${carried}`), 'a tick names the batch its step was carried from');
         // A tick's hover names its own step, or nothing: never another step's or a train's words.
         const hovers = await evaluate(
           `[...${a}.querySelectorAll('li')].map((li) => [li.querySelector('.bx-bb-tick')?.getAttribute('aria-label') ?? '', li.closest('[title]')?.getAttribute('title') ?? null])`,
