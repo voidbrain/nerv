@@ -29,6 +29,10 @@ export interface SessionDeps {
   tabStorage(): KeptStorage | undefined;
   installed: boolean;
   userAgent: string;
+  /** B-436-T06: the pause before a waiting read tries again; tests give their own. */
+  pause?(ms: number): Promise<void>;
+  /** B-436-T06: resolves once the page is shown; without it the page counts as shown. */
+  shown?(): Promise<void>;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -38,20 +42,33 @@ export type Ended = '' | 'session' | 'device';
 /** A failed call: `status` 0 when the service was not reached, otherwise the HTTP status with the server's message. */
 export class RequestError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** B-436-T06: the service's queue was full and nothing was started: the same call can be made again. */
+  readonly waits: boolean;
+  constructor(status: number, message: string, waits = false) {
     super(message);
     this.status = status;
+    this.waits = waits;
   }
 }
+
+/** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
+export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
 
 export class Session {
   readonly token = signal('');
   readonly paired = signal(false);
   /** Set when a caller ended the credential after a 401: which kind ended. */
   readonly ended = signal<Ended>('');
+  /** B-436-T06: a read waits for a place in the service's full queue. */
+  readonly waiting = signal(false);
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
+  /**
+   * B-436-T06: the reads waiting for a place, by address: the same read asked again joins the one that waits. A new map
+   * for each sign-in; `said`: the page shown now asked for it.
+   */
+  private waitingReads = new Map<string, { read: Promise<unknown>; said: boolean }>();
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -127,8 +144,62 @@ export class Session {
     }
   }
 
-  /** An authenticated JSON call. Throws a RequestError with the status and the server's message. */
+  /**
+   * An authenticated JSON call. Throws a RequestError with the status and the server's message. B-436-T06: a read (a
+   * call without a method) that meets the service's full queue waits and is asked again until it is answered; a write
+   * is never repeated here.
+   */
   async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    if (init.method) return this.send(path, init);
+    if (this.waitingReads.has(path)) return this.join(path);
+    const reads = this.waitingReads;
+    try {
+      return await this.send(path, init);
+    } catch (e) {
+      // Signed out meanwhile: this read belongs to the sign-in that ended.
+      if (!(e instanceof RequestError) || !e.waits || reads !== this.waitingReads) throw e;
+      if (!reads.has(path)) {
+        const read = this.readWhenFree(path, init, e).finally(() => {
+          reads.delete(path);
+          if (reads === this.waitingReads) this.sayWaiting();
+        });
+        reads.set(path, { read, said: true });
+      }
+      return this.join(path);
+    }
+  }
+
+  /** The read of `path` that waits, said on the page that asks for it now. */
+  private join(path: string): Promise<unknown> {
+    const waiting = this.waitingReads.get(path)!;
+    waiting.said = true;
+    this.sayWaiting();
+    return waiting.read;
+  }
+
+  private sayWaiting(): void {
+    this.waiting.set([...this.waitingReads.values()].some((w) => w.said));
+  }
+
+  /** Asks again after 1 s, doubling up to 15 s, while the page is shown and for as long as this sign-in lasts. */
+  private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
+    const reads = this.waitingReads;
+    const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, spread(ms))));
+    for (let ms = 1000; ; ms = Math.min(ms * 2, 15_000)) {
+      // The caller marks this read as waiting before the first pause starts.
+      await Promise.resolve();
+      await pause(ms);
+      await this.deps.shown?.();
+      if (reads !== this.waitingReads) throw refused;
+      try {
+        return await this.send(path, init);
+      } catch (e) {
+        if (!(e instanceof RequestError) || !e.waits) throw e;
+      }
+    }
+  }
+
+  private async send(path: string, init: RequestInit): Promise<unknown> {
     let response: Response;
     try {
       response = await this.deps.fetch('/api/' + path, {
@@ -141,9 +212,25 @@ export class Session {
     const data: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = (data as { error?: unknown }).error;
-      throw new RequestError(response.status, typeof message === 'string' && message ? message : 'Request failed');
+      throw new RequestError(
+        response.status,
+        typeof message === 'string' && message ? message : 'Request failed',
+        response.status === 503 && (data as { waiting?: unknown }).waiting === true,
+      );
     }
     return data;
+  }
+
+  /** B-436-T06: the owner leaves this page: its reads that still wait are no longer said. */
+  leavePage(): void {
+    for (const w of this.waitingReads.values()) w.said = false;
+    this.waiting.set(false);
+  }
+
+  /** B-436-T06: a sign-in or a sign-out starts anew: nothing joins or repeats a read of the one before. */
+  private dropWaiting(): void {
+    this.waitingReads = new Map();
+    this.waiting.set(false);
   }
 
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
@@ -153,6 +240,7 @@ export class Session {
     this.clearKept();
     this.ended.set(device ? 'device' : 'session');
     this.paired.set(false);
+    this.dropWaiting();
     this.token.set('');
   }
 
@@ -186,6 +274,7 @@ export class Session {
   private use(token: string, device: boolean) {
     this.ended.set('');
     this.paired.set(device);
+    this.dropWaiting();
     this.token.set(token);
   }
 }

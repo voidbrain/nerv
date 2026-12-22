@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-557-T02",
+  "parent": "B-557",
+  "title": "A good save on Windows never reports an error when only the lock's own delete is refused, and taking over a stale lock keeps the 3 s limit",
+  "goal": "A good save on Windows never reports an error when only the lock's own delete is refused, and taking over a stale lock keeps the 3 s limit",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, with injected errors: a delete of config.json.lock that Windows refuses for a moment after config.json is written does not turn the good save into an error, and the lock does not stay behind; what a lasting refusal does is decided and tested",
+    "Failing test first: when breakStaleLock keeps answering true and the open keeps failing with EEXIST, withConfigLock pauses between tries and stops at the 3 s limit",
+    "Found in the review of B-557-T01 (2026-12-22): both are in the code from B-422-T01, not in this fix. B-422-T02 changes the same release and takeover; read it first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/config.ts",
+    "test/config-write-race.test.ts",
+    "docs/work/records/B-557.md",
+    "docs/work/tasks/B-557-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

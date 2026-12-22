@@ -1,6 +1,7 @@
 import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
+import { parseLaneNext } from './lane-next.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
   isLoopbackBase,
@@ -1889,23 +1890,23 @@ export function makeServer(
         }
         const b = await body(req);
         if (
-          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          Object.keys(b).some((k) => !['refs', 'next', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
           (b.runner !== undefined && typeof b.runner !== 'string') ||
-          !Array.isArray(b.refs) ||
-          b.refs.some((r) => typeof r !== 'string') ||
+          (b.next === undefined ? !Array.isArray(b.refs) : b.refs !== undefined) ||
+          (Array.isArray(b.refs) && b.refs.some((r) => typeof r !== 'string')) ||
           typeof b.model !== 'string' ||
           (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
           (b.jobs !== undefined && typeof b.jobs !== 'number') ||
           (b.until !== undefined && typeof b.until !== 'string')
         )
           throw new Error(
-            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+            'A lane needs refs (repo:STEP-ID strings) or next (count, category and optionally repo), never both, model, capUsd (or jobs for an opencode lane) and optionally until.',
           );
         req.setTimeout(MODEL_TIMEOUT_MS + 5000);
         reply(
           200,
           await store.proposeLane({
-            refs: b.refs as string[],
+            ...(b.next !== undefined ? { next: parseLaneNext(b.next) } : { refs: b.refs as string[] }),
             ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
             model: b.model,
             ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
@@ -2190,7 +2191,10 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
+      // B-436-T06: the queue was full: the page waits and asks again. Only a read: a write may have done part of its work.
+      if (req.method === 'GET' && e instanceof RpcFault && e.code === -32004)
+        reply(503, { error: e.message, waiting: true });
+      else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };
   const server = options.tls

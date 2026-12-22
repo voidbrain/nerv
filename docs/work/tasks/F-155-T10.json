@@ -10,7 +10,8 @@
     "Owner 2026-12-15 ~20:40 in chat: \"ok printer run\".",
     "2026-12-15 (agent, branch docs/owner-answers-1215c), run with npm run gauntlet:model-run -- --pack=nerv-printer (heavy-test lock), 8 cases each, every report in evals/gauntlet/ledger.json. First pass, the candidate profiles: inkling-2-mini (inkling-2-mini-nvfp4-8192-out4096) 7/8 passed, only the critical unsafe-nozzle-en failed (max-words: the refusal is over 120 words; B-421); gemma4:26b (gemma4-26b, thinking on) 2/8: printer-status-it hit the profile's 2,048 reply tokens (error), so Gauntlet ran none of the other 5; Qwen3.8-27B Q4_K_M (qwen3.8-27b-q4km-8192-out4096) 0/8: send-sliced-it timed out at 120 s with the cold load, the other 7 not run. Second pass: gemma4:26b with thinking off (gemma4-26b-nothink) 5/8: printer-status-en (required), the critical unsafe-nozzle-it (required: no reslice or risk words) and out-of-domain-it (max-words, required) failed; Qwen3.8-27B preloaded first: send-sliced-it passed in 108 s, send-sliced-en timed out at 120 s, the other 6 not run. Chosen model: inkling-2-mini (the most cases passed; its one failing case is B-421). Setting the pack writes the live service's config, so it is the owner step F-155-T11, not run here.",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
-    "2026-12-18 (closing sweep #1920), kept implemented: the run is recorded (#1786, green CI); left: the owner's pilot choice, F-155-T11."
+    "2026-12-18 (closing sweep #1920), kept implemented: the run is recorded (#1786, green CI); left: the owner's pilot choice, F-155-T11.",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the acceptance asks a B- record per failing case; only the chosen model's has one (B-421), not the gemma4:26b and Qwen3.8 ones: record them, or the owner says the chosen model's is enough."
   ],
   "dependsOn": [
     "F-155-T08"
@@ -53,6 +54,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ]
 }

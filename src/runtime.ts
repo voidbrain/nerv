@@ -1,3 +1,4 @@
+import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
@@ -113,6 +114,7 @@ import {
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
 import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
+import { runningStepIds } from './live-index.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -224,7 +226,8 @@ import type { PrinterControl } from './printer-control.ts';
 import type { PrinterReading } from './printer-status.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
-import type { LaneStart } from './lanes.ts';
+import { Lanes, type LaneStart } from './lanes.ts';
+import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
@@ -281,7 +284,10 @@ export class Runtime implements StoreApi {
     this.brain.child.once('exit', () => this.thinkingNow.clear());
     // F-138-T02: a refused cloud key is recorded and told to the owner once per streak.
     if (home) {
-      const auth = authFailures(join(home, AUTH_FAILURES_FILE), (message) => void this.notice(message).catch(() => {}));
+      const auth = authFailures(
+        join(home, AUTH_FAILURES_FILE),
+        (message) => void this.notice(message, { level: 'important' }).catch(() => {}),
+      );
       this.brain.onCloudKey = (ok) => (ok ? auth.succeeded('cloud') : auth.failed('cloud', 'HTTP 401'));
     }
   }
@@ -578,19 +584,30 @@ export class Runtime implements StoreApi {
       act: (action) => this.act(action),
     })).start(everyMs);
   }
-  /**
-   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
-   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
-   */
-  async proposeLane(input: {
-    refs: string[];
-    runner?: string;
-    model: string;
-    capUsd?: number;
-    jobs?: number;
-    until?: string;
-  }): Promise<ActReply> {
-    const card = (await this.nervous.call('lanes.propose', input)) as {
+  /** The lanes' database, on the same connection as the order draft. */
+  private laneDb(): DatabaseSync {
+    this.orderDrafts();
+    return this.healthDb!;
+  }
+  private laneFreezing: Promise<unknown> = Promise.resolve();
+  /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
+  private async freezeLane({ next, ...rest }: Parameters<Runtime['proposeLane']>[0]) {
+    let refs = rest.refs ?? [];
+    if (next) {
+      if (refs.length) throw new Error('Give steps or --next, not both.');
+      const view = await this.liveIndexGraph();
+      if (view.state !== 'ready') throw new Error('The live work graph is not available: name the steps instead.');
+      const taken = new Set([
+        ...runningStepIds(await this.codingJobList()),
+        ...this.queues().heldSteps(view.graph.nodes, new Date()).taken,
+        ...new Lanes(this.laneDb()).held(),
+      ]);
+      const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
+      refs = nextLaneRefs(view.graph.nodes, next, { taken, repos });
+      if (!refs.length)
+        throw new Error(`No ${next.category} step is ready for an agent${next.repo ? ` in ${next.repo}` : ''}.`);
+    }
+    return (await this.nervous.call('lanes.propose', { ...rest, refs })) as {
       laneId: string;
       steps: string[];
       runner?: string;
@@ -599,15 +616,42 @@ export class Runtime implements StoreApi {
       jobs?: number;
       until: string;
     };
+  }
+  /**
+   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
+   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
+   */
+  async proposeLane(input: {
+    refs?: string[];
+    /** F-223-T08: the next steps of a category in Workshop order, resolved here and frozen as refs. */
+    next?: LaneNext;
+    runner?: string;
+    model: string;
+    capUsd?: number;
+    jobs?: number;
+    until?: string;
+  }): Promise<ActReply> {
+    // One at a time from the read to the stored lane, so two `--next` never freeze the same steps (F-223-T08).
+    const freezing = this.laneFreezing.then(() => this.freezeLane(input));
+    this.laneFreezing = freezing.catch(() => undefined);
+    const card = await freezing;
     // F-223-T07: a local lane is capped by its job count, not dollars.
     const limit = card.jobs !== undefined ? `at most ${card.jobs} job(s)` : `up to $${card.capUsd!.toFixed(2)}`;
-    return this.act({
-      request:
-        `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
-        `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
-      tool: 'lane.approve',
-      args: card,
-    });
+    let reply: ActReply | undefined;
+    try {
+      reply = await this.act({
+        request:
+          `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
+          `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
+        tool: 'lane.approve',
+        args: card,
+      });
+    } finally {
+      // With no card nobody can approve the lane: it must not hold its steps (F-223-T08).
+      if (!reply?.approvalId) new Lanes(this.laneDb()).reject(card.laneId, new Date(), 'its card was not made');
+    }
+    // The steps the lane froze, so a --next proposal prints what it resolved.
+    return Object.assign(reply, { steps: card.steps });
   }
   /** Veto-only extra seats attached by action class (F-025-T01); new seats start in shadow unless `shadow: false`. */
   private readonly startedAt = new Date();
@@ -738,7 +782,7 @@ export class Runtime implements StoreApi {
       channelState: () => this.channelState(),
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
-      notice: (message) => this.notice(message),
+      notice: (message) => this.notice(message, { level: 'important' }),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -1405,13 +1449,17 @@ export class Runtime implements StoreApi {
       return false;
     }
   }
-  async notice(message: string, options: { beforeStop?: boolean; inboxOnly?: boolean } = {}): Promise<void> {
+  async notice(
+    message: string,
+    options: { beforeStop?: boolean; inboxOnly?: boolean; level?: NoticeLevel } = {},
+  ): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
     // B-454-T03: an inbox-only notice is never pushed nor sent to Telegram.
     await this.nervous.call('inbox.brief', {
       message,
       ...(options.beforeStop ? { beforeStop: true } : {}),
       ...(options.inboxOnly ? { inboxOnly: true } : {}),
+      ...(options.level ? { level: options.level } : {}),
     });
   }
   channelState(): ChannelState {
@@ -2081,7 +2129,8 @@ export class Runtime implements StoreApi {
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
-      notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
+      notify: (message, level) =>
+        void this.notice(message, { level }).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       // F-185-T35: the end of quiet hours, for the one night card.
@@ -2127,9 +2176,14 @@ export class Runtime implements StoreApi {
   queueControls(): QueueControlRow[] {
     return this.queues().controls();
   }
-  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  /**
+   * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
+   * answer comes once the control is stored; the pass that obeys it goes on by itself.
+   */
   async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
-    await this.queueSupervisor().control(queue, action);
+    const supervisor = this.queueSupervisor();
+    supervisor.setControl(queue, action);
+    void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));
     return this.queueControls();
   }
   private stallLedger?: StallLedger;
@@ -2163,7 +2217,7 @@ export class Runtime implements StoreApi {
     return checkStalls({
       ledger: (this.stallLedger ??= new StallLedger(db)),
       scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
-      notify: (message) => this.notice(message),
+      notify: (message, level) => this.notice(message, { level }),
       record: (message) => this.notice(message, { inboxOnly: true }),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),

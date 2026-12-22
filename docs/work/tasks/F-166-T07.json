@@ -4,13 +4,14 @@
   "parent": "F-166",
   "title": "Summary as one comparative table, a row per project",
   "goal": "Projects compared at a glance",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"summary. why single cards instead of a comparative table?\"",
     "One table (bricks bx-data-table): a row per project; columns harness version, Bricks version (F-166-T11), last audit, open steps, yours, agent runway hours; sortable; reviews below as a second table (F-166-T09, T10); on the phone the table scrolls inside itself or becomes rows",
     "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
     "Owner 2026-12-05 in chat: \"maybe Suitable models dont fit in projects where only have here all the procedures. maybe worth add a second table?\"; \"models and a few once-per-solution checks don't belong to any single project\": two tables. 1) per project: one row per project, the shared procedures as columns, plus a column for each procedure only some projects run (from the F-180-T01 inventory). 2) solution-wide: suitable models and the once-per-solution checks (cross-project audit, gap review), one row each with last run, result and next due",
-    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-22, closed (closing sweep #2390): #1091 merged on green CI; test/workshop-summary.browser.mjs checks the row per project, the marked columns, the solution-wide table, axe and 390 px, en and it, in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). It asks for no device check."
   ],
   "resources": [
     "src/**",
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -48,6 +49,10 @@
     {
       "pr": 1091,
       "note": "found from git log by B-370-T01"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

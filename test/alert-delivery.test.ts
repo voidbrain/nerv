@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { McpHttpClient } from '../src/mcp.ts';
@@ -73,7 +73,9 @@ test('F-122-T04 join: two producers, each raise and clear delivered once per cha
   const fpv = await fakeProducer('fpv_alerts');
   const push = await fakePushService(201);
   const bot = await fakeBotApi(TOKEN);
-  const store = new Store(join(dir, 'nerv.sqlite'));
+  // F-249-T02: warn and cleared alerts are info; this test is about delivery, so it sends every level.
+  writeFileSync(join(dir, 'config.json'), JSON.stringify({ notices: { telegramLevel: 'all' } }));
+  const store = new Store(join(dir, 'nerv.sqlite'), undefined, { home: dir });
   store.savePushSubscription(push.subscription);
   const channel = new TelegramChannel({
     api: new TelegramApi(TOKEN, bot.base),

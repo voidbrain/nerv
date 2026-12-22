@@ -18,6 +18,8 @@ export const MACOS_NODE_TESTS = [
   'test/eva-runner.test.ts',
   'test/update-doctor-slow.test.ts',
   'test/update-foreground-runtime.test.ts',
+  'test/update-progress.test.ts',
+  'test/update-start-again.test.ts',
 ];
 
 /** Test files with a skip that only macOS satisfies: a darwin or sandbox-exec condition, or the moved-service fixture. */
