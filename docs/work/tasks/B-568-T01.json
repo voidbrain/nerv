@@ -4,11 +4,12 @@
   "parent": "B-568",
   "title": "Tests enrol bases through one helper that waits for a slow machine",
   "goal": "A slow machine no longer fails a test in the setup of its bases",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: on a machine that needs 8 seconds, the helper enrols the bases where the plain call times out.",
     "Every test that enrols bases through a Runtime uses the helper, and a check names a test that does not.",
-    "The service's limit of 5 seconds and what each test proves stay as they are."
+    "The service's limit of 5 seconds and what each test proves stay as they are.",
+    "2026-12-23, implemented: enrolBases (test/fixtures/enrol.ts), used by the 16 test files and the fixture that enrolled with the plain call. It gives only kaji.add 60 seconds."
   ],
   "dependsOn": [],
   "resources": [
@@ -46,10 +47,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed, after one search over the tests. Not a measurement.",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-23. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
