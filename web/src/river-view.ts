@@ -604,10 +604,32 @@ function storedFlag(key: string): boolean {
       color: var(--text);
       font: inherit;
     }
+    /* The mock's Find field, about 150 px (mock2-1440.png). */
     .rv-input {
       margin: 0;
-      inline-size: 12rem;
+      inline-size: 9.5rem;
       max-inline-size: 100%;
+    }
+    /* From 900 px the Find field gives up its width first (to 5rem) and only then does the row wrap: every
+       box sizes for Find at 5rem, then grows; the room left widens Find to the mock's width. */
+    @media (min-width: 900px) {
+      .rv-tools {
+        flex-grow: 1;
+        justify-content: flex-end;
+      }
+      .rv-tools bx-toolbar {
+        flex-grow: 1;
+        justify-content: flex-end;
+      }
+      .rv-tools bx-toolbar-group:first-child {
+        flex: 1 1 auto;
+        inline-size: 5rem;
+        max-inline-size: 9.5rem;
+      }
+      .rv-find,
+      .rv-input {
+        inline-size: 100%;
+      }
     }
     .rv-btn[aria-pressed='true'] {
       border-color: var(--accent);

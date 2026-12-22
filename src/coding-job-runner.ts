@@ -531,7 +531,7 @@ export class CodingJobs {
         return input.stepped
           ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, routed)
           : runCodingJobInWorktree(
-              { repoId: repo.id, jobId, prompt: input.prompt },
+              { repoId: repo.id, jobId, prompt: input.prompt, ...(input.stepId ? { stepId: input.stepId } : {}) },
               this.deps.allowlist(),
               runner,
               routed,
