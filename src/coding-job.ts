@@ -208,6 +208,9 @@ export function defaultPrOpener(
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
+    // B-436-T03: a second try after an unknown outcome: the branch has its PR already, and gh names it.
+    const open = /already exists:\s*(https:\/\/\S+)/.exec(String((e as { stderr?: unknown }).stderr ?? ''))?.[1];
+    if (open) return open;
     throw timedOut('gh pr create', timeoutMs, e);
   }
 }

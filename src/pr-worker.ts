@@ -75,17 +75,26 @@ export function openPr<K extends keyof Openers, T>(
   const { waitMs, runMs } = limits;
   return new Promise<T>((done, fail) => {
     const notStarted = (why: string) => fail(new Error(`Not started: ${why}. Nothing was sent; ask again.`));
+    /** An error here is as a stop: it never starts, and the PRs behind it go on. */
+    const mayStart = () => {
+      try {
+        return line ? line.leave() : true;
+      } catch (e) {
+        console.error(`${tool}: ${e instanceof Error ? e.message : String(e)}`);
+        return false;
+      }
+    };
     let gaveUp = false;
     line?.wait();
     const waiting = setTimeout(() => {
       gaveUp = true;
-      line?.leave();
+      mayStart();
       notStarted('the PRs approved before this one are still being opened');
     }, waitMs);
     last = last.then(async () => {
       if (gaveUp) return;
       clearTimeout(waiting);
-      if (line && !line.leave()) return notStarted('it was stopped while it waited for the PRs before it');
+      if (!mayStart()) return notStarted('it was stopped while it waited for the PRs before it');
       let over = false;
       const branch = (options as { branch?: string }).branch;
       const running = setTimeout(() => {

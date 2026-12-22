@@ -147,11 +147,6 @@ export const argsHash = (args: Record<string, unknown>) => createHash('sha256').
 /** B-443: sorties whose request the owner typed (direct owner actions, Misato's chat requests). */
 const OWNER_TYPED_SOURCES = new Set(['owner', 'misato']);
 const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString();
-/** B-436-T03: joins to `sorties s` its approved actions that used their grant and have neither a result nor an error. */
-const RUNNING = `JOIN actions x ON x.sortie_id=s.id JOIN approvals a ON a.action_id=x.id AND a.decision='approve'
-   JOIN grants g ON g.action_id=x.id AND g.used IS NOT NULL
-   WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`;
-
 export class Ledger {
   readonly db: DatabaseSync;
   readonly tools: ReadonlyMap<string, Tool>;
@@ -655,10 +650,10 @@ export class Ledger {
    AND NOT EXISTS (SELECT 1 FROM events q WHERE q.sortie_id=s.id AND q.kind='misato.asked' AND q.sequence>coalesce((SELECT max(sequence) FROM events a WHERE a.sortie_id=s.id AND a.kind='misato.answered'),0))
    AND (SELECT max(sequence) FROM events WHERE sortie_id=s.id AND kind='misato.waiting') > coalesce((SELECT max(sequence) FROM events WHERE sortie_id=s.id AND kind='misato.resumed'),0)
    AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)
-   AND s.id NOT IN (SELECT s.id FROM sorties s ${RUNNING})
+   AND s.id NOT IN (SELECT value FROM json_each(?))
    ORDER BY s.created LIMIT 20`,
         )
-        .all() as { id: string }[]
+        .all(JSON.stringify([...this.busySorties()])) as { id: string }[]
     ).map((r) => r.id);
   }
   /**
@@ -958,8 +953,24 @@ export class Ledger {
   /** B-436-T03: approved actions of open sorties that started and have no result yet. */
   running(): { sortieId: string; actionId: string; tool: string }[] {
     return this.db
-      .prepare(`SELECT s.id AS sortieId,x.id AS actionId,x.tool FROM sorties s ${RUNNING} AND s.status='open'`)
+      .prepare(
+        // `e.sortie_id`: events have an index by sortie, none by action.
+        `SELECT s.id AS sortieId,x.id AS actionId,x.tool FROM sorties s JOIN actions x ON x.sortie_id=s.id
+   JOIN approvals a ON a.action_id=x.id AND a.decision='approve' JOIN grants g ON g.action_id=x.id AND g.used IS NOT NULL
+   WHERE s.status='open' AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+      )
       .all() as { sortieId: string; actionId: string; tool: string }[];
+  }
+  /**
+   * The open sorties that wait for such an action of NERV's own. An outside tool's call is the coordinator's: when its
+   * result could not be recorded, nothing here would ever end that wait.
+   */
+  busySorties(): Set<string> {
+    return new Set(
+      this.running()
+        .filter((r) => this.tools.has(r.tool))
+        .map((r) => r.sortieId),
+    );
   }
   spear(sortieId: string, reason: string, now = new Date()) {
     return this.approvals.spear(sortieId, reason, now);

@@ -1165,7 +1165,7 @@ export class StoreSorties {
           this.host.ledger.finished(sortieId, actionId, tool, { error: effectUnknown(tool, this.language()) }, now);
     if (n || !this.settledOnce) {
       this.settledOnce = true;
-      const running = new Set(this.host.ledger.running().map((r) => r.sortieId));
+      const busy = this.host.ledger.busySorties();
       const stuck = this.host.db
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
@@ -1174,7 +1174,7 @@ export class StoreSorties {
         )
         .all(OWNER_SOURCE) as { id: string; source: string }[];
       for (const s of stuck) {
-        if (running.has(s.id)) continue;
+        if (busy.has(s.id)) continue;
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
         const ran = this.host.db.prepare("SELECT 1 FROM events WHERE sortie_id=? AND kind='action.done'").get(s.id);
         this.host.ledger.close(s.id, s.source === OWNER_SOURCE && !ran ? 'failed' : 'done', now);
