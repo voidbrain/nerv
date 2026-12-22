@@ -79,6 +79,12 @@ try {
 } catch (e) {
   console.error(`Queue grant pushes not resumed: ${e instanceof Error ? e.message : String(e)}`);
 }
+// B-536-T02: after the pushes above, any other approved action a stop left without its run: the owner is told, once.
+try {
+  store.closeUnrunApprovals();
+} catch (e) {
+  console.error(`Approved actions that did not run not closed: ${e instanceof Error ? e.message : String(e)}`);
+}
 // F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
 // B-438-T02: it also tries again to name, in its step's record, a PR NERV opened but could not name.
 const prPoller = new PrPoller(store.prThreads, undefined, {
@@ -615,7 +621,7 @@ process.on('message', (value: unknown) => {
       case 'misato.context':
         return store.ledger.conversation(params.conversation as string);
       case 'misato.claim':
-        return store.ledger.claimResume(params.sortieId as string);
+        return store.claimResume(params.sortieId as string);
       case 'worker.refuseApproval':
         return store.refuseWorkerApproval(params.id as string, params.reason as string);
       case 'actions.authorizeApproved':

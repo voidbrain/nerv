@@ -99,6 +99,7 @@ import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
+import { claimResume, closeUnrunApprovals, unrunAnswer, type UnrunHost } from './unrun-approval.ts';
 import { WorkerJobs } from './worker-jobs.ts';
 import { WholeJobHandoffStore } from './whole-job-handoff.ts';
 import { InstrumentalityRuns } from './instrumentality-runs.ts';
@@ -224,6 +225,8 @@ export interface DecideResult {
   decision: string;
   result?: unknown;
   error?: string;
+  /** B-536-T02: approved, but NERV stopped before it ran and its approval was taken back; `error` says so. */
+  notRun?: true;
   pending?: Promise<RunOutcome>;
 }
 /** What a granted executor came to. */
@@ -720,6 +723,24 @@ export class Store {
       });
       if (fresh) this.runGrantPush(fresh, grant, jobId);
     }
+  }
+  private unrunHost(): UnrunHost {
+    return {
+      db: this.db,
+      home: this.home,
+      ledger: this.ledger,
+      grants: () => this.queues().grants,
+      workerCard: (approvalId) => !!this.workerJobs.approval(approvalId),
+      tell: (message) => void this.addBrief(message),
+    };
+  }
+  /** B-536-T02: at start, approved actions a stop left without their run: each ends as failed and the owner is told. */
+  closeUnrunApprovals(): void {
+    closeUnrunApprovals(this.unrunHost());
+  }
+  /** B-536-T02: Ledger.claimResume, and no late Approve runs an action the resumed request reads as not run. */
+  claimResume(sortieId: string) {
+    return claimResume(this.unrunHost(), sortieId);
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {
@@ -1400,6 +1421,8 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
+    const unrun = unrunAnswer(this.db, id);
+    if (unrun) return { decision: 'approve', error: unrun, notRun: true };
     // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
     // whose approval never ran and is withdrawn here (B-536).
     const packageCard =

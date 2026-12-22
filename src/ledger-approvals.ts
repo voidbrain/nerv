@@ -144,6 +144,16 @@ export class LedgerApprovals {
       return true;
     });
   }
+  /** B-536-T02: revokes the grant of an approved action that never ran; false when it ran or was already revoked. */
+  revokeUnrun(actionId: string, now = new Date()): boolean {
+    return (
+      Number(
+        this.host.db
+          .prepare('UPDATE grants SET revoked=? WHERE action_id=? AND used IS NULL AND revoked IS NULL')
+          .run(iso(now), actionId).changes,
+      ) > 0
+    );
+  }
   /** Approvals that expired without the owner deciding, since a time (F-028): what the brief reports as not done. */
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
     if (typeof since !== 'string' || !Number.isFinite(Date.parse(since))) throw new Error('Invalid time.');

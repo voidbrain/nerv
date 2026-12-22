@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { defaultPolicy } from '../src/policy.ts';
 import { RuntimeApprovals, type RuntimeApprovalsHost } from '../src/runtime-approvals.ts';
+import { Runtime } from '../src/runtime.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store } from '../src/store.ts';
 import type { Step } from '../src/misato.ts';
 import { decisionText } from '../src/telegram.ts';
@@ -41,6 +42,7 @@ function setup(language: 'en' | 'it' = 'en') {
     return approvalId;
   };
   return {
+    home,
     get store() {
       return store;
     },
@@ -208,5 +210,34 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
       steps.map((s) => s.reason),
       ['The owner approved it, but it did not run.'],
     );
+  });
+
+  it('once the resumed request reads that it did not run, a late Approve does not run it', () => {
+    const h = setup();
+    const sortie = h.sortie(MISATO_SOURCE);
+    const id = h.add(sortie);
+    h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
+    h.store.ledger.decide(id, 'approve', 'telegram');
+    assert.equal(h.store.claimResume(sortie)!.decisions[0]!.notRun, true);
+    assert.equal(decisionText(h.store.decide(id, 'approve', 'telegram')), EN);
+    assert.equal(h.store.list().length, 0);
+  });
+
+  it('the real service, started after the stop, tells the owner and answers a late tap with the same words', async () => {
+    const h = setup();
+    const sortie = h.sortie(OWNER_SOURCE);
+    const id = h.add(sortie);
+    h.store.ledger.decide(id, 'approve', 'telegram');
+    const runtime = new Runtime(join(h.home, 'nerv.db'), undefined, h.home);
+    try {
+      const late = await runtime.decide(id, 'approve', 'dashboard');
+      assert.equal(late.error, EN);
+      assert.equal(late.notRun, true);
+    } finally {
+      await runtime.close();
+    }
+    assert.deepEqual(h.told(), [EN]);
+    assert.equal(h.store.sortie(sortie)?.status, 'failed');
+    assert.equal(h.store.list().length, 0);
   });
 });

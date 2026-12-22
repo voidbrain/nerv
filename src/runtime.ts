@@ -503,6 +503,7 @@ export class Runtime implements StoreApi {
         decision: string;
         result?: unknown;
         error?: string;
+        notRun?: true;
       };
     } finally {
       // Resume the sorties waiting on this card even when the call timed out or failed.

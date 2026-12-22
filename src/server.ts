@@ -591,7 +591,11 @@ export function makeServer(
           b.useSuggestedFix === true ? { useSuggestedFix: true } : undefined,
         );
         // B-193: a failed approved action says why in plain words where the owner approved it.
-        reply(200, decided.error ? { ...decided, failure: explainActionFailure(decided.error) } : decided);
+        // B-536-T02: one that never ran has its own words already.
+        reply(
+          200,
+          decided.error && !decided.notRun ? { ...decided, failure: explainActionFailure(decided.error) } : decided,
+        );
       } else if (req.method === 'GET' && path === '/api/queue') {
         if (url.search) throw new Error('Queue status takes no query parameters.');
         reply(200, store.queueStatus?.() ?? { maxConcurrent: 1, maxQueued: 16, running: [], queued: [] });
