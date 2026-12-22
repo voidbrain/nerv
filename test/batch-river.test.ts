@@ -20,6 +20,7 @@ import {
   riverPool,
   riverTimes,
   knownWaitEnds,
+  unknownWaitQueues,
   repoLanding,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -758,6 +759,38 @@ test("B-505-T01: a known wait from GET /api/queues/health (PR limit, repository 
   const held = riverTimes(plan, new Map(), now, new Map(), { holds });
   assert.equal(held.steps.get('alpha:S01')!.start, now + 0.75 * H);
   assert.equal(held.ends.get('q1-b1'), now + 1.75 * H);
+});
+
+test('B-505-T02: a drained or Stuck queue has no known end: the River times none of its batches, others keep theirs', () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const health = [
+    { queue: 1, noEnd: 'stuck' as const },
+    { queue: 2, noEnd: 'drain' as const },
+    { queue: 3, noEnd: null },
+    { queue: 4 },
+  ];
+  assert.deepEqual([...unknownWaitQueues(health)], [1, 2]);
+  const nodes = [
+    node('S01', { placement: 1, remainingHours: 1 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: 1 }),
+  ];
+  const current = new Map([
+    [1, [{ step: 'alpha:S01', state: 'open' }]],
+    [2, [{ step: 'alpha:S02', state: 'open' }]],
+    [3, [{ step: 'alpha:S03', state: 'open' }]],
+  ]);
+  const plan = riverPlan(nodes, { queues: 3, rounds: 2, current });
+  const times = riverTimes(plan, new Map(), now, new Map(), { unknown: unknownWaitQueues(health) });
+  assert.equal(times.steps.has('alpha:S01'), false);
+  assert.equal(times.steps.has('alpha:S02'), false);
+  assert.equal(times.steps.get('alpha:S03')!.start, now);
+  assert.equal(times.ends.get('q3-b1'), now + H);
+  assert.equal(
+    plan.filter((b) => b.queue <= 2).every((b) => !times.starts.has(b.id) && !times.ends.has(b.id)),
+    true,
+  );
 });
 
 test("B-505-T01: a repository's landing hours are its own median, else the overall one; none read is null", () => {
