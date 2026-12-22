@@ -837,6 +837,8 @@ export class RiverView {
   protected readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** F-241-T08: whether the last read of the queue state answered. */
+  private readonly keptRead = signal(false);
   /** F-185-T19: each queue's store batch with its number and its steps' notes, for the carried steps' links. */
   private readonly storeBatches = signal<readonly CarryBatch[]>([]);
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
@@ -1051,6 +1053,7 @@ export class RiverView {
           new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
         );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+        this.keptRead.set(true);
         this.storeBatches.set(
           served.map((b) => ({
             id: batches.includes(b) ? `q${b.queue}-b1` : `q${b.queue}-p${b.batch}`,
@@ -1065,6 +1068,7 @@ export class RiverView {
         this.skipMarks.set((r as { skipMarks?: { step: string; mark: string }[] }).skipMarks ?? []);
       })
       .catch(() => {
+        this.keptRead.set(false);
         /* not read: every queue's batch is frozen from the order, as before */
       });
     void this.store.readControls();
@@ -1317,14 +1321,25 @@ export class RiverView {
     };
     const batches = plan.map((b) => ({
       id: b.id,
+      planned: b.zone !== 'running',
       steps: b.steps.map((s) => {
         const of =
           b.zone === 'running' ? (kept.get(b.queue)?.get(s.id) as { pr?: number | null } | undefined) : undefined;
         return { id: s.id, done: s.done, skipped: s.skipped, pr: of?.pr ?? null };
       }),
     }));
-    return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs()).map((r): RiverReturn => {
-      const repo = r.kind === 'fix' ? r.repo : r.step.slice(0, r.step.indexOf(':'));
+    // F-241-T08: the steps with an open PR and whether something is on them; null while the queues or jobs are unread.
+    const now = new Date(this.now);
+    const steps =
+      this.keptRead() && this.store.jobsRead()
+        ? this.nodes().map((n) => ({
+            id: n.id,
+            prs: n.prs.flatMap((p) => (p.state === 'open' ? [p.number] : [])),
+            busy: (workingMarker(n, this.jobs(), now)?.source ?? 'pr') !== 'pr',
+          }))
+        : null;
+    return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs(), steps).map((r): RiverReturn => {
+      const repo = r.kind === 'carry' ? r.step.slice(0, r.step.indexOf(':')) : r.repo;
       const { mark, name } = repoMark(repos, repo);
       const marked = mark === name ? {} : { mark };
       if (r.kind === 'carry')
@@ -1334,6 +1349,14 @@ export class RiverView {
           ...marked,
           from: end(r.from),
           to: end(r.to),
+        };
+      if (r.kind === 'sent-back')
+        return {
+          kind: 'fix',
+          what: `#${r.pr}`,
+          ...marked,
+          from: { id: r.repo, label: this.t().rvLbName.replace('{project}', name) },
+          ...(r.to ? { to: end(r.to) } : {}),
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
       return { kind: 'fix', what: `#${r.pr}`, ...marked, from: { id: `${r.repo}#${r.train}`, label }, to: end(r.to) };
