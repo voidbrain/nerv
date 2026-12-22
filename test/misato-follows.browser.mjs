@@ -229,6 +229,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await axe('on the Dashboard');
         await size(1440);
 
+        // A page change never moves the focus into the chat. On a phone it starts closed there (no keyboard over the
+        // page), one tap opens it, and the conversation is all there.
+        const focused = `!!document.activeElement?.closest('nerv-workshop-chat')`;
+        for (const [width, link, there] of /** @type {const} */ ([
+          [1440, 'nav-coding', 'nerv-coding-jobs-card'],
+          [390, 'ws-back', 'nerv-comms-panel'],
+        ])) {
+          await size(width);
+          await tap(`[data-testid="${link}"]`);
+          await until(`!!document.querySelector('${there}') && !!document.querySelector('.bx-chat-fab')`, 20000);
+          await new Promise((done) => setTimeout(done, 500));
+          assert.equal(await evaluate(focused), false, `no focus in the chat after a page change at ${width}`);
+          assert.equal(await evaluate(`!!${chat}`), width === 1440, `the chat after a page change at ${width}`);
+        }
+        await tap('nerv-workshop-chat .bx-chat-fab');
+        await until(`${said}.some((l) => l.includes('Answer 2.'))`, 5000);
+        assert.equal(await evaluate(focused), true, 'opened by hand, it takes the focus');
+        await size(1440);
+
         // The Coding page: the open job goes as the About line.
         await evaluate(`document.querySelector('[data-testid="nav-coding"]').click()`);
         await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
