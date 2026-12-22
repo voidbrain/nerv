@@ -8,7 +8,7 @@
   "acceptance": [
     "The River's times for a queue that drains or is Stuck (src/queue-hold.ts heldStuck, a drain) start no earlier than when that wait is known to end, from a source NERV already has, never a new estimate; a wait with no known end is shown as such rather than timed; a failing test first in the batch-river tests.",
     "Split from B-505-T01 (2026-12-21, review of #2276): T01 wired the landing and the PR-limit and repository-lock waits; drain and Stuck have no known end in GET /api/queues/health yet, so naming one needs design first.",
-    "2026-12-22, implemented: no source NERV has gives a drain or a Stuck hold an end, so none is invented. GET /api/queues/health serves noEnd ('stuck', 'drain' or null) per queue (src/queue-idle.ts; the supervisor marks a queue above the count as draining); unknownWaitQueues (src/batch-river.ts) names those queues and riverTimes leaves them untimed. The River then says no time for them, not even the forecast's: no finish on a step's card, no time for the next step, no clock and no day line for a later batch, which keeps its place; the queue's head still says since when it is stuck, and its batch why. Tests, each failing first: test/batch-river.test.ts, test/queue-idle.test.ts and test/river-queue-health.browser.mjs (en, it, axe clean). A drain is tested in the unit tests only: the River draws no queue above the count. Not verified on the live service."
+    "2026-12-22, implemented: no source NERV has gives a drain or a Stuck hold an end, so none is invented. GET /api/queues/health serves noEnd ('stuck', 'drain' or null) per queue (src/queue-idle.ts; the supervisor marks a queue above the count as draining); unknownWaitQueues (src/batch-river.ts) names those queues and riverTimes leaves them untimed. The River then says no time for them, not even the forecast's: no finish on a step's card, no time for the next step, no clock and no day line for a later batch, which keeps its place, no start in the batch panel and no day in the step search; the queue's head still says since when it is stuck, and its batch why. Tests, each failing first: test/batch-river.test.ts, test/queue-idle.test.ts, test/queue-hold.test.ts (the supervisor's flag; written after the code, seen failing with the flag removed) and test/river-queue-health.browser.mjs (en, it, axe clean). The River draws no queue above the count, so a drain shows only in a what-if with one agent more, where the queue runs again and keeps its times. Still from the forecast, in B-505-T03: a what-if's \"starts N h earlier\", and the days of steps and milestones that depend on such a queue. Not verified on the live service."
   ],
   "dependsOn": [
     "B-505-T01"
@@ -22,7 +22,8 @@
     "test/queue-idle.test.ts",
     "test/river-queue-health.browser.mjs",
     "docs/work/records/B-505.md",
-    "docs/work/tasks/B-505-T02.json"
+    "docs/work/tasks/B-505-T02.json",
+    "test/queue-hold.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
