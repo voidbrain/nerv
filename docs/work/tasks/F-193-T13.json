@@ -14,12 +14,11 @@
     "Tests committed failing first, with a fake model, Italian and English: a Prototype pilot's change is refused; an Orange action makes one card and runs nothing; an item outside the keys is refused; a result with outside text taints the next piece; the reviewer has no tools and never sees the coder's prompt; each limit stops the piece; a resumed or restarted plan goes on from the calls already counted; a cancelled run aborts the call.",
     "Built on #2367's branch; F-193-T04 and this step land together, before F-193-T05. The service builds the runner with reviewedPiece and these turns but starts no plan, so #2367 passes check:conventions through that real use, never a comment or a dummy call. A fresh-context security review of this step's own commits is posted on the PR before it lands.",
     "Start condition (owner, 2026-12-22): starts only after the River work (F-238-T04) and the printer work (F-087-T11, F-087-T16) have landed; stays planned until then.",
-    "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move."
+    "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move.",
+    "2026-12-22, start condition met: the River work (F-238-T04, #2392) and the printer work (F-087-T11, #2385; F-087-T16, #2387) have landed, so F-238-T04 and F-087-T11 are no longer prerequisites here: the owner asked for them to land, not to be closed."
   ],
   "dependsOn": [
-    "F-193-T03",
-    "F-238-T04",
-    "F-087-T11"
+    "F-193-T03"
   ],
   "resources": [
     "AGENTS.md"
