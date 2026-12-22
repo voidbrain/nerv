@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { JobOutput, offersJobActions, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
-import { JobEvents, type JobEvent } from '../src/job-events.ts';
+import { JobEvents } from '../src/job-events.ts';
 
 // F-090-T10: a coding job's live output, bounded, redacted, read-only. Invented secrets only (never real ones).
 describe('F-090-T10 redaction', () => {
@@ -60,7 +60,13 @@ describe('F-090-T10 redaction', () => {
 
   it('B-550: a command that prints only a token shows no token in the job view', () => {
     const events = new JobEvents();
-    events.add({ t: '', kind: 'command', title: `echo ghp_${x}`, details: { outputTail: `ghp_${x}` } } as JobEvent);
+    events.add({
+      kind: 'command',
+      title: 'print it',
+      details: { outputTail: `ghp_${x}` },
+      start: '',
+      foldKey: 'command',
+    });
     const output = new JobOutput();
     output.append(`ghp_${x}\n`);
     assert.ok(!JSON.stringify(events.read()).includes(x));
