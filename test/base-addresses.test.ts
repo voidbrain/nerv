@@ -150,6 +150,37 @@ test('F-163-T08: a base revoked while Tailscale is asked is not written back', a
   }
 });
 
+test('F-163-T08: a base revoked while two bases are checked at once is not written back', async () => {
+  let revoked = false;
+  const waiting: (() => void)[] = [];
+  const bases = new RuntimeBases({
+    home: undefined,
+    kaji: {
+      bases: () => {
+        const list = registered().map((b) => (revoked && b.baseId === 'NERV-02' ? { ...b, status: 'revoked' } : b));
+        return revoked ? new Promise((done) => waiting.push(() => done(list))) : Promise.resolve(list);
+      },
+    },
+    getSelfKey: () => 'k1',
+  } as unknown as ConstructorParameters<typeof RuntimeBases>[0]);
+  bases.setDashboardOrigin(
+    () => ONE,
+    async () => {
+      revoked = true;
+      return tailnet();
+    },
+  );
+  const both = [bases.notePeerDashboard('NERV-02', TWO), bases.notePeerDashboard('NERV-02', TWO)];
+  await settle();
+  assert.equal(waiting.length, 2);
+  waiting[0]!(); // the first read answers while the second, newer one is still under way
+  await settle();
+  assert.deepEqual(bases.dashboards().origins, []);
+  waiting[1]!();
+  await Promise.all(both);
+  assert.deepEqual(bases.dashboards().origins, []);
+});
+
 test('F-163-T01: heard addresses survive a restart, and leave the disk when their base is revoked', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-base-addresses-'));
   const file = join(home, 'base-dashboards.json');
