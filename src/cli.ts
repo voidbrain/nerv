@@ -109,6 +109,7 @@ import {
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
+  serviceNodeWarning,
   type ServiceHost,
   command as runCommand,
 } from './node-lifecycle-execution.ts';
@@ -665,6 +666,12 @@ try {
                 source: serviceSource({ userHome: homedir() }),
                 node: process.execPath,
                 pathEnv: process.env.PATH ?? '',
+              }),
+              // B-539: only when the installed service runs a Node that is gone or that a Homebrew upgrade removes.
+              serviceNode: serviceNodeWarning(process.platform, {
+                userHome: homedir(),
+                home,
+                source: serviceSource({ userHome: homedir() }),
               }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
