@@ -751,7 +751,7 @@ export class Store {
       ledger: this.ledger,
       grants: () => this.queues().grants,
       workerCard: (approvalId) => !!this.workerJobs.approval(approvalId),
-      tell: (message) => void this.addBrief(message),
+      tell: (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
     };
   }
   /** B-536-T02: at start, approved actions a stop left without their run: each ends as failed and the owner is told. */

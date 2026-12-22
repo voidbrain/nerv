@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { knownActionFailure } from '../src/action-failure.ts';
 import { defaultPolicy } from '../src/policy.ts';
 import { RuntimeApprovals, type RuntimeApprovalsHost } from '../src/runtime-approvals.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -85,6 +86,12 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
       assert.deepEqual(h.told(), [text]);
       assert.deepEqual(h.failed(sortie), [text], 'the card’s action says the same');
       assert.equal(h.store.sortie(sortie)?.status, 'failed');
+      assert.equal(h.store.inboxPage().items.filter((i) => i.digest).length, 0, 'sent at once, not in the digest');
+      assert.match(
+        knownActionFailure(text)!.en.next,
+        /^Ask again/,
+        'a stale card in the dashboard never says to approve it again',
+      );
       h.store.closeUnrunApprovals();
       assert.deepEqual(h.told(), [text], 'told once');
       assert.equal(h.store.list().length, 0);
@@ -232,7 +239,6 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     try {
       const late = await runtime.decide(id, 'approve', 'dashboard');
       assert.equal(late.error, EN);
-      assert.equal(late.notRun, true);
     } finally {
       await runtime.close();
     }

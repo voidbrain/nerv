@@ -464,8 +464,8 @@ export interface StoreApi {
     source?: 'api' | 'dashboard' | 'cli' | 'telegram',
     options?: { useSuggestedFix?: boolean },
   ):
-    | { decision: string; result?: unknown; error?: string; notRun?: true }
-    | Promise<{ decision: string; result?: unknown; error?: string; notRun?: true }>;
+    | { decision: string; result?: unknown; error?: string }
+    | Promise<{ decision: string; result?: unknown; error?: string }>;
   act?(action: OwnerAction): Promise<ActReply>;
   /** F-223-T05: a pending lane and its approval card. */
   proposeLane?(input: {
