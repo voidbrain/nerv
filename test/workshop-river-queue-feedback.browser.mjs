@@ -299,3 +299,77 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`on a phone the River says the state of a queue with no batch (${language})`, { timeout: 120000 }, async () => {
+    const w = WORDS[language];
+    const queues = [1, 2, 3, 4, 5, 6, 7, 8];
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      later: false,
+      implemented: Array.from({ length: 70 }, (_, i) => i + 31),
+      setup: (s) => {
+        // More queues than the few open steps can fill: the last ones have no batch, and every one waits for a card.
+        s.forecastSettings().save({
+          queues: queues.length,
+          hoursPerDay: 4,
+          runs: queues.map(() => ({ runner: 'claude', model: 'default', start: 'now' })),
+        });
+        Object.assign(s, {
+          queueHealth: () =>
+            queues.map((queue) => ({
+              queue,
+              state: 'waiting',
+              batch: null,
+              wait: 'waits for your queue card',
+              causes: ['card'],
+              since: null,
+              action: null,
+              approval: `invented-card-${queue}`,
+            })),
+        });
+      },
+    });
+    const river = `document.querySelector('[data-testid="wg-river"]')`;
+    const line = `${river}.querySelector('[data-testid="rv-phone-states"]')`;
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        await fixture.open(b);
+        await until(`${w.approval}.test(${river}.querySelector('.bx-rv-cols')?.textContent ?? '')`, 5000);
+        assert.equal(await evaluate(`!!${line}`), false, 'the wide window has its queue heads');
+        await page('Emulation.setDeviceMetricsOverride', PHONE);
+        await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+        // The queues whose tab opens on no batch.
+        const empty = /** @type {string[]} */ ([]);
+        const tabs = `[...${river}.querySelectorAll('.bx-rv-queue-tabs [role="tab"], bx-river [role="tab"]')].filter((e) => /^Q-/.test(e.textContent.trim()))`;
+        const names = /** @type {string[]} */ (
+          await evaluate(`[...new Set(${tabs}.map((e) => e.textContent.trim()))]`)
+        );
+        for (const name of names) {
+          await evaluate(`${tabs}.find((e) => e.textContent.trim() === '${name}').click()`);
+          await until(
+            `${tabs}.find((e) => e.textContent.trim() === '${name}').getAttribute('aria-selected') === 'true'`,
+            5000,
+          );
+          await evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+          if (!(await evaluate(`${river}.querySelectorAll('bx-batch-band').length`))) empty.push(name);
+        }
+        assert.ok(empty.length > 0 && empty.length < names.length, `some queues hold no batch: ${empty} of ${names}`);
+        await until(`!!${line} && ${line}.checkVisibility()`, 5000);
+        const said = /** @type {string} */ (await evaluate(`${line}.textContent.replace(/\\s+/g, ' ').trim()`));
+        assert.match(said, w.approval);
+        assert.deepEqual(said.match(/Q-\d+/g), empty, 'only the queues without a card to say it');
+        assert.ok(await evaluate(`${line}.scrollWidth <= ${line}.clientWidth + 1`), 'the line reads whole');
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(
+          await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+          { violations: [], undecided: [] },
+        );
+      });
+    } finally {
+      fixture.close();
+    }
+  });
+}
