@@ -449,17 +449,25 @@ export function jobReadHookOutput(tool: unknown, input: unknown, worktree: strin
   };
 }
 
-/** B-561: the tools of the `claude` CLI that start a helper agent; `Task` is Agent's name before Claude Code 2.1.63. */
-export const HELPER_TOOLS = ['Agent', 'Task', 'Workflow', 'Skill'] as const;
+/**
+ * B-561: the tools of the `claude` CLI that start a helper agent, or a prompt later; `Task` is Agent's name before Claude
+ * Code 2.1.63.
+ */
+export const HELPER_TOOLS = ['Agent', 'Task', 'Workflow', 'Skill', 'CronCreate', 'ScheduleWakeup'] as const;
 
 /**
  * B-561 (owner 2026-12-22): the `PreToolUse` decision for a helper: only Explore, the search helper, starts. An
  * allow-list, so a new built-in, project or plugin type stays refused. Workflow starts helpers of its own, and so do some
  * built-in skills (code-review, review), with no Agent call; a Skill call does not say which, so every skill is refused.
+ * Explore may name no model: the ledger files its cost under the job's own.
  */
 export function jobHelperHookOutput(tool: unknown, input: unknown) {
-  const ok =
-    (tool === 'Agent' || tool === 'Task') && (input as { subagent_type?: unknown } | null)?.subagent_type === 'Explore';
+  const call = (tool === 'Agent' || tool === 'Task' ? input : null) as {
+    subagent_type?: unknown;
+    model?: unknown;
+  } | null;
+  const explore = call?.subagent_type === 'Explore';
+  const ok = explore && call.model === undefined;
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse' as const,
@@ -468,7 +476,11 @@ export function jobHelperHookOutput(tool: unknown, input: unknown) {
         ? 'Explore, the search helper.'
         : tool === 'Skill'
           ? 'Skills cannot run in a NERV job, since some start a helper of their own: do this work yourself.'
-          : 'A NERV job starts only the Explore helper (Agent with subagent_type Explore): do this work yourself.',
+          : tool === 'CronCreate' || tool === 'ScheduleWakeup'
+            ? 'A NERV job schedules nothing for later: do this work now.'
+            : explore
+              ? 'In a NERV job Explore runs without a model of its own: start it again without a model.'
+              : 'A NERV job starts only the Explore helper (Agent with subagent_type Explore): do this work yourself.',
     },
   };
 }
@@ -502,7 +514,7 @@ export function jobCliSettings(worktree: string): string {
           matcher: READ_TOOLS.join('|'),
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
         },
-        // B-561: and starts no helper but Explore.
+        // B-561: and starts no helper but Explore, now or later.
         {
           matcher: HELPER_TOOLS.join('|'),
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
