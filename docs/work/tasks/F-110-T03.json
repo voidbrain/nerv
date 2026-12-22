@@ -59,5 +59,12 @@
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-109-T03",
+      "kind": "distinct",
+      "why": "F-109-T03 is the pilots' cards and their one Apply; this step is the panel of the chosen settings. Their owner checks read alike, on different panels."
+    }
   ]
 }
