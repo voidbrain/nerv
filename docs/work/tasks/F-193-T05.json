@@ -9,10 +9,12 @@
     "For a request with several parts Misato drafts a plan (pieces, dependencies, the pilot of each) and shows it as one approval card in chat and the app; nothing runs before the owner approves; a small request keeps today's path (one pilot advises, Misato acts)",
     "Italian and English; tests failing first, including a request that must stay single-step",
     "The service calls OrchestrationStore.recover() at its start and starts the runner for approved plans (owner 2026-12-21 in chat: T05 wires recover() at service start; F-193-T08's restart test proves it)",
-    "2026-12-22 (coordinator): no longer waits on F-193-T04 being closed. Built on #2367's branch, and both land together: #2367 cannot pass check:conventions until this step uses its reviewedPiece. On the same branch it comes after the coder and reviewer turns (F-193-T13) and their security review, and is not made ready before that."
+    "2026-12-22: its own PR, after #2367 has landed with F-193-T04 and F-193-T13, which build the runner in the service without starting it; this step starts it. Owner 2026-12-22 in chat: \"ok\" to 4 h.",
+    "Start condition (owner, 2026-12-22): starts only after the River work (F-238-T04) and the printer work (F-087-T11, F-087-T16) have landed; stays planned until then."
   ],
   "dependsOn": [
-    "F-193-T03"
+    "F-193-T04",
+    "F-193-T13"
   ],
   "resources": [
     "AGENTS.md"
