@@ -146,6 +146,15 @@ export class Session {
     return data;
   }
 
+  /** B-468: an image fetched with the bearer token, as a blob address an `<img>` can show. `path` is an `/api/…` address. */
+  async blobUrl(path: string): Promise<string> {
+    const response = await this.deps.fetch(path, {
+      headers: { Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
+    });
+    if (!response.ok) throw new RequestError(response.status, 'Request failed');
+    return URL.createObjectURL(await response.blob());
+  }
+
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
   end(): void {
     const device = this.paired();

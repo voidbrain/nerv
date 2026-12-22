@@ -14,6 +14,7 @@ import { BaseSwitcher } from './base-switcher.ts';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
 import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
+import { withLoadablePhotos } from './surface-photos.ts';
 /**
  * The simple workspace page (the owner's "Nodo", route `/`): sign-in, status card, reminders and inbox, doctor view,
  * push toggle and push to talk. F-130-T15 maps each part to the step that reuses, keeps or retires it; F-130-T16 makes
@@ -62,6 +63,10 @@ export class Nodo {
   );
   /** The status card reads "Stato: ok" / "Status: ok" (owner 2026-11-27: a bare "ok" said nothing). */
   surfaceLabels = computed<SurfaceLabels>(() => ({ status: { status: this.t().surfaceStatus } }));
+  /** B-468: a recipe card's photos load through the bearer token before the card is shown (an `<img>` sends none). */
+  async showSurface(s: unknown) {
+    this.customSurface.set(await withLoadablePhotos(s, (url) => this.session.blobUrl(url)));
+  }
   /** Kept for the browser test: a rejected payload and the reason, newest last. */
   onSurfaceRejected(reason: string) {
     const w = window as unknown as { __nervSurfaceRejections?: { reason: string; raw: unknown }[] };
@@ -312,7 +317,7 @@ export class Nodo {
     }
     if (typeof window !== 'undefined') {
       (window as unknown as { __nervSetSurface?: (s: unknown) => void }).__nervSetSurface = (s: unknown) =>
-        this.customSurface.set(s);
+        void this.showSurface(s);
       (window as unknown as { __nervApp?: Nodo }).__nervApp = this;
       (window as unknown as { __nervTogglePush?: () => Promise<void> }).__nervTogglePush = () => this.togglePush();
       if (pushAvailable()) this.pushSupported.set(true);
