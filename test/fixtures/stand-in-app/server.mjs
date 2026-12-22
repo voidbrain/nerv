@@ -4,6 +4,11 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const { id, version } = JSON.parse(readFileSync(new URL('app.json', import.meta.url), 'utf8'));
+const PAGE = `<!doctype html><title>Stand-in</title><h1>Stand-in</h1><script>
+const ping = () => document.visibilityState === 'visible' && fetch('/used', { method: 'POST' });
+ping();
+setInterval(ping, 60_000);
+</script>`;
 let lastUse = new Date().toISOString();
 
 const server = createServer((req, res) => {
@@ -14,10 +19,15 @@ const server = createServer((req, res) => {
   } else if (req.method === 'GET' && req.url === '/app/health') {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ app: id, version, lastUse, busy: false }));
+  } else if (req.method === 'POST' && req.url === '/used') {
+    // The page's ping. Only this app's own page or a tool makes a use, never another site or another port.
+    if ((req.headers['sec-fetch-site'] ?? 'same-origin') === 'same-origin') lastUse = new Date().toISOString();
+    res.writeHead(204).end();
   } else if (req.method === 'GET' && req.url === '/') {
-    lastUse = new Date().toISOString();
+    // No frame: a hidden one on another site would ping as this page does.
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end('<!doctype html><title>Stand-in</title><h1>Stand-in</h1>');
+    res.end(PAGE);
   } else res.writeHead(404).end();
 });
 server.listen(Number(process.env.STANDIN_PORT ?? 4390), '127.0.0.1', () => console.log(server.address().port));

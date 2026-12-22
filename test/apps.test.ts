@@ -16,7 +16,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -264,6 +264,19 @@ test('F-265-T03: a link or a file others can write is refused', posix, async (t)
   renameSync(join(base, 'app'), join(p.userHome, 'real-app'));
   symlinkSync(join(p.userHome, 'real-app'), join(base, 'app'));
   await assert.rejects(add(p), /is a link/);
+});
+
+test('F-265-T03: Node may be named by a package manager’s link', posix, async (t) => {
+  const p = place(t);
+  mkdirSync(join(p.userHome, 'opt/bin'), { recursive: true });
+  const link = join(p.userHome, 'opt/bin/node');
+  symlinkSync(process.execPath, link);
+  const program = join(p.userHome, '.standin/app/server.mjs');
+  installStandIn(p.userHome, {
+    keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
+  });
+  await add(p);
+  assert.equal(readApps(p.home).size, 1);
 });
 
 test('F-265-T03: app.json is refused with the field named', posix, async (t) => {
@@ -568,8 +581,22 @@ test('F-265-T03: the stand-in app answers its health and ends on SIGTERM', posix
   });
   try {
     const [line] = (await once(child.stdout, 'data')) as [Buffer];
-    const health = await readHealth(Number(String(line).trim()), 'standin');
+    const port = Number(String(line).trim());
+    const health = await readHealth(port, 'standin');
     assert.equal(health?.version, '1.2.0');
+    const page = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'none'");
+    // node:http, because fetch sets its own Sec-Fetch headers.
+    const ping = async (site?: string) => {
+      const req = request({ port, host: '127.0.0.1', method: 'POST', path: '/used', agent: false });
+      if (site) req.setHeader('Sec-Fetch-Site', site);
+      req.end();
+      const [res] = (await once(req, 'response')) as [IncomingMessage];
+      res.resume();
+      return (await readHealth(port, 'standin'))?.lastUse;
+    };
+    for (const site of ['cross-site', 'same-site', 'none']) assert.equal(await ping(site), health?.lastUse, site);
+    assert.notEqual(await ping('same-origin'), health?.lastUse);
   } finally {
     const ended = once(child, 'exit');
     child.kill('SIGTERM');

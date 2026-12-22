@@ -66,14 +66,19 @@ An app `<id>` has:
 It holds nothing else: no data, folder, name or key.
 
 - `lastUse` is the last request a person's page or a tool made; the health question never counts, and at the start it is the start time. **Assumption, not asked to the owner:** a page counts as use only while its tab is visible (it then pings its own app once a minute) or a change is being saved. A forgotten hidden tab does not keep an app running; when the owner comes back to it, the page says that the app has stopped and to open it from NERV.
+- **Only the app's own opened page, or a tool, makes a use.** A request that a browser marks as coming from anywhere else (`Sec-Fetch-Site` other than `same-origin`) never moves `lastUse`, also when it is answered: an image or a link on another site must not keep an app awake. Another port of this Mac counts as elsewhere too, NERV's page included; after NERV's Open, the opened page makes the use itself. A request without that header comes from a tool and counts.
 - `busy` is true while stopping would lose something: a change not saved yet, an upload, a running export. The app's server sets it when the change begins and clears it when it is saved. It never depends on pings, so it stays true if the browser freezes the tab. The page saves changes soon after they are made, so `busy` is short.
+- **Allowed exception: edits that only the open tab holds.** An app whose page saves on a button may leave them out of `busy` (Blueprints does), if its page keeps them after the app has stopped, warns before the tab is left or reloaded, says that the app has stopped, and can save them once the app runs again. A save in progress is `busy` for every app. NERV cannot know of such edits, so what it says after a Stop holds for every app ("Start, Stop, idle stop").
 
 What each app promises:
 
 - It listens on 127.0.0.1 only, on its own port, and answers only a loopback `Host`. It refuses a change, and any answer with the owner's data, to a request that a browser marks as coming from another site. The process launchd starts is the one that listens, not a child of it.
+- Every page it answers has the header `Content-Security-Policy: frame-ancestors 'none'`. Otherwise a hidden frame on another site would load the real page, whose pings are same-origin and count as use. NERV needs no exception: it opens an app in its own tab and never shows one in a frame. If it ever should, each app would name NERV's one local address there instead of `'none'`, and this page and its security review change first.
 - On SIGTERM it finishes the write in hand, closes its data and ends within 20 seconds; then launchd kills it.
 - An install never deletes or changes the owner's data without a snapshot taken first; Hobo's installer is the model. A version whose data is `elsewhere` writes nothing, at a start or later, that the version before cannot read; each such app has a test that the previous version reads what the new one wrote.
 - An uninstall leaves the data.
+- **An install, an update or an uninstall deletes only a folder it has proved to be its own**: a real folder, no link, whose `app.json` has the app's id, or that the app's own launchd file runs from. A name such as `app` or `versions` proves nothing. What it cannot prove it leaves, and says so. NERV's own deletions ("Update") follow the same rule: a version folder needs the id and, in `versions`, the commit of its name; a half-built `.new` folder or snapshot is deleted only when the record of an update names it.
+- An installer refuses a data folder that is, holds or lies inside `~/.<id>/app` or `~/.<id>/versions`, where a version's end would delete it.
 
 ## Ports
 
@@ -111,7 +116,7 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 **What the launchd file may hold.** Checked at registration and again before each start:
 
-- Its program is a Node binary by absolute path (a package manager's link to it is allowed; the program itself is the owner's or the system's and not writable by others), followed by one file inside the version folder and nothing else. No shell, `env`, `osascript` or other program, no Node flag before that file.
+- Its program is a Node binary by absolute path (a package manager's link to it is allowed, such as Homebrew's `/opt/homebrew/opt/node/bin/node`, which stays valid when Node is updated; the program itself is the owner's or the system's and not writable by others), followed by one file inside the version folder and nothing else. No shell, `env`, `osascript` or other program, no Node flag before that file.
 - Only these keys: `Label`, `ProgramArguments`, `WorkingDirectory`, `EnvironmentVariables`, `RunAtLoad`, `KeepAlive`, `StandardOutPath`, `StandardErrorPath`, `Umask`, `ThrottleInterval`, `ExitTimeOut`, `ProcessType`. `KeepAlive` is only true or false. `ExitTimeOut` is absent or 1 to 20.
 - `WorkingDirectory` is `~/.<id>` or inside it. `StandardOutPath` and `StandardErrorPath` are files directly in `~/.<id>/logs`. Otherwise an app's output could be added to a file such as a shell profile.
 - It is plain XML with only the types these keys need. A comment, a character code, a control character or a repeated key is refused, so NERV and launchd cannot read one file in two ways.
@@ -179,7 +184,9 @@ While the phase is `switch` or `try`, the version folder that the rows below che
 
 **Start.** Lock, fingerprint, launchd file and port checked; a label left loaded without a process is booted out first; then `launchctl bootstrap gui/<uid> <file>`. NERV answers at once and the page asks for the state each second. After 60 seconds without the right answer the card says "Did not start" and names the log; NERV leaves the process for the owner to stop.
 
-**Stop** is `launchctl bootout` of the label. If `busy` is true the page asks once more first: "Clay has something unsaved. Stop anyway?" NERV says "Off" only after launchd no longer lists the label and the port accepts no connection, both within 30 seconds. **That proves** that the program launchd started has ended and that the address no longer answers. It does not prove that:
+**Stop** is `launchctl bootout` of the label. If `busy` is true the page asks once more first: "Clay has something unsaved. Stop anyway?" NERV says "Off" only after launchd no longer lists the label and the port accepts no connection, both within 30 seconds. **That proves** that the program launchd started has ended and that the address no longer answers. After it NERV adds one line, for every app: "If its page is still open with something unsaved, keep that tab: open the app again from here and save there." The same line stands before the tap on Update.
+
+It does not prove that:
 
 - a copy started elsewhere is gone: if the port still answers, the card says "Port in use";
 - the last change was saved: that is the app's promise on SIGTERM, tested in its own project;
