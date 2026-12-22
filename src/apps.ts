@@ -340,9 +340,10 @@ const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(
 const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + sep);
 
 /**
- * Another program's launchd file as plain words, read once from start to end as XML is: comments left out, CDATA and
+ * Another program's launchd file as plain words, read once from start to end: comments left out, CDATA and
  * character codes as the text they stand for. `sure` is false when a mark is not closed or not one of these (a file
  * can define words of its own); such a mark hides nothing, its text stays.
+ * F-265-T13: a comment mark in a processing instruction, a quoted name or an attribute is still taken for a comment.
  */
 function plainWords(file: string): { words: string; sure: boolean } {
   const text = file.replaceAll('\0', '');

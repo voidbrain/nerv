@@ -1,6 +1,6 @@
 // F-265-T03: puts the stand-in app in a home folder as an installed app would be: the built copy in ~/.standin/app and
 // its launchd file. It writes files only and never talks to launchd.
-import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FILES = ['app.json', 'server.mjs'];
@@ -13,13 +13,16 @@ interface StandIn {
   keys?: Record<string, string | null>;
 }
 
+/** A Node of the scratch home's own: the one that runs the tests can be writable by others, as on CI, which NERV refuses. */
+export const standInNode = (home: string): string => join(home, 'bin/node');
+
 /** The launchd file's text; `keys` replaces or adds raw XML values by key, null leaves a key out. */
 export function standInAgent(home: string, { runs = 'on-demand', folder = 'app', keys = {} }: StandIn = {}): string {
   const base = join(home, '.standin');
   const text = (v: string) => `<string>${v.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</string>`;
   const all: Record<string, string | null> = {
     Label: text('com.voidbrain.standin'),
-    ProgramArguments: `<array>${text(process.execPath)}${text(join(base, folder, 'server.mjs'))}</array>`,
+    ProgramArguments: `<array>${text(standInNode(home))}${text(join(base, folder, 'server.mjs'))}</array>`,
     WorkingDirectory: text(base),
     EnvironmentVariables: `<dict><key>STANDIN_PORT</key>${text('4390')}</dict>`,
     RunAtLoad: '<true/>',
@@ -48,6 +51,9 @@ export function installStandIn(
   const version = join(base, folder);
   for (const dir of [version, join(base, 'logs'), join(home, 'Library/LaunchAgents')])
     mkdirSync(dir, { recursive: true, mode: 0o755 });
+  const node = standInNode(home);
+  mkdirSync(join(home, 'bin'), { recursive: true, mode: 0o755 });
+  if (!existsSync(node)) writeFileSync(node, '', { mode: 0o755 });
   for (const file of FILES) {
     cpSync(join(import.meta.dirname, file), join(version, file));
     chmodSync(join(version, file), 0o644);

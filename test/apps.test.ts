@@ -21,7 +21,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { installStandIn, standInAgent } from './fixtures/stand-in-app/install.ts';
+import { installStandIn, standInAgent, standInNode } from './fixtures/stand-in-app/install.ts';
 import { parseAgentFile } from '../src/apps-plist.ts';
 import { APPS_FILE, inspectApp, readApps, writeApps, type AppsPlace } from '../src/apps.ts';
 import { appRows, readHealth, stateOf, type AppFacts, type AppWork, type Probes } from '../src/apps-state.ts';
@@ -77,7 +77,7 @@ function probes(p: AppsPlace, fake: Fake): Probes {
         if (fake.launchctl) return { status: fake.launchctl, out: '' };
         const l = fake.loaded;
         if (!l) return { status: 113, out: '' };
-        const argv = l.args ?? [process.execPath, join(p.userHome, '.standin/app/server.mjs')];
+        const argv = l.args ?? [standInNode(p.userHome), join(p.userHome, '.standin/app/server.mjs')];
         return {
           status: 0,
           out: `${args[1]} = {\n\tpath = ${l.path}\n\tstate = x\n\targuments = {\n${argv.map((a) => `\t\t${a}`).join('\n')}\n\t}\n${l.pid ? `\tpid = ${l.pid}\n` : ''}}\n`,
@@ -256,7 +256,7 @@ test('F-265-T03: a Node link moved while the question waits is not registered', 
   mkdirSync(join(p.userHome, 'other'));
   writeFileSync(join(p.userHome, 'other/node'), '', { mode: 0o755 });
   const link = join(p.userHome, 'node');
-  symlinkSync(process.execPath, link);
+  symlinkSync(standInNode(p.userHome), link);
   const program = join(p.userHome, '.standin/app/server.mjs');
   installStandIn(p.userHome, {
     keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
@@ -273,7 +273,7 @@ test('F-265-T03: each rule on the launchd file refuses', posix, async (t) => {
   const p = place(t);
   const s = (v: string) => `<string>${v}</string>`;
   const base = join(p.userHome, '.standin');
-  const node = s(process.execPath);
+  const node = s(standInNode(p.userHome));
   const file = s(join(base, 'app/server.mjs'));
   mkdirSync(join(p.userHome, 'elsewhere'));
   writeFileSync(join(p.userHome, 'elsewhere/server.mjs'), '');
@@ -340,14 +340,14 @@ test('F-265-T03: Node may be named by a package manager’s link', posix, async 
   const p = place(t);
   mkdirSync(join(p.userHome, 'opt/bin'), { recursive: true });
   const link = join(p.userHome, 'opt/bin/node');
-  symlinkSync(process.execPath, link);
+  symlinkSync(standInNode(p.userHome), link);
   const program = join(p.userHome, '.standin/app/server.mjs');
   installStandIn(p.userHome, {
     keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
   });
   const io = terminal(p, 'standin');
   await runApps(['add', 'standin'], io.io);
-  assert.ok(io.text().includes(realpathSync(process.execPath)), 'what the link leads to is shown');
+  assert.ok(io.text().includes(realpathSync(standInNode(p.userHome))), 'what the link leads to is shown');
   assert.equal(readApps(p.home).size, 1);
   rmSync(link);
   symlinkSync('/bin/sh', link);
@@ -675,7 +675,7 @@ test('F-265-T03: another version folder is Changed, unless this update put it th
   });
   assert.equal((await row(p, {})).state, 'changed');
   const back = { since: '2026-12-22T14:05:00.000Z', folder: '/h/.standin/set-aside' };
-  const args = [process.execPath, join(p.userHome, '.standin', folder, 'server.mjs')];
+  const args = [standInNode(p.userHome), join(p.userHome, '.standin', folder, 'server.mjs')];
   const good = { loaded: { path: agent, pid: PID, args }, listeners: [ours], health: healthy };
   assert.equal((await row(p, good, { unfinished: { phase: 'try', folder, back } })).state, 'running');
   const failed = await row(p, {}, { unfinished: { phase: 'try', folder, back } });

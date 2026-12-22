@@ -25,7 +25,7 @@ import { inspectApp, readApps, writeApps, type AppsPlace } from '../src/apps.ts'
 import type { Probes } from '../src/apps-state.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
-import { installStandIn } from './fixtures/stand-in-app/install.ts';
+import { installStandIn, standInNode } from './fixtures/stand-in-app/install.ts';
 
 const posix = { skip: process.platform === 'win32' ? 'POSIX file owners and modes' : false };
 const PID = 777;
@@ -111,7 +111,9 @@ function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand'): Mac {
       if (verb === 'print') {
         assert.equal(target, label);
         if (!m.loaded) return { status: 113, out: '' };
-        const argv = [process.execPath, join(userHome, '.standin/app/server.mjs')].map((a) => `\t\t${a}\n`).join('');
+        const argv = [standInNode(userHome), join(userHome, '.standin/app/server.mjs')]
+          .map((a) => `\t\t${a}\n`)
+          .join('');
         const pid = m.loaded.pid ? `\tpid = ${m.loaded.pid}\n` : '';
         return { status: 0, out: `x = {\n\tpath = ${m.loaded.path}\n\targuments = {\n${argv}\t}\n${pid}}\n` };
       }
