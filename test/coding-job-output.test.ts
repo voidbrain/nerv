@@ -243,6 +243,18 @@ describe('F-090-T10 redaction', () => {
     );
   });
 
+  it('B-550-T04: a long JSON value with a quote in it stays hidden when the text ends before its closing quote', () => {
+    const text = `${'word '.repeat(700)}${JSON.stringify({ password: `ab"${x.repeat(80)}`, other: 'shown' })}\n`;
+    const out = new JobOutput();
+    for (const chunk of text.match(/[^]{1,900}/g)!) {
+      out.append(chunk);
+      assert.doesNotMatch(out.read(0).text, /inventedI/);
+    }
+    assert.equal(out.read(0).text, redactOutput(text));
+    for (let end = 3600; end < text.length; end += 7)
+      assert.doesNotMatch(redactOutput(text.slice(0, end)), /inventedI/);
+  });
+
   it('B-550-T04: odd JSON inside JSON is read at once, whole and in the live output', () => {
     const start = '\\"key\\": \\"a';
     for (const [first, part] of [
