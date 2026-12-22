@@ -131,6 +131,7 @@ describe('B-099-T02: EVA jobs as a dedicated job user', () => {
             'const e=process.env;console.log(JSON.stringify([e.HTTP_PROXY,e.HTTPS_PROXY,e.https_proxy,e.SECRET]))',
           ],
           jobUser: { name: '_testjob', sharedRoot: shared, sudoPath: sudo, psPath: fake.ps },
+          nervStateDir: bin, // F-265-T10: a job with a network names NERV's home
           scrollsEgressAllow: ['example.com:443'],
         });
         assert.equal(r.exitCode, 0, r.stderr);

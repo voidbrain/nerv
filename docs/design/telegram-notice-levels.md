@@ -1,6 +1,6 @@
 # Telegram notice levels (F-249-T01)
 
-2026-12-22, read from `src/` at `3db74a3c1`. Status: decided by the owner on 2026-12-22. F-249-T02 builds the levels.
+2026-12-22, read from `src/` at `3db74a3c1`. Status: decided by the owner on 2026-12-22. F-249-T02 built the levels (`src/notice-levels.ts`); the line numbers are from before it.
 
 **Decision (owner, 2026-12-22):** "Telegram list ok" and "telegram list ok", answering "Is the Telegram list OK with my
 two changes: 'update available' sent at once, and 'job failed' sent at once for jobs you started by hand?". Against the
@@ -9,7 +9,7 @@ for a queue's job. Every other level is as proposed.
 
 | Level | What it means | What Telegram gets |
 |---|---|---|
-| **important** | the owner must act, something is broken, or the owner set this reminder or timer | at once |
+| **important** | the owner must act, something is broken, or the owner set this reminder or timer | at once: the phone first, Telegram after 10 minutes unopened |
 | **info** | an outcome, a recovery, or a problem NERV retries itself | the daily digest; the dashboard at once |
 | **debug** | a trace of what NERV is doing | only with the setting at `all`; the dashboard always |
 
@@ -56,6 +56,7 @@ for a queue's job. Every other level is as proposed.
 | No. | Notice | Example | Sender | Level | Why |
 |---|---|---|---|---|---|
 | 18 | Update failed, is uncertain, or its result cannot be read | "⚠️ Update abc1234 failed: …" | `update-scheduler.ts:320`, `updater-result.ts:87` | **important** | NERV may be down or on an old copy |
+| 18b | An update left NERV stopped; the updater sends it to Telegram itself, as NERV is off (B-555-T02) | "⚠️ NERV is stopped on BASE-01: its update did not finish…" | `updater-notice.ts` | **important** | nothing else can say it |
 | 19 | Update applied, refused with a next try, or skipped | "✅ Update abc1234 applied…" | `update-scheduler.ts:320`, `updater-result.ts:87` | info | an outcome |
 | 20 | Update available, applied at 03:00 by default unless "wait"; notify only; cancelled | "🔄 Update abc1234 available…" | `update-scheduler.ts:368`, `update-scheduler.ts:351`, `update-scheduler.ts:289` | **important** | the owner can still say "wait" before it is applied |
 | 21 | Applying now; update started | "🔄 Applying update abc1234 now…" | `update-scheduler.ts:300`, `update-scheduler.ts:320` | debug | 18 or 19 follows |
@@ -102,8 +103,20 @@ The quiet-hours digest of coding jobs (`telegram.ts:1121`) sends 35 to 42 as one
 | 45 | What a lander run landed | "Lander for nerv landed #12, #13…" | `lander.ts:438` | info | an outcome |
 | 46 | Lander waits for another one | "Lander for nerv is waiting…" | `lander.ts:400` | debug | tries again alone |
 
-Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
-38 (a queue's job), 39, 40, 44, 45. Debug: 21, 22, 32, 33, 41, 42, 46.
+### Added after the list was approved
+
+F-249-T02 gave these the level of the closest notice above; the owner has not been asked about them one by one.
+
+| No. | Notice | Example | Sender | Level | Why |
+|---|---|---|---|---|---|
+| 47 | Update moved to the next apply hour because the hour was missed (B-526) | "Update abc1234 was not applied…" | `update-scheduler.ts` | **important** | as 20: the owner can still say "wait" |
+| 48 | Update time could not be saved (B-526); once per start of NERV, until it can be saved | "… could not be saved…" | `update-scheduler.ts` | **important** | nothing is installed until it is fixed |
+| 49 | Queues start nothing because GitHub is busy (F-260-T01): once after 1 h, once more after 2 h; one for all queues | "The queues start nothing since 10:15 because GitHub is busy…" | `queue-supervisor.ts` | info after 1 h; **important** after 2 h | as 29: resumes alone, and over 2 h work stands still, as 25 |
+| 50 | The daily digest failed for a whole day, also when `config.json` cannot be read; once, and a line on Health | "The daily digest of notices failed for a whole day…" | `failure-tracker.ts` (called in `store.ts`) | **important** | info notices reach no phone until it works; "works again" is info, as 17 |
+| 51 | A landing the owner asked for himself was refused, failed or waits for something he must do (B-538-T02) | the texts of 43 and 44 | `lander.ts` | **important** | it needs the owner; sent at once, also in quiet hours. One that landed stays 45, info |
+
+Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
+38 (a queue's job), 39, 40, 44, 45, 49 (after 1 h). Debug: 21, 22, 32, 33, 41, 42, 46.
 
 ## The two changes
 
@@ -111,7 +124,21 @@ Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (start
   after the update, too late to say "wait" from the phone. The cost is up to one message a day.
 - **38, a failed job.** A queue's job is retried, and 23 is sent when the queue is stuck. A job the owner started by hand
   has no queue behind it, so its failure is sent at once. The decision does not name a lane's job: F-249-T02 treats it
-  as info, because 36 is sent when the lane stops.
+  as info, because 36 is sent when the lane stops. The changes the owner asks for on a queue's job count as started by hand.
+
+## Phone push and the digest
+
+**Decision (owner, 2026-12-22):** the owner wrote "i see web push on safari (authorized) too every telegram notif". The
+push-first rule was explained, with the question whether to build it this way; the answer was "ok":
+
+- Important notices keep the F-004-T09 rule of 2026-11-25: push first, a Telegram copy after 10 minutes if the push was
+  not opened and the item not read.
+- The daily digest goes to Telegram only, once, with no push and no second copy.
+- Info and debug notices go to neither channel one by one.
+- Coding-job notices go to Telegram only, as before; their level applies there and they get no push.
+
+Counts from the live database for the 7 days before: 627 brief notices pushed, 602 of them also sent to Telegram about
+10 minutes later, and 463 coding-job notices on Telegram only.
 
 ## Not in the list
 

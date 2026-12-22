@@ -24,7 +24,9 @@ import { slicedPlate } from './fixtures/print-meshes.ts';
 // its own printer.start card only for exactly that action, once, before it expires, from a base in prints.accept.
 // Invented bases, paths and ids only; no printer, no network.
 
+// B-497-T03: the slicing base raises a card only for a file in its own prints-out; withBases writes this one there.
 const PRINT = { gcode3mfPath: '/neutral/parts/foot-left.gcode.3mf', material: 'PLA' };
+const OTHER = { ...PRINT };
 
 /** The slicing base's store; the authority check reads enrolled bases from the Kaji registry, and these tests are about
  * the approval, not enrollment. */
@@ -47,6 +49,10 @@ function withBases(
     join(slicerHome, 'config.json'),
     JSON.stringify({ base: { id: 'NERV-02', name: 'Slicer' }, prints: { accept: ['NERV-01'], ...prints } }),
   );
+  mkdirSync(join(slicerHome, 'prints-out'));
+  PRINT.gcode3mfPath = join(slicerHome, 'prints-out', 'foot-left.gcode.3mf');
+  OTHER.gcode3mfPath = join(slicerHome, 'prints-out', 'foot-right.gcode.3mf');
+  for (const { gcode3mfPath } of [PRINT, OTHER]) writeFileSync(gcode3mfPath, slicedPlate(['PLA']));
   const main = new Store(join(mainHome, 'nerv.sqlite'), undefined, { home: mainHome });
   let slicer = openSlicer(slicerHome);
   const reopen = () => {
@@ -149,7 +155,7 @@ describe('F-121-T09: one approval covers printer.start on the slicing base', () 
   it('changed arguments are refused', async () => {
     await withBases(async (main, slicer) => {
       const item = approvedKajiRun(main, PRINT);
-      ownCard(await receive(slicer, 'NERV-01', 'printer.start', { ...PRINT, material: 'TPU' }, item.approval));
+      ownCard(await receive(slicer, 'NERV-01', 'printer.start', OTHER, item.approval));
     });
   });
 
@@ -275,7 +281,6 @@ describe('F-121-T09: one approval covers printer.start on the slicing base', () 
     const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
     await withBases(
       async (main, slicer, home) => {
-        mkdirSync(join(home, 'prints-out'));
         const plate = join(home, 'prints-out', 'neutral-foot-tpu.gcode.3mf');
         writeFileSync(plate, slicedPlate(['TPU']));
         writePrinterAccessCode(home, 'ab12cd34');

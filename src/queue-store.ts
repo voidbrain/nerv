@@ -839,19 +839,32 @@ export class QueueStore {
   }
 
   /**
-   * The steps the queue's next freeze takes (named, carried, then fresh), the notes on what it left out, and (B-435-T04)
-   * why, when it takes none. Reads only.
+   * The steps no freeze may take now, each with why: another queue's batch, done in the week, an open PR, a night's
+   * draft, a skip that still holds. For `queue`'s own next batch (its own open and skipped steps follow plan()'s rules),
+   * or with no `queue` for a lane (F-223-T08), where every queue counts. Reads only.
    */
-  private plan(
-    queue: number,
-    last: QueueBatch | null,
+  heldSteps(
     nodes: readonly WorkGraphNode[],
     now: Date,
-    unreleased: ReadonlyMap<string, string>,
-    named: readonly string[],
-    openPrs: ReadonlyMap<string, number> = new Map(),
-    undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
-  ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
+    {
+      queue,
+      last = null,
+      openPrs = new Map(),
+      isNamed = () => false,
+    }: {
+      queue?: number;
+      last?: QueueBatch | null;
+      openPrs?: ReadonlyMap<string, number>;
+      /** The owner named the step on the run: a first skip of it no longer holds, and it is in `freed`. */
+      isNamed?: (id: string) => boolean;
+    } = {},
+  ): {
+    taken: Set<string>;
+    held: Map<string, StuckReason>;
+    takenBy: Map<string, string>;
+    unchanged: Map<string, string>;
+    freed: string[];
+  } {
     const taken = new Set<string>();
     // B-435-T04: why each held step is held, for the stuck card.
     const held = new Map<string, StuckReason>();
@@ -904,21 +917,13 @@ export class QueueStore {
       taken.add(step);
       if (!held.has(step)) held.set(step, { kind: 'night', step });
     }
-    const carry: string[] = [];
-    const notes: string[] = [];
-    const earlier = new Set(
-      (this.db.prepare('SELECT step FROM queue_steps WHERE queue = ?').all(queue) as { step: string }[]).map(
-        (r) => r.step,
-      ),
-    );
     // B-445-T01: a step whose latest skip, in any queue, still holds stays out; the owner naming it on the run frees a
     // first such skip (a second one in a row with nothing changed waits for a change or a hand freeze).
-    const node = new Map(nodes.map((n) => [n.id, n]));
-    const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
     const unchanged = new Map<string, string>();
-    for (const h of this.heldSkips(node)) {
+    const freed: string[] = [];
+    for (const h of this.heldSkips(new Map(nodes.map((n) => [n.id, n])))) {
       if (h.skips === 1 && isNamed(h.step)) {
-        earlier.delete(h.step);
+        freed.push(h.step);
         continue;
       }
       unchanged.set(h.step, h.note);
@@ -928,6 +933,34 @@ export class QueueStore {
         takenBy.set(h.step, `skipped in ${queueName(h.queue)} batch ${h.batch} (${h.note}), unchanged since`);
       if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
     }
+    return { taken, held, takenBy, unchanged, freed };
+  }
+
+  /**
+   * The steps the queue's next freeze takes (named, carried, then fresh), the notes on what it left out, and (B-435-T04)
+   * why, when it takes none. Reads only.
+   */
+  private plan(
+    queue: number,
+    last: QueueBatch | null,
+    nodes: readonly WorkGraphNode[],
+    now: Date,
+    unreleased: ReadonlyMap<string, string>,
+    named: readonly string[],
+    openPrs: ReadonlyMap<string, number> = new Map(),
+    undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
+  ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
+    const node = new Map(nodes.map((n) => [n.id, n]));
+    const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
+    const { taken, held, takenBy, unchanged, freed } = this.heldSteps(nodes, now, { queue, last, openPrs, isNamed });
+    const carry: string[] = [];
+    const notes: string[] = [];
+    const earlier = new Set(
+      (this.db.prepare('SELECT step FROM queue_steps WHERE queue = ?').all(queue) as { step: string }[]).map(
+        (r) => r.step,
+      ),
+    );
+    for (const step of freed) earlier.delete(step);
     // B-445-T09: a step this queue itself did (in the week) is refused when named again, with where it was taken.
     const doneHere = new Map(
       (
@@ -1191,6 +1224,13 @@ export class QueueStore {
       .prepare('UPDATE queue_stuck SET reasons = ?, causes = ? WHERE queue = ?')
       .run(JSON.stringify(reasons), JSON.stringify(stuckCauses(reasons)), queue);
     return reasons;
+  }
+
+  /** B-441-T01: why the queue's last freeze found nothing to run, as kept; none when it is in no stuck spell. */
+  keptStuck(queue: number): StuckReason[] {
+    const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
+      { reasons: string } | undefined;
+    return row ? (JSON.parse(row.reasons) as StuckReason[]) : [];
   }
 
   /** B-435-T04: forgets the queue's stuck spell, said or not. */

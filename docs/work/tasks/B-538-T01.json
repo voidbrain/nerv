@@ -4,10 +4,11 @@
   "parent": "B-538",
   "title": "Land one PR with --no-join, and do not ask again for one sent back on the same head",
   "goal": "Land one PR with --no-join, and do not ask again for one sent back on the same head",
-  "status": "implemented",
+  "status": "verified",
   "acceptance": [
     "One PR asked for alone lands through the lander's own train when it needs a full run, and no other PR joins it, with today's lander and the one of project-harness#678; a green PR sent back on its head (its train failed or conflicts, exit 11) is named with the reason and not asked for again until its head changes.",
-    "2026-12-22, implemented, tests first (test/lander-full-run.test.ts, a real-checkout case in test/lander-train.test.ts): src/lander.ts runs one PR with --no-join instead of --one, so a PR that needs a full run lands through a train of its own and no other PR joins it; exit 11 is said in words; src/queue-land.ts names a green PR sent back on its head (exit 3, 8 or 11 with its own checks green) and asks for it again only on a new head; the owner can still ask with github.land_pr. A run GitHub did not answer (exit 1), one stopped by a leftover train branch (exit 9) and one whose own check was running again are asked for again (review of #2399). The four lander test files pass with today's tools/merge-when-green.mjs and with the one of project-harness#678 at cc70f1b7. Two older tests' fake gh now answers 404 for .harness.json, as that lander needs; no assertion changed."
+    "2026-12-22, implemented, tests first (test/lander-full-run.test.ts, a real-checkout case in test/lander-train.test.ts): src/lander.ts runs one PR with --no-join instead of --one, so a PR that needs a full run lands through a train of its own and no other PR joins it; exit 11 is said in words; src/queue-land.ts names a green PR sent back on its head (exit 3, 8 or 11 with its own checks green) and asks for it again only on a new head; the owner can still ask with github.land_pr. A run GitHub did not answer (exit 1), one stopped by a leftover train branch (exit 9) and one whose own check was running again are asked for again (review of #2399). The four lander test files pass with today's tools/merge-when-green.mjs and with the one of project-harness#678 at cc70f1b7. Two older tests' fake gh now answers 404 for .harness.json, as that lander needs; no assertion changed.",
+    "2026-12-22, verified: #2399 merged with train #2411, whose full suite passed; on merged main 29fa648f8 the four lander and queue test files pass (53). Not observed: the live service with project-harness#678's lander."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,5 +40,6 @@
   ],
   "areas": [
     "updates-and-reliability"
-  ]
+  ],
+  "review": "Fresh-context review: CHANGES at 6a3a24d9, then APPROVE at 584805e3 (posted on #2399)"
 }

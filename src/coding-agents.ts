@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -126,6 +127,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'codex') {
     const args = ['exec', '--json', '-C', input.worktree, '--sandbox', 'workspace-write'];
+    // F-265-T10: with a network it reaches every port on this machine; the owner's own Codex settings may turn it on.
+    args.push('-c', 'sandbox_workspace_write.network_access=false');
     // F-185-T20: the queue's server as config overrides (TOML values); the sandbox stays workspace-write.
     if (input.queueMcp)
       args.push(
@@ -294,7 +297,14 @@ export interface AgentRunnerOptions {
   queueMcp?: QueueMcpServer;
 }
 
-const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
+/**
+ * What NERV keeps of an agent's words. B-550-T03: every one of them enters NERV here, so secrets are hidden here, and
+ * before the cut, which could leave half of one.
+ */
+const kept = (s: string, n = 600) => {
+  const text = redactOutput(s);
+  return text.length > n ? '…' + text.slice(-n) : text;
+};
 
 export function createAgentRunner(
   kind: CodingAgentKind,
@@ -337,14 +347,15 @@ export function createAgentRunner(
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       let stdout = '';
-      let stderr = '';
+      // Hidden as it comes, so a secret longer than what is kept of it is never cut in two.
+      const errors = new JobOutput();
       let stopped: string | null = null;
       child.stdout.on('data', (d: Buffer) => {
         stdout += d.toString();
         onOutput?.(d.toString());
       });
       child.stderr.on('data', (d: Buffer) => {
-        stderr = tail(stderr + d.toString(), 4000);
+        errors.append(d.toString());
         onOutput?.(d.toString());
       });
       const stop = (why: string) => {
@@ -382,6 +393,7 @@ export function createAgentRunner(
         );
       });
       child.on('close', (code) => {
+        errors.end();
         const back = done();
         if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
@@ -392,7 +404,7 @@ export function createAgentRunner(
             if (r.limitResetAt !== undefined && r.sessionId)
               return resolve({
                 testPassed: false,
-                testSummary: tail(r.text),
+                testSummary: kept(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.usage ? { usage: r.usage } : {}),
@@ -404,11 +416,11 @@ export function createAgentRunner(
         }
         // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
         const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
-        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${tail(codexLimit)}`));
+        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`));
         if (code !== 0) {
           return resolve({
             testPassed: false,
-            testSummary: `${kind} exit ${code}: ${tail((stdout || stderr).trim())}`,
+            testSummary: `${kind} exit ${code}: ${kept((stdout || errors.read(0).text).trim())}`,
             tokens: 0,
             costUsd: 0,
           });
@@ -417,7 +429,7 @@ export function createAgentRunner(
           const result = parseAgentOutput(kind, stdout);
           resolve({
             testPassed: result.ok,
-            testSummary: tail(result.text),
+            testSummary: kept(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
             ...(result.usage ? { usage: result.usage } : {}),
@@ -426,9 +438,11 @@ export function createAgentRunner(
               : {}),
           });
         } catch (err) {
+          // A JSON error quotes the first characters of the output: too few to know a secret by.
+          const why = err instanceof SyntaxError ? `not JSON: ${kept(stdout.trim())}` : String((err as Error).message);
           resolve({
             testPassed: false,
-            testSummary: `${kind} output could not be read: ${err instanceof Error ? err.message : String(err)}`,
+            testSummary: `${kind} output could not be read: ${why}`,
             tokens: 0,
             costUsd: 0,
           });

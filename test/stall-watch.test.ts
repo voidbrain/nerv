@@ -20,6 +20,7 @@ import {
   stallsView,
   type StallSources,
 } from '../src/stall-watch.ts';
+import type { NoticeLevel } from '../src/notice-levels.ts';
 import { makeServer } from '../src/server.ts';
 import { TelegramApi, TelegramChannel } from '../src/telegram.ts';
 import { fakeBotApi, until, wait } from './fixtures/delivery-fakes.ts';
@@ -124,7 +125,7 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
     }
   });
 
-  it('every stall due in one check goes out as one message; a failed delivery is tried again', async () => {
+  it('the stalls due in one check go out as one message per level (F-249-T02); only a failed delivery is tried again', async () => {
     const store = new Store(':memory:');
     try {
       const ledger = new StallLedger(store.db);
@@ -135,26 +136,30 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
         ],
         unread: [],
       };
-      let fail = true;
-      const run = () =>
+      let fail: NoticeLevel | undefined = 'important';
+      const run = (min: number) =>
         checkStalls({
           ledger,
           scan: async () => scan,
-          notify: async (m) => {
-            if (fail) throw new Error('inbox down');
-            store.addBrief(m, at(0));
+          notify: async (m, level) => {
+            if (fail === level) throw new Error('inbox down');
+            store.addBrief(m, at(min));
           },
           language: 'it',
           timeZone: 'UTC',
-          now: at(0),
+          now: at(min),
         });
-      await assert.rejects(run(), /inbox down/);
+      await assert.rejects(run(0), /inbox down/);
       assert.deepEqual(briefs(store), []);
-      fail = false;
-      assert.deepEqual(await run(), ['overdue:alpha:audit', 'queue:1']);
-      assert.deepEqual(briefs(store), [
-        'Niente si muove:\n• Alpha: audit in ritardo dal 1 dic.\n• La coda prevista per oggi 08:00 non è partita.',
-      ]);
+      const queue = 'Niente si muove:\n• La coda prevista per oggi 08:00 non è partita.';
+      fail = 'info';
+      await assert.rejects(run(0), /inbox down/);
+      assert.deepEqual(briefs(store), [queue]);
+      fail = undefined;
+      // Alone, an info stall waits its batch window (B-454-T02).
+      assert.deepEqual(await run(0), []);
+      assert.deepEqual(await run(30), ['overdue:alpha:audit']);
+      assert.deepEqual(briefs(store).sort(), ['Niente si muove:\n• Alpha: audit in ritardo dal 1 dic.', queue]);
     } finally {
       store.close();
     }
@@ -224,6 +229,77 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
     } finally {
       store.close();
     }
+  });
+
+  describe('one notice per queue and cause', () => {
+    const queue = (causes: string, wait: string): StallScan => ({
+      stalls: [
+        {
+          key: 'idle:queue:1',
+          kind: 'idle',
+          since: T0.toISOString(),
+          what: [wait, 'checks again every minute'],
+          causes: causes.split(' '),
+        },
+      ],
+      unread: [],
+    });
+    const pr = queue('pr-limit', 'alpha has 41 open PRs');
+    const held = queue('repo-held', 'repository alpha busy');
+    const both = queue('pr-limit repo-held', 'alpha has 41 open PRs; repository beta busy');
+    const line = (wait: string) =>
+      `Nothing is moving:\n• Q-01 starts nothing since today 09:00: ${wait}. NERV checks again every minute.`;
+
+    it('says a cause that changes in the same spell once, never one already said, and no false moving again', async () => {
+      const store = new Store(':memory:');
+      try {
+        const ledger = new StallLedger(store.db);
+        assert.deepEqual(await check(store, ledger, () => pr, at(60)), ['idle:queue:1']);
+        assert.deepEqual(await check(store, ledger, () => pr, at(65)), []);
+        // A cause that flips quickly waits until the last notice is 30 minutes old.
+        assert.deepEqual(await check(store, ledger, () => held, at(70)), []);
+        assert.deepEqual(await check(store, ledger, () => pr, at(80)), []);
+        assert.deepEqual(await check(store, ledger, () => held, at(90)), ['idle:queue:1']);
+        // Both causes said: neither coming back nor holding together is news, also after a restart.
+        const restarted = new StallLedger(store.db);
+        assert.deepEqual(await check(store, restarted, () => pr, at(95)), []);
+        assert.deepEqual(await check(store, restarted, () => both, at(125)), []);
+        assert.deepEqual(briefs(store), [line('repository alpha busy'), line('alpha has 41 open PRs')]);
+        // The spell ends once; a new one, past the batch window, says its cause again.
+        await check(store, restarted, () => ({ stalls: [], unread: [] }), at(130));
+        assert.equal(briefs(store)[0], 'Moving again:\n• Q-01 runs again (none since today 09:00).');
+        await check(store, restarted, () => ({ stalls: [], unread: [] }), at(160));
+        assert.deepEqual(await check(store, restarted, () => pr, at(165)), ['idle:queue:1']);
+      } finally {
+        store.close();
+      }
+    });
+
+    it('holds a cause that changes in quiet hours and says it after them; Your turn keeps the line meanwhile', async () => {
+      const store = new Store(':memory:');
+      try {
+        const ledger = new StallLedger(store.db);
+        await check(store, ledger, () => pr, at(60));
+        assert.deepEqual(await check(store, ledger, () => held, at(70), { quiet: () => true }), []);
+        assert.equal(stallsView(ledger, 'en', { now: at(70), timeZone: 'UTC' }).stalls.length, 1);
+        assert.deepEqual(await check(store, ledger, () => held, at(90)), ['idle:queue:1']);
+      } finally {
+        store.close();
+      }
+    });
+
+    it('a queue that clears and comes back inside the batch window is said again only for a new cause', async () => {
+      const store = new Store(':memory:');
+      try {
+        const ledger = new StallLedger(store.db);
+        await check(store, ledger, () => pr, at(60));
+        await check(store, ledger, () => ({ stalls: [], unread: [] }), at(65));
+        assert.deepEqual(await check(store, ledger, () => pr, at(70)), []);
+        assert.deepEqual(await check(store, ledger, () => held, at(90)), ['idle:queue:1']);
+      } finally {
+        store.close();
+      }
+    });
   });
 
   it('an overdue procedure of a repository no queue works on is listed in Your turn, never pushed (B-454-T03)', async () => {

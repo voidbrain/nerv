@@ -1,4 +1,5 @@
 import { keyIdentity } from './kaji.ts';
+import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
 import { validatePilots, type Pilot } from './pilots.ts';
 import { OFFER_NAME, validateTools, type ToolsConfig } from './mcp.ts';
@@ -56,6 +57,8 @@ export interface Config {
   models: Models;
   telegram?: { chatId: number };
   brief?: { at: string };
+  /** F-249-T02: the lowest level of notice sent to the phone and Telegram at once (default `important`). */
+  notices?: { telegramLevel: NoticeSetting };
   instrumentality?: { at: string } | { when: 'idle' };
   base: Base;
   /** B-134: the VAPID subject Web Push sends (default: the project URL). */
@@ -332,6 +335,7 @@ export function readConfig(home: string): Config {
       throw new Error('Invalid brief: {"at": "HH:MM"} in your time zone.');
     config.brief = { at: b.at };
   }
+  if ('notices' in raw) config.notices = validateNotices(raw.notices);
   if ('backup' in raw) config.backup = validateBackup((raw as Record<string, unknown>).backup, home);
   if ('prints' in raw) config.prints = validatePrintsConfig((raw as Record<string, unknown>).prints);
   if ('tools' in raw) {
@@ -664,6 +668,8 @@ export function readTelegramToken(home: string): string | undefined {
 const CONFIG_LOCK_WAIT_MS = 3_000;
 /** A lock older than this was left by a process that stopped mid-save, even if its process id is in use again. */
 const CONFIG_LOCK_STALE_MS = 30_000;
+/** B-557: what Windows answers to an open of the lock while its holder is deleting it. */
+const LOCK_DELETING = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function processAlive(pid: number): boolean {
   try {
@@ -718,7 +724,8 @@ function renameOver(from: string, to: string): void {
 /**
  * B-422-T01: runs `fn` holding config.json.lock (its holder's process id inside), so no two NERV processes (the
  * service, its child processes, a CLI command, a root migration) change config.json at once. A lock left by a process
- * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}.
+ * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}. On Windows a lock being
+ * deleted is waited for the same way (B-557), then its own error is thrown.
  */
 export function withConfigLock<T>(home: string, fn: () => T): T {
   const lock = join(home, 'config.json.lock');
@@ -727,9 +734,12 @@ export function withConfigLock<T>(home: string, fn: () => T): T {
     try {
       fd = openSync(lock, 'wx', 0o600);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (breakStaleLock(lock)) continue;
-      if (Date.now() > until) throw new Error('config.json is being saved by another NERV process: try again.');
+      const { code } = e as NodeJS.ErrnoException;
+      const deleting = process.platform === 'win32' && LOCK_DELETING.has(code ?? '');
+      if (code !== 'EEXIST' && !deleting) throw e;
+      if (!deleting && breakStaleLock(lock)) continue;
+      if (Date.now() > until)
+        throw deleting ? e : new Error('config.json is being saved by another NERV process: try again.');
       pause(10);
       continue;
     }
@@ -974,6 +984,12 @@ export function setLanguage(home: string, value: unknown): { previous: LanguageC
   updateConfig(home, (current) => ({ ...current, language }));
   readConfig(home);
   return { previous, now: language };
+}
+/** F-249-T02: persists the lowest level of notice sent at once, keeping every other field. */
+export function setNoticeLevel(home: string, telegramLevel: NoticeSetting): void {
+  const notices = validateNotices({ telegramLevel });
+  updateConfig(home, (current) => ({ ...current, notices }));
+  readConfig(home);
 }
 export function initialize(home: string, base?: Base, fresh = false): void {
   if (fresh && existsSync(home) && readdirSync(home).length)

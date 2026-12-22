@@ -184,6 +184,12 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
     bx-card {
       flex: none;
     }
+    /* 🧱 Bricks' square day takes its width from its height: in this column a day with a night and a session ran into the
+       next one. It keeps to its column. */
+    .rp-cal ::ng-deep .bx-cal-day {
+      box-sizing: border-box;
+      inline-size: 100%;
+    }
     .rp-toggles {
       display: flex;
       flex-wrap: wrap;

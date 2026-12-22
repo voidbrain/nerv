@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-261-T02",
+  "parent": "F-261",
+  "title": "A batch and a step open as panels in the right column, and the page does not move",
+  "goal": "A batch and a step open as panels in the right column, and the page does not move",
+  "status": "planned",
+  "acceptance": [
+    "A click on a batch or a step opens a panel at the top of the same 320 px column, above the plan panels, which stay; its close button removes it and puts focus back on what opened it; the River's columns keep their width and the page does not scroll or shift (a browser test measures both), as docs/design/river-v2/panels-open-1440.png",
+    "The River no longer opens a step in the separate side sheet; the old batch panel's place and its width rules are removed. Other pages' step details are not changed here",
+    "On the phone a batch or a step opens full screen, as today",
+    "Failing browser tests first; en and it, axe, keyboard only; the style guide follows",
+    "A real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing and every difference is fixed or named, before any PR is marked ready (docs/design/river-v2/panels-open-1440.png, river-phone.png)"
+  ],
+  "dependsOn": [
+    "F-261-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "ui",
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-550-T05",
+  "parent": "B-550",
+  "title": "The live output hides a value on the line after its name, and a JSON value with a quote in it to its end",
+  "goal": "The live output hides a value on the line after its name, and a JSON value with a quote in it to its end",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, invented values: `password:`, `Bearer`, `token`, `TOKEN=` and `\"token\":` at the end of a line with the value on the next, line by line, show no part of the value; so does a line break before the colon or equals sign, or the limit is recorded",
+    "A JSON value that holds a quote is hidden to its closing quote, and what follows it stays",
+    "Runs of such names, and of private-key first lines, are read in under a second through JobOutput, in one chunk, in chunks of 8,000 characters and line by line",
+    "Random streams with these forms show no part of a value"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-output.ts",
+    "test/coding-job-output.test.ts",
+    "docs/work/records/B-550.md",
+    "docs/work/tasks/B-550-T05.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2437,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

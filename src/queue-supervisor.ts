@@ -6,6 +6,7 @@
  * job's end or a step's progress from the store on its next tick. A queue above the count drains: its running job
  * finishes, nothing new starts. Plain TypeScript; the runtime gives it the live index, the gate and the RPC.
  */
+import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
@@ -118,7 +119,7 @@ export interface QueueSupervisorDeps {
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
   waitingChecksLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
-  notify?(message: string): void;
+  notify?(message: string, level: NoticeLevel): void;
   /**
    * B-435-T04: NERV's quiet hours (the watch's `quietHours`, as stall notices use them): a stuck queue's card is held,
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
@@ -188,6 +189,8 @@ export interface QueueStatus {
   wait: string | null;
   /** B-441-T01: the kinds behind `wait`, for the queue health (src/queue-idle.ts). */
   causes: QueueCause[];
+  /** B-545: the approval id of the card behind the cause 'card'. */
+  approval?: string | null;
   waiting: QueueWait[];
 }
 
@@ -231,7 +234,7 @@ const WORDS = {
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
-      `The queues start nothing since ${since}: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
+      `The queues start nothing since ${since} because GitHub is busy: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
     takenCut: (repo: string, n: number) =>
       `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
     takenUnread: (repo: string, e: unknown) =>
@@ -289,6 +292,7 @@ const WORDS = {
         : `${steps} is in ${letter}'s batch: it is free once ${letter} is done with it or stops.`,
     inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
     night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
+    releaseWait: (step: string, on: string) => `${step} waits for a release with ${on}`,
     release: (step: string, on: string) =>
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
@@ -335,7 +339,7 @@ const WORDS = {
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
-      `Le code non avviano nulla da ${since}: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
+      `Le code non avviano nulla da ${since} perché GitHub è occupato: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
     takenCut: (repo: string, n: number) =>
       `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
     takenUnread: (repo: string, e: unknown) =>
@@ -393,6 +397,7 @@ const WORDS = {
         : `${steps} è nel lotto di ${letter}: si libera quando ${letter} lo ha finito o si ferma.`,
     inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
     night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
+    releaseWait: (step: string, on: string) => `${step} aspetta un rilascio con ${on}`,
     release: (step: string, on: string) =>
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
@@ -449,7 +454,7 @@ export class QueueSupervisor {
   private busy = false;
   private busyUnread = '';
   /** F-260-T01: the hold the queues wait in: since when, when a queue last waited in it, and whether it was said. */
-  private busyHold: { since: number; seen: number; said: boolean } | undefined;
+  private busyHold: { since: number; seen: number; said?: NoticeLevel } | undefined;
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
@@ -513,6 +518,12 @@ export class QueueSupervisor {
    * every pass until the job is marked stopped, so a Stop stored mid-pass or a failed call still stops it.
    */
   async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
+    this.setControl(queue, action);
+    return this.tick();
+  }
+
+  /** B-545: the control stored, without the pass that obeys it. */
+  setControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): void {
     const now = this.deps.now?.() ?? new Date();
     if (queue === 'all') {
       if (action === 'pause') this.store.pauseAll(now);
@@ -529,7 +540,6 @@ export class QueueSupervisor {
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
     else throw new Error('A queue takes pause, stop or resume.');
-    return this.tick();
   }
 
   /** One pass at a time; a tick asked for during a pass runs once after it. */
@@ -655,6 +665,7 @@ export class QueueSupervisor {
     await this.lateSweep(now, graph);
     await this.verifyLanded();
     this.trackHolds(out, now);
+    this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
       st.state = queueState({
         paused: st.control !== null || (st.held !== null && !st.heldStuck),
@@ -873,6 +884,7 @@ export class QueueSupervisor {
           : []),
         ...(owner.length ? [w.lateOwner, ...owner.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
       ].join('\n'),
+      'info',
     );
     this.store.markLateSaid(
       unsaid.map((l) => l.step),
@@ -898,8 +910,21 @@ export class QueueSupervisor {
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
-        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')));
+        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')), 'info');
       }
+    }
+  }
+
+  /** B-441-T01: a queue with nothing to run whose last freeze left steps out for a release waits for that release. */
+  private nameReleaseWaits(out: QueueStatus[]): void {
+    for (const st of out) {
+      if (st.control || st.wait !== (st.batch === null ? this.words.noBatch : this.words.done(st.batch))) continue;
+      const waits = this.store
+        .keptStuck(st.queue)
+        .flatMap((r) => (r.kind === 'release' ? [this.words.releaseWait(r.step, r.on)] : []));
+      if (!waits.length) continue;
+      st.wait = waits.join('; ');
+      st.causes = ['release'];
     }
   }
 
@@ -942,12 +967,12 @@ export class QueueSupervisor {
     if (this.deps.notify && !this.deps.quiet?.(now)) {
       const still = this.diskStill !== null && !this.diskStillSaid;
       if (!this.diskSaid || still) {
-        const parts: string[] = [];
-        if (!this.diskSaid) parts.push(this.words.diskCard(free.toFixed(1)));
-        if (still) parts.push(this.words.diskStill(this.diskStill!.toFixed(1)));
         this.diskSaid = true;
-        if (still) this.diskStillSaid = true;
-        this.deps.notify(parts.join(' '));
+        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
+        if (still) {
+          this.diskStillSaid = true;
+          this.deps.notify(this.words.diskStill(free.toFixed(1)), 'important');
+        } else this.deps.notify(this.words.diskCard(free.toFixed(1)), 'info');
       }
     }
     return free;
@@ -1000,16 +1025,21 @@ export class QueueSupervisor {
     })());
   }
 
-  /** F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. */
+  /**
+   * F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. F-249-T02:
+   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important, as NERV's own hold of a queue is.
+   */
   private sayBusy(waiting: Waiting, now: Date): void {
     const t = now.getTime();
-    if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t, said: false };
+    if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t };
     const hold = this.busyHold;
     hold.seen = t;
-    if (hold.said || t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
-    hold.said = true;
+    if (t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
+    const level = t - hold.since >= QUEUE_HOLD_STUCK_MS ? 'important' : 'info';
+    if (hold.said === 'important' || hold.said === level) return;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
-    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)));
+    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level);
+    hold.said = level;
   }
 
   /**
@@ -1028,7 +1058,7 @@ export class QueueSupervisor {
       .then((result) => {
         const line = landGreenText(queue, wait.repo, open, wait.limit, result);
         this.deps.log?.(line);
-        if (!this.deps.quiet?.(now)) this.deps.notify?.(line);
+        if (!this.deps.quiet?.(now)) this.deps.notify?.(line, 'debug');
       })
       .catch((error: unknown) =>
         console.error(
@@ -1062,7 +1092,19 @@ export class QueueSupervisor {
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
   health(now: Date = this.deps.now?.() ?? new Date()): QueueHealth[] {
-    return queueHealth(this.statuses, this.idleSince, now, this.deps.language());
+    // B-545: a control changed since the last pass is said at once; what that pass knew of the wait is out of date.
+    const statuses = this.statuses.map((s) => {
+      const control = this.store.control(s.queue);
+      return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
+    });
+    return queueHealth(statuses, this.idleSince, now, this.deps.language());
+  }
+
+  /** B-545: the queue waits for the owner's card. */
+  private waitCard(st: QueueStatus, wait: string, approval: string | null): void {
+    st.wait = wait;
+    st.causes = ['card'];
+    st.approval = approval;
   }
 
   private async queuePass(
@@ -1091,8 +1133,7 @@ export class QueueSupervisor {
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
       if (decided === null) {
-        st.causes = ['card'];
-        return void (st.wait = this.words.card);
+        return this.waitCard(st, this.words.card, g.approval);
       }
       st.wait = decided;
       if (!ctx.resaved) return;
@@ -1155,7 +1196,7 @@ export class QueueSupervisor {
       const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
       const reasons = this.store.stuckNow(queue, nodes, now, named);
       if (!reasons) continue;
-      this.deps.notify(this.stuckCard(queue, reasons));
+      this.deps.notify(this.stuckCard(queue, reasons), 'important');
       this.store.markStuckSaid(queue, now);
     }
   }
@@ -1261,7 +1302,7 @@ export class QueueSupervisor {
     const s = this.store.grants.standing(queue);
     if (s?.state === 'proposed') {
       const decided = this.allowDecided(s, ctx.now);
-      if (decided === null) return void (st.wait = this.words.queueCard);
+      if (decided === null) return this.waitCard(st, this.words.queueCard, s.approval);
       st.wait = decided;
       return ctx.resaved ? this.proposeAllow(queue, ctx) : undefined;
     }
@@ -1457,7 +1498,7 @@ export class QueueSupervisor {
       ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
       : chosen;
     const s = this.store.grants.proposeStanding(queue, choice, ctx.now);
-    if (!s) return void (st.wait = this.words.queueCard);
+    if (!s) return this.waitCard(st, this.words.queueCard, null);
     const args: AllowCard = {
       queue,
       runner: choice.runner,
@@ -1481,7 +1522,7 @@ export class QueueSupervisor {
       });
       if (!res.approvalId) throw new Error(res.reason);
       this.store.grants.setStandingApproval(s.id, res.approvalId);
-      st.wait = this.words.queueCard;
+      this.waitCard(st, this.words.queueCard, res.approvalId);
     } catch (e) {
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuseStanding(s.id, reason, ctx.now);
@@ -1638,8 +1679,8 @@ export class QueueSupervisor {
           // The line is the step's note, which the batch text shows, and the message.
           const line = this.words.fromPr(queueName(queue), s.step, pr.number);
           this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
-          this.deps.notify?.(line);
-        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
+          this.deps.notify?.(line, 'debug');
+        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step), 'info');
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
@@ -1681,6 +1722,7 @@ export class QueueSupervisor {
         const w = this.words;
         this.deps.notify?.(
           w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+          'important',
         );
       }
       this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);

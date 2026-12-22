@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-555-T01",
+  "parent": "B-555",
+  "title": "Start NERV again after every refused end of an update that stopped it",
+  "goal": "NERV never stays off because an update was refused",
+  "status": "implemented",
+  "acceptance": [
+    "The updater stopped NERV, then the trial refuses, the second plan cannot be made or has blockers, or the update is refused before it is accepted: NERV starts again on the revision it had, through one place (startAgain in src/manual-update.ts), and the result says so",
+    "The start after the refusal fails: the result is uncertain and says why; it calls NERV stopped only when that is seen, and offers nerv service start at once only when no unfinished operation holds the service",
+    "An uncertain update (fetch, checkout, dependencies, build or later failed) keeps its claim and is never followed by a start, and its first recovery line says that NERV is stopped; a service that somebody else stopped stays stopped",
+    "Tests committed failing first, one through the real commands nerv nodes self-update (what the 04:00 update and Update now start) and nerv update, with stand-in launchctl, ps and git and the real launchctl refused by the sandbox"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/manual-update.ts",
+    "test/update-start-again.test.ts",
+    "docs/guides/updates.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2448,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

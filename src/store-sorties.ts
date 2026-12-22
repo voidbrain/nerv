@@ -1,6 +1,6 @@
-import { readBasePrinter } from './printer-lan.ts';
+import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
-import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
+import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import {
   commandRefused,
   printerCommand,
@@ -25,10 +25,11 @@ import {
 } from './executors.ts';
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
+import { OFFER_NAME } from './mcp.ts';
 import type { Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
-import { finishPrintPart, isPendingRemotePrint } from './print-job.ts';
+import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
 import { transaction } from './sqlite-transaction.ts';
 import {
@@ -97,13 +98,17 @@ export interface ResumeAsked {
   askBase?: string;
 }
 
+/** The action a proposal names, here or inside kaji.run, whatever its case or spaces: another spelling is no way round a rule. */
+const actsAs = ({ tool, args }: Proposal): string => {
+  const plain = (name: unknown) => String(name).trim().toLowerCase();
+  return plain(tool) === 'kaji.run' ? plain(args.tool) : plain(tool);
+};
 const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
 /**
  * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
  * would carry the proposer's words. Only `pausePrinter` and `resumePrinter` make them, from the owner's own message.
  */
-const ownerWordsOnly = ({ tool, args }: Proposal): boolean =>
-  OWNER_WORDS_ONLY.has(tool) || (tool === 'kaji.run' && OWNER_WORDS_ONLY.has(String(args.tool).trim()));
+const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -111,6 +116,10 @@ const ownerWordsOnly = ({ tool, args }: Proposal): boolean =>
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
 const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
+
+/** B-542-T03: the caller is told that the action may have run, never why: the reason can hold private text. */
+const mayHaveRun = (tool: string) =>
+  new RpcFault(MAY_HAVE_RUN, `${tool} was started and its result could not be recorded: it may have run.`);
 
 export class StoreSorties {
   private readonly host: StoreSortiesHost;
@@ -412,6 +421,13 @@ export class StoreSorties {
     agenda?: unknown,
     peerApproval?: PeerApproval,
   ): ActResult {
+    // B-497-T07: a name NERV does not have runs nothing, but its card would look real. Another base's own tools are not
+    // known here, so inside kaji.run only the shape of an offered name is held; that base refuses what it does not offer.
+    if (
+      !this.host.ledger.knows(proposal.tool) ||
+      (proposal.tool === 'kaji.run' && !(typeof proposal.args.tool === 'string' && OFFER_NAME.test(proposal.args.tool)))
+    )
+      throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
     const onlyCovered = ownerWordsOnly(proposal);
@@ -422,12 +438,14 @@ export class StoreSorties {
       );
     };
     if (onlyCovered && !worker) refuse();
-    if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency, agenda);
+    if (!worker) return this.runActionCore(sortieId, this.checkedStart(proposal), undefined, agency, agenda);
     return transaction(this.host.db, () => {
       this.assertWorker(worker);
       const covered = peerApproval !== undefined && this.peerApprovalCovers(worker.owner, proposal, peerApproval);
       if (onlyCovered && !covered) refuse();
-      const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda, covered);
+      // Covered: the owner read these arguments on the sending base's card, and no card is shown here.
+      const checked = covered ? proposal : this.checkedStart(proposal, true);
+      const result = this.runActionCore(sortieId, checked, worker.expires, agency, agenda, covered);
       if (result.approvalId) this.host.workerJobs.bindApproval(worker, result.approvalId, result);
       if (!covered || !result.approvalId || result.approvalIds) {
         // Covered only a single card: any card it does not approve reaches the owner as usual.
@@ -441,6 +459,58 @@ export class StoreSorties {
       const decided = this.decide(result.approvalId, 'approve', `kaji:${worker.owner}`);
       return { ...result, outcome: 'grant', ...decided };
     });
+  }
+
+  /**
+   * B-497-T03: a proposed printer.start, here or through kaji.run, whose card shows only what NERV itself knows: the
+   * arguments fleet.print wrote for that file, or a file of this base's own prints-out with its material. Anything else
+   * is refused. Another base's request keeps its card here, without the labels this base cannot check.
+   */
+  private checkedStart(proposal: Proposal, fromPeer = false): Proposal {
+    const { tool, args } = proposal;
+    if (actsAs(proposal) !== 'printer.start') return proposal;
+    const remote = tool !== 'printer.start';
+    const given = (remote ? args.args : args) as Record<string, unknown> | undefined;
+    const { gcode3mfPath: path, material, ...labels } = given ?? {};
+    const sliced =
+      !remote ||
+      (tool === 'kaji.run' &&
+        args.tool === 'printer.start' &&
+        Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k)))
+        ? this.slicedPrint(path, remote ? args.base : undefined)
+        : undefined;
+    if (sliced && material !== undefined && Object.entries(given!).every(([k, v]) => sliced[k] === v))
+      return { ...proposal, votesOnly: true };
+    const { colour: _colour, parts: _parts, drone: _drone, sha256: _sha256, ...unknown } = labels;
+    const shown = Object.keys(fromPeer ? unknown : labels).length === 0;
+    const home = this.host.home;
+    if (!remote && shown && home && typeof path === 'string' && typeof material === 'string')
+      if (ownPlateMaterial(home, path) === material)
+        return { ...proposal, args: { gcode3mfPath: path, material }, votesOnly: true };
+    throw new RpcFault(
+      REFUSED_BEFORE_GATE,
+      'These printer.start arguments are not what NERV sliced: use the lanPrint arguments of the fleet.print result unchanged, on the base that sliced it.',
+    );
+  }
+
+  /** The printer.start arguments the latest fleet.print here wrote for this file, sliced on `base` (none: this base). */
+  private slicedPrint(path: unknown, base: unknown): Record<string, unknown> | undefined {
+    const rows = this.host.db
+      .prepare(
+        "SELECT payload FROM events WHERE kind='action.done' AND json_extract(payload,'$.tool')='fleet.print' ORDER BY sequence DESC",
+      )
+      .iterate() as Iterable<{ payload: string }>;
+    for (const { payload } of rows) {
+      let result = (JSON.parse(payload) as { result?: unknown }).result as (PrintPartReply & { text?: string }) | null;
+      try {
+        // A slice made on another base ends in the log as text (finishedExternal).
+        if (typeof result?.text === 'string') result = JSON.parse(result.text) as PrintPartReply;
+      } catch {
+        continue;
+      }
+      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result.lanPrint;
+    }
+    return undefined;
   }
 
   /**
@@ -547,34 +617,11 @@ export class StoreSorties {
       ...(p.approvalId ? { approvalId: p.approvalId } : {}),
     };
     if (p.grantId && hasExecutor(proposal.tool)) {
-      const outcome = this.run(sortieId, p.actionId, p.grantId, proposal.tool, proposal.args, {
-        agency,
-        agenda,
-        deferRemote: true,
-      });
-      if (outcome instanceof Promise) {
-        return {
-          ...base,
-          pending: outcome.then((o) => {
-            this.settle(sortieId, 'error' in o ? 'failed' : 'done');
-            return o;
-          }),
-        };
+      try {
+        return this.runGranted(base, p.grantId, proposal, agency, agenda);
+      } catch {
+        throw mayHaveRun(proposal.tool);
       }
-      // F-121-T04: a part sent to the slicing base finishes in the coordinator (actions.finished), like an MCP call.
-      if (
-        proposal.tool === 'fleet.print' &&
-        'result' in outcome &&
-        (isPendingRemotePrint(outcome.result) || isPendingBlueprintPrint(outcome.result))
-      ) {
-        // F-121-T05: the coordinator reads FPVBuddy and Blueprints next: outside data, as any MCP read.
-        if (isPendingBlueprintPrint(outcome.result)) this.host.ledger.intake(sortieId, 'mcp:fleet.print', 'tainted');
-        return { ...base, ...outcome };
-      }
-      // F-087-T11: the coordinator asks the base with the printer, then finishes the action the same way.
-      if ('result' in outcome && isPendingPrinterStatus(outcome.result)) return { ...base, ...outcome };
-      this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
-      return { ...base, ...outcome };
     }
     // F-021: a granted MCP tool: the single-use grant is used here, the call is made by the tools process.
     if (p.grantId && this.host.ledger.isExternal(proposal.tool)) {
@@ -671,6 +718,50 @@ export class StoreSorties {
     if (!config?.prints?.accept?.includes(from)) return false;
     const registry = new Registry(this.host.db, config.kaji?.root);
     return registry.main() === from && registry.bases().some((b) => b.baseId === from && b.status === 'enrolled');
+  }
+
+  /** Runs an action its ballot granted and closes its sortie. An error here is told as "may have run", also the rare one
+   *  before it (the grant is refused): the safe side. */
+  private runGranted(
+    base: ActResult,
+    grantId: string,
+    proposal: Proposal,
+    agency?: AgencySnapshot,
+    agenda?: unknown,
+  ): ActResult {
+    const { sortieId } = base;
+    const outcome = this.run(sortieId, base.actionId, grantId, proposal.tool, proposal.args, {
+      agency,
+      agenda,
+      deferRemote: true,
+    });
+    if (outcome instanceof Promise) {
+      return {
+        ...base,
+        pending: outcome
+          .then((o) => {
+            this.settle(sortieId, 'error' in o ? 'failed' : 'done');
+            return o;
+          })
+          .catch(() => {
+            throw mayHaveRun(proposal.tool);
+          }),
+      };
+    }
+    // F-121-T04: a part sent to the slicing base finishes in the coordinator (actions.finished), like an MCP call.
+    if (
+      proposal.tool === 'fleet.print' &&
+      'result' in outcome &&
+      (isPendingRemotePrint(outcome.result) || isPendingBlueprintPrint(outcome.result))
+    ) {
+      // F-121-T05: the coordinator reads FPVBuddy and Blueprints next: outside data, as any MCP read.
+      if (isPendingBlueprintPrint(outcome.result)) this.host.ledger.intake(sortieId, 'mcp:fleet.print', 'tainted');
+      return { ...base, ...outcome };
+    }
+    // F-087-T11: the coordinator asks the base with the printer, then finishes the action the same way.
+    if ('result' in outcome && isPendingPrinterStatus(outcome.result)) return { ...base, ...outcome };
+    this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
+    return { ...base, ...outcome };
   }
 
   private run(

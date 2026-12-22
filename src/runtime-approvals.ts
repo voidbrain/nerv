@@ -10,7 +10,7 @@ import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
 import type { RouteHealth } from './route-health.ts';
-import { ActionStillRunning, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, MAY_HAVE_RUN, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   matchesExtraSeat,
   runExtraSeat,
@@ -111,6 +111,14 @@ export interface RuntimeApprovalsHost {
   /** F-191-T06: a PR's state, read afresh when a GitHub write card is proposed (the live index is read here). */
   githubPr?(repo: string, pr: number, opts: { fresh: boolean }): Promise<PrStateView>;
 }
+
+/**
+ * B-542: an action was sent to its gate, or already granted, and no answer came back: it may have run, so nothing may
+ * run it again. ActionStillRunning (B-424) is the same for a timeout.
+ */
+export class ActionOutcomeUnknown extends RpcFault {}
+const outcomeUnknown = (e: unknown) =>
+  new ActionOutcomeUnknown(e instanceof RpcFault ? e.code : -32603, e instanceof Error ? e.message : 'No answer.');
 
 /**
  * Approval gating, extra/peer/pool seats, remote consultant, and sortie resume loop
@@ -541,11 +549,11 @@ export class RuntimeApprovals {
           }))
         : undefined;
     const itemKeys = itemKeysForTool(action.tool, action.args);
-    const acted = (await this.host.itemLocks
-      .withLock(
-        itemKeys,
-        () =>
-          this.host.nervous.call(
+    const acted = (await this.host.itemLocks.withLock(
+      itemKeys,
+      () =>
+        this.host.nervous
+          .call(
             'actions.act',
             {
               ...(worker ? { worker } : {}),
@@ -561,14 +569,21 @@ export class RuntimeApprovals {
               ...(action.lane && !worker ? { lane: action.lane } : {}),
             },
             gateCallTimeoutMs(action.tool),
-          ),
-        { owner: sortieId },
-      )
-      .catch((e: unknown) => {
-        // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
-        throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
-      })) as ActResult;
-    const result = await this.completeRemote(sortieId, action, acted);
+          )
+          .catch((e: unknown) => {
+            // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
+            if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
+            // B-542: an answer too large for the bus, a process that ended first, or a failure once the action had
+            // started: it may have run too.
+            if (!(e instanceof RpcFault) || [-32005, MAY_HAVE_RUN, PROCESS_GONE].includes(e.code))
+              throw outcomeUnknown(e);
+            throw e;
+          }),
+      { owner: sortieId },
+    )) as ActResult;
+    const result = await this.completeRemote(sortieId, action, acted).catch((e: unknown) => {
+      throw outcomeUnknown(e);
+    });
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)

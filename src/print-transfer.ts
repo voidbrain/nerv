@@ -385,6 +385,8 @@ export async function completeRemotePrint(
   content?: PartContent,
   /** B-497-T01: the slicing base's printer.start takes the parts, drone and sha256 labels (print-labels-v1). */
   labels = false,
+  /** B-497-T05: it takes the colour too (print-colour-v1). */
+  colours = false,
 ): Promise<PrintPartReply> {
   const { base, prepared } = pending;
   const { request } = prepared;
@@ -418,7 +420,7 @@ export async function completeRemotePrint(
       );
     }
     if (!answer || !('sliced' in answer)) return notSliced(pending, `${base} gave an answer NERV does not understand.`);
-    return finishPrintPart(prepared, answer.sliced, base, labels);
+    return finishPrintPart(prepared, answer.sliced, base, labels, colours);
   } catch (error) {
     const e = error as { code?: string; message?: string };
     if (e.code === 'EREFUSED') return notSliced(pending, `${base} refused the part: ${e.message ?? 'refused'}`);

@@ -18,6 +18,7 @@ import {
   parseAdvice,
   readResultReply,
   requestLanguage,
+  unknownReply,
   waitingReply,
   validateFleetChatReply,
   validateReminderTitle,
@@ -53,7 +54,7 @@ import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   guardActionDuplicates,
   type ActReply,
@@ -62,7 +63,7 @@ import {
   type OwnerAction,
   withRemoteResults,
 } from './runtime-api.ts';
-import type { RemoteConsultant } from './runtime-approvals.ts';
+import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
 import type { ChatNoteKind } from './runtime-chat.ts';
 import type { Reminder } from './store.ts';
 import type { WatchWork } from './watch.ts';
@@ -109,6 +110,22 @@ export interface RuntimePlanningHost {
 
 /** F-021: the reason recorded when the gate refuses an action's shape outright; the schema-rejected site below matches it. */
 const GATE_MALFORMED = 'The gate refused this action as malformed (unknown shape or too large).';
+/** B-542: the reason recorded when an action was sent and its answer never came; the repeat check below matches it. */
+const GATE_UNKNOWN =
+  'No answer came back: this action may have run. Do not propose it again; tell the owner it may be done and to check.';
+const READ_LOST = 'No answer came back from this read. You may ask it once more, or tell the owner it did not answer.';
+const GATE_NOT_STARTED =
+  'The gate did not answer: this action was not started and nothing ran. You may propose it again.';
+/** Why a gate call failed, for the planner: refused, sent with its outcome unknown, never started, or malformed. */
+function gateFailure(e: unknown, isRead: boolean): string {
+  // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
+  if (e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE) return e.message;
+  if (e instanceof ActionStillRunning || e instanceof ActionOutcomeUnknown) return isRead ? READ_LOST : GATE_UNKNOWN;
+  // Before the action was sent: timed out, queue full, not ready, or the process is gone. Any other error is the gate
+  // refusing the action's shape, which may ask the cloud (F-155-T03).
+  if (e instanceof RpcFault && [-32001, -32004, -32006, PROCESS_GONE].includes(e.code)) return GATE_NOT_STARTED;
+  return GATE_MALFORMED;
+}
 /** The recorded error of an answer that was not one JSON action, question or reply: its repeat is invalid-after-repair. */
 const PLAN_UNPARSEABLE = 'Reply was not one JSON action, question or reply.';
 
@@ -220,6 +237,12 @@ export class RuntimePlanning {
             ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
             : `I could not complete this request: ${why || 'reason unknown.'}`
         ).slice(0, MAX_REPLY_CHARS);
+      // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
+      if (reply)
+        for (const s of steps.filter((x) => x.reason === GATE_UNKNOWN)) {
+          const line = unknownReply(lang(), s.tool!, s.args ?? {});
+          if (!reply.includes(line)) reply = `${line}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
+        }
       if (alone && reply) reply = `${aloneLine(lang(), alone)}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
@@ -966,6 +989,9 @@ export class RuntimePlanning {
       // The sortie closes with a reply instead of a new card after every expiry (a card every hour, all night).
       const declined = steps.find((s) => s.tool === tool && ownerDeclined(s));
       if (declined) return finish('done', declinedReply(lang() === 'it', tool, ownerDeclined(declined)!));
+      // B-542: an action that may have run is never proposed again in this request, in other words either.
+      const unsure = steps.find((s) => s.tool === tool && s.reason === GATE_UNKNOWN);
+      if (unsure) return finish('done', unknownReply(lang(), tool, unsure.args ?? {}));
       const dupGuard = guardActionDuplicates(tool, args, memory, steps, pendingReminders);
       if ('error' in dupGuard) {
         await record(sortieId, steps, {
@@ -987,8 +1013,7 @@ export class RuntimePlanning {
         })
         .catch((e: unknown) => ({
           outcome: 'invalid' as const,
-          // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
-          reason: e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE ? e.message : GATE_MALFORMED,
+          reason: gateFailure(e, isRead),
         }));
       // F-021: granted and gated: the tools process makes the call; the result is recorded on the action like any other.
       const granted = ext.byName.get(tool);
@@ -1069,6 +1094,8 @@ export class RuntimePlanning {
     }
     // At the step limit, what did run is reported as done rather than "could not finish".
     if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
+    const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);
+    if (unsure) return finish('done', unknownReply(lang(), unsure.tool!, unsure.args ?? {}));
     return finish('failed', undefined, `Step limit (${MAX_STEPS}) reached.`);
   }
 }

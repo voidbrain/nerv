@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -56,17 +56,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until } = b;
         await fixture.open(b);
-        // Stacked (the default), the carried step's card in queue A's running batch says from where and why.
+        // F-238-T04: the older past shows once the reader scrolls up to it.
+        await fixture.openPast(b);
+        // Stacked, the carried step's card in queue A's running batch says from where and why.
         const now = `${river}.querySelector('[data-batch-id="q1-b1"]')`;
         await until(`!!${now}`, 10000);
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ')`);
         // The store's batches arrive after the first draw: wait for queue A's kept batch.
         await until(`/3\\/10/.test(${now}.textContent)`, 10000);
+        await stackAll({ evaluate, until });
         // B-435-T02 (owner 2026-12-17, "from b-17 what?"): the card says where it was skipped.
         assert.match(await text(now), new RegExp(`${w.card}: ${w.why.source}`));
         // Folded, each step is a tick (🧱 Bricks 0.36.0, B-074-T01): the skipped one ↷, its name and title saying
         // why and where it went; the carried one says where it was carried from (B-513). A tick opens its step.
-        await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
+        await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').click()`);
         const old = `${river}.querySelector('[data-zone="past"] [data-batch-id="q1-p0"]')`;
         await until(`!!${old}?.querySelector('li[data-state="skipped"]')`, 10000);
         const skipped = `${old}.querySelector('li[data-state="skipped"] .bx-bb-tick')`;
