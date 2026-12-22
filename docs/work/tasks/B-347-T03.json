@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-347-T03",
+  "parent": "B-347",
+  "title": "workshop-river-assign: wait for the second owner step's save too",
+  "goal": "The Assign to… case waits for the page's save of alpha:F-001-T03 before reading the forecast settings, as T02 did for the first card",
+  "status": "implemented",
+  "acceptance": [
+    "test/workshop-river-assign.browser.mjs polls the forecast settings until alpha:F-001-T03 is saved (as it does for alpha:F-001-T02) before asserting it; the assertion is unchanged; both language cases pass"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2326,
+      "note": "opened by NERV"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

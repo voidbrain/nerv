@@ -20,6 +20,8 @@ import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
+import { JobEventParser, JobEvents, parseRunnerEvents, type JobEventsView } from './job-events.ts';
+import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
 import type { JobEnd } from './queue-grants.ts';
@@ -135,6 +137,11 @@ export interface CodingJobDeps {
   ) => Promise<number | undefined>;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
+  /**
+   * F-166-T27: the private work-usage store (the reader's own path, `workUsageStore()`) a Claude or Codex job writes its
+   * token counts to when it ends. Absent, nothing is recorded (tests that do not exercise it use a throwaway store).
+   */
+  usageStore?: () => string;
 }
 
 /** F-228: how many times one job is restarted after a package install. */
@@ -194,7 +201,7 @@ export class CodingJobs {
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
-  private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput }>();
+  private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput; events: JobEvents }>();
   private readonly deps: CodingJobDeps;
   private readonly packageRestarts = new Map<string, number>();
   /** F-228-T05: finished runs whose unknown package waits for the owner's card, by run id (in memory). */
@@ -216,6 +223,17 @@ export class CodingJobs {
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
+  }
+
+  /**
+   * F-216-T01: a run's typed actions, bounded and redacted; a runner whose stream is not parsed has none, with the
+   * reason, and its raw output stays.
+   */
+  jobEvents(runId: string): (JobEventsView & { reason?: string }) | undefined {
+    const job = this.recent.get(runId);
+    if (!job) return undefined;
+    const { reason } = parseRunnerEvents(job.summary.agent, []);
+    return { ...job.events.read(), ...(reason ? { reason } : {}) };
   }
 
   /** F-090-T14: local model slots held by running coding jobs, per model. */
@@ -409,6 +427,8 @@ export class CodingJobs {
       if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(runId);
     };
     const output = new JobOutput();
+    const events = new JobEvents();
+    const parser = new JobEventParser();
     const actor = codingJobActor({
       agent: input.agent,
       model: input.model ?? null,
@@ -428,7 +448,7 @@ export class CodingJobs {
       state: 'running',
       actor,
     };
-    this.recent.set(runId, { summary, output });
+    this.recent.set(runId, { summary, output, events });
     for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
       this.recent.delete(old);
     const controller = new AbortController();
@@ -436,6 +456,7 @@ export class CodingJobs {
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
+      for (const e of parser.finish()) events.add(e);
       this.controllers.delete(runId);
     };
     let reported = false;
@@ -466,6 +487,21 @@ export class CodingJobs {
         ...(prUrl ? { prUrl } : {}),
       };
     };
+    // F-166-T27: the job's token counts go to the private work-usage store, once, whichever way the job ends. A store
+    // failure is caught inside (one line, no contents) and never changes the job.
+    const ledger: Promise<UsageJob | undefined> =
+      this.deps.usageStore && (input.agent === 'claude' || input.agent === 'codex')
+        ? beginUsage(this.deps.usageStore(), {
+            runId,
+            repository: repo.id,
+            stepId: input.stepId,
+            agent: input.agent,
+            model: input.model,
+            activity: 'coding',
+          })
+        : Promise.resolve(undefined);
+    const closeUsage = async (usage: readonly AgentUsage[] | undefined, outcome: UsageOutcome) =>
+      finishUsage(await ledger, usage, outcome);
     let runner: CodingJobAgentRunner;
     try {
       runner = this.deps.runnerFor(input.agent, input.model, {
@@ -477,11 +513,15 @@ export class CodingJobs {
       // B-410: a launch that throws after jobs.begin ends its EVA row, its lease and its summary; the caller sees the throw.
       freeLease();
       ended('failed');
+      void closeUsage(undefined, 'failed');
       this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
       throw e;
     }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
+      onMessage: (message: unknown) => {
+        for (const e of parser.feedMessage(message)) events.add(e);
+      },
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };
@@ -491,7 +531,7 @@ export class CodingJobs {
         return input.stepped
           ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, routed)
           : runCodingJobInWorktree(
-              { repoId: repo.id, jobId, prompt: input.prompt },
+              { repoId: repo.id, jobId, prompt: input.prompt, ...(input.stepId ? { stepId: input.stepId } : {}) },
               this.deps.allowlist(),
               runner,
               routed,
@@ -500,6 +540,11 @@ export class CodingJobs {
       .then(
         async (res) => {
           freeLease();
+          // A limit hand-off and a stop end the ledger job `interrupted`; a refused start, a failure `failed`.
+          await closeUsage(
+            res.spend.usage,
+            res.limit || res.status === 'cancelled' ? 'interrupted' : res.status === 'completed' ? 'done' : 'failed',
+          );
           // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
           const asked =
             res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
@@ -617,9 +662,10 @@ export class CodingJobs {
           end({ result: res });
           return res;
         },
-        (err: unknown) => {
+        async (err: unknown) => {
           freeLease();
           ended('failed');
+          await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);

@@ -194,6 +194,16 @@ export class RuntimePlanning {
           (await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => [])) as string[],
           lang(),
         ).slice(0, 4000);
+      // B-495: a failed turn always answers the owner with its reason in words; the reason also goes on sortie.failed.
+      // A blank error gets the fixed reason, so the reply never ends in ": ".
+      const said = status === 'failed' && !reply && !proactive;
+      const why = error?.trim();
+      if (said)
+        reply = (
+          lang() === 'it'
+            ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
+            : `I could not complete this request: ${why || 'reason unknown.'}`
+        ).slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
         await this.host.nervous.call('sorties.finish', { sortieId, reply });
@@ -214,7 +224,9 @@ export class RuntimePlanning {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(durationMs !== undefined
+          ...(status === 'failed' && why ? { reason: why.slice(0, 500) } : {}),
+          // A reply the service wrote is no model round.
+          ...(durationMs !== undefined && !said
             ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
             : {}),
         });

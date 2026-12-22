@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "NERV's coding jobs record their token counts in the work-usage store",
   "goal": "Tokens per session has numbers for jobs NERV runs",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-08 in chat (\"2a\"): NERV records the token counts of the agent jobs it runs itself (the EVA runner sees the usage when a job ends), not the Harness launch import",
     "A failing test first: a finished coding job run by NERV writes its input and output token counts to the work-usage store in the shape F-166-T21 reads (privately: never in git, never sent); a job whose agent reports no usage records nothing rather than a zero",
@@ -20,7 +20,9 @@
     "Condition c: the writer uses the reader's store path (workUsageStore() or the injected usageStore) with --store; tests use a throwaway store and cwd",
     "Condition d: a thrown launch, an abort and a limit hand-off finish the job once; a resumed session never counts usage twice",
     "Condition e: the import file lives in an mkdtemp 0700 folder, mode 0600, removed in finally; every store failure is caught, logged in one line without contents, and never changes the job result",
-    "Activity: build jobs record coding, review jobs review (implementation is not a valid phase). F-166-T21 counts only review; widening it to build jobs is scope growth for the owner, not part of this step"
+    "Activity: build jobs record coding, review jobs review (implementation is not a valid phase). F-166-T21 counts only review; widening it to build jobs is scope growth for the owner, not part of this step",
+    "2026-12-21 implemented (queue 1 batch 172), on the design review's conditions: src/coding-usage.ts calls the harness tool's main (start, import, finish) with the reader's store (workUsageStore() via CodingJobs usageStore, --store given); parseAgentOutput returns Claude's result usage as one validated delta and each Codex turn.completed as one, carried parseAgentOutput -> createAgentRunner -> coding-job -> coding-job-steps (every step's deltas in order); events source nerv-coding-job, eventId <runId>:<n> (Codex <runId>:turn:<n>); a job with no usage, an error path, or an agent other than Claude and Codex records no event, and coverage unavailable (or no ledger job), never a zero; the end happens once (ledger job flag) for a normal end, a thrown launch, a stop and a limit hand-off (interrupted, coverage partial); the import file lives in an mkdtemp 0700 folder, mode 0600, removed in finally; every store failure is caught, logged in one line without contents, and the job's result is unchanged. Build jobs record activity coding (review jobs would record review; NERV has no review job kind yet), so F-166-T21 does not count them yet: widening its reader is the owner's call (scope growth), left open. Tests: test/coding-job-usage.test.ts (failing first in its own commit; the CodingJobs end-to-end case needs git and ran in CI only: git init is blocked in the job sandbox), test/coding-agents.test.ts. Not verified on the live service; F-166-T22 checks Projects compared.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2243 merged on green CI (run 50739802783)."
   ],
   "dependsOn": [
     "F-166-T21"
@@ -40,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-21 (closing sweep #2282): #2243 merged on green CI (run 50739802783). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -71,6 +73,14 @@
     {
       "pr": 1584,
       "note": "skipped, queue 2 batch 15"
+    },
+    {
+      "pr": 2243,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

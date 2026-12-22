@@ -59,6 +59,24 @@ export interface FreezeNotes {
 }
 
 export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
+
+/**
+ * B-482: a late sweep's verdict on a done step whose batch had closed: close (its evidence is complete), owner (only the
+ * owner can check it: a look, the phone, a device), wait (its PR is open or its CI unfinished: asked again later).
+ */
+export const LATE_VERDICTS = ['close', 'owner', 'wait'] as const;
+export type LateVerdict = (typeof LATE_VERDICTS)[number];
+export interface LateSweep {
+  step: string;
+  pr: number | null;
+  verdict: LateVerdict;
+  reason: string;
+  checked: string;
+  /** When the owner was told (close and owner verdicts); null until then. */
+  said: string | null;
+}
+/** B-482: a done step is swept again for this many days after it was done. */
+const LATE_SWEEP_DAYS = 14;
 export type SweepState = (typeof SWEEP_STATES)[number];
 
 /** F-185-T05: a batch's closing: its sweep after the steps, then its report. Kept beside the steps, never among them. */
@@ -224,7 +242,12 @@ export class QueueStore {
         // B-445-T01: what a step's latest skip depended on when it was made (skipMark), and how many skips in a row had
         // that same mark; and the mark of each open batch step as the supervisor last read the graph.
         'CREATE TABLE IF NOT EXISTS queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);' +
-        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL)',
+        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL);' +
+        // B-482: each late sweep's latest verdict on a done step of a closed batch.
+        'CREATE TABLE IF NOT EXISTS queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, ' +
+        'reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT);' +
+        // F-240-T02: a lander row whose merged PRs started their verify job.
+        'CREATE TABLE IF NOT EXISTS queue_verified_landings(landing INTEGER PRIMARY KEY)',
     );
     this.grants = new QueueGrants(db);
   }
@@ -442,6 +465,81 @@ export class QueueStore {
       .prepare('UPDATE queue_closings SET sweep = ?, sweep_note = ?, sweep_updated = ? WHERE queue = ? AND batch = ?')
       .run(state, note?.trim() || null, now.toISOString(), queue, b.batch);
     return this.closing(queue)!;
+  }
+
+  /**
+   * B-482: the done steps with a PR, of closed batches of the last LATE_SWEEP_DAYS, to sweep again: none settled (close
+   * or owner), each last swept (by its batch's closing or a late sweep) at least `waitMs` ago; the longest waiting first.
+   */
+  lateSweepDue(now: Date, waitMs: number, limit: number): { step: string; pr: number }[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT s.step, s.pr, MAX(COALESCE(l.checked, c.sweep_updated)) AS last FROM queue_steps s ' +
+            'JOIN queue_closings c ON c.queue = s.queue AND c.batch = s.batch ' +
+            'LEFT JOIN queue_late_sweeps l ON l.step = s.step ' +
+            "WHERE s.state = 'done' AND s.pr IS NOT NULL AND s.updated >= ? AND c.sweep != 'open' " +
+            "AND (l.step IS NULL OR l.verdict = 'wait') GROUP BY s.step HAVING last <= ? ORDER BY last, s.step LIMIT ?",
+        )
+        .all(
+          new Date(now.getTime() - LATE_SWEEP_DAYS * DAY).toISOString(),
+          new Date(now.getTime() - waitMs).toISOString(),
+          limit,
+        ) as { step: string; pr: number }[]
+    ).map(({ step, pr }) => ({ step, pr }));
+  }
+
+  /** B-482: a late sweep's verdicts, each replacing the step's last; whether the owner was told is kept. */
+  recordLate(items: readonly Pick<LateSweep, 'step' | 'pr' | 'verdict' | 'reason'>[], now: Date): void {
+    const put = this.db.prepare(
+      'INSERT INTO queue_late_sweeps(step, pr, verdict, reason, checked) VALUES(?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(step) DO UPDATE SET pr = excluded.pr, verdict = excluded.verdict, reason = excluded.reason, ' +
+        'checked = excluded.checked',
+    );
+    transaction(this.db, () => {
+      for (const i of items) {
+        if (!LATE_VERDICTS.includes(i.verdict)) throw new Error('a late verdict is close, owner or wait.');
+        put.run(i.step, i.pr, i.verdict, i.reason.slice(0, 500), now.toISOString());
+      }
+    });
+  }
+
+  /** B-482: every late sweep verdict, by step. */
+  lateSweeps(): LateSweep[] {
+    return (
+      this.db
+        .prepare('SELECT step, pr, verdict, reason, checked, said FROM queue_late_sweeps ORDER BY step')
+        .all() as unknown as LateSweep[]
+    ).map((r) => ({ ...r }));
+  }
+
+  /** B-482: the owner was told about these steps' verdicts. */
+  markLateSaid(steps: readonly string[], now: Date): void {
+    const mark = this.db.prepare('UPDATE queue_late_sweeps SET said = ? WHERE step = ?');
+    transaction(this.db, () => steps.forEach((s) => mark.run(now.toISOString(), s)));
+  }
+
+  /** F-240-T02: the lander rows (by id) whose train already started its verify job. */
+  verifiedLandings(): Set<number> {
+    return new Set(
+      (this.db.prepare('SELECT landing FROM queue_verified_landings').all() as { landing: number }[]).map(
+        (r) => r.landing,
+      ),
+    );
+  }
+
+  /** F-240-T02: these lander rows started their verify job, so none starts a second. */
+  markVerified(landings: readonly number[]): void {
+    const put = this.db.prepare('INSERT OR IGNORE INTO queue_verified_landings(landing) VALUES(?)');
+    transaction(this.db, () => landings.forEach((l) => put.run(l)));
+  }
+
+  /** F-240-T02: the done steps of voidbrain/`repo`'s queue batches whose PR is one of `prs`, by step id. */
+  doneStepsOfPrs(repo: string, prs: readonly number[]): string[] {
+    const found = new Set<string>();
+    const pick = this.db.prepare("SELECT step FROM queue_steps WHERE state = 'done' AND pr = ? AND step LIKE ?");
+    for (const pr of prs) for (const r of pick.all(pr, `${repo}:%`) as { step: string }[]) found.add(r.step);
+    return [...found].sort();
   }
 
   /**
@@ -830,7 +928,18 @@ export class QueueStore {
         takenBy.set(h.step, `skipped in ${queueName(h.queue)} batch ${h.batch} (${h.note}), unchanged since`);
       if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
     }
-    const first = namedSteps(named, nodes, { taken, earlier });
+    // B-445-T09: a step this queue itself did (in the week) is refused when named again, with where it was taken.
+    const doneHere = new Map(
+      (
+        this.db
+          .prepare("SELECT batch, step, pr FROM queue_steps WHERE queue = ? AND state = 'done' ORDER BY batch")
+          .all(queue) as { batch: number; step: string; pr: number | null }[]
+      ).map((r) => [
+        r.step,
+        `taken by ${queueName(queue)} batch ${r.batch}${r.pr === null ? ' (done)' : `, PR #${r.pr}`}`,
+      ]),
+    );
+    const first = namedSteps(named, nodes, { taken, earlier, doneHere });
     notes.push(...first.skipped);
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
     // named and wait for the next batch, out of this one's Workshop-order picks.
@@ -1182,6 +1291,19 @@ export class QueueStore {
   }
 
   /**
+   * B-511-T01: a queue job's PR, opened by NERV after the job marked its step, names that step; a step that already
+   * names a PR keeps it, and a job id no queue job has changes nothing.
+   */
+  jobPr(jobId: string, pr: number): void {
+    this.db
+      .prepare(
+        'UPDATE queue_steps SET pr = ? WHERE pr IS NULL AND (queue, batch, step) IN ' +
+          '(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ?)',
+      )
+      .run(pr, jobId);
+  }
+
+  /**
    * F-181-T31: the batches before each queue's latest that ended in the last `days` days, oldest first: the River draws
    * them in its past, each under the train that carried its PRs.
    */
@@ -1287,9 +1409,13 @@ export function queueBatchText(
       ? [
           `Waiting: the open PRs of ${wait.repo} cannot be counted (${wait.why}): the queue takes no new step until they can.`,
         ]
-      : [
-          `Waiting: merging catches up. ${wait.repo} has ${wait.open} open PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
-        ];
+      : wait.draftCap !== undefined
+        ? [
+            `Waiting: ${wait.repo} has ${wait.drafts} draft PRs (cap ${wait.draftCap}): fix or close some; the queue takes no new step until fewer than ${wait.draftCap} are open.`,
+          ]
+        : [
+            `Waiting: merging catches up. ${wait.repo} has ${wait.open} ready PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
+          ];
   return [
     `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
     // F-185-T07: the freeze's batch note and each step's brief.

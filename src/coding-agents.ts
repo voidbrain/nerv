@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
+import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
+import type { AgentUsage } from './coding-usage.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -48,6 +49,8 @@ export interface AgentResult {
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
   limitResetAt?: number;
+  /** F-166-T27: what the agent reported as usage, one delta per report; absent when it reported none. */
+  usage?: AgentUsage[];
 }
 
 /** F-090-T14: a Claude usage or session limit in an agent's text, with its reset time when the text gives one. */
@@ -55,6 +58,20 @@ export function limitResetOf(text: string): number | undefined {
   const at = /usage limit reached\|(\d{9,11})/i.exec(text);
   if (at) return Number(at[1]) * 1000;
   return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
+}
+
+/** B-512-T01: the usage-limit message of a codex exec JSON stream (an `error` or `turn.failed` event), if it has one. */
+function codexLimitMessage(stdout: string): string | undefined {
+  for (const line of stdout.split('\n')) {
+    try {
+      const event = JSON.parse(line) as { type?: unknown; message?: unknown; error?: { message?: unknown } };
+      const message = event.type === 'error' ? event.message : event.type === 'turn.failed' ? event.error?.message : '';
+      if (typeof message === 'string' && /usage limit/i.test(message)) return message;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
 }
 
 const DEFAULT_BIN: Record<CodingAgentKind, string> = {
@@ -92,7 +109,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       '--settings',
       jobCliSettings(input.worktree),
       '--append-system-prompt',
-      JOB_RULES,
+      jobSystemRules(input.worktree),
     );
     // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
     if (input.queueMcp)
@@ -126,7 +143,14 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
     // MCP server is not passed: agy takes MCP servers only from its saved config.
     const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
-    const args = ['-p', `${JOB_RULES}\n\n${input.prompt}`, '--output-format', 'stream-json', '--sandbox'];
+    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
+    const args = [
+      '-p',
+      `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
+      '--output-format',
+      'stream-json',
+      '--sandbox',
+    ];
     args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
     if (input.gitDir) args.push('--add-dir', input.gitDir);
     if (input.model) args.push('--model', input.model);
@@ -137,6 +161,13 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** F-166-T27: a reported count as the ledger takes it: a whole number, or null when the agent did not report one. */
+const count = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
+/** Claude's input as the ledger counts it: the cache reads and writes are part of it; unknown when one is missing. */
+const tokensIn = (u: Record<string, unknown>): number | null => {
+  const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
+  return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
+};
 
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
@@ -151,6 +182,20 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       ok: j.is_error !== true,
       text: typeof j.result === 'string' ? j.result : '',
       tokens,
+      // F-166-T27: the result's usage is this one run's (the ledger's input counts the cache reads and writes too).
+      ...(j.usage && typeof j.usage === 'object' && !Array.isArray(j.usage)
+        ? {
+            usage: [
+              {
+                inputTokens: count(usage.input_tokens) === null ? null : tokensIn(usage),
+                outputTokens: count(usage.output_tokens),
+                cacheReadTokens: count(usage.cache_read_input_tokens),
+                cacheWriteTokens: count(usage.cache_creation_input_tokens),
+                reasoningTokens: null,
+              },
+            ],
+          }
+        : {}),
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
@@ -161,6 +206,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
   if (kind === 'codex') {
     let text = '';
     let tokens = 0;
+    const turns: AgentUsage[] = [];
     for (const line of stdout.split('\n')) {
       let event: Record<string, unknown>;
       try {
@@ -174,9 +220,17 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       if (event.type === 'turn.completed') {
         const usage = (event.usage ?? {}) as Record<string, unknown>;
         tokens += num(usage.input_tokens) + num(usage.output_tokens);
+        // F-166-T27: each turn is its own delta.
+        turns.push({
+          inputTokens: count(usage.input_tokens),
+          outputTokens: count(usage.output_tokens),
+          cacheReadTokens: count(usage.cached_input_tokens),
+          cacheWriteTokens: null,
+          reasoningTokens: count(usage.reasoning_output_tokens),
+        });
       }
     }
-    return { ok: true, text, tokens, costUsd: null, sessionId: null };
+    return { ok: true, text, tokens, costUsd: null, sessionId: null, ...(turns.length ? { usage: turns } : {}) };
   }
   if (kind === 'antigravity') return parseAgyStream(stdout);
   return { ok: true, text: stdout.trim(), tokens: 0, costUsd: 0, sessionId: null };
@@ -247,20 +301,20 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return (worktree, prompt, signal, onOutput) =>
-    new Promise((resolve, reject) => {
-      // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
-      if (platform === 'win32')
-        return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
-      // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
-      let lent: ReturnType<typeof lendJobGitFolder> | undefined;
-      try {
-        if (kind === 'antigravity' && existsSync(join(worktree, '.git'))) lent = lendJobGitFolder(worktree);
-      } catch (e) {
-        return reject(
-          new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`),
-        );
-      }
+  return async (worktree, prompt, signal, onOutput) => {
+    // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
+    if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
+    // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+    // B-491-T01: so does an opencode job, which has no sandbox of its own.
+    // B-436-T05: made with child processes the nervous event loop does not wait for.
+    let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
+    try {
+      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+        lent = await lendJobGitFolder(worktree);
+    } catch (e) {
+      throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
+    }
+    return new Promise((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
@@ -341,12 +395,16 @@ export function createAgentRunner(
                 testSummary: tail(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
+                ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
               });
           } catch {
             /* not JSON: reported by the exit code below */
           }
         }
+        // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
+        const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
+        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${tail(codexLimit)}`));
         if (code !== 0) {
           return resolve({
             testPassed: false,
@@ -362,6 +420,7 @@ export function createAgentRunner(
             testSummary: tail(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            ...(result.usage ? { usage: result.usage } : {}),
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
               : {}),
@@ -376,4 +435,5 @@ export function createAgentRunner(
         }
       });
     });
+  };
 }

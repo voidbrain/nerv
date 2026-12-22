@@ -4,11 +4,13 @@
   "parent": "F-229",
   "title": "Bearer token for a url MCP server, kept out of config.json",
   "goal": "Bearer token for a url MCP server, kept out of config.json",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A url MCP server can carry a bearer token kept outside Git and outside config.json (a secret file or the keychain, like the other NERV secrets), set once by one command; NERV sends it on every call to that server only, never logs or shows it; a test across the join with a fake MCP server that requires the header (401 without it, tools listed with it).",
     "2026-12-15 (Queue RED, #1700): check:pr-record failed (the PR was named in no record: now in this step's prs); Windows failed in test/mcp-token.test.ts on the 0600 file-mode checks, which Windows cannot keep: they run on macOS and Linux only, as test/device-pairing.test.ts. Merged main.",
-    "2026-12-15 (Queue RED, #1700): merged main; src/runtime.ts imports this PR's connectWithToken beside main's AlertPoller (main's only connectMcp call is the one this PR replaced)."
+    "2026-12-15 (Queue RED, #1700): merged main; src/runtime.ts imports this PR's connectWithToken beside main's AlertPoller (main's only connectMcp call is the one this PR replaced).",
+    "2026-12-21 (queue 1, batch 174): found already on main since #1700 merged (train #1730): src/mcp-token.ts, the connectWithToken wiring in src/runtime.ts, src/tools-process.ts and src/cli-commands.ts; test/mcp-token.test.ts passes (2 tests, including the join with a fake MCP server that answers 401 without the header). The record had stayed planned; set to implemented, no code change. Not verified against a live Grover hub.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2246 merged on green CI (run 50731825112)."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2246 merged on green CI (run 50731825112). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +42,14 @@
     {
       "pr": 1700,
       "note": "implementation"
+    },
+    {
+      "pr": 2246,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-487",
-  "kind": "bug",
-  "title": "The Windows lifecycle stop ends only the wscript launcher and leaves the cmd and serve tree running",
-  "priority": "P1",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}

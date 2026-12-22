@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-512-T01",
+  "parent": "B-512",
+  "title": "A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit",
+  "goal": "A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit",
+  "status": "implemented",
+  "acceptance": [
+    "When a codex job ends with a usage-limit error (codex exec JSON: an \"error\" or \"turn.failed\" event whose message says the usage limit is hit), the job is recorded as failed with cause limit, not \"completed\"; the queue holds with a limit cause and offers the switch to another runner with room (F-221-T02), never restarting the same runner every ~30 min; a failing test first with an invented codex JSON stream",
+    "The Codex reading in the header (B-439) takes the limit from that failure when no other reading exists"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2328,
+      "note": "opened by NERV"
+    }
+  ]
+}

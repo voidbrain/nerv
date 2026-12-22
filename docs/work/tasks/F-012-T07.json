@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-012-T07",
+  "parent": "F-012",
+  "title": "Owner: let the worker sleep across a resume deadline, then wake it",
+  "goal": "A resume survives a sleeping worker",
+  "status": "planned",
+  "acceptance": [
+    "Owner: with a job paused at a provider limit (the agent names it), close the Mac's lid before the reset time and open it after. Expected (the agent checks the job afterwards): NERV rechecks the job once and never resumes it twice; reply when the Mac is awake again"
+  ],
+  "dependsOn": [
+    "F-012-T05"
+  ],
+  "resources": [
+    "docs/work/records/F-012.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "Owner reply and agent check recorded in F-012"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Split 2026-12-21 (owner-step triage): the part of F-012-T05 that needs the Mac asleep. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

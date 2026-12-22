@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-259-T04",
+  "parent": "F-259",
+  "title": "Move the Opus default (short name opus, models.cloud.model fallback) to claude-opus-5-6",
+  "goal": "Move the Opus default (short name opus, models.cloud.model fallback) to claude-opus-5-6",
+  "status": "ready",
+  "acceptance": [
+    "Owner decision F-259-T02 (2026-12-22). Tests first: the short name opus (CLOUD_MODEL_SHORT in src/model-setup.ts) and every models.cloud.model fallback (src/model-setup.ts, src/model.ts, src/model-catalogue.ts) give claude-opus-5-6; claude-opus-5-5 stays selectable by its full name, and a config that names a model keeps it.",
+    "Checked against platform.claude.com/docs/en/models/opus-5-6/migration-guide: nothing in NERV's cloud request (src/engine-provider.ts) is rejected by Opus 5.6. The price lookup treats claude-opus-5-6 without a snapshot as designed: no price shown, and the cloud limit refuses the call and names the model.",
+    "docs/guides/models-and-pilots.md and the comments follow the new default. The PR also writes the copy-paste page for F-259-T05 and sets its ownerLink. The owner's config.json and model-prices.json are never edited. Claude Sonnet 5.6 is out of scope."
+  ],
+  "dependsOn": [
+    "F-259-T02"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/model.ts",
+    "src/model-catalogue.ts",
+    "test/model-setup.test.ts",
+    "test/model.test.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

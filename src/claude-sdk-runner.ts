@@ -6,7 +6,7 @@ import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.t
 import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import {
-  JOB_RULES,
+  jobSystemRules,
   jobCommandVerdict,
   jobGitEnv,
   jobHookOutput,
@@ -285,7 +285,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       };
     return { day, left, laneLeft: Math.min(laneLeft, queueLeft) };
   };
-  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput) => {
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
     const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
@@ -413,11 +413,12 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
           // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
           settingSources: [],
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: jobSystemRules(worktree) },
           maxBudgetUsd: budget,
           abortController,
         },
       })) {
+        onMessage?.(message);
         if (message.type === 'assistant')
           for (const block of message.message.content) if (block.type === 'text') onOutput?.(hide(block.text) + '\n');
         if (message.type === 'result') result = message;

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-495-T01",
+  "parent": "B-495",
+  "title": "Failing test first, then fix: a failed Misato turn replies with its reason and records it on sortie.failed",
+  "goal": "Failing test first, then fix: a failed Misato turn replies with its reason and records it on sortie.failed",
+  "status": "closed",
+  "acceptance": [
+    "When RuntimePlanning.loop ends a turn as failed with no reply (brain refusal, brain unavailable, step limit), the sortie gets a misato.reply naming the reason in the request's language and sortie.failed carries { reason }; the service-written reply is not counted as a model round; failing test first on a real Runtime with the S-BD2F shape (cloud route, no key).",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2218 merged on green CI (run 50731770635)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2218 merged on green CI (run 50731770635). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "core"
+  ],
+  "prs": [
+    {
+      "pr": 2218,
+      "note": "failing test first, then fix"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ]
+}

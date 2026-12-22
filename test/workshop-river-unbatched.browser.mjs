@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, svgStill } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
@@ -63,6 +63,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(after(rows, 'next-week').every((r) => r.milestone));
           assert.ok(after(rows, 'next-week').length > 0);
 
+          // B-459: the opened group reroutes bx-river's lines; axe runs once they hold still.
+          await svgStill(evaluate, '[data-testid="wg-river"]');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
@@ -89,3 +91,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+// B-459: bx-river's dependency lines (the .bx-rv-lines SVG over the whole River, pointer-events none) overlap every
+// River text, so axe leaves them undecided; the test accepts bx-river (its texts are measured by textContrast). When
+// the lines are rerouted while axe runs, axe cannot build a unique selector and names a text ":root > …"; resolved
+// from the context ([data-testid="wg-river"], outside bx-river), it was reported (CI, #1951 and #2078). An undecided
+// node is matched against the accepted scopes by the element axe measured, not by its selector.
+test('an undecided node inside an accepted scope stays accepted when axe names it ":root > …"', async () => {
+  await browser(async ({ evaluate }) => {
+    await evaluate(`document.body.innerHTML = '<div id="wrap"><bx-river><span id="t">11:00</span></bx-river></div>';
+      window.axe = { run: async (_scope, options) => ({ violations: [], incomplete: [{ id: 'color-contrast', nodes: [{
+        target: [':root > span'], any: [{ message: 'overlapped' }],
+        ...(options?.elementRef ? { element: document.getElementById('t') } : {}) }] }] }) }; true`);
+    assert.deepEqual(await evaluate(axeRun('#wrap', { 'bx-river': 'textContrast(nerv-river)' })), {
+      violations: [],
+      undecided: [],
+    });
+  });
+});

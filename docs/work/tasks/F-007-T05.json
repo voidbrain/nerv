@@ -3,7 +3,7 @@
   "parent": "F-007",
   "id": "F-007-T05",
   "status": "planned",
-  "title": "Step 2c — Voice corpus evaluation run and report",
+  "title": "Owner: say the voice corpus into push-to-talk",
   "goal": "Voice corpus evaluation run and report.",
   "capabilities": [
     "bounded-edit",
@@ -14,7 +14,8 @@
   ],
   "privacy": "Neutral voice and skill fixtures only in git; real recordings, transcripts and memories remain private.",
   "acceptance": [
-    "Voice corpus evaluation run and report"
+    "Voice corpus evaluation run and report",
+    "2026-12-21 (owner-step triage): kept as the owner's: the corpus measures real speech through the Mac's microphone, which an agent cannot give; category night-run corrected to owner-check (it is a 20-minute daytime procedure). The text baseline and the report are the agent's, in F-007-T10"
   ],
   "dependsOn": [
     "F-007-T04"
@@ -38,16 +39,22 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h owner",
-    "basis": "Split 2026-11-13 into one-actor steps (harness 8.10.0); hours unchanged in total.",
-    "reviewed": "2026-11-13",
+    "basis": "Split 2026-11-13 into one-actor steps (harness 8.10.0); hours unchanged in total. 2026-12-21: category corrected (owner-step triage).",
+    "reviewed": "2026-12-21",
     "baselineDays": 0.5,
     "ownerHours": 0.5,
     "agentHours": 0,
     "ownerKind": "procedure"
   },
-  "category": "night-run",
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f007-t05-voice-corpus-procedure.md",
   "areas": [
     "voice"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

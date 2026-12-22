@@ -115,6 +115,8 @@ export interface ReminderBackend {
   watchPr?: (url: string, reviewClass?: ReviewClass) => void;
   /** B-438-T02: keeps a PR NERV opened but could not name in its step's record, and tells the owner. */
   prNotNamed?: (naming: PrNaming, error: string) => void;
+  /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
+  jobPrOpened?: (branch: string, prUrl: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -841,8 +843,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'printer.start',
     effect: 'physical',
     about:
-      "Starts one print of a sliced .gcode.3mf on this base's LAN printer from the external spool, after the owner's approval card; refuses if the printer is busy or the spool's material differs. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string}',
+      "Starts one print of a sliced .gcode.3mf on this base's LAN printer (external spool), after owner approval; refuses if it is busy or the material differs. Never retried.",
+    args: '{"gcode3mfPath": string, "material": string, "parts"?, "drone"?, "sha256"?: label strings}',
   },
   {
     name: 'browser.click',
@@ -985,12 +987,12 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'queue.allow': {
     about:
       "Lets a queue run until a time or until the owner pauses or stops it: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time}',
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "grant"?: grant id}',
   },
   'queue.allow_night': {
     about:
       "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time}]}',
+    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time, "grant"?: grant id}]}',
   },
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',
@@ -1791,6 +1793,12 @@ function executeRaw(
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
       }
+      // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+      try {
+        backend.jobPrOpened?.(request.branch, pushed.prUrl);
+      } catch (e) {
+        console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
+      }
       // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
       try {
         if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
@@ -2008,7 +2016,11 @@ function executeRaw(
       );
     }
     case 'printer.start': {
-      only(args, ['gcode3mfPath', 'material']);
+      // B-497-T01: parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
+      only(args, ['gcode3mfPath', 'material', 'parts', 'drone', 'sha256']);
+      for (const key of ['parts', 'drone', 'sha256'])
+        if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
+          throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
       const home = backend.home;
       const printer = home ? readConfig(home).prints?.printer : undefined;
       if (!home || !printer)

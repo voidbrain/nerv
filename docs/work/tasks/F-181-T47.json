@@ -4,10 +4,12 @@
   "parent": "F-181",
   "title": "Pass RiverTrain.at (the train's mergedAt) to bx-river so past batches sit in time order",
   "goal": "A past batch in no train sits in time order across days, before the first train landed after its start",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Found 2026-12-15 reviewing 🧱 Bricks:F-033-T28 (bricks#430), which adds the optional RiverTrain.at (epoch ms): without it a past batch in no train only goes after the last train of its day",
-    "Once the Bricks release that carries #430 (the next after 0.34.1, 0.35.0 expected) is adopted: NERV passes each landed train's mergedAt as at; a unit test on the served trains and a browser test, failing first, en and it; axe clean; the River picture beside docs/design/river-v2/mock2-1440.png"
+    "Once the Bricks release that carries #430 (the next after 0.34.1, 0.35.0 expected) is adopted: NERV passes each landed train's mergedAt as at; a unit test on the served trains and a browser test, failing first, en and it; axe clean; the River picture beside docs/design/river-v2/mock2-1440.png",
+    "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)",
+    "2026-12-21: external prerequisite bricks:F-033-T28 met: shipped in Bricks 0.38.0 (bricks#430), which NERV uses"
   ],
   "dependsOn": [
     "F-181-T31",
@@ -38,6 +40,14 @@
     {
       "pr": 1793,
       "note": "recorded"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2275,
+      "note": "externalMet or status"
     }
   ],
   "areas": [
@@ -49,5 +59,8 @@
       "kind": "distinct",
       "why": "F-181-T31 built the past batches under their train; this step passes the train's time once Bricks takes it"
     }
+  ],
+  "externalMet": [
+    "bricks:F-033-T28"
   ]
 }

@@ -19,7 +19,8 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
-  shownSteps,
+  knownWaitEnds,
+  repoLanding,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { forecastQueues, type QueueControlState } from '../src/queue-runs.ts';
@@ -722,6 +723,70 @@ test("F-181-T43: a kept batch's steps follow from now in its order: the running 
   assert.equal(ended.starts.has(next.id), false);
 });
 
+test("B-505-T01: a batch's own end includes its PRs' landing (the repository's measured landing hours), and the queue's next batch starts then", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const nodes = [
+    node('S01', { placement: 1, remainingHours: 1 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: 2 }),
+  ];
+  const current = new Map([[1, ['S01', 'S02'].map((s) => ({ step: 'alpha:' + s, state: 'open' }))]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 2, current });
+  const next = plan.find((b) => b.queue === 1 && b.round === 2)!;
+  const landing = new Map([['alpha', 0.5]]);
+  const times = riverTimes(plan, new Map(), now, new Map(), { landing });
+  // Steps end at 2 h; the batch's own end is when its PRs land, 2.5 h; the next batch starts then, not at 2 h.
+  assert.equal(times.ends.get('q1-b1'), now + 2.5 * H);
+  assert.equal(times.starts.get(next.id), now + 2.5 * H);
+  assert.equal(times.steps.get('alpha:S03')!.start, now + 2.5 * H);
+  // Without a measured landing time the batch ends with its last step.
+  const bare = riverTimes(plan, new Map(), now);
+  assert.equal(bare.ends.get('q1-b1'), now + 2 * H);
+  assert.equal(bare.starts.get(next.id), now + 2 * H);
+});
+
+test("B-505-T01: a known wait from GET /api/queues/health (PR limit, repository lock) moves the queue's times to the first in-flight train's expected merge", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const hours = (repo: string) => repoLanding(repo, { alpha: 1, beta: null }, 2);
+  const trains = [
+    { repo: 'alpha', landed: false, startedAt: new Date(now - 0.25 * H).toISOString() },
+    { repo: 'beta', landed: false, startedAt: new Date(now).toISOString() },
+    { repo: 'alpha', landed: true, startedAt: new Date(now - 5 * H).toISOString() },
+  ];
+  const health = [
+    { queue: 1, state: 'waiting' as const, causes: ['pr-limit' as const] },
+    { queue: 2, state: 'idle' as const, causes: ['repo-held' as const] },
+    { queue: 3, state: 'waiting' as const, causes: ['owner' as const] },
+    { queue: 4, state: 'working' as const, causes: [] },
+  ];
+  const holds = knownWaitEnds(health, trains, hours, now);
+  // alpha lands 0.75 h from now (its own median), beta 2 h (the overall median): the first merge frees the queue.
+  assert.deepEqual(
+    [...holds],
+    [
+      [1, now + 0.75 * H],
+      [2, now + 0.75 * H],
+    ],
+  );
+  // No in-flight train: the end is not known, so nothing is added.
+  assert.equal(knownWaitEnds(health, [], hours, now).size, 0);
+  const nodes = [node('S01', { placement: 1, remainingHours: 1 })];
+  const current = new Map([[1, [{ step: 'alpha:S01', state: 'open' }]]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 1, current });
+  const held = riverTimes(plan, new Map(), now, new Map(), { holds });
+  assert.equal(held.steps.get('alpha:S01')!.start, now + 0.75 * H);
+  assert.equal(held.ends.get('q1-b1'), now + 1.75 * H);
+});
+
+test("B-505-T01: a repository's landing hours are its own median, else the overall one; none read is null", () => {
+  assert.equal(repoLanding('alpha', { alpha: 1.5 }, 2), 1.5);
+  assert.equal(repoLanding('beta', { alpha: 1.5, beta: null }, 2), 2);
+  assert.equal(repoLanding('beta', undefined, null), null);
+  assert.equal(repoLanding('beta', undefined, undefined), null);
+});
+
 test("F-181-T40: a batch's step carries its kind of work, null when the index gives none", () => {
   const nodes = [node('C', { placement: 0, category: 'docs' }), node('N', { placement: 1 })];
   const [b1] = riverPlan(nodes, { queues: 1 });
@@ -732,24 +797,6 @@ test("F-181-T40: a batch's step carries its kind of work, null when the index gi
       ['alpha:N', null],
     ],
   );
-});
-
-test("F-166-T37: Show done off leaves a running batch's done steps out, on keeps them in their order", () => {
-  const steps = [
-    { id: 'alpha:F-001-T01', done: true },
-    { id: 'alpha:F-001-T02', done: false },
-    { id: 'alpha:F-001-T03', done: true },
-    { id: 'alpha:F-001-T04', done: false },
-  ];
-  assert.deepEqual(
-    shownSteps(steps, false).map((s) => s.id),
-    ['alpha:F-001-T02', 'alpha:F-001-T04'],
-  );
-  assert.deepEqual(
-    shownSteps(steps, true).map((s) => s.id),
-    steps.map((s) => s.id),
-  );
-  assert.deepEqual(shownSteps([], false), []);
 });
 
 test('F-185-T19: a skipped step links to the next batch of its queue that took it, which says where it came from and why', () => {

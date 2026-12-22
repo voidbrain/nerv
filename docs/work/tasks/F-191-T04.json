@@ -4,11 +4,14 @@
   "parent": "F-191",
   "title": "Trains and landings on the Timeline calendar too, at their expected merge time",
   "goal": "Trains and landings on the Timeline calendar too, at their expected merge time",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat (\"will i see landing trains on calendar / river? all the situations?\"): F-191-T03 puts trains in the river's Landing zone only; the Timeline's calendar and Gantt show each merge train or single landing PR as an item at its expected merge time (from F-170-T19's measured landing time), naming its PRs, its checks' state in words and its batch; a landed train shows at its merge time; the same group panel as the river (F-181-T10)",
     "Italian and English; axe; browser tests committed failing first",
-    "2026-12-15 (Queue NWK, branch queue/nwk-workshop): not started, Bricks first. Its NERV waits are met (F-191-T03 closed; the measured landing time is F-170-T24's, closed, which F-191-T13 now uses for the river's expected merge on the same branch), but 🧱 Bricks 0.33.0 bx-calendar draws only the owner's sessions and the night runs (inputs sessions and nightSlots, outputs sessionSelect, nightSelect, sessionMove, itemSelect): a train or a single landing has no lane or timed item of its own, and drawing one as a session would make it movable and open it as a session. bx-group-panel rows are step cards, so a train's PRs in 'the same group panel' need a Bricks look too. Needed: a 🧱 Bricks step for a landing item in bx-calendar (and the group panel's PR rows), not recorded in Bricks yet (searched 2026-12-15: bricks tasks naming calendar or train, open PRs); the coordinator opens it. The Gantt half alone was not split off (no slices invented along the way)"
+    "2026-12-15 (Queue NWK, branch queue/nwk-workshop): not started, Bricks first. Its NERV waits are met (F-191-T03 closed; the measured landing time is F-170-T24's, closed, which F-191-T13 now uses for the river's expected merge on the same branch), but 🧱 Bricks 0.33.0 bx-calendar draws only the owner's sessions and the night runs (inputs sessions and nightSlots, outputs sessionSelect, nightSelect, sessionMove, itemSelect): a train or a single landing has no lane or timed item of its own, and drawing one as a session would make it movable and open it as a session. bx-group-panel rows are step cards, so a train's PRs in 'the same group panel' need a Bricks look too. Needed: a 🧱 Bricks step for a landing item in bx-calendar (and the group panel's PR rows), not recorded in Bricks yet (searched 2026-12-15: bricks tasks naming calendar or train, open PRs); the coordinator opens it. The Gantt half alone was not split off (no slices invented along the way)",
+    "2026-12-21: ready (owner: close the River first; River agents claim it)",
+    "2026-12-21: the Bricks calendar landings lane exists (Bricks F-073-T01, in 0.36.0+, NERV pins ^0.38.0); the group panel train-PR rows are not in Bricks yet: build the calendar half here and record a Bricks step for the panel rows",
+    "2026-12-21: Implemented (calendar half, PR #2288): landings lane of bx-calendar at the expected merge time, the river's bx-train-panel on a click; the Gantt half and a train's batches split to F-191-T20"
   ],
   "dependsOn": [
     "F-191-T03",
@@ -32,13 +35,21 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1453,
       "note": "recorded"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2288,
+      "note": "calendar half"
     }
   ],
   "areas": [

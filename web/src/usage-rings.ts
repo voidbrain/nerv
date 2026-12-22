@@ -30,7 +30,7 @@ const EVERY_MS = 60_000;
           @for (n of v.noLimit; track n.provider) {
             <li data-testid="usage-no-limit" [attr.data-provider]="n.provider">
               <span class="name">{{ providerName(n.provider) }}</span>
-              <span class="age">{{ n.reason === 'local' ? t().usNoQuota : t().usNoLimit }}</span>
+              <span class="age">{{ n.reason === 'local' ? t().usNoQuota : n.plan === 'cloud' ? t().usCloudPlan : t().usNoLimit }}</span>
             </li>
           }
           @for (p of v.providers; track p.provider) {

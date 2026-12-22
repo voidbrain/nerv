@@ -93,7 +93,7 @@ import {
 import { composeBrief, gatherBrief } from './brief.ts';
 import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { KajiLink } from './kaji-link.ts';
+import { KajiLink, PRINT_LABELS_FEATURE } from './kaji-link.ts';
 import {
   coordinatorChannelAuthority,
   coordinatorLeaseService,
@@ -1139,7 +1139,13 @@ try {
             const link = kaji;
             // F-121-T04: a print request sends the part to the slicing base (`prints.slicer`) over this line.
             runtime.useRemotePrint((pending, content) =>
-              completeRemotePrint(home, pending, (base, message) => link.sendPartTransfer(base, message), content),
+              completeRemotePrint(
+                home,
+                pending,
+                (base, message) => link.sendPartTransfer(base, message),
+                content,
+                runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
+              ),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>

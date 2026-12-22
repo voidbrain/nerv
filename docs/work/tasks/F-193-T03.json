@@ -4,12 +4,14 @@
   "parent": "F-193",
   "title": "Run the pieces through the request queue, the model budget and item locks",
   "goal": "Run the pieces through the request queue, the model budget and item locks",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A piece is queued only when all its dependencies are approved; at most 2 run at once (maxConcurrentChunks, bounded by ModelBudget); overlapping item keys take ItemLocks; a lock with an uncertain effect blocks the piece (uncertain_effect)",
     "chunkWallTimeoutMs 300000 (ceiling 900000) cancels a step and keeps its partial handoff; handoff payloads over 65536 bytes are summarised with a reference",
     "An upstream failure cancels the pieces that wait on it (upstream_failed) unless the plan allows partial results; tests failing first",
-    "From F-193-T02's review (#1761): after restart recovery blocks a piece (interrupted_during_mutation), decide the run's own state (it stays running today); recovery follows §5.3 (blocked or queued), not §4's 'interrupted' row; add an index on orchestration_runs(sortie_id) if runs are read by sortie"
+    "From F-193-T02's review (#1761): after restart recovery blocks a piece (interrupted_during_mutation), decide the run's own state (it stays running today); recovery follows §5.3 (blocked or queued), not §4's 'interrupted' row; add an index on orchestration_runs(sortie_id) if runs are read by sortie",
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: a caller: OrchestrationRunner has no caller in the service yet (only its tests; wiring comes with F-193-T05 onwards).",
+    "2026-12-22, closed (derived closing, F-034-T02): #1371 merged 2026-12-09, #1451 merged 2026-12-10, #1761 merged 2026-12-16, #2253 merged 2026-12-21, and #2282 merged 2026-12-21, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-193-T02"
@@ -32,7 +34,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -49,6 +51,18 @@
     {
       "pr": 1761,
       "note": "review notes from F-193-T02"
+    },
+    {
+      "pr": 2253,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    },
+    {
+      "pr": 2347,
+      "note": "derived closing 2026-12-22"
     }
   ],
   "areas": [

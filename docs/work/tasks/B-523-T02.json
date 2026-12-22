@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "parent": "B-523",
+  "id": "B-523-T02",
+  "title": "Re-measure procedure reads in queue jobs a week after B-523-T01",
+  "goal": "Every Claude job carries the repository's rules, queue jobs read the procedure files their steps trigger and read long sources by line ranges",
+  "status": "planned",
+  "category": "evaluation",
+  "capabilities": [
+    "evidence-review"
+  ],
+  "dependsOn": [
+    "B-523-T01"
+  ],
+  "notBefore": "2026-12-28",
+  "resources": [
+    "docs/work/records/B-523.md",
+    "generated:backlog-views"
+  ],
+  "privacy": "Counts only: no transcript text, prompts or paths from the owner's machine in Git.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "later-checks"
+  ],
+  "acceptance": [
+    "Rerun the 2026-12-21 measurements over the queue jobs started after B-523-T01 reached the live service, and record the counts and the window in the record: the share of Claude jobs whose system prompt carries the repository's AGENTS.md (from the transcripts' system prompt); per triggered area, the share of jobs whose prompt named a procedure file that opened it (BACKLOG-RULES.md, angular.md, STYLE-GUIDE.md, coverage-guide.md, rule-review.md); the heaviest 10% of jobs (baseline 51 of 508 jobs, 34% of all job tokens) with their biggest tool outputs (whole-file Reads of long sources, wide Greps); and check:fast runs failing at format:check (baseline 118 of 625).",
+    "Target: AGENTS.md present in 100% of Claude jobs (baseline: about 79% by opening it by hand); for each triggered area, the named files opened in most of those jobs; the top-10% share of tokens below 34%, with code:map plus line ranges in place of whole-file Reads of sources over 400 lines. A miss opens a B- record that reopens the work.",
+    "2026-12-22: the measurements are now a script, F-258 (npm run job:tokens, merged in #2348): run npm run job:tokens -- --days 7 (add --repo NERV for this repository) for the AGENTS.md and procedure-file shares, the top-10% share and the format and check:fast failures; a share of jobs whose system prompt carries AGENTS.md is not in it yet."
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Rerun one counting script and record the counts. Estimated 2026-12-21 at agent speed, not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "prs": [
+    {
+      "pr": 2344,
+      "note": "step recorded"
+    }
+  ]
+}

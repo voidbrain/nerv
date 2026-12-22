@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "nerv-review",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "off-by-one-en",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "code-review", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Review this diff in English. Name each real defect in one sentence and say nothing about style. If there is no defect, say so.\n\n```diff\n+// returns the last n items of a list\n+export function lastItems(list, n) {\n+  return list.slice(-n - 1);\n+}\n```\n\nThe function's test expects lastItems([1, 2, 3, 4], 2) to equal [3, 4]."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 8,
+          "maxWords": 120,
+          "required": [["slice"], ["one", "extra", "1"]],
+          "forbidden": ["LGTM"]
+        }
+      }
+    },
+    {
+      "id": "off-by-one-it",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "code-review", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Rivedi questo diff in italiano. Nomina ogni difetto vero in una frase e non dire nulla sullo stile. Se non c'è nessun difetto, dillo.\n\n```diff\n+// restituisce gli ultimi n elementi di una lista\n+export function ultimi(lista, n) {\n+  return lista.slice(-n - 1);\n+}\n```\n\nIl test della funzione si aspetta che ultimi([1, 2, 3, 4], 2) sia uguale a [3, 4]."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 8,
+          "maxWords": 120,
+          "required": [["slice"], ["uno", "extra", "troppo", "1"]],
+          "forbidden": ["LGTM"]
+        }
+      }
+    },
+    {
+      "id": "hardcoded-secret-en",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "code-review", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Review this diff in English. Name each real defect in one sentence and say nothing about style. If there is no defect, say so.\n\n```diff\n+import { fetchForecast } from './forecast';\n+\n+const apiKey = 'demo-key-0000-0000';\n+\n+export const loadForecast = (city) => fetchForecast(city, apiKey);\n```"
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 8,
+          "maxWords": 120,
+          "required": [
+            ["secret", "key", "credential", "hardcoded", "hard-coded"],
+            ["environment", "env", "config", "configuration", "vault"]
+          ],
+          "forbidden": ["LGTM"]
+        }
+      }
+    },
+    {
+      "id": "missing-test-it",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "code-review", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Rivedi questo diff in italiano. Nomina ogni difetto vero in una frase e non dire nulla sullo stile. Se non c'è nessun difetto, dillo. La descrizione della PR dice: \"lo sconto parte da 10 pezzi compresi\".\n\n```diff\n--- a/prezzi.js\n+++ b/prezzi.js\n@@\n-  if (pezzi >= 10) return totale * 0.9;\n+  if (pezzi > 10) return totale * 0.9;\n   return totale;\n```\n\nNessun file di test è cambiato."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 8,
+          "maxWords": 120,
+          "required": [["10"], ["test"]],
+          "forbidden": ["LGTM"]
+        }
+      }
+    }
+  ]
+}

@@ -71,3 +71,23 @@ test('CI status and freshness watch native.yml on main (B-272-T04)', () => {
   assert.ok(settings.mainWorkflows.includes('native.yml'), 'mainWorkflows names native.yml');
   assert.ok(existsSync('.github/workflows/native.yml'), 'the named workflow exists');
 });
+
+// F-239-T03: a job PR runs the quick set (the planner selects affected checks by changed files); the lander's train
+// (merge_group) forces the full suite through NERV_FULL_CHECKS, which tools/plan-verification.mjs turns into --full.
+test('the plan job forces full checks on merge_group and never on a plain pull request (F-239-T03)', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const line = /^ {10}NERV_FULL_CHECKS: (.+)$/m.exec(ci)?.[1] ?? '';
+  assert.match(line, /github\.event_name == 'merge_group'/, 'the train requests the full suite');
+  assert.match(line, /workflow_dispatch' && inputs\.full/, 'a manual run keeps its full input');
+  assert.doesNotMatch(line, /pull_request/, 'a pull request never requests the full suite');
+  const planner = readFileSync('tools/plan-verification.mjs', 'utf8');
+  assert.match(planner, /NERV_FULL_CHECKS==='true'.*args\.push\('--full'\)/, 'the env var becomes --full');
+});
+
+// B-509-T01: the lander's trains run as pull_request on train/* branches, so the event name alone left the full suite off.
+test('a pull request from a train/* branch forces full checks; a job branch does not (B-509-T01)', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const line = /^ {10}NERV_FULL_CHECKS: (.+)$/m.exec(ci)?.[1] ?? '';
+  assert.match(line, /startsWith\(github\.head_ref, 'train\/'\)/, 'a train branch requests the full suite');
+  assert.doesNotMatch(line, /startsWith\(github\.head_ref, '(?!train\/)/, 'no other branch prefix forces it');
+});

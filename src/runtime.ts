@@ -206,6 +206,7 @@ import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-d
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
+import { featureHeard } from './kaji-link.ts';
 import { PromptSampleStore, type PromptMetrics } from './prompt-samples.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
@@ -819,6 +820,10 @@ export class Runtime implements StoreApi {
   notePeerFeatures(baseId: string, features: string[]) {
     this.featuresHeard.set(baseId, { features, at: Date.now() });
   }
+  /** B-497-T01: the base said `feature` in a recent heartbeat. */
+  peerHasFeature(baseId: string, feature: string): boolean {
+    return featureHeard(this.featuresHeard.get(baseId), feature);
+  }
   private _pilotsController?: RuntimePilots;
   private get pilotsController(): RuntimePilots {
     if (!this._pilotsController) {
@@ -973,17 +978,20 @@ export class Runtime implements StoreApi {
     }
   }
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
-  landingZone(): Promise<LandingZoneView> {
+  landingZone(named: readonly { repo: string; pr: number }[] = []): Promise<LandingZoneView> {
     // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
     this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
-    return this.landingTrains.read({
-      allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
-      solution: async () => {
-        const view = await this.liveIndexGraph();
-        if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
-        throw new Error('reason' in view ? view.reason : `the live index is ${view.state}`);
+    return this.landingTrains.read(
+      {
+        allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+        solution: async () => {
+          const view = await this.liveIndexGraph();
+          if (view.state === 'ready') return view.graph.repos.map((r) => r.id);
+          throw new Error('reason' in view ? view.reason : `the live index is ${view.state}`);
+        },
       },
-    });
+      named,
+    );
   }
   private prStates?: PrStateReader;
   /** F-191-T05: a PR's state for its buttons, on a repository of the solution (the work graph) in codingRepos. */
@@ -2000,6 +2008,8 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
+      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would.
+      cancelCard: (id) => this.decide(id, 'reject', 'api'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
       coverBatch: (params) =>

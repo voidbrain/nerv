@@ -145,7 +145,17 @@ describe('F-090-T06 coding agent adapters', () => {
         usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5 },
       }),
     );
-    assert.deepEqual(out, { ok: true, text: 'Done: 3 tests pass', tokens: 125, costUsd: 0.42, sessionId: 's-1' });
+    assert.deepEqual(out, {
+      ok: true,
+      text: 'Done: 3 tests pass',
+      tokens: 125,
+      costUsd: 0.42,
+      sessionId: 's-1',
+      // F-166-T27: a count the agent did not report (the cache writes) makes the ledger's input unknown, never a guess.
+      usage: [
+        { inputTokens: null, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: null, reasoningTokens: null },
+      ],
+    });
     assert.equal(
       parseAgentOutput('claude', JSON.stringify({ type: 'result', is_error: true, result: 'limit' })).ok,
       false,
@@ -160,7 +170,18 @@ describe('F-090-T06 coding agent adapters', () => {
       { type: 'turn.completed', usage: { input_tokens: 7, output_tokens: 3 } },
     ];
     const out = parseAgentOutput('codex', lines.map((l) => JSON.stringify(l)).join('\n') + '\nnot json\n');
-    assert.deepEqual(out, { ok: true, text: 'final answer', tokens: 25, costUsd: null, sessionId: null });
+    assert.deepEqual(out, {
+      ok: true,
+      text: 'final answer',
+      tokens: 25,
+      costUsd: null,
+      sessionId: null,
+      // F-166-T27: each turn is its own delta.
+      usage: [
+        { inputTokens: 10, outputTokens: 5, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+        { inputTokens: 7, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+      ],
+    });
   });
 
   it('keeps OpenCode text as the result, local cost 0', () => {
@@ -207,7 +228,15 @@ describe('F-090-T06 coding agent adapters', () => {
         env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
       });
       const out = await run(fake.work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'ok', tokens: 7, costUsd: 0.1 });
+      assert.deepEqual(out, {
+        testPassed: true,
+        testSummary: 'ok',
+        tokens: 7,
+        costUsd: 0.1,
+        usage: [
+          { inputTokens: null, outputTokens: 4, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+        ],
+      });
       const rec = fake.recorded();
       assert.equal(rec.cwd, (await import('node:fs')).realpathSync(fake.work));
       assert.equal(rec.argv[1], 'fix it');
@@ -298,6 +327,43 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  it(
+    'B-512-T01: a codex run that ends on its usage limit fails with the limit named, not a completed exit 1',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-b512-home-'));
+      const work = mkdtempSync(join(tmpdir(), 'nerv-b512-work-'));
+      try {
+        const bin = join(home, '.local', 'bin');
+        (await import('node:fs')).mkdirSync(bin, { recursive: true });
+        // An invented codex exec JSON stream: a thread, then the error and the failed turn.
+        const events = [
+          { type: 'thread.started', thread_id: 'invented' },
+          { type: 'turn.started' },
+          { type: 'error', message: 'You have hit your usage limit. Try again later.' },
+          { type: 'turn.failed', error: { message: 'You have hit your usage limit. Try again later.' } },
+        ];
+        writeFileSync(
+          join(bin, 'codex'),
+          `#!/bin/sh\n${events.map((e) => `echo '${JSON.stringify(e)}'`).join('\n')}\nexit 1\n`,
+        );
+        chmodSync(join(bin, 'codex'), 0o755);
+        const dirs = toolDirs(home).filter((d) => d.startsWith(home));
+        await assert.rejects(
+          createAgentRunner('codex', { timeoutMs: 10000, env: { PATH: '/usr/bin:/bin', HOME: home }, toolDirs: dirs })(
+            work,
+            'p',
+            new AbortController().signal,
+          ),
+          /codex exit 1: usage limit/,
+        );
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+        rmSync(work, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('refuses to run on Windows with a named setup error', async () => {
     await assert.rejects(
       createAgentRunner('claude', { timeoutMs: 1000 }, 'win32')('/w', 'p', new AbortController().signal),
@@ -345,7 +411,8 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     const settings = JSON.parse(agy.args[agy.args.indexOf('--settings') + 1]!);
     assert.deepEqual(agy.args, [
       '-p',
-      `${JOB_RULES}\n\ndo X`,
+      // B-523-T01 (review of #2344): agy is told to read AGENTS.md first, a deliberate change of this expectation.
+      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
       '--output-format',
       'stream-json',
       '--sandbox',

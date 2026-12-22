@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River v2: the past grouped by train, day lines with a calendar icon, the Landing arrow, a Now button and Zoom as a select",
   "goal": "River v2: the past grouped by train, day lines with a calendar icon, the Landing arrow, a Now button and Zoom as a select",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: scrolling up shows the past grouped by train (owner decision 2026-12-10); every day line in the river starts with a calendar icon (owner 2026-12-11); each running batch shows an arrow up to the Landing zone (F-191-T03) saying it lands with the next train; a Now button in the toolbar scrolls back to the now line after a scroll; the zoom is named, \"Zoom: Day\", as a select (hours, day, week, genes)",
     "Adopts the Bricks release with bricks:F-033-T07 and bricks:F-033-T11; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); tests committed failing first",
@@ -14,7 +14,8 @@
     "2026-12-11, owner, later the same day (replaces \"Day and Week only\"): one time zoom list in every time-based view: the river and the Timeline offer Day, Week, Month, 3 months, 6 months and All (the river defaults to Day; 🧱 Bricks:F-033-T11); the side panel's calendar offers Week and Month (F-181-T13)",
     "2026-12-11, owner (screenshot of the river toolbar, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\" \"i know we already planned Queues in parallel Find a step fixing, all that wasted space too?\": the toolbar is one organised row with token gaps and no wide empty spaces (today Queues in parallel, Find a step and Zoom sit far apart with Nights and Me at the far right); no sentence line under it (the Planned line goes into the Run block, F-181-T17); the Zoom select takes NERV's theme (it is white today: B-299); Queues in parallel shows the saved count (B-324)",
     "2026-12-13 (Queue A batch 52): implemented with what Bricks 0.28 and the Landing zone (F-191-T03, #1559) draw. The past is grouped by train, each landed train under a day line that starts with a calendar icon; a Now button shows after a scroll away from the now line and brings it back; the Zoom select is named \"Zoom\", Day first, with Day, Week, Month, 3 months, 6 months and All; the train's meter counts merged PRs. The toolbar is one row (Find a step, All steps, Plan on a phone) with no sentence line under it: Queues in parallel and the Planned line moved to the Run block (F-181-T17); the Zoom select's theme and the saved queue count are B-299 and B-324, both closed. Acceptance tests added to workshop-river-landing (the day line's calendar icon) and workshop-river (the six zoom levels, Now), en and it; they passed at once, because Bricks and #1559 had already built it, so nothing failed first. Split to F-181-T31: the Landing arrow (no Bricks field: 🧱 Bricks:F-033-T18 recorded, bricks#297) and the past batches under their train (NERV draws no past batch yet; the batch reports F-185-T05 writes are the source)",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence. docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png and docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png beside docs/design/river-v2/mock2-1440.png: the past by train under a day line with its calendar icon (\"Mon 7 Dec\"), a train opens to its PRs and batches, \"↑ lands with the next train\" on each running batch (built in F-181-T33), Zoom a select (Day first), Now in the one toolbar row, the train's merged-PR meter; Italian docs/design/river-v2/side-by-side-2026-12-21-sweep-it-dark-1440.png (\"lun 7 dic\", \"Giorno\", \"Adesso\"). Tests on main: workshop-river-landing (calendar icon), workshop-river (six zoom levels, Now), workshop-river-past; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence. The Workshop's second icon row is the owner's B-381 choice (2026-12-14)"
   ],
   "dependsOn": [
     "F-191-T03",
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -71,6 +72,10 @@
     {
       "pr": 1562,
       "note": "batch 52"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ]
 }

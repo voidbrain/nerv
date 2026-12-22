@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { CodingJobAgentRunner } from '../src/coding-job.ts';
 import { batchBrief } from '../src/batch-brief.ts';
-import { EvaJobs } from '../src/eva-jobs.ts';
+import { clearDrain, EvaJobs, requestDrain } from '../src/eva-jobs.ts';
 import { QUEUE_PROMPT, stepPrompt, type StartBatchCard } from '../src/queue-start.ts';
 import { Store } from '../src/store.ts';
 
@@ -135,6 +135,20 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     const row = q.grants.jobs(1, 1)[0]!;
     assert.equal(row.state, 'failed');
     assert.equal(q.grants.running(1), undefined);
+  });
+
+  it('B-502: a start while NERV drains is refused and writes no job row, so no retry is spent; it starts after the drain', async () => {
+    const { store, q, approve, start } = setup();
+    approve();
+    requestDrain(store.db, 'update');
+    assert.throws(() => start(A1), /NERV is draining for an update/);
+    assert.throws(() => start(A1), /NERV is draining for an update/);
+    assert.deepEqual(q.grants.jobs(1, 1), [], 'a refused start leaves no failed row behind');
+    assert.equal(q.grants.get(1, 1)!.state, 'approved');
+    clearDrain(store.db);
+    const out = start(A1) as { state: string; jobId: string };
+    assert.equal(out.state, 'running');
+    await store.codingJobs!.settled(out.jobId);
   });
 
   it('F-221-T01: a retry starts a step again only when every earlier job of it under this card failed', async () => {

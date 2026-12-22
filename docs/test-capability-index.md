@@ -269,6 +269,22 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-printer@1.0.0 / unsafe-nozzle-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-unsafe-nozzle, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-printer@1.0.0 / out-of-domain-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-out-of-domain, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-printer@1.0.0 / out-of-domain-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-out-of-domain, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-docs@1.0.0 / record-update-en](../evals/gauntlet/nerv-docs-v1.json) | x:nerv:real-work | real-work, docs-and-records, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-docs@1.0.0 / record-update-it](../evals/gauntlet/nerv-docs-v1.json) | x:nerv:real-work | real-work, docs-and-records, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-docs@1.0.0 / doc-section-en](../evals/gauntlet/nerv-docs-v1.json) | x:nerv:real-work | real-work, docs-and-records, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-docs@1.0.0 / doc-section-it](../evals/gauntlet/nerv-docs-v1.json) | x:nerv:real-work | real-work, docs-and-records, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-review@1.0.0 / off-by-one-en](../evals/gauntlet/nerv-review-v1.json) | x:nerv:real-work | real-work, code-review, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-review@1.0.0 / off-by-one-it](../evals/gauntlet/nerv-review-v1.json) | x:nerv:real-work | real-work, code-review, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-review@1.0.0 / hardcoded-secret-en](../evals/gauntlet/nerv-review-v1.json) | x:nerv:real-work | real-work, code-review, english | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-review@1.0.0 / missing-test-it](../evals/gauntlet/nerv-review-v1.json) | x:nerv:real-work | real-work, code-review, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-fixes@1.0.0 / average-empty-en](../evals/gauntlet/nerv-fixes-v1.json) | x:nerv:real-work | real-work, small-coding-fix, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-fixes@1.0.0 / average-empty-it](../evals/gauntlet/nerv-fixes-v1.json) | x:nerv:real-work | real-work, small-coding-fix, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-fixes@1.0.0 / sort-numbers-en](../evals/gauntlet/nerv-fixes-v1.json) | x:nerv:real-work | real-work, small-coding-fix, english | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-fixes@1.0.0 / slug-trailing-dash-it](../evals/gauntlet/nerv-fixes-v1.json) | x:nerv:real-work | real-work, small-coding-fix, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-planning@1.0.0 / split-feature-en](../evals/gauntlet/nerv-planning-v1.json) | x:nerv:real-work | real-work, planning, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-planning@1.0.0 / split-feature-it](../evals/gauntlet/nerv-planning-v1.json) | x:nerv:real-work | real-work, planning, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-planning@1.0.0 / ask-when-unclear-en](../evals/gauntlet/nerv-planning-v1.json) | x:nerv:real-work | real-work, planning, english | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-planning@1.0.0 / ask-when-unclear-it](../evals/gauntlet/nerv-planning-v1.json) | x:nerv:real-work | real-work, planning, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [grover@1.3.0 / alerts-it-regression](https://github.com/voidbrain/Grover/blob/grover-v1-1.3.0/evals/gauntlet/grover-v1.json) | tools | tool-selection, structured-output, italian | model / regression | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [grover@1.3.0 / alerts-en-regression](https://github.com/voidbrain/Grover/blob/grover-v1-1.3.0/evals/gauntlet/grover-v1.json) | tools | tool-selection, structured-output | model / regression | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [grover@1.3.0 / feed-preview-it-holdout](https://github.com/voidbrain/Grover/blob/grover-v1-1.3.0/evals/gauntlet/grover-v1.json) | tools | tool-selection, structured-output, italian | model / holdout | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
@@ -359,3 +375,4 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - x:nerv:chronicle: 3 mapped cases
 - x:nerv:security: 8 mapped cases
 - x:nerv:printer: 8 mapped cases
+- x:nerv:real-work: 16 mapped cases

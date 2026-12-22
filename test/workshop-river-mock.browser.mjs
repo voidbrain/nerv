@@ -7,7 +7,9 @@
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
 // 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
-// 11 the running card's finish at now plus its hours, before the next card's (F-181-T43). Zone 3 is the mock's compact
+// 11 the running card's finish at now plus its hours, before the next card's (F-181-T43); 12 (F-181-T41) a stacked
+// band's done fold first, at most four open cards, a waiting band folded to its count, inside the first screen of a
+// 1440 × 1036 window. Zone 3 is the mock's compact
 // Landing: the merged count at the zone head's right, the train's start in its head (F-181-T42).
 // Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -37,6 +39,9 @@ const WORDS = {
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^docs · to do · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    doneFold: '✓ 3 done',
+    more: '+ 3 more',
+    waitingFold: '10 steps · 10 h',
     flow: 'Flow',
     run: 'Run 2 agents',
     agent: /^Q-01 · claude · Q-01·1, 🅰 Alpha:F-001-T04 now$/,
@@ -62,6 +67,9 @@ const WORDS = {
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^documentazione · da fare · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    doneFold: '✓ 3 fatto',
+    more: '+ 3 altri',
+    waitingFold: '10 passi · 10 h',
     flow: 'Flusso',
     run: 'Esegui 2 agenti',
     agent: /^Q-01 · claude · Q-01·1, 🅰 Alpha:F-001-T04 ora$/,
@@ -84,12 +92,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const river = `document.querySelector('[data-testid="wg-river"]')`;
       try {
         await browser(async (b) => {
-          const { evaluate, until } = b;
+          const { evaluate, until, page } = b;
+          // The mock's window (mock2-1440.png): 1440 × 1036.
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1036,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
           await fixture.open(b);
           await until(`${river}.querySelectorAll('.bx-rv-pr').length === 3`, 10000);
 
-          // Zone 1: the panel head's one row: the view tabs (B-381), then Find a step (its words in the field), Zoom,
-          // Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its view picker.
+          // Zone 1: the panel head's one row: the title, the view tabs (B-381), then Find a step (its words in the
+          // field), Zoom, Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
+          // view picker. F-181-T56: in Italian too the title keeps the row (mock2-1440.png's one-row head).
           const head = `document.querySelector('.view-tabs-wrap.river-head')`;
           assert.equal(
             await evaluate(`${head}.querySelector('[role="tab"][aria-selected="true"]').textContent.trim()`),
@@ -113,6 +129,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })()`;
           const row = await evaluate(mid('[data-testid="rv-search"]'));
           for (const sel of [
+            '.panel-head:has(> .view-tabs-wrap.river-head) > h2',
             '.view-tabs-wrap.river-head [role="tablist"]',
             '[data-testid="rv-zoom"]',
             '[data-testid="rv-stack-all"]',
@@ -196,6 +213,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Zone 6: the time rail: the now time beside the running bands, each later row at its start.
           const rail = await evaluate(`[...${river}.querySelectorAll('.bx-rv-rail')].map((r) => r.textContent.trim())`);
           assert.ok(rail.length >= 2 && rail.every((r) => /^\d\d:\d\d$/.test(r)), JSON.stringify(rail));
+
+          // Zone 12 (F-181-T41, 🧱 Bricks:F-033-T26): a stacked running band folds its done steps first ("✓ 3 done",
+          // shown with Show done off too, owner 2026-12-19), then at most four open cards, the rest in "+ 3 more"; the
+          // queue's next waiting band folds to its count and hours. The done fold, the cards and that band's head with
+          // its time sit inside the first screen.
+          const stack = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
+          const stackRows = await evaluate(
+            `[...${stack}.children].map((c) => c.tagName === 'BX-DISCLOSURE' ? c.querySelector('summary').textContent.replace(/\\s+/g, ' ').trim() : c.tagName)`,
+          );
+          assert.deepEqual(
+            stackRows,
+            [w.doneFold, 'BX-STEP-CARD', 'BX-STEP-CARD', 'BX-STEP-CARD', 'BX-STEP-CARD', w.more],
+            JSON.stringify(stackRows),
+          );
+          assert.equal(
+            await evaluate(
+              `${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-stack bx-disclosure summary')?.textContent.replace(/\\s+/g, ' ').trim()`,
+            ),
+            w.waitingFold,
+          );
+          const screen = await evaluate(`(() => {
+            const box = (e) => e.getBoundingClientRect();
+            const scroll = ${river}.querySelector('.bx-rv-scroll'), bottom = Math.min(innerHeight, box(scroll).bottom);
+            const fold = ${stack}.querySelector('bx-disclosure'), cards = [...${stack}.querySelectorAll(':scope > bx-step-card')];
+            const next = ${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-head');
+            return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), next: box(next).bottom <= bottom, time: /\\d\\d:\\d\\d/.test(next.textContent) };
+          })()`);
+          assert.deepEqual(screen, { fold: true, cards: true, next: true, time: true }, 'inside the first screen');
 
           // Zone 5: the running batch's head on one line (label, status, its start, count, hours left), the step now
           // and the next under its ticks; a folded queue shows one tick per step: done, running now, to do, the owner's.
@@ -312,6 +357,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               undecided: [],
             },
           );
+
+          // F-181-T56: with a wider system font (here the head's text at least 25% wider) the head wraps as it used
+          // to; no control runs past the panel's edge. Last, as it changes the page's text.
+          const headTabs = `document.querySelector('.view-tabs-wrap.river-head [role="tablist"]')`;
+          const narrow = await evaluate(`${headTabs}.getBoundingClientRect().width`);
+          await evaluate(`(async () => {
+            const style = document.createElement('style');
+            style.textContent = '.panel-head, .panel-head * { letter-spacing: 0.25em !important; }';
+            document.head.append(style);
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          })()`);
+          const wide = await evaluate(`(() => {
+            const head = document.querySelector('.panel-head:has(> .view-tabs-wrap.river-head)'), edge = head.getBoundingClientRect().right;
+            const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', '[data-testid="rv-zoom"]',
+              '[data-testid="rv-stack-all"]', '[data-testid="rv-now"]', '[data-testid="qf-open"]'];
+            return { tabs: ${headTabs}.getBoundingClientRect().width,
+              past: controls.filter((s) => head.querySelector(s).getBoundingClientRect().right > edge + 0.5) };
+          })()`);
+          assert.ok(wide.tabs >= narrow * 1.25, `the text at least 25% wider: ${narrow} → ${wide.tabs}`);
+          assert.deepEqual(wide.past, [], 'no control past the panel edge');
         });
       } finally {
         fixture.close();

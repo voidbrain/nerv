@@ -251,9 +251,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             words.plannedInfo,
           );
-          // Bricks 0.32.0 (F-033-T20): with a time rail the queued bands sit on it beside the running ones, dashed.
+          // Bricks 0.32.0 (F-033-T20): with a time rail the queued bands sit on it, dashed. B-451 (deliberate change,
+          // owner 2026-12-18, "now should be now"): under the now line only the running bands, the queued ones under
+          // the Next band (🧱 Bricks:F-033-T41).
           const zone = (z) =>
-            `[...${river}.querySelectorAll('[data-zone="running"] bx-batch-band${z === 'queued' ? '[data-queued]' : ':not([data-queued])'}')].map((b) => b.dataset.batchId)`;
+            `[...${river}.querySelectorAll('${z === 'queued' ? '[data-zone="queued"] bx-batch-band[data-queued]' : '[data-zone="running"] bx-batch-band:not([data-queued])'}')].map((b) => b.dataset.batchId)`;
           // B-334-T01: only queue 1 has a batch in NERV's queue store, so only it runs; queue 2's first batch is
           // planned, never Running, and holds only work left (the merged step 50 is not in it, none of it done).
           await until(`${zone('running')}.join() === 'q1-b1'`, 5000);
@@ -331,8 +333,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // cards and folds the rest into "+ N more"; every step card stays in the band, folded or open.
           const cards = (b) =>
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
+          // F-181-T41: the done steps fold first, then four open cards.
+          const open = (b) =>
+            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
           await until(
-            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack bx-step-card').length === 9`,
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 4`,
             5000,
           );
           assert.equal(
@@ -342,12 +347,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(
             await evaluate(
-              `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure').textContent.replace(/\\s+/g, ' ')`,
+              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure')].at(-1).textContent.replace(/\\s+/g, ' ')`,
             ),
             /\+ 5 /,
           );
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
-          const q1 = await evaluate(cards('q1-b1'));
+          const q1 = await evaluate(open('q1-b1'));
           assert.match(q1[0], /Alpha:F-001-T02/);
           assert.match(q1[0], /Invented step 2\b/);
           assert.ok(
