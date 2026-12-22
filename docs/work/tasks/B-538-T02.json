@@ -15,6 +15,7 @@
   "resources": [
     "src/lander.ts",
     "src/queue-land.ts",
+    "src/store.ts",
     "test/lander-notices.test.ts",
     "test/lander.test.ts",
     "docs/work/tasks/B-538-T01.json",
