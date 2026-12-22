@@ -650,7 +650,7 @@ export function makeServer(
           return;
         }
         if (Object.keys(await body(req)).length) throw new Error('Retry takes no body.');
-        const result = store.retrySortie(path.split('/')[3]!);
+        const result = await store.retrySortie(path.split('/')[3]!);
         if (result) reply(200, result);
         else reply(404, { error: 'No sortie with that ID.' });
       } else if (req.method === 'GET' && /^\/api\/sorties\/[a-f0-9-]+$/.test(path)) {
