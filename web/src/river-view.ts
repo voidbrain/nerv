@@ -108,9 +108,13 @@ import { expectedMerge, riverTrain, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
-const FOLD_KEY = 'nerv.river.folded';
-/** F-238-T07: the landers and trains drawn compact on this device, by their River id. */
-const CARD_FOLD_KEY = 'nerv.river.foldedCards';
+/**
+ * F-238-T07 (compact-1440.png): the cards opened on this device, batches by their label ("Q-01·14"), landers and trains
+ * by their River id; every other card is compact.
+ */
+const OPEN_CARDS_KEY = 'nerv.river.openCards';
+/** F-238-T04: how long the River waits for its first landing read, so that the landers have their place from the start. */
+const FIRST_READ_MS = 1000;
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
@@ -126,21 +130,11 @@ function storedOpenGroups(): string[] | null {
   }
 }
 
-/** B-338: the queues folded to their counts on this device, by number. */
-function storedFolds(): number[] {
+function storedOpenCards(): string[] {
   try {
-    // The queues stacked as cards before B-338 made the cards the default: that choice no longer applies.
-    localStorage.removeItem('nerv.river.stacked');
-    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
-  } catch {
-    return [];
-  }
-}
-
-function storedCardFolds(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(CARD_FOLD_KEY) ?? '[]') as unknown;
+    // The choices kept before the River opened compact: they said which cards were folded.
+    localStorage.removeItem('nerv.river.folded');
+    const v = JSON.parse(localStorage.getItem(OPEN_CARDS_KEY) ?? '[]') as unknown;
     return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return [];
@@ -288,6 +282,9 @@ function storedFlag(key: string): boolean {
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       <nerv-queue-menu (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
+      @if (!opened()) {
+        <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
+      } @else {
       <bx-river
         class="rv-river"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
@@ -339,6 +336,7 @@ function storedFlag(key: string): boolean {
           (trainOpen)="openTrain($event)"
         />
       </bx-river>
+      }
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
@@ -598,6 +596,10 @@ function storedFlag(key: string): boolean {
     .rv-found {
       color: var(--muted);
     }
+    .rv-reading {
+      margin: 0;
+      color: var(--muted);
+    }
     .rv-found:empty {
       display: none;
     }
@@ -839,7 +841,7 @@ export class RiverView {
       );
     });
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
-    afterNextRender(() => {
+    const measure = () => {
       const media = matchMedia('(min-width: 900px)');
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
@@ -906,7 +908,16 @@ export class RiverView {
         if (box) box.style.overflow = '';
         media.removeEventListener('change', widen);
       });
+    };
+    // Measured once the River is drawn, after its first landing read.
+    let measured = false;
+    effect(() => {
+      if (measured || !this.river()) return;
+      measured = true;
+      afterNextRender(measure, { injector: this.injector });
     });
+    const waited = setTimeout(() => this.opened.set(true), FIRST_READ_MS);
+    this.destroyRef.onDestroy(() => clearTimeout(waited));
     // The full-screen plan is modal: the view behind it does not scroll while it is open.
     effect(() => {
       const box = this.scrollBox();
@@ -995,9 +1006,15 @@ export class RiverView {
       })
       .catch(() => {
         /* not read: the landing board stays empty */
-      });
+      })
+      .finally(() => this.opened.set(true));
   }
 
+  /**
+   * F-238-T04 (owner 2026-12-22): the River is drawn with its landers in place: after the first landing read, or
+   * FIRST_READ_MS. From then on nothing that arrives moves the now line (🧱 Bricks:B-096-T01).
+   */
+  protected readonly opened = signal(false);
   /** F-191-T03: the merge trains from gh, for the landing board (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
   private readonly zone = signal<Extract<LandingZoneView, { state: 'ready' }> | null>(null);
@@ -1703,7 +1720,7 @@ export class RiverView {
       const from = (id: string) => carries.get(b.id)?.get(id)?.from;
       // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
       // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
-      const folded = this.folded().includes(b.queue);
+      const folded = !this.openCards().includes(this.label(b));
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
@@ -1808,44 +1825,40 @@ export class RiverView {
       };
     });
   }
-  /**
-   * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as
-   * cards (bx-river's stacked look), and All steps shows every queue's.
-   */
-  private readonly folded = signal<readonly number[]>(storedFolds());
-  protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
-  /**
-   * F-181-T51: 🧱 Bricks 0.37.0 stacks bands by batch id (F-033-T31): the bands of the queues shown as cards, so a queue
-   * still stacks as a whole until F-181-T45 redoes the per-band toggle.
-   */
-  protected readonly stackedBatches = computed(() => {
-    const shown = new Set(this.shownNames());
-    return this.batches()
-      .filter((b) => shown.has(b.queue))
-      .map((b) => b.id);
-  });
-  protected readonly shownAll = computed(
-    () =>
-      this.shownNames().length === this.queueNames().length && this.stackedCards().length === this.boardCards().length,
+  /** F-238-T07: the batches, landers and trains opened (OPEN_CARDS_KEY); a card opens on its own button. */
+  private readonly openCards = signal<readonly string[]>(storedOpenCards());
+  protected readonly stackedBatches = computed(() =>
+    this.batches()
+      .filter((b) => this.openCards().includes(b.label))
+      .map((b) => b.id),
   );
-  /** F-238-T07: the landers and trains drawn compact, kept on this device; every other one shows each PR on a row. */
-  private readonly foldedCards = signal<readonly string[]>(storedCardFolds());
   private readonly boardCards = computed(() => this.board().flatMap((l) => [l.id, ...l.trains.map((x) => x.id)]));
-  protected readonly stackedCards = computed(() => this.boardCards().filter((id) => !this.foldedCards().includes(id)));
-  protected cardStackToggle(id: string): void {
-    const now = this.foldedCards();
-    this.keepCardFolds(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
+  protected readonly stackedCards = computed(() => this.boardCards().filter((id) => this.openCards().includes(id)));
+  /** Stack all is pressed once every batch under the now line, lander and train is open. */
+  protected readonly shownAll = computed(() => {
+    const cards = [...this.queueLabels(null), ...this.boardCards()];
+    return cards.length > 0 && cards.every((id) => this.openCards().includes(id));
+  });
+  /** The labels of a queue's batches (every queue's: null) under the now line. */
+  private queueLabels(queue: string | null): string[] {
+    return this.batches()
+      .filter((b) => b.zone !== 'past' && (queue === null || b.queue === queue))
+      .map((b) => b.label);
   }
-  /** A train that is gone is forgotten; a lander is kept, it comes back with its repository's next PR. */
-  private keepCardFolds(ids: readonly string[]): void {
-    const drawn = this.boardCards();
-    const kept = ids.filter((id) => !id.includes('#') || drawn.includes(id));
-    this.foldedCards.set(kept);
+  /** A batch or train that is gone is forgotten; a lander is kept, it comes back with its repository's next PR. */
+  private keepOpenCards(ids: readonly string[]): void {
+    const drawn = new Set([...this.batches().map((b) => b.label), ...this.boardCards()]);
+    const kept = ids.filter((id) => drawn.has(id) || this.repos().some((r) => r.id === id));
+    this.openCards.set(kept);
     try {
-      localStorage.setItem(CARD_FOLD_KEY, JSON.stringify(kept));
+      localStorage.setItem(OPEN_CARDS_KEY, JSON.stringify(kept));
     } catch {
       /* Private mode: the choice lasts this page. */
     }
+  }
+  protected cardStackToggle(id: string): void {
+    const now = this.openCards();
+    this.keepOpenCards(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
   }
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
@@ -1867,24 +1880,19 @@ export class RiverView {
       /* Private mode: the choice lasts this page. */
     }
   }
-  private keepFolds(queues: readonly number[]): void {
-    this.folded.set(queues);
-    try {
-      localStorage.setItem(FOLD_KEY, JSON.stringify(queues));
-    } catch {
-      /* Private mode: the choice lasts this page. */
-    }
-  }
+  /** The queue menu's Stack: opens every batch of the queue, or folds them all. */
   protected stackToggle(name: string): void {
-    const q = this.queueNames().indexOf(name) + 1;
-    if (!q) return;
-    const now = this.folded();
-    this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+    const cards = this.queueLabels(name);
+    const others = this.openCards().filter((id) => !cards.includes(id));
+    this.keepOpenCards(this.queueOpen(name) ? others : [...others, ...cards]);
   }
-  /** F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) stacks or folds its whole queue, as the queue head's did. */
+  private queueOpen(name: string): boolean {
+    const cards = this.queueLabels(name);
+    return cards.length > 0 && cards.every((id) => this.openCards().includes(id));
+  }
   protected bandStackToggle(batch: string): void {
-    const queue = this.batches().find((b) => b.id === batch)?.queue;
-    if (queue) this.stackToggle(queue);
+    const label = this.batches().find((b) => b.id === batch)?.label;
+    if (label) this.cardStackToggle(label);
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
@@ -1900,7 +1908,7 @@ export class RiverView {
         .find((a) => a.queue === queue)?.run ?? null;
     this.queueMenu()?.openAt(
       name,
-      later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded',
+      later ? 'later' : this.queueOpen(name) ? 'stacked' : 'folded',
       x,
       y,
       preview ? null : queueControls(settings, queue, this.now, this.store.controls()),
@@ -1930,8 +1938,7 @@ export class RiverView {
     else void this.store.control(n, action);
   }
   protected showAll(on: boolean): void {
-    this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
-    this.keepCardFolds(on ? [] : this.boardCards());
+    this.keepOpenCards(on ? [...this.batches().map((b) => b.label), ...this.boardCards()] : []);
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
