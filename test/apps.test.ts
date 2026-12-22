@@ -206,6 +206,33 @@ test('F-265-T03: a file changed while the question waits is not registered', pos
   assert.ok(!existsSync(join(p.home, APPS_FILE)));
 });
 
+test('F-265-T03: a version that changed while the question waits is not registered', posix, async (t) => {
+  const p = place(t);
+  installStandIn(p.userHome);
+  const ask = async () => {
+    installStandIn(p.userHome, { app: { version: '9.9.9' } });
+    return 'standin';
+  };
+  await assert.rejects(runApps(['add', 'standin'], terminal(p, '', {}, { ask }).io), /changed while/);
+});
+
+test('F-265-T03: each registration and removal is one line in the service log', posix, async (t) => {
+  const p = place(t);
+  const log = join(p.home, 'service.log');
+  installStandIn(p.userHome);
+  await runApps(['add', 'standin'], terminal(p, 'no').io);
+  assert.ok(!existsSync(log), 'a no writes nothing');
+  await add(p);
+  await runApps(['add-site', 'maps', '--name', 'Maps', '--url', 'https://example.org/'], terminal(p, 'maps').io);
+  await runApps(['remove', 'standin'], terminal(p, '').io);
+  const lines = readFileSync(log, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 3);
+  assert.match(lines[0]!, /^apps: standin registered in a terminal, .*app, version 1\.2\.0, .*2026-12-22T15:00:00/);
+  assert.match(lines[1]!, /^apps: maps registered in a terminal, https:\/\/example\.org\//);
+  assert.match(lines[2]!, /^apps: standin removed in a terminal/);
+  assert.equal(statSync(log).mode & 0o777, 0o600);
+});
+
 test('F-265-T03: each rule on the launchd file refuses', posix, async (t) => {
   const p = place(t);
   const s = (v: string) => `<string>${v}</string>`;
@@ -243,6 +270,13 @@ test('F-265-T03: each rule on the launchd file refuses', posix, async (t) => {
     ['not at load', { RunAtLoad: '<false/>' }, /RunAtLoad/],
     ['kept alive on demand', { KeepAlive: '<true/>' }, /KeepAlive/],
     ['conditional keep alive', { KeepAlive: '<dict><key>Crashed</key><true/></dict>' }, /KeepAlive/],
+    ['open umask', { Umask: '<integer>0</integer>' }, /Umask/],
+    ['group umask', { Umask: '<integer>2</integer>' }, /Umask/],
+    ['true umask', { Umask: '<true/>' }, /Umask/],
+    ['umask as text', { Umask: s('022') }, /Umask/],
+    ['process type list', { ProcessType: `<array>${s('Background')}</array>` }, /ProcessType/],
+    ['unknown process type', { ProcessType: s('Fast') }, /ProcessType/],
+    ['throttle as text', { ThrottleInterval: s('5') }, /ThrottleInterval/],
     ['long exit', { ExitTimeOut: '<integer>60</integer>' }, /ExitTimeOut/],
   ] as const) {
     installStandIn(p.userHome, { keys: keys as Record<string, string> });
@@ -275,8 +309,13 @@ test('F-265-T03: Node may be named by a package manager’s link', posix, async 
   installStandIn(p.userHome, {
     keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
   });
-  await add(p);
+  const io = terminal(p, 'standin');
+  await runApps(['add', 'standin'], io.io);
+  assert.ok(io.text().includes(realpathSync(process.execPath)), 'what the link leads to is shown');
   assert.equal(readApps(p.home).size, 1);
+  rmSync(link);
+  symlinkSync('/bin/sh', link);
+  await assert.rejects(add(p), /leads to .*sh/, 'a link named node to a shell');
 });
 
 test('F-265-T03: app.json is refused with the field named', posix, async (t) => {
@@ -333,13 +372,29 @@ test('F-265-T03: another launchd file with its label or folder refuses the id', 
     '<string>com.voidbrain.standin</string>',
     `<string>${p.userHome}/.standin/app/x.mjs</string>`,
     '<string>cd ~/.standin</string>',
+    '<string>~/.Standin/app/x.mjs</string>',
+    '<string>COM.voidbrain.standin</string>',
+    '<string>.standin/app/x.mjs</string>',
+    '<string>/x/&#46;standin/app</string>',
+    '<string>/x/&#x2E;standin/app</string>',
+    '<string>com.voidbrain.&#115;tandin</string>',
+    '<string>com.voidbrain.<!-- x -->standin</string>',
+    '<string>com.voidbrain.<![CDATA[standin]]></string>',
     'bplist00_\u0015com.voidbrain.standin_',
   ]) {
     writeFileSync(other, text);
     await assert.rejects(add(p), /other\.plist/, text);
   }
-  writeFileSync(other, '<string>com.voidbrain.standin-tools</string><string>/x/.standin-tools/a</string>');
+  writeFileSync(
+    other,
+    '<string>com.voidbrain.standin-tools</string><string>/x/.standin-tools/a</string><string>org.standin.x</string>',
+  );
   await add(p);
+  // Words of its own could spell anything: NERV does not guess, the owner is told.
+  writeFileSync(other, '<!DOCTYPE plist [<!ENTITY a "standin">]><string>com.voidbrain.&a;</string>');
+  const told = terminal(p, 'standin');
+  await runApps(['add', 'standin'], told.io);
+  assert.match(told.text(), /Not checked.*other\.plist/);
   // Both of the places the contract names, at once.
   writeFileSync(join(p.userHome, 'Library/LaunchAgents/com.voidbrain.standin.plist'), standInAgent(p.userHome));
   await assert.rejects(add(p), /two launchd files/);
