@@ -4,11 +4,12 @@
   "parent": "F-181",
   "title": "The F-181 record names its approved mock (mock2-1440.png, mock2-390.png) in the Harness mock field",
   "goal": "The record panel shows the River mock beside the build once NERV's work-items accepts the field",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Once NERV reconciles to the Harness release with F-145 (its work-items 13.1.1 refuses the mock field as unknown): docs/work/records/F-181.json gains mock {picture: [docs/design/river-v2/mock2-1440.png, docs/design/river-v2/mock2-390.png], source: docs/design/river-v2/mock2.html, approved, by: owner}; approved is the day the owner approved mock2 (second pass F-181-T20 on 2026-12-11, confirmed 2026-12-13 in F-181-T33): check it before writing; check:work passes; the task panel of a River step shows it (F-181-T34)",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): waits for the NERV reconcile to the Harness release with F-145 (the mock field)"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): waits for the NERV reconcile to the Harness release with F-145 (the mock field)",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: docs/work/records/F-181.json holds mock {picture: [mock2-1440.png, mock2-390.png], source: mock2.html, approved: 2026-12-11, by: owner}; 2026-12-11 is the second pass F-181-T20 the owner approved (F-181 notes 2026-12-11, confirmed in F-181-T33); npm run check:backlog and check:work pass on this branch; src/feature-mock.ts readFeatureMock(nerv, F-181) on this checkout answers state ready with both pictures and the latest side-by-side, which the task panel (F-181-T34, test/workshop-mock.browser.mjs) draws. Found doing it: the panel says the River matches its mock because a decision step (F-181-T36) is a closed owner-check: B-521"
   ],
   "dependsOn": [
     "F-181-T34",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +44,10 @@
     {
       "pr": 1625,
       "note": "built: docs/work/records/F-181.json names mock2-1440.png and mock2-390.png (source mock2.html, approved 2026-12-11, by owner)"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

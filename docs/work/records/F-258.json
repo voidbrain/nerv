@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-258",
+  "kind": "feature",
+  "title": "Queue-job token report: npm run job:tokens reads job transcripts and prints aggregates",
+  "priority": "P3",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

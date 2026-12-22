@@ -6,7 +6,8 @@
   "goal": "A real job runs from the approval card to a PR",
   "status": "planned",
   "acceptance": [
-    "On a scratch repository (docs/acceptance/f084-scratch-repo-check.md) the owner starts one small job with opencode on a local model and one with claude, approves, sees the result and the PR; recorded in docs/acceptance"
+    "On a scratch repository (docs/acceptance/f084-scratch-repo-check.md) the owner starts one small job with opencode on a local model and one with claude, approves, sees the result and the PR; recorded in docs/acceptance",
+    "2026-12-21 (owner-step triage): the claude half holds on real repositories, not a scratch one: queue job f-185-t21-091bcd24 (claude runner, queue 4 batch 7, standing approval granted 2026-12-21 08:07Z) ended in PR #2271, merged 2026-12-21 10:00Z; 165 merged NERV PRs come from coding/* job branches. The opencode-on-a-local-model half does not: the two opencode-local jobs (gemma4:12b, nerv:B-380-T02, 2026-12-16) opened no PR (one ended with an empty summary, one was cancelled). Kept open until one opencode job on a local model reaches a PR."
   ],
   "dependsOn": [
     "F-090-T08"
@@ -29,8 +30,8 @@
   "effort": {
     "size": "small",
     "estimate": "0.5 h owner",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. 2026-12-21: evidence added (owner-step triage); open for the local-model half.",
+    "reviewed": "2026-12-21",
     "ownerHours": 0.5
   },
   "category": "code",
@@ -38,6 +39,10 @@
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
     }
   ],
   "areas": [

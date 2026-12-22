@@ -10,11 +10,13 @@
     "Adopts the Bricks release with bricks:F-033-T12; the changes come from comparing two forecasts in src/ (unit tested); Italian and English; axe; unit and browser tests committed failing first",
     "2026-12-11, owner decision in chat: both ways with a toggle: in place by default, with change labels wherever something moved (queues, pool, milestones, calendar), and a toggle to an A/B split of the whole river; Apply or Discard in both; the estimate grows for the split view (re-estimate when started)",
     "2026-12-13 (Queue A batch 53): built on 🧱 Bricks 0.28.0, which already carries bx-river's what-if (F-033-T12). What if: +1 agent now in the Run block draws the river with one more queue now, saving nothing: the summary line with Side by side, Apply and Discard; change labels in words on a band whose steps start at least half an hour earlier or later than in the plan, \"new\" on a batch only the what-if has, a pool step's new ready time with the old one, a milestone's old day; the A/B split draws the plan on the left. Apply sets Queues in parallel (the Timeline's one setting), Discard leaves it. A band moves by its steps, not its id: a second queue changes which steps an id holds (src/river-what-if.ts, unit tested). Tests committed failing first: test/river-what-if.test.ts, test/workshop-river-what-if.browser.mjs (en and it, axe in place and split). Assumptions, cheap to undo: one What if (+1 agent now), the button disabled while a what-if is drawn; the split's plan side lists the queues in parallel only, not the queues set for later (bx-river's RiverPlan takes names only)",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: owner picks"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: owner picks",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): bug found on the build (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-whatif.png beside docs/design/river-v2/mock2-1440.png): with What if +1 agent now, every kept band shows the same time as in the plan (Q-01·2 18:00, Q-02·2 21:00, …) yet carries \"starts 6 h earlier\" up to \"66 h earlier\", because web/src/river-view.ts whatIfView compares the forecast's batch starts while the bands draw F-181-T43's times; and the queue heads shift by one (Q-01 loses its runner, Q-02 reads claude over antigravity's running batch, the new Q-03 reads antigravity). Recorded as B-520; this step closes after B-520-T01"
   ],
   "dependsOn": [
     "F-181-T17",
-    "bricks:F-033-T12"
+    "bricks:F-033-T12",
+    "B-520-T01"
   ],
   "resources": [
     "AGENTS.md",
@@ -40,7 +42,7 @@
     "size": "medium",
     "estimate": "0 remaining",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
+    "reviewed": "2026-12-21",
     "agentHours": 0
   },
   "category": "code",
@@ -56,6 +58,10 @@
     {
       "pr": 1563,
       "note": "batch 53"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, B-520"
     }
   ],
   "areas": [

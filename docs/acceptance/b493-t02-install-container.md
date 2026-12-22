@@ -1,5 +1,7 @@
 # B-493-T02: install Apple's container CLI
 
+**Superseded 2026-12-21, do not run.** The owner chose the "agy block-list route" in chat: agy jobs stay on the host under agy's sandbox with deny rules (B-493-T06), and B-493-T02 closed as superseded. Kept as history.
+
 Owner steps for [B-493](https://github.com/voidbrain/nerv/blob/main/docs/work/records/B-493.md) (step B-493-T02). Your choice of 2026-12-20: agy jobs run in a Linux container, Apple's `container` preferred, Docker Desktop the fallback. This Mac qualifies (Apple silicon, macOS 27.2.1). Run on the owner's Mac (NERV-01).
 
 ## 1. Install the package

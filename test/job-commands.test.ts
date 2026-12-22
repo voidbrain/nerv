@@ -100,6 +100,49 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
   });
 });
 
+describe("B-524: a job's worktree starts without node_modules, so it installs before its first npm check", () => {
+  const fresh = join(root, 'fresh');
+  mkdirSync(fresh);
+  const lock = {
+    name: 'x',
+    lockfileVersion: 3,
+    packages: { '': { name: 'x' }, 'node_modules/a': { version: '1.0.0' } },
+  };
+  writeFileSync(join(fresh, 'package-lock.json'), JSON.stringify(lock));
+
+  it('refuses npm test and npm run before the install, naming the install command', () => {
+    for (const command of ['npm test', 'npm run check:fast']) {
+      const v = jobCommandVerdict(command, fresh);
+      assert.equal(v.ok, false, command);
+      assert.match((v as { why: string }).why, /no node_modules yet: run npm ci --offline --ignore-scripts first/);
+    }
+  });
+
+  it('allows the install itself, and npm checks once node_modules exists', () => {
+    assert.deepEqual(jobCommandVerdict('npm ci --offline --ignore-scripts', fresh), { ok: true });
+    mkdirSync(join(fresh, 'node_modules'));
+    try {
+      assert.deepEqual(jobCommandVerdict('npm run check:fast', fresh), { ok: true });
+    } finally {
+      rmSync(join(fresh, 'node_modules'), { recursive: true });
+    }
+  });
+
+  it('allows npm checks in a repository whose lockfile lists no package (nothing to install)', () => {
+    const bare = join(root, 'bare');
+    mkdirSync(bare);
+    writeFileSync(join(bare, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { '': {} } }));
+    assert.deepEqual(jobCommandVerdict('npm test', bare), { ok: true });
+  });
+
+  it('the job rules say the worktree starts without node_modules and how to install', () => {
+    assert.match(
+      JOB_RULES,
+      /The worktree starts without node_modules: run npm ci --offline --ignore-scripts before the first npm test or npm run/,
+    );
+  });
+});
+
 // Coding jobs and their sandbox run on macOS and Linux bases only (createAgentRunner refuses Windows).
 const unixOnly = {
   skip: process.platform === 'win32' ? 'coding jobs run on macOS and Linux bases, not Windows' : false,

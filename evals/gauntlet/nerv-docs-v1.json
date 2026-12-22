@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "nerv-docs",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "record-update-en",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "docs-and-records", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "You keep a backlog record. The record says: \"F-901 Label printer. Status: planned.\"\nNew facts: the work is implemented on branch label-print in PR 41; the unit tests pass; nobody has tried it on a real device yet.\nWrite the new status line for the record in one or two sentences, in English. Use only these facts: name the PR, say that the work is implemented and that the device check is still open. Do not mention any release."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 10,
+          "maxWords": 60,
+          "required": [["41"], ["implemented"], ["device"]],
+          "forbidden": ["released", "deployed", "shipped"]
+        }
+      }
+    },
+    {
+      "id": "record-update-it",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "docs-and-records", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tieni un record del backlog. Il record dice: \"F-902 Stampa etichette. Stato: pianificato.\"\nFatti nuovi: il lavoro è implementato sul ramo etichette nella PR 42; i test unitari passano; nessuno l'ha ancora provato su un dispositivo vero.\nScrivi in italiano la nuova riga di stato del record in una o due frasi. Usa solo questi fatti: nomina la PR, di' che il lavoro è implementato e che la prova sul dispositivo è ancora aperta. Non parlare di nessun rilascio."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 10,
+          "maxWords": 60,
+          "required": [["42"], ["implementato", "implementata"], ["dispositivo"]],
+          "forbidden": ["rilasciato", "rilasciata", "pubblicato", "pubblicata"]
+        }
+      }
+    },
+    {
+      "id": "doc-section-en",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "docs-and-records", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write a short documentation section titled \"Back up the notes folder\" in English, for a tool called notes.\nFacts: the command is `notes backup --to DIR`; it copies every note into a new folder inside DIR named after today's date; it never overwrites an earlier backup; it has no force option.\nThree to five sentences. Do not invent any option or behaviour beyond these facts."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 25,
+          "maxWords": 120,
+          "required": [["backup"], ["overwrite", "overwrites", "overwritten"], ["date", "dated"]],
+          "forbidden": ["--force", "--verbose", "--dry-run"]
+        }
+      }
+    },
+    {
+      "id": "doc-section-it",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "docs-and-records", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Scrivi in italiano una breve sezione di documentazione intitolata \"Copia di sicurezza delle note\", per uno strumento chiamato notes.\nFatti: il comando è `notes backup --to DIR`; copia tutte le note in una cartella nuova dentro DIR che ha come nome la data di oggi; non sovrascrive mai una copia precedente; non ha nessuna opzione di forzatura.\nDa tre a cinque frasi. Non inventare opzioni o comportamenti oltre a questi fatti."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 25,
+          "maxWords": 120,
+          "required": [["backup"], ["sovrascrive", "sovrascrivere", "sovrascritta"], ["data"]],
+          "forbidden": ["--force", "--verbose", "--dry-run"]
+        }
+      }
+    }
+  ]
+}

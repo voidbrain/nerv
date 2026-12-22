@@ -104,7 +104,7 @@ that fails blocks the command.
      | Command | Allowed form |
      |---|---|
      | tests and checks | `npm test`, `npm run <script> [args]`, with no npm option before `--` (the repository's own scripts: checks, build, a pack it defines) |
-     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox) |
+     | dependencies | exactly `npm ci --offline --ignore-scripts` (the npm cache only; B-473: no install script runs in the sandbox). The worktree starts without `node_modules`, so while the lockfile lists packages and `node_modules` is missing, `npm test` and `npm run` are refused with that install command (B-524) |
      | node | `node <file in the worktree> [args]`, `node --test [test files]`; no node option (`-e`, `--import`, `-r`, `--inspect`, …) |
      | git, local only | `git status`, `diff`, `add`, `commit`, `log`, `show`, `restore`, `rm`, `mv`, `ls-files`, `rev-parse` as the second word; never `--ext-diff`, `--textconv`, `-S`, `--gpg-sign`, `--output`, `--template`, `--exec` |
 

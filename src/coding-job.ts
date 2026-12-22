@@ -35,6 +35,8 @@ export interface CodingJobRequest {
   repoId: string;
   jobId: string;
   prompt: string;
+  /** B-523-T01: the backlog step the job works on; its agent is told the procedure files the step triggers. */
+  stepId?: string;
 }
 
 export interface CodingJobAgentOutput {
@@ -58,6 +60,8 @@ export type CodingJobAgentRunner = ((
   signal: AbortSignal,
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
+  /** F-216-T01: each message of the runner's own event stream (the Agent SDK's), for the job's typed actions. */
+  onMessage?: (message: unknown) => void,
 ) => Promise<CodingJobAgentOutput>) & {
   /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
   refusal?: () => string | undefined;
@@ -832,7 +836,8 @@ export async function nameOpenedPrAsync(naming: PrNaming, pushTimeoutMs = PUSH_T
  * knows its number once it opens it. NERV adds `{ pr, note }` to the `prs` of the job's own step
  * (`docs/work/tasks/<ID>.json`, the ID read from a queue job's branch `coding/<id>-<8 hex>`), whatever its status;
  * a branch that names no step falls back to the one task file the pushed head changes and marks `implemented` (none
- * when several). It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
+ * when several). B-464-T02: the owner-check steps the branch adds or changes that wait on the job's step are named in
+ * the same commit. It is one more commit on top of the approved one, pushed as a fast-forward; the local branch, and
  * the job worktree or checkout standing at the approved commit, move to it, files and index included, so a later run
  * there does not undo it. The commit is built from the pushed tree with a temporary index, in the repository's own
  * checkout, so no job-written file is read or run. Returns the push to run and `finish`, which moves the branch and
@@ -848,9 +853,9 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const { head, remote } = naming;
   const branch = request.branch.trim();
   const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
-  const tasks = step
-    ? [`docs/work/tasks/${step}.json`]
-    : (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
+  // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
+  const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;
   const env = refWriteGitEnv(repoPath);
   const git = (args: string[], extra: NodeJS.ProcessEnv = {}, input?: string, timeout = ADOPT_TIMEOUT_MS) =>
     execFileSync('git', args, {
@@ -863,18 +868,23 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
     }).trim();
   const named = new Map<string, string>();
   for (const file of tasks) {
-    let task: { id?: unknown; status?: unknown; prs?: unknown };
+    let task: { id?: unknown; status?: unknown; prs?: unknown; category?: unknown; dependsOn?: unknown };
     try {
       task = JSON.parse(git(['show', `${head}:${file}`])) as typeof task;
     } catch {
       continue;
     }
-    if (step ? task.id !== step : task.status !== 'implemented') continue;
+    const ownerCheck =
+      step !== undefined &&
+      task.category === 'owner-check' &&
+      Array.isArray(task.dependsOn) &&
+      task.dependsOn.includes(step);
+    if (step ? task.id !== step && !ownerCheck : task.status !== 'implemented') continue;
     const prs = Array.isArray(task.prs) ? (task.prs as { pr?: unknown }[]) : [];
     if (prs.some((p) => p?.pr === pr)) continue;
     named.set(file, JSON.stringify({ ...task, prs: [...prs, { pr, note: 'opened by NERV' }] }, null, 2) + '\n');
   }
-  if (named.size !== 1) return null;
+  if (step ? named.size < 1 : named.size !== 1) return null;
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-name-pr-'));
   let commit: string;
   try {
@@ -1119,6 +1129,112 @@ export const CODING_INSTRUCTION_FILES = [
   'docs/agents/claims.md',
 ] as const;
 
+/** B-523-T01: the most procedure files a step job is told to read. */
+const PROCEDURES_MAX = 6;
+
+/**
+ * B-523-T01: AGENTS.md as committed at the start of each running job, by worktree (null: none, or not a regular file).
+ * A job's rules are read there, never from the worktree the job edits, so a rerun cannot rewrite the rules it gets.
+ */
+const startAgentsMd = new Map<string, string | null>();
+
+/** B-523-T01: AGENTS.md at the start of the job running in `worktree`; undefined when no job runs there. */
+export function jobStartAgentsMd(worktree: string): string | null | undefined {
+  return startAgentsMd.get(resolve(worktree));
+}
+
+/** B-523-T01: git in the repository's own checkout, its output. */
+async function repoGit(repoPath: string, ...args: string[]): Promise<string> {
+  const env = await repositoryGitEnvAsync(repoPath);
+  return (await execFileAsync('git', args, { cwd: repoPath, encoding: 'utf8', env, maxBuffer: 16 * 1024 * 1024 }))
+    .stdout;
+}
+
+/**
+ * B-523-T01: the commit a job's rules are read from: where its branch leaves the default branch (the remote's first),
+ * whatever start ref it ran from, since a restart's start ref (F-228's install commit, a lane's checked commit) can sit
+ * on the job's own commits. Undefined when git cannot say.
+ */
+async function jobStartCommit(repoPath: string, branch: string, defaultBranch: string): Promise<string | undefined> {
+  try {
+    const main = await repoGit(
+      repoPath,
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      `refs/remotes/origin/${defaultBranch}`,
+    ).then(
+      () => `origin/${defaultBranch}`,
+      () => defaultBranch,
+    );
+    return (await repoGit(repoPath, 'merge-base', `refs/heads/${branch}`, main)).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/** B-523-T01: which of `files` are regular files in `commit` (a link or folder is not). */
+async function committedFiles(repoPath: string, commit: string, files: string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  if (!files.length) return found;
+  for (const entry of (await repoGit(repoPath, 'ls-tree', '-z', commit, '--', ...files)).split('\0')) {
+    const m = /^100(?:644|755) blob ([0-9a-f]+)\t(.+)$/.exec(entry);
+    if (m) found.set(m[2]!, m[1]!);
+  }
+  return found;
+}
+
+/** B-523-T01: a regular file's text as committed in `commit`; null when it is missing, a link or a folder. */
+async function committedFile(repoPath: string, commit: string, file: string): Promise<string | null> {
+  try {
+    const blob = (await committedFiles(repoPath, commit, [file])).get(file);
+    return blob ? await repoGit(repoPath, 'cat-file', 'blob', blob) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * B-523-T01: the procedure files a backlog step triggers, from its task file's resources and AGENTS.md as committed at
+ * the job's start: the backlog rules for a record (`docs/work/`), each row of AGENTS.md's procedure table whose trigger
+ * names a folder the resources reach (the style guide with the Angular rules), and the coverage guide for `test/`. Only
+ * relative regular files under `docs/` in that commit, at most PROCEDURES_MAX; the prompt is unchanged when the step
+ * has no task file or triggers none.
+ */
+async function withStepProcedures(
+  prompt: string,
+  repoPath: string,
+  start: string | undefined,
+  agentsMd: string | null,
+  stepId: string | undefined,
+): Promise<string> {
+  if (!start || !stepId || !/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return prompt;
+  let resources: unknown;
+  try {
+    const task = await committedFile(repoPath, start, `docs/work/tasks/${stepId}.json`);
+    resources = (JSON.parse(task ?? '') as { resources?: unknown }).resources;
+  } catch {
+    return prompt;
+  }
+  if (!Array.isArray(resources)) return prompt;
+  const reaches = (folder: string) => resources.some((r) => typeof r === 'string' && r.startsWith(folder));
+  const files = reaches('docs/work/') ? ['docs/BACKLOG-RULES.md'] : [];
+  for (const [, trigger, file] of (agentsMd ?? '').matchAll(/^\|([^|]+)\|\s*\[[^\]]+\]\(([^)\s]+)\)/gm))
+    if ([...trigger!.matchAll(/`([^`]+\/)`/g)].some(([, folder]) => reaches(folder!))) {
+      files.push(file!);
+      if (file === 'docs/agents/angular.md') files.push('docs/STYLE-GUIDE.md');
+    }
+  if (reaches('test/')) files.push('docs/agents/coverage-guide.md');
+  // Review of #2344: AGENTS.md is the repository's text, so a named file must be a relative regular file under docs/
+  // (no `..`, no link), and at most PROCEDURES_MAX are named.
+  const named = [...new Set(files)].filter((f) => /^docs\/[\w./-]+$/.test(f) && !f.split('/').includes('..'));
+  const regular = await committedFiles(repoPath, start, named).catch(() => new Map<string, string>());
+  const found = named.filter((f) => regular.has(f)).slice(0, PROCEDURES_MAX);
+  return found.length
+    ? `${prompt}\n\nProcedures this step triggers (from its task file's resources; AGENTS.md, "Procedures: read before the task"): read ${found.join(', ')} before you change files.`
+    : prompt;
+}
+
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 /**
@@ -1276,7 +1392,13 @@ export async function runCodingJobInWorktree(
   request: CodingJobRequest,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void; route?: CodingRoute } = {},
+  options: {
+    signal?: AbortSignal;
+    startRef?: string;
+    onOutput?: (chunk: string) => void;
+    onMessage?: (message: unknown) => void;
+    route?: CodingRoute;
+  } = {},
 ): Promise<CodingJobResult> {
   const repo = allowlist.find((r) => r.id === request.repoId);
   if (!repo) {
@@ -1316,6 +1438,9 @@ export async function runCodingJobInWorktree(
       env: gitCommandEnv(),
     });
   }
+  // B-523-T01: the job's rules and procedure table are read from its start commit, before the agent runs.
+  const start = await jobStartCommit(repoPath, branch, repo.defaultBranch);
+  const agentsMd = start ? await committedFile(repoPath, start, 'AGENTS.md') : null;
 
   const controller = new AbortController();
   const onAbort = () => controller.abort();
@@ -1426,12 +1551,16 @@ export async function runCodingJobInWorktree(
     // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
     if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
+    const prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, request.stepId);
+    startAgentsMd.set(resolve(worktreePath), agentsMd);
     try {
-      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+      out = await runner(worktreePath, prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
       const first = (await configChanged()) ? new Error(CONFIG_CHANGED) : err;
       const why = await adopted();
       throw why ? new Error(`${first instanceof Error ? first.message : String(first)}${why}`) : first;
+    } finally {
+      startAgentsMd.delete(resolve(worktreePath));
     }
     if (await configChanged())
       return {

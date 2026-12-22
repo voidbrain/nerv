@@ -46,7 +46,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # F-239-T03: a pull request (a job PR included) gets the quick, affected-only selection; the lander's train
           # (merge_group) always runs the full suite, because the planner alone selects by changed files, not by event.
-          NERV_FULL_CHECKS: ${{ github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full) }}
+          # B-509-T01: the lander's trains also run as pull requests from train/* branches, so that head ref is full too.
+          NERV_FULL_CHECKS: ${{ github.event_name == 'merge_group' || startsWith(github.head_ref, 'train/') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
       # B-139: a pull request that changes only these paths starts no Windows runner. Docs-only means every changed file
       # is under docs/ (records, tasks, generated backlog views, guides, archives), a Markdown file at the repository
       # root, or LICENSE. Any other path, and every push, merge-queue, manual and scheduled run, is not.
