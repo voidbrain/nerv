@@ -51,3 +51,41 @@ test('B-444-T11: the nervous child creates no table after the Store has opened',
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// The queue tables gain columns with ALTER TABLE after a look at the columns they have. The Store now does that while it
+// opens, so two processes opening one older database (the service and a `nerv` command) must not both add a column.
+test('B-444-T11: another process cannot add a queue column between the look and the ALTER while the Store opens', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-startup-alter-'));
+  const path = join(home, 'nerv.sqlite');
+  const exec = DatabaseSync.prototype.exec;
+  try {
+    const first = new Store(path, undefined, { home });
+    first.queues();
+    first.close();
+    const older = new DatabaseSync(path);
+    older.exec('ALTER TABLE queue_standing DROP COLUMN steps');
+    older.close();
+    let other = 'never tried';
+    DatabaseSync.prototype.exec = function (this: DatabaseSync, sql: string) {
+      if (sql.startsWith('ALTER TABLE queue_standing')) {
+        DatabaseSync.prototype.exec = exec;
+        const second = new DatabaseSync(path, { timeout: 0 });
+        try {
+          second.exec(sql);
+          other = 'added it';
+        } catch (e) {
+          other = (e as Error).message;
+        } finally {
+          second.close();
+        }
+      }
+      return exec.call(this, sql);
+    };
+    const store = new Store(path, undefined, { home });
+    store.close();
+    assert.match(other, /locked/);
+  } finally {
+    DatabaseSync.prototype.exec = exec;
+    rmSync(home, { recursive: true, force: true });
+  }
+});
