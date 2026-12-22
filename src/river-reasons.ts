@@ -9,8 +9,10 @@ import { redactOutput } from './coding-job-output.ts';
 import type { BoardLander } from './landing-board.ts';
 
 export interface ReasonWords {
+  /** "one|many" pairs of steps. */
   rvWhyWaits: string;
   rvWhyNeeds: string;
+  /** "one|many" more. */
   rvWhyMore: string;
   rvWhyStarts: string;
   rvWhyStartsAt: string;
@@ -39,30 +41,44 @@ const fill = (words: string, values: Readonly<Record<string, string>>) =>
 
 function several(parts: readonly string[], words: ReasonWords, separator: string): string {
   const more = parts.length - NAMED;
+  const [one, many] = words.rvWhyMore.split('|') as [string, string];
   return [
     parts.slice(0, NAMED).join(separator),
-    ...(more > 0 ? [fill(words.rvWhyMore, { n: String(more) })] : []),
+    ...(more > 0 ? [fill(more === 1 ? one : many, { n: String(more) })] : []),
   ].join(' ');
 }
 
-/** Why a batch waits on each other batch, by its id: the pairs of steps, two named. */
+/** The longest title of a step beside its ID: the tip has two lines, and cuts no pair of steps. */
+const TITLE = 40;
+
+/** Why a batch waits on each other batch, by its id: one pair of steps with its title, or two by their IDs alone. */
 export function needReasons(
   b: Pick<RiverPlanBatch, 'needs'>,
   label: string,
   of: (step: string) => { readonly id: string; readonly title: string },
   words: ReasonWords,
 ): Record<string, string> {
-  const pairs = new Map<string, string[]>();
+  const pairs = new Map<string, { said: string; title: string }[]>();
   for (const n of b.needs) {
     const needed = of(n.needs);
-    const said = fill(words.rvWhyNeeds, { step: of(n.step).id, needs: needed.id, title: needed.title });
-    pairs.set(n.batch, [...(pairs.get(n.batch) ?? []), said]);
+    const said = fill(words.rvWhyNeeds, { step: of(n.step).id, needs: needed.id });
+    pairs.set(n.batch, [...(pairs.get(n.batch) ?? []), { said, title: needed.title }]);
   }
+  const [one, many] = words.rvWhyWaits.split('|') as [string, string];
   return Object.fromEntries(
-    [...pairs].map(([batch, said]) => [
-      batch,
-      reasonLine(fill(words.rvWhyWaits, { batch: label, why: several(said, words, '; ') }))!,
-    ]),
+    [...pairs].map(([batch, on]) => {
+      const { said, title } = on[0]!;
+      const short = title.length > TITLE ? `${title.slice(0, TITLE - 1).trimEnd()}…` : title;
+      const why =
+        on.length > 1
+          ? several(
+              on.map((p) => p.said),
+              words,
+              '; ',
+            )
+          : said + (short && ` (${short})`);
+      return [batch, reasonLine(fill(on.length > 1 ? many : one, { batch: label, why }))!];
+    }),
   );
 }
 

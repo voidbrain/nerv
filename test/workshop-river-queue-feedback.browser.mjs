@@ -118,7 +118,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const head = `(${river}.querySelector('.bx-rv-head')?.textContent ?? '').replace(/\\s+/g, ' ')`;
     const notes = `[...${river}.querySelectorAll('.bx-bb-note')].map((e) => e.textContent).join(' ')`;
     // Whether a card's line shows these words whole: the line may be cut only after them.
-    const shown = `(words) => [...${river}.querySelectorAll('.bx-bb-note')].some((e) => {
+    // The words stand in the line's button since 🧱 Bricks F-033-T44 (a press opens the note in full).
+    const shown = `(words) => [...${river}.querySelectorAll('.bx-bb-note-text')].some((e) => {
       const text = [...e.childNodes].find((n) => n.nodeType === 3 && words.test(n.data));
       if (!text || !e.checkVisibility()) return false;
       const m = words.exec(text.data);

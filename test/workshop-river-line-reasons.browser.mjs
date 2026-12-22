@@ -15,7 +15,7 @@ const CLOCK = pinClock();
 const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
 const WORDS = {
   en: {
-    needs: /^Q-01·2 waits: F-001-T\d+ needs F-001-T15 \(Invented step 15\), not done yet/,
+    needs: /^Q-\d\d·2 waits: F-001-T\d+ needs F-001-T15.*, not done yet$/,
     starts: /^starts when Q-02·1 ends, about \S+/,
     failed: /^#17 failed: browser 3$/,
     back: /^#18 sent back: The empty list has no words$/,
@@ -25,13 +25,13 @@ const WORDS = {
     train: /^train #12 carries #6, #17$/,
   },
   it: {
-    needs: /^Q-01·2 aspetta: F-001-T\d+ ha bisogno di F-001-T15 \(Invented step 15\), non ancora fatto/,
+    needs: /^Q-\d\d·2 aspetta: F-001-T\d+ ha bisogno di F-001-T15.*, non ancora fatt[oi]$/,
     starts: /^parte quando finisce Q-02·1, circa \S+/,
     failed: /^#17 non passa: browser 3$/,
     back: /^#18 da rifare: The empty list has no words$/,
     moved: /^F-001-T13 spostato: waits for an answer$/,
     none: /^nessun motivo indicato$/,
-    lander: /^#11: check 3\/4/,
+    lander: /^#11: controlli 3\/4/,
     train: /^il treno #12 porta #6, #17$/,
   },
 };
@@ -128,6 +128,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
           await until(`${TIP}.length > 0`, 5000);
           const said = await evaluate(TIP);
+          const cut = `[...${RIVER}.querySelectorAll('.bx-rv-tip span')].some((s) => s.scrollHeight > s.clientHeight + 1)`;
+          assert.equal(await evaluate(cut), false, `${what}: nothing is cut`);
           assert.ok(
             said.some((/** @type {string} */ s) => why.test(s)),
             `${what}: ${said.join(' | ')}`,

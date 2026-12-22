@@ -55,8 +55,17 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
     assert.deepEqual(needReasons({ needs: needs.slice(0, 1) }, 'Q-01·2', of, en), {
       'q2-b1': 'Q-01·2 waits: S-01 needs T-01 (Invented -01), not done yet',
     });
-    assert.match(needReasons({ needs }, 'Q-01·2', of, en)['q2-b1']!, /T-01 .*; S-02 needs T-02 .* \+ 1 more$/);
-    assert.match(needReasons({ needs }, 'Q-01·2', of, it_)['q2-b1']!, /^Q-01·2 aspetta: S-01 ha bisogno di T-01/);
+    // Two by their IDs, so that no pair is cut (the coordinator on the first picture, 2026-12-22).
+    assert.deepEqual(needReasons({ needs: needs.slice(0, 2) }, 'Q-01·2', of, it_), {
+      'q2-b1': 'Q-01·2 aspetta: S-01 ha bisogno di T-01; S-02 ha bisogno di T-02, non ancora fatti',
+    });
+    assert.deepEqual(needReasons({ needs }, 'Q-01·2', of, en), {
+      'q2-b1': 'Q-01·2 waits: S-01 needs T-01; S-02 needs T-02 + 1 more, not done yet',
+    });
+    const long = (id: string) => ({ id, title: 'A very long invented title '.repeat(4) });
+    const said = needReasons({ needs: needs.slice(0, 1) }, 'Q-01·2', long, en)['q2-b1']!;
+    assert.match(said, /…\), not done yet$/);
+    assert.ok(said.length <= 110, said);
     assert.deepEqual(needReasons({ needs: [] }, 'Q-01·2', of, en), {});
   });
 
