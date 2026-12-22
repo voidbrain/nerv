@@ -17,6 +17,7 @@ import {
 } from '../src/kaji.ts';
 import {
   KajiLink,
+  CHAT_PAGE_FEATURE,
   PRINT_COLOUR_FEATURE,
   PRINT_LABELS_FEATURE,
   Nonces,
@@ -861,8 +862,9 @@ test('F-121-T09: Kaji heartbeat says which bases take an owner approval sent wit
     await linkA.start(60_000);
     await linkB.start(60_000);
     await until(() => heardOnA.has('NERV-02') && heardOnB.has('NERV-01'));
-    assert.deepEqual(heardOnA.get('NERV-02'), [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE]);
-    assert.deepEqual(heardOnB.get('NERV-01'), [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE]);
+    const said = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE, CHAT_PAGE_FEATURE];
+    assert.deepEqual(heardOnA.get('NERV-02'), said);
+    assert.deepEqual(heardOnB.get('NERV-01'), said);
   } finally {
     await linkA.stop();
     await linkB.stop();
