@@ -23,7 +23,9 @@
     "test/landing-zone.test.ts",
     "docs/work/records/F-241.md",
     "docs/work/tasks/F-241-T08.json",
-    "docs/work/tasks/F-238-T08.json"
+    "docs/work/tasks/F-238-T08.json",
+    "src/landing-board.ts",
+    "test/landing-board.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

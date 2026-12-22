@@ -18,7 +18,7 @@ const batch = (id: string, steps: Partial<ReturnBatch['steps'][number]>[]): Retu
   steps: steps.map((s, i) => ({ id: `beta:F-001-T0${i + 1}`, done: false, skipped: false, pr: null, ...s })),
 });
 const own = (number: number, ...failed: string[]) => ({ repo: 'beta', number, failed });
-const FIX = { kind: 'fix', repo: 'beta', pr: 17, train: 12, to: 'q2-b1' };
+const FIX = { kind: 'fix', repo: 'beta', pr: 17, train: 12, to: 'q2-b1', reason: null };
 const fixing = [batch('q1-b1', [{}]), batch('q2-b1', [{ pr: 17 }])];
 
 describe('F-238-T08 the River’s return lines', () => {
@@ -56,7 +56,7 @@ describe('F-238-T08 the River’s return lines', () => {
       batch('q1-b3', [{ ...took, id: 'beta:F-009-T09' }]),
     ];
     assert.deepEqual(riverReturns([], [], batches, []), [
-      { kind: 'carry', step: 'beta:F-002-T05', from: 'q1-b1', to: 'q1-b2' },
+      { kind: 'carry', step: 'beta:F-002-T05', from: 'q1-b1', to: 'q1-b2', reason: null },
     ]);
     assert.deepEqual(riverReturns([], [], [batches[0]!], []), []);
   });
