@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { prepareBlueprintPrint, printRequestRoute, type GrantedRead } from '../src/blueprint-print.ts';
+import { prepareBlueprintPrint, printRequestRoute, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
 import { finishPrintPart } from '../src/print-job.ts';
 import { RpcFault } from '../src/rpc.ts';
 
@@ -335,6 +335,50 @@ for (const [phrase, left, right, fin] of [
     assert.equal(request.prints, 1);
   });
 }
+
+// Review of #2415: any article stops the count, not only "il", "lo", "la"; a plural one or "the" leaves it unset.
+for (const [phrase, left, right, fin] of [
+  ['stampa quattro pinne e i piedini di Smoke', 1, 1, 4],
+  ['print four fins and the feet for Smoke', 1, 1, 4],
+  ['stampa tre pinne e i piedini di Smoke', 1, 1, 3],
+  ['print three fins and the feet for Smoke', 1, 1, 3],
+  ['print two feet and the fin for Smoke', 1, 1, 1],
+  ['stampa due piedini e le pinne di Smoke', 1, 1, 1],
+] as const) {
+  test(`B-481-T01: "${phrase}" prepares ${left} left, ${right} right and ${fin} fin(s)`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const copies = Object.fromEntries([
+      [(request.part as { file: string }).file, request.copies ?? 1],
+      ...(request.others ?? []).map((o) => [(o as { file: string }).file, o.copies]),
+    ]);
+    assert.deepEqual(copies, {
+      [smokeFile('aos5-foot-left').file]: left,
+      [smokeFile('aos5-foot-right').file]: right,
+      [smokeFile('gps-buzzer-fin').file]: fin,
+    });
+  });
+}
+test('B-481-T01: a count carries only into a piece with no article; a singular article means one', () => {
+  for (const [article, count] of [
+    ['il ', 1],
+    ['lo ', 1],
+    ['la ', 1],
+    ["l'", 1],
+    ['l’', 1],
+    ['i ', undefined],
+    ['gli ', undefined],
+    ['le ', undefined],
+    ['the ', undefined],
+    ['', 2],
+  ] as const) {
+    const [first, second] = wantedParts(`due piedini e ${article}antenna`);
+    assert.equal(first!.count, 2);
+    assert.deepEqual(second!.words, ['antenna'], article);
+    assert.equal(second!.count, count, article);
+  }
+});
 
 test('B-481-T01: an odd count on a plural part word with no side asks which side', async () => {
   const out = await prepareBlueprintPrint('stampa tre piedini di Smoke', smokeRead(SMOKE));
