@@ -199,10 +199,14 @@ jobs send no cards; a stop sends one message with the reason.
 
 ```
 nerv lane propose <repo:STEP>... --model sonnet|haiku --cap-usd N [--until HH:MM]
-nerv lane propose --next N --category code --model haiku --cap-usd N   # resolved and printed, then proposed
+nerv lane propose --next N --category code [--repo R] --model haiku --cap-usd N   # resolved, proposed and printed
 nerv lane list                      # id, state, refs started/left, spent/cap, expiry, stop reason
 nerv lane revoke <id>               # stops new starts at once; the running job finishes
 ```
+
+`--next` takes the first N (at most 30) startable steps of the category in Workshop order, only in `codingRepos`, and
+leaves out a step that a running job, an open PR, a claim or another lane holds, and what a queue's freeze leaves out:
+another queue's batch, a step done in the last 7 days, a skip with nothing changed since, a night's draft.
 
 The CLI proposes; it never approves. The proposal becomes a lane card in the dashboard and Telegram, and only the
 owner's tap there makes it active (see "An agent approving its own lane"). Revoking needs no approval: it only takes
