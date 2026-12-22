@@ -387,6 +387,13 @@ process.on('message', (value: unknown) => {
         return store.explain(params.ref as string);
       case 'sorties.spear':
         return store.spear(params.id as string, params.reason as string);
+      case 'sorties.retry':
+        // Its refusals are for the owner to read (F-257-T01).
+        return store.retrySortie(params.id as string).catch((e: unknown) => {
+          throw e instanceof RpcFault
+            ? e
+            : new RpcFault(REFUSED_BEFORE_GATE, e instanceof Error ? e.message.slice(0, 500) : 'Refused.');
+        });
       case 'context.intake':
         return store.ledger.intake(
           params.sortieId as string,

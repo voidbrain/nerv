@@ -123,7 +123,7 @@ export interface EventPayloads {
     executor?: Executor;
   };
   'sortie.done': Record<string, never>;
-  /** F-257-T01: this sortie re-sends the failed sortie `of`; `repeat` is true when that attempt may have taken effect. */
+  /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
   /** B-495: why the turn failed, in words, when the service knows it. */
   'sortie.failed': { reason?: string };
