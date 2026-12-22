@@ -14,6 +14,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { riverMock } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -190,6 +191,78 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         store.close();
         rmSync(root, { recursive: true, force: true });
         rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
+
+// B-520: on the live-shaped fixture (two running batches, a queue on each of two runners, one set for later).
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `B-520: a what-if's change labels say the times the River draws, and each queue keeps its runner (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = WORDS[language];
+      const mock = await riverMock({ language, clock: CLOCK });
+      const river = '[data-testid="wg-river"] bx-river';
+      // Each band: its drawn time in hours, its first step and its change label; each queue head's words.
+      const read = `({
+        bands: [...document.querySelectorAll('${river} bx-batch-band')].map((b) => ({
+          id: b.dataset.batchId,
+          at: b.querySelector('.bx-bb-meta').textContent.match(/(\\d\\d):(\\d\\d)/).slice(1).reduce((h, m) => Number(h) + m / 60),
+          step: b.textContent.match(/F-001-T\\d+/)[0],
+          label: b.parentElement.querySelector('.bx-rv-change')?.textContent.trim() ?? null,
+        })),
+        heads: [...document.querySelectorAll('${river} .bx-rv-head')].map((h) =>
+          h.textContent.replace('⋯', '').replace(/\\s+/g, ' ').trim()),
+      })`;
+      try {
+        await browser(async (b) => {
+          const { page, evaluate, until, errors } = b;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await mock.open(b);
+          const plan = await evaluate(read);
+          assert.deepEqual(plan.heads.slice(0, 2), ['Q-01 claude', 'Q-02 antigravity']);
+
+          await evaluate(`document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]').click()`);
+          await until(`!!document.querySelector('${river} .bx-rv-whatif')`, 5000);
+          const whatIf = await evaluate(read);
+          assert.deepEqual(whatIf.heads.slice(0, 3), ['Q-01 claude', 'Q-02 antigravity', `Q-03 ${w.added}`]);
+          const label = Object.fromEntries(whatIf.bands.map((x) => [x.id, x.label]));
+          assert.equal(label['q1-b1'], null, 'a running batch keeps its start');
+          assert.equal(label['q2-b1'], null, 'a running batch keeps its start');
+          let moved = 0;
+          for (const band of whatIf.bands) {
+            // The plan's batch that held the same steps.
+            const was = plan.bands.find((x) => x.step === band.step);
+            if (!was || band.label === w.added) continue;
+            const hours = Math.round(was.at - band.at + 24) % 24;
+            if (hours === 0) assert.equal(band.label, null, `${band.id} did not move`);
+            else {
+              moved++;
+              assert.match(band.label ?? '', w.earlier, `${band.id} moved`);
+              assert.equal(
+                Number(band.label.match(/\d+/)[0]),
+                hours,
+                `${band.id} says the hours between its drawn times`,
+              );
+            }
+          }
+          assert.ok(moved > 0, 'some batches start earlier');
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun(river, { 'bx-river': 'textContrast(nerv-river)' })), {
+            violations: [],
+            undecided: [],
+          });
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        mock.close();
       }
     },
   );
