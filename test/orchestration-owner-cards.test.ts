@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { ItemLockManager } from '../src/item-locks.ts';
+import { ModelBudget } from '../src/model-budget.ts';
 import { decideBlockedPiece, newOwnerCards } from '../src/orchestration-owner-cards.ts';
+import { OrchestrationRunner } from '../src/orchestration-runner.ts';
 import { ORCHESTRATION_SCHEMA, OrchestrationStore, type StopReason } from '../src/orchestration-store.ts';
 
 const piece = (id: string, dependsOn: string[] = []) => ({ id, goal: `Do ${id}`, dependsOn, items: [], domain: 'fpv' });
@@ -107,4 +110,68 @@ test('F-193-T06: cancel the piece keeps it out of the run; cancel the run ends i
     () => decideBlockedPiece(two.store, { runId: two.run, chunkId: 'zz', decision: 'resume' }),
     /No piece zz/,
   );
+});
+
+test('F-193-T06: an attempt that timed out can no longer act on the piece the owner has resumed since', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(ORCHESTRATION_SCHEMA);
+  const store = new OrchestrationStore(db);
+  const signal = () => {
+    let resolve = () => {};
+    const promise = new Promise<void>((r) => (resolve = r));
+    return { promise, resolve: () => resolve() };
+  };
+  const resumed = signal();
+  const lateDone = signal();
+  const late: string[] = [];
+  let attempts = 0;
+  const runner = new OrchestrationRunner({
+    store,
+    budget: new ModelBudget({ default: 1 }),
+    locks: new ItemLockManager(),
+    model: 'local-model',
+    chunkWallTimeoutMs: 50,
+    execute: async (turn) => {
+      attempts += 1;
+      if (attempts === 1) {
+        turn.mutationStarted();
+        await resumed.promise; // ignores turn.signal
+        for (const act of [
+          () => turn.mutationStarted(),
+          () => turn.move('reviewing', { handoff: { from: 'coder', to: 'reviewer', summary: 'late' } }),
+          () =>
+            turn.move('approved', {
+              handoff: { from: 'reviewer', to: 'coder', verdict: 'approve', summary: 'late' },
+            }),
+        ])
+          try {
+            act();
+            late.push('done');
+          } catch (e) {
+            late.push((e as Error).message);
+          }
+        lateDone.resolve();
+        return;
+      }
+      resumed.resolve();
+      await lateDone.promise;
+      const piece = store.run(turn.runId)!.chunks[0]!;
+      assert.deepEqual([piece.status, piece.mutationStartedAt], ['coding', null], 'the late attempt changed nothing');
+      turn.move('reviewing', { handoff: { from: 'coder', to: 'reviewer', summary: 'second attempt' } });
+      turn.move('approved', {
+        handoff: { from: 'reviewer', to: 'coder', verdict: 'approve', summary: 'Looks right.' },
+      });
+    },
+  });
+  const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a')] } });
+  assert.equal(await runner.run(run), 'blocked');
+  assert.equal(store.run(run)!.chunks[0]!.reason, 'uncertain_effect');
+  decideBlockedPiece(store, { runId: run, chunkId: 'a', decision: 'resume' });
+  assert.equal(await runner.run(run), 'completed');
+  assert.deepEqual(
+    late.map((m) => /timed out/.test(m)),
+    [true, true, true],
+    late.join(' | '),
+  );
+  assert.equal(store.handoffs(run, 'a').filter((h) => h.summary === 'late').length, 0);
 });
