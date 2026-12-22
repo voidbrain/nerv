@@ -4,6 +4,8 @@ import { TOOL_INDEX_READ, freeReadTurns } from './tool-index.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { argsHash } from './ledger.ts';
 import {
+  aloneLine,
+  aloneRefusal,
   MAX_REPLY_CHARS,
   MAX_STEPS,
   doneReply,
@@ -124,10 +126,13 @@ export class RuntimePlanning {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** B-537: the main base's name, when this base answers without it: reads only. */
+      alone?: string;
     },
   ): Promise<ChatReply> {
     const waiting: ChatReply['waiting'] = [];
     const proactive = followup?.watch;
+    const alone = followup?.alone;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
     // (an answer to Misato's question arrives now), never from the model step that writes the call minutes later.
     const requestedAt = followup?.answering
@@ -204,6 +209,7 @@ export class RuntimePlanning {
             ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
             : `I could not complete this request: ${why || 'reason unknown.'}`
         ).slice(0, MAX_REPLY_CHARS);
+      if (alone && reply) reply = `${aloneLine(lang(), alone)}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
         await this.host.nervous.call('sorties.finish', { sortieId, reply });
@@ -405,7 +411,7 @@ export class RuntimePlanning {
       }
     }
     // F-045: enough requests in one domain without a specialist → a pilot is proposed (a card), in the background.
-    if (unmatched)
+    if (unmatched && !alone)
       void this.host.proposePilot(unmatched).catch(() => {
         /* best effort */
       });
@@ -595,7 +601,8 @@ export class RuntimePlanning {
           durationMs: stepDurationMs,
           ...roundTokens,
         })) as { text: string; expires: string };
-        return { sortieId, reply: question.text, question, steps, waiting };
+        const reply = alone ? `${aloneLine(lang(), alone)}\n\n${question.text}` : question.text;
+        return { sortieId, reply, question, steps, waiting };
       }
       if ('reply' in out.plan) {
         const ungroundedFleet = !proactive ? validateFleetChatReply(out.plan.reply, steps) : undefined;
@@ -631,6 +638,7 @@ export class RuntimePlanning {
             return [...builtinPackRegistry.filterToolDocs(toolDocs, packs), ...ext.docs]
               .filter((t) => ext.byName.get(t.name)?.eva !== '03')
               .filter((t) => !skill || skill.tools.includes(t.name))
+              .filter((t) => !alone || t.effect === 'read')
               .map((t) => ({
                 name: t.name,
                 effect: t.effect,
@@ -836,6 +844,13 @@ export class RuntimePlanning {
         });
         continue;
       }
+      const isRead = [...toolDocs, ...ext.docs].find((t) => t.name === tool)?.effect === 'read';
+      // B-537: without the main base nothing is changed, proposed or sent; the owner is told at once, with no retry.
+      if (alone && !isRead) {
+        const error = aloneRefusal(lang(), alone, tool);
+        await record(sortieId, steps, { tool, args, outcome: 'invalid', error }, undefined, stepDurationMs);
+        return finish('done', error);
+      }
       // B-049: reject missing, generic, or invented reminder titles back to Misato so she asks the owner instead.
       if (tool === 'reminders.add' && !proactive) {
         const titleError = validateReminderTitle(args.title, { request: message, context, memory, steps });
@@ -872,7 +887,6 @@ export class RuntimePlanning {
         (s) => s.tool === tool && s.outcome === 'grant' && !s.error && argsHash(s.args ?? {}) === argsHash(args),
       );
       // B-176: a repeated read gets one last turn to answer from its result, then the owner gets the result itself.
-      const isRead = [...toolDocs, ...ext.docs].find((t) => t.name === tool)?.effect === 'read';
       if (ran && isRead && ran.result !== undefined) {
         const answerNow = `You already ran ${tool} with these arguments: its result is in your steps. Reply to the owner from it now; do not run it again.`;
         const lastTurn = turn + 1 >= MAX_STEPS + freeReadTurns(steps);
