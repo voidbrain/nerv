@@ -3,10 +3,12 @@
 // try. Invented addresses, pages and messages only; no network.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { NativeAuth } from '../src/native-auth.ts';
+import { initializeNativeTLS } from '../src/native-auth.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
@@ -238,20 +240,46 @@ describe('F-257-T01 the join: POST /api/sorties/:id/retry through the running se
     }
   });
 
-  it('answers 503 where retries are not available, 403 to a read-only client', async () => {
-    await withStore(async (store, home) => {
+  it('answers 503 where retries are not available', async () => {
+    await withStore(async (store) => {
       const token = 'f'.repeat(32);
-      const auth = new NativeAuth(home);
-      const server = makeServer(Object.assign(Object.create(store) as Store, { retrySortie: undefined }), token, {
-        native: { auth, fingerprint: '', port: 0, webPort: 0 },
-      });
+      const server = makeServer(Object.assign(Object.create(store) as Store, { retrySortie: undefined }), token);
       await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-      const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/sorties/${'0'.repeat(8)}/retry`;
-      const status = async (bearer: string) =>
-        (await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${bearer}` }, body: '{}' })).status;
       try {
-        assert.equal(await status(token), 503);
-        assert.equal(await status(auth.claim(auth.issue('Phone').ticket).token), 403);
+        const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/sorties/00000000/retry`;
+        const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: '{}' });
+        assert.equal(res.status, 503);
+      } finally {
+        await new Promise<void>((done) => server.close(() => done()));
+      }
+    });
+  });
+
+  it('answers 403 to a read-only native client', async () => {
+    await withStore(async (store, home) => {
+      const tls = initializeNativeTLS(home);
+      const auth = new NativeAuth(home);
+      const native = { auth, fingerprint: tls.fingerprint, port: 4319, webPort: 4317 };
+      const server = makeServer(store, 'f'.repeat(32), { tls, native });
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      try {
+        const { token } = auth.claim(auth.issue('Phone').ticket);
+        const status = await new Promise<number>((resolve, reject) => {
+          const req = request(
+            {
+              hostname: '127.0.0.1',
+              port: (server.address() as { port: number }).port,
+              path: '/api/sorties/00000000/retry',
+              method: 'POST',
+              ca: tls.cert,
+              headers: { authorization: `Bearer ${token}` },
+            },
+            (res) => res.resume().on('end', () => resolve(res.statusCode!)),
+          );
+          req.on('error', reject);
+          req.end('{}');
+        });
+        assert.equal(status, 403);
       } finally {
         await new Promise<void>((done) => server.close(() => done()));
         auth.close();
