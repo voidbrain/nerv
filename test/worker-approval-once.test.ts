@@ -280,5 +280,8 @@ test("B-552: a base that lost its own gate's answer tells the asking base that n
   assert.match(remoteOutcomeText('NERV-02', 'gmail.send', { outcome: 'uncertain' }), /could not confirm/);
   const it = remoteOutcomeText('NERV-02', 'gmail.send', { outcome: 'uncertain' }, {}, 'it');
   assert.match(it, /NERV-02 non può confermare se gmail\.send/);
+  // The owner reads where and how to free the base, in both languages.
+  for (const text of [it, remoteOutcomeText('NERV-02', 'gmail.send', { outcome: 'uncertain' })])
+    assert.match(text, /NERV-02.*nerv workers pending.*nerv workers release ID --confirmed-stopped --reason/);
   assert.match(withRemoteResults('Fatto.', [it], 'it'), /^(?!.*non riuscit)/i);
 });
