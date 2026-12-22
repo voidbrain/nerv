@@ -23,6 +23,8 @@ const FAILED_MS = 2 * 60_000;
 /** One deadline for all repositories, read at once: well under B-441-T09's 10 s answer deadline. */
 const DEADLINE_MS = 4_000;
 
+const LIST_LIMIT = 50;
+
 type Read = { ok: true; list: ShippedWork[] } | { ok: false; why: string };
 type State = 'merged' | 'open';
 
@@ -101,9 +103,12 @@ export class ShippedReader {
             '--json',
             'number,title,body,headRefName,files',
             '--limit',
-            '50',
+            String(LIST_LIMIT),
           ]),
         ) as MergedPr[];
+        // B-516-T04: an open list at the limit may be cut, so a step named only by a PR past it would start twice.
+        if (state === 'open' && prs.length >= LIST_LIMIT)
+          return { ok: false, why: `the open PR list was cut at ${LIST_LIMIT}` };
         const list = prs
           .filter(
             (pr) =>
