@@ -299,6 +299,49 @@ for (const phrase of [
   });
 }
 
+// B-481-T01 (owner 2026-12-20): "due piedini" is two feet, one left and one right; "quattro piedini" two of each; a
+// singular article after a counted piece means one, so the count does not carry into "la pinna"; the pair meaning
+// comes only from coppia/coppie and paio/paia; an odd count on a plural word with no side asks which side.
+const plateOf = (request: { part: unknown; copies?: number; others?: { file: string; copies: number }[] }) => [
+  request.part,
+  ...(request.others ?? []),
+];
+for (const [phrase, left, right, fin] of [
+  ['stampa due piedini e la pinna di Smoke', 1, 1, 1],
+  ['stampa quattro piedini di Smoke', 2, 2, 0],
+  ['stampa due piedini e una pinna di Smoke', 1, 1, 1],
+  ['stampa due piedini sx e dx e la pinna di Smoke', 2, 2, 1],
+  ['stampa due coppie di piedini e la pinna di Smoke', 2, 2, 1],
+  ['stampa due paia di piedini e la pinna di Smoke', 2, 2, 1],
+  ['stampa una coppia di piedini e una pinna di Smoke', 1, 1, 1],
+  ['stampa un piedino sx, un piedino dx e una pinna di Smoke', 1, 1, 1],
+] as const) {
+  test(`B-481-T01: "${phrase}" prepares ${left} left, ${right} right and ${fin} fin`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const want = [
+      { ...smokeFile('aos5-foot-left'), copies: left },
+      { ...smokeFile('aos5-foot-right'), copies: right },
+      ...(fin ? [{ ...smokeFile('gps-buzzer-fin'), copies: fin }] : []),
+    ];
+    assert.deepEqual(
+      plateOf(request).map((p, i) => ({
+        ...(p as object),
+        copies: i === 0 ? (request.copies ?? 1) : (p as { copies: number }).copies,
+      })),
+      want,
+    );
+    assert.equal(request.prints, 1);
+  });
+}
+
+test('B-481-T01: an odd count on a plural part word with no side asks which side', async () => {
+  const out = await prepareBlueprintPrint('stampa tre piedini di Smoke', smokeRead(SMOKE));
+  assert.ok('reply' in out, JSON.stringify(out));
+  assert.equal(out.reply.needsAnswer, true);
+});
+
 // B-457-T01: part nicknames come from Blueprints' blueprint_lookup; NERV matches them as it matches the name.
 test('B-457-T01: a nickname blueprint_lookup lists for a part finds it', async () => {
   const parts: FixturePart[] = [
