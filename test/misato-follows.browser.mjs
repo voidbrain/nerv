@@ -212,6 +212,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await axe('on the Coding page');
         for (const width of [390, 1440]) {
           await size(width);
+          // The hint in the message box is read whole; its label says the full sentence.
+          assert.ok(
+            await evaluate(
+              `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); const c = getComputedStyle(b); const g = document.createElement('canvas').getContext('2d'); g.font = c.font; return g.measureText(b.placeholder).width <= b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); })()`,
+            ),
+            `the message box's hint fits at ${width}`,
+          );
           assert.ok(
             await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'),
             `no sideways scroll at ${width}`,
