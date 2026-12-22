@@ -4,7 +4,7 @@
   "parent": "B-550",
   "title": "The live output keeps a JSON value over 64,000 characters hidden, and reads a long held line in small chunks fast",
   "goal": "The live output keeps a JSON value over 64,000 characters hidden, and reads a long held line in small chunks fast",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A failing test first, invented values: JSON values over 64,000 characters that hold many quotes show no part of the value in the live output",
     "An unclosed value followed by a long run of names, 30,000 characters sent 40 at a time, is in the time test and is read in under two seconds in all",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

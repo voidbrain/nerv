@@ -119,6 +119,21 @@ function safeCut(text: string, cut: number): number {
   return at;
 }
 
+/**
+ * B-550-T06: a held secret longer than all that is kept: its start and its newest end say as much. A run of backslashes
+ * says whether the quote after it ends the value, so none is cut in two: the start's last run goes, and the end's first
+ * one stays, a long one shortened by sixteens, which means the same at every depth nestedValue reads.
+ */
+function shorten(text: string): string {
+  let from = text.length - HELD_BACK;
+  let to = from;
+  while (text[from - 1] === '\\') from--;
+  while (text[to] === '\\') to++;
+  const run = to > from && text[from] === '\\' ? to - from : 0;
+  const kept = run < 32 ? run : 16 + (run % 16);
+  return text.slice(0, PENDING_BOUND).replace(/\\+$/, '') + '\\'.repeat(kept) + text.slice(from + run);
+}
+
 /** Hides what stands between a private key's first and last line; `inside`: the text starts, or ends, within one. */
 function hideKeys(text: string, inside: boolean): { text: string; inside: boolean } {
   let out = '';
@@ -170,21 +185,23 @@ export class JobOutput {
   private start = 0;
   private pending = '';
   private ended = false;
+  /** B-550-T06: a long text held back is read again at a line's end or once it is this long: for every few characters is slow. */
+  private readAt = 0;
   /** The output so far ends within a private key. */
   private inKey = false;
 
   append(chunk: string): void {
     if (this.ended) return;
     this.pending += chunk;
+    if (this.pending.length < this.readAt && !chunk.includes('\n')) return;
     let cut = this.pending.lastIndexOf('\n') + 1;
     if (this.pending.length - cut > PENDING_BOUND) cut = this.pending.length - HELD_BACK;
     if (!cut) return;
     cut = safeCut(this.pending, cut);
     this.keep(this.pending.slice(0, cut));
     this.pending = this.pending.slice(cut);
-    // One secret longer than all that is kept: its start and its newest end say as much.
-    if (this.pending.length > OUTPUT_BOUND)
-      this.pending = this.pending.slice(0, PENDING_BOUND) + this.pending.slice(-HELD_BACK);
+    if (this.pending.length > OUTPUT_BOUND) this.pending = shorten(this.pending);
+    this.readAt = this.pending.length > PENDING_BOUND ? this.pending.length + HELD_BACK : 0;
   }
 
   end(): void {
