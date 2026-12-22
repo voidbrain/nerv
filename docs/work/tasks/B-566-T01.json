@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "README names every page in web/src/app.ts and each capability above, says which printer commands are not yet confirmed on a real print, and stays under 200 lines; every link this change adds or edits resolves; no changed file names a roadmap check.",
-    "2026-12-23, implemented: pages checked against web/src/app.ts and web/src/dashboard/shell.ts; queues, lander, LAN print and web push against the closed steps F-185-T04, F-185-T34, F-191-T07, F-087-T08 and F-130-T04; printer status, pause and resume are implemented, not confirmed on a real print (F-087-T11, F-087-T16), and the README says so. AGENTS.md: one word (roadmap to queue, which check:fast runs), a wording fix."
+    "2026-12-23, implemented: pages checked against web/src/app.ts and web/src/dashboard/shell.ts; queues, lander, LAN print and web push against the closed steps F-185-T04, F-185-T34, F-191-T07, F-087-T08 and F-130-T04; printer status, pause and resume are implemented, not confirmed on a real print (F-087-T11, F-087-T16), and the README says so. AGENTS.md: one word (roadmap to queue, which check:fast runs), a wording fix.",
+    "2026-12-23, review of ebcf2cda: the README also names the step limit, the 12-hour default (B-447-T05) and the landing that starts by itself for a queue at its open-PR limit (B-441-T12)."
   ],
   "dependsOn": [],
   "resources": [
