@@ -8,13 +8,21 @@
   "acceptance": [
     "The River's times for a queue that drains or is Stuck (src/queue-hold.ts heldStuck, a drain) start no earlier than when that wait is known to end, from a source NERV already has, never a new estimate; a wait with no known end is shown as such rather than timed; a failing test first in the batch-river tests.",
     "Split from B-505-T01 (2026-12-21, review of #2276): T01 wired the landing and the PR-limit and repository-lock waits; drain and Stuck have no known end in GET /api/queues/health yet, so naming one needs design first.",
-    "2026-12-22 implemented on branch queue/q4-b13 (failing tests 66d36395a, then the fix): no source NERV has gives a drain or a Stuck hold an end, so none is invented. GET /api/queues/health serves noEnd ('stuck' | 'drain' | null) per queue (src/queue-idle.ts; the supervisor marks a queue above the count as draining); unknownWaitQueues (src/batch-river.ts) names those queues and riverTimes leaves them untimed, as it does a queue with no running batch; the queue's own wait text stays on the River. Tests: test/batch-river.test.ts, test/queue-idle.test.ts. Not verified on the live service."
+    "2026-12-22, implemented: no source NERV has gives a drain or a Stuck hold an end, so none is invented. GET /api/queues/health serves noEnd ('stuck', 'drain' or null) per queue (src/queue-idle.ts; the supervisor marks a queue above the count as draining); unknownWaitQueues (src/batch-river.ts) names those queues and riverTimes leaves them untimed. The River then says no time for them, not even the forecast's: no finish on a step's card, no time for the next step, no clock and no day line for a later batch, which keeps its place; the queue's head still says since when it is stuck, and its batch why. Tests, each failing first: test/batch-river.test.ts, test/queue-idle.test.ts and test/river-queue-health.browser.mjs (en, it, axe clean). A drain is tested in the unit tests only: the River draws no queue above the count. Not verified on the live service."
   ],
   "dependsOn": [
     "B-505-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/batch-river.ts",
+    "src/queue-idle.ts",
+    "src/queue-supervisor.ts",
+    "web/src/river-view.ts",
+    "test/batch-river.test.ts",
+    "test/queue-idle.test.ts",
+    "test/river-queue-health.browser.mjs",
+    "docs/work/records/B-505.md",
+    "docs/work/tasks/B-505-T02.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -28,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 2
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

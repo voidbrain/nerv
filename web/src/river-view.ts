@@ -1664,7 +1664,10 @@ export class RiverView {
       const wait = state ?? (health ? queueHealthWait(health) : null);
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
-      const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
+      const at =
+        next && !this.noEnd().has(b.queue)
+          ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start)
+          : undefined;
       // F-238-T07 (compact-1440.png): the IDs without their project, which each step's tick names in full.
       const short = (id: string) => id.slice(id.indexOf(':') + 1);
       const parts = [
@@ -1794,6 +1797,8 @@ export class RiverView {
           .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
       ),
   );
+  /** B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. */
+  private readonly noEnd = computed(() => unknownWaitQueues([...this.health().values()]));
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
     // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
@@ -1811,7 +1816,7 @@ export class RiverView {
     const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), {
       landing: landingHours,
       holds,
-      unknown: unknownWaitQueues([...this.health().values()]),
+      unknown: this.noEnd(),
     });
     const t = this.t();
     const repos = this.repos();
@@ -1833,8 +1838,9 @@ export class RiverView {
           ? {}
           : {
               start,
-              ...(b.zone === 'running' ? {} : { time: this.clock(start) }),
-              day: dayLabel(isoDay(start), this.language()),
+              // B-505-T02: with no known end to its queue's wait, it keeps its place on the rail and says no time or day.
+              ...(b.zone === 'running' || this.noEnd().has(b.queue) ? {} : { time: this.clock(start) }),
+              ...(this.noEnd().has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
         ...this.note(b, plan, times.steps),
         queue: this.queueNames()[b.queue - 1]!,
@@ -1857,7 +1863,9 @@ export class RiverView {
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
           const face = s.owner ? this.ownerWords(s.ownerKind) : null;
-          const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
+          const end = this.noEnd().has(b.queue)
+            ? undefined
+            : (times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end);
           const name = refName(repos, s.id);
           // F-185-T19, B-435-T02: a carried step's card says from where and why it was skipped there.
           const carried = from(s.id);
