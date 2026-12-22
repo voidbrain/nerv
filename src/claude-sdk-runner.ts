@@ -3,7 +3,13 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
-import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import {
+  CodingAgentError,
+  gitCommandEnv,
+  NO_CODING_ON_WINDOWS,
+  toolDirs,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import {
   jobSystemRules,
@@ -259,8 +265,7 @@ export function createClaudeSdkRunner(
   if (!(SDK_MODELS as readonly string[]).includes(model))
     throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
   // B-556: as the other agents (src/coding-agents.ts), whose commands have no sandbox there; a test's stand-in runs none.
-  const windows =
-    platform === 'win32' && !options.query ? 'setup: coding jobs run on macOS and Linux bases, not Windows' : undefined;
+  const windows = platform === 'win32' && !options.query ? NO_CODING_ON_WINDOWS : undefined;
   const query = options.query ?? (sdkQuery as SdkQuery);
   /** The day cap and the lane cap: a refusal in words, or what is left of each. */
   const room = (): { refused: string } | { day: string; left: number; laneLeft: number } => {

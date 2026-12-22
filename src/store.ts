@@ -433,7 +433,7 @@ export class Store {
     if (!end.laneId || !end.stepId) return;
     const res = end.result;
     if (res?.status === 'not_started') {
-      this.lanes.refused(end.laneId, end.repoId, end.stepId);
+      this.lanes.refused(end.laneId, end.repoId, end.stepId, res.testResult.summary);
       this.deliverLaneNotices();
       return;
     }

@@ -7,7 +7,7 @@
   "status": "ready",
   "acceptance": [
     "On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there.",
-    "Coding jobs stay refused on Windows: a claude-sdk job, the one kind with no refusal of its own, says so before a worktree is made (until now only the refused path kept it off)."
+    "Coding jobs stay refused on Windows: a claude-sdk job, the one kind with no refusal of its own, says so before a worktree is made, as every other agent does; a lane stops with that reason."
   ],
   "dependsOn": [],
   "resources": [
