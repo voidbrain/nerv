@@ -9,7 +9,10 @@
     "A copy-paste page with the expected result of each line: a new key named NERV-02 with a console limit first, nerv models key and the monthly limit on NERV-02, one question with NERV-01 off; no value is pasted anywhere else. Closed as not wanted if the answer is no"
   ],
   "dependsOn": [
-    "F-263-T05"
+    "F-263-T05",
+    "B-536-T02",
+    "B-536-T03",
+    "B-536-T04"
   ],
   "resources": [
     "docs/design/F-263.md",

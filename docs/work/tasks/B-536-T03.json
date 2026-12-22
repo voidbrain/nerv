@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-536-T03",
+  "parent": "B-536",
+  "title": "Operations with no role check: memory, lists, reminder changes, approved actions, sorties",
+  "goal": "What a local answer can reach is refused on a base under another main",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, one for each operation in B-536's list: the local answer writes no sortie, event, delivery, grant or memory. A request forwarded to the main one keeps its local copy, and worker jobs keep theirs",
+    "test/one-channel.test.ts, 'the main base gone: answered here', changes on purpose, citing F-016-T12",
+    "A reminder kept on the base can still be changed or cancelled by the owner directly on that base until question 6 of docs/design/F-263.md is answered"
+  ],
+  "dependsOn": [
+    "B-536-T02"
+  ],
+  "resources": [
+    "docs/decisions/coordinator-relocation.md",
+    "docs/work/records/B-536.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

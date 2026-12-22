@@ -2,11 +2,11 @@
   "version": 1,
   "id": "F-263-T02",
   "parent": "F-263",
-  "title": "Owner: answer the five questions of the design",
+  "title": "Owner: answer the six questions of the design",
   "goal": "The owner decides what a base may do on its own",
   "status": "planned",
   "acceptance": [
-    "The answers to the five questions in docs/design/F-263.md, in the owner's words, are recorded there and in F-263. Open first: does NERV-02 get its own API key (recommended: yes) and NERV-03 none (recommended)"
+    "The answers to the six questions in docs/design/F-263.md, in the owner's words, are recorded there and in F-263. Open first: does NERV-02 get its own API key (recommended: yes) and NERV-03 none (recommended)"
   ],
   "dependsOn": [
     "F-263-T01"
