@@ -1553,6 +1553,7 @@ export function makeServer(
           let offset = after;
           let seen = 0;
           let told = false;
+          let misses = 0;
           let quiet = Date.now();
           let busy = false;
           const timer = setInterval(async () => {
@@ -1563,11 +1564,13 @@ export function makeServer(
               const read = await store.codingJobOutput!(jobId, offset);
               if (!read) return void res.end();
               let more = false;
-              // Actions that cannot be read now are asked for again next time: the words and the end go on.
+              // Actions that cannot be read now are asked for again next time, five times at most once the job has
+              // ended: the words go on, and the end comes.
               try {
                 do {
                   more = false;
                   const part = await store.codingJobActions?.(jobId, seen);
+                  misses = 0;
                   if (!part || (told && !part.actions.length)) break;
                   more = part.more;
                   told = true;
@@ -1576,7 +1579,7 @@ export function makeServer(
                   res.write(`event: actions\ndata: ${JSON.stringify(part)}\n\n`);
                 } while (more && res.writableLength < 131072);
               } catch {
-                /* next time */
+                more = ++misses < 5;
               }
               if (read.text || read.offset !== offset) {
                 offset = read.offset;

@@ -311,7 +311,7 @@ const LINE_BOUND = 16 * 1024 * 1024;
 
 /**
  * F-216-T02: reads `claude --output-format stream-json`, one message a line. `end` gives the last message, the run's
- * result, and what came that is no message.
+ * result, what came that is no message, and a message cut in the middle.
  */
 function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: unknown) => void) {
   // The line so far, joined only when it ends: joining it at each chunk takes long for a long one.
@@ -319,13 +319,15 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   let length = 0;
   let result = '';
   let other = '';
+  let cut = '';
   const line = (text: string) => {
     if (!text.trim()) return;
     let message: { type?: string; message?: { content?: unknown } } | null;
     try {
       message = JSON.parse(text) as typeof message;
     } catch {
-      other += `${text}\n`;
+      if (text.startsWith('{')) cut = text;
+      else other += `${text}\n`;
       onOutput?.(`${text}\n`);
       return;
     }
@@ -360,9 +362,9 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
         hold(part);
       }
     },
-    end(): { result: string; other: string } {
+    end(): { result: string; other: string; cut: string } {
       lineEnd();
-      return { result, other };
+      return { result, other, cut };
     },
   };
 }
@@ -460,7 +462,7 @@ export function createAgentRunner(
       child.on('close', (code) => {
         errors.end();
         const read = claude?.end();
-        if (read) stdout = read.result || read.other;
+        if (read) stdout = read.result || read.other || read.cut;
         const back = done();
         if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
@@ -486,8 +488,8 @@ export function createAgentRunner(
         if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`));
         if (code !== 0) {
           const said = errors.read(0).text.trim();
-          // Without a result, what claude printed may be a message cut in the middle: stderr says why it failed.
-          const why = read && !read.result ? said || stdout : stdout || said;
+          // Without a result, claude's own words and stderr may each say why; a message cut in the middle says it last.
+          const why = read && !read.result ? `${read.other}${said}` || read.cut : stdout || said;
           return resolve({
             testPassed: false,
             testSummary: `${kind} exit ${code}: ${kept(why.trim())}`,
