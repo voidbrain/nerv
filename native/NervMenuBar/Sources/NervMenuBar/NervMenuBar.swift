@@ -43,8 +43,8 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
     @Published var serviceMatchesRuntime: Bool? = nil
     @Published var serviceBusy = false
     @Published var controlStatus = ""
-    private lazy var notifications = SystemNotifications()
-    private let notificationEngine = NotificationEngine(storage: CheckpointFile())
+    lazy var notifications: NotificationCenterSink = SystemNotifications()
+    var notificationEngine = NotificationEngine(storage: CheckpointFile())
     private let login: LoginItemControlling = SystemLoginItem()
     var service = UserServiceController()
     private var pollTask: Task<Void, Never>?
@@ -149,17 +149,23 @@ struct Claim: Decodable { let clientId: String; let token: String; let expiresAt
             } else {
                 updateStatus = doctor.update
             }
-            let values = try JSONDecoder().decode([Reminder].self, from: await connection.request("/api/reminders/pending", token: credential.token))
-            let cards = try NativeApproval.page(await connection.request("/api/approvals?limit=5", token: credential.token))
+            await read(runtime: credential.runtimeId) { try await connection.request($0, token: credential.token) }
+        } catch { status = error.localizedDescription; updateStatus = nil; reminders = []; approvals = []; approvalsLoaded = false }
+    }
+    /// What the paired NERV holds for the owner, once its identity is checked. `get` reads one path.
+    func read(runtime: String, get: (String) async throws -> Data) async {
+        do {
+            let values = try JSONDecoder().decode([Reminder].self, from: await get("/api/reminders/pending"))
+            let cards = try NativeApproval.page(await get("/api/approvals?limit=5"))
             approvals = cards; approvalsLoaded = true
             reminders = Array(values.filter { $0.cancelled == nil && $0.delivered == nil }.prefix(5)); status = "NERV connesso"
             if notificationsEnabled {
                 do {
                     guard await notifications.allowed() else { throw NativeEventError.denied }
-                    let checkpoint = try notificationEngine.checkpoint(credential.runtimeId)
+                    let checkpoint = try notificationEngine.checkpoint(runtime)
                     let suffix = checkpoint.id.map { "&afterId=\($0)" } ?? ""
-                    let page = try JSONDecoder().decode(InboxPage.self, from: await connection.request("/api/inbox/page?after=\(checkpoint.sequence)\(suffix)&limit=5", token: credential.token))
-                    if try await notificationEngine.consume(runtime: credential.runtimeId, page: page, sink: notifications, language: language) { notificationStatus = "Cronologia cambiata: controlla la casella" }
+                    let page = try JSONDecoder().decode(InboxPage.self, from: await get("/api/inbox/page?after=\(checkpoint.sequence)\(suffix)&limit=5"))
+                    if try await notificationEngine.consume(runtime: runtime, page: page, sink: notifications, language: language) { notificationStatus = "Cronologia cambiata: controlla la casella" }
                 } catch { notificationStatus = error.localizedDescription }
             }
         } catch { status = error.localizedDescription; updateStatus = nil; reminders = []; approvals = []; approvalsLoaded = false }

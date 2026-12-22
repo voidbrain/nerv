@@ -262,3 +262,45 @@ extension NotificationTests {
         for id in ["", "a&limit=20", "a/../b", "a b", "a\n", String(repeating: "a", count: 65)] { XCTAssertFalse(InboxCheckpoint(sequence: 1, id: id).valid, id) }
     }
 }
+
+extension FakeNotifications: NotificationCenterSink {
+    func allowed() async -> Bool { true }
+    func requestPermission() async throws -> Bool { true }
+}
+/// B-535-T04: what the app reads in one refresh; a part it rejects never holds back the banners. Invented data.
+extension NotificationTests {
+    private static let reminders = #"[{"id":"r1","title":"Water the plants","due":"2030-01-01T09:00:00Z"}]"#
+    @MainActor private func refreshed(reminders: String = NotificationTests.reminders, approvals: String) async throws -> (Companion, FakeNotifications) {
+        let model = Companion(), storage = MemoryCheckpoint(), sink = FakeNotifications(), id = UUID().uuidString
+        let before = model.notificationsEnabled
+        defer { model.notificationsEnabled = before }
+        model.notifications = sink; model.notificationEngine = NotificationEngine(storage: storage); model.notificationsEnabled = true
+        try model.notificationEngine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let inbox = #"{"items":[{"sequence":1,"id":"\#(id)","message":"waiting notice","created":"x","kind":"brief"}],"head":{"sequence":1,"id":"\#(id)"},"next":{"sequence":1,"id":"\#(id)"},"reset":false}"#
+        await model.read(runtime: runtime) { path in
+            Data((path.hasPrefix("/api/reminders") ? reminders : path.hasPrefix("/api/approvals") ? approvals : inbox).utf8)
+        }
+        return (model, sink)
+    }
+    @MainActor func testEverythingReadable() async throws {
+        let (model, sink) = try await refreshed(approvals: "[]")
+        XCTAssertEqual(sink.bodies, ["waiting notice"])
+        XCTAssertTrue(model.approvalsLoaded)
+        XCTAssertEqual(model.reminders.map(\.id), ["r1"])
+        XCTAssertEqual(model.status, "NERV connesso")
+    }
+    @MainActor func testRejectedApprovalCardKeepsTheBannersAndSaysSo() async throws {
+        let (model, sink) = try await refreshed(approvals: #"[{"id":"not a card"}]"#)
+        XCTAssertEqual(sink.bodies, ["waiting notice"])
+        XCTAssertFalse(model.approvalsLoaded, "the panel says the cards are unavailable, not that there are none")
+        XCTAssertNotEqual(model.status, "NERV connesso")
+        XCTAssertEqual(model.reminders.map(\.id), ["r1"])
+    }
+    @MainActor func testRejectedReminderListKeepsTheBannersAndSaysSo() async throws {
+        let (model, sink) = try await refreshed(reminders: #"{"not":"a list"}"#, approvals: "[]")
+        XCTAssertEqual(sink.bodies, ["waiting notice"])
+        XCTAssertTrue(model.reminders.isEmpty)
+        XCTAssertTrue(model.approvalsLoaded)
+        XCTAssertNotEqual(model.status, "NERV connesso")
+    }
+}

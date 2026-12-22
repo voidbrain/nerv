@@ -60,6 +60,10 @@ protocol NotificationSink {
     func existingIdentifiers() async -> Set<String>
     func deliver(identifier: String, body: String) async throws
 }
+protocol NotificationCenterSink: NotificationSink {
+    func allowed() async -> Bool
+    func requestPermission() async throws -> Bool
+}
 enum NativeEventError: LocalizedError {
     case checkpoint, invalidPage, denied
     var errorDescription: String? { switch self {
@@ -114,7 +118,7 @@ final class NotificationEngine {
         return false
     }
 }
-final class SystemNotifications: NSObject, NotificationSink, UNUserNotificationCenterDelegate, @unchecked Sendable {
+final class SystemNotifications: NSObject, NotificationCenterSink, UNUserNotificationCenterDelegate, @unchecked Sendable {
     private let center = UNUserNotificationCenter.current()
     override init() { super.init(); center.delegate = self }
     func allowed() async -> Bool { let settings = await center.notificationSettings(); return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional }
