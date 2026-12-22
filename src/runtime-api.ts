@@ -113,8 +113,8 @@ export function remoteOutcomeText(
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
     return language === 'it'
-      ? `${base} non può confermare se ${tool} è finito: controlla la sua traccia prima di riprovare o di liberare la sua risorsa.`
-      : `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+      ? `${base} non può confermare se ${tool} è finito: controlla la sua traccia prima di riprovare. Se ${base} resta occupata e sai che l’azione è ferma, esegui lì: nerv workers pending (mostra l’ID), poi nerv workers release ID --confirmed-stopped --reason "come si è fermata".`
+      : `${base} could not confirm whether ${tool} finished; inspect its trace before retrying. If ${base} stays busy and you know the action has stopped, run there: nerv workers pending (shows the ID), then nerv workers release ID --confirmed-stopped --reason "how it stopped".`;
   // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
   if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
     return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;
