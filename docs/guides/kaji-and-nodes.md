@@ -64,7 +64,7 @@ nerv root-migration apply --plan activation.json --confirm EXACT_DIGEST --confir
 nerv root-migration status --digest EXACT_DIGEST
 ```
 
-Peers omit `--new-key`. Migration enables `kaji.rootBinding: true` (schema 6). Interrupted migrations lock mutations until resumed with `--resume --reason "…"`.
+Peers omit `--new-key`. Migration enables `kaji.rootBinding: true` (schema 6). Interrupted migrations lock mutations until resumed with `--resume --reason "…"`. Resume with the NERV version that made the plan: another version refuses it ("made by another NERV version") and changes nothing. A plan not applied yet is made again after an update. `status` shows on any version whether a plan was applied: `absent` means it never started.
 
 ## Relocating the coordinator
 
