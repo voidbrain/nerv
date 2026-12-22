@@ -7,7 +7,9 @@
   "status": "planned",
   "acceptance": [
     "2026-12-21, rewritten (owner decision 2026-12-21 in chat: \"agy block-list route\"); was: \"runnerAgent('antigravity') and antigravity as a coding job agent are on only through the container runner; with no runtime, image or signed-in volume an antigravity step fails with a named setup error and never runs agy on the host (tests). docs/decisions/coding-jobs.md's Antigravity row updated.\"",
-    "runnerAgent('antigravity') and antigravity as a coding job agent are on only with the deny list in the job's --settings and a passing per-job self-check (B-493-T06); without them an antigravity step fails with a named setup error and agy never runs (tests). docs/decisions/coding-jobs.md's Antigravity row updated. Only after B-493-T09's security review has no open finding."
+    "runnerAgent('antigravity') and antigravity as a coding job agent are on only with the deny list in the job's --settings and a passing per-job self-check (B-493-T06); without them an antigravity step fails with a named setup error and agy never runs (tests). docs/decisions/coding-jobs.md's Antigravity row updated. Only after B-493-T09's security review has no open finding.",
+    "2026-12-22 (found by B-493-T06): agy adds its saved allow rules to every session, and an allowed command may leave its sandbox, so the self-check refuses every agy job on a machine that has any (17 on the owner's Mac, among them gh, git commit and npm run build). The owner decides whether to remove them with /permissions in agy, which then asks before those commands in the owner's own sessions; until then switching agy jobs on starts none.",
+    "2026-12-22 (found by B-493-T06): the deny list closes ~/.npm to reads too, so npm ci --offline, which the job rules tell a job to run, cannot work in an agy job (probed: EPERM). Settle how an agy job gets its packages (for example NERV installs them before the run) with a test."
   ],
   "dependsOn": [
     "B-493-T05",

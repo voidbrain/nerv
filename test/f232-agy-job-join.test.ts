@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -20,6 +19,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
@@ -58,7 +58,7 @@ const commit = (repo: string, file: string, text: string, message: string) => {
 };
 
 /** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
-function setup(extra = '') {
+function setup(extra = '', check: FakeAgy = {}) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-f232-join-'));
   roots.push(home);
   const repo = join(home, 'repos', 'alpha');
@@ -66,12 +66,11 @@ function setup(extra = '') {
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   commit(repo, 'a.txt', '1\n', 'a');
   const record = join(home, 'record.json');
-  const bin = join(home, 'agy');
-  writeFileSync(
-    bin,
-    `#!/usr/bin/env node
+  // B-493-T06: the fake answers the sandbox self-check first; this is its job run.
+  const agy = fakeAgy({
+    ...check,
+    job: `
 const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
 const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
 const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
 fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), gitDir, dotGit: fs.readFileSync('.git', 'utf8') }));
@@ -85,13 +84,19 @@ fs.writeFileSync(gitDir + '/refs/heads/planted', git('rev-parse', 'HEAD'));
 ${extra.replaceAll('__HOME__', JSON.stringify(home).slice(1, -1))}
 process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
 `,
-  );
-  chmodSync(bin, 0o755);
+  });
+  const ownHome = fakeHome();
+  roots.push(agy.dir, ownHome);
   const run = () =>
     runCodingJobInWorktree(
       { repoId: 'alpha', jobId: 'f001', prompt: 'Bump a.txt' },
       [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
-      createAgentRunner('antigravity', { bin, timeoutMs: 30_000, model: 'gemini-4-neon-medium' }),
+      createAgentRunner('antigravity', {
+        bin: agy.bin,
+        timeoutMs: 30_000,
+        model: 'gemini-4-neon-medium',
+        env: { PATH: process.env.PATH ?? '', HOME: ownHome },
+      }),
       { startRef: 'main' },
     );
   const ran = () =>
@@ -110,7 +115,8 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     assert.deepEqual(done.spend, { tokens: 4200, costUsd: 0 });
     const r = ran();
     assert.equal(realpathSync(r.cwd), realpathSync(done.worktreePath));
-    assert.deepEqual(r.argv.slice(2, 5), ['--output-format', 'stream-json', '--sandbox']);
+    assert.deepEqual(r.argv.slice(2, 4), ['--output-format', 'stream-json']);
+    assert.ok(r.argv.includes('--sandbox'));
     assert.equal(r.argv[r.argv.indexOf('--model') + 1], 'gemini-4-neon-medium');
     // Review of #2195: the run's Git folder is the job's own, next to its worktree, and agy may write it (--add-dir);
     // the repository's hooks and refs are untouched, the job's folder is gone and the worktree names its admin again.
@@ -126,6 +132,19 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     assert.equal(
       execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
       'F-001-T01: bump a.txt',
+    );
+  });
+
+  it('B-493-T06: fails with a named setup error, the job not run, when the sandbox self-check fails', async () => {
+    const { repo, run, ran } = setup('', { open: ['/.cache'] });
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /setup: agy's sandbox self-check failed, so the job did not run/);
+    assert.throws(ran, /ENOENT/);
+    assert.equal(readFileSync(join(done.worktreePath, 'a.txt'), 'utf8'), '1\n');
+    assert.equal(
+      execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
+      'a',
     );
   });
 

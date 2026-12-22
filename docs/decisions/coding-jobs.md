@@ -20,7 +20,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 | Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
-| Antigravity (F-232-T01; not started by any job while B-493 is open) | `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings <file tools in the workspace, the job commands> [--model M]`; the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
+| Antigravity (F-232-T01; not started by any job before B-493-T07) | `agy -p <job rules + prompt> --output-format stream-json --disable-slash-commands --no-server --sandbox --mode accept-edits --settings <file tools in the workspace, the deny list, no allowed command> [--model M]`, after a sandbox self-check (B-493-T06, below); the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
 | claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); no settings file, neither the owner's nor the repository's (B-385); model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
 
 claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
@@ -181,20 +181,51 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
 Antigravity (F-232-T01, probed 2026-12-20 with agy in a folder under ~/Projects): `--sandbox` gives no network, no
 reads in the home folder outside the workspace (agy's own sign-in under `~/.gemini` included: `test -r` on it is
 refused, as Claude's credentials file is denied), and writes only in the workspace, the folders given with `--add-dir`,
-the temp folder, `~/.cache` and `~/Library/Caches` (B-493). It never writes the `.git` inside the workspace, and the
+the temp folder, and without NERV's deny list `~/.cache` and `~/Library/Caches` (B-493, below). It never writes the
+`.git` inside the workspace, and the
 repository's own Git folder is outside it, so what contains the job's Git is a **Git folder of its own** (review of
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
 folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts
 them in the job's admin folder, takes the commits as B-392 does, deletes the folder and points `.git` back.
-`allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
-deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
-job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP
-server is not passed (F-253). A quota stop is not read as a limit yet (B-492). Because of the cache folders no job
-starts on agy (`runnerAgent('antigravity')` is null, and antigravity is not a coding job agent) until B-493 is closed
-or the owner accepts it; NERV's own `sandbox-exec` around agy cannot nest with agy's sandbox (B-493's notes). A link
+`allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: the job command list
+is not enforced as the Claude hook does (any command runs, in the sandbox), and agy takes no per-session MCP server, so
+the queue's MCP server is not passed (F-253). A quota stop is not read as a limit yet (B-492). No job starts on agy
+(`runnerAgent('antigravity')` is null, and antigravity is not a coding job agent) until B-493-T07, after the security
+review B-493-T09; NERV's own `sandbox-exec` around agy cannot nest with agy's sandbox (B-493's notes). A link
 or any entry that is not a plain folder or file in `job-<id>.git` fails the run before NERV reads it.
+
+**agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
+route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
+
+- **Deny list.** The job's `--settings` carry `permissions.deny` `write_file(<absolute path>)` rules, which close a
+  folder to the job's commands (reads and exec too) and to agy's file tools: `~/.cache`, `~/Library/Caches`, `~/.cargo`,
+  `~/.gradle`, `~/.npm`, `~/Library/Preferences`, `~/memory`, and agy's own `knowledge`, `memory`, `plugin_data`,
+  `browser_recordings`, `html_artifacts`, `scratch` and `worktrees` under `~/.gemini/antigravity-cli`; where a path has a
+  link in it, its target too. Also the worktree's `.agents`, `.agent`, `_agents` and `_agent`: agy runs the hooks of
+  `.agents/hooks.json` on the host, outside its sandbox, from the next run in that worktree. A worktree that already has
+  one of these folders is refused.
+- **No command is allowed by rule.** An allow rule such as `command(node)` lets the agent run that command *outside* the
+  sandbox (`BypassSandbox`) without asking, and the deny list does not apply there. `toolPermission:
+  proceed-in-sandbox` runs any command inside the sandbox and refuses, in headless mode, one that would leave it. agy
+  adds the owner's saved allow rules to the session's and no session setting removes them, so a job is refused while
+  agy lists any allow rule.
+- **Self-check before every job**, because agy updates itself. agy has no way to run one command in its sandbox (`!` in
+  print mode goes to the model), so it is a minimal headless run: `agy --version`; `/permissions` in the worktree, which
+  calls no model, must list every deny rule and no allow rule; then, in a new folder next to the worktree and with the
+  job's own `--settings`, agy runs a script twice, the second time asked to leave the sandbox. The first run must be
+  refused in every denied home folder with the sandbox's own error (EPERM) where NERV itself can write, NERV must find no
+  canary file there, and agy must refuse the second run; `agy --version` must not have changed. Anything else, also
+  an agy that does not answer in 120 s, is a `setup: agy's sandbox self-check failed` error and the job does not run. The
+  canary files and folder are removed; agy keeps the canary's conversation in its own history. The job log names agy's
+  version. Linux's sandbox hides a folder instead of refusing it, so the check does not pass there.
+- **Cost per job**: 12 to 15 s and about 17,000 to 20,000 input tokens (12,000 to 26,000 more read from cache) and 200
+  output tokens on `gemini-4-hydrogen-low`, almost all of it agy's own system prompt. They are not in the job's usage.
+- **Still writable to job code**: the worktree and the job's Git folder, `/private/tmp`, the user temp folder, and the
+  conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). agy can still replace itself between the
+  check and the job.
+- **`npm ci --offline` cannot work in an agy job**: `~/.npm` is denied, reads included (B-493-T07 settles it).
 
 ## A job that needs a package (F-228)
 

@@ -4,12 +4,14 @@
   "parent": "B-493",
   "title": "agy jobs run with the deny list passed via --settings and a per-job sandbox self-check",
   "goal": "agy jobs run with the deny list passed via --settings and a per-job sandbox self-check",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "2026-12-21, rewritten (owner decision 2026-12-21 in chat: \"agy block-list route\"); was \"agy coding jobs run in the container\" with the container design of B-493-T03 (closed as superseded).",
     "A test committed first, failing without the change: the agy adapter's --settings carry permissions.deny write_file(<absolute path>) rules for ~/.cache and ~/Library/Caches, and for the other home folders the 2026-12-21 re-check denied (~/.cargo, ~/.gradle, ~/.npm, ~/Library/Preferences, ~/memory, and agy's knowledge, memory, plugin_data, browser_recordings, html_artifacts, scratch and worktrees folders under ~/.gemini/antigravity-cli), absolute paths built from the home folder by a plain function in src/ with unit tests.",
     "Per-job sandbox self-check, before every agy job: NERV runs a canary write into ~/.cache and into ~/Library/Caches under agy's sandbox with the job's own settings, and refuses to start the job (a named setup error in the job view, the job not run) if either write succeeds, if the canary cannot run, or if it cannot tell; the canary leaves no file behind. It guards against agy updating itself (1.5.30 to 1.6.1 on 2026-12-20) and dropping or changing the rules. The step records how the canary runs (a way agy offers to run one command in its sandbox, or else a minimal headless agy run), its time and token cost per job, and logs agy --version with each job.",
-    "docs/decisions/coding-jobs.md's Antigravity row and sandbox section describe the deny list, the self-check and what stays writable (/private/tmp, the user temp folder, the conversation's own folder under ~/.gemini/antigravity-cli). agy jobs stay off here (B-493-T07 switches them on)."
+    "docs/decisions/coding-jobs.md's Antigravity row and sandbox section describe the deny list, the self-check and what stays writable (/private/tmp, the user temp folder, the conversation's own folder under ~/.gemini/antigravity-cli). agy jobs stay off here (B-493-T07 switches them on).",
+    "2026-12-22, built and probed on macOS with agy 1.6.1 and 1.6.2 (it replaced itself during the probes). agy has no way to run one command in its sandbox, so the canary is a minimal headless run on gemini-4-hydrogen-low: 12 to 15 s and about 17,000 to 20,000 input tokens (12,000 to 26,000 more from cache) per job. With the real agy: it passes with the job's settings when the owner's saved rules are left out of the check, and refuses without the ~/.cache rule, with command(node) allowed, and unmodified on this machine (17 saved allow rules). No canary file was left.",
+    "Found by the probes and closed in the same change: a command allowed by rule may leave agy's sandbox without asking (BypassSandbox), so the job's settings allow none and a job is refused while agy lists a saved allow rule; agy runs a worktree's .agents/hooks.json on the host, so a job may not write there and a worktree that has one is refused."
   ],
   "dependsOn": [],
   "resources": [

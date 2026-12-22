@@ -49,7 +49,7 @@ syncBuiltinESMExports();
   );
   writeFileSync(
     bin,
-    `#!/usr/bin/env node
+    `#!${process.execPath}
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const o = ${JSON.stringify(options)};

@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { agyJobSettings, agySandboxArgs, agySelfCheck } from './agy-self-check.ts';
 import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
@@ -13,8 +15,8 @@ import type { AgentUsage } from './coding-usage.ts';
 export type CodingAgentKind = 'claude' | 'codex' | 'opencode' | 'antigravity';
 /**
  * F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. F-232-T01: the
- * agy adapter (`antigravity`) is not one yet: agy's sandbox lets job code write ~/.cache and ~/Library/Caches, where
- * the owner runs code from (B-493), so no job starts on it.
+ * agy adapter (`antigravity`) is not one yet: no job starts on it before the security review of its deny list and
+ * sandbox self-check (B-493-T07, B-493-T09).
  */
 export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as const;
 export type CodingJobAgent = (typeof CODING_AGENTS)[number];
@@ -28,6 +30,8 @@ export interface AgentCommandInput {
   maxBudgetUsd?: number;
   /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
   gitDir?: string;
+  /** B-493-T06: the home folder an agy run's deny rules name; default this user's. */
+  home?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
 }
@@ -81,22 +85,6 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = {
   antigravity: 'agy',
 };
 
-/**
- * F-232-T01: the commands an agy job runs without asking, the ones the job rules name (B-375). Headless agy cannot ask:
- * any other command is refused, and the run says so (`denied_actions`). agy also merges the owner's own allow rules,
- * and matches a rule by the command's start only, so its `--sandbox` is the boundary: no network, writes only in the
- * workspace (the worktree and its Git folder) and the temp folder, no reads in the home folder.
- */
-const AGY_ALLOW = [
-  'npm test',
-  'npm run',
-  'npm ci --offline --ignore-scripts',
-  'node',
-  ...['status', 'diff', 'add', 'commit', 'log', 'show', 'restore', 'rm', 'mv', 'ls-files', 'rev-parse'].map(
-    (c) => `git ${c}`,
-  ),
-].map((c) => `command(${c})`);
-
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
   if (kind === 'claude') {
@@ -140,18 +128,11 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'antigravity') {
     // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
-    // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
-    // MCP server is not passed: agy takes MCP servers only from its saved config.
-    const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
+    // workspace (B-377), the denied folders (B-493-T06). agy has no system prompt flag: the job rules lead the prompt.
+    // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
     // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
-    const args = [
-      '-p',
-      `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
-      '--output-format',
-      'stream-json',
-      '--sandbox',
-    ];
-    args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
+    const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
+    args.push('--disable-slash-commands', ...agySandboxArgs(agyJobSettings(input.home ?? homedir(), input.worktree)));
     if (input.gitDir) args.push('--add-dir', input.gitDir);
     if (input.model) args.push('--model', input.model);
     return { file, args };
@@ -304,6 +285,22 @@ export function createAgentRunner(
   return async (worktree, prompt, signal, onOutput) => {
     // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
     if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
+    const env = options.env ?? process.env;
+    // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
+    const agentEnv = scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME)));
+    const home = env.HOME || homedir();
+    // B-493-T06: agy updates itself, so its sandbox is checked with this job's settings before each run.
+    if (kind === 'antigravity') {
+      const version = await agySelfCheck({
+        bin: options.bin ?? DEFAULT_BIN[kind],
+        env: agentEnv,
+        home,
+        worktree,
+        settings: agyJobSettings(home, worktree),
+        signal,
+      });
+      onOutput?.(`agy ${version}: sandbox self-check passed\n`);
+    }
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -318,21 +315,17 @@ export function createAgentRunner(
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
+        home,
         ...(lent ? { gitDir: lent.gitDir } : {}),
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
       });
       const bin = options.bin ?? command.file;
-      const env = options.env ?? process.env;
       const child = spawn(bin, command.args, {
         cwd: worktree,
-        // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
-        env: {
-          ...scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME))),
-          ...(kind === 'claude' ? jobGitEnv(worktree) : {}),
-        },
+        env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}) },
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
