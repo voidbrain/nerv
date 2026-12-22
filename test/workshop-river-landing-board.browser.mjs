@@ -209,6 +209,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             ['https://github.com/voidbrain/beta/pull/17', 'browser 3'],
           );
+          // Its meter counts the train's CI jobs.
+          assert.deepEqual(
+            await evaluate(
+              `[...${board}.querySelectorAll('bx-meter')].map((m) => [m.getAttribute('aria-valuenow'), m.getAttribute('aria-valuemax')])`,
+            ),
+            [
+              ['12', '14'],
+              ['3', '14'],
+              ['8', '11'],
+            ],
+          );
           // Bottom up: queue heads, the now line, landers as wide as and over a queue column, trains over their lander.
           const at = await evaluate(`(() => {
             const box = (e) => { const b = e.getBoundingClientRect(); return { left: Math.round(b.left), width: Math.round(b.width), top: b.top, bottom: b.bottom }; };

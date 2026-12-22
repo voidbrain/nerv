@@ -4,14 +4,12 @@
 // batches with running steps, a landing train with its PRs, a queue set for later. Zones: 1 the panel head's one row
 // (the view tabs, then Find a step, Zoom, Stack all, Now, + Queue; no side column; B-381, owner 2026-12-14: the view
 // tabs replace the mock's "· Steps ▸ River" and the Workshop toolbar keeps only its view picker); 2 the past, one
-// line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
+// line per landed train; 3 the train over its lander; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
 // 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
 // 11 the running card's finish at now plus its hours, before the next card's (F-181-T43); 12 (F-181-T41) a stacked
 // band's done fold first, at most four open cards, a waiting band folded to its count, inside the first screen of a
-// 1440 × 1036 window. Zone 3 is the mock's compact
-// Landing: the merged count at the zone head's right, the train's start in its head (F-181-T42).
-// Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
+// 1440 × 1036 window. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
@@ -29,11 +27,8 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Train #78$/,
-    landingCount: 'train #78 · 1 of 3 merged',
-    started: /^started \d\d:\d\d/,
     landed: /^Train #71 · landed \d\d:\d\d · 2 PRs · checks passed$/,
     pastBy: 'by train',
-    cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'lands with the next train',
     newTab: 'opens in a new tab',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
@@ -57,11 +52,8 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Treno #78$/,
-    landingCount: 'treno #78 · 1 di 3 unite',
-    started: /^partito alle \d\d:\d\d/,
     landed: /^Treno #71 · atterrato alle \d\d:\d\d · 2 PR · controlli superati$/,
     pastBy: 'per treno',
-    cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'atterra col prossimo treno',
     newTab: 'si apre in una nuova scheda',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
@@ -101,7 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: false,
           });
           await fixture.open(b);
-          await until(`${river}.querySelectorAll('.bx-rv-pr').length === 3`, 10000);
+          await until(`${river}.querySelectorAll('.bx-lb-train li').length === 3`, 10000);
 
           // Zone 1: the panel head's one row: the title, the view tabs (B-381), then Find a step (its words in the
           // field), Zoom, Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
@@ -151,44 +143,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(await evaluate(`${past}.textContent.replace(/\\s+/g, ' ').trim()`), w.landed);
           assert.equal(await evaluate(`${past}.getAttribute('aria-expanded')`), 'false');
 
-          // Zone 3: the Landing zone's train: each cell names project, number, title and its own checks.
-          const trains = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-train-label')].map((e) => e.textContent.trim())`,
-          );
-          assert.ok(
-            trains.some((t) => w.train.test(t)),
-            JSON.stringify(trains),
-          );
-          // F-181-T42: as the mock, the zone head carries the train and its merged count at its right end; the train is
-          // one box, its head (name, then "started 22:10") over its PR chips, the meter kept (owner 2026-12-11, F-181-T16).
-          assert.equal(
-            await evaluate(`${river}.querySelector('.bx-rv-landing-count').textContent.trim()`),
-            w.landingCount,
-          );
-          assert.match(
-            await evaluate(`${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-train-eta').textContent.trim()`),
-            w.started,
-          );
-          assert.ok(
-            await evaluate(`!!${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-train-progress')`),
-            'the train keeps its meter',
-          );
-          const cells = await evaluate(
-            // The mock compares what shows: 🧱 Bricks 0.34.0's "opens in a new tab" (B-055-T01) is a screen-reader-only name.
-            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => { const v = c.cloneNode(true); v.querySelectorAll('.bx-sr-only').forEach((e) => e.remove()); return [c.dataset.state, v.textContent.replace(/\\s+/g, ' ').trim()]; })`,
-          );
+          // Zone 3 (F-238-T04, matrix-1440.png in place of this mock's Landing zone): the train over its lander, each PR
+          // with its state; workshop-river-landing-board.browser.mjs tests the whole area.
+          const card = `${river}.querySelector('[data-train-id="alpha#78"]')`;
+          assert.match(await evaluate(`${card}.querySelector('.bx-lb-name').firstChild.textContent.trim()`), w.train);
           assert.deepEqual(
-            cells.map(([s]) => s),
-            ['passed', 'running', 'waiting'],
-          );
-          assert.match(cells[0][1], w.cell);
-          // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
-          assert.equal(
             await evaluate(
-              `${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-pr .bx-sr-only')?.textContent.trim()`,
+              `[...${card}.querySelectorAll('li')].map((l) => [l.dataset.state, l.querySelector('a').firstChild.textContent.trim()])`,
             ),
-            w.newTab,
+            [
+              ['passed', '#73'],
+              ['running', '#76'],
+              ['waiting', '#77'],
+            ],
           );
+          // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
+          assert.equal(await evaluate(`${card}.querySelector('li a .bx-sr-only').textContent.trim()`), w.newTab);
 
           // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; the running band
           // says it lands with the next train.
@@ -216,8 +186,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // Zone 12 (F-181-T41, 🧱 Bricks:F-033-T26): a stacked running band folds its done steps first ("✓ 3 done",
           // shown with Show done off too, owner 2026-12-19), then at most four open cards, the rest in "+ 3 more"; the
-          // queue's next waiting band folds to its count and hours. The done fold, the cards and that band's head with
-          // its time sit inside the first screen.
+          // queue's next waiting band folds to its count and hours. The done fold and the cards sit inside the first
+          // screen; since F-238-T04 (matrix-1440.png, owner 2026-12-22) the trains and landers above take the room that
+          // band's head had, until they stack (F-238-T07).
           const stack = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
           const stackRows = await evaluate(
             `[...${stack}.children].map((c) => c.tagName === 'BX-DISCLOSURE' ? c.querySelector('summary').textContent.replace(/\\s+/g, ' ').trim() : c.tagName)`,
@@ -238,9 +209,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const scroll = ${river}.querySelector('.bx-rv-scroll'), bottom = Math.min(innerHeight, box(scroll).bottom);
             const fold = ${stack}.querySelector('bx-disclosure'), cards = [...${stack}.querySelectorAll(':scope > bx-step-card')];
             const next = ${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-head');
-            return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), next: box(next).bottom <= bottom, time: /\\d\\d:\\d\\d/.test(next.textContent) };
+            return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), time: /\\d\\d:\\d\\d/.test(next.textContent) };
           })()`);
-          assert.deepEqual(screen, { fold: true, cards: true, next: true, time: true }, 'inside the first screen');
+          assert.deepEqual(screen, { fold: true, cards: true, time: true }, 'inside the first screen');
 
           // Zone 5: the running batch's head on one line (label, status, its start, count, hours left), the step now
           // and the next under its ticks; a folded queue shows one tick per step: done, running now, to do, the owner's.

@@ -4,7 +4,7 @@
 // 2026-12-17): Finished only once its PRs merged, so while the lander holds its PR it says "Steps finished". Queue B's
 // agent runs outside NERV's runner and said so with `nerv queue 2 start STEP --runner claude`: its head names claude
 // (not the opencode-local + Queue set for it) and its step runs now. A lander holding PRs (merge-when-green's lock)
-// lands in the Landing zone before any train branch exists. Italian and English; axe clean. In Chrome (run
+// shows on the landing board before any train branch exists. Italian and English; axe clean. In Chrome (run
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,13 +21,12 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'running now', lander: 'Lander', started: 'started ' },
+  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'running now', lander: 'Lander' },
   it: {
     finished: 'Passi finiti',
     head: 'Q-02 claude',
     now: 'in corso ora',
     lander: 'Lander',
-    started: 'partito alle ',
   },
 };
 const id = (n) => `F-001-T0${n}`;
@@ -152,10 +151,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const folded = await evaluate(text(river));
           assert.ok(folded.includes(w.finished), folded);
           assert.ok(all.includes(w.now), 'the reported step runs now');
-          const landing = await evaluate(text(`${river} [data-zone="landing"]`));
+          const landing = await evaluate(text(`${river} [data-testid="rv-board"]`));
           assert.ok(landing.includes(w.lander), landing);
-          // F-181-T42: the start follows the train's name in its head (🧱 Bricks F-033-T27), no longer inside the name.
-          assert.ok(landing.includes(w.started), landing);
           assert.ok(landing.includes('#7') && landing.includes('#8'), landing);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
