@@ -599,8 +599,10 @@ export async function readQueueNext(
         ...unread.map(
           (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
         ),
-        ...open.unread.map(
-          (u) => ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+        ...open.unread.map((u) =>
+          u.cut
+            ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
+            : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
         ),
       ];
       return said.length ? { ...r, note: r.note + said.join('') } : r;

@@ -232,6 +232,8 @@ const WORDS = {
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
       `The queues start nothing since ${since}: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
+    takenCut: (repo: string, n: number) =>
+      `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
     takenUnread: (repo: string, e: unknown) =>
       `the open PRs and claims of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
@@ -334,6 +336,8 @@ const WORDS = {
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
       `Le code non avviano nulla da ${since}: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
+    takenCut: (repo: string, n: number) =>
+      `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
     takenUnread: (repo: string, e: unknown) =>
       `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
@@ -1748,7 +1752,8 @@ export class QueueSupervisor {
         } catch (e) {
           st.waiting = next.waiting;
           st.causes = ['other'];
-          return void (st.wait = this.words.takenUnread(repo, e));
+          return void (st.wait =
+            e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));

@@ -23,9 +23,17 @@ const FAILED_MS = 2 * 60_000;
 /** One deadline for all repositories, read at once: well under B-441-T09's 10 s answer deadline. */
 const DEADLINE_MS = 4_000;
 
-const LIST_LIMIT = 50;
+/** The merged list always has more: the newest are read. B-516-T04: every open PR counts, so far more are read. */
+const LIST_LIMIT = { merged: 50, open: 200 };
 
-type Read = { ok: true; list: ShippedWork[] } | { ok: false; why: string };
+/** `cut`: B-516-T04, the list had more PRs than this; those read are in the sources. */
+export interface UnreadWork {
+  repo: string;
+  why: string;
+  cut?: number;
+}
+
+type Read = { ok: true; list: ShippedWork[]; cut?: number } | { ok: false; why: string };
 type State = 'merged' | 'open';
 
 /** Reads each repository's recently merged PRs; one per service, so its reads are kept across freezes. */
@@ -49,7 +57,7 @@ export class ShippedReader {
    * The merged work of `repos`, and the repositories it could not read, each with the reason. All are read at once;
    * one that has not answered by the deadline is unread this time, and its answer, when it comes, is kept.
    */
-  read(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  read(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: UnreadWork[] }> {
     return this.readAll('merged', repos);
   }
 
@@ -58,14 +66,14 @@ export class ShippedReader {
    * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing,
    * unless a coding job opened it (B-516-T01: a docs step's work is its docs).
    */
-  readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: UnreadWork[] }> {
     return this.readAll('open', repos);
   }
 
   private async readAll(
     state: State,
     repos: readonly string[],
-  ): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  ): Promise<{ sources: ShippedWork[]; unread: UnreadWork[] }> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Read>((done) => {
       timer = setTimeout(
@@ -76,8 +84,13 @@ export class ShippedReader {
     try {
       const reads = await Promise.all(repos.map((repo) => Promise.race([this.readOne(state, repo), late])));
       const sources: ShippedWork[] = [];
-      const unread: { repo: string; why: string }[] = [];
-      reads.forEach((r, i) => (r.ok ? sources.push(...r.list) : unread.push({ repo: repos[i]!, why: r.why })));
+      const unread: UnreadWork[] = [];
+      reads.forEach((r, i) => {
+        const repo = repos[i]!;
+        if (!r.ok) return void unread.push({ repo, why: r.why });
+        sources.push(...r.list);
+        if (r.cut) unread.push({ repo, why: `the list was cut at ${r.cut}`, cut: r.cut });
+      });
       return { sources, unread };
     } finally {
       clearTimeout(timer);
@@ -90,6 +103,7 @@ export class ShippedReader {
     if (kept && this.now() - kept.at < (kept.ok ? STALE_MS : FAILED_MS)) return Promise.resolve(kept);
     const running = this.pending.get(key);
     if (running) return running;
+    const limit = LIST_LIMIT[state];
     const read = (async (): Promise<Read> => {
       try {
         const prs = JSON.parse(
@@ -103,13 +117,12 @@ export class ShippedReader {
             '--json',
             'number,title,body,headRefName,files',
             '--limit',
-            String(LIST_LIMIT),
+            // One more than is kept, so a list of exactly the limit is not called cut.
+            String(state === 'open' ? limit + 1 : limit),
           ]),
         ) as MergedPr[];
-        // B-516-T04: an open list at the limit may be cut, so a step named only by a PR past it would start twice.
-        if (state === 'open' && prs.length >= LIST_LIMIT)
-          return { ok: false, why: `the open PR list was cut at ${LIST_LIMIT}` };
         const list = prs
+          .slice(0, limit)
           .filter(
             (pr) =>
               this.docsToo ||
@@ -124,7 +137,7 @@ export class ShippedReader {
                 ? `${pr.title}\n${pr.headRefName.toUpperCase()}`
                 : `${pr.title}\n${pr.headRefName}\n${pr.body}`,
           }));
-        return { ok: true, list };
+        return { ok: true, list, ...(prs.length > limit ? { cut: limit } : {}) };
       } catch (e) {
         const why = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
         return { ok: false, why: why.slice(0, 120) };

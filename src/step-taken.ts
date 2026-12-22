@@ -20,14 +20,17 @@ export class TakenUnread extends Error {
   readonly timedOut: boolean;
   /** The HTTP status GitHub answered with, when it did. */
   readonly status: string | undefined;
-  constructor(detail: string, timedOut = false) {
+  /** B-516-T04: GitHub answered, and the repository has more open PRs than this, the most NERV reads. */
+  readonly cut: number | undefined;
+  constructor(detail: string, timedOut = false, cut?: number) {
     super(detail);
+    this.cut = cut;
     this.status = /HTTP (\d{3})/.exec(detail)?.[1];
     this.timedOut = timedOut;
   }
 }
 
-/** The open PRs and claims of voidbrain/`repo`; rejects with TakenUnread when either cannot be read. */
+/** The open PRs and claims of voidbrain/`repo`; rejects with TakenUnread when either cannot be read whole. */
 export async function readTaken(repo: string, gh: GhRun = ghLater): Promise<TakenSteps> {
   // A reader of its own: the freeze's keeps an answer for ten minutes, too long for a PR just opened, and passes over
   // docs-only PRs. Its deadline comes before gh's own 10 s limit, so a slow list reads as a timeout.
@@ -35,8 +38,8 @@ export async function readTaken(repo: string, gh: GhRun = ghLater): Promise<Take
     new ShippedReader(gh, { deadlineMs: 8_000, docsToo: true }).readOpen([repo]),
     readClaims(repo, gh),
   ]);
-  const unread = open.unread[0]?.why;
-  if (unread !== undefined) throw new TakenUnread(unread, unread.includes('did not answer'));
+  const unread = open.unread[0];
+  if (unread) throw new TakenUnread(unread.why, unread.why.includes('did not answer'), unread.cut);
   return { prs: open.sources, claims };
 }
 
