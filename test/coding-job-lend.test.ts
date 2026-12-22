@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs, {
+  appendFileSync,
   chmodSync,
   existsSync,
   lstatSync,
@@ -12,6 +13,7 @@ import fs, {
   renameSync,
   rmSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -142,6 +144,35 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
       assert.throws(() => t.giveBack(), /larger than/, file);
       assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
     }
+  });
+
+  it(
+    'review of #2383: an object that keeps growing is copied up to the size it had when opened',
+    unixOnly,
+    async () => {
+      const t = await lend();
+      const object = join(t.gitDir, 'objects', 'ab', OBJECT);
+      const real = fs.readSync as (...args: unknown[]) => number;
+      let grown = 0;
+    const opened = beforeReading(OBJECT, () => undefined);
+      // Fifty times, not for ever: a copy that follows the growth ends too, and is seen by its size.
+      mock.method(fs, 'readSync', (...args: unknown[]) => {
+        if (opened() && grown < 50) appendFileSync(object, `${grown++}`);
+        return real(...args);
+      });
+      syncBuiltinESMExports();
+      t.giveBack();
+      assert.ok(grown > 0, 'the growth was staged');
+      assert.equal(readFileSync(join(t.run, 'objects', 'ab', OBJECT), 'utf8'), 'plain object bytes\n');
+    },
+  );
+
+  it('review of #2383: an object over the limit is refused, and nothing of it is copied', unixOnly, async () => {
+    const t = await lend();
+    truncateSync(join(t.gitDir, 'objects', 'ab', OBJECT), 1024 * 1024 * 1024 + 1);
+    assert.throws(() => t.giveBack(), /larger than/);
+    assert.equal(existsSync(join(t.run, 'objects', 'ab', OBJECT)), false);
+    assert.equal(existsSync(t.gitDir), false, 'the lent folder is deleted all the same');
   });
 
   it(

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
+import fs, {
   chmodSync,
   existsSync,
   lstatSync,
@@ -16,10 +16,11 @@ import {
   truncateSync,
   writeFileSync,
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import {
   buildHarnessPushProposal,
   CodingAgentError,
@@ -1828,6 +1829,48 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
       assert.equal(result.status, 'failed');
       assert.match(result.testResult.summary, summary);
       assert.deepEqual(result.spend, { tokens: 1200, costUsd: 0.04 });
+    }
+  });
+
+  it('review of #2383: a finished run whose commits NERV refuses keeps what it spent', async () => {
+    const t = setup('b452s');
+    const usage = [{ provider: 'anthropic', model: 'claude-sonnet-5-5', inputTokens: 900, outputTokens: 300 }] as never;
+    const result = await t.job(async () => {
+      symlinkSync('/etc', join(t.run, 'objects', 'ab'));
+      return { ...t.ok, tokens: 1200, costUsd: 0.04, usage, unsettledUsd: 0.5 };
+    });
+    assert.equal(result.status, 'failed');
+    assert.match(result.testResult.summary, /takes only loose objects/);
+    assert.deepEqual(result.spend, { tokens: 1200, costUsd: 0.04, usage, unsettledUsd: 0.5 });
+  });
+
+  it('review of #2383: a pack folder swapped for a link right before its pack is opened is not followed', async () => {
+    const t = setup('b452t');
+    const packs = join(t.run, 'objects', 'pack');
+    const elsewhere = join(t.run, '..', '..', '..', '..', 'elsewhere');
+    let swapped = false;
+    const real = fs.openSync as (...args: unknown[]) => number;
+    mock.method(fs, 'openSync', (...args: unknown[]) => {
+      if (!swapped && typeof args[0] === 'string' && args[0].endsWith('.pack')) {
+        swapped = true;
+        renameSync(packs, elsewhere);
+        symlinkSync(elsewhere, packs);
+      }
+      return real(...args);
+    });
+    syncBuiltinESMExports();
+    try {
+      const result = await t.job(async () => {
+        t.commitInJob();
+        t.inJob('repack', '-q', '-d', '-l', '-n');
+        return t.ok;
+      });
+      assert.ok(swapped, 'the race was staged');
+      assert.equal(result.status, 'failed', result.testResult.summary);
+      assert.equal(t.git('rev-parse', 'coding/b452t'), t.start, 'the branch did not move');
+    } finally {
+      mock.restoreAll();
+      syncBuiltinESMExports();
     }
   });
 
