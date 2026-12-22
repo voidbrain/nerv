@@ -66,6 +66,8 @@ final class NativeConnection {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            // A read the app itself cancelled (the panel closed) says nothing about the certificate; a refused pin still does.
+            if Task.isCancelled, !delegate.pinRejected { throw CancellationError() }
             throw Self.transportError(error, pinRejected: delegate.pinRejected)
         }
         guard let http = response as? HTTPURLResponse else { throw NativeError.requestFailed }
