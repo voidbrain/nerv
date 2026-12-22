@@ -81,6 +81,7 @@ test('a change is planned and validated before anything is written: unknown mode
   });
   assert.throws(() => planModels(fresh, { casper: { model: 'llama9' } }, installed), /Ollama has no model "llama9"/);
   assert.throws(() => planModels(fresh, { misato: { route: 'cloud' } }, installed), /Turn the cloud route on first/);
+  // F-259-T02 (owner, 2026-12-22): the default Opus is 5.6.
   // F-156-T01: the cloud route turns on only with a monthly limit (requirement changed 2026-12-02).
   const cloud = planModels(
     fresh,
@@ -90,8 +91,8 @@ test('a change is planned and validated before anything is written: unknown mode
   assert.deepEqual(
     [cloud.cloud, effectiveRoles(cloud).misato],
     [
-      { provider: 'anthropic', model: 'claude-opus-5-5', enabled: true, monthlyLimitEur: 5 },
-      { route: 'cloud', model: 'claude-opus-5-5' },
+      { provider: 'anthropic', model: 'claude-opus-5-6', enabled: true, monthlyLimitEur: 5 },
+      { route: 'cloud', model: 'claude-opus-5-6' },
     ],
   );
   assert.throws(

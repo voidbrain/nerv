@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-087-T17",
+  "parent": "F-087",
+  "title": "Owner check: pause and resume a real print from chat",
+  "goal": "The owner confirms pause without a card and resume with one on a real print",
+  "status": "planned",
+  "acceptance": [
+    "Order from the safety review of #2387: with a print that may be lost, standing next to the printer. First pause: check that the A1 stops and that NERV says so. Then resume: check that the same job goes on from the same layer. Stop there if either is wrong. Then the rest of docs/acceptance/f087-lan-print-setup.md, \"Pause and resume the print\". Pass if the pause needs no card, the resume sends nothing before the card, the card names the print, and each answer matches what the printer does. This is also the first proof of the community-documented commands on the real A1",
+    "Also check that the printer's line number (mc_print_line_number in its status report) moves while it prints and stays still while it is paused: the resume card is tied to it. If it moves during a pause, an unchanged card is refused; if the A1 does not report it, layer and percent remain. The acceptance page checks it by what the cards do: one approved minutes later in the same pause still works, one from before a resume and a pause within the same layer does not"
+  ],
+  "dependsOn": [
+    "F-087-T16"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "owner-check",
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2387,
+      "note": "recorded"
+    }
+  ]
+}

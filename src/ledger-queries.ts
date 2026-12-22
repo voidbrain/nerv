@@ -1,3 +1,4 @@
+import { promptArgs } from './printer-control.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Ballot, Verdict } from './policy.ts';
 import { explainSortie, type WhyRecord } from './why.ts';
@@ -173,7 +174,7 @@ export class LedgerQueries {
       return {
         id: x.id,
         tool: x.tool,
-        args: JSON.parse(x.args) as Record<string, unknown>,
+        args: promptArgs(x.tool, JSON.parse(x.args) as Record<string, unknown>),
         ballot,
         created: x.created,
         status,
