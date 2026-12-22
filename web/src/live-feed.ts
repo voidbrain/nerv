@@ -205,7 +205,7 @@ export class LiveFeed {
       if (sorties) this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
       if (approvals) this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
       if (parts.has('doctor')) {
-        if (!onlyTheUpdate(this.session.updating(), this.health(), doctor)) {
+        if (!onlyTheUpdate(this.session.updating() === 'off', this.health(), doctor)) {
           this.health.set(healthGlance(doctor));
           const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
           this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);

@@ -5,6 +5,8 @@ export interface UpdateShown {
   state: string;
   revision: string | null;
   release?: string;
+  /** The updater began to stop NERV. */
+  down?: true;
   at: string;
   step?: string;
   reasons?: string[];
@@ -45,7 +47,7 @@ const WORDS = {
       'This page keeps trying. To see where the update is, paste this in a terminal on the computer NERV runs on:',
     updated: (rev: string) => `NERV is updated${rev && ` to ${rev}`}.`,
     reloading: 'This page reloads now.',
-    offer: 'You are writing, so the page did not reload. Reload when you have finished.',
+    offer: 'Something on this page is not finished, so it did not reload. Reload when you are done.',
   },
   it: {
     running: (rev: string) => `NERV si aggiorna${rev && ` a ${rev}`}`,
@@ -58,7 +60,7 @@ const WORDS = {
       'Questa pagina continua a provare. Per vedere a che punto è, incolla questo in un terminale sul computer di NERV:',
     updated: (rev: string) => `NERV è aggiornato${rev && ` a ${rev}`}.`,
     reloading: 'Questa pagina si ricarica ora.',
-    offer: 'Stai scrivendo, quindi la pagina non si è ricaricata. Ricaricala quando hai finito.',
+    offer: 'Qualcosa in questa pagina non è finito, quindi non si è ricaricata. Ricaricala quando hai finito.',
   },
 };
 

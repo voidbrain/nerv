@@ -305,7 +305,8 @@ export class HealthPanel {
       this.get('update/policy'),
       this.get('update/status'),
     ]);
-    if (doctor && !onlyTheUpdate(this.session.updating(), healthGlance(this.doctor()), doctor)) this.doctor.set(doctor);
+    if (doctor && !onlyTheUpdate(this.session.updating() === 'off', healthGlance(this.doctor()), doctor))
+      this.doctor.set(doctor);
     this.update.set(update);
     this.metrics.set(metrics);
     this.policy.set(policy);

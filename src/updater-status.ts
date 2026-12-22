@@ -20,6 +20,8 @@ export interface UpdaterStatus {
   revision: string | null;
   /** F-267-T03: the revision's version as the page's header names it (`1.N`), once the install folder has it. */
   release?: string;
+  /** F-267-T03: the updater began to stop NERV: until the run ends, what NERV cannot answer is the update's doing. */
+  down?: true;
   /** When this run was handed off (or started from a terminal). */
   startedAt: string;
   /** The last change: the hand-off, a step, or the outcome. */
@@ -58,6 +60,7 @@ function readRaw(home: string): UpdaterStatus | null {
       channel: typeof v.channel === 'string' ? v.channel : 'main',
       revision: typeof v.revision === 'string' ? v.revision : null,
       ...(typeof v.release === 'string' ? { release: v.release.slice(0, 20) } : {}),
+      ...(v.down === true ? { down: true as const } : {}),
       startedAt: v.startedAt,
       at: v.at,
       ...(typeof v.step === 'string' ? { step: v.step.slice(0, 200) } : {}),
@@ -123,11 +126,11 @@ export function markUpdaterStep(home: string, step: string): void {
   }
 }
 
-/** Best effort, as a step: which version the running update installs. */
-function markUpdaterRelease(home: string, release: string): void {
+/** Best effort, as a step: which version the running update installs, or that it takes NERV down now. */
+function noteUpdater(home: string, note: Pick<UpdaterStatus, 'release' | 'down'>): void {
   try {
     const status = readRaw(home);
-    if (status?.state === 'running') write(home, { ...status, release });
+    if (status?.state === 'running') write(home, { ...status, ...note });
   } catch {
     /* display only */
   }
@@ -238,6 +241,20 @@ export const UPDATE_STEPS = {
   },
 } as const;
 
+/** A version is only shown: the update waits for it this long, never for a git that hangs. */
+const RELEASE_MS = 3000;
+async function inTime(release: Promise<string | null> | undefined): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), RELEASE_MS)));
+  try {
+    return await Promise.race([release ?? null, late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The updater's steps, recorded (and told to `progress`) as they begin; the update itself is unchanged. */
 export function withUpdaterSteps(
   home: string,
@@ -259,8 +276,8 @@ export function withUpdaterSteps(
           fetchRevision: async (revision: string) => {
             step(w.fetch(short(revision)));
             await deps.fetchRevision!(revision);
-            const release = await deps.releaseOf?.(revision).catch(() => null);
-            if (release) markUpdaterRelease(home, release);
+            const release = await inTime(deps.releaseOf?.(revision));
+            if (release) noteUpdater(home, { release });
           },
         }
       : {}),
@@ -291,6 +308,7 @@ export function withUpdaterSteps(
         start: w.start,
         verify: w.verify,
       };
+      noteUpdater(home, { down: true });
       if (servicePlan.action === 'stop') step(w.stop);
       else if (servicePlan.action === 'start') step(w.start);
       else markUpdaterStep(home, w.install(rev)); // its parts follow at once

@@ -132,11 +132,11 @@ export function healthGlance(doctor: unknown): HealthGlance {
 
 const WORSE = ['ok', 'degraded', 'issue'];
 /**
- * F-267-T03: whether a doctor's answer is only NERV's own update at work: its processes stop and start, so an answer
+ * F-267-T03: whether a doctor's answer is only NERV's own update at work. From its stop on (`off`) its processes stop and start, so an answer
  * worse than the one before (or than none) says nothing until the update ended. What was wrong before stays shown.
  */
-export function onlyTheUpdate(updating: boolean, before: HealthGlance, doctor: unknown): boolean {
-  return updating && WORSE.indexOf(healthGlance(doctor)) > Math.max(0, WORSE.indexOf(before));
+export function onlyTheUpdate(off: boolean, before: HealthGlance, doctor: unknown): boolean {
+  return off && WORSE.indexOf(healthGlance(doctor)) > Math.max(0, WORSE.indexOf(before));
 }
 
 /** Structural equality for JSON values: what a poll returns. */

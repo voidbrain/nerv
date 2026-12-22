@@ -97,9 +97,12 @@ test(
         await evaluate(`window.before = true`);
         assert.equal(await evaluate(TEXT), '');
         markUpdaterRunning(home, RUN);
-        // As the updater leaves it once the install folder has the new version (withUpdaterSteps).
+        // As the updater leaves it once the install folder has the new version and it begins the stop (withUpdaterSteps).
         const file = join(home, 'updater-status.json');
-        writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), release: '1.1748' }));
+        writeFileSync(
+          file,
+          JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), release: '1.1748', down: true }),
+        );
         markUpdaterStep(home, UPDATE_STEPS.en.stop);
         // The stream says it: far sooner than the 30 s look.
         await until(says('NERV is updating to v1.1748: Stopping the service'), 10000);
@@ -171,7 +174,7 @@ test(
         markUpdaterFinished(home, DONE);
         await start();
         await until(says('NERV is updated'), 20000);
-        await until(says('You are writing'), 15000);
+        await until(says('Something on this page is not finished'), 15000);
         assert.equal(await evaluate(`window.before`), true, 'no reload over what is written');
         assert.equal(await evaluate(`${field}.value`), 'A half-written note');
         assert.deepEqual((await evaluate(AXE_SOURCE), await evaluate(AXE)), CLEAN, 'axe on the offer');

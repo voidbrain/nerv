@@ -6,6 +6,8 @@ import { RequestError, notReached, type Session } from './session.ts';
 
 /** The running update this browser last read, so that a page opened while NERV is off still knows why. */
 const KEPT_KEY = 'nerv.update';
+/** In this tab: the update it last reloaded for, so that no other tab's kept status makes it reload again. */
+const RELOADED_KEY = 'nerv.update.reloaded';
 /** As the server's own bound for a silent update: a kept one older than this says nothing. */
 const KEPT_MS = 15 * 60_000;
 /** As the Health section and its wait after Update now: no page asks more often than before. */
@@ -13,10 +15,13 @@ const IDLE_MS = 30_000;
 const UPDATING_MS = 5_000;
 const ANSWER_MS = 10_000;
 
+type KeptStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
 export interface UpdateWatchDeps {
-  storage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
+  storage(): KeptStorage | undefined;
+  tab(): KeptStorage | undefined;
   now(): number;
-  /** The owner has typed something this page still holds: a reload would lose it. */
+  /** The page holds something unfinished, typed or on its way: a reload would lose it. */
   writing(): boolean;
   /** Gets the new web build ready, so that one reload is enough. */
   prepare(): Promise<void>;
@@ -49,33 +54,39 @@ export class UpdateWatch {
   constructor(session: Session, deps: UpdateWatchDeps) {
     this.session = session;
     this.deps = deps;
-    const kept = this.kept();
-    if (!kept) return;
-    this.known = '';
-    this.follow(kept);
   }
 
   /** Reads the status once; a look asked for while one is open is left out. */
   readonly look = oneAtATime(async () => {
-    if (!this.session.token()) return;
+    const token = this.session.token();
+    if (!token) return this.leave();
+    const kept = this.known === undefined ? this.kept() : null;
+    if (kept) {
+      this.known = '';
+      this.follow(kept);
+    }
     let updater: UpdateShown | null;
     try {
       // `method` given: this read never waits with the others, it is what ends their wait.
       const init = { method: 'GET', signal: AbortSignal.timeout(ANSWER_MS) };
       updater = ((await this.session.request('update/status', init)) as { updater: UpdateShown | null }).updater;
     } catch (e) {
+      if (this.session.token() !== token) return this.leave();
       if (this.status()?.state !== 'running') return;
-      if (e instanceof RequestError && notReached(e.status)) this.offSince.update((at) => at ?? this.deps.now());
-      else if (e instanceof RequestError && e.status === 401) this.clear();
+      if (e instanceof RequestError && notReached(e.status)) {
+        this.offSince.update((at) => at ?? this.deps.now());
+        this.session.updating.set('off');
+      } else if (e instanceof RequestError && e.status === 401) this.clear();
       return;
     }
+    if (this.session.token() !== token) return this.leave();
     this.offSince.set(null);
     if (updater?.state === 'running') {
       this.known ??= '';
       return this.follow(updater);
     }
     const outcome = updater ? updater.at : '',
-      isNew = this.known !== undefined && outcome !== '' && outcome !== this.known;
+      isNew = this.known !== undefined && outcome !== '' && outcome !== this.known && outcome !== this.reloaded();
     this.known = outcome;
     if (isNew) {
       this.clear();
@@ -88,8 +99,13 @@ export class UpdateWatch {
   async reload(asks = false): Promise<void> {
     this.offer.set(false);
     await this.deps.prepare().catch(() => undefined);
-    if (asks && this.deps.writing()) this.offer.set(true);
-    else this.deps.reload();
+    if (asks && this.deps.writing()) return this.offer.set(true);
+    try {
+      this.deps.tab()?.setItem(RELOADED_KEY, this.known ?? '');
+    } catch {
+      /* storage blocked */
+    }
+    this.deps.reload();
   }
 
   /** The owner closes the line about an update that did not complete. */
@@ -99,7 +115,7 @@ export class UpdateWatch {
 
   private follow(status: UpdateShown): void {
     this.status.set(status);
-    this.session.updating.set(true);
+    this.session.updating.set(status.down ? 'off' : 'running');
     try {
       this.deps.storage()?.setItem(KEPT_KEY, JSON.stringify(status));
     } catch {
@@ -107,15 +123,33 @@ export class UpdateWatch {
     }
   }
 
-  private clear(): void {
+  /** Signed out: this page says and knows nothing more; what the browser keeps may be another tab's. */
+  private leave(): void {
+    this.known = undefined;
+    this.forget();
+  }
+
+  private forget(): void {
     this.status.set(null);
     this.offSince.set(null);
     this.offer.set(false);
-    this.session.updating.set(false);
+    this.session.updating.set('');
+  }
+
+  private clear(): void {
+    this.forget();
     try {
       this.deps.storage()?.removeItem(KEPT_KEY);
     } catch {
       /* storage blocked */
+    }
+  }
+
+  private reloaded(): string | null {
+    try {
+      return this.deps.tab()?.getItem(RELOADED_KEY) ?? null;
+    } catch {
+      return null;
     }
   }
 

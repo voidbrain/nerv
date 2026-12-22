@@ -117,10 +117,13 @@ export function appConfig(code: string | null): ApplicationConfig {
         provide: UpdateWatch,
         useFactory: () => {
           const worker = inject(SwUpdate);
-          return new UpdateWatch(inject(Session), {
+          const session = inject(Session);
+          const typed = writingIn(document);
+          return new UpdateWatch(session, {
             storage: () => browserStorage('localStorage'),
+            tab: () => browserStorage('sessionStorage'),
             now: () => Date.now(),
-            writing: writingIn(document),
+            writing: () => typed() || session.sending(),
             // At most 10 s: a worker that never answers must not hold the page.
             prepare: async () => {
               if (!worker.isEnabled) return;
