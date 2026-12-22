@@ -4,14 +4,15 @@
   "parent": "F-152",
   "title": "Agent visual check on the live dashboard",
   "goal": "The owner confirms the four changes on the phone and the desktop, in Eva and Simple",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Copy-paste: after the update, open https://<your NERV-01 address>/dashboard/ on the phone and the Mac; scroll to Midori: expect Telegram lines plus a phone push line with devices and last delivered / opened",
     "Health: no 'Automatic updates' line; the diagnostics are a table with the columns of T05, readable at phone width; the model-reload control is where T03 decided",
     "Switch Theme to Eva and Simple (Settings, Theme): same content in both voices; reply 'ok' or what looks wrong",
     "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
     "2026-12-08 (Queue 3), done by the agent on a development NERV built from main 25333d25 (throwaway NERV_HOME, port 4399, a test session; the owner's service and token were not used), headless Chrome through test/fixtures/browser.mjs at 390 px (mobile) and 1440 px, in Eva and Simple (dark): the base card shows the Telegram lines and, beside them, 'Phone push · no device subscribed' on its own line; Health has no 'Automatic updates' line; the diagnostics are two cards (Service sample: Status, Latency, Memory; Links: 'No peer link traffic recorded'), inside the card with no sideways scroll (scroll width = screen width in all four); 'Reload models' is not on Health but in the collapsed Advanced section (T03's decision); the same content in both voices. Not shown: a subscribed phone with its last delivered and opened times, which needs the owner's phone and live session: F-152-T10",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: device, phone; manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: device, phone; manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-22, closed (closing sweep #2390): the agent check was done on 2026-12-08 on a development NERV at 390 and 1440 px in Eva and Simple (line above; #1286); the one part it could not show, a subscribed phone's push line, is the owner step F-152-T10."
   ],
   "dependsOn": [
     "F-152-T01",
@@ -44,10 +45,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-04 at agent speed: owner check became agent work. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
@@ -63,6 +64,10 @@
     },
     {
       "pr": 1286
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [
