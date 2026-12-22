@@ -3,7 +3,7 @@
 // on after a step, whose process number then belongs to another start.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -17,11 +17,12 @@ import {
 import { join } from 'node:path';
 import type { AppRow } from '../src/app-row.ts';
 import { appsApi } from '../src/apps-api.ts';
+import { runApps } from '../src/apps-cli.ts';
 import { parseAgentFile } from '../src/apps-plist.ts';
 import { jobPlist, readRecord, updateFile } from '../src/apps-update-record.ts';
 import { UpdateJob, runBuild, type BuildRequest, type UpdateTools } from '../src/apps-update.ts';
 import { readApps, writeApps, type MacApp } from '../src/apps.ts';
-import { mac as fakeMac, posix, type Mac } from './fixtures/fake-mac.ts';
+import { PID, mac as fakeMac, posix, type Mac } from './fixtures/fake-mac.ts';
 
 const NEWER = '89abcdef0123456789abcdef0123456789abcdef';
 const THIRD = 'fedcba98fedcba98fedcba98fedcba98fedcba98';
@@ -37,12 +38,10 @@ function mac(t: TestContext, runs: Runs = 'on-demand', data: 'own' | 'elsewhere'
     mkdirSync(join(m.base, 'data/photos'), { recursive: true });
     writeFileSync(join(m.base, 'data/places.json'), 'old');
     writeFileSync(join(m.base, 'data/photos/a.jpg'), 'picture');
-    // The new version changes the data as soon as it runs.
+    // Every version makes a data folder it does not find; the new one changes the data as soon as it runs.
     m.onRun = (program) => {
-      if (program.includes(NEWER)) {
-        mkdirSync(join(m.base, 'data'), { recursive: true });
-        writeFileSync(join(m.base, 'data/places.json'), 'new');
-      }
+      mkdirSync(join(m.base, 'data'), { recursive: true });
+      if (program.includes(NEWER)) writeFileSync(join(m.base, 'data/places.json'), 'new');
     };
   }
   return m;
@@ -87,6 +86,14 @@ const all = (m: { base: string }) =>
   readdirSync(m.base, { recursive: true, encoding: 'utf8' })
     .filter((f) => !f.startsWith('logs'))
     .sort();
+/** The Mac starts again and somebody logs in: macOS starts an always-on app whose launchd file is there. */
+function login(m: Mac, runs: Runs) {
+  m.loaded = null;
+  if (runs !== 'always' || !existsSync(m.agent)) return;
+  const args = parseAgentFile(readFileSync(m.agent, 'utf8')).ProgramArguments as string[];
+  m.loaded = { path: m.agent, args, pid: PID };
+  m.onRun?.(args[1]!);
+}
 /** The old version, its launchd text, its folders in apps.json and its data are what they were. */
 function assertOld(m: Mac & { base: string }, agent: string, where: string) {
   assert.equal(readFileSync(m.agent, 'utf8'), agent, `${where}: launchd file`);
@@ -205,22 +212,64 @@ test(
           assert.equal(row.back?.version, '1.2.0');
           assert.equal((await m.runner.start('standin')).status, 409, 'NERV starts nothing');
           const written = saved(m);
-          if (then && (await killAt(m, then, 'back')) && then !== 'done')
+          if (then && (await killAt(m, then, 'back')) && then !== 'done') {
             assert.equal((await shown(m)).state, 'unfinished', where);
+            login(m, runs);
+          }
           if (then !== 'done') await job(m).run('standin', 'back');
           const after = await shown(m);
           assertOld(m, agent, where);
           assert.deepEqual([after.state, after.version, after.failed], ['running', '1.2.0', undefined], where);
-          // What the new version saved is put aside, once.
+          // What the new version saved is put aside, once; after a kill before the launchd file changed it never ran.
           const aside = readdirSync(m.base).filter((f) => f.startsWith('data-set-aside-'));
-          assert.equal(aside.length, 1, where);
-          assert.equal(readFileSync(join(m.base, aside[0]!, 'places.json'), 'utf8'), written, where);
+          assert.equal(aside.length, step === 'switch' ? 0 : 1, where);
+          if (aside[0]) assert.equal(readFileSync(join(m.base, aside[0], 'places.json'), 'utf8'), written, where);
           assert.ok(!existsSync(join(m.base, 'data.new')), where);
           await job(m).run('standin', 'back');
           assertOld(m, agent, `${where}, a second tap`);
         }
   },
 );
+
+test('F-265-T07: a login while a way back is half done never makes empty data count as put back', posix, async (t) => {
+  const m = mac(t, 'always');
+  await start(m);
+  const agent = readFileSync(m.agent, 'utf8');
+  await killAt(m, 'switch');
+  await killAt(m, 'back: aside', 'back');
+  login(m, 'always');
+  await job(m).run('standin', 'back');
+  assertOld(m, agent, 'after the login');
+});
+
+test('F-265-T07: what the old version saved when the new one never ran stays in place', posix, async (t) => {
+  const m = mac(t, 'always');
+  await start(m);
+  await killAt(m, 'switch');
+  login(m, 'always');
+  writeFileSync(join(m.base, 'data/places.json'), 'saved since');
+  await job(m).run('standin', 'back');
+  assert.deepEqual([saved(m), (await shown(m)).version], ['saved since', '1.2.0']);
+});
+
+test('F-265-T07: a lock that cannot be read hides no app, and is logged once', posix, async (t) => {
+  const m = mac(t);
+  await start(m);
+  await killAt(m, 'started');
+  writeApps(
+    m.place.home,
+    readApps(m.place.home).set('maps', { kind: 'site', id: 'maps', name: 'Maps', address: 'https://example.org/' }),
+  );
+  const lock = join(m.place.home, 'app-locks/standin.json');
+  rmSync(lock);
+  mkdirSync(lock);
+  for (let i = 0; i < 2; i++)
+    assert.deepEqual(
+      (await m.runner.rows('darwin')).apps.map((a) => a.state),
+      ['running', 'online'],
+    );
+  assert.equal(m.log().filter((l) => /cannot read the lock/.test(l)).length, 1);
+});
 
 test('F-265-T07: what the old version saved after a killed way back is not lost', posix, async (t) => {
   const m = mac(t);
@@ -510,7 +559,9 @@ test(
     // A job that never begins is said, not waited for.
     m.newest = THIRD;
     m.onJob = undefined;
-    assert.deepEqual([(await post('standin/update')).status, jobs.length], [502, 1]);
+    const late = await post('standin/update');
+    assert.deepEqual([late.status, jobs.length], [502, 1]);
+    assert.match(late.body.error ?? '', /may still start/, 'a busy Mac can be slow');
     // While one runs, nothing else touches the app.
     await start(m);
     let go = () => {};
@@ -556,3 +607,92 @@ test('F-265-T07: a data folder that is a link is not followed', posix, async (t)
   assert.deepEqual([entry(m).current, (await shown(m)).state], ['app', 'running']);
   assert.match((await shown(m)).failed?.detail ?? '', /is a link/);
 });
+
+/** `nerv apps add standin` typed in a terminal, with the id as its yes. */
+const add = (m: Mac) =>
+  runApps(['add', 'standin'], {
+    interactive: true,
+    platform: 'darwin',
+    print: () => {},
+    ask: async () => 'standin',
+    place: m.place,
+    nervPorts: () => [],
+    probes: m.probes,
+  });
+
+test('F-265-T07: registering again never closes a way back that is not done', posix, async (t) => {
+  const m = mac(t);
+  await start(m);
+  await killAt(m, 'try');
+  m.broken = NEWER;
+  m.loaded = null;
+  await job(m, { copy: () => Promise.reject(Error('disk full')) }).run('standin', 'back');
+  assert.ok(!existsSync(join(m.base, 'data')), 'its data is still aside');
+  const before = readApps(m.place.home);
+  await assert.rejects(add(m), (e: Error) => {
+    assert.match(e.message, /tap Put back/);
+    for (const part of ['snapshots/', 'data-set-aside-', 'app-updates/standin.json'])
+      assert.ok(e.message.includes(part));
+    return true;
+  });
+  assert.deepEqual([(await shown(m)).buttons, readApps(m.place.home)], [['back'], before]);
+  await job(m).run('standin', 'back');
+  assert.equal(saved(m), 'old');
+});
+
+test('F-265-T07: registering again ends an update that stopped before its way back', posix, async (t) => {
+  const m = mac(t);
+  await killAt(m, 'try');
+  m.broken = NEWER;
+  await add(m);
+  const row = await shown(m);
+  assert.deepEqual([row.state, entry(m).current], ['off', `versions/${NEWER}`]);
+});
+
+test('F-265-T07: a record that cannot be read registers nothing, and the way out is said', posix, async (t) => {
+  const m = mac(t);
+  await job(m).run('standin', 'update');
+  const record = updateFile(m.place.home, 'standin', 'json');
+  writeFileSync(record, '{');
+  const list = join(m.place.home, 'apps.json');
+  const before = readFileSync(list, 'utf8');
+  await assert.rejects(add(m), (e: Error) => e.message.includes(record) && /move .* away/.test(e.message));
+  assert.equal(readFileSync(list, 'utf8'), before);
+  renameSync(record, `${record}.old`);
+  await add(m);
+  assert.deepEqual((await shown(m)).buttons, ['open']);
+});
+
+test(
+  'F-265-T07: two processes that change apps.json at once keep both changes',
+  { ...posix, timeout: 60_000 },
+  async (t) => {
+    const m = mac(t);
+    const { app, ...rest } = entry(m);
+    const second = { ...rest, id: 'clay', app: { ...app, id: 'clay', address: 'http://127.0.0.1:4310' } };
+    writeApps(m.place.home, readApps(m.place.home).set('clay', second));
+    // Each sets its own app's minutes, again and again, and looks whether its last change is still there.
+    const code = `
+    import { runApps } from ${JSON.stringify(join(import.meta.dirname, '../src/apps-cli.ts'))};
+    import { readApps } from ${JSON.stringify(join(import.meta.dirname, '../src/apps.ts'))};
+    const [id, place] = [process.argv[1], ${JSON.stringify(m.place)}];
+    const io = { place, print: () => {}, probes: { now: Date.now, run: async () => ({ status: 1, out: '' }) } };
+    let lost = 0;
+    for (let i = 0; i < 300; i++) {
+      const last = readApps(place.home).get(id).idleMinutes;
+      if (i && last !== 3 + ((i - 1) % 100)) lost++;
+      await runApps(['idle', id, String(3 + (i % 100))], io);
+    }
+    console.log(lost);`;
+    const run = (id: string) =>
+      new Promise<string>((done) => {
+        const child = spawn(process.execPath, ['--input-type=module', '-e', code, id], {
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        let out = '';
+        for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += String(d)));
+        child.once('close', () => done(out.trim()));
+      });
+    assert.deepEqual(await Promise.all([run('standin'), run('clay')]), ['0', '0']);
+  },
+);
