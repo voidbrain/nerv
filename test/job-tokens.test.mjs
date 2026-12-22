@@ -176,7 +176,7 @@ test('F-258-T02: a per-repository section: jobs, median and p90 tokens, share, A
 test('F-258-T02: --repo keeps one repository folder; a missing value is refused', () => {
   const { home } = fixture();
   try {
-    const env = { ...process.env, HOME: home };
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
     const json = JSON.parse(
       execFileSync(process.execPath, [TOOL, '--repo', 'other', '--json'], { env, encoding: 'utf8' }),
     );
