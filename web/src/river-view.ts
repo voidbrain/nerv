@@ -291,7 +291,7 @@ function storedFlag(key: string): boolean {
       <nerv-queue-menu (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
-      <!-- B-545: what a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
+      <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
       @if (store.controlsRead() === false || failedControls().length) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
