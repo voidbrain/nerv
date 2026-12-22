@@ -11,10 +11,13 @@
     "A page, as F-184 uses it (\"every page using it\", \"a page defines its own version\"), is an app source file that check:conventions already reads: a view under web/src/ or a module under src/, tests excluded; a shared thing is an exported type, interface, class or function, or a module, imported by two or more pages",
     "docs/entities.json gains the allow-list (each entry: name or module, file, reason); every shared thing the first run finds is either added to entities (file, names) or allow-listed with a reason, and the read note is dated again; npm run check:conventions passes",
     "Related: F-184 (the registry, closed 2026-12-08), F-184-T02 (the check that refuses redefinitions), 🦺 Harness:F-156 (project-harness#611, adopted in F-245-T03)",
-    "Held in the 🦺 Harness 14.9.0 reconcile (#2208): tools/check-conventions.mjs and docs/agents/angular.md are forked at base 14.8.1 in .harness.json (they also carry 14.8.2's B-198-T01). This step merges both from the template (node tools/check-harness.mjs --merge), moves check-conventions.mjs back to copied and angular.md back to adapted, and check-harness then reports nothing for either"
+    "Held in the 🦺 Harness 14.9.0 reconcile (#2208): tools/check-conventions.mjs and docs/agents/angular.md are forked at base 14.8.1 in .harness.json (they also carry 14.8.2's B-198-T01). This step merges both from the template (node tools/check-harness.mjs --merge), moves check-conventions.mjs back to copied and angular.md back to adapted, and check-harness then reports nothing for either",
+    "2026-12-22: measured on main 29fa648f with the 🦺 Harness main script: 387 types, interfaces and classes in 192 files are shared and not listed (366 declared in src/, 21 in web/src/; 284 when it was held). A random 30 are all imported by two or more other files, so the rule is right; what is missing is a start. 🦺 Harness:F-157-T03 adds a baseline that only shrinks: this step then writes it instead of 387 lines, which replaces 'every shared thing the first run finds is listed or allow-listed' above: only a new one must be",
+    "The 15 of those names that a second file declares too are settled in this step, not left in the baseline: a copy imports the original (StallsView in web/src/stall-alerts.ts is the same as in src/stall-notices.ts; Stage is in src/pilots.ts and src/policy.ts), a different thing gets its own name (Forecast in src/weather.ts, ChannelState in src/delivery-state.ts), or it is allowed with a reason"
   ],
   "dependsOn": [
-    "project-harness:F-157-T01"
+    "project-harness:F-157-T01",
+    "project-harness:F-157-T03"
   ],
   "resources": [
     "AGENTS.md"
@@ -31,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed (the check itself moved to 🦺 Harness:F-157-T01). Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed, with 🦺 Harness:F-157-T03: 0.5 h to merge the two held files, 0.5 h for the baseline and records, 2 h for the 15 double names. Without that baseline, 387 entries with a reason make it about 8 h more. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
   },
   "category": "code",
   "prs": [

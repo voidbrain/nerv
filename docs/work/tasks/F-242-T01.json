@@ -6,7 +6,8 @@
   "goal": "Adopt the Harness release where closing leaves the record in place",
   "status": "planned",
   "acceptance": [
-    "NERV adopts the 🦺 Harness release carrying project-harness:F-154 (APPLY reconciliation): BACKLOG-RULES, closure docs, work:close, the guard archive rule and the closing sweep in NERV close without archiving; docs/archive/backlog-2026.md is frozen (no line added, changed or removed from then on); check:fast and npm test pass"
+    "NERV adopts the 🦺 Harness release carrying project-harness:F-154 (APPLY reconciliation): BACKLOG-RULES, closure docs, work:close, the guard archive rule and the closing sweep in NERV close without archiving; docs/archive/backlog-2026.md is frozen (no line added, changed or removed from then on); check:fast and npm test pass",
+    "2026-12-22: tools/check-conventions.mjs and docs/agents/angular.md stay held (forked in .harness.json) in this update; only F-245-T01 takes them on, because the newer script reports 387 shared types missing from docs/entities.json"
   ],
   "dependsOn": [
     "project-harness:F-154-T04"
