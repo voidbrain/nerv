@@ -8,12 +8,12 @@ Plan for [B-498](../work/records/B-498.md), written 2026-12-21 as B-498-T01. Own
 
 | | In-place bullseye → bookworm | Reflash (Debian 12 or Raspberry Pi OS bookworm) |
 |---|---|---|
-| DevTerm hardware (display, keyboard, audio, power) | Kept: the vendor kernel `5.10.17-v8+`, its modules and device-tree overlays are not Debian packages and the upgrade leaves them alone; bookworm userland (glibc 2.36) runs on a 5.10 kernel | At risk: a stock bookworm kernel (6.x) lacks the DevTerm patches; the vendor images are bullseye-based, so a clean bookworm needs the kernel and drivers rebuilt by hand |
+| DevTerm hardware (display, keyboard, audio, power) | Kept if held: the vendor kernel `5.10.17-v8+`, its modules and overlays may be packages (`raspberrypi-kernel` or a clockworkpi one) or files put there by the image; step 0 finds out, a package is held, and the files are compared before the reboot; bookworm userland (glibc 2.36) runs on a 5.10 kernel | At risk: a stock bookworm kernel (6.x) lacks the DevTerm patches; the vendor images are bullseye-based, so a clean bookworm needs the kernel and drivers rebuilt by hand |
 | NERV state | Stays in place | Must be backed up and restored |
 | Time | about 1 h of apt work | about 2 h plus driver work |
 | Rollback | Write the card image back | Write the card image back |
 
-**Chosen: in-place**, because it is the only path that does not touch the vendor kernel and drivers. **Reflash only if** step 0 shows the kernel or drivers are packages from the clockworkpi apt source that bookworm would remove, or the upgrade stalls; then reflash (the vendor image first, then the kernel and drivers kept and the userland moved to bookworm) and the backup/restore list below applies. That is a new plan, not part of this one.
+**Chosen: in-place**, because it is the only path that keeps the vendor kernel and drivers. **Reflash only if** step 0 shows the kernel or drivers are packages from the clockworkpi apt source that bookworm would remove, or the upgrade stalls; then reflash (the vendor image first, then the kernel and drivers kept and the userland moved to bookworm) and the backup/restore list below applies. That is a new plan, not part of this one.
 
 ## What stays and what to check
 
@@ -38,28 +38,33 @@ In-place keeps all of it; the copies are for rollback and for the reflash fallba
 
 ## Owner steps for B-498-T02
 
-Needs physical access: one reboot of a live base. Do not start before NERV-01 is on and `nerv kaji list` is healthy. Each step names the machine.
+Needs physical access: the card out once, and one more reboot of a live base. Do not start before NERV-01 is on and `nerv kaji list` is healthy. Each step names the machine.
 
 **0. On Calvary: read the facts the plan depends on.**
 
 ```bash
 cat /etc/os-release
 uname -r
+dpkg -S "/lib/modules/$(uname -r)" /boot/kernel*.img
 df -h /
 dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${Version}\n' | grep '^.i' | grep -i -E 'clockwork|devterm|uconsole|raspberrypi-kernel|linux-image'
 ls /etc/apt/sources.list.d/
 grep -r -E '^(deb|URIs|Suites)' /etc/apt/sources.list /etc/apt/sources.list.d/
+systemctl is-active NetworkManager dhcpcd networking systemd-networkd wpa_supplicant ssh
 loginctl show-user "$USER" -p Linger
 ```
 
-Expected: `VERSION_CODENAME=bullseye`; `5.10.17-v8+`; at least 6 GB free on `/`; the package list shows the installed kernel and vendor packages (empty when there are none); the file list and the `deb` lines name every apt source and its release; `Linger=yes`. Paste the output of all the commands into chat (no secrets in it, unless a source line holds a user name or password: leave that out) and wait for the reply: it says whether to continue, and gives the exact `apt-mark hold` line for step 3, or says that nothing is held.
+Expected: `VERSION_CODENAME=bullseye`; `5.10.17-v8+`; the package each kernel file belongs to, or "no path found" when it belongs to none; at least 6 GB free on `/`; the package list shows the installed kernel and vendor packages (empty when there are none); the file list and the `deb` lines name every apt source and its release; which network services are active, and `ssh` active; `Linger=yes`. Paste the output of all the commands into chat (no secrets in it, unless a source line holds a user name or password: leave that out) and wait for the reply: it says whether to continue, and gives the exact `apt-mark hold` line for step 3 (or says that nothing is held) and the names of this card's network packages.
 
 **1. On Calvary: stop the service and take the restorable copies.**
 
 ```bash
 nerv service stop
-mkdir -p ~/.nerv-private
+mkdir -p -m 700 ~/.nerv-private
+umask 077
 tar -C ~ -czf ~/.nerv-private/calvary-nerv-state-2026-12.tgz .nerv .config/systemd/user
+chmod 600 ~/.nerv-private/calvary-nerv-state-2026-12.tgz
+ls -l ~/.nerv-private/calvary-nerv-state-2026-12.tgz
 sha256sum ~/.nerv-private/calvary-nerv-state-2026-12.tgz
 ```
 
@@ -68,27 +73,55 @@ The archive holds the base's private key and credentials. On the owner's Mac, ma
 ```bash
 mkdir -p -m 700 ~/calvary-rollback
 scp Calvary:.nerv-private/calvary-nerv-state-2026-12.tgz ~/calvary-rollback/
+chmod 600 ~/calvary-rollback/calvary-nerv-state-2026-12.tgz
 shasum -a 256 ~/calvary-rollback/calvary-nerv-state-2026-12.tgz
 ```
 
-Expected: the service is stopped, the archive exists, and both checksums are the same.
+Expected: the service is stopped, the archive exists and only its owner can read it (`-rw-------`), and both checksums are the same.
 
-**2. On the owner's Mac: image the card (the rollback).** Power Calvary off, put the card in a reader, find the disk with `diskutil list`, then (replace `diskN`):
+**2. On the owner's Mac: image the card (the rollback).** Power Calvary off (`sudo poweroff`). On the Mac, run this once before and once after putting the card in the reader:
+
+```bash
+diskutil list physical
+```
+
+Expected: the second time one more disk is listed, with the card's size and a Linux partition. That is the card: use its number for `N` in every line below. Then:
 
 ```bash
 diskutil unmountDisk /dev/diskN
 sudo dd if=/dev/rdiskN of="$HOME/calvary-rollback/calvary-bullseye-2026-12.img" bs=4m
-shasum -a 256 ~/calvary-rollback/calvary-bullseye-2026-12.img
+sudo chown "$USER" ~/calvary-rollback/calvary-bullseye-2026-12.img
+chmod 600 ~/calvary-rollback/calvary-bullseye-2026-12.img
+cd ~/calvary-rollback && shasum -a 256 calvary-bullseye-2026-12.img | tee calvary-bullseye-2026-12.img.sha256
+diskutil unmountDisk /dev/diskN
+sudo dd if=/dev/rdiskN bs=4m | shasum -a 256
 ```
 
-Expected: `dd` ends with a byte count equal to the card size; the image also holds the base's key and credentials, so it stays in `~/calvary-rollback` (or on a USB stick kept by the owner). Keep the image and checksum until B-498-T03 passes, then delete the folder. Put the card back and boot Calvary.
+Expected: `dd` ends with a byte count equal to the card size, and the last two checksums are the same: the image is the card. If they differ, do not go on. The image also holds the base's key and credentials, so it stays in `~/calvary-rollback` (or on a USB stick kept by the owner) until step 6. Put the card back and boot Calvary.
 
-**3. On Calvary: upgrade in place.**
+**3. On Calvary: upgrade in place.** Work at Calvary's own screen and keyboard, or over ssh inside `tmux` (`tmux new -s upgrade`; after a lost connection `tmux attach -t upgrade`): an upgrade cut in the middle leaves the system half changed.
+
+NERV started again by itself at the boot. Stop it once more and check that it is stopped:
+
+```bash
+nerv service stop
+systemctl --user is-active nerv.service
+```
+
+Expected: `inactive`. If it says `active`, do not go on.
 
 First run the `apt-mark hold` line from the reply to step 0, if there is one. Then bring bullseye up to date and turn off every extra source:
 
 ```bash
+find /boot -type f \( -name 'kernel*' -o -name 'vmlinu*' -o -name '*.dtb' -o -name '*.dtbo' -o -name 'config.txt' -o -name 'cmdline.txt' \) -exec sha256sum {} + > ~/boot-before.sha256
+wc -l ~/boot-before.sha256
 sudo apt update
+apt-get -s full-upgrade | grep '^Remv'
+```
+
+Expected: the first count is above 0, and the last line prints the packages the upgrade would remove. **The removal check**, used each time below: none of them may be a kernel or clockworkpi package, `openssh-server`, `sudo`, `tailscale`, or a network package (`network-manager`, `dhcpcd5` or `dhcpcd`, `ifupdown`, `wpasupplicant`, `firmware-brcm80211`, and those the reply to step 0 named). If one is, stop and tell the agent. Then:
+
+```bash
 sudo apt full-upgrade
 sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak.bullseye-final
 sudo find /etc/apt/sources.list.d -type f \( -name '*.list' -o -name '*.sources' \) -exec mv {} {}.off \;
@@ -121,10 +154,16 @@ Expected: it prints nothing. If it prints a line, stop and tell the agent. Then:
 ```bash
 sudo apt update
 sudo apt upgrade --without-new-pkgs
+apt-get -s full-upgrade | grep '^Remv'
+```
+
+Do the removal check on that list. Then:
+
+```bash
 sudo apt full-upgrade
 ```
 
-Before confirming `full-upgrade`, read its "will be REMOVED" list: if it names a kernel, a clockworkpi package or `tailscale`, answer no and tell the agent. Answer "keep the current version" for config files the vendor changed. Expected: both upgrades end without errors.
+Its own "will be REMOVED" list must be the same. Answer "keep the current version" for config files the vendor changed. Expected: both upgrades end without errors.
 
 **4. On Calvary: the extra sources, then reboot.** Drop the clockworkpi source (use the file name step 0 printed), and only if step 0 listed a `tailscale.list`, turn it back on, on bookworm:
 
@@ -141,7 +180,17 @@ Any other `.off` file stays off: name it in the reply to step 5. Then:
 
 ```bash
 sudo apt update
-sudo apt autoremove --purge
+sudo dpkg --audit
+sudo sshd -t && echo sshd ok
+systemctl is-enabled ssh
+dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' openssh-server sudo tailscale
+sha256sum --quiet -c ~/boot-before.sha256 && echo boot files same
+ls -d /lib/modules/5.10.17-v8+
+```
+
+Expected: `dpkg --audit` prints nothing; `sshd ok`; `enabled`; the three packages read `ii`; `boot files same`; the modules folder is listed. If any differs, do not reboot: paste the output and wait. Then:
+
+```bash
 sudo reboot
 ```
 
@@ -153,14 +202,67 @@ Leave the clockworkpi file as `.off` and tell the agent if step 0 showed a neede
 grep VERSION_CODENAME /etc/os-release
 uname -r
 node --version
+sudo systemctl is-active ssh
 nerv service start
 nerv doctor
 ```
 
-Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; the service starts; `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s. Reply `B-498-T02 done` with those outputs; the agent runs B-498-T03.
+Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; `active`; the service starts (or already runs, since the boot); `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s. Only when all of this is right, clean up on Calvary:
 
-**Rollback (any step from 3 on).** Power off, write the image back from the Mac (`sudo dd if="$HOME/calvary-rollback/calvary-bullseye-2026-12.img" of=/dev/rdiskN bs=4m`), boot: Calvary is as before the upgrade, on archive.debian.org. If only NERV fails and the OS is fine, restore the state archive instead: `nerv service stop`, `tar -C ~ -xzf ~/.nerv-private/calvary-nerv-state-2026-12.tgz`, `nerv service start`. Tell the agent which was used; B-498 stays open.
+```bash
+apt-get -s autoremove --purge | grep -E '^(Remv|Purg)'
+```
+
+Do the removal check on that list, then `sudo apt autoremove --purge`. Reply `B-498-T02 done` with those outputs; the agent runs B-498-T03.
+
+**6. Delete the copies, only after the agent says B-498-T03 passed.** They hold the base's key and credentials. On Calvary:
+
+```bash
+rm -f ~/.nerv-private/calvary-nerv-state-2026-12.tgz ~/boot-before.sha256
+rm -rf ~/.nerv.before-restore
+ls -A ~/.nerv-private
+```
+
+On the owner's Mac: `rm -r ~/calvary-rollback`. Expected: neither machine has a copy left.
+
+**Rollback A: the whole card (any step from 3 on).** Power Calvary off. On the Mac, unplug every other external disk, check the image, and list the disks once before and once after putting the card in the reader:
+
+```bash
+cd ~/calvary-rollback && shasum -a 256 -c calvary-bullseye-2026-12.img.sha256
+diskutil list physical
+```
+
+Expected: `OK`, and the second time one more disk, with the card's size and a Linux partition. **The next lines erase the disk they name**: `N` is that new disk's number, never `disk0`.
+
+```bash
+diskutil unmountDisk /dev/diskN
+sudo dd if="$HOME/calvary-rollback/calvary-bullseye-2026-12.img" of=/dev/rdiskN bs=4m
+diskutil unmountDisk /dev/diskN
+sudo dd if=/dev/rdiskN bs=4m | shasum -a 256
+cat ~/calvary-rollback/calvary-bullseye-2026-12.img.sha256
+```
+
+Expected: the last two checksums are the same (on the same card). Put the card back and boot: Calvary is as before the upgrade, on archive.debian.org.
+
+**Rollback B: only NERV's data, when the system is fine.** The present folder is moved aside first: files left in it, such as SQLite's `-wal`, would otherwise be replayed over the restored database. On Calvary:
+
+```bash
+nerv service stop
+systemctl --user is-active nerv.service
+```
+
+Expected: `inactive`. Then:
+
+```bash
+mv ~/.nerv ~/.nerv.before-restore
+tar -C ~ -xzpf ~/.nerv-private/calvary-nerv-state-2026-12.tgz
+systemctl --user daemon-reload
+nerv service start
+nerv doctor
+```
+
+Expected: `doctor` shows no problem. Step 6 deletes `~/.nerv.before-restore` with the other copies: it holds the same key. Tell the agent which rollback was used; B-498 stays open.
 
 ## After the upgrade (B-498-T03)
 
-The agent verifies over ssh: `/etc/os-release` reads bookworm; no `archive.debian.org` line; `nerv doctor`, the heartbeat and `nerv kaji list` ok; tshark, adb, binwalk, a JDK and Ghidra are installed from the normal mirrors (the 2026-12-20 toolkit install is re-run if apt removed anything); the clockworkpi source is as decided above. Commands and output go into B-498.
+The agent verifies over ssh: `/etc/os-release` reads bookworm; no `archive.debian.org` line; `nerv doctor`, the heartbeat and `nerv kaji list` ok; tshark, adb, binwalk and a JDK are installed from the normal mirrors (installed again if apt removed any); Ghidra still starts: Debian bookworm has no Ghidra package for arm64, so it stays the upstream release archive, checked against its published SHA-256, with the JDK version that release asks for; the clockworkpi source is as decided above. Commands and output go into B-498.
