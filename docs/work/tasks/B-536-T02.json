@@ -6,7 +6,7 @@
   "goal": "Tell the owner when an approved action did not run because NERV stopped",
   "status": "ready",
   "acceptance": [
-    "Today, after a stop between an approval and its run, nothing runs by itself, but nobody is told and the first tick closes the owner's request as done (B-026). At start, such an action is recorded as failed with its reason and the owner reads once that it did not run and can be asked again. Failing test first. Pushes and starts a queue grant approved keep their own restart path (Store.resumeGrantPushes)"
+    "Today, after a stop between an approval and its run, nothing runs by itself, but nobody is told (and a proposal's request closes as done, B-026). At start, such an action is recorded as failed with its reason and the owner reads once that it did not run and can be asked again. Failing test first. Pushes and starts a queue grant approved keep their own restart path (Store.resumeGrantPushes)"
   ],
   "dependsOn": [
     "B-536-T01"
