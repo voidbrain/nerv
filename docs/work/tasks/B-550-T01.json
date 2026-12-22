@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-550-T01",
+  "parent": "B-550",
+  "title": "Redaction hides a secret that is the whole text",
+  "goal": "Redaction hides a secret that is the whole text",
+  "status": "implemented",
+  "acceptance": [
+    "Tests, committed failing first with invented secrets: each kind as the whole text, with a line break before or after, and inside a line; one through the job view's actions",
+    "No other replace callback in the code reads the offset or the whole text as a group"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-output.ts",
+    "test/coding-job-output.test.ts",
+    "docs/work/records/B-550.md",
+    "docs/work/records/B-550.json",
+    "docs/work/tasks/B-550-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2430,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}
