@@ -120,6 +120,8 @@ test('B-436-T07: a stalled process holds one place for each thing a page reads, 
       'batteries',
       'coding/jobs',
       'memory',
+      'bases',
+      'status',
     ];
     const ends = await Promise.all(
       paths.map((path) =>
