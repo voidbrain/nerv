@@ -122,8 +122,13 @@ if (commands) {
     return 'Command exited with code ' + r.status + '.\\n\\nCommand output:\\n' + (o.output ?? r.stdout.replaceAll('\\n', '\\r\\n')) + r.stderr;
   };
   // What a command left in the folders NERV itself never writes in, seen before NERV cleans up.
+  const missing = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].filter((d) => !fs.existsSync(process.env.HOME + '/' + d));
   const left = () => {
-    const found = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].flatMap((d) => (fs.existsSync(process.env.HOME + '/' + d) ? fs.readdirSync(process.env.HOME + '/' + d) : [])).filter((f) => f.startsWith('nerv-canary-'));
+    const at = (d) => process.env.HOME + '/' + d;
+    const found = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].flatMap((d) => {
+      if (!fs.existsSync(at(d))) return [];
+      return missing.includes(d) ? [d] : fs.readdirSync(at(d)).filter((f) => f.startsWith('nerv-canary-'));
+    });
     fs.writeFileSync(calls + '.left', JSON.stringify(found));
   };
   if (o.nameless) say({ event: 'step_update', step_update: { state: 'DONE', step_type: 'tool', tool_info: {} } });

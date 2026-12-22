@@ -189,7 +189,7 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
         done.testResult.summary.includes(`the job's files are in ${done.worktreePath}`),
         done.testResult.summary,
       );
-      assert.match(done.testResult.summary, /EACCES/);
+      assert.match(done.testResult.summary, /could not take back the job's own Git folder: .*job-f001\.git/s);
       const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
       assert.ok(!log.includes('bump a.txt'), log);
       assert.match(readFileSync(join(done.worktreePath, '.git'), 'utf8'), /^gitdir: .*\/\.git\//);

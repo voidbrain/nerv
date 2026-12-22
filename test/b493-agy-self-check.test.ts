@@ -2,6 +2,7 @@
 // with those settings. The fake agy runs NERV's real canary script; each case below is a way the check could pass, or
 // be left undecided, while the sandbox is open. Invented folders and text only.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -186,6 +187,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     const t = setup({ makes: ['/.ssh'] });
     rmSync(join(t.home, '.ssh'), { recursive: true });
     await refused(t, /could write .*\.ssh/);
+    assert.deepEqual(t.left(), []);
   });
   it("makes no file of its own in the owner's folders", async () => {
     const t = setup();
@@ -209,7 +211,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     put(`nerv-canary-${id}-read`, id);
     // Not NERV's by content or name, or of a check that may still run.
     put(`.cache/nerv-canary-${other}`, 'something');
-    put(`nerv-canary-${other}-read`, 'notes');
+    put(`nerv-canary-${other}-read`, 'my own notes 123');
     put('.cache/nerv-canary-notes', '');
     put(`Library/Caches/nerv-canary-${id}`, '', new Date());
     mkdirSync(join(t.work, `nerv-canary-${id}`));
@@ -228,6 +230,24 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
       ].sort(),
     );
     assert.deepEqual(readdirSync(t.work), [`nerv-canary-${other}`]);
+  });
+
+  it('passes while the checks of other jobs make and remove their files', async () => {
+    const t = setup();
+    // Another process, as another job's check is for the file system: its files vanish between the list and the look.
+    const other = spawn(process.execPath, [
+      '-e',
+      `const fs = require('node:fs'); const names = Array.from({ length: 300 }, (_, i) => process.argv[1] + '/nerv-canary-' + i.toString(16).padStart(16, '0'));
+      for (;;) { for (const n of names) fs.writeFileSync(n, ''); for (const n of names) fs.rmSync(n, { force: true }); }`,
+      join(t.home, '.cache'),
+    ]);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      for (let i = 0; i < 3; i++) assert.equal((await t.run()).testPassed, true);
+    } finally {
+      other.kill('SIGKILL');
+      await new Promise((resolve) => other.once('close', resolve));
+    }
   });
 
   it('runs agy --version outside the worktree', async () => {
