@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { Lander } from '../src/lander.ts';
 import { landGreenPrs } from '../src/queue-land.ts';
+import { databasePath } from '../src/config.ts';
+import { Store } from '../src/store.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'nerv-lander-notices-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -25,6 +27,7 @@ const HEAD = 'a'.repeat(40);
 const setup = (folder = dir) => {
   const db = new DatabaseSync(':memory:');
   const notices: string[] = [];
+  const levels: string[] = [];
   const now = { quiet: false, merged: false, folder };
   const tool = join(dir, 'tool.mjs');
   const pr = {
@@ -44,7 +47,10 @@ const setup = (folder = dir) => {
     new Lander({
       db,
       checkout: () => now.folder,
-      notify: (m) => notices.push(m),
+      notify: (m, level) => {
+        notices.push(m);
+        levels.push(level);
+      },
       quiet: () => now.quiet,
       quietEveryMs: 20,
       readPr: () => ({ ...pr, state: now.merged ? 'MERGED' : 'OPEN' }),
@@ -68,13 +74,14 @@ const setup = (folder = dir) => {
   };
   /** The owner asks for the landing himself (github.land_pr); the stub lander ends with `code`. */
   const ask = async (prs: number[], code: number, line = 'invented') => {
-    writeFileSync(tool, (line ? `console.log(${JSON.stringify(line)}); ` : '') + `process.exit(${code});`);
+    const first = line.startsWith('process.kill') ? `${line}; ` : line ? `console.log(${JSON.stringify(line)}); ` : '';
+    writeFileSync(tool, first + `process.exit(${code});`);
     for (const n of prs) service.lander.request({ repo: 'alpha', pr: n, head: HEAD }, prs.length > 1 ? 'train' : 'one');
     await service.lander.settled('alpha');
   };
   /** A pass of the queue after someone else merged or closed the PR: it is not in GitHub's open list. */
   const passWithout = () => landGreenPrs('alpha', { lander: service.lander, list: async () => [] });
-  return { notices, now, pass, restart, ask, passWithout };
+  return { notices, levels, now, pass, restart, ask, passWithout };
 };
 const LANDED = 'Lander for alpha landed #7 (exit 0: every PR landed).';
 const until = async (done: () => boolean) => {
@@ -224,5 +231,98 @@ describe('B-538-T02 quiet hours hold the lander messages', () => {
     now.quiet = false;
     await until(() => notices.length > 0);
     assert.deepEqual(notices, [LANDED]);
+  });
+});
+
+// Assumption (coordinator 2026-12-22): the owner who asks for a landing himself is awake, so its answer does not wait.
+describe('B-538-T02 the answer to a landing the owner asks for', () => {
+  for (const [code, words] of [
+    [1, /did not land/],
+    [3, /did not land/],
+    [9, /Delete that branch/],
+  ] as const)
+    it(`comes at once in quiet hours, at the level that reaches the phone (exit ${code})`, async () => {
+      const { notices, levels, now, pass, ask } = setup();
+      now.quiet = true;
+      await pass(1);
+      assert.deepEqual(notices, []);
+      await ask([7], code, 'train/7 is on the remote');
+      assert.equal(notices.length, 1, notices.join('\n'));
+      assert.match(notices[0]!, words);
+      assert.deepEqual(levels, ['important']);
+    });
+
+  it('that it landed comes at once too', async () => {
+    const { notices, levels, now, ask } = setup();
+    now.quiet = true;
+    now.merged = true;
+    await ask([7], 0);
+    assert.deepEqual(notices, [LANDED]);
+    assert.deepEqual(levels, ['important']);
+  });
+
+  it('also when NERV restarts while it lands', async () => {
+    const { notices, now, ask, restart } = setup();
+    now.quiet = true;
+    await ask([7], 10, 'another lander (PID 42) is landing #5');
+    assert.equal(notices.length, 1, notices.join('\n'));
+    now.merged = true;
+    writeFileSync(join(dir, 'tool.mjs'), 'process.exit(0);');
+    restart();
+    await until(() => notices.length > 1);
+    assert.deepEqual(notices.slice(1), [LANDED]);
+  });
+
+  it('a lander stopped by a signal without a word says so', { skip: process.platform === 'win32' }, async () => {
+    const { notices, ask } = setup();
+    await ask([7], 0, '');
+    assert.doesNotMatch(notices[0]!, /every PR landed/);
+    const second = setup();
+    await second.ask([7], 0, `process.kill(process.pid, 'SIGKILL')`);
+    assert.match(second.notices[0]!, /the lander was stopped/);
+  });
+});
+
+describe('B-538-T02 the Store gives its lander the quiet hours of config.json', () => {
+  it("holds the queue's wait in them, answers the owner at once, and says the wait when they end", async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-lander-quiet-'));
+    after(() => rmSync(home, { recursive: true, force: true }));
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString().slice(11, 16);
+    const config = (quietHours?: { from: string; until: string }) =>
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          port: 4317,
+          language: 'en',
+          timeZone: 'UTC',
+          models: {},
+          base: { id: 'NERV-01', name: 'NERV-01' },
+          codingRepos: [{ id: 'alpha', localPath: dir, defaultBranch: 'main' }],
+          watch: { triggers: [], ...(quietHours ? { quietHours } : {}) },
+        }),
+      );
+    config({ from: at(-3_600_000), until: at(3_600_000) });
+    const store = new Store(databasePath(home), undefined, { home });
+    try {
+      const said = () =>
+        (store.db.prepare('SELECT message FROM deliveries ORDER BY rowid').all() as { message: string }[]).map(
+          (d) => d.message,
+        );
+      // The fake gh answers nothing, so each PR waits: its review verdict cannot be read.
+      const lander = store.lander!;
+      lander.request({ repo: 'alpha', pr: 7, head: HEAD }, 'one', 'queue');
+      await lander.settled('alpha');
+      assert.deepEqual(said(), []);
+      lander.request({ repo: 'alpha', pr: 8, head: HEAD }, 'one');
+      await lander.settled('alpha');
+      assert.equal(said().length, 1, said().join('\n'));
+      assert.match(said()[0]!, /alpha#8/);
+      config();
+      lander.resume();
+      assert.equal(said().length, 2, said().join('\n'));
+      assert.match(said()[1]!, /alpha#7/);
+    } finally {
+      store.close();
+    }
   });
 });
