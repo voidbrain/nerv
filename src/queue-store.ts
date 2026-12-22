@@ -22,7 +22,7 @@ import {
   type PrWait,
 } from './queues.ts';
 import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
-import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
+import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -381,6 +381,12 @@ export class QueueStore {
     if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?').run(queue, step);
     return this.drafts(queue);
+  }
+
+  /** B-441-T02: a night queue with a confirmed batch, in its night now: the owner's allow to hear at night that work stands still. */
+  nightCovers(now: Date): boolean {
+    const t = now.getTime();
+    return this.nightPlans().some((n) => !!n.batch && nightAt(n, t) <= t);
   }
 
   /** F-170-T15: every night queue with its open batch and its drafts, as the forecast and the calendar read them. */

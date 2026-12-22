@@ -1023,16 +1023,18 @@ export class QueueSupervisor {
 
   /**
    * F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. F-249-T02:
-   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important, as NERV's own hold of a queue is.
+   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important, as NERV's own hold of a queue is. F-260-T03:
+   * the important one is said in quiet hours too while a night queue should be working, as the stall notices are.
    */
   private sayBusy(waiting: Waiting, now: Date): void {
     const t = now.getTime();
     if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t };
     const hold = this.busyHold;
     hold.seen = t;
-    if (t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
+    if (t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify) return;
     const level = t - hold.since >= QUEUE_HOLD_STUCK_MS ? 'important' : 'info';
     if (hold.said === 'important' || hold.said === level) return;
+    if (this.deps.quiet?.(now) && !(level === 'important' && this.store.nightCovers(now))) return;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
     this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level);
     hold.said = level;
