@@ -51,7 +51,7 @@ import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type St
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
-import { withTaken, type TakenSteps } from './step-taken.ts';
+import { TakenUnread, withTaken, type TakenSteps } from './step-taken.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -216,7 +216,14 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
-    takenUnread: (repo: string, why: string) => `the open PRs and claims of ${repo} cannot be read (${why})`,
+    takenUnread: (repo: string, e: unknown) =>
+      `the open PRs and claims of ${repo} cannot be read: ${
+        e instanceof TakenUnread && e.timedOut
+          ? 'GitHub did not answer in time'
+          : e instanceof TakenUnread && e.status
+            ? `GitHub answered HTTP ${e.status}`
+            : 'GitHub could not be asked'
+      }`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
@@ -308,7 +315,14 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
-    takenUnread: (repo: string, why: string) => `le PR aperte e le rivendicazioni di ${repo} non si leggono (${why})`,
+    takenUnread: (repo: string, e: unknown) =>
+      `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
+        e instanceof TakenUnread && e.timedOut
+          ? 'GitHub non ha risposto in tempo'
+          : e instanceof TakenUnread && e.status
+            ? `GitHub ha risposto HTTP ${e.status}`
+            : 'non è stato possibile interrogare GitHub'
+      }`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
@@ -1653,7 +1667,7 @@ export class QueueSupervisor {
         } catch (e) {
           st.waiting = next.waiting;
           st.causes = ['other'];
-          return void (st.wait = this.words.takenUnread(repo, e instanceof Error ? e.message : String(e)));
+          return void (st.wait = this.words.takenUnread(repo, e));
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));

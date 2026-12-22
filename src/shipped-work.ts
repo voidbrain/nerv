@@ -31,13 +31,16 @@ export class ShippedReader {
   private readonly gh: GhRun;
   private readonly now: () => number;
   private readonly deadlineMs: number;
+  private readonly docsToo: boolean;
   private readonly kept = new Map<string, Read & { at: number }>();
   private readonly pending = new Map<string, Promise<Read>>();
 
-  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS } = {}) {
+  /** `docsToo`: B-516-T01, a PR that changes only docs/ counts whoever opened it (the check before a start). */
+  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS, docsToo = false } = {}) {
     this.gh = gh;
     this.now = now;
     this.deadlineMs = deadlineMs;
+    this.docsToo = docsToo;
   }
 
   /**
@@ -104,6 +107,7 @@ export class ShippedReader {
         const list = prs
           .filter(
             (pr) =>
+              this.docsToo ||
               pr.files.some((f) => !f.path.startsWith('docs/')) ||
               (state === 'open' && pr.headRefName.startsWith('coding/')),
           )

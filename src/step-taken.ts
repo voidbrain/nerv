@@ -15,14 +15,28 @@ export interface TakenSteps {
   claims: ReadonlyMap<string, StepClaim>;
 }
 
-/** The open PRs and claims of voidbrain/`repo`; rejects with the reason when either cannot be read. */
+/** Why GitHub was not read, for the queue to say in the owner's language: no answer in time, an HTTP error, or neither. */
+export class TakenUnread extends Error {
+  readonly timedOut: boolean;
+  /** The HTTP status GitHub answered with, when it did. */
+  readonly status: string | undefined;
+  constructor(detail: string, timedOut = false) {
+    super(detail);
+    this.status = /HTTP (\d{3})/.exec(detail)?.[1];
+    this.timedOut = timedOut;
+  }
+}
+
+/** The open PRs and claims of voidbrain/`repo`; rejects with TakenUnread when either cannot be read. */
 export async function readTaken(repo: string, gh: GhRun = ghLater): Promise<TakenSteps> {
-  // A reader of its own: the freeze's keeps an answer for ten minutes, too long for a PR just opened.
+  // A reader of its own: the freeze's keeps an answer for ten minutes, too long for a PR just opened, and passes over
+  // docs-only PRs. Its deadline comes before gh's own 10 s limit, so a slow list reads as a timeout.
   const [open, claims] = await Promise.all([
-    new ShippedReader(gh, { deadlineMs: 10_000 }).readOpen([repo]),
+    new ShippedReader(gh, { deadlineMs: 8_000, docsToo: true }).readOpen([repo]),
     readClaims(repo, gh),
   ]);
-  if (open.unread.length) throw new Error(open.unread[0]!.why);
+  const unread = open.unread[0]?.why;
+  if (unread !== undefined) throw new TakenUnread(unread, unread.includes('did not answer'));
   return { prs: open.sources, claims };
 }
 
@@ -36,9 +50,10 @@ async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClai
       'Accept: application/vnd.github.raw',
     ]);
   } catch (e) {
-    const why = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
+    const { stderr, message, killed } = e as { stderr?: string; message: string; killed?: boolean };
+    const why = String(stderr || message).split('\n')[0]!;
     if (why.includes('HTTP 404')) return new Map(); // no claims branch: nothing is claimed
-    throw new Error(why.slice(0, 120));
+    throw new TakenUnread(why.slice(0, 120), killed);
   }
   const { claims } = JSON.parse(text) as {
     claims: { task: string; owner: string; branch?: string; state: string; expires: number }[];
