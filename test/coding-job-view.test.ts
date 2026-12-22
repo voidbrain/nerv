@@ -94,6 +94,59 @@ describe('F-090-T11 coding job view data', () => {
     );
   });
 
+  // B-565: the page shows these as it shows the raw output, so secrets are hidden in them too. All are invented.
+  it('hides secrets in the diff, the rendered docs, the comments and the file names', () => {
+    const { repoPath, worktree, jobId } = makeJob();
+    const secret = 'ghp_inventedINVENTED0123456789ABCD';
+    const key = ['-----BEGIN PRIVATE KEY-----', 'inventedINVENTED', '-----END PRIVATE KEY-----'].join('\n');
+    writeFileSync(
+      join(worktree, 'config.ts'),
+      `export const user = 'shown';\nconst API_KEY = '${secret}';\n/*\n${key}\n*/\n`,
+    );
+    writeFileSync(join(worktree, 'docs', 'notes.md'), `# Shown\n\n{"password": "invented INVENTED"} and ${secret}\n`);
+    writeFileSync(join(worktree, 'docs', `${secret}.md`), '# Named\n');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', 'secrets');
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const gh: GhRunner = () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', comments: [{ body: `see ${secret}` }], reviews: [] });
+    const view = readCodingJobView(loc, gh);
+    assert.doesNotMatch(JSON.stringify(view), /INVENTED/);
+    assert.match(view.diff, /\+export const user = 'shown';/);
+    assert.ok(view.docs.some((d) => d.path === 'docs/notes.md' && d.html.startsWith('<h1>Shown</h1>')));
+    assert.ok(view.docs.some((d) => d.path === 'docs/[redacted].md' && d.html === '<h1>Named</h1>'));
+    assert.ok(view.changedFiles.includes('docs/[redacted].md') && view.files.includes('docs/[redacted].md'));
+  });
+
+  it('hides a secret where a long diff or document is cut', () => {
+    const { repoPath, worktree, jobId } = makeJob();
+    const secret = 'ghp_inventedINVENTED0123456789ABCD';
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    // The cut falls inside the secret, so what is left of it looks like no secret.
+    writeFileSync(join(worktree, 'docs', 'notes.md'), `${'word '.repeat(52_425)}\n\n${secret}\n`);
+    writeFileSync(join(worktree, 'a.txt'), '');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', 'long');
+    const before = readCodingJobView(loc, () => '{}').diff.indexOf('diff --git a/docs');
+    const line = `${'x'.repeat(99)}\n`;
+    for (let extra = 0; extra < 100; extra += 20) {
+      // Past the limit: lines, then the secret around the 512 KB mark.
+      const lines = Math.floor((512 * 1024 - before - 400) / 101);
+      writeFileSync(
+        join(worktree, 'a.txt'),
+        line.repeat(lines) +
+          'y'.repeat(extra) +
+          `\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n` +
+          line.repeat(20),
+      );
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', `long ${extra}`);
+      const view = readCodingJobView(loc, () => '{}');
+      assert.match(view.diff, /\[diff truncated\]/);
+      assert.doesNotMatch(view.diff + view.docs[0]!.html, /ghp_/, `${extra}`);
+    }
+  });
+
   it('reports no PR when gh finds none', () => {
     const { repoPath, jobId } = makeJob();
     const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
