@@ -318,10 +318,11 @@ export class StoreSorties {
       throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
     let applied = this.host.ledger.decide(id, decision, source);
     const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
-    // B-536: NERV can stop between recording an approval and running it. Only a repeated Approve may then run it; any
-    // other answer withdraws it, so nothing runs now or later.
+    // B-536: an approval can be recorded and its action not run yet: NERV stopped in between, or the resumed request has
+    // not made an outside tool's call. Any answer but Approve then withdraws it, so nothing runs now or later.
+    if (decision !== 'approve' && action && !action.used && this.host.ledger.withdraw(id, decision, source))
+      applied = { decision };
     const unrun = action && !action.used && hasExecutor(action.tool) ? action : undefined;
-    if (unrun && decision !== 'approve' && this.host.ledger.withdraw(id, decision, source)) applied = { decision };
     if (laneCard && applied.decision === 'reject')
       this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));
     if (decision === 'approve' && applied.decision === 'approve' && applied.grantId && unrun) {
