@@ -154,7 +154,10 @@ test('closing a terminal ends what its hang-up handler starts and what an exited
   };
   // $1 names the file its process ID goes to; it ignores the hang-up.
   writeFileSync(join(home, 'deaf.sh'), 'trap "" HUP; sleep 300 & echo $! > "$1"');
-  writeFileSync(join(home, 'handler.sh'), 'trap "/bin/sh deaf.sh late; exit" HUP; echo $$ > ready; while :; do sleep 0.1; done');
+  writeFileSync(
+    join(home, 'handler.sh'),
+    'trap "/bin/sh deaf.sh late; exit" HUP; echo $$ > ready; while :; do sleep 0.1; done',
+  );
   const run = (...command: string[]) =>
     host.send({ type: 'open', id: command[1]!, cwd: home, command: ['/bin/sh', ...command], env, cols: 80, rows: 24 });
   run('handler.sh');
