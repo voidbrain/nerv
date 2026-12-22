@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2412,
+      "note": "recorded"
+    }
+  ],
+  "id": "F-256-T11",
+  "title": "A covered run of a scheduled coding job starts, is counted once and tells the owner",
+  "goal": "A covered run of a scheduled coding job starts, is counted once and tells the owner",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first. A join test through the gate: a due covered run starts one job with exactly the approved arguments; a Casper reject ends it as \"refused\" with the reason and no card, and no Casper answer gives a card for that one run; the deny list, the 90 % rule, the daily and total money, a drain and a base that is not the active main one each start nothing",
+    "The checks before Casper's vote run again in the transaction that writes the row: with a fake Casper that answers late, a takeover, a drain, a Stop, a changed schedule and spent money in between each start nothing",
+    "The approval stands in for the owner only through laneCover, never grantApproved: a start whose card has any other reason than Pattern Blue's is not covered",
+    "On the paid API a run starts only if the money left, of the total and of the day, covers the job's whole cap",
+    "Stop, pause and delete cancel a resume waiting for a usage limit (src/session-limit-resume.ts); a resume after the approval ended, after its last date or on a base that is not the active main one does not start; a resume of a live run uses no other time",
+    "Counted once: a restart between the row and the start, two overlapping ticks, a retry and a takeover never give an extra run; a skipped time is not added at the end; nothing runs after the last date",
+    "The schedule mark on a start is refused from a request body, a model and another base. coding.push_pr, a package install, a follow-up and a PR approval of such a job still ask their own card",
+    "Notices \"run 2 of 4\" for start and end; two failures in a row pause the schedule and end the approval with one important notice; the next card comes 24 hours before its first run, never in quiet hours; \"not approved in time\" and \"Ask again\" as designed",
+    "A fresh-context security review approves the PR before it lands"
+  ],
+  "dependsOn": [
+    "F-256-T10"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "concurrency-control",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "5.5 h agent",
+    "basis": "Estimated 2026-12-22 at 4 h; 5.5 h the same day after the security review. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 5.5
+  }
+}

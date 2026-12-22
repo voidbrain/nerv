@@ -23,10 +23,11 @@
   "id": "F-256-T02",
   "title": "Owner: approve the schedule design",
   "goal": "Owner: approve the schedule design",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner answers the design note's open questions; the answers are recorded with their words, and steps change only as the answers require",
-    "The design page docs/design/F-256.md (written in F-256-T01) is what the owner reads; ownerLink moves to it once it exists"
+    "The owner answers the design note's one question (approve every run of a scheduled coding job, or several runs with one card); the answer is recorded with his words, and steps change only as it requires",
+    "The design page docs/design/F-256.md (written in F-256-T01) is what the owner reads; ownerLink moves to it once it exists",
+    "Owner, 2026-12-22 in chat: \"2\" = one card covers several runs of a scheduled coding job, not a card for each run. Recorded in docs/design/F-256.md; F-256-T10 and F-256-T11 added, F-256-T03, T04, T06 and T08 changed."
   ],
   "dependsOn": [
     "F-256-T01"
@@ -42,10 +43,10 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-12-21. Not a measurement.",
-    "reviewed": "2026-12-21",
+    "reviewed": "2026-12-22",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
-  "ownerLink": "docs/work/records/F-256.md#notes"
+  "ownerLink": "docs/design/F-256.md#questions-for-the-owner-f-256-t02"
 }

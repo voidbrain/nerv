@@ -12,7 +12,9 @@
   "dependsOn": [
     "B-493-T05",
     "B-493-T06",
-    "B-493-T09"
+    "B-493-T09",
+    "B-493-T10",
+    "B-493-T11"
   ],
   "resources": [
     "AGENTS.md"
@@ -43,6 +45,10 @@
     {
       "pr": 2354,
       "note": "recorded"
+    },
+    {
+      "pr": 2383,
+      "note": "now waits on B-493-T10 and B-493-T11"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-163",
   "title": "PWA base fallback and base switcher",
   "goal": "The phone keeps working when its base is off",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner request 2026-12-02.",
     "Built to docs/decisions/base-addresses.md, accepted 2026-12-21 (F-163-T06): each base announces its https dashboard origin in its signed Kaji heartbeat, validated on receipt; GET /api/bases gains the optional dashboard field; the phone caches the last list it read; an unauthenticated GET /api/alive (base id only, CORS limited to known base origins, no credentials) checks a base is up",
@@ -59,6 +59,10 @@
     {
       "pr": 2229,
       "note": "offer-only scope"
+    },
+    {
+      "pr": 2247,
+      "note": "opened by NERV"
     }
   ]
 }
