@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { delimiter, join, relative } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { detachJobHead } from '../src/coding-job.ts';
 import { JOB_RULES, jobCommandVerdict, jobSandbox, jobToolchainReads } from '../src/job-commands.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-job-commands-'));
@@ -160,11 +161,14 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
       git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
       const job = join(base, 'repo.worktrees', 'job-b390');
       git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+      detachJobHead(job); // B-452-T03: as before a run, which the sandbox is for
       git('worktree', 'add', '-q', '-b', 'coding/other', join(base, 'repo.worktrees', 'job-other'));
+      detachJobHead(join(base, 'repo.worktrees', 'job-other'));
       git('worktree', 'add', '-q', '-b', 'owner', join(repo, '.claude', 'worktrees', 'owner'));
       const { allowWrite, denyWrite } = jobSandbox(job, {}).filesystem;
       const common = join(repo, '.git');
-      const own = join(common, 'worktrees', 'job-b390');
+      const own = join(common, 'nerv-runs', 'job-b390');
+      const registered = join(common, 'worktrees', 'job-b390');
       // Claude Code lets a linked worktree's commands write the whole common Git folder on its own (checked 2026-12-14
       // with the bundled CLI): only the denials keep it out.
       const writable = (p: string) =>
@@ -177,7 +181,9 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
         join(own, 'index.lock'),
         join(own, 'HEAD'),
         join(own, 'logs', 'HEAD'),
-        join(own, 'reftable', 'tables.list'),
+        join(own, 'HEAD.lock'),
+        join(own, 'ORIG_HEAD'),
+        join(own, 'COMMIT_EDITMSG'),
       ])
         assert.ok(writable(p), `${p} is writable`);
       for (const p of [
@@ -192,6 +198,13 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
         join(own, 'commondir'),
         join(own, 'config.worktree'),
         join(own, 'gitdir'),
+        join(own, 'config'),
+        join(own, 'reftable', 'tables.list'),
+        // B-452-T03: the registered admin folder, which every git process of the repository reads.
+        ...['HEAD', 'HEAD.lock', 'index', 'logs/HEAD', 'commondir', 'gitdir', 'objects/ab/cdef'].map((f) =>
+          join(registered, f),
+        ),
+        join(common, 'nerv-runs', 'job-other', 'HEAD'),
         join(common, 'worktrees', 'job-other', 'commondir'),
         join(common, 'worktrees', 'job-other', 'index'),
         join(common, 'worktrees', 'owner', 'config.worktree'),
@@ -220,6 +233,7 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
       git('branch', 'keep');
       const job = join(base, 'repo.worktrees', 'job-b390');
       git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+      detachJobHead(job); // B-452-T03: as before a run, which the sandbox is for
       git('pack-refs', '--all');
       const { denyWrite } = jobSandbox(job, {}).filesystem;
       const heads = join(repo, '.git', 'refs', 'heads');
@@ -288,6 +302,26 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
   });
 });
 
+describe("B-452-T03: the job's .git file names its run folder", unixOnly, () => {
+  it('refuses to sandbox a job whose .git file names the registered admin folder', () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
+    try {
+      const repo = join(base, 'repo');
+      const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
+      const job = join(base, 'repo.worktrees', 'job-b452');
+      git('worktree', 'add', '-q', '-b', 'coding/b452', job);
+      detachJobHead(job);
+      assert.doesNotThrow(() => jobSandbox(job, {}));
+      writeFileSync(join(job, '.git'), `gitdir: ${join(repo, '.git', 'worktrees', 'job-b452')}\n`);
+      assert.throws(() => jobSandbox(job, {}), /\.git file/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
 describe(
   'B-390-T02: a job reads only its own admin folder and the shared Git objects, refs and config',
   unixOnly,
@@ -301,10 +335,12 @@ describe(
         git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
         const job = join(base, 'repo.worktrees', 'job-b390');
         git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+        detachJobHead(job); // B-452-T03: as before a run, which the sandbox is for
         git('worktree', 'add', '-q', '-b', 'coding/other', join(base, 'repo.worktrees', 'job-other'));
         const { allowRead } = jobSandbox(job, {}).filesystem;
         const common = join(repo, '.git');
-        const own = join(common, 'worktrees', 'job-b390');
+        const own = join(common, 'nerv-runs', 'job-b390');
+        const registered = join(common, 'worktrees', 'job-b390');
         const readable = (p: string) => allowRead.some((a) => !relative(a, p).startsWith('..'));
         for (const p of [
           join(job, 'src', 'a.ts'),
@@ -318,6 +354,8 @@ describe(
         ])
           assert.ok(readable(p), `${p} is readable`);
         for (const p of [
+          join(registered, 'index'),
+          join(common, 'nerv-runs', 'job-other', 'index'),
           join(common, 'worktrees', 'job-other', 'index'),
           join(common, 'worktrees', 'job-other', 'objects', 'ab', 'cdef'),
           join(common, 'worktrees', 'job-other', 'HEAD'),
@@ -342,6 +380,7 @@ describe(
         git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
         const job = join(home, '.nerv-app', 'repo.worktrees', 'job-b390');
         git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+        detachJobHead(job); // B-452-T03: as before a run, which the sandbox is for
         const { allowRead } = jobSandbox(job, { HOME: home, PATH: '/usr/bin' }).filesystem;
         assert.ok(!allowRead.some((a) => !relative(join(repo, '.git'), a).startsWith('..')));
         assert.ok(!allowRead.some((a) => !relative(a, join(repo, '.git', 'objects')).startsWith('..')));

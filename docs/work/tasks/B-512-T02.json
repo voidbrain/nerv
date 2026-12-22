@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-512-T02",
+  "parent": "B-512",
+  "title": "Failing test first, then a Codex limit hit by a job started by hand reaches the header",
+  "goal": "Failing test first, then a Codex limit hit by a job started by hand reaches the header",
+  "status": "planned",
+  "acceptance": [
+    "A Codex job started by hand (chat, lane or the Coding page, no queue) that fails on its usage limit shows in the header as one of a queue does: when it was hit and its reset, or 'reset unknown' (en, it); the newer of it and the last reading wins, and a later Codex job that gets through ends it, also after a service restart. Failing test first across the join: job end, stored cause, GET /api/usage. Found in the review of #2395 (2026-12-22): only queue jobs keep their failure's cause (queue_jobs)."
+  ],
+  "dependsOn": [
+    "B-512-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2406,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

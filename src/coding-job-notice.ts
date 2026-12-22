@@ -6,6 +6,7 @@ export const CODING_OUTCOMES = ['done', 'failed', 'waiting', 'skipped', 'stopped
 export type CodingJobOutcome = (typeof CODING_OUTCOMES)[number];
 
 import type { Actor } from './actor.ts';
+import { queueName } from './queue-runs.ts';
 
 export interface CodingJobNotice {
   outcome: CodingJobOutcome;
@@ -36,9 +37,6 @@ const WORDS = {
 
 const escape = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-// TODO(B-448, #1941): use its queueName formatter once it lands; Q-0N until then.
-const queueName = (n: number) => `Q-${String(n).padStart(2, '0')}`;
 
 const prNumber = (url: string) => /\/pull\/(\d+)/.exec(url)?.[1];
 
