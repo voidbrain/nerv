@@ -181,7 +181,8 @@ export class AppRunner {
         now = await appRow(this.place, this.probes, app, this.work(id));
       }
       const why = how.by === 'tap' ? 'by a tap' : 'after its time without use';
-      this.#log(id, `${done ? 'stopped' : 'did not stop'} ${why}: ${now.state}`);
+      // The idle stop tries every minute, so src/apps-idle.ts writes its failures, once.
+      if (done || how.by === 'tap') this.#log(id, `${done ? 'stopped' : 'did not stop'} ${why}: ${now.state}`);
       return done ? { status: 200, row: now } : { status: 502, row: now, error: 'It did not stop in 30 seconds.' };
     });
   }

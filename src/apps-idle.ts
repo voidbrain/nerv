@@ -1,6 +1,6 @@
 import type { AppHealth } from './apps-state.ts';
 import type { AppRunner } from './apps-launchd.ts';
-import { appPort, idleMinutes, readApps } from './apps.ts';
+import { appPort, idleMinutes, logApp, readApps } from './apps.ts';
 
 const LOOK_EVERY_MS = 60_000;
 /** A longer gap between two looks: the Mac slept, or its clock was moved. */
@@ -22,6 +22,8 @@ export class IdleWatch {
   readonly #runner: AppRunner;
   #looked: number | undefined;
   #looking = false;
+  /** Per app, the last trouble written to the log: the same one is not written every minute. */
+  readonly #trouble = new Map<string, string>();
 
   constructor(runner: AppRunner) {
     this.#runner = runner;
@@ -41,13 +43,30 @@ export class IdleWatch {
         const minutes = idleMinutes(entry);
         if (minutes === null) continue;
         const health = await probes.health(appPort(entry.app.address), entry.id);
-        if (health && isIdle(health, minutes, probes.now()))
-          await this.#runner.stop(entry.id, { by: 'idle', lookedAt: at }).catch(() => {}); // the next minute tries again
+        if (health && isIdle(health, minutes, probes.now())) await this.#stop(entry.id, at);
+        else this.#trouble.delete(entry.id);
       }
     } catch {
       // apps.json cannot be read: the page and `nerv apps` say so; nothing is stopped.
     } finally {
       this.#looking = false;
+    }
+  }
+
+  /** What fails is tried again the next minute. */
+  async #stop(id: string, lookedAt: number): Promise<void> {
+    let trouble: string | undefined;
+    try {
+      const { status, row } = await this.#runner.stop(id, { by: 'idle', lookedAt });
+      if (status === 409) return; // in use again, or its lock is held
+      if (status !== 200) trouble = `did not stop after its time without use: ${row?.state}`;
+    } catch (e) {
+      trouble = `not stopped after its time without use: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    if (trouble === undefined) this.#trouble.delete(id);
+    else if (this.#trouble.get(id) !== trouble) {
+      this.#trouble.set(id, trouble);
+      logApp(this.#runner.place.home, id, trouble, this.#runner.probes.now());
     }
   }
 

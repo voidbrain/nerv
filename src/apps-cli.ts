@@ -7,6 +7,7 @@ import {
   checkRoom,
   checkSite,
   inspectApp,
+  isIdleTime,
   logApp,
   readApps,
   writeApps,
@@ -153,18 +154,15 @@ async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<vo
 
 /** F-265-T06: how long an on-demand app may stay unused; the card has no control for it. */
 function setIdle(io: AppsTerminal, id: string, time: string): void {
-  if (time !== 'always' && !(/^[1-9]\d{0,3}$/.test(time) && Number(time) <= 1440))
-    throw new Error('Give the minutes without use, 1 to 1440, or always.');
+  if (time !== 'always' && !(/^[1-9]\d*$/.test(time) && isIdleTime(Number(time))))
+    throw new Error('Give the minutes without use, 3 to 1440, or always.');
   const apps = readApps(io.place.home);
   const entry = apps.get(id);
   if (entry?.kind !== 'mac') throw new Error(`No app ${id} on this Mac: nerv apps lists them.`);
   if (time !== 'always' && entry.app.runs === 'always')
     throw new Error(`${entry.app.name} is always on: macOS starts it at every login, so NERV does not stop it.`);
   writeApps(io.place.home, apps.set(id, { ...entry, idleMinutes: time === 'always' ? null : Number(time) }));
-  const what =
-    time === 'always'
-      ? 'stays on until you stop it'
-      : `stops after ${time} minute${time === '1' ? '' : 's'} without use`;
+  const what = time === 'always' ? 'stays on until you stop it' : `stops after ${time} minutes without use`;
   io.print(`${entry.app.name} ${what}${logged(io, id, `${what}, set in a terminal`)}.`);
 }
 

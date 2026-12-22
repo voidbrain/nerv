@@ -23,6 +23,9 @@ import { parseAgentFile, type AgentValue } from './apps-plist.ts';
  */
 export const APPS_FILE = 'apps.json';
 export const IDLE_MINUTES = 30;
+/** A visible page reports its use once a minute: from three minutes on, one lost report ends nothing. */
+export const isIdleTime = (minutes: unknown): boolean =>
+  Number.isInteger(minutes) && Number(minutes) >= 3 && Number(minutes) <= 1440;
 
 /** Where things are on this machine; tests give a scratch home. */
 export interface AppsPlace {
@@ -421,7 +424,7 @@ function checkEntry(value: unknown): AppEntry {
     ![e.current, e.previous ?? 'app'].every((f) => typeof f === 'string' && FOLDER.test(f)) ||
     typeof e.fingerprint !== 'string' ||
     !/^[0-9a-f]{64}$/.test(e.fingerprint) ||
-    !(idle === undefined || idle === null || (Number.isInteger(idle) && Number(idle) >= 1 && Number(idle) <= 1440))
+    !(idle === undefined || idle === null || isIdleTime(idle))
   )
     throw new Error(`${id} has a wrong value.`);
   return value as unknown as MacApp;
