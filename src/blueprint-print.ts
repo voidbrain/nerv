@@ -346,7 +346,8 @@ async function preparePlate(
             ? { others: plate.slice(1).map((p, i) => ({ ...identity(files[i + 1]!), copies: p.copies })) }
             : {}),
         },
-        material: `${material}${colour}`,
+        material,
+        ...(drone.colour ? { colour: drone.colour } : {}),
         externalSpool,
         label: { parts: what, drone: who },
       },

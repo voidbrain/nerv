@@ -4,9 +4,9 @@
   "parent": "B-497",
   "title": "Failing test first: a Blueprint print of a coloured drone starts, its material not refused as 'TPU, black'",
   "goal": "Failing test first: a Blueprint print of a coloured drone starts, its material not refused as 'TPU, black'",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "finishPrintPart gives printer.start the bare material (TPU) the sliced file names, not the material with the drone's colour (src/blueprint-print.ts makes 'TPU, black'), so an approved print of a drone with a colour starts on the fake printer; the colour still shows in the reply; the B-497-T01 test that expects 'TPU, black' changes with the reason said."
+    "finishPrintPart gives printer.start the bare filament type the sliced file names (TPU; ASA Aero as ASA-AERO), never the material with the drone's colour, so an approved print of a drone with a colour starts on the fake printer; the material check stays exact, for the file and for the spool. The colour is its own value on the card (`colour`), only when it is one known colour word in English or Italian and only for a base that says print-colour-v1; any other colour text stays off the card and the print still starts. The reply still names the colour. The B-497-T01 test that expected 'TPU, black' changed because that value could never start a print."
   ],
   "dependsOn": [
     "B-497-T01"
@@ -23,7 +23,9 @@
     "test/print-transfer.test.ts",
     "docs/work/records/B-497.md",
     "docs/work/tasks/B-497-T05.json",
-    "docs/decisions/bambu-print-handoff.md"
+    "docs/decisions/bambu-print-handoff.md",
+    "src/store-sorties.ts",
+    "test/kaji-link.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
