@@ -109,7 +109,7 @@ test('the now line stays put while each read arrives and on a refresh', { timeou
           await settle();
           const before = await now();
           await evaluate('letGo()');
-          await until(`${river}.querySelectorAll('.bx-lb-train li').length === 2`, 15000);
+          await until(`!!${river}.querySelector('.bx-lb-train')`, 15000);
           await settle();
           moved[`${width} ${read}`] = Math.round((await now()) - before);
         }
@@ -136,3 +136,60 @@ test('the now line stays put while each read arrives and on a refresh', { timeou
     fixture.close();
   }
 });
+
+// F-238-T04 (owner 2026-12-22): on opening the River waits for its first landing read, at most a second, so the trains
+// and landers are in view from the start; a slower read never moves the page.
+test(
+  'the River opens with its landers in view, and without them when the read is slow',
+  { timeout: 180000 },
+  async () => {
+    const fixture = await riverMock({
+      language: 'en',
+      clock: CLOCK,
+      landers: [{ repo: 'alpha', prs: [31] }],
+      prs: [waits(31)],
+    });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: GATE });
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1036,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        const river = `document.querySelector('[data-testid="wg-river"]')`;
+        const top = (/** @type {string} */ sel) =>
+          evaluate(`${river}.querySelector('${sel}').getBoundingClientRect().top`);
+        await fixture.open(b, 'step-landings');
+        await until(`!!${river}.querySelector('.bx-lb-train')`, 10000);
+        await new Promise((done) => setTimeout(done, 700));
+        assert.ok((await top('.bx-lb-train')) >= (await top('.bx-rv-scroll')), 'the train is in view');
+        // `open` waits for the batches: they are drawn while the landing read is still held.
+        await fixture.open(b, 'landing-zone');
+        assert.equal(await evaluate(`!!${river}.querySelector('.bx-lb-train')`), false);
+        assert.equal(await evaluate(`!!${river}.querySelector('[data-testid="rv-reading"]')`), false);
+        // The Agenda's train line asks for the landing board: a read that comes late scrolls to it, but never once the
+        // reader has pressed a key or scrolled.
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `(() => { const go = Element.prototype.scrollIntoView; window.jumps = 0; Element.prototype.scrollIntoView = function (o) { if (this.dataset?.testid === 'rv-board') window.jumps++; return go.call(this, o); }; })();`,
+        });
+        const origin = await evaluate('location.origin');
+        const jumps = [];
+        for (const pressed of [false, true]) {
+          await page('Page.navigate', { url: origin + '/workshop?river=landing' });
+          await until(`!!${river}?.querySelector('bx-batch-band')`, 15000);
+          if (pressed) await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))`);
+          await evaluate('letGo()');
+          await until(`!!${river}.querySelector('.bx-lb-train')`, 10000);
+          await new Promise((done) => setTimeout(done, 500));
+          jumps.push(await evaluate('jumps'));
+        }
+        assert.deepEqual(jumps, [1, 0]);
+      });
+    } finally {
+      fixture.close();
+    }
+  },
+);

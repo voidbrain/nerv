@@ -17,6 +17,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { formatDate } from '../src/dates.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 // B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
@@ -318,6 +319,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             words.groups[0],
           );
           assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-tools"] select').length`), 0);
+          // F-238-T07: the River opens compact, one box per step under the bar; Stack all opens every card.
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-stack').length`), 0, 'compact at first');
+          assert.equal(
+            await evaluate(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length`),
+            10,
+          );
+          assert.ok(await evaluate(`!!${river}.querySelector('[data-batch-id="q1-b1"] bx-meter')`), 'the bar stays');
+          await stackAll({ evaluate, until });
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
           // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now
@@ -365,28 +374,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `the claimed step says it runs: ${JSON.stringify(q1)}`,
           );
           assert.equal((await evaluate(cards('q1-b2'))).length, 3, 'the queued batch lists its steps too');
-          // F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) folds its whole queue, as the queue head's did.
+          // F-238-T07 (compact-1440.png, owner "add button each card"): a band's Stack toggle folds that batch alone.
           const toggle = (b) => `${river}.querySelector('[data-batch-id="${b}"] .bx-bb-stack-toggle')`;
-          assert.equal(
-            await evaluate(`${toggle('q1-b1')}.getAttribute('aria-pressed')`),
-            'true',
-            'steps shown by default',
-          );
+          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          const keptOpen = () =>
+            evaluate(`JSON.parse(localStorage.getItem('nerv.river.openCards')).includes('Q-01·1')`);
+          assert.equal(await evaluate(`${toggle('q1-b1')}.getAttribute('aria-pressed')`), 'true');
+          assert.equal(await keptOpen(), true, 'kept on this device');
           await evaluate(`${toggle('q1-b1')}.click()`);
           await until(`${cards('q1-b1')}.length === 0`, 5000);
-          assert.equal((await evaluate(cards('q1-b2'))).length, 0, 'the whole queue folds');
+          assert.ok((await evaluate(cards('q1-b2'))).length > 0, 'the next batch of the queue stays open');
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
           assert.ok((await evaluate(cards('q2-b1'))).length > 0, 'the other queue keeps its steps');
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[1]', 'kept on this device');
-          // All steps, a switch in the river's toolbar, shows every queue's steps, and folds every queue again.
-          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          assert.equal(await keptOpen(), false, 'kept on this device');
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').textContent.trim()`),
-            words.stackAll,
+            await evaluate(`${all}.getAttribute('aria-pressed')`),
+            'false',
+            'Stack all: not every card is open',
           );
+          assert.equal(await evaluate(`${all}.textContent.trim()`), words.stackAll);
           await evaluate(`${all}.click()`);
           await until(`${toggle('q1-b1')}?.getAttribute('aria-pressed') === 'true'`, 5000);
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[]');
+          assert.equal(await keptOpen(), true);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue with its steps');
           await evaluate(`${all}.click()`);

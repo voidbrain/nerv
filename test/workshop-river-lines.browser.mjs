@@ -17,6 +17,7 @@ import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 
 const id = (n) => `F-001-T${String(n).padStart(2, '0')}`;
 const step = (n, over = {}) => ({
@@ -238,6 +239,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
             15000,
           );
+          await stackAll({ evaluate, until });
           await rule('step cards in the bands');
           // B-343-T02 (🧱 Bricks:B-052-T01, 0.30.0): the lines follow a live switch of All steps, no reload: folded to
           // their batch cards (the look where the pool sits highest), then the step cards again; no stale paths.

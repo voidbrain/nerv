@@ -989,7 +989,7 @@ export const messages = {
     rvRunFirst: 'prima {steps}',
     rvRunCap: 'tetto ${cap} · spesi ${spent}',
     rvRunStepNow: '{step} ora',
-    rvNoteNext: '{step} ~{time}',
+    rvNoteNext: 'poi {step} ~{time}',
     rvNoteWaits: 'aspetta {batches}',
     // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
     rvPrWait: 'In attesa: le unioni recuperano · {repo} ha {n} PR pronte (limite {limit})',
@@ -2629,7 +2629,7 @@ export const messages = {
     rvRunFirst: 'first {steps}',
     rvRunCap: 'cap ${cap} · spent ${spent}',
     rvRunStepNow: '{step} now',
-    rvNoteNext: '{step} ~{time}',
+    rvNoteNext: 'next {step} ~{time}',
     rvNoteWaits: 'waits on {batches}',
     // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
     rvPrWait: 'Waiting: merging catches up · {repo} has {n} ready PRs (limit {limit})',

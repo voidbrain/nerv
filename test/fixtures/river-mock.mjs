@@ -12,6 +12,20 @@ import { makeServer } from '../../src/server.ts';
 import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
+ * F-238-T07: opens every card, as the toolbar's Stack all does; the River itself opens compact.
+ * @param {{ evaluate: Function, until: Function }} b
+ */
+export async function stackAll({ evaluate, until }) {
+  await until(`!!document.querySelector('[data-testid="wg-river"] bx-batch-band')`, 15000);
+  const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+  const closed = `[...document.querySelectorAll('[data-testid="wg-river"] :is(.bx-bb-stack-toggle, .bx-lb-stack)[aria-pressed="false"]')]`;
+  // Under 900 px Stack all is in the ⋯ menu: there each card's own button.
+  if (await evaluate(`!${all}`)) await evaluate(`${closed}.forEach((x) => x.click())`);
+  else if ((await evaluate(`${all}.getAttribute('aria-pressed')`)) !== 'true') await evaluate(`${all}.click()`);
+  await until(`${closed}.every((x) => x.closest('[data-zone="past"]'))`, 5000);
+}
+
+/**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
  * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const SHOTS = process.env.RIVER_SHOTS;
 const CLOCK = pinClock();
@@ -189,6 +189,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fixture.open(b);
           await evaluate(AXE_SOURCE);
           await until(`${board}?.querySelectorAll('[data-row="landers"]').length === 3`, 15000);
+          await stackAll({ evaluate, until });
           await new Promise((done) => setTimeout(done, 500));
           const shot = async (/** @type {string} */ name) => {
             if (SHOTS)
@@ -244,8 +245,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Owner 2026-12-22, on real data: nothing that matters is cut, a card says its step's ID without the project
           // its icon stands for (the hover and the accessible name say it), and no words stand over a batch.
-          const cut = `[...document.querySelectorAll('[data-testid="wg-river"] :is([data-batch-id$="-b1"] .bx-bb-meta, .bx-sc-meta-text, [data-row="landers"] .bx-lb-head > *)')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.1; }).map((e) => e.textContent.trim())`;
-          assert.deepEqual(await evaluate(cut), [], 'cut');
+          const cut = `[...document.querySelectorAll('[data-testid="wg-river"] :is([data-batch-id$="-b1"] .bx-bb-meta, .bx-sc-meta-text, [data-row="landers"] .bx-lb-head > *)')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.1; })`;
+          // A lander's name alone may give way to its count (🧱 Bricks, beside the Stack button); its hover says it whole.
+          const lost = `${cut}.filter((e) => !(e.matches('.bx-lb-name') && e.textContent.replace(/\\s+/g, ' ').trim().endsWith(e.title))).map((e) => e.textContent.trim())`;
+          assert.deepEqual(await evaluate(lost), [], 'cut');
           const cards = await evaluate(
             `[...document.querySelectorAll('[data-testid="wg-river"] [data-batch-id="q3-b1"] bx-step-card button')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), c.title.split(' ')[0], c.getAttribute('aria-label').split(' · ')[0]])`,
           );

@@ -832,8 +832,14 @@ export class RiverView {
     void this.viewsStore.read();
     // F-191-T13: the agenda's train line: once a train in flight is drawn, the landing board scrolls into view.
     let landed = false;
+    // Once the reader has scrolled or pressed a key, the view is theirs: a late read never moves it.
+    const acted = () => (landed = true);
+    const left = new AbortController();
+    this.destroyRef.onDestroy(() => left.abort());
+    for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown'])
+      document.addEventListener(type, acted, { capture: true, once: true, signal: left.signal });
     effect(() => {
-      if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
+      if (landed || !this.atLanding() || !this.opened() || !this.trains().some((x) => !x.landed)) return;
       landed = true;
       afterNextRender(
         () => this.host.nativeElement.querySelector('[data-testid="rv-board"]')?.scrollIntoView({ block: 'start' }),
@@ -841,8 +847,14 @@ export class RiverView {
       );
     });
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
+    const media = matchMedia('(min-width: 900px)');
+    afterNextRender(() => {
+      const widen = () => this.wide.set(media.matches);
+      media.addEventListener('change', widen);
+      widen();
+      this.destroyRef.onDestroy(() => media.removeEventListener('change', widen));
+    });
     const measure = () => {
-      const media = matchMedia('(min-width: 900px)');
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
       this.scrollBox.set(box);
@@ -898,15 +910,11 @@ export class RiverView {
       // On a phone the box's max height is written after the river's tabs moved, and changes no size by itself.
       if (box) swaps.observe(box, { attributeFilter: ['style'] });
       fit();
-      const widen = () => this.wide.set(media.matches);
-      media.addEventListener('change', widen);
-      widen();
       this.destroyRef.onDestroy(() => {
         sizes.disconnect();
         removeEventListener('resize', fit);
         swaps.disconnect();
         if (box) box.style.overflow = '';
-        media.removeEventListener('change', widen);
       });
     };
     // Measured once the River is drawn, after its first landing read.
@@ -1554,7 +1562,6 @@ export class RiverView {
     times: ReadonlyMap<string, RiverStepTime>,
   ): { note?: string } {
     const t = this.t();
-    const repos = this.repos();
     const land = this.landings().get(b.id);
     if (land) return { note: this.landingNote(land) };
     if (b.zone === 'running') {
@@ -1571,6 +1578,8 @@ export class RiverView {
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
+      // F-238-T07 (compact-1440.png): the IDs without their project, which each step's tick names in full.
+      const short = (id: string) => id.slice(id.indexOf(':') + 1);
       const parts = [
         // F-185-T12: the queue takes no new step while merging catches up, or while the count cannot be read.
         ...(wait ? [wait] : []),
@@ -1578,9 +1587,9 @@ export class RiverView {
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(!wait && why ? [why] : []),
-        ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
+        ...(now ? [t.rvRunStepNow.replace('{step}', short(now))] : []),
         ...(next && at !== undefined && at !== null
-          ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
+          ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
           : []),
       ];
       return parts.length ? { note: parts.join(' · ') } : {};
@@ -1718,9 +1727,6 @@ export class RiverView {
     return plan.map((b) => {
       // F-185-T19: a step its queue carried from an earlier batch says from where, and why it was skipped there.
       const from = (id: string) => carries.get(b.id)?.get(id)?.from;
-      // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
-      // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
-      const folded = !this.openCards().includes(this.label(b));
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
@@ -1743,84 +1749,73 @@ export class RiverView {
         hoursLeft: b.hoursLeft,
         // F-238-T02: Finished only when every PR merged; while one waits, Waiting and its landing line say why.
         status: this.landings().get(b.id)?.finished === false ? 'waiting' : laneStatus(b.status, this.runs().has(b.id)),
-        steps: folded
-          ? b.steps.map((s) => ({
-              id: refName(repos, s.id),
-              area: workGraphAreaStyle(s.area, this.areas()),
-              waiting: s.waiting,
-              state: tickState(s, active.get(b.id)),
-              ...(s.reason ? { reason: s.reason } : {}),
-              owner: s.owner,
-              waitsOnOwner: !s.owner && s.waitsOnOwner,
-              ...(from(s.id)
-                ? { carriedFrom: { id: from(s.id)!.batch, label: this.carryLabel(from(s.id)!.batch) } }
-                : {}),
-              ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
-            }))
-          : // B-338: each step as a full card (project, ID with its project's name, B-295, title), never a bare icon
-            // row: a stacked band with cards draws no icons. F-181-T41 (the mock, 🧱 Bricks:F-033-T26): the done ones
-            // too, which the band folds first into "✓ N done", also with Show done off (owner 2026-12-19, "folded
-            // line"); then at most four open cards, the rest in "+ N more".
-            b.steps.map((s) => {
-              const area = workGraphAreaStyle(s.area, this.areas());
-              const repoId = s.id.slice(0, s.id.indexOf(':'));
-              // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-              // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
-              // the finish is the batch's own time when its queue runs, else the forecast's.
-              const kind = s.category ?? (s.owner ? 'owner-check' : null);
-              // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
-              const face = s.owner ? this.ownerWords(s.ownerKind) : null;
-              const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
-              const name = refName(repos, s.id);
-              // F-185-T19, B-435-T02: a carried step's card says from where and why it was skipped there.
-              const carried = from(s.id);
-              // F-166-T37: a done card says done in place of its waits and finish, as the group panel; B-435-T02: a
-              // skipped one says skipped and why.
-              const words = [
-                ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
-                ...(carried
-                  ? [
-                      t.rvCarriedFrom.replace('{batch}', this.carryLabel(carried.batch)) +
-                        (carried.reason ? `: ${carried.reason}` : ''),
-                    ]
-                  : []),
-                ...(s.done
-                  ? [t.rvBandDone]
-                  : s.skipped
-                    ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
-                    : [
-                        active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
-                        ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                      ]),
-              ].join(' · ');
-              const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
-              // F-185-T07: the step's brief from the freeze, on the running batch's card.
-              const brief = b.zone === 'running' && !s.done && !s.skipped ? this.briefs().get(s.id) : undefined;
-              return {
-                id: name,
-                area,
-                // bx-batch-band edges a card in its step's category style: the area's colour.
-                category: area,
-                waiting: s.waiting,
-                // F-181-T41: a done step folds into "✓ N done"; B-435-T02: a skipped step is counted skipped ("1 done,
-                // 3 skipped of 5").
-                ...(s.done ? { state: 'done' as const } : s.skipped ? { state: 'skipped' as const } : {}),
-                // F-238-T04 (matrix-1440.png): the icon stands for the project, whose name the card's accessible name
-                // and hover say; the second line is what the step is on the left, its finish on the right.
-                card: {
-                  id: this.cardIds().get(s.id) ?? name,
-                  title: s.title,
-                  projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-                  projectLabel: repoMark(repos, repoId).name,
-                  areaStyle: area,
-                  stateWord: words,
-                  ...(finish ? { meta: finish } : {}),
-                  tooltip: [`${name} ${s.title}`, words, brief, s.hours === null ? '' : `${s.hours} h`, finish]
-                    .filter((w) => w)
-                    .join(' · '),
-                },
-              };
-            }),
+        // Compact (compact-1440.png), a band draws one icon per step: done, running now, to do, the owner's, a "you" mark
+        // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
+        // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), at most four open ones, the rest in
+        // "+ N more"; B-435-T02: a skipped step is counted skipped.
+        steps: b.steps.map((s) => {
+          const area = workGraphAreaStyle(s.area, this.areas());
+          const repoId = s.id.slice(0, s.id.indexOf(':'));
+          // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
+          // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
+          // the finish is the batch's own time when its queue runs, else the forecast's.
+          const kind = s.category ?? (s.owner ? 'owner-check' : null);
+          // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
+          const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
+          const name = refName(repos, s.id);
+          // F-185-T19, B-435-T02: a carried step's card says from where and why it was skipped there.
+          const carried = from(s.id);
+          // F-166-T37: a done card says done in place of its waits and finish, as the group panel; B-435-T02: a
+          // skipped one says skipped and why.
+          const words = [
+            ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+            ...(carried
+              ? [
+                  t.rvCarriedFrom.replace('{batch}', this.carryLabel(carried.batch)) +
+                    (carried.reason ? `: ${carried.reason}` : ''),
+                ]
+              : []),
+            ...(s.done
+              ? [t.rvBandDone]
+              : s.skipped
+                ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
+                : [
+                    active.get(b.id) === s.id ? t.rvCardNow : t.rvBandTodo,
+                    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                  ]),
+          ].join(' · ');
+          const finish = s.done || s.skipped || end === undefined ? '' : '~' + this.eta(end);
+          // F-185-T07: the step's brief from the freeze, on the running batch's card.
+          const brief = b.zone === 'running' && !s.done && !s.skipped ? this.briefs().get(s.id) : undefined;
+          return {
+            id: name,
+            area,
+            // bx-batch-band edges a card in its step's category style: the area's colour.
+            category: area,
+            waiting: s.waiting,
+            state: tickState(s, active.get(b.id)),
+            ...(s.reason ? { reason: s.reason } : {}),
+            owner: s.owner,
+            waitsOnOwner: !s.owner && s.waitsOnOwner,
+            ...(carried ? { carriedFrom: { id: carried.batch, label: this.carryLabel(carried.batch) } } : {}),
+            ...(details.has(`${b.id} ${s.id}`) ? { detail: details.get(`${b.id} ${s.id}`)! } : {}),
+            // F-238-T04 (matrix-1440.png): the icon stands for the project, whose name the card's accessible name
+            // and hover say; the second line is what the step is on the left, its finish on the right.
+            card: {
+              id: this.cardIds().get(s.id) ?? name,
+              title: s.title,
+              projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+              projectLabel: repoMark(repos, repoId).name,
+              areaStyle: area,
+              stateWord: words,
+              ...(finish ? { meta: finish } : {}),
+              tooltip: [`${name} ${s.title}`, words, brief, s.hours === null ? '' : `${s.hours} h`, finish]
+                .filter((w) => w)
+                .join(' · '),
+            },
+          };
+        }),
         dependsOn: b.dependsOn,
       };
     });

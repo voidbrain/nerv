@@ -15,6 +15,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const CLOCK = pinClock();
@@ -126,6 +127,7 @@ for (const [language, words] of /** @type {const} */ ([
           await until(`${state}.needs > 0`, 10000);
           // The kept batch comes from its own request: the River draws the order's batch until it answers.
           await until(`${state}.bands.includes('0/4')`, 10000);
+          await stackAll({ evaluate, until });
           const on = await shown();
           assert.match(on.bands, /🔔 F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
           assert.match(on.bands, /🔔 F-010-T03 Shed lights/, 'a planned batch holds a Beta step');

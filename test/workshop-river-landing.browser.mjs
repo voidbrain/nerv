@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
@@ -145,6 +146,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`!!${q(zone + ' .bx-lb-train')}`, 10000);
+          await stackAll({ evaluate, until });
           const landing = await evaluate(text(zone));
           assert.ok(landing.includes(w.train), landing);
           assert.ok(landing.includes('#11') && landing.includes('#12'), landing);

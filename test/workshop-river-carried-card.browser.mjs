@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -45,9 +45,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             });
             await fixture.open(b);
             const card = `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] bx-step-card')].find((c) => /F-001-T05/.test(c.querySelector('.bx-sc-id').textContent))`;
-            await until(`!!${card}?.querySelector('.bx-sc-meta-text')`, 10000);
             // The store's batches arrive after the first draw, and with them the carry: wait for queue A's kept batch.
             await until(`/3\\/10/.test(${river}.querySelector('[data-batch-id="q1-b1"]').textContent)`, 10000);
+            await stackAll({ evaluate, until });
+            await until(`!!${card}?.querySelector('.bx-sc-meta-text')`, 10000);
             await until(`/Q-01·0/.test(${card}.textContent)`, 10000);
             const meta = `${card}.querySelector('.bx-sc-meta-text')`;
             const text = await evaluate(`${meta}.textContent.replace(/\\s+/g, ' ').trim()`);

@@ -11,7 +11,8 @@
     "Bricks first: 🧱 Bricks draws the stacked cards and their button; NERV wires them once a release or next build has them",
     "Failing browser test first; en and it, axe, 390 and 1440 px",
     "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named",
-    "2026-12-22: built in the F-238-T04 PR (stackable, stacked, stackToggle of bx-landing-board; test/workshop-river-returns.browser.mjs); waits for the pinned 🧱 Bricks build"
+    "2026-12-22: built in the F-238-T04 PR (stackable, stacked, stackToggle of bx-landing-board; test/workshop-river-returns.browser.mjs); waits for the pinned 🧱 Bricks build",
+    "2026-12-22 (coordinator's comparison with the drawing): the River opens compact, each card opens on its own button (it was the whole queue's), Stack all is pressed only while every card is open; the opened cards are kept in nerv.river.openCards, and the folds kept before (nerv.river.folded) are dropped once, since the default changed"
   ],
   "dependsOn": [
     "F-238-T04"

@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -30,7 +30,7 @@ const WORDS = {
     landed: /^🅰 Alpha ✓ Train #71 · landed \d\d:\d\d · 2 PRs$/,
     pastBy: '1 landed today',
     newTab: 'opens in a new tab',
-    note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
+    note: /^F-001-T04 now · next F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^docs · to do ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^code · now ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 done',
@@ -54,7 +54,7 @@ const WORDS = {
     landed: /^🅰 Alpha ✓ Treno #71 · atterrato alle \d\d:\d\d · 2 PR$/,
     pastBy: '1 atterrato oggi',
     newTab: 'si apre in una nuova scheda',
-    note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
+    note: /^F-001-T04 ora · poi F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^documentazione · da fare ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^codice · ora ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 fatto',
@@ -91,6 +91,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: false,
           });
           await fixture.open(b);
+          await stackAll({ evaluate, until });
           await until(`${river}.querySelectorAll('.bx-lb-train li').length === 3`, 10000);
 
           // Zone 1: the panel head's one row: the title, the view tabs (B-381), then Find a step (its words in the
@@ -111,10 +112,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-search"]').getAttribute('aria-label')`),
             w.find.replace('…', ''),
           );
-          const stackAll = `document.querySelector('[data-testid="rv-stack-all"]')`;
-          assert.equal(await evaluate(`${stackAll}.tagName`), 'BUTTON');
-          assert.equal(await evaluate(`${stackAll}.textContent.trim()`), w.stackAll);
-          assert.equal(await evaluate(`${stackAll}.getAttribute('aria-pressed')`), 'true');
+          const allButton = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          assert.equal(await evaluate(`${allButton}.tagName`), 'BUTTON');
+          assert.equal(await evaluate(`${allButton}.textContent.trim()`), w.stackAll);
+          assert.equal(await evaluate(`${allButton}.getAttribute('aria-pressed')`), 'true');
           const mid = (sel) =>
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })()`;
           const row = await evaluate(mid('[data-testid="rv-search"]'));
@@ -219,7 +220,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${band}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
             /^ ?Q-01·1 \w+( \w+)? 3\/10 · 7 h (left|rim\.) ?$/,
           );
-          await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
           // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): folded, it says the step now and next.
           assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);

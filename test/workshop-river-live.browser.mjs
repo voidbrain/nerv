@@ -17,6 +17,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
@@ -136,13 +137,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`${text(river)}.includes(${JSON.stringify(w.head)})`, 10000);
+          await stackAll({ evaluate, until });
           const all = await evaluate(text(river));
           // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): fold every queue to read the batches'
           // lines (its stacked card said it runs now).
           await evaluate(
             `(() => { const all = document.querySelector('[data-testid="rv-stack-all"]'); if (all?.getAttribute('aria-pressed') === 'true') all.click(); })()`,
           );
-          await until(`!document.querySelector('${river} .bx-bb-stack-toggle')`, 5000);
+          await until(`!document.querySelector('${river} .bx-bb-stack')`, 5000);
           // The Run block still shows what + Queue set; the queue heads name who ran.
           const heads = await evaluate(
             `[...document.querySelectorAll('${river} .bx-rv-head')].map((h) => h.textContent).join(' | ')`,

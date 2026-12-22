@@ -100,28 +100,32 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await axe('at 1440');
 
-          // F-238-T07: a card's own button, named in the page's words, kept after a reload; the other card stays.
+          // F-238-T07: compact at first; a card's own button, named in the page's words, opens it alone, kept on the device.
           const card = (/** @type {string} */ sel) => `${BOARD}.querySelector('${sel} .bx-lb-stack')`;
           const pressed = `[${card('[data-row="landers"]')}, ${card('[data-train-id="beta#12"]')}].map((x) => x.getAttribute('aria-pressed')).join()`;
-          assert.equal(await evaluate(pressed), 'true,true');
+          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          assert.equal(await evaluate(pressed), 'false,false');
+          assert.equal(await evaluate(`${all}.getAttribute('aria-pressed')`), 'false');
+          assert.equal(await evaluate(`${RIVER}.querySelectorAll('.bx-bb-stack').length`), 0, 'the batches too');
           assert.match(
             await evaluate(`${card('[data-train-id="beta#12"]')}.getAttribute('aria-label')`),
             new RegExp('^' + w.stack),
           );
-          assert.equal(await evaluate(`${BOARD}.querySelectorAll('.bx-lb-chip').length`), 0);
+          assert.ok((await evaluate(`${BOARD}.querySelectorAll('.bx-lb-chip').length`)) > 0);
           await evaluate(`${card('[data-row="landers"]')}.click()`);
-          await until(`${pressed} === 'false,true' && ${BOARD}.querySelectorAll('.bx-lb-chip').length > 0`, 5000);
+          await until(`${pressed} === 'true,false' && ${BOARD}.querySelectorAll('.bx-lb-chip').length === 0`, 5000);
           await fixture.open(b);
           await until(`!!${BOARD}?.querySelector('.bx-lb-stack')`, 15000);
-          assert.equal(await evaluate(pressed), 'false,true', 'kept on the device');
-          // Stack all: one card compact, so it stacks all; then it folds the batches, the lander and the train.
-          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
-          assert.equal(await evaluate(`${all}.getAttribute('aria-pressed')`), 'false');
+          assert.equal(await evaluate(pressed), 'true,false', 'kept on the device');
+          // Stack all is pressed once every card is open; pressed again, all are compact.
           await evaluate(`${all}.click()`);
           await until(`${pressed} === 'true,true' && ${all}.getAttribute('aria-pressed') === 'true'`, 5000);
+          assert.ok((await evaluate(`${RIVER}.querySelectorAll('.bx-bb-stack').length`)) > 0, 'the batches too');
+          await settle();
+          await evaluate(AXE_SOURCE);
+          await axe('open');
           await evaluate(`${all}.click()`);
-          await until(`${pressed} === 'false,false'`, 5000);
-          assert.equal(await evaluate(`${RIVER}.querySelectorAll('.bx-bb-stack').length`), 0, 'the batches too');
+          await until(`${pressed} === 'false,false' && ${all}.getAttribute('aria-pressed') === 'false'`, 5000);
           await settle();
           await evaluate(AXE_SOURCE);
           await axe('compact');
