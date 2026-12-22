@@ -356,6 +356,84 @@ export class OrchestrationStore {
     });
   }
 
+  /** F-193-T06: the pieces waiting for the owner, in the runs that wait for or run past them. */
+  blockedPieces(): { runId: string; chunkId: string; reason: StopReason }[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT c.run_id, c.chunk_id, c.reason FROM orchestration_chunks c JOIN orchestration_runs r ON r.id=c.run_id WHERE r.status IN ('running','blocked') AND c.status='blocked' ORDER BY c.rowid",
+        )
+        .all() as unknown as { run_id: string; chunk_id: string; reason: StopReason }[]
+    ).map((r) => ({ runId: r.run_id, chunkId: r.chunk_id, reason: r.reason }));
+  }
+
+  /**
+   * F-193-T06, the owner's decision (§4): a blocked piece goes back in the queue with a fresh review budget, the pieces
+   * that waited on it wait again, and a run blocked for it runs again. The owner's note is the piece's next handoff.
+   */
+  resumePiece(runId: string, chunkId: string, now = new Date()): void {
+    const at = now.toISOString();
+    transaction(this.db, () => {
+      const run = this.blockedPiece(runId, chunkId);
+      this.appendHandoff(runId, chunkId, { from: 'owner', to: 'coder', summary: 'the owner resumed the piece.' }, at);
+      this.db
+        .prepare(
+          "UPDATE orchestration_chunks SET status='queued',reason=NULL,round=0,mutation_started_at=NULL,updated_at=? WHERE run_id=? AND chunk_id=?",
+        )
+        .run(at, runId, chunkId);
+      const waiting = new Set([chunkId]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const c of run.chunks)
+          if (
+            c.status === 'cancelled' &&
+            c.reason === 'upstream_failed' &&
+            !waiting.has(c.chunkId) &&
+            c.dependsOn.some((d) => waiting.has(d))
+          ) {
+            waiting.add(c.chunkId);
+            grew = true;
+          }
+      }
+      waiting.delete(chunkId);
+      const restore = this.db.prepare(
+        "UPDATE orchestration_chunks SET status='pending',reason=NULL,updated_at=? WHERE run_id=? AND chunk_id=?",
+      );
+      for (const id of waiting) restore.run(at, runId, id);
+      if (run.status === 'blocked')
+        this.db.prepare("UPDATE orchestration_runs SET status='running',updated_at=? WHERE id=?").run(at, runId);
+    });
+  }
+
+  /** F-193-T06, the owner's decision: a blocked piece is cancelled, and so are the pieces that wait on it. */
+  cancelPiece(runId: string, chunkId: string, now = new Date()): void {
+    const at = now.toISOString();
+    transaction(this.db, () => {
+      const run = this.blockedPiece(runId, chunkId);
+      this.appendHandoff(
+        runId,
+        chunkId,
+        { from: 'owner', to: 'coordinator', summary: 'the owner cancelled the piece.' },
+        at,
+      );
+      this.db
+        .prepare(
+          "UPDATE orchestration_chunks SET status='cancelled',reason=NULL,updated_at=? WHERE run_id=? AND chunk_id=?",
+        )
+        .run(at, runId, chunkId);
+      this.cancelDependents(run, chunkId, at);
+    });
+  }
+
+  private blockedPiece(runId: string, chunkId: string): RunRecord {
+    const run = this.run(runId);
+    const chunk = run?.chunks.find((c) => c.chunkId === chunkId);
+    if (!run || !chunk) throw new Error(`No piece ${chunkId} in run ${runId}.`);
+    if (chunk.status !== 'blocked') throw new Error(`${chunkId} is ${chunk.status}, not blocked.`);
+    if (run.status !== 'running' && run.status !== 'blocked') throw new Error(`${chunkId}: the run is ${run.status}.`);
+    return run;
+  }
+
   /** Written before a coder's mutating call starts: after a crash, this piece is blocked rather than run again. */
   mutationStarted(runId: string, chunkId: string, now = new Date()): void {
     const changed = this.db

@@ -1,0 +1,107 @@
+/**
+ * F-193-T06 (docs/decisions/specialist-orchestration.md §4): a piece blocked for the owner (owner_decision_required,
+ * review_budget_exhausted, uncertain_effect, interrupted_during_mutation) reaches them once as a card with the piece,
+ * its last output and the reviewer's notes. The owner resumes the piece, cancels it or cancels the run. Plain
+ * TypeScript; Italian and English; it calls no model and decides nothing on its own.
+ */
+import type { DateLanguage } from './dates.ts';
+import type { OrchestrationStore, StopReason } from './orchestration-store.ts';
+
+export type OwnerDecision = 'resume' | 'cancel_piece' | 'cancel_run';
+
+export interface OwnerCard {
+  /** Stable for one stop of one piece: a later stop of the same piece is a new card. */
+  key: string;
+  runId: string;
+  chunkId: string;
+  reason: StopReason;
+  title: string;
+  piece: string;
+  lastOutput: string;
+  reviewerNotes: string;
+  body: string;
+  actions: OwnerDecision[];
+}
+
+const WORDS = {
+  en: {
+    title: (id: string) => `Piece ${id} needs you`,
+    reasons: {
+      owner_decision_required: 'the reviewer asks for your decision',
+      review_budget_exhausted: 'the review rounds are used up',
+      uncertain_effect: 'a change may or may not have happened',
+      interrupted_during_mutation: 'the service stopped while it was changing something',
+    } as Partial<Record<StopReason, string>>,
+    piece: 'Piece',
+    why: 'Stopped because',
+    output: 'Last output',
+    notes: "Reviewer's notes",
+    none: 'none',
+  },
+  it: {
+    title: (id: string) => `Il pezzo ${id} ti serve`,
+    reasons: {
+      owner_decision_required: 'il revisore chiede una tua decisione',
+      review_budget_exhausted: 'i giri di revisione sono finiti',
+      uncertain_effect: 'una modifica potrebbe essere stata fatta o no',
+      interrupted_during_mutation: 'il servizio si è fermato mentre cambiava qualcosa',
+    } as Partial<Record<StopReason, string>>,
+    piece: 'Pezzo',
+    why: 'Fermato perché',
+    output: 'Ultimo risultato',
+    notes: 'Note del revisore',
+    none: 'nessuna',
+  },
+} satisfies Record<DateLanguage, unknown>;
+
+const OWNER_REASONS: StopReason[] = [
+  'owner_decision_required',
+  'review_budget_exhausted',
+  'uncertain_effect',
+  'interrupted_during_mutation',
+];
+
+/** The cards not announced yet; each one is added to `announced`, so a piece reaches the owner once per stop. */
+export function newOwnerCards(store: OrchestrationStore, language: DateLanguage, announced: Set<string>): OwnerCard[] {
+  const w = WORDS[language];
+  const cards: OwnerCard[] = [];
+  for (const { runId, chunkId, reason } of store.blockedPieces()) {
+    if (!OWNER_REASONS.includes(reason)) continue;
+    const handoffs = store.handoffs(runId, chunkId);
+    const key = `${runId}/${chunkId}/${reason}/${handoffs.at(-1)?.seq ?? 0}`;
+    if (announced.has(key)) continue;
+    announced.add(key);
+    const piece = store.plan(runId).pieces.find((p) => p.id === chunkId)?.goal ?? chunkId;
+    const lastOutput = handoffs.findLast((h) => h.from === 'coder')?.summary ?? w.none;
+    const reviewerNotes = handoffs.findLast((h) => h.from === 'reviewer')?.summary ?? w.none;
+    const why = w.reasons[reason] ?? reason;
+    cards.push({
+      key,
+      runId,
+      chunkId,
+      reason,
+      title: w.title(chunkId),
+      piece,
+      lastOutput,
+      reviewerNotes,
+      body: `${w.piece}: ${piece}\n${w.why}: ${why}\n${w.output}: ${lastOutput}\n${w.notes}: ${reviewerNotes}`,
+      actions: ['resume', 'cancel_piece', 'cancel_run'],
+    });
+  }
+  return cards;
+}
+
+/** The owner's answer to a card. Resuming only reopens the run; whoever holds the runner calls `run` after it. */
+export function decideBlockedPiece(
+  store: OrchestrationStore,
+  input: { runId: string; chunkId: string; decision: OwnerDecision },
+): void {
+  const { runId, chunkId, decision } = input;
+  if (decision === 'resume') store.resumePiece(runId, chunkId);
+  else if (decision === 'cancel_piece') store.cancelPiece(runId, chunkId);
+  else {
+    const run = store.run(runId);
+    if (!run?.chunks.some((c) => c.chunkId === chunkId)) throw new Error(`No piece ${chunkId} in run ${runId}.`);
+    store.setRunStatus(runId, 'cancelled');
+  }
+}
