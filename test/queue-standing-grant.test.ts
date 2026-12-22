@@ -6,10 +6,10 @@
 // opener. Invented steps and repositories only; nothing reaches GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
@@ -1061,6 +1061,42 @@ describe(
         /^Coding job f-001-t01-.* completed: agent reports success.*Its PR under a queue grant did not open/,
       );
     });
+
+    it(
+      'B-516-T02: a covered push whose step another PR did opens nothing, and the job line names that PR',
+      {
+        skip: process.platform === 'win32',
+      },
+      async () => {
+        const h = setup();
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        approveAllow(h);
+        const bin = join(dirname(h.dbPath), 'other-pr-bin');
+        mkdirSync(bin);
+        const other = [
+          { number: 645, title: 'F-001-T01: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+        ];
+        writeFileSync(
+          join(bin, 'gh'),
+          `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(JSON.stringify(other))});\n`,
+        );
+        chmodSync(join(bin, 'gh'), 0o755);
+        const path = process.env.PATH;
+        process.env.PATH = bin + delimiter + path;
+        try {
+          await h.supervisor.tick();
+          await h.settled();
+        } finally {
+          process.env.PATH = path;
+        }
+        assert.equal(h.opened.length, 0, 'no PR opened');
+        const [notice] = h.notices();
+        assert.equal(notice!.outcome, 'failed');
+        assert.match(notice!.summary!, /PR #645/);
+        assert.doesNotMatch(notice!.summary!, /from the job view/, 'opening it again would be refused too');
+      },
+    );
 
     it('B-450 review: a restart during the push still writes the job line, with the PR it opens on resume', async () => {
       const h = setup();
