@@ -4,7 +4,8 @@
  * tool's per-repository lock counts a holder whose command line lacks merge-when-green as stale); after every exit each
  * PR is read from GitHub, and every PR that did not land becomes an inbox notice naming the PR, the failed check and
  * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
- * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
+ * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own. B-538-T02: a
+ * PR is said once when it starts to wait and once when it lands or fails, held in quiet hours.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -37,6 +38,12 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
   mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
   requested TEXT NOT NULL, updated TEXT NOT NULL)`;
+/**
+ * B-538-T02: what the owner was told. A wait (1: NERV tries again alone, 2: it needs the owner) stays until its PRs end,
+ * so it is said once; `message` is null once sent, and an ended PR's row goes with its message.
+ */
+const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, message TEXT)`;
 
 /** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
 export function exitWords(code: number | null): string {
@@ -78,7 +85,12 @@ export function failedChecks(pr: PrState, raw: unknown): { name: string; url: st
 }
 
 /** B-538: how the reason of a PR that did not land begins when its own checks were green: the landing sent it back. */
-export const NOT_LANDED_GREEN = 'still not landed with its own checks green';
+const NOT_LANDED_GREEN = 'still not landed with its own checks green';
+
+/** B-538: the landing sent the PR back on this head (its train failed or conflicts, or no train could give a full run). */
+export function sentBackOnHead(code: number | null | undefined, reason: string | null | undefined): boolean {
+  return [3, 8, 11].includes(code ?? 0) && !!reason?.startsWith(NOT_LANDED_GREEN);
+}
 
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
 export function landingOutcome(
@@ -120,6 +132,9 @@ export interface LanderDeps {
   /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
   checkout(repo: string): string | undefined;
   notify(message: string): void;
+  /** B-538-T02: NERV's quiet hours now: a message is held, not dropped, and looked at again every `quietEveryMs`. */
+  quiet?(): boolean;
+  quietEveryMs?: number;
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
   /**
@@ -192,13 +207,13 @@ export class Lander {
   private readonly runs = new Map<string, Promise<void>>();
   /** Repositories whose waiting PRs' verdicts are being read again (B-441-T18). */
   private readonly checks = new Map<string, Promise<void>>();
-  /** Repositories another lander holds (exit 10), said once per hold. */
-  private readonly held = new Set<string>();
+  private quietTimer?: NodeJS.Timeout;
   private stopped = false;
 
   constructor(deps: LanderDeps) {
     this.deps = deps;
     deps.db.exec(SCHEMA);
+    deps.db.exec(NOTICES);
   }
 
   rows(): LandingRow[] {
@@ -231,6 +246,64 @@ export class Lander {
       repo: string;
     }[])
       this.kick(repo);
+    this.sendNotices();
+  }
+
+  /** B-538-T02: tells the owner that PRs wait (once until they end; see NOTICES) or, with wait 0, how they ended. */
+  private say(repo: string, prs: number[], wait: 0 | 1 | 2, message: string): void {
+    const db = this.deps.db;
+    const waits = (
+      db.prepare('SELECT id, prs, wait FROM landing_notices WHERE repo=? AND wait>0').all(repo) as {
+        id: number;
+        prs: string;
+        wait: number;
+      }[]
+    ).map((w) => ({ ...w, prs: JSON.parse(w.prs) as number[] }));
+    let about = prs;
+    if (wait) {
+      about = prs.filter((pr) => !waits.some((w) => w.wait >= wait && w.prs.includes(pr)));
+      if (!about.length) return;
+    } else
+      for (const w of waits) {
+        const left = w.prs.filter((pr) => !prs.includes(pr));
+        if (left.length) db.prepare('UPDATE landing_notices SET prs=? WHERE id=?').run(JSON.stringify(left), w.id);
+        else db.prepare('DELETE FROM landing_notices WHERE id=?').run(w.id);
+      }
+    db.prepare('INSERT INTO landing_notices(repo,prs,wait,message) VALUES(?,?,?,?)').run(
+      repo,
+      JSON.stringify(about),
+      wait,
+      message,
+    );
+    this.sendNotices();
+  }
+
+  /** Sends what is not said yet, oldest first; in quiet hours it looks again later. */
+  private sendNotices(): void {
+    if (this.stopped) return;
+    const db = this.deps.db;
+    const due = db
+      .prepare('SELECT id, wait, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
+      .all() as {
+      id: number;
+      wait: number;
+      message: string;
+    }[];
+    if (!due.length) return;
+    if (this.deps.quiet?.()) {
+      this.quietTimer ??= setTimeout(() => {
+        this.quietTimer = undefined;
+        this.sendNotices();
+      }, this.deps.quietEveryMs ?? 60_000).unref();
+      return;
+    }
+    for (const n of due) {
+      this.deps.notify(n.message);
+      const done = n.wait
+        ? 'UPDATE landing_notices SET message=NULL WHERE id=?'
+        : 'DELETE FROM landing_notices WHERE id=?';
+      db.prepare(done).run(n.id);
+    }
   }
 
   /** Resolves when the repository's current run has ended and its rows are set (tests wait on it). */
@@ -243,6 +316,7 @@ export class Lander {
   /** The service stops: each lander gets SIGTERM; its rows stay running and wait again at the next start. */
   stop(): void {
     this.stopped = true;
+    clearTimeout(this.quietTimer);
     for (const child of this.children.values()) child.kill('SIGTERM');
   }
 
@@ -277,6 +351,7 @@ export class Lander {
       if (!r) return passed;
       read.add(r.id);
       let reason: string | null;
+      let wait: 0 | 1 = 0;
       try {
         const v = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
         reason =
@@ -291,6 +366,7 @@ export class Lander {
                   : null;
       } catch {
         reason = 'the review verdict could not be read';
+        wait = 1;
       }
       if (this.stopped) continue;
       if (reason === null) {
@@ -300,7 +376,7 @@ export class Lander {
       this.deps.db
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
         .run(reason, new Date().toISOString(), r.id);
-      this.deps.notify(landingNotice({ repo, pr: r.pr, reason }, null));
+      this.say(repo, [r.pr], wait, landingNotice({ repo, pr: r.pr, reason }, null));
     }
   }
 
@@ -392,7 +468,8 @@ export class Lander {
   private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
     const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
     for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
-    this.deps.notify(`${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`);
+    const prs = this.rows().flatMap((r) => (ids.includes(r.id) ? [r.pr] : []));
+    this.say(repo, prs, 2, `${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`);
   }
 
   private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
@@ -403,17 +480,22 @@ export class Lander {
     // exit 10: another lander (a session's, say) holds the repository; the rows wait and NERV tries again
     if (code === 10) {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
-      if (!this.held.has(repo))
-        this.deps.notify(`Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`);
-      this.held.add(repo);
+      this.say(
+        repo,
+        rows.map((r) => r.pr),
+        1,
+        `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`,
+      );
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
     }
-    this.held.delete(repo);
     // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried
     if (code === 9) {
       for (const r of rows) set.run('failed', code, lastLine, now, r.id);
-      this.deps.notify(
+      this.say(
+        repo,
+        rows.map((r) => r.pr),
+        2,
         `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
           `Delete that branch, then land ${rows.map((r) => `#${r.pr}`).join(', ')} again.`,
       );
@@ -421,6 +503,7 @@ export class Lander {
     }
     const landed: number[] = [];
     const back: number[] = [];
+    let ended = false;
     for (const r of rows) {
       let outcome: { state: LandingState; reason: string };
       let job: string | null = null;
@@ -439,9 +522,12 @@ export class Lander {
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);
-        this.deps.notify(landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job));
+        const wait = outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason) ? 1 : 0;
+        ended ||= !wait;
+        this.say(repo, [r.pr], wait, landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job));
       }
     }
-    this.deps.notify(runNotice(repo, code, landed, back));
+    // one PR that did not land has its own line already
+    if (landed.length || (ended && rows.length > 1)) this.say(repo, landed, 0, runNotice(repo, code, landed, back));
   }
 }

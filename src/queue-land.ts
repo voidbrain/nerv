@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
-import { exitWords, NOT_LANDED_GREEN } from './lander.ts';
+import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
 
@@ -182,10 +182,8 @@ export interface LanderLike {
  */
 function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
   const last = rows.filter((r) => r.repo === repo && r.pr === pr.pr).at(-1);
-  if (last?.head !== pr.head || !last.reason?.startsWith(NOT_LANDED_GREEN)) return null;
-  const code = last.exit_code ?? 0;
-  if (![3, 8, 11].includes(code)) return null;
-  return `did not land: ${exitWords(code)}; NERV does not try it again until its head changes`;
+  if (last?.head !== pr.head || !sentBackOnHead(last.exit_code, last.reason)) return null;
+  return `did not land: ${exitWords(last.exit_code ?? null)}; NERV does not try it again until its head changes`;
 }
 
 /**
