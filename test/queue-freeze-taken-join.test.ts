@@ -137,4 +137,40 @@ describe('B-445-T05 the freeze reads open PRs', () => {
       store.close();
     }
   });
+
+  it('B-516-T04: with more open PRs than one read gives, a step in a PR it read stays out and the note says the list was cut', async () => {
+    for (const [total, cut] of [
+      [60, false],
+      [230, true],
+    ] as const) {
+      const { home, store } = closedQueue();
+      const shipped = new ShippedReader(async (args) =>
+        args.includes('open')
+          ? JSON.stringify(
+              Array.from({ length: total }, (_, i) => ({
+                number: 3000 - i,
+                // The 51st PR names the step.
+                title: i === 50 ? 'B-001-T02: invented' : `Invented ${i}`,
+                body: '',
+                headRefName: 'x',
+                files: [{ path: 'src/a.ts' }],
+              })).slice(0, Number(args[args.indexOf('--limit') + 1])),
+            )
+          : '[]',
+      );
+      try {
+        const r = await readQueueNext({ home, toolsProcess, shipped }, store.queues(), 1);
+        assert.deepEqual(
+          r.batch!.steps.map((s) => s.step),
+          [T(3)],
+        );
+        assert.match(r.note, /alpha:B-001-T02 taken: open PR #2950 names it/);
+        if (cut) assert.match(r.note, /open PR list of alpha was cut at 200: .*not checked against the PRs after them/);
+        else assert.doesNotMatch(r.note, /cut at/);
+        assert.doesNotMatch(r.note, /could not be read/);
+      } finally {
+        store.close();
+      }
+    }
+  });
 });

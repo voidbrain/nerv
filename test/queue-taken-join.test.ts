@@ -61,7 +61,8 @@ async function pass(
 const a = process.argv.slice(2);
 const claims = ${JSON.stringify(claims)};
 const fail = (why) => { process.stderr.write(why + '\\n'); process.exit(1); };
-if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(${JSON.stringify(JSON.stringify(prs))});
+if (a[0] === 'pr' && a[1] === 'list') 
+  process.stdout.write(JSON.stringify(${JSON.stringify(prs)}.slice(0, Number(a[a.indexOf('--limit') + 1]))));
 else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
   if (claims === null) fail('gh: Not Found (HTTP 404)');
   if (claims === 'down') fail('gh: Bad Gateway (HTTP 502)');
@@ -215,5 +216,25 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     const past = [claim('F-001-T01', { state: 'released' }), claim('F-001-T01', { expires: Date.now() - 1000 })];
     assert.deepEqual((await pass([T(1)], { prs: [other], claims: past })).started, [T(1)]);
     assert.deepEqual((await pass([T(1)], {})).started, [T(1)]);
+  });
+
+  const others = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ ...jobPr, number: 3000 - i, title: `Invented ${i}`, headRefName: 'x' }));
+
+  it('B-516-T04: a step only the 51st open PR names is not started', async () => {
+    const r = await pass([T(1)], { prs: [...others(50), jobPr] });
+    assert.deepEqual(r.started, []);
+    assert.match(r.wait, /F-001-T01 is already in PR #582/);
+  });
+
+  it('B-516-T04: a list cut at 200 starts nothing there, and the queue says that it was cut, in en and it', async () => {
+    const en = await pass([T(1)], { prs: others(201) });
+    assert.deepEqual(en.started, []);
+    assert.match(en.wait, /alpha has more than 200 open PRs and the list was cut/);
+    assert.doesNotMatch(en.wait, /cannot be read|could not be asked/);
+    const it = await pass([T(1)], { prs: others(201) }, 'it');
+    assert.deepEqual(it.started, []);
+    assert.match(it.wait, /alpha ha più di 200 PR aperte e l.elenco è tagliato/);
+    assert.doesNotMatch(it.wait, /non si leggono/);
   });
 });
