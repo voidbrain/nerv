@@ -13,10 +13,11 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, it } from 'node:test';
 import {
@@ -1670,7 +1671,7 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
 
   it('a job that deletes its run folder has no commit taken and its worktree still works', async () => {
     const t = setup('b452j');
-    await t.job(async () => {
+    const result = await t.job(async () => {
       t.commitInJob();
       rmSync(t.run, { recursive: true });
       return t.ok;
@@ -1678,7 +1679,135 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
     t.closed();
     assert.equal(t.git('rev-parse', 'coding/b452j'), t.start);
     assert.match(t.after('status', '--porcelain'), /M index\.ts/);
+    assert.match(result.testResult.summary, /^ok\n.*run folder .* is gone.*commits.*lost/s, 'the result says so');
   });
+
+  /** A job that commits, then stages `more.ts` whose blob it deletes, its index's cache-tree still naming that tree. */
+  const missingBlob = (t: ReturnType<typeof setup>) => {
+    t.commitInJob();
+    writeFileSync(join(t.worktree, 'more.ts'), 'export const more = 1;\n');
+    t.inJob('add', 'more.ts');
+    t.inJob('write-tree');
+    const blob = t.inJob('rev-parse', ':more.ts');
+    rmSync(join(t.run, 'objects', blob.slice(0, 2), blob.slice(2)), { force: true });
+  };
+
+  it('review of #2365: an index whose cache-tree hides a missing blob is replaced by the commit index', async () => {
+    const t = setup('b452k');
+    const result = await t.job(async () => {
+      missingBlob(t);
+      return t.ok;
+    });
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    t.closed();
+    t.git('gc', '-q', '--prune=now');
+    assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452k'), 'Change');
+    assert.equal(t.after('status', '--porcelain'), '?? more.ts', 'what it staged stays as a file');
+  });
+
+  it('review of #2365: a git without --ignore-cache-tree takes no staged entry on trust', async () => {
+    const t = setup('b452l');
+    const path = process.env.PATH ?? '';
+    const real = path
+      .split(delimiter)
+      .map((d) => join(d, 'git'))
+      .find((p) => existsSync(p));
+    const shim = mkdtempSync(join(tmpdir(), 'nerv-b452-shim-'));
+    dirs.push(shim);
+    // As git answers an option it does not know: usage, exit 129. Any other write-tree of a job's index is noted.
+    writeFileSync(
+      join(shim, 'git'),
+      `#!/bin/sh\ncase "$*" in *--ignore-cache-tree*) echo x >> "${shim}/asked"; exit 129;; esac\nexec "${real}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    try {
+      process.env.PATH = `${shim}${delimiter}${path}`;
+      const result = await t.job(async () => {
+        missingBlob(t);
+        return t.ok;
+      });
+      assert.equal(result.status, 'completed', result.testResult.summary);
+    } finally {
+      process.env.PATH = path;
+    }
+    assert.ok(existsSync(join(shim, 'asked')), 'the check ran');
+    t.closed();
+    assert.equal(t.after('status', '--porcelain'), '?? more.ts');
+  });
+
+  it('review of #2365: a HEAD longer than a commit ID can be is refused unread', async () => {
+    const t = setup('b452m');
+    const result = await t.job(async () => {
+      t.commitInJob();
+      // Its first line is a good ID; the rest is blank, and sparse on disk.
+      writeFileSync(join(t.run, 'HEAD'), `${t.inJob('rev-parse', 'HEAD')}\n${' '.repeat(1024 * 1024)}`);
+      return t.ok;
+    });
+    assert.equal(result.status, 'failed', result.testResult.summary);
+    assert.match(result.testResult.summary, /HEAD is larger than/);
+    t.closed();
+    assert.equal(t.git('rev-parse', 'coding/b452m'), t.start);
+  });
+
+  it('review of #2365: an index over the limit is not read into memory; the commit index takes its place', async () => {
+    const t = setup('b452n');
+    let most = 0;
+    let before = 0;
+    const result = await t.job(async () => {
+      t.commitInJob();
+      truncateSync(join(t.run, 'index'), 1024 * 1024 * 1024); // sparse
+      before = process.resourceUsage().maxRSS;
+      return t.ok;
+    });
+    most = process.resourceUsage().maxRSS - before;
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    assert.ok(most < 512 * 1024, `the service grew by ${most} KiB`);
+    t.closed();
+    assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452n'), 'Change');
+    assert.equal(t.after('status', '--porcelain'), '');
+  });
+
+  // A worktree folder NERV cannot write: its .git file cannot be pointed back.
+  const notRoot = { skip: process.getuid?.() === 0 ? 'root writes in a read-only folder' : false };
+  const cleanups: [string, string, RegExp, (t: ReturnType<typeof setup>) => void][] = [
+    ['a completed run', 'completed', /^ok\n.*could not clean up.*EACCES/s, () => undefined],
+    [
+      'a refusal',
+      'failed',
+      /not a regular file.*could not clean up.*EACCES/s,
+      (t) => {
+        rmSync(join(t.run, 'HEAD'));
+        execFileSync('mkfifo', [join(t.run, 'HEAD')]);
+      },
+    ],
+    [
+      "an agent's own error",
+      'failed',
+      /^agent broke.*could not clean up.*EACCES/s,
+      () => {
+        throw new Error('agent broke');
+      },
+    ],
+  ];
+  for (const [what, status, summary, end] of cleanups)
+    it(`review of #2365: a cleanup error is added to ${what}, never put in its place`, notRoot, async () => {
+      const t = setup('b452o');
+      try {
+        const result = await t.job(async () => {
+          t.commitInJob();
+          chmodSync(t.worktree, 0o555);
+          end(t);
+          return t.ok;
+        });
+        assert.equal(result.status, status, result.testResult.summary);
+        assert.match(result.testResult.summary, summary);
+        const taken = what === 'a refusal' ? 'init' : 'Change';
+        assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452o'), taken);
+        t.healthy();
+      } finally {
+        chmodSync(t.worktree, 0o755);
+      }
+    });
 
   it('an index that names an object the repository lacks is replaced by the commit index', async () => {
     const t = setup('b452f');
