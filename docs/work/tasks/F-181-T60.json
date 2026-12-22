@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-181-T60",
+  "parent": "F-181",
+  "title": "Look at the train's CI jobs meter on the live River while a train runs",
+  "goal": "Look at the train's CI jobs meter on the live River while a train runs",
+  "status": "ready",
+  "acceptance": [
+    "Split from F-181-T59 (its step 4, F-181-T50), because an agent can do it: read-only on the live page while a merge train runs, the train head in the Landing zone shows a segmented meter of its CI jobs and \"N/M done · running: <job>\" (or \"· failed: <job>\"). Record what it read here. The repository is public: never commit a screenshot of the live page."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/F-181.md",
+    "docs/acceptance/river-live-checks.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.25
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

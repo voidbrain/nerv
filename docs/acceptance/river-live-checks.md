@@ -2,6 +2,8 @@
 
 Recorded by the F-181 closing sweep on 2026-12-21 ([#2343](https://github.com/voidbrain/nerv/pull/2343)). These are the River checks only the live service shows; every other River acceptance line has its evidence in its step (tests in CI, side-by-side pictures in [river-v2.md](../design/river-v2.md#built-against-the-mock-2026-12-21)). An agent allowed to open the live page may run Part A instead of the owner.
 
+**2026-12-22:** an agent ran steps 1 to 5 of Part A read-only at main c71adde12. Steps 1 to 3 pass. Still open: the jobs meter in step 4 (F-181-T60, an agent) and **the long press in step 5, which is all F-181-T59 now asks of you**. Answer `River long press ok`, or say what happened instead.
+
 <a id="part-a"></a>
 
 ## Part A — the live River on the Mac and the phone (F-181-T59)

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-238-T07",
+  "parent": "F-238",
+  "title": "Landers and trains stack like the batches, and the River remembers the choice per card",
+  "goal": "Landers and trains stack like the batches, and the River remembers the choice per card",
+  "status": "planned",
+  "acceptance": [
+    "APPROVED look, owner 2026-12-22 in chat (\"nice\"): docs/design/river-v2/compact-1440.png (source compact.html). A lander and a train have the same Stack button as a batch: a stacked lander shows its PRs as chips with their state, a stacked train its name, checks and meter, and a failed one its failed PR and check",
+    "Stack all switches the batches, landers and trains together; each card's own choice is remembered on this device the way a batch's is today, and an unknown card is ignored",
+    "Bricks first: 🧱 Bricks draws the stacked cards and their button; NERV wires them once a release or next build has them",
+    "Failing browser test first; en and it, axe, 390 and 1440 px",
+    "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named"
+  ],
+  "dependsOn": [
+    "F-238-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "ui",
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
