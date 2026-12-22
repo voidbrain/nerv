@@ -24,6 +24,7 @@ import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
+import { landFailure } from './queue-land.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
@@ -217,7 +218,10 @@ process.on('message', (value: unknown) => {
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
       case 'queue.landGreen':
-        return store.queueLandGreen(params.repo as string);
+        // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
+        return store.queueLandGreen(params.repo as string).catch((e: unknown) => {
+          throw new RpcFault(-32603, landFailure(e));
+        });
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':

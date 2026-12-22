@@ -33,6 +33,21 @@ const quoted = (s: string, command = false) =>
 const EPHEMERAL_NODE_RE = /(^|[\\/])fnm_multishells([\\/]|$)/i;
 
 /**
+ * B-539: Homebrew removes Cellar/<formula>/<version> on an upgrade and moves its opt/<formula> link to the new one, so
+ * a new definition and launcher name the link; any other Node keeps its path.
+ */
+export function lastingNode(node: string): string {
+  const link = node.replace(/\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/, '/opt/$1/bin/node');
+  return existsSync(link) ? link : node;
+}
+/** B-539: the lifecycle's Node: the lasting one, unless the installed definition already names the versioned path. */
+export function lifecycleNode(definition: string): string {
+  const node = process.execPath;
+  const lasting = lastingNode(node);
+  if (lasting === node) return realpathSync(node);
+  return existsSync(definition) && readFileSync(definition, 'utf8').includes(node) ? node : lasting;
+}
+/**
  * Resolves per-shell Node shims/junctions (such as fnm_multishells) to their
  * permanent executable path, or refuses if the path remains ephemeral.
  */
@@ -357,7 +372,10 @@ export function service(action: string, home: string): void {
       unlinkSync(file(previous));
       console.log(`Replaced the previous Nodo service: ${file(previous)}`);
     }
-    writeFileSync(path, renderService(platform, home, root, process.execPath), { flag: 'wx', mode: 0o600 });
+    writeFileSync(path, renderService(platform, home, root, lastingNode(process.execPath)), {
+      flag: 'wx',
+      mode: 0o600,
+    });
     rmSync(join(home, SERVICE_STOPPED), { force: true });
     if (platform === 'darwin') run('launchctl', ['bootstrap', domain, path]);
     else {
@@ -446,7 +464,7 @@ const launcherContext = (home: string, source: string) => ({
   userHome: homedir(),
   home,
   source,
-  node: process.execPath,
+  node: lastingNode(process.execPath),
 });
 /** B-169-T02: writes the `nerv` launcher after `service install` and says where it is, or what to add to PATH. */
 function reportLauncher(platform: string, home: string, root: string): void {
