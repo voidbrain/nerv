@@ -33,7 +33,7 @@ export interface AppsTerminal {
   probes: Probes;
 }
 const USAGE =
-  'Usage: apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps idle ID MINUTES|always | apps remove ID';
+  'Usage: apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… [--icon ICON] [--en TEXT --it TEXT] | apps idle ID MINUTES|always | apps remove ID';
 
 export function appsTerminal(home: string): AppsTerminal {
   return {
@@ -144,11 +144,21 @@ function save(io: AppsTerminal, apps: Map<string, AppEntry>, entry: AppEntry): v
 }
 
 async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<void> {
-  const [nameFlag, name, urlFlag, url] = rest;
-  if (rest.length !== 4 || nameFlag !== '--name' || urlFlag !== '--url') throw new Error(USAGE);
-  const site = checkSite(id, name!, url!);
+  const given = new Map<string, string>();
+  for (let i = 0; i < rest.length; i += 2) {
+    const [flag, value] = [rest[i]!, rest[i + 1]];
+    if (!['--name', '--url', '--icon', '--en', '--it'].includes(flag) || value === undefined || given.has(flag))
+      throw new Error(USAGE);
+    given.set(flag, value);
+  }
+  const [name, url, en, it] = ['--name', '--url', '--en', '--it'].map((flag) => given.get(flag));
+  if (name === undefined || url === undefined || (en === undefined) !== (it === undefined)) throw new Error(USAGE);
+  const site = checkSite(id, name, url, { icon: given.get('--icon'), what: en === undefined ? undefined : { en, it } });
   if (readApps(io.place.home).get(id)?.kind === 'mac') throw new Error(`${id} is an app: remove it first.`);
-  io.print(`${site.name} (${id}): a link to ${site.address}. NERV runs nothing for it.`);
+  io.print(
+    `${site.icon ? site.icon + ' ' : ''}${site.name} (${id}): a link to ${site.address}. NERV runs nothing for it.`,
+  );
+  if (site.what) io.print(`On its card: ${site.what.en} / ${site.what.it}`);
   if (await confirmed(io, id)) save(io, readApps(io.place.home), site);
 }
 

@@ -79,6 +79,9 @@ export interface SiteApp {
   id: string;
   name: string;
   address: string;
+  /** The owner's own, given with the command; a card without them shows the name alone. */
+  icon?: string;
+  what?: { en: string; it: string };
 }
 export type AppEntry = MacApp | SiteApp;
 
@@ -452,20 +455,37 @@ export function checkRoom(
   return unread;
 }
 
-export function checkSite(id: string, name: string, url: string): SiteApp {
+export function checkSite(
+  id: string,
+  name: string,
+  url: string,
+  more: { icon?: unknown; what?: unknown } = {},
+): SiteApp {
   checkAppId(id);
   if (!isText(name, 40)) throw new Error('A website needs a name of 1 to 40 characters.');
+  const { icon } = more;
+  if (icon !== undefined && !isText(icon, 16)) throw new Error('The icon must be one emoji.');
+  const what = more.what === undefined ? undefined : onlyKeys(more.what, ['en', 'it'], [], 'what');
+  if (what && !(isText(what.en, 120) && isText(what.it, 120)))
+    throw new Error('What it is needs 1 to 120 characters in English and in Italian.');
   const u = URL.canParse(url) ? new URL(url) : undefined;
   if (!u || u.protocol !== 'https:' || u.username || u.password || u.href.length > 500)
     throw new Error('A website needs an https address without a sign-in in it.');
-  return { kind: 'site', id, name, address: u.href };
+  return {
+    kind: 'site',
+    id,
+    name,
+    address: u.href,
+    ...(icon ? { icon } : {}),
+    ...(what ? { what: { en: what.en as string, it: what.it as string } } : {}),
+  };
 }
 
 function checkEntry(value: unknown): AppEntry {
   if (!isRecord(value)) throw new Error('an entry is not an object.');
   if (value.kind === 'site') {
-    const s = onlyKeys(value, ['kind', 'id', 'name', 'address'], [], 'a website');
-    return checkSite(String(s.id), String(s.name), String(s.address));
+    const s = onlyKeys(value, ['kind', 'id', 'name', 'address'], ['icon', 'what'], 'a website');
+    return checkSite(String(s.id), String(s.name), String(s.address), s);
   }
   const e = onlyKeys(value, ['kind', 'id', 'app', 'current', 'fingerprint'], ['previous', 'idleMinutes'], 'an app');
   const id = String(e.id);

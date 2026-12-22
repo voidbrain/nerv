@@ -564,6 +564,19 @@ test('F-265-T03: a website needs https and is a link', async (t) => {
   await assert.rejects(runApps(['add-site', 'maps', '--name', 'Maps'], terminal(p, 'maps').io), /Usage/);
 });
 
+test('F-265-T05: a website takes its icon and its line of text from the command', async (t) => {
+  const p = place(t);
+  const base = ['add-site', 'maps', '--name', 'Maps', '--url', 'https://example.org/'];
+  const site = (...more: string[]) => runApps([...base, ...more], terminal(p, 'maps').io);
+  for (const more of [['--en', 'Invented maps'], ['--icon'], ['--icon', '🧪', '--icon', '🧪'], ['--colour', 'red']])
+    await assert.rejects(site(...more), /Usage/, more.join(' '));
+  await assert.rejects(site('--icon', 'far too long for an icon'), /icon/);
+  await assert.rejects(site('--en', 'x'.repeat(121), '--it', 'x'), /120/);
+  await site('--icon', '🧪', '--en', 'Invented maps', '--it', 'Mappe inventate');
+  const { apps } = await appRows(p, probes(p, {}), 'linux');
+  assert.deepEqual([apps[0]!.icon, apps[0]!.what], ['🧪', { en: 'Invented maps', it: 'Mappe inventate' }]);
+});
+
 test('F-265-T03: list and remove', posix, async (t) => {
   const p = place(t);
   installStandIn(p.userHome);

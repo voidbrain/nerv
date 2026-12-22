@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { axeReport, axeRoutes } from '../tools/axe-routes.mjs';
+import { drawnApps } from './fixtures/apps-rows.mjs';
 import { browser } from './fixtures/browser.mjs';
 
 /** Each main route and the expression that is true once its page has drawn. */
@@ -21,6 +22,7 @@ const ROUTES = {
   '/workshop': `document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 2`,
   '/gauntlet': `!!document.querySelector('nerv-gauntlet-panel [data-testid="ga-results"] tbody tr')`,
   '/coding': `!!document.querySelector('nerv-coding-jobs-card .empty')`,
+  '/apps': `!!document.querySelector('nerv-apps-page [data-app="atlas"]')`,
   '/dashboard/': `!!document.getElementById('clock-date')?.textContent`,
 };
 
@@ -57,7 +59,12 @@ test('@axe one axe pass per main route', { timeout: 300000 }, async () => {
   });
   store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
   const token = 'x'.repeat(32);
-  const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+  const server = makeServer(store, token, {
+    webRoot: root,
+    language: 'en',
+    timeZone: 'Europe/Rome',
+    apps: async () => ({ status: 200, body: { mac: true, apps: drawnApps() } }),
+  });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   try {

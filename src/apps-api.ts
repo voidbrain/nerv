@@ -37,8 +37,10 @@ export const appsApi =
     if (req.method !== (id ? 'POST' : 'GET')) return refuse(405, `Use ${id ? 'POST' : 'GET'}.`);
     if (url.search) return refuse(400, 'Unknown apps query.');
     try {
-      if (!id || !action)
-        return { status: 200, body: await appRows(runner.place, runner.probes, platform, (app) => runner.work(app)) };
+      if (!id || !action) {
+        const rows = await appRows(runner.place, runner.probes, platform, (app) => runner.work(app));
+        return { status: 200, body: { ...rows, local: `http://127.0.0.1:${req.socket.localPort}` } };
+      }
       if (platform !== 'darwin') return refuse(409, 'Apps on this machine need a Mac.');
       const yes = await readYes(req, action);
       if (!yes) return refuse(400, 'Send {}, or {"anyway": true} to stop a busy app.');

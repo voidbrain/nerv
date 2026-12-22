@@ -1,0 +1,113 @@
+// F-265-T05: the words and buttons of the Apps page's cards, and what the waiting tab may be told.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AppRow } from '../src/app-row.ts';
+import {
+  appCard,
+  appsIntro,
+  isAppAddress,
+  isLoopbackHost,
+  isOpeningMessage,
+  openProblem,
+  stopQuestion,
+} from '../src/apps-view.ts';
+
+const row = (more: Partial<AppRow> = {}): AppRow => ({
+  id: 'standin',
+  kind: 'mac',
+  name: 'Stand-in',
+  icon: '🧪',
+  what: { en: 'An invented app', it: 'Un’app inventata' },
+  address: 'http://127.0.0.1:4390',
+  runs: 'on-demand',
+  idleMinutes: 30,
+  state: 'off',
+  buttons: ['open'],
+  ...more,
+});
+const notes = (more: Partial<AppRow>) => (['en', 'it'] as const).map((lang) => appCard(row(more), lang, true).note);
+
+test('F-265-T05: the muted line says how long it runs, or what is wrong', () => {
+  assert.deepEqual(notes({}), ['Stops after 30 min unused', 'Si ferma dopo 30 min senza uso']);
+  assert.deepEqual(notes({ runs: 'always', idleMinutes: null }), ['Always on', 'Sempre accesa']);
+  assert.deepEqual(notes({ idleMinutes: null })[0], 'Stays on until you stop it');
+  assert.match(notes({ state: 'port-used', usedBy: null })[0]!, /4390 is used by another program/);
+  assert.match(notes({ didNotStart: true, log: '/x/app.log' })[1]!, /Non è partita · registro: \/x\/app\.log/);
+  const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40) };
+  const late = appCard(row({ state: 'running', update }), 'en', true);
+  assert.deepEqual(
+    [late.state, late.tone, late.note],
+    ['Needs an update', 'warn', 'Running · Stops after 30 min unused'],
+  );
+});
+
+test('F-265-T05: a website without its own words shows its name alone', () => {
+  const site: AppRow = {
+    id: 'maps',
+    kind: 'site',
+    name: 'Maps',
+    address: 'https://example.org/',
+    state: 'online',
+    buttons: ['open'],
+  };
+  const { heading, what, open } = appCard(site, 'en', false);
+  assert.deepEqual({ heading, what, open }, { heading: 'Maps', what: '', open: true });
+});
+
+test('F-265-T05: Open shows only where the address leads somewhere', () => {
+  assert.equal(appCard(row(), 'en', true).open, true);
+  assert.equal(appCard(row(), 'en', false).open, false);
+  assert.equal(appCard(row({ buttons: ['update'] }), 'en', true).open, false);
+  for (const host of ['127.0.0.1', 'localhost', '[::1]']) assert.ok(isLoopbackHost(host));
+  for (const host of ['mac.example.ts.net', '127.0.0.1.example.org', '100.64.0.1', ''])
+    assert.ok(!isLoopbackHost(host));
+  assert.match(appsIntro({ mac: true, local: 'http://127.0.0.1:4999', apps: [] }, 'it', false), /127\.0\.0\.1:4999/);
+  assert.match(appsIntro({ mac: false, apps: [] }, 'en', true), /need a Mac/);
+});
+
+test('F-265-T05: Stop asks once more only when something may be lost', () => {
+  assert.match(stopQuestion(row({ state: 'running', busy: true }), 'en'), /something unsaved/);
+  assert.match(stopQuestion(row({ state: 'not-answering', busy: null }), 'it'), /non può sapere/);
+  for (const more of [
+    { state: 'running', busy: false },
+    { state: 'starting', busy: null },
+    { state: 'changed' },
+  ] as const)
+    assert.equal(stopQuestion(row(more), 'en'), '');
+});
+
+test('F-265-T05: the waiting tab goes on, waits, or says why not', () => {
+  for (const state of ['running', 'starting', 'not-answering'] as const)
+    assert.equal(openProblem(row({ state }), 'en'), '');
+  assert.match(openProblem(row({ state: 'off', didNotStart: true }), 'en'), /Did not start/);
+  assert.match(openProblem(row({ state: 'off' }), 'en'), /is off/);
+  assert.match(openProblem(row({ state: 'changed' }), 'en'), /Changed\. Register it again/);
+  assert.notEqual(openProblem(undefined, 'en'), '');
+});
+
+test('F-265-T05: the waiting tab goes to an app or a website only', () => {
+  const go = (address: string) => isOpeningMessage({ id: 'a', name: 'A', state: 'go', address });
+  for (const address of ['http://127.0.0.1:4390', 'https://example.org/map']) assert.ok(go(address), address);
+  for (const address of [
+    'javascript:alert(1)',
+    'http://127.0.0.1:4390@example.org',
+    'http://127.0.0.1:4390/x',
+    'http://example.org/',
+    ' https://example.org/',
+    '//example.org',
+    '',
+  ]) {
+    assert.ok(!isAppAddress(address), address);
+    assert.ok(!go(address), address);
+  }
+  assert.ok(isOpeningMessage({ ask: 'a' }));
+  for (const bad of [
+    null,
+    'go',
+    {},
+    { ask: 1 },
+    { id: 'a', state: 'waiting' },
+    { id: 'a', name: 'A', state: 'failed' },
+  ])
+    assert.ok(!isOpeningMessage(bad), JSON.stringify(bad));
+});

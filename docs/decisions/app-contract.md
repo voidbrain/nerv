@@ -98,7 +98,7 @@ One port per app, fixed, so a bookmark keeps working. A new app takes the next f
 
 ## Safety rules
 
-**Who may register.** The owner, in a real terminal on this Mac: `nerv apps add <id>`. It prints in words what will run, where, on which port and how long, and the owner types the app's id as the yes. Without a terminal on both input and output it refuses; there is no flag that skips the question. A website is `nerv apps add-site <id> --name <name> --url https://…`, asked in the same way. No page, message, tool, model or other base can register an app.
+**Who may register.** The owner, in a real terminal on this Mac: `nerv apps add <id>`. It prints in words what will run, where, on which port and how long, and the owner types the app's id as the yes. Without a terminal on both input and output it refuses; there is no flag that skips the question. A website is `nerv apps add-site <id> --name <name> --url https://…`, asked in the same way; `--icon` and `--en` with `--it` add the icon and the line of text on its card. No page, message, tool, model or other base can register an app.
 
 Limit: this stops mistakes and sandboxed jobs, which cannot write NERV's data home. It does not stop a program that already runs as the owner without a sandbox. `opencode` jobs are such programs (`src/coding-agents.ts`), and so is an agent in the owner's own terminal: they could imitate a terminal or write the file directly, as they could edit any file of the owner's.
 
@@ -131,7 +131,7 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 **What is written down.** Each registration, removal, start, stop and update gives one line in the service log: the app, what was asked, whether a tap or the idle stop asked, and the result. NERV has no durable log of the owner's taps today.
 
-**No new address.** NERV never runs `tailscale serve` for an app and never passes an app's page through itself. The app's page is on another port, so it cannot read NERV's page or its sign-in; the link carries no token and opens without a referrer or an opener.
+**No new address.** NERV never runs `tailscale serve` for an app and never passes an app's page through itself. The app's page is on another port, so it cannot read NERV's page or its sign-in; the link carries no token and opens without a referrer or an opener. Open on an app that is off opens NERV's own waiting tab (`/apps/open`) at the tap; the Apps page starts the app and tells that tab, on a channel only NERV's pages hear, when to go on or why not. The waiting tab holds no sign-in and starts nothing, so a link to it does nothing. The page shows Open for an app only when NERV is open at this machine's own address, because an app's address leads nowhere elsewhere.
 
 ### Who can read or change an app's data on this Mac
 

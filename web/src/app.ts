@@ -43,6 +43,19 @@ export const routes: Routes = [
     data: { coding: true },
     title: 'NERV · Coding',
   },
+  {
+    // F-265-T05: the Apps page: each registered app with its state, Open and Stop, in the same signed-in shell.
+    path: 'apps',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { apps: true },
+    title: 'NERV · Apps',
+  },
+  {
+    // F-265-T05: the tab that waits until an app answers. It needs no sign-in: the Apps page tells it what to do.
+    path: 'apps/open',
+    loadComponent: () => import('./app-opening.ts').then((m) => m.AppOpening),
+    title: 'NERV · Apps',
+  },
   { path: '**', redirectTo: '' },
 ];
 

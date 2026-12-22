@@ -5,6 +5,7 @@ import { LanguageControl } from '../language-control.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
+import { AppsPage } from '../apps-page.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
@@ -82,6 +83,7 @@ const ACCENT_KEY = {
     BxStat,
     LiveIndexCard,
     AgendaCard,
+    AppsPage,
     CodingJobsCard,
     LanguageControl,
     CommsPanel,
@@ -119,7 +121,7 @@ const ACCENT_KEY = {
   template: `
     <header class="dash-head">
       <a class="dash-brand" routerLink="/"
-        >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
+        >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : apps ? t().appsBrand : t().dashBrand }}</span></a
       >
       <p class="feed" role="status">{{ feedLabel() }}</p>
       @if (workshop && session.token()) {
@@ -158,7 +160,7 @@ const ACCENT_KEY = {
         <nerv-base-switcher />
       }
       <nav [attr.aria-label]="t().dashViews">
-        @if (workshop || coding || gauntlet) {
+        @if (workshop || coding || gauntlet || apps) {
           <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
         }
         @if (!workshop) {
@@ -167,6 +169,9 @@ const ACCENT_KEY = {
         }
         @if (!coding) {
           <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
+        }
+        @if (!apps) {
+          <a routerLink="/apps" data-testid="nav-apps">{{ t().appsBrand }}</a>
         }
         @if (!gauntlet) {
           <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
@@ -243,11 +248,13 @@ const ACCENT_KEY = {
     <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : apps ? t().appsBrand : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
       } @else if (gauntlet) {
         <nerv-gauntlet-panel />
+      } @else if (apps) {
+        <nerv-apps-page />
       } @else if (workshop) {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -563,6 +570,8 @@ export class DashboardShell {
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
   /** F-202-T01: /gauntlet shows only the Gauntlet results, in this same shell. */
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
+  /** F-265-T05: /apps shows only the registered apps, in this same shell. */
+  protected readonly apps = this.route.snapshot.data['apps'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */

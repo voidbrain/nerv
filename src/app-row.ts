@@ -50,5 +50,7 @@ export interface AppRow {
 /** What `GET /api/apps` answers. `mac`: whether this base can have apps of its own; a website works on every base. */
 export interface AppsAnswer {
   mac: boolean;
+  /** Where this NERV answers on its own machine: only there does the page offer Open for an app. */
+  local?: string;
   apps: AppRow[];
 }

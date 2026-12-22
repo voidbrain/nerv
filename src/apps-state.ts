@@ -330,9 +330,7 @@ export async function appRows(
   const rows = [...readApps(place.home).values()]
     .filter((e) => mac || e.kind === 'site')
     .map(async (e): Promise<AppRow> =>
-      e.kind === 'site'
-        ? { id: e.id, kind: 'site', name: e.name, address: e.address, state: 'online', buttons: ['open'] }
-        : appRow(place, probes, e, work(e.id) ?? {}),
+      e.kind === 'site' ? { ...e, state: 'online', buttons: ['open'] } : appRow(place, probes, e, work(e.id) ?? {}),
     );
   return { mac, apps: await Promise.all(rows) };
 }
