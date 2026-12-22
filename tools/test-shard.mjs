@@ -16,7 +16,8 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Seconds of the slowest files (Windows CI, run 51191254247, 2026-12-22); the first three never share a shard.
+ * Seconds of every file that took 15 s or more (Windows CI, run 51191254247, 2026-12-22); the first three never share
+ * a shard.
  * B-568-T02: dealing the other files by index left the shards at 1268, 1447 and 735 s.
  * @type {Record<string, number>}
  */
@@ -29,10 +30,49 @@ const SECONDS = {
   'test/misato.test.ts': 70,
   'test/worker-link-heartbeat.test.ts': 47,
   'test/telegram.test.ts': 46,
+  'test/coding-job-pr-proposal.test.ts': 36,
+  'test/mcp.test.ts': 36,
+  'test/solution-order.test.ts': 35,
+  'test/root-migration.test.ts': 33,
+  'test/coordinator-partition.test.ts': 32,
+  'test/worker-link-admission.test.ts': 32,
+  'test/queue-closing-join.test.ts': 32,
+  'test/b523-job-procedures.test.ts': 27,
+  'test/model-setup.test.ts': 27,
+  'test/watch-runtime.test.ts': 26,
+  'test/modules.test.ts': 26,
+  'test/coordinator-shipping.test.ts': 26,
+  'test/kaji.test.ts': 25,
+  'test/blueprints-module.test.ts': 25,
+  'test/mcp-token.test.ts': 24,
+  'test/worker-link.test.ts': 24,
+  'test/gate-unknown-outcome.test.ts': 23,
+  'test/design-doc-owner-check.test.ts': 23,
+  'test/queue-store.test.ts': 23,
+  'test/coding-job-timeout.test.ts': 23,
+  'test/placement-campaign.test.ts': 23,
+  'test/clarification.test.ts': 21,
+  'test/node-bootstrap-races.test.ts': 21,
+  'test/local-answer.test.ts': 20,
+  'test/queue-open-prs.test.ts': 20,
+  'test/kaji-run.test.ts': 20,
+  'test/pilots.test.ts': 19,
+  'test/coding-job-runner.test.ts': 18,
+  'test/ledger.test.ts': 17,
+  'test/worker-link-exit.test.ts': 17,
+  'test/config-write-race.test.ts': 17,
+  'test/resume.test.ts': 17,
+  'test/runtime-exit.test.ts': 16,
+  'test/windows-service-lifecycle.test.ts': 16,
+  'test/work-graph.test.ts': 16,
+  'test/backlog-built-views.test.mjs': 16,
+  'test/area-edit.test.ts': 15,
+  'test/instrumentality.test.ts': 15,
+  'test/printer-control.test.ts': 15,
 };
 export const SLOWEST = Object.keys(SECONDS).slice(0, 3);
-/** A file's seconds: measured, or the mean of all the others. @param {string} file */
-export const secondsOf = (file) => SECONDS[file] ?? 3.4;
+/** A file's seconds: as listed, or the mean of all the others in that run. @param {string} file */
+export const secondsOf = (file) => SECONDS[file] ?? 2.1;
 
 /**
  * The node arguments for shard `shard` (1-based) of `total`: the options of the script's `node --test` command, then
