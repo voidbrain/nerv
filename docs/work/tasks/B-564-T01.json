@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-564-T01",
+  "parent": "B-564",
+  "title": "The event-loop test asks whether the process answers during a git call, not how late a timer is",
+  "goal": "The event-loop test asks whether the process answers during a git call, not how late a timer is",
+  "status": "implemented",
+  "acceptance": [
+    "The test does not depend on the machine's speed, and still fails with the git calls that blocked the event loop (3dfc35676).",
+    "2026-12-22: a trace of every synchronous call, with and without coverage, found no git call that runs synchronously while a job starts (until its agent runs) or its commits are adopted. What holds the loop there is short: starting a child process (up to 31 ms under coverage) and a folder lookup on macOS (B-564-T02). CI's 202 and 209 ms were not traced on its own machine; without a synchronous git call they are its load. The test no longer measures time: its git asks the test process and waits up to 10 s for the answer, which a process blocked on that git cannot give. Shown on both sides: with the blocking code of 3dfc35676 both cases fail and name the git call; on main both pass."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/coding-job-event-loop.test.ts",
+    "docs/work/records/B-564.md",
+    "docs/work/tasks/B-564-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2456
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
