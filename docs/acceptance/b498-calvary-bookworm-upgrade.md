@@ -47,7 +47,7 @@ cat /etc/os-release
 uname -r
 dpkg -S "/lib/modules/$(uname -r)" /boot/kernel*.img
 df -h /
-dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${Version}\n' | grep '^.i' | grep -i -E 'clockwork|devterm|uconsole|raspberrypi-kernel|linux-image'
+dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${Version}\n' | grep '^.i' | grep -i -E 'clockwork|devterm|uconsole|raspberrypi-kernel|raspberrypi-bootloader|linux-image'
 ls /etc/apt/sources.list.d/
 grep -r -E '^(deb|URIs|Suites)' /etc/apt/sources.list /etc/apt/sources.list.d/
 systemctl is-active NetworkManager dhcpcd networking systemd-networkd wpa_supplicant ssh
@@ -113,13 +113,13 @@ Expected: `inactive`. If it says `active`, do not go on.
 First run the `apt-mark hold` line from the reply to step 0, if there is one. Then bring bullseye up to date and turn off every extra source:
 
 ```bash
-find /boot -type f \( -name 'kernel*' -o -name 'vmlinu*' -o -name '*.dtb' -o -name '*.dtbo' -o -name 'config.txt' -o -name 'cmdline.txt' \) -exec sha256sum {} + > ~/boot-before.sha256
+find /boot -type f \( -name 'kernel*' -o -name 'vmlinu*' -o -name '*.dtb' -o -name '*.dtbo' -o -name 'start*.elf' -o -name 'fixup*.dat' -o -name 'config.txt' -o -name 'cmdline.txt' \) -exec sha256sum {} + > ~/boot-before.sha256
 wc -l ~/boot-before.sha256
 sudo apt update
 apt-get -s full-upgrade | grep '^Remv'
 ```
 
-Expected: the first count is above 0, and the last line prints the packages the upgrade would remove. **The removal check**, used each time below: none of them may be a kernel or clockworkpi package, `openssh-server`, `sudo`, `tailscale`, or a network package (`network-manager`, `dhcpcd5` or `dhcpcd`, `ifupdown`, `wpasupplicant`, `firmware-brcm80211`, and those the reply to step 0 named). If one is, stop and tell the agent. Then:
+Expected: the first count is above 0, and the last line prints the packages the upgrade would remove. **The removal check**, used each time below: none of them may be a kernel, `raspberrypi-bootloader` or clockworkpi package, `openssh-server`, `sudo`, `tailscale`, or a network package (`network-manager`, `dhcpcd5` or `dhcpcd`, `ifupdown`, `wpasupplicant`, `firmware-brcm80211`, and those the reply to step 0 named). If one is, stop and tell the agent. Then:
 
 ```bash
 sudo apt full-upgrade
@@ -165,11 +165,13 @@ sudo apt full-upgrade
 
 Its own "will be REMOVED" list must be the same. Answer "keep the current version" for config files the vendor changed. Expected: both upgrades end without errors.
 
-**4. On Calvary: the extra sources, then reboot.** Drop the clockworkpi source (use the file name step 0 printed), and only if step 0 listed a `tailscale.list`, turn it back on, on bookworm:
+**4. On Calvary: the extra sources, then reboot.** First the clockworkpi source. **If the reply to step 0 named an installed vendor package that the device needs, skip the next line:** leave the file as `.off` and say so in the reply to step 5; the signed-key variant is then B-498-T03's to set. Otherwise drop the source (use the file name step 0 printed):
 
 ```bash
 sudo rm -f /etc/apt/sources.list.d/clockworkpi.list.off
 ```
+
+Only if step 0 listed a `tailscale.list`, turn it back on, on bookworm:
 
 ```bash
 sudo mv /etc/apt/sources.list.d/tailscale.list.off /etc/apt/sources.list.d/tailscale.list
@@ -194,7 +196,7 @@ Expected: `dpkg --audit` prints nothing; `sshd ok`; `enabled`; the three package
 sudo reboot
 ```
 
-Leave the clockworkpi file as `.off` and tell the agent if step 0 showed a needed vendor package; the signed-key variant is then B-498-T03's to set. Expected: Calvary boots to the DevTerm screen with the keyboard working.
+Expected: Calvary boots to the DevTerm screen with the keyboard working.
 
 **5. On Calvary: confirm and start.**
 
@@ -215,7 +217,11 @@ apt-get -s autoremove --purge | grep -E '^(Remv|Purg)'
 
 Do the removal check on that list, then `sudo apt autoremove --purge`. Reply `B-498-T02 done` with those outputs; the agent runs B-498-T03.
 
-**6. Delete the copies, only after the agent says B-498-T03 passed.** They hold the base's key and credentials. On Calvary:
+**6. Delete the copies.**
+
+**STOP: do not run this step before the agent says that B-498-T03 has passed.** It deletes the only way back to bullseye.
+
+The copies hold the base's key and credentials. On Calvary:
 
 ```bash
 rm -f ~/.nerv-private/calvary-nerv-state-2026-12.tgz ~/boot-before.sha256
@@ -223,7 +229,7 @@ rm -rf ~/.nerv.before-restore
 ls -A ~/.nerv-private
 ```
 
-On the owner's Mac: `rm -r ~/calvary-rollback`. Expected: neither machine has a copy left.
+On the owner's Mac: `rm -r ~/calvary-rollback`. If a copy of the image or of the archive was put on a USB stick, delete it there too and empty the Mac's Trash while the stick is still plugged in (Finder keeps deleted files on the stick until then). Expected: no copy is left on Calvary, on the Mac or on a stick.
 
 **Rollback A: the whole card (any step from 3 on).** Power Calvary off. On the Mac, unplug every other external disk, check the image, and list the disks once before and once after putting the card in the reader:
 
@@ -242,7 +248,24 @@ sudo dd if=/dev/rdiskN bs=4m | shasum -a 256
 cat ~/calvary-rollback/calvary-bullseye-2026-12.img.sha256
 ```
 
-Expected: the last two checksums are the same (on the same card). Put the card back and boot: Calvary is as before the upgrade, on archive.debian.org.
+Expected: the last two checksums are the same (on the same card). Then put the card back and boot: Calvary is as before the upgrade, on archive.debian.org.
+
+**If they differ**, the card may still be good: a Mac mounts the card's small boot partition by itself as soon as `dd` ends, and writes its own hidden files there. It cannot write to the Linux partition. So compare the two partitions apart (`s1` is the boot partition, `s2` the Linux one; if `diskutil list` shows another layout, stop and tell the agent). Open the image read-only; the first line it prints is the image's own disk, and its number is `M` below:
+
+```bash
+hdiutil attach -nomount -readonly -imagekey diskimage-class=CRawDiskImage ~/calvary-rollback/calvary-bullseye-2026-12.img
+diskutil unmountDisk /dev/diskN
+sudo dd if=/dev/rdiskNs2 bs=4m | shasum -a 256
+sudo dd if=/dev/rdiskMs2 bs=4m | shasum -a 256
+mkdir -p ~/calvary-rollback/card ~/calvary-rollback/image
+diskutil mount readOnly -mountPoint ~/calvary-rollback/card /dev/diskNs1
+diskutil mount readOnly -mountPoint ~/calvary-rollback/image /dev/diskMs1
+diff -rq ~/calvary-rollback/card ~/calvary-rollback/image
+diskutil unmountDisk /dev/diskN
+hdiutil detach /dev/diskM
+```
+
+Expected: the two checksums are the same, and `diff` prints nothing or only `Only in …/card` lines for names that begin with a dot (`.fseventsd`, `.Spotlight-V100`, `.Trashes`, `._…`). Then the card is good: put it back and boot. Anything else means a bad write: do not boot it, run the write again once, and if it differs again use another card of at least the same size and tell the agent. On another, larger card the first compare always differs, so use this one.
 
 **Rollback B: only NERV's data, when the system is fine.** The present folder is moved aside first: files left in it, such as SQLite's `-wal`, would otherwise be replayed over the restored database. On Calvary:
 
