@@ -423,6 +423,70 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
   );
 });
 
+// B-540: with some 37 open PRs gh needs almost 5 s for the list, the nervous client's usual limit, before the user is read.
+describe('B-540 a slow PR list', { skip: process.platform === 'win32' }, () => {
+  it('is waited for: what the lander did comes back to the queue log', { timeout: 60_000 }, async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { databasePath } = await import('../src/config.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-land-slow-'));
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/usr/bin/env node
+const a = process.argv.slice(2);
+if (a[0] === 'pr' && a[1] === 'list') setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify([pr(8)]))}), 5500);
+else process.stdout.write('voidbrain\\n');
+`,
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+    const saved = { PATH: process.env.PATH, HOME: process.env.HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
+    process.env.PATH = bin + delimiter + process.env.PATH;
+    process.env.HOME = home;
+    process.env.XDG_CACHE_HOME = join(home, 'xdg');
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: home, defaultBranch: 'main' }] }),
+    );
+    const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
+    try {
+      await runtime.ready();
+      const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
+        .landGreen!;
+      assert.deepEqual(await land('alpha'), { started: [], running: false, failing: [] });
+    } finally {
+      await runtime.close();
+      process.env.PATH = saved.PATH;
+      process.env.HOME = saved.HOME;
+      if (saved.XDG_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME;
+      else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('B-540 a failed lander start', () => {
+  it('says why in the service log', async (t) => {
+    const db = new DatabaseSync(':memory:');
+    const errors: string[] = [];
+    t.mock.method(console, 'error', (line: string) => errors.push(line));
+    const supervisor = new QueueSupervisor({
+      db,
+      landGreen: async () => {
+        throw new Error('gh: invented failure');
+      },
+    } as unknown as QueueSupervisorDeps);
+    (supervisor as unknown as { landOverLimit(q: number, wait: object, now: Date): void }).landOverLimit(
+      1,
+      { repo: 'alpha', open: 12, limit: 10 },
+      new Date('2030-01-08T09:00:00.000Z'),
+    );
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(errors, ['Lander start for alpha failed: gh: invented failure']);
+    db.close();
+  });
+});
+
 // Review of #2023: `gh pr list --json comments` returns a PR's first 100 comments only, so a longer thread's latest
 // verdict is read again from its last 100.
 describe('B-441-T12 a long review thread', { skip: process.platform === 'win32' }, () => {
