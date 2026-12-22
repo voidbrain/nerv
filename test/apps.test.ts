@@ -491,11 +491,19 @@ test('F-265-T13: a comment mark that is no comment is found or told', posix, asy
   // What ordinary files hold is no reason to ask the owner.
   writeFileSync(
     other,
-    `<?xml version='1.0' encoding='utf-8'?>\n<!DOCTYPE plist SYSTEM "file://localhost/System/Library/DTDs/PropertyList.dtd">\n<plist version="1.0"><dict a=1.0><!-- <a> & "b" --><key>A</key><true /><key>B</key><string>x > "y"</string></dict></plist>`,
+    `<?xml version='1.0' encoding='utf-8'?>\n<!DOCTYPE plist SYSTEM "file://localhost/System/Library/DTDs/PropertyList.dtd">\n<plist version="1.0"><dict><!-- <a> & "b" --><key>A</key><true /><key>B</key><string>x > "y"</string></dict></plist>`,
   );
   const fine = terminal(p, 'standin');
   await runApps(['add', 'standin'], fine.io);
   assert.doesNotMatch(fine.text(), /Not checked/);
+  // One of Apple's own files has no quotes at all.
+  writeFileSync(
+    other,
+    '<?xml version=1.0 encoding=UTF-8?>\n<!DOCTYPE plist PUBLIC -//Apple//DTD PLIST 1.0//EN http://www.apple.com/DTDs/PropertyList-1.0.dtd>\n<plist version=1.0><dict></dict></plist>',
+  );
+  const bare = terminal(p, 'standin');
+  await runApps(['add', 'standin'], bare.io);
+  assert.doesNotMatch(bare.text(), /Not checked/);
 });
 
 test("F-265-T03: a variable must begin with the id's own name", posix, async (t) => {

@@ -341,7 +341,7 @@ const holds = (outer: string, inner: string) => inner === outer || inner.startsW
 
 /** The marks an ordinary launchd file has besides comments and CDATA; none holds a < or > of its own. */
 const TAG = /<\/?[a-z]+(?:\s+[a-z]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[\w.]+))*\s*\/?>/iy;
-const DOCTYPE = /<!DOCTYPE\s+plist(?:\s+(?:PUBLIC|SYSTEM))?(?:\s+(?:"[^"<>]*"|'[^'<>]*'))*\s*>/iy;
+const DOCTYPE = /<!DOCTYPE\s+plist(?:\s+(?:"[^"<>]*"|'[^'<>]*'|[\w.:/-]+))*\s*>/iy;
 const DECLARATION = /<\?xml\s[^<>?]*\?>/iy;
 
 /**
