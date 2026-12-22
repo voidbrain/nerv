@@ -908,12 +908,19 @@ export class Runtime implements StoreApi {
           home,
           now: new Date(),
           language: readConfig(home).language,
-          notice: (message) => this.notice(message),
+          notice: (message) =>
+            this.notice(message).catch((e: unknown) =>
+              console.error(
+                `Claude model list saved, but its notice of a new model failed (nerv models shows it): ${e instanceof Error ? e.message : 'unknown'}`,
+              ),
+            ),
           list: async () =>
             ((await this.brain.call('models.discover', {}, 40_000)) as { models: ListedModel[] | null }).models,
         });
       } catch (e) {
-        console.error(`Claude model list not read, the last one stays: ${e instanceof Error ? e.message : 'unknown'}`);
+        console.error(
+          `Claude model list not updated, the last one stays: ${e instanceof Error ? e.message : 'unknown'}`,
+        );
       } finally {
         busy = false;
       }
