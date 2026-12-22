@@ -6,13 +6,14 @@
   "goal": "The River's queue menu uses the shared way",
   "status": "planned",
   "acceptance": [
-    "First page. After B-545-T01, which makes the menu follow the service and tell the truth; this step only moves it to the shared way. Add B-545-T01 to dependsOn once both records are on main",
+    "First page. After B-545-T01, which makes the menu follow the service and tell the truth; this step only moves it to the shared way",
     "The spinner sits on the ⋯ button of that queue; a waiting queue card says \"waits for your approval\" and opens the card",
     "Its lines leave the list of F-266-T04; the old busy flags, notes and words of these actions go",
     "Italian and English, axe clean, 1440 and 390 px; a failing browser test first with the request held, then refused"
   ],
   "dependsOn": [
-    "F-266-T04"
+    "F-266-T04",
+    "B-545-T01"
   ],
   "resources": [
     "web/src/river-view.ts",

@@ -8,7 +8,7 @@
   "acceptance": [
     "A failing browser test first: with /api/modules held open, /workshop draws its views and reads their data; with the coordinator module off, it says so once the list answers",
     "The page waits for no list it needs only to hide something: a module is on until the list says otherwise, as after a failed read today",
-    "The list is asked again after a failed read (today a failure is final until a reload)",
+    "The list is asked again after a failed read (today a failure is final until a reload); B-436-T06 (#2445) does this only when NERV's queue is full",
     "The last saved data with its age stays F-254-T02"
   ],
   "dependsOn": [],

@@ -6,7 +6,7 @@
   "goal": "NERV's model reads a trip that starts at home without asking for what Hobo keeps private",
   "status": "planned",
   "acceptance": [
-    "Source: hobo#132 (F-003-T05), 2026-12-22, open that day. Start once that change is in a Hobo release; it is named here, not a dependency, because the release is another repository's",
+    "Source: hobo#132 (F-003-T05), merged on 2026-12-22. Start once the Hobo that NERV calls has it; it is named here, not a dependency, because the release is another repository's",
     "Hobo's list_places and get_trip can give isHome true with location null, and trip_totals gives homeLegsRounded",
     "isHome true: the answer says \"Casa\" in Italian and \"Home\" in English, and never asks for the missing location or calls it an error",
     "homeLegsRounded above 0: the distances and times are called approximate (\"circa\"); at 0 they are not",

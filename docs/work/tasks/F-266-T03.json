@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "The logic is plain TypeScript in src/ with unit tests written first: ready, busy, done (4 s), failed, waits for approval, cannot tell; a second press while busy sends nothing; the words for a long wait after 5 s",
-    "Try again only when nothing was changed (refused, or the service was not reached before sending); a timeout whose outcome is unknown offers Check again. A busy service (B-547) is asked again by itself",
+    "Try again only when nothing was changed (refused, or the service was not reached before sending); a timeout whose outcome is unknown offers Check again. A read that a busy service refused is asked again by itself, a write never (B-436-T06, #2445)",
     "The page part draws 🧱 Bricks bx-button busy and bx-alert or bx-toast beside the action; Bricks first: a new part goes there",
     "A style guide entry says when to use it, and that a success is short and a failure stays"
   ],
