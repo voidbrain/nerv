@@ -48,6 +48,7 @@ const PRS = [
   pr('alpha', 67, 'green', { review: 'required' }),
   pr('beta', 11, 'pending', { checks: { passed: 5, total: 11 } }),
   pr('beta', 13, 'green'),
+  pr('beta', 17, 'failed', { failed: ['browser 3'] }),
   pr('gamma', 68, 'pending', { checks: { passed: 2, total: 4 } }),
   pr('gamma', 70, 'pending', { checks: { passed: 1, total: 4 } }),
 ];
@@ -105,8 +106,8 @@ const WORDS = {
       ['🦺 Harness lander', '#68 Q-03 checks 2/4', '#70 Q-03 checks 1/4'],
     ],
     trains: [
-      ['Train #69 checks 12/14 · ~11:10', 'Train #71 checks 3/14 · ~11:26'],
-      ['Train #12 failed'],
+      ['Train #69 details checks 12/14 · ~11:10', 'Train #71 details checks 3/14 · ~11:26'],
+      ['Train #12 details 1 check failed'],
       ['No train yet 2 PRs wait for their checks'],
     ],
   },
@@ -117,8 +118,8 @@ const WORDS = {
       ['🦺 Lander Harness', '#68 Q-03 controlli 2/4', '#70 Q-03 controlli 1/4'],
     ],
     trains: [
-      ['Treno #69 controlli 12/14 · ~11:10', 'Treno #71 controlli 3/14 · ~11:26'],
-      ['Treno #12 fallito'],
+      ['Treno #69 dettagli controlli 12/14 · ~11:10', 'Treno #71 dettagli controlli 3/14 · ~11:26'],
+      ['Treno #12 dettagli 1 controllo fallito'],
       ['Ancora nessun treno 2 PR aspettano i controlli'],
     ],
   },
@@ -186,7 +187,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           };
           await shot('1440');
           const texts = await evaluate(`(() => {
-          const say = (e) => e.textContent.replace(/\\s+/g, ' ').trim();
+          const say = (e) => [...e.querySelectorAll('a .bx-sr-only')].reduce((t, x) => t.replace(x.textContent, ''), e.textContent).replace(/\\s+/g, ' ').trim();
           return [...${board}.querySelectorAll('.bx-lb-repo')].map((r) => ({
             lander: [say(r.querySelector('[role="heading"]')), ...[...r.querySelectorAll('[data-row="landers"] li')].map(say)],
             trains: [...r.querySelectorAll('.bx-lb-train .bx-lb-head, [data-empty]')].map(say),
@@ -201,6 +202,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             w.trains,
           );
           assert.equal(await evaluate(`!!document.querySelector('[data-zone="landing"]')`), false, 'no Landing zone');
+          // Each PR opens on GitHub; a failed one names its check.
+          assert.deepEqual(
+            await evaluate(
+              `(() => { const li = ${board}.querySelector('[data-repo="beta"] [data-row="trains"] li:last-child'); return [li.querySelector('a').href, li.querySelector('.bx-lb-word').title]; })()`,
+            ),
+            ['https://github.com/voidbrain/beta/pull/17', 'browser 3'],
+          );
           // Bottom up: queue heads, the now line, landers as wide as and over a queue column, trains over their lander.
           const at = await evaluate(`(() => {
             const box = (e) => { const b = e.getBoundingClientRect(); return { left: Math.round(b.left), width: Math.round(b.width), top: b.top, bottom: b.bottom }; };
@@ -232,9 +240,38 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `axe ${where}`,
             );
           if (!SHOTS) await axe('at 1440');
+          // A train's name opens its panel; closing it gives the focus back.
+          await evaluate(`${board}.querySelector('[data-train-id="alpha#69"] button').click()`);
+          await until(`!!document.querySelector('bx-train-panel .bx-tp-title')`, 5000);
+          await evaluate(`document.querySelector('bx-train-panel button').click()`);
+          await until(`document.activeElement?.closest('[data-train-id]')?.dataset.trainId === 'alpha#69'`, 5000);
+          // The phone (river-phone.png): one repository at a time by tabs; trains, lander, now line, queue tabs.
           await size(390, 844);
-          await until(`!!document.querySelector('[data-zone="landing"]')`, 15000);
+          await until(`${board}?.dataset.phone === ''`, 15000);
           await new Promise((done) => setTimeout(done, 500));
+          const phone = await evaluate(`(() => {
+            const top = (e) => e.getBoundingClientRect().top;
+            const river = document.querySelector('[data-testid="wg-river"] bx-river');
+            return {
+              repos: [...${board}.querySelectorAll('.bx-lb-repo')].map((r) => r.dataset.repo),
+              tabs: [...${board}.querySelectorAll('[role="tab"]')].length,
+              from: ${board}.querySelector('.bx-lb-from').textContent.replace(/\\s+/g, ' ').trim(),
+              tops: [
+                ${board}.querySelector('[role="tablist"]'),
+                ${board}.querySelector('[data-row="trains"]'),
+                ${board}.querySelector('[data-row="landers"]'),
+                river.querySelector('.bx-rv-now'),
+                river.querySelector('.bx-rv-queue-tabs'),
+              ].map(top),
+            };
+          })()`);
+          assert.deepEqual([phone.repos, phone.tabs], [['alpha'], 3]);
+          assert.equal(phone.from, `↑ ${language === 'it' ? 'da' : 'from'} Q-01, Q-02, Q-03, Q-04`);
+          assert.deepEqual(
+            phone.tops,
+            [...phone.tops].sort((a, b) => a - b),
+          );
+          assert.equal(await evaluate(`!!document.querySelector('[data-zone="landing"]')`), false, 'no Landing zone');
           await shot('390');
           assert.equal(
             await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'),

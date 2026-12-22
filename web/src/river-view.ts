@@ -324,13 +324,15 @@ function storedFlag(key: string): boolean {
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
       >
-        <!-- F-238-T04: above the now line, in place of bx-river's Landing zone (a phone keeps that zone). -->
+        <!-- F-238-T04: above the now line, in place of bx-river's Landing zone. -->
         <bx-landing-board
           bx-river-landing
           data-testid="rv-board"
           [headingLevel]="3"
           [landers]="board()"
           [labels]="boardLabels()"
+          [trainDetails]="true"
+          (trainOpen)="openTrain($event)"
         />
       </bx-river>
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
@@ -826,10 +828,7 @@ export class RiverView {
       if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
       landed = true;
       afterNextRender(
-        () =>
-          this.host.nativeElement
-            .querySelector('[data-testid="rv-board"], bx-river [data-zone="landing"]')
-            ?.scrollIntoView({ block: 'start' }),
+        () => this.host.nativeElement.querySelector('[data-testid="rv-board"]')?.scrollIntoView({ block: 'start' }),
         { injector: this.injector },
       );
     });
@@ -1004,31 +1003,29 @@ export class RiverView {
       ...this.pastKept(),
       ...this.closedKept(),
     ];
+    const failed = new Map(zone.prs.map((p) => [`${p.repo}#${p.number}`, p.failed]));
     return landingBoard(zone, batches, t).map((l) => {
       const { mark, name } = repoMark(this.repos(), l.repo);
+      const link = (pr: number) => ({
+        label: `#${pr}`,
+        href: `https://github.com/voidbrain/${l.repo}/pull/${pr}`,
+        from: from(pr),
+        failedChecks: failed.get(`${l.repo}#${pr}`) ?? [],
+      });
       const from = (pr: number) => (l.queuesOf.get(pr) ?? []).map((q) => this.queueName(q)).join(', ');
       return {
         id: l.repo,
         repository: t.rvLbName.replace('{project}', name),
         ...(mark === name ? {} : { mark }),
         queues: l.queues.map((q) => this.queueName(q)),
-        waiting: l.waiting.map((w) => ({
-          label: `#${w.number}`,
-          why: w.why,
-          state: w.state,
-          from: from(w.number),
-        })),
+        waiting: l.waiting.map((w) => ({ ...link(w.number), why: w.why, state: w.state })),
         trains: l.trains.map((x) => ({
           ...this.drawnTrain(x, false),
           // The card is its repository's and each PR says its own state: no project, check or count is said twice.
           label: t.rvTrain.replace('{project}', '').replace('{n}', String(x.number)),
           expectedMerge: this.mergesAt(x),
-          prs: x.prs.map((p) => ({
-            label: `#${p.number}`,
-            state: p.checks ?? x.checks,
-            from: from(p.number),
-            merged: p.merged,
-          })),
+          failedChecks: x.failed.map((f) => f.name),
+          prs: x.prs.map((p) => ({ ...link(p.number), state: p.checks ?? x.checks, merged: p.merged })),
         })),
         noTrain: t.rvLbNoTrain,
         noTrainReason: l.noTrainReason,
@@ -1046,6 +1043,11 @@ export class RiverView {
       waitingCount: t.rvLbCount,
       states: { passed: t.rvJobPassed, running: t.rvJobRunning, failed: t.rvJobFailed, waiting: t.rvPrWaiting },
       checksOf: t.rvLbChecks,
+      failedChecks: t.rvLbFailed,
+      checkFailed: t.rvLbFailedOne,
+      checksFailed: t.rvLbFailedMany,
+      newTab: t.rvNewTab,
+      details: t.rvLbDetails,
     };
   });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
@@ -1135,6 +1137,7 @@ export class RiverView {
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
   private readonly river = viewChild(BxRiver);
+  private readonly landers = viewChild(BxLandingBoard);
   /** B-356-T01: the open train with its project and the batches it carried. */
   protected readonly trainPanel = computed(() => {
     const id = this.openedTrain();
@@ -1171,7 +1174,8 @@ export class RiverView {
     const id = this.openedTrain();
     if (id === null) return;
     this.openedTrain.set(null);
-    this.river()?.focusTrain(id);
+    const landed = this.trains().find((x) => x.id === id)?.landed;
+    (landed ? this.river() : this.landers())?.focusTrain(id);
   }
   protected readonly selected = signal<string | null>(null);
   /**
