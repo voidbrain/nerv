@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-550-T04",
+  "parent": "B-550",
+  "title": "Redaction reads a value to its end in JSON inside a JSON string, an escaped quote in it included",
+  "goal": "Redaction reads a value to its end in JSON inside a JSON string, an escaped quote in it included",
+  "status": "ready",
+  "acceptance": [
+    "A failing test first, invented values: JSON.stringify of a JSON text whose secret value holds a quote shows no part of the value, one level deep, in one text and in the live output",
+    "Every B-550 test stays as it is and passes, the time test on odd text included"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-output.ts",
+    "test/coding-job-output.test.ts",
+    "docs/work/records/B-550.md",
+    "docs/work/tasks/B-550-T04.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
