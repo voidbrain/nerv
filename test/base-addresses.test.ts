@@ -1,7 +1,7 @@
 // F-163-T01, review of #2247: what a base accepts as another base's dashboard address, what its public answers cost, and
 // which bases the phone's switcher lists. Invented bases; nothing reaches a network.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -84,7 +84,7 @@ function controller(home: string | undefined, list: () => Promise<Registered[]>,
 }
 const settle = () => new Promise((done) => setTimeout(done, 20));
 
-test('F-163-T01: a base may announce only its own address in this tailnet; the rest is refused and logged once', async () => {
+test('F-163-T01: a base may announce only its own address in this tailnet; the rest is refused', async () => {
   const log: string[] = [];
   const bases = controller(undefined, async () => registered(), log);
   for (const bad of [`https://nerv-03.${TAILNET}`, ONE, 'https://shared.other99.ts.net', 'https://evil.example.org']) {
@@ -94,9 +94,60 @@ test('F-163-T01: a base may announce only its own address in this tailnet; the r
   await bases.notePeerDashboard('NERV-02', null);
   await bases.notePeerDashboard('NERV-09', `https://nerv-03.${TAILNET}`);
   assert.deepEqual(bases.dashboards().origins, []);
-  assert.equal(log.filter((l) => l.includes('NERV-02')).length, 5, log.join('\n'));
+  assert.ok(log.some((l) => l.includes('NERV-02')));
   await bases.notePeerDashboard('NERV-02', TWO + ':8443');
   assert.deepEqual(bases.dashboards(), { self: 'NERV-01', origins: [TWO + ':8443'] });
+});
+
+test('F-163-T08: the refused addresses of a base are logged at most once per hour, whatever it announces', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T09:00:00Z') });
+  const log: string[] = [];
+  const bases = controller(undefined, async () => registered(), log);
+  const announce = async () => {
+    for (let i = 0; i < 5; i++) await bases.notePeerDashboard('NERV-02', `https://host${i}.example.org`);
+    await bases.notePeerDashboard('NERV-02', null);
+    await bases.notePeerDashboard('NERV-02', TWO);
+  };
+  await announce();
+  t.mock.timers.tick(59 * 60_000);
+  await announce();
+  assert.equal(log.length, 1, log.join('\n'));
+  await bases.notePeerDashboard('NERV-03', ONE);
+  assert.equal(log.length, 2, 'another base has its own hour');
+  t.mock.timers.tick(60_000);
+  await announce();
+  assert.equal(log.length, 3);
+});
+
+test('F-163-T08: a base revoked while Tailscale is asked is not written back', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-base-addresses-'));
+  try {
+    for (const after of ['revoked', 'registry down'] as const) {
+      let changed = false;
+      const bases = new RuntimeBases({
+        home,
+        kaji: {
+          bases: async () => {
+            if (changed && after === 'registry down') throw new Error(after);
+            return registered().map((b) => (changed && b.baseId === 'NERV-02' ? { ...b, status: 'revoked' } : b));
+          },
+        },
+        getSelfKey: () => 'k1',
+      } as unknown as ConstructorParameters<typeof RuntimeBases>[0]);
+      bases.setDashboardOrigin(
+        () => ONE,
+        async () => {
+          changed = true;
+          return tailnet();
+        },
+      );
+      await bases.notePeerDashboard('NERV-02', TWO);
+      assert.deepEqual(bases.dashboards().origins, [], after);
+      assert.ok(!existsSync(join(home, 'base-dashboards.json')), after);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('F-163-T01: heard addresses survive a restart, and leave the disk when their base is revoked', async () => {

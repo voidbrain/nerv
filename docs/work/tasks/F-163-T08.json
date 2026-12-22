@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-163-T08",
+  "parent": "F-163",
+  "title": "Follow-ups of the base address review: header cache refusals, revoke during the check, hourly log",
+  "goal": "A revoked or misbehaving base leaves no trace in what the phone may contact",
+  "status": "planned",
+  "acceptance": [
+    "From the security review that approved #2247 (2026-12-22): web/src/shell-cache.ts never caches a reply that has no Content-Security-Policy header; the refusal cases (no header, a failed reply, another page, the same header) are tested",
+    "A base revoked while Tailscale is being asked whose address it is, is not written back to base-dashboards.json: enrolment is read again before the write",
+    "A base's refused addresses are logged at most once per hour, whatever it announces",
+    "docs/decisions/base-addresses.md §2 says that only the form of a kept address is checked again, that it is not checked again while its base is silent, and that after a revoke a phone keeps the old header until its next signed-in load",
+    "Committed failing tests first"
+  ],
+  "dependsOn": [
+    "F-163-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
