@@ -144,16 +144,21 @@ function redactFrom(text: string, inside: boolean): { text: string; inside: bool
 const KEY_BODY =
   /^\s*["'`]?(?:[A-Za-z0-9+/]{16,}={0,2}|[A-Za-z0-9+/]+={1,2}|(?:Proc-Type|DEK-Info):.*)(?:\\n)?["'`]?,?\s*$/;
 /** A full line of one, whose key may have started before the text; a hash (hex) has no capitals beside small letters. */
-const KEY_FULL = /^\s*["'`]?(?=.*[A-Z])(?=.*[a-z])[A-Za-z0-9+/]{60,76}(?:\\n)?["'`]?,?\s*$/;
+const KEY_FULL = /^\s*["'`]?(?=[a-z0-9+/]{0,75}[A-Z])(?=[A-Z0-9+/]{0,75}[a-z])[A-Za-z0-9+/]{60,76}(?:\\n)?["'`]?,?\s*$/;
 
-/** Where the secrets of a part of a file are. A key with no last line ends where its lines stop looking like one. */
+/**
+ * Where the secrets of a part of a file are, in order and apart. A key with no last line ends where its lines stop
+ * looking like one. A job writes this text, so nothing here may take long for a long one.
+ */
 function secretSpans(text: string): [from: number, to: number][] {
   const spans: [number, number][] = [];
+  let ends = true;
   for (let at = 0; ;) {
     const begin = KEY_BEGIN.exec(text.slice(at));
     if (!begin) break;
     const from = at + begin.index + begin[0].length;
-    const end = KEY_END.exec(text.slice(from));
+    const end = ends && KEY_END.exec(text.slice(from));
+    if (!end) ends = false;
     at = end ? from + end.index : endOfLine(text, from);
     while (!end && at < text.length && KEY_BODY.test(text.slice(at + 1, endOfLine(text, at + 1))))
       at = endOfLine(text, at + 1);
@@ -175,7 +180,13 @@ function secretSpans(text: string): [from: number, to: number][] {
       const [before, after] = around(m[0], m.slice(1));
       spans.push([m.index + before.length, m.index + m[0].length - after.length]);
     }
-  return spans;
+  const apart: [number, number][] = [];
+  for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+    const last = apart.at(-1);
+    if (last && from < last[1]) last[1] = Math.max(last[1], to);
+    else apart.push([from, to]);
+  }
+  return apart;
 }
 const endOfLine = (text: string, from: number): number => {
   const at = text.indexOf('\n', from);
@@ -211,7 +222,7 @@ export function redactDiff(diff: string): { text: string; hidden: number } {
     const found = hunk.map((): [number, number][] => []);
     for (const side of ['-', '+']) {
       const own = hunk.flatMap((line, i) => (line[0] === side || line[0] === ' ' ? [i] : []));
-      const spans = secretSpans(own.map((i) => hunk[i]!.slice(1)).join('\n')).sort((a, b) => a[0] - b[0]);
+      const spans = secretSpans(own.map((i) => hunk[i]!.slice(1)).join('\n'));
       let from = 0;
       let first = 0;
       for (const i of own) {
