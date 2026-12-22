@@ -4,9 +4,10 @@
   "parent": "B-445",
   "title": "A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step",
   "goal": "A queue job's PR number is written back to its done row, so a PR closed unmerged frees the step",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Review of #2051 (2026-12-19, should-fix 1, src/queue-store.ts:724): a done row with no PR is held 7 days even when the job's PR closed unmerged, because the job's PR number never reaches the row. Failing test first: once NERV opens the job's PR its number is stored on the row; closing it unmerged frees the step at the next freeze"
+    "Review of #2051 (2026-12-19, should-fix 1, src/queue-store.ts:724): a done row with no PR is held 7 days even when the job's PR closed unmerged, because the job's PR number never reaches the row. Failing test first: once NERV opens the job's PR its number is stored on the row; closing it unmerged frees the step at the next freeze",
+    "2026-12-21 (queue job, Q-01 batch 244): the write-back already shipped as B-511-T01 (#2294: executors.ts jobPrOpened, store.ts, QueueStore.jobPr; test/queue-job-pr.test.ts), so no failing test is possible; the join test in test/queue-freeze-taken.test.ts (claim, done with no PR, jobPr, then open PR holds the step and closed PR frees it at the next freeze) passes on main's code and pins it."
   ],
   "dependsOn": [
     "B-445-T05"
@@ -35,6 +36,10 @@
   "prs": [
     {
       "pr": 2055
+    },
+    {
+      "pr": 2337,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

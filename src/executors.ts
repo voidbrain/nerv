@@ -987,12 +987,12 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'queue.allow': {
     about:
       "Lets a queue run until a time or until the owner pauses or stops it: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time}',
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "grant"?: grant id}',
   },
   'queue.allow_night': {
     about:
       "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time}]}',
+    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time, "grant"?: grant id}]}',
   },
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',
