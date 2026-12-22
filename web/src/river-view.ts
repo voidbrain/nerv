@@ -313,6 +313,9 @@ function storedFlag(key: string): boolean {
           }
         </div>
       }
+      @if (phoneStates(); as states) {
+        <p class="rv-phone-states" data-testid="rv-phone-states">{{ states }}</p>
+      }
       @if (!opened()) {
         <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
       } @else {
@@ -654,6 +657,10 @@ function storedFlag(key: string): boolean {
       color: var(--warn);
       line-height: 1.5rem;
       white-space: nowrap;
+    }
+    .rv-phone-states {
+      margin: 0 0 var(--bx-space-2);
+      font-size: var(--bx-font-size-sm);
     }
     .rv-reading {
       margin: 0;
@@ -2055,6 +2062,17 @@ export class RiverView {
     const own = plan.filter((x) => x.queue === b.queue);
     return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue) : null;
   }
+  /** B-545-T02: on a phone, the queues with no batch drawn, whose state no card says: "Q-03: waits for your approval". */
+  protected readonly phoneStates = computed(() => {
+    if (!this.river()?.narrow()) return '';
+    const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
+    return this.queueNames()
+      .flatMap((name, i) => {
+        const state = drawn.has(i + 1) ? null : this.queueState(i + 1);
+        return state ? [`${name}: ${state}`] : [];
+      })
+      .join(' · ');
+  });
   private workingWords(action: QueueControlAction): string {
     const t = this.t();
     return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[action];
