@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-259-T06",
+  "parent": "F-259",
+  "title": "Codex: read the models from the installed CLI",
+  "goal": "The Codex list follows the installed CLI",
+  "status": "planned",
+  "acceptance": [
+    "Possible, tried 2026-12-22 on codex-cli 0.171.0-alpha.13.2: `codex debug models --bundled` prints the catalogue in the program as JSON; its help says it skips the refresh. It answered from an empty CODEX_HOME, so with no sign-in and no request. Each entry has slug, display_name, visibility and its reasoning levels. It listed 11 visible models; NERV offers two of them (gpt-6-luna, gpt-5.6-luna).",
+    "Failing tests first, on an invented catalogue: NERV reads the command about daily and when the CLI's version changes, with a time limit, and keeps the entries with visibility list. It runs only with --bundled: without it the command refreshes over the network with the owner's sign-in.",
+    "A model NERV did not know raises one notice and an owner choice; it is offered after the owner's yes, because the owner chose the two small ones not to waste the plan (F-185-T24). Assumption, cheap to change: all visible models could be offered at once.",
+    "A model the CLI no longer lists is not offered and a queue that names it is refused by name; with no CLI, an error or a timeout, the last good list and then the static one are used. The runner's default is never changed. The command is a debugging tool, so a changed output counts as an error."
+  ],
+  "dependsOn": [
+    "F-259-T03"
+  ],
+  "resources": [
+    "src/queue-runs.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

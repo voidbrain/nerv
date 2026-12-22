@@ -37,7 +37,11 @@ import {
   prepareBlueprintPrint,
   type PendingBlueprintPrint,
 } from './blueprint-print.ts';
+import { randomBytes } from 'node:crypto';
+import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
+import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
+import type { PausedPrinter, ResumeAsked } from './store-sorties.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 
@@ -115,6 +119,9 @@ export class RuntimeApprovals {
   private nextPoll?: Promise<string[]>;
   private remotePrint?: (pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>;
 
+  private remotePrinter?: (base: string) => Promise<PrinterReading>;
+  private remotePause?: (base: string, words: string, id: string) => Promise<PrinterControl>;
+
   constructor(host: RuntimeApprovalsHost) {
     this.host = host;
   }
@@ -146,20 +153,117 @@ export class RuntimeApprovals {
     this.remotePrint = send;
   }
 
+  /** F-087-T11: reads the printer of another base over the Kaji line (serve wires it once the line is up); F-087-T16: pauses it. */
+  useRemotePrinter(
+    read: (base: string) => Promise<PrinterReading>,
+    pause?: (base: string, words: string, id: string) => Promise<PrinterControl>,
+  ): void {
+    this.remotePrinter = read;
+    this.remotePause = pause;
+  }
+
+  /**
+   * F-087-T16: the owner's own words pause the print (StoreSorties.pausePrinter decides whether they may). A printer on
+   * another base is asked there, once. An executor that ran and gave no answer may have sent the command.
+   */
+  async pausePrinter(
+    words: string,
+    from: { conversation?: string } | { from: string },
+    id?: string,
+  ): Promise<PausedPrinter & { control: PrinterControl }> {
+    let acted: PausedPrinter;
+    try {
+      acted = (await this.host.nervous.call(
+        'printer.pause',
+        { words, ...from, ...(id ? { id } : {}) },
+        gateCallTimeoutMs('printer.pause'),
+      )) as PausedPrinter;
+    } catch (e) {
+      // A refusal is an answer with its reason; a call that failed, even afterwards in the ledger, may have sent it.
+      const reason = e instanceof Error ? e.message : 'no answer';
+      return { sortieId: '', actionId: '', outcome: 'reject', reason, control: unknownControl() };
+    }
+    const { refused } = acted;
+    if (refused) return { ...acted, control: { state: 'REFUSED', refused, sent: false, confirmed: false } };
+    if (acted.outcome !== 'grant' || acted.error || !acted.result) return { ...acted, control: unknownControl() };
+    if (!isPendingPrinterStatus(acted.result)) return { ...acted, control: acted.result as PrinterControl };
+    const { remote } = acted.result;
+    const t0 = performance.now();
+    const control: PrinterControl = this.remotePause
+      ? await this.remotePause(remote, words, id ?? randomBytes(16).toString('hex'))
+      : { state: 'BASE_OFFLINE', base: remote, sent: false, confirmed: false };
+    await this.host.nervous
+      .call('actions.finished', {
+        sortieId: acted.sortieId,
+        actionId: acted.actionId,
+        tool: 'printer.pause',
+        text: JSON.stringify(control),
+        durationMs: Math.max(0, Math.round(performance.now() - t0)),
+      })
+      .catch(() => undefined);
+    return { ...acted, result: control, control };
+  }
+
+  /**
+   * F-087-T16: the owner's own "riprendi la stampa" (StoreSorties.resumePrinter checks it is his, and makes the card).
+   * A printer on another base is read there first; no card while that base does not offer the resume.
+   */
+  async resumePrinter(
+    sortieId: string,
+    offers: (base: string) => Promise<boolean>,
+  ): Promise<ResumeAsked & { notOffered?: string }> {
+    const ask = (remote?: object) =>
+      this.host.nervous.call(
+        'printer.resume',
+        { sortieId, ...(remote ? { remote } : {}) },
+        gateCallTimeoutMs('printer.status'),
+      ) as Promise<ResumeAsked>;
+    const asked = await ask();
+    if (!asked.askBase) return asked;
+    const base = asked.askBase;
+    const reading: PrinterReading = this.remotePrinter
+      ? await this.remotePrinter(base)
+      : { state: 'BASE_OFFLINE', base };
+    if (commandRefused('resume', reading) || !reading.print) return { reading };
+    if (!(await offers(base))) return { reading, notOffered: base };
+    return { ...(await ask({ base, print: reading.print })), reading };
+  }
+
   /**
    * F-121-T04: a fleet.print left for the coordinator is sent to its slicing base, then finished in the ledger.
    * F-121-T05: one that names a blueprint is first read from FPVBuddy and Blueprints, then sliced here or sent.
+   * F-087-T11: a printer.status whose printer is on another base is asked there.
    */
-  private async completeRemotePrint(sortieId: string, tool: string, result: ActResult): Promise<ActResult> {
+  private async completeRemote(sortieId: string, action: OwnerAction, result: ActResult): Promise<ActResult> {
+    const { tool } = action;
+    if (isPendingPrinterStatus(result.result)) {
+      const { remote } = result.result;
+      const timeZone = this.host.home ? readConfig(this.host.home).timeZone : undefined;
+      return this.finishRemote(sortieId, tool, result, async () =>
+        printerStatusResult(
+          this.remotePrinter ? await this.remotePrinter(remote) : { state: 'BASE_OFFLINE', base: remote },
+          requestLanguage(action.request, [], ownerLanguage(this.host.home)),
+          timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ),
+      );
+    }
     if (tool !== 'fleet.print') return result;
     const pending = isPendingRemotePrint(result.result)
       ? { remote: result.result.remote }
       : isPendingBlueprintPrint(result.result)
         ? { blueprint: result.result.blueprint }
         : undefined;
-    if (!pending) return result;
+    return pending ? this.finishRemote(sortieId, tool, result, () => this.finishPrint(pending)) : result;
+  }
+
+  private async finishRemote(
+    sortieId: string,
+    tool: string,
+    result: ActResult,
+    work: () => Promise<unknown>,
+  ): Promise<ActResult> {
     const t0 = performance.now();
-    const final = await this.finishPrint(pending);
+    const final = await work();
     await this.host.nervous
       .call('actions.finished', {
         sortieId,
@@ -342,6 +446,7 @@ export class RuntimeApprovals {
       const bases = askIntent && action.tool === 'kaji.run' ? await this.host.baseNames() : [];
       // The other bases' Casper (F-036 phase 2) is asked at the same time: veto-only seats, shadow until the owner trusts them.
       // F-052: the gate waits for Casper and the veto seats only; a shadow vote not in by then is recorded when it comes.
+      const shown = promptArgs(action.tool, action.args);
       const casperT0 = performance.now();
       const asking = askIntent
         ? (this.host
@@ -351,7 +456,7 @@ export class RuntimeApprovals {
                 sortieId,
                 request: action.request,
                 tool: action.tool,
-                args: action.args,
+                args: shown,
                 effect,
                 ...(bases.length ? { bases } : {}),
                 ...(action.earlier?.length
@@ -370,7 +475,7 @@ export class RuntimeApprovals {
             error?: string;
           }>)
         : Promise.resolve({ verdict: null } as { verdict: Verdict | null; error?: string });
-      const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: action.args, effect };
+      const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: shown, effect };
       const seatT0 = performance.now();
       const peerList =
         askIntent && this.peerSeats ? await this.peerSeats(verdictAsk).catch(() => [] as PeerSeat[]) : [];
@@ -454,7 +559,7 @@ export class RuntimeApprovals {
         // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
         throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
       })) as ActResult;
-    const result = await this.completeRemotePrint(sortieId, action.tool, acted);
+    const result = await this.completeRemote(sortieId, action, acted);
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)

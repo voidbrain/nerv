@@ -22,7 +22,7 @@ test('F-154-T03: a role takes local MODEL or cloud haiku|sonnet|opus; short name
   assert.deepEqual(parseRoleSet('misato', ['cloud', 'sonnet']), {
     misato: { route: 'cloud', model: 'claude-sonnet-5-5' },
   });
-  assert.deepEqual(parseRoleSet('misato', ['cloud', 'opus']), { misato: { route: 'cloud', model: 'claude-opus-5-5' } });
+  assert.deepEqual(parseRoleSet('misato', ['cloud', 'opus']), { misato: { route: 'cloud', model: 'claude-opus-5-6' } });
   assert.deepEqual(parseRoleSet('misato', ['cloud', 'claude-haiku-5-5']), {
     misato: { route: 'cloud', model: 'claude-haiku-5-5' },
   });
@@ -144,17 +144,26 @@ test('F-154-T03 join: the catalogue lists the cloud models with their price snap
   assert.equal(localModel.price, undefined, 'a local model has no price snapshot');
 });
 
-test('F-259-T01: claude-opus-5-6 is offered next to claude-opus-5-5; the defaults stay on Opus 5.5 until the owner decides', async () => {
+test('F-259: claude-opus-5-6 is offered next to claude-opus-5-5 and is the default Opus (owner decision F-259-T02)', async () => {
   const cloud = { provider: 'anthropic' as const, model: 'claude-opus-5-5', enabled: true };
-  // A role takes Opus 5.6 by its full name; the short name opus still means Opus 5.5 (owner decision F-259-T02).
+  // A role takes either Opus by its full name; the short name opus means Opus 5.6.
   const change = parseRoleSet('misato', ['cloud', 'claude-opus-5-6']);
   assert.deepEqual(change, { misato: { route: 'cloud', model: 'claude-opus-5-6' } });
   assert.equal(planModels({ cloud }, change).roles?.misato?.model, 'claude-opus-5-6');
   assert.equal(
     planModels({ cloud }, parseRoleSet('misato', ['cloud', 'opus'])).roles?.misato?.model,
+    'claude-opus-5-6',
+  );
+  assert.equal(
+    planModels({ cloud }, parseRoleSet('misato', ['cloud', 'claude-opus-5-5'])).roles?.misato?.model,
     'claude-opus-5-5',
   );
-  assert.equal(validateModels({ cloud: { provider: 'anthropic', enabled: false } }).cloud?.model, 'claude-opus-5-5');
+  // With no model named, every cloud default is Opus 5.6; a config that names Opus 5.5 keeps it.
+  assert.equal(validateModels({ cloud: { provider: 'anthropic', enabled: false } }).cloud?.model, 'claude-opus-5-6');
+  assert.equal(planModels({}, { cloud: { enabled: false } }).cloud?.model, 'claude-opus-5-6');
+  assert.match(modelsReport({}, false, { reachable: false, url: '', models: [] }), /Cloud route .*claude-opus-5-6/);
+  assert.equal(validateModels({ cloud }).cloud?.model, 'claude-opus-5-5');
+  assert.equal(planModels({ cloud }, { cloud: { enabled: true, monthlyLimitEur: 5 } }).cloud?.model, 'claude-opus-5-5');
   // Its documented default effort is medium, like Opus 5.5's.
   assert.equal(effortFor('claude-opus-5-6'), 'medium');
   // The claude queue runner lists both Opus models.
@@ -168,5 +177,12 @@ test('F-259-T01: claude-opus-5-6 is offered next to claude-opus-5-5; the default
   });
   const names = cat.models.filter((m) => m.route === 'cloud').map((m) => m.name);
   assert.ok(names.includes('claude-opus-5-5') && names.includes('claude-opus-5-6'), names.join(', '));
+  assert.equal(cat.models.find((m) => m.name === 'claude-opus-5-6')?.price, undefined);
   assert.equal(cat.cloud.model, 'claude-opus-5-5');
+  const fresh = await buildModelCatalogue({}, false, {
+    fetch: (async () => new Response('{}', { status: 404 })) as typeof fetch,
+    prices: [],
+    ledgerPath: '/nonexistent-ledger.json',
+  });
+  assert.equal(fresh.cloud.model, 'claude-opus-5-6');
 });
