@@ -610,30 +610,21 @@ function storedFlag(key: string): boolean {
       inline-size: 9.5rem;
       max-inline-size: 100%;
     }
-    /* On a wide screen the head is one row whatever the language or font, as the mock: the Find field gives up
-       its width first (to 5rem), the other controls keep theirs. */
-    @media (min-width: 1400px) {
+    /* From 900 px the Find field gives up its width first (to 5rem) and only then does the row wrap: every
+       box sizes for Find at 5rem, then grows; the room left widens Find to the mock's width. */
+    @media (min-width: 900px) {
       .rv-tools {
-        flex: 0 1 auto;
-        min-inline-size: 0;
-        flex-wrap: nowrap;
-        white-space: nowrap;
+        flex-grow: 1;
+        justify-content: flex-end;
       }
       .rv-tools bx-toolbar {
-        flex: 0 1 auto;
-        min-inline-size: 0;
-      }
-      .rv-tools bx-toolbar,
-      .rv-tools bx-toolbar-group {
-        flex-wrap: nowrap;
-      }
-      .rv-tools bx-toolbar-group,
-      .rv-tools nerv-queue-form {
-        flex-shrink: 0;
+        flex-grow: 1;
+        justify-content: flex-end;
       }
       .rv-tools bx-toolbar-group:first-child {
-        flex: 0 1 9.5rem;
-        min-inline-size: 5rem;
+        flex: 1 1 auto;
+        inline-size: 5rem;
+        max-inline-size: 9.5rem;
       }
       .rv-find,
       .rv-input {
