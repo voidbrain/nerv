@@ -95,12 +95,21 @@ export function resolveAllowedSlicerProfile(profileName: string, allowlist: read
  * F-121-T01: the base's slicer profile allowlist, `<NERV home>/slicer-profiles.json`, in the same shape
  * `nerv slice` takes. A missing file is an empty allowlist, so every profile is refused.
  */
+/**
+ * B-517: parse a UTF-8 JSON file, stripping a single leading byte-order mark (`\uFEFF`) first. Windows-authored files,
+ * including Bambu Studio's own presets, often start with a BOM that makes a bare JSON.parse throw, so NERV refused to
+ * slice a profile and a requested print never happened. A BOM-less file is unchanged; invalid JSON still throws as before.
+ */
+function readJsonFile(path: string): unknown {
+  return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+}
+
 export function readSlicerProfiles(home: string): SlicerProfile[] {
   const path = join(home, 'slicer-profiles.json');
   if (!existsSync(path)) return [];
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'));
+    raw = readJsonFile(path);
   } catch (error) {
     throw new Error(`${path} is not readable JSON: ${(error as Error).message}`);
   }
@@ -234,8 +243,7 @@ interface SlicePlan {
  */
 function flattenProfile(path: string, workDir: string, kind: string): string {
   if (!existsSync(path)) return path;
-  const read = (file: string): Record<string, unknown> =>
-    JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  const read = (file: string): Record<string, unknown> => readJsonFile(file) as Record<string, unknown>;
   const first = read(path);
   // B-494: the slicer runs in workDir, so a relative path is resolved here.
   if (typeof first.inherits !== 'string' && first.include === undefined) return resolve(path);
@@ -278,7 +286,7 @@ function flattenProfile(path: string, workDir: string, kind: string): string {
  */
 function refuseForeignStartGcode(machinePath: string): void {
   if (!existsSync(machinePath)) return;
-  const machine = JSON.parse(readFileSync(machinePath, 'utf8')) as Record<string, unknown>;
+  const machine = readJsonFile(machinePath) as Record<string, unknown>;
   if (typeof machine.printer_model !== 'string' || !machine.printer_model)
     throw new Error(
       `Slicer profile ${basename(machinePath)} names no printer_model, so it cannot be checked for the A1: point slicer-profiles.json at Bambu Studio's profile folder, not at a flattened copy. Nothing was sliced.`,

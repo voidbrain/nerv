@@ -75,6 +75,8 @@ export interface QueueSupervisorDeps {
   note(ref: string): string | undefined;
   /** A card's decision and expiry; null when there is no such card. */
   approval(id: string): { decision: string | null; expires: string } | null;
+  /** B-444-T07: declines a pending queue card whose grant is gone (absent: such cards wait for their expiry). */
+  cancelCard?(id: string): Promise<unknown>;
   /** The approvals path (`runtime.act`, as `/api/actions` uses). */
   act(action: {
     request: string;
@@ -205,6 +207,12 @@ const WORDS = {
     parked: 'parked',
     verification: 'awaiting verification',
     verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
+    // B-516-T01: a batch step the queue will not start now, said on the River.
+    inPrWait: (step: string, pr: number) =>
+      `${step} is already in PR #${pr}: it does not start again until that PR merges or its fix lands`,
+    claimedWait: (step: string, by: string | undefined) =>
+      `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
+    notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
@@ -290,6 +298,12 @@ const WORDS = {
     parked: 'parcheggiato',
     verification: 'in attesa di verifica',
     verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
+    // B-516-T01: un passo del lotto che la coda non avvia ora, detto sulla River.
+    inPrWait: (step: string, pr: number) =>
+      `${step} è già nella PR #${pr}: non riparte finché quella PR non è unita o non arriva la sua correzione`,
+    claimedWait: (step: string, by: string | undefined) =>
+      `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
+    notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
@@ -508,6 +522,7 @@ export class QueueSupervisor {
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
     this.nightlySweep(now);
+    await this.cancelOrphans(now);
     const lowGB = this.checkDisk(now);
     if (lowGB === null) await this.proposeNight(now, settings, count);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
@@ -1278,7 +1293,8 @@ export class QueueSupervisor {
       if (s) claimed.push({ id: s.id, queue, runner: c.runner, model: c.model, until });
     }
     if (!claimed.length) return;
-    const queues = claimed.map(({ queue, runner, model, until }) => ({ queue, runner, model, until }));
+    // B-444-T07: each queue's entry carries its grant's id, so an approval can only match this card's own grants.
+    const queues = claimed.map(({ id, queue, runner, model, until }) => ({ queue, runner, model, until, grant: id }));
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
@@ -1291,6 +1307,46 @@ export class QueueSupervisor {
     } catch (e) {
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
+    }
+  }
+
+  /**
+   * B-444-T07: a pending queue.allow or queue.allow_night card whose grant is no longer proposed (Pause, Stop, its end, a
+   * new card replacing it) is declined at once, so the owner is not left a card that can approve nothing. A card names its
+   * grants (`grant`), so one still waiting for its card id is not mistaken for an orphan; a card from before the grant id
+   * is left to expire.
+   */
+  private async cancelOrphans(now: Date): Promise<void> {
+    if (!this.deps.cancelCard) return;
+    let rows: { id: string; tool: string; args: string }[];
+    try {
+      rows = this.deps.db
+        .prepare(
+          "SELECT a.id AS id, x.tool AS tool, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.decision IS NULL AND a.expires > ? AND x.tool IN ('queue.allow', 'queue.allow_night')",
+        )
+        .all(now.toISOString()) as typeof rows;
+    } catch {
+      return;
+    }
+    for (const r of rows) {
+      let grants: string[];
+      try {
+        const args = JSON.parse(r.args) as { grant?: unknown; queues?: { grant?: unknown }[] };
+        grants = (r.tool === 'queue.allow' ? [args.grant] : (args.queues ?? []).map((q) => q.grant)).filter(
+          (g): g is string => typeof g === 'string',
+        );
+      } catch {
+        continue;
+      }
+      if (!grants.length) continue;
+      if (grants.some((id) => this.store.grants.standingById(id)?.state === 'proposed')) continue;
+      try {
+        await this.deps.cancelCard(r.id);
+      } catch (e) {
+        console.error(
+          `A queue card without a grant could not be cancelled; the next pass retries: ${e instanceof Error ? e.message : e}`,
+        );
+      }
     }
   }
 
@@ -1316,6 +1372,8 @@ export class QueueSupervisor {
       model: choice.model,
       ...(choice.until ? { until: choice.until } : {}),
       ...(choice.steps !== null ? { steps: choice.steps } : {}),
+      // B-444-T07: bound to the grant claimed above before the card is shown.
+      grant: s.id,
     };
     const timeZone = this.deps.timeZone?.();
     try {
@@ -1572,6 +1630,7 @@ export class QueueSupervisor {
       verify: new Set(open.filter((s) => s.brief?.startsWith('verify and close')).map((s) => s.step)),
       ...(openPrs ? { openPrs } : {}),
       ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
+      now: ctx.now,
     });
     st.waiting = next.waiting;
     if (next.step) {
@@ -1641,6 +1700,20 @@ export class QueueSupervisor {
     for (const r of busy) {
       waits.push(w.busy(r));
       causes.add('repo-held');
+    }
+    // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
+    // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".
+    for (const s of next.skipped) {
+      if (s.kind === 'pr') {
+        waits.push(w.inPrWait(s.step, s.pr!));
+        causes.add('in-pr');
+      } else if (s.kind === 'claim') {
+        waits.push(w.claimedWait(s.step, s.by));
+        causes.add('claimed');
+      } else {
+        waits.push(w.notReadyWait(s.step));
+        causes.add('not-ready');
+      }
     }
     if (open.some((s) => tried.has(s.step))) {
       waits.push(w.tried);

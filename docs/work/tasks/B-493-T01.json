@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Either agy jobs run with those folders denied (a sandbox setting agy offers, or a HOME of the job's own, probed with the owner's sign-in intact), or the owner accepts the gap in F-232-T01's question; a probe recorded with the date.",
-    "2026-12-20: probes found no agy setting that denies those folders and no working per-job HOME (B-493's notes); the owner chose the container route in chat (Apple's container CLI preferred, Docker Desktop the fallback). Met when B-493-T08 shows an agy job in the container leaving the host's ~/.cache untouched."
+    "2026-12-20: probes found no agy setting that denies those folders and no working per-job HOME (B-493's notes); the owner chose the container route in chat (Apple's container CLI preferred, Docker Desktop the fallback). Met when B-493-T08 shows an agy job in the container leaving the host's ~/.cache untouched.",
+    "2026-12-21 re-check (agy 1.6.1): write_file deny rules in agy's settings make its terminal sandbox deny ~/.cache and ~/Library/Caches; probes without them wrote both, with them both were refused and sign-in stayed (B-493's notes). The owner chooses: this deny-rule route (T02-T04 drop, T06 shrinks) or the container route."
   ],
   "dependsOn": [
     "B-493-T08"
@@ -37,6 +38,10 @@
     {
       "pr": 2223,
       "note": "records PR"
+    },
+    {
+      "pr": 2340,
+      "note": "re-check 2026-12-21, records PR"
     }
   ],
   "areas": [

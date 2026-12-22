@@ -379,16 +379,18 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it('B-441-T11: a job that ended without progress, its step having an open or merged PR, marks the step done from it', async () => {
-    const prs = [
-      { number: 11, state: 'closed', ci: null },
-      { number: 12, state: 'open', ci: null },
-      { number: 13, state: 'merged', ci: null },
-    ];
-    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)], branchPrs: { 'coding/job-1': [12, 13] } });
+    // B-516-T01: the PRs appear after the job ran (a step with an open PR before its first job never starts now).
+    const a1 = node(A1);
+    const h = harness({ queues: 1, nodes: [a1, node(A2)], branchPrs: { 'coding/job-1': [12, 13] } });
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
+    a1.prs = [
+      { number: 11, state: 'closed', ci: null },
+      { number: 12, state: 'open', ci: null },
+      { number: 13, state: 'merged', ci: null },
+    ];
     h.endJob('job-1');
     await h.supervisor.tick();
     await h.supervisor.tick();
@@ -421,10 +423,11 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it("B-441-T17: a gh outage on the ended job's PR check does not mark the job: the next pass checks again", async () => {
-    const prs = [{ number: 12, state: 'open', ci: null }];
+    // B-516-T01: the open PR appears after the job ran (a step with an open PR before its first job never starts now).
+    const a1 = node(A1);
     const h = harness({
       queues: 1,
-      nodes: [node(A1, { prs }), node(A2)],
+      nodes: [a1, node(A2)],
       branchPrs: { 'coding/job-1': [12] },
       branchPrsFailures: 1,
     });
@@ -432,6 +435,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
+    a1.prs = [{ number: 12, state: 'open', ci: null }];
     h.endJob('job-1');
     await h.supervisor.tick();
     assert.equal(h.notes.filter((n) => n.includes(A1)).length, 0, 'gh did not answer: nothing is said or marked');
@@ -1365,5 +1369,79 @@ describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
       h.starts.map((s) => s.step),
       [A1],
     );
+  });
+});
+
+// B-516-T01: the queue skips a step with an open PR from an earlier job, one another agent has claimed, or one no
+// longer ready in its records (Q3 ran bricks:B-078-T01 twice, two jobs, same fix, PR #582 open; queue 2 ran
+// project-harness:F-155-T02 while a Claude agent held its task claim). The guard is the join between queue state (the
+// approved batch and its jobs in the store) and PR/claim state (the work graph nodes), so these drive the supervisor
+// over a real queue store with injected graph nodes. Invented steps.
+describe('B-516-T01 QueueSupervisor: no second job for a step with an open PR, a claim, or not ready', () => {
+  const claim = (owner: string, extra: Record<string, unknown> = {}) => ({
+    owner,
+    branch: null,
+    since: '2030-01-08T08:00:00.000Z',
+    expires: null,
+    ...extra,
+  });
+
+  it('a step with an open PR from an earlier job is not started again; the queue waits on the PR and says so', async () => {
+    const prs = [{ number: 582, state: 'open', ci: null }];
+    const h = harness({ queues: 1, nodes: [node(A1, { prs }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0, 'no second job while the step is in an open PR');
+    assert.match(h.status(1).wait ?? '', /PR #582/);
+    assert.ok(h.status(1).causes.includes('in-pr'), 'the River names the open-PR cause');
+  });
+
+  it('a claimed step is not started; the queue takes the next step in the batch', async () => {
+    const h = harness({ queues: 1, nodes: [node(A1, { claim: claim('claude') }), node(A2)] });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A2],
+      'the claimed step is skipped and the next startable step runs',
+    );
+  });
+
+  it('a claim on the only open step starts nothing and names the claim on the River', async () => {
+    const h = harness({ queues: 1, nodes: [node(A1, { claim: claim('claude') }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0, 'a claimed step never starts');
+    assert.match(h.status(1).wait ?? '', /claimed/i);
+    assert.ok(h.status(1).causes.includes('claimed'), 'the River names the claim cause');
+  });
+
+  it('a step no longer ready in its records is not started', async () => {
+    const h = harness({ queues: 1, nodes: [node(A1, { agentReady: false }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0, 'a step the records no longer make ready never starts');
+    assert.match(h.status(1).wait ?? '', /ready/i);
+    assert.ok(h.status(1).causes.includes('not-ready'), 'the River names the not-ready cause');
+  });
+
+  it('the skip reason is on the River in Italian too', async () => {
+    const prs = [{ number: 582, state: 'open', ci: null }];
+    const h = harness({ queues: 1, language: 'it', nodes: [node(A1, { prs }), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.match(h.status(1).wait ?? '', /PR #582/);
+    assert.ok(h.status(1).causes.includes('in-pr'));
   });
 });

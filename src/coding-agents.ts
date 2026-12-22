@@ -60,6 +60,20 @@ export function limitResetOf(text: string): number | undefined {
   return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
 }
 
+/** B-512-T01: the usage-limit message of a codex exec JSON stream (an `error` or `turn.failed` event), if it has one. */
+function codexLimitMessage(stdout: string): string | undefined {
+  for (const line of stdout.split('\n')) {
+    try {
+      const event = JSON.parse(line) as { type?: unknown; message?: unknown; error?: { message?: unknown } };
+      const message = event.type === 'error' ? event.message : event.type === 'turn.failed' ? event.error?.message : '';
+      if (typeof message === 'string' && /usage limit/i.test(message)) return message;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
 const DEFAULT_BIN: Record<CodingAgentKind, string> = {
   claude: 'claude',
   codex: 'codex',
@@ -381,6 +395,9 @@ export function createAgentRunner(
             /* not JSON: reported by the exit code below */
           }
         }
+        // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
+        const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
+        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${tail(codexLimit)}`));
         if (code !== 0) {
           return resolve({
             testPassed: false,
