@@ -37,8 +37,8 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-16 at agent speed: a minimal MQTT and FTPS client, the gate wiring and a fake printer. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "relates": [
     {
