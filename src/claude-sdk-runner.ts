@@ -251,10 +251,16 @@ function insideWorktree(worktree: string, input: Record<string, unknown>): boole
 }
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
 
-export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJobAgentRunner {
+export function createClaudeSdkRunner(
+  options: ClaudeSdkRunnerOptions,
+  platform: NodeJS.Platform = process.platform,
+): CodingJobAgentRunner {
   const model = options.model ?? SDK_MODELS[0];
   if (!(SDK_MODELS as readonly string[]).includes(model))
     throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
+  // B-556: as the other agents (src/coding-agents.ts), whose commands have no sandbox there; a test's stand-in runs none.
+  const windows =
+    platform === 'win32' && !options.query ? 'setup: coding jobs run on macOS and Linux bases, not Windows' : undefined;
   const query = options.query ?? (sdkQuery as SdkQuery);
   /** The day cap and the lane cap: a refusal in words, or what is left of each. */
   const room = (): { refused: string } | { day: string; left: number; laneLeft: number } => {
@@ -286,6 +292,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     return { day, left, laneLeft: Math.min(laneLeft, queueLeft) };
   };
   const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
+    if (windows) throw new Error(windows);
     const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
@@ -460,6 +467,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
   };
   // B-387-T02: asked before the job's worktree is made, so a refused job leaves none.
   run.refusal = () => {
+    if (windows) return windows;
     const r = room();
     return 'refused' in r ? r.refused : undefined;
   };

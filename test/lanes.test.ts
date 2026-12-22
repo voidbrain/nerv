@@ -20,8 +20,8 @@ import { createPeerHandlers } from '../src/peer-handlers.ts';
  * API-credit proxy, so nothing leaves the machine.
  */
 
-// The lanes read config.json, whose codingRepos takes POSIX paths only (as feature-mock and workshop-doc).
-const posix = process.platform === 'win32' ? 'codingRepos takes POSIX paths only' : false;
+// A lane starts coding jobs.
+const posix = process.platform === 'win32' ? 'coding jobs run on macOS and Linux bases, not Windows' : false;
 const SONNET = SDK_MODELS[0];
 /** An invented local model name (F-223-T07). */
 const LOCAL = 'local-coder:7b';
