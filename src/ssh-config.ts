@@ -140,6 +140,8 @@ class Reader {
   readonly notes = new Set<SshConfigNote>();
   readonly names: { alias: string; when: Block[] }[] = [];
   readonly values: { key: Key; value: string; when: Block[] }[] = [];
+  /** The files the config names as keys, wherever they lie: never opened. */
+  private readonly keys = new Set<string>();
   private files = 0;
   private readonly folder: string;
   private readonly realFolder: string;
@@ -151,7 +153,12 @@ class Reader {
 
   parse(text: string, outer: Block[], depth: number): void {
     let when = outer;
-    for (const line of text.split(/\r?\n/)) {
+    const lines = text.split(/\r?\n/);
+    for (const line of lines) {
+      const file = /^\s*(?:IdentityFile|CertificateFile)(?:\s*=|\s)(.*)$/i.exec(line)?.[1];
+      if (file) this.keys.add(this.path(words(file)?.[0] ?? ''));
+    }
+    for (const line of lines) {
       if (/^\s*(#|$)/.test(line)) continue;
       const m = /^\s*([A-Za-z0-9]+)(?:\s*=|\s)(.*)$/.exec(line);
       if (!m) {
@@ -191,7 +198,7 @@ class Reader {
       this.folder,
       pattern.replace(/^~(?=\/)/, () => dirname(this.folder)),
     );
-    if (/^~|[[\]{}$]/.test(pattern.replace(/^~\//, '')) || !inside(this.folder, path)) {
+    if (/^~|[[\]{}$%]/.test(pattern.replace(/^~\//, '')) || !inside(this.folder, path)) {
       this.notes.add('include');
       return;
     }
