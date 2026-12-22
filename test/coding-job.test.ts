@@ -22,6 +22,7 @@ import { deflateSync } from 'node:zlib';
 import { afterEach, describe, it } from 'node:test';
 import {
   buildHarnessPushProposal,
+  CodingAgentError,
   defaultPrOpener,
   detachJobHeadAsync,
   jobBranchCommits,
@@ -1766,10 +1767,79 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
     assert.equal(t.after('status', '--porcelain'), '');
   });
 
+  it('second review of #2365: an index that grows past the limit when rebuilt is not taken; the next run works', async () => {
+    const t = setup('b452p');
+    const result = await t.job(async () => {
+      t.commitInJob();
+      // Version 4 stores only what differs from the name before: some 2 MB here, over 64 MB once rebuilt.
+      const blob = t.inJob('rev-parse', 'HEAD:index.ts');
+      const folder = 'd'.repeat(4000);
+      const entries = Array.from({ length: 18_000 }, (_, i) => `100644 ${blob}\t${folder}/${i}\n`).join('');
+      execFileSync('git', ['update-index', '--index-version', '4', '--add', '--index-info'], {
+        cwd: t.worktree,
+        env: { ...process.env, ...jobGitEnv(t.worktree) },
+        input: entries,
+      });
+      assert.ok(statSync(join(t.run, 'index')).size < 8 * 1024 * 1024, 'the job index is under the limit');
+      return t.ok;
+    });
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    t.closed();
+    assert.equal(t.git('log', '-1', '--format=%s', 'coding/b452p'), 'Change');
+    assert.ok(statSync(join(t.registered, 'index')).size < 1024 * 1024, 'the registered index is the commit index');
+    assert.match(result.testResult.summary, /^ok\n.*staged.*larger than/s);
+    assert.equal((await t.job(async () => t.ok)).status, 'completed', 'the job runs again');
+  });
+
+  for (const [what, spoil, why] of [
+    ['too large', (index: string) => truncateSync(index, 65 * 1024 * 1024), /larger than/],
+    ['no index at all', (index: string) => writeFileSync(index, 'not an index'), /index file/],
+  ] as const)
+    it(`second review of #2365: the result says staged work may be lost when the job's index is ${what}`, async () => {
+      const t = setup('b452q');
+      const result = await t.job(async () => {
+        t.commitInJob();
+        writeFileSync(join(t.worktree, 'more.ts'), 'export {};\n');
+        t.inJob('add', 'more.ts');
+        spoil(join(t.run, 'index'));
+        return t.ok;
+      });
+      assert.equal(result.status, 'completed', result.testResult.summary);
+      t.closed();
+      assert.match(result.testResult.summary, /^ok\n.*staged.*lost/s);
+      assert.match(result.testResult.summary, why);
+      assert.equal(t.after('status', '--porcelain'), '?? more.ts');
+    });
+
+  it("second review of #2365: a note added to an agent's error keeps the tokens and dollars it spent", async () => {
+    for (const [end, summary] of [
+      [(t: ReturnType<typeof setup>) => rmSync(t.run, { recursive: true }), /^agent broke.*is gone/s],
+      [
+        (t: ReturnType<typeof setup>) =>
+          writeFileSync(join(t.registered, '..', '..', 'config'), '[core]\n\tbare = false\n'),
+        /^The job changed the repository's shared Git config/,
+      ],
+    ] as const) {
+      const t = setup('b452r');
+      const result = await t.job(async () => {
+        end(t);
+        throw new CodingAgentError('agent broke', { tokens: 1200, costUsd: 0.04 });
+      });
+      assert.equal(result.status, 'failed');
+      assert.match(result.testResult.summary, summary);
+      assert.deepEqual(result.spend, { tokens: 1200, costUsd: 0.04 });
+    }
+  });
+
   // A worktree folder NERV cannot write: its .git file cannot be pointed back.
   const notRoot = { skip: process.getuid?.() === 0 ? 'root writes in a read-only folder' : false };
   const cleanups: [string, string, RegExp, (t: ReturnType<typeof setup>) => void][] = [
-    ['a completed run', 'completed', /^ok\n.*could not clean up.*EACCES/s, () => undefined],
+    [
+      'a completed run',
+      'completed',
+      /^ok\n.*could not clean up.*EACCES.*tries again before the job's next run/s,
+      () => undefined,
+    ],
     [
       'a refusal',
       'failed',
