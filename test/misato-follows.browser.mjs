@@ -1,0 +1,241 @@
+// @ts-check
+// F-250-T01 (owner 2026-12-19: "will she follow me, moving from one to other? keeping context?"): one conversation
+// with Misato on the Workshop, the Dashboard and the Coding page. The floating chat stays open with its messages from
+// page to page, each page and what is selected there go as the About line, the Dashboard's Comms panel is the same
+// conversation, and Misato's next turn (the real Runtime, its model scripted) carries the earlier messages. A reload
+// shows what she still remembers; New conversation starts fresh. Italian and English, axe, 1440 and 390 px. In Chrome
+// (run `npm run build` first). Neutral invented data. NERV_SHOTS=<dir> also writes screenshots.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const SHOTS = process.env.NERV_SHOTS ?? '';
+const STEP = 'alpha:F-001-T01';
+const WORDS = {
+  en: { fresh: 'New conversation', asks: ['what is this step?', 'and what waits on me?', 'which job is that?'] },
+  it: { fresh: 'Nuova conversazione', asks: ['che passo è questo?', 'e cosa aspetta me?', 'che lavoro è?'] },
+};
+
+/** A local model that answers Misato's turns "Answer 1", "Answer 2"… and keeps the prompts it was sent. */
+async function model() {
+  /** @type {{ request: string, earlier?: { request: string, reply: string }[] }[]} */
+  const turns = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req
+      .on('data', (c) => (body += c))
+      .on('end', () => {
+        // NERV also asks the model server what it has: only a planning turn carries a request.
+        const { messages } = JSON.parse(body || '{}');
+        const turn = JSON.parse(/^\{/.test(messages?.at(-1).content ?? '') ? messages.at(-1).content : '{}');
+        if (!turn.request) return void res.writeHead(404).end('{}');
+        turns.push(turn);
+        res.setHeader('content-type', 'application/json');
+        const content = JSON.stringify({ reply: `Answer ${turns.length}.` });
+        res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }));
+      });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  return { turns, url: `http://127.0.0.1:${port}/v1`, close: () => server.close() };
+}
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`one conversation with Misato follows from page to page (${language})`, { timeout: 180000 }, async () => {
+    const w = WORDS[language];
+    const root = mkdtempSync(join(tmpdir(), 'nerv-follow-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-follow-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const m = await model();
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: {
+          local: { baseUrl: m.url, model: 'gemma4:12b' },
+          roles: { misato: { route: 'local', model: 'gemma4:12b' } },
+        },
+      }),
+    );
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home, {
+      bambuLaunchLog: join(home, 'bambu-launches.log'),
+    });
+    const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        {
+          id: STEP,
+          repo: 'alpha',
+          stepId: 'F-001-T01',
+          parent: 'F-001',
+          kind: 'step',
+          title: 'Invented step',
+          status: 'planned',
+          state: 'available',
+          areas: ['core'],
+          area: 'core',
+          remainingHours: 1,
+          dependsOn: [],
+          source: { file: 'docs/work/tasks/F-001-T01.json', url: null },
+        },
+      ],
+      edges: [],
+      repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+    });
+    Object.assign(runtime, {
+      liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      codingJobList: async () => [
+        {
+          jobId: 'job-0002',
+          worktreeJob: 'b-001-t02',
+          repoId: 'alpha',
+          agent: 'claude',
+          model: null,
+          stepId: 'B-001-T02',
+          started: '2026-12-06T10:00:00.000Z',
+          state: 'completed',
+        },
+      ],
+    });
+    const token = 'f'.repeat(32);
+    const server = makeServer(runtime, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+    await runtime.ready();
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const chat = `document.querySelector('[data-testid="wc-chat"]')`;
+    const said = `[...(${chat}?.querySelectorAll('bx-message') ?? [])].map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`;
+    const comms = `[...document.querySelectorAll('nerv-comms-panel bx-message')].map((x) => x.innerText.replace(/\\s+/g, ' ').trim())`;
+    const about = `(${chat}?.querySelector('.bx-chat-context')?.innerText.replace(/\\s+/g, ' ').trim() ?? '')`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const size = (/** @type {number} */ width) =>
+          page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: width < 600 ? 844 : 900,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+        const shots = async (/** @type {string} */ name) => {
+          for (const width of SHOTS ? [390, 1440] : []) {
+            await size(width);
+            await new Promise((done) => setTimeout(done, 600));
+            writeFileSync(
+              join(SHOTS, `misato-${name}-${language}-${width}.png`),
+              Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
+            );
+          }
+        };
+        /** Sends as the owner does and waits for the numbered answer. */
+        const ask = async (/** @type {string} */ text, /** @type {number} */ n) => {
+          await until(`!${chat}.querySelector('bx-composer :is(input, textarea)').disabled`, 10000);
+          await evaluate(
+            `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); b.value = ${JSON.stringify(text)}; b.dispatchEvent(new Event('input', { bubbles: true })); ${chat}.querySelector('bx-composer form').requestSubmit(); })()`,
+          );
+          await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
+        };
+        const axe = async (/** @type {string} */ where) =>
+          assert.deepEqual(await evaluate(axeRun('nerv-workshop-chat')), { violations: [], undecided: [] }, where);
+
+        // The Workshop: a step selected, the chat opened.
+        await size(1440);
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
+        await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
+        await until(`!!document.querySelector('.wg-node[data-node-id="${STEP}"]')`, 10000);
+        await evaluate(`document.querySelector('.wg-node[data-node-id="${STEP}"]').click()`);
+        await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+        await until(`${about}.includes(${JSON.stringify(`Workshop · ${STEP}`)})`, 10000);
+        await ask(w.asks[0], 1);
+        assert.equal(m.turns[0].request, `About: Workshop · ${STEP}\n${w.asks[0]}`);
+        await evaluate(AXE_SOURCE);
+        await axe('on the Workshop');
+        await shots('workshop');
+        await size(1440);
+
+        // The Dashboard: the same chat, still open, and Comms shows the same messages.
+        await evaluate(`document.querySelector('[data-testid="ws-back"]').click()`);
+        await until(`!!document.querySelector('nerv-comms-panel') && ${about}.endsWith('Dashboard')`, 20000);
+        assert.ok(
+          (await evaluate(said)).some((/** @type {string} */ l) => l.includes(w.asks[0])),
+          'the messages came along',
+        );
+        assert.ok(
+          (await evaluate(comms)).some((/** @type {string} */ l) => l.includes('Answer 1.')),
+          'Comms is the same conversation',
+        );
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-workshop-chat').length`), 1);
+        await ask(w.asks[1], 2);
+        assert.equal(m.turns[1].request, `About: Dashboard\n${w.asks[1]}`);
+        assert.deepEqual(
+          m.turns[1].earlier?.map((e) => e.reply),
+          ['Answer 1.'],
+          'her second turn has the first',
+        );
+        await axe('on the Dashboard');
+        await shots('dashboard');
+        await size(1440);
+
+        // The Coding page: the open job goes as the About line.
+        await evaluate(`document.querySelector('[data-testid="nav-coding"]').click()`);
+        await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
+        await evaluate(`document.querySelector('nerv-coding-jobs-card button[aria-expanded]').click()`);
+        await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        await ask(w.asks[2], 3);
+        assert.deepEqual(
+          m.turns[2].earlier?.map((e) => e.reply),
+          ['Answer 1.', 'Answer 2.'],
+          'and the third has both',
+        );
+        await axe('on the Coding page');
+        await shots('coding');
+        for (const width of [390, 1440]) {
+          await size(width);
+          assert.ok(
+            await evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'),
+            `no sideways scroll at ${width}`,
+          );
+        }
+
+        // A reload: what Misato still remembers is shown, without the About lines.
+        await page('Page.reload', {});
+        await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-fab')`, 30000);
+        await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+        await until(`${said}.length === 6`, 10000);
+        const kept = await evaluate(said);
+        assert.ok(kept[0].endsWith(w.asks[0]) && kept[5].endsWith('Answer 3.'), kept.join('\n'));
+        assert.ok(!kept.some((/** @type {string} */ l) => l.includes('About:')), kept.join('\n'));
+        assert.equal(
+          await evaluate(`Object.values({ ...localStorage, ...sessionStorage }).some((v) => v.includes('Answer'))`),
+          false,
+          'no message text is kept in the browser',
+        );
+
+        // New conversation: the chat empties to Maya's line, and Misato's next turn has nothing earlier.
+        await evaluate(`document.querySelector('[data-testid="wc-new"]').click()`);
+        await until(`${said}.length === 1`, 5000);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="wc-new"]').innerText.trim()`), w.fresh);
+        await ask(w.asks[0], 4);
+        assert.equal(m.turns[3].earlier, undefined, 'a clean start');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      await runtime.close();
+      m.close();
+      for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+    }
+  });
+}
