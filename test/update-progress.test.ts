@@ -63,7 +63,7 @@ async function update(
     },
     { check: false },
   );
-  progress.end(report.ok);
+  progress.done(report.ok);
   return { report, health };
 }
 async function running(f: ReturnType<typeof serviceFixture>) {
@@ -170,7 +170,7 @@ test('F-267-T01: TERM=dumb is a log; a long running step stays on one line of a 
   const p = updateProgress(dumb, { TERM: 'dumb' }, 'en');
   p.step('One');
   p.step('One');
-  p.end(false);
+  p.done(false);
   assert.match(dumb.text(), /^One…\nOne: failed, \d+ ms\n$/, 'the same step again is one line');
 
   const narrow = screen(true, 30);
@@ -179,7 +179,7 @@ test('F-267-T01: TERM=dumb is a log; a long running step stays on one line of a 
   await new Promise((r) => setTimeout(r, 150));
   for (const frame of narrow.text().split('\r').filter(Boolean))
     assert.ok(frame.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').length < 30, frame);
-  q.end(true);
+  q.done(true);
   assert.match(narrow.text(), /Waiting for a job with a long name until 21:30 .*\n$/, 'the kept line is whole');
 });
 
@@ -234,7 +234,7 @@ test('F-267-T01: the promise that nothing changed is not made when the service w
       },
       { check: false },
     );
-    progress.end(report.ok);
+    progress.done(report.ok);
     assert.equal(report.result?.outcome, 'refused');
     assert.doesNotMatch(report.lines.join('\n'), /^Nothing changed/m);
     assert.match(out.text(), /Starting the service again: done, /, 'the start itself went well');
