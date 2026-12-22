@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computed } from '@angular/core';
+import { RpcFault } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, STREAM_SAFETY_MS, type FeedTimers } from '../web/src/live-feed.ts';
@@ -404,6 +405,32 @@ async function untilWaiting(session: Session) {
   for (let turn = 0; turn < 100 && !session.waiting(); turn++) await new Promise((done) => setImmediate(done));
   assert.equal(session.waiting(), true);
 }
+
+test('B-436-T06: the service answers a call its full queue refused with 503 and says it waits, and the page then reads it', async () => {
+  const store = new Store(':memory:');
+  let full = 2;
+  const modules = async () => {
+    if (full-- > 0) throw new RpcFault(-32004, 'Process queue is full.');
+    return [];
+  };
+  const token = 'f'.repeat(32);
+  const server = makeServer(Object.assign(store, { modules }), token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const refused = await fetch(origin + '/api/modules', { headers: { Authorization: 'Bearer ' + token } });
+    assert.equal(refused.status, 503);
+    assert.deepEqual(await refused.json(), { error: 'Process queue is full.', waiting: true });
+    const session = new Session(
+      deps({ fetch: (input, init) => fetch(origin + String(input), init), pause: async () => {} }),
+    );
+    await session.signIn(token);
+    assert.deepEqual(await session.request('modules'), { modules: [] });
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  }
+});
 
 test('B-436-T06: a read that meets a full service queue waits and tries again by itself until it is answered', async () => {
   const { session, asked, waits } = await busySession(7);
