@@ -483,6 +483,22 @@ Server.prototype.listen=function(...args){
   }
 });
 
+test('a taken runtime port is refused with the database left unlocked and unchanged', async () => {
+  const f = await fixture();
+  const runtime = createServer();
+  await new Promise<void>((done) => runtime.listen(f.port, '127.0.0.1', done));
+  const db = new DatabaseSync(join(f.home, 'nerv.sqlite'));
+  try {
+    await assert.rejects(applyRootMigration(f.plan, options(f.plan.digest)), /runtime port is in use/);
+    db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE; ROLLBACK');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='root_migrations'").get()!.n, 0);
+  } finally {
+    db.close();
+    await new Promise((done) => runtime.close(done));
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test('review regression: a rotated-away historically revoked key cannot be re-enrolled under another base ID', async () => {
   const f = await fixture();
   try {
