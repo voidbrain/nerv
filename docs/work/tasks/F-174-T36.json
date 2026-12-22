@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-174-T36",
+  "parent": "F-174",
+  "title": "Design: a preview window for apps running on this Mac, and how it stays safe",
+  "goal": "Know what a preview may load and reach before any of it is built",
+  "status": "planned",
+  "acceptance": [
+    "The owner's \"ok\" to the design is in F-174-T35. A decision page in docs/decisions/, status proposed, with a drawing at 1440 px and 390 px and the building steps with hours. Nothing is built before the owner has seen the picture and the note in plain words",
+    "It settles: the app runs in a sandboxed frame on an origin of its own, never NERV's, so it cannot read NERV's session, storage or pages, or act as the owner",
+    "Only local addresses that NERV itself knows: the registered apps (F-265) and the dev server of a running coding job; never a typed address, never NERV's own pages or ports, also not through a redirect or a link inside the app",
+    "What a coding job's page may do is treated as untrusted code: network, pop-ups, downloads, camera, clipboard, full screen; what the page says when an app refuses to be framed or stops",
+    "How it works from a paired phone and over Tailscale, or that it does not",
+    "Read F-234-T01 and T02 first (MCP Apps in a sandboxed frame) and share one frame and one policy; a review in a fresh context looks at security"
+  ],
+  "dependsOn": [
+    "F-174-T35"
+  ],
+  "resources": [
+    "docs/decisions/README.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-174-T32",
+  "parent": "F-174",
+  "title": "Compare two versions of a project: the server reads what differs, read-only",
+  "goal": "NERV can say what differs between two branches, commits or folders of a project",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
+    "For an allowlisted repository, two sides, each a branch, a commit, a worktree with its changes not committed yet, or main; the answer is the list of files with added and removed lines, renamed, new and deleted ones marked, and on request the two texts of one file",
+    "Two ways: \"everything that differs\" (the two sides as they are) and \"what this branch added since it split off\" (from their common commit). Two sides without a common commit give only the first way, and say so",
+    "Read-only: no fetch, no checkout, no change to index or files. git runs without a repository's own diff, text conversion or fsmonitor commands (--no-ext-diff, --no-textconv, core.fsmonitor off); a side is checked as an existing ref or commit and never read as an option",
+    "Limits, with the number in the answer: 500 files listed, 1 MB per side of a file, 10 s for git. Past them the page is told what is missing; a binary file gives only its two sizes; a link is shown as a link and never followed",
+    "Only for the signed-in owner, with the same folder rule as the file viewer (F-174-T13); a file the viewer refuses is refused here, and the ledger keeps the sides, never the text",
+    "Read the Changes view of a coding job first (F-216) and share its reading of a diff where it fits, not a second one",
+    "Failing tests first, on a small repository made in the test: both ways, a rename, a binary file, a worktree with a new file, each limit, a side called \"--output=x\", a repository that sets its own diff command"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/server.ts",
+    "src/rpc-schemas.ts",
+    "src/coding-job.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

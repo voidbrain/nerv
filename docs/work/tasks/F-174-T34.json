@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-174-T34",
+  "parent": "F-174",
+  "title": "Git graph: pick a commit, then \"Compare with…\"",
+  "goal": "Start a comparison from the picture of the branches",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
+    "On a commit or a branch chip in the git graph (F-174-T08), \"Compare with…\" keeps it as the first side; the next commit or chip picked is the second, and the compare window opens (F-174-T33). Escape gives up, and the graph says what it waits for",
+    "By right-click and by keyboard, in the same menu as the commit's other actions; \"Compare with main\" is there too, without a second pick",
+    "If the graph needs a new event or a marked commit, that part is built in Bricks first (bx-git-graph, bricks:F-006-T12)",
+    "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture beside the approved one"
+  ],
+  "dependsOn": [
+    "F-174-T08",
+    "F-174-T33"
+  ],
+  "resources": [
+    "web/src/dashboard/shell.ts",
+    "web/src/i18n.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
