@@ -17,13 +17,15 @@ const WORDS = {
   en: {
     skipped: /F-001-T05: skipped, waits on a design/,
     to: 'carried to Q-01·1',
-    from: 'skipped in Q-01·0',
+    from: 'carried from Q-01·0',
+    card: 'skipped in Q-01·0',
     why: /waits on a design/,
   },
   it: {
     skipped: /F-001-T05: saltato, waits on a design/,
-    to: 'portato in Q-01·1',
-    from: 'saltato in Q-01·0',
+    to: 'portato a Q-01·1',
+    from: 'portato da Q-01·0',
+    card: 'saltato in Q-01·0',
     why: /waits on a design/,
   },
 };
@@ -60,10 +62,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ')`);
         // The store's batches arrive after the first draw: wait for queue A's kept batch.
         await until(`/3\\/10/.test(${now}.textContent)`, 10000);
-        // B-435-T02 (owner 2026-12-17, "from b-17 what?"): the card and the link say where it was skipped.
-        assert.match(await text(now), new RegExp(`${w.from}: ${w.why.source}`));
+        // B-435-T02 (owner 2026-12-17, "from b-17 what?"): the card says where it was skipped.
+        assert.match(await text(now), new RegExp(`${w.card}: ${w.why.source}`));
         // Folded, each step is a tick (🧱 Bricks 0.36.0, B-074-T01): the skipped one ↷, its name and title saying
-        // why and where it went; the carried one says where it was skipped. A tick opens its step.
+        // why and where it went; the carried one says where it was carried from (B-513). A tick opens its step.
         await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
         const old = `${river}.querySelector('[data-zone="past"] [data-batch-id="q1-p0"]')`;
         await until(`!!${old}?.querySelector('li[data-state="skipped"]')`, 10000);
