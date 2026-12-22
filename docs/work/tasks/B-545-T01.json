@@ -4,7 +4,7 @@
   "parent": "B-545",
   "title": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
   "goal": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, committed 2026-12-22: test/queue-control-reply.test.ts (fails: the answer waits for the supervisor's pass) and test/workshop-river-queue-feedback.browser.mjs (on #2392's River: all five cases fail in English and in Italian, each for its own reason)",
     "Pause, Stop and Resume answer once the control is stored; the supervisor's pass goes on by itself",
@@ -48,7 +48,7 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-22 at agent speed from the code read. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
