@@ -125,7 +125,11 @@ that fails blocks the command.
    the worktree's `.git` file at it by renaming. The registered admin folder `worktrees/job-<id>/` stays at the start
    commit for the whole run and the job cannot write it. After the run NERV takes the objects (below), and only then
    moves the registered index and `HEAD` to the job's, drops the registered log, moves the branch, points `.git` back
-   and deletes the run folder; an index that names an object the repository lacks is replaced by the commit's. A run
+   and deletes the run folder. The registered index is made new from the tree of what the job staged, which `git
+   write-tree --ignore-cache-tree` builds only when the repository has every object it names (git otherwise trusts the
+   tree cache in the index, which the job wrote; review of #2365); when it does not, or git does not know the option, the
+   index is the commit's. `HEAD` is read up to 1 KiB and the index up to 64 MiB, checked on the open file. A failed
+   cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
    never runs git in the run folder: it reads `HEAD` and the index there as plain files, never through a link.

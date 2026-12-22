@@ -1751,7 +1751,6 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
 
   it('review of #2365: an index over the limit is not read into memory; the commit index takes its place', async () => {
     const t = setup('b452n');
-    let most = 0;
     let before = 0;
     const result = await t.job(async () => {
       t.commitInJob();
@@ -1759,7 +1758,7 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
       before = process.resourceUsage().maxRSS;
       return t.ok;
     });
-    most = process.resourceUsage().maxRSS - before;
+    const most = process.resourceUsage().maxRSS - before;
     assert.equal(result.status, 'completed', result.testResult.summary);
     assert.ok(most < 512 * 1024, `the service grew by ${most} KiB`);
     t.closed();

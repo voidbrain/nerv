@@ -16,6 +16,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -468,24 +469,45 @@ function closeJobRun(worktreePath: string): void {
   rmSync(run, { recursive: true, force: true }); // a link is removed, never followed
 }
 
+/** `closeJobRun` once the job has a result: what went wrong is told beside it, never thrown in its place. */
+function closedJobRun(worktreePath: string): string {
+  try {
+    closeJobRun(worktreePath);
+    return '';
+  } catch (e) {
+    return `NERV could not clean up the job's run folder (${e instanceof Error ? e.message : String(e)}); its next run does.`;
+  }
+}
+
 /**
  * Copies one Git folder's index into another by renaming (`replaceAdminFile`). It keeps the file's time: git compares it
  * with a tracked file's to see an edit of the same size made in the second the index was written.
  */
 function copyIndex(from: string, to: string): void {
-  const index = join(from, 'index');
-  const data = readJobFile(index);
-  const { atime, mtime } = lstatSync(index);
+  const { data, atime, mtime } = readJobFile(join(from, 'index'), MAX_INDEX_BYTES);
   replaceAdminFile(to, 'index', data);
   utimesSync(join(to, 'index'), atime, mtime);
 }
 
-/** A file the job could have replaced, read without following a link or waiting on a FIFO. */
-function readJobFile(path: string): Buffer {
+/** The most NERV reads of a job's HEAD (a commit ID) and index (some 500,000 files), so neither fills its memory. */
+const MAX_HEAD_BYTES = 1024;
+const MAX_INDEX_BYTES = 64 * 1024 * 1024;
+
+/**
+ * A file the job could have replaced, read without following a link or waiting on a FIFO, and never past `max` bytes:
+ * checked on the open file before the read, which stops at the size checked even if the file grows meanwhile.
+ */
+function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mtime: Date } {
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
-    if (!fstatSync(fd).isFile()) throw new Error(`${path} is not a regular file.`);
-    return readFileSync(fd);
+    const stat = fstatSync(fd);
+    const { size, atime, mtime } = stat;
+    if (!stat.isFile()) throw new Error(`${path} is not a regular file.`);
+    if (size > max) throw new Error(`${path} is larger than ${max} bytes.`);
+    const data = Buffer.alloc(size);
+    let read = 0;
+    for (let n = -1; n !== 0 && read < size; read += n) n = readSync(fd, data, read, size - read, null);
+    return { data: data.subarray(0, read), atime, mtime };
   } finally {
     closeSync(fd);
   }
@@ -636,16 +658,19 @@ const ADOPT_TIMEOUT_MS = 10 * 60_000;
  * anything else refuses the run's commits. The import runs as child processes with a time limit, never blocking NERV.
  * B-452: a refusal leaves the job's HEAD and index at its start commit (`restoreJobHead`), so no worktree HEAD names
  * an object the repository lacks, which fails every `git fetch` in it. B-452-T03: the registered HEAD and index move to
- * the job's only once its objects are in the repository, and the run folder is deleted either way.
+ * the job's only once its objects are in the repository, and the run folder is deleted either way. Returns what the
+ * job's result must also say (its commits were lost, the cleanup failed), or an empty string.
  */
-export async function adoptJobCommits(worktreePath: string): Promise<void> {
+export async function adoptJobCommits(worktreePath: string): Promise<string> {
+  const lines = (...parts: string[]) => parts.filter(Boolean).join(' ');
+  let note: string;
   try {
-    await takeJobCommits(worktreePath);
+    note = await takeJobCommits(worktreePath);
   } catch (e) {
-    throw new Error(`${e instanceof Error ? e.message : String(e)} ${await restoreJobHead(worktreePath)}`);
-  } finally {
-    closeJobRun(worktreePath);
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(lines(why, await restoreJobHead(worktreePath), closedJobRun(worktreePath)));
   }
+  return lines(note, closedJobRun(worktreePath));
 }
 
 /**
@@ -674,13 +699,12 @@ async function restoreJobHead(worktreePath: string): Promise<string> {
   }
 }
 
-async function takeJobCommits(worktreePath: string): Promise<void> {
+async function takeJobCommits(worktreePath: string): Promise<string> {
   const { repoPath, admin, run: runDir, branch } = jobGitDirs(worktreePath);
   const folder = lstatSync(runDir, { throwIfNoEntry: false });
   if (!folder) {
-    // No run folder, so nothing to take.
     await restoreJobHead(worktreePath);
-    return;
+    return `The job's run folder ${runDir} is gone: any commits it made are lost, their files stay uncommitted in ${worktreePath}.`;
   }
   if (!folder.isDirectory()) throw new Error(`${runDir} is not a folder: NERV takes nothing from it.`);
   const own = join(runDir, 'objects');
@@ -765,7 +789,7 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
   }
   // The run folder's HEAD is read as a file: git never runs in a folder the job wrote. One that names a branch (main,
   // another job's) would give the job's branch commits the job did not make.
-  const named = readJobFile(join(runDir, 'HEAD')).toString('utf8').trim();
+  const named = readJobFile(join(runDir, 'HEAD'), MAX_HEAD_BYTES).data.toString('utf8').trim();
   if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(named))
     throw new Error(
       `${worktreePath}: the job's HEAD names a branch, not its own commit; NERV does not move ${branch}.`,
@@ -778,12 +802,15 @@ async function takeJobCommits(worktreePath: string): Promise<void> {
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
   await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+  return '';
 }
 
 /**
- * B-452-T03: the run folder's index becomes the registered one, whose entries every fetch and gc of the repository may
- * read, so only when the repository has each object it names (`write-tree` checks them); else the index is `head`'s, and
- * what was staged stays as files.
+ * B-452-T03: what the job staged goes into the registered index, whose entries every fetch and gc of the repository may
+ * read, so only when the repository has each object it names: `write-tree` checks them, told to ignore the index's own
+ * cache of trees, which the job wrote and git otherwise trusts (review of #2365). The registered index is made new from
+ * that tree, so nothing else of the job's index reaches it. When the check fails, or git does not know the option, the
+ * index is `head`'s, and what was staged stays as files.
  */
 async function takeJobIndex(worktreePath: string, head: string): Promise<void> {
   const { admin, run } = jobGitDirs(worktreePath);
@@ -791,16 +818,18 @@ async function takeJobIndex(worktreePath: string, head: string): Promise<void> {
   try {
     const index = join(scratch, 'index');
     const env = { ...(await jobWorktreeGitEnvAsync(worktreePath)), GIT_INDEX_FILE: index };
-    const git = (...args: string[]) =>
-      execFileAsync('git', args, { cwd: worktreePath, env, timeout: ADOPT_TIMEOUT_MS });
+    const git = async (...args: string[]) =>
+      (await execFileAsync('git', args, { cwd: worktreePath, env, timeout: ADOPT_TIMEOUT_MS })).stdout.trim();
+    let tree = head;
     try {
-      copyIndex(run, scratch);
-      await git('write-tree');
+      writeFileSync(index, readJobFile(join(run, 'index'), MAX_INDEX_BYTES).data);
+      tree = await git('write-tree', '--ignore-cache-tree');
     } catch {
-      rmSync(index, { force: true });
-      await git('read-tree', head);
+      // No index, too large, or it names an object the repository lacks.
     }
-    copyIndex(scratch, admin);
+    rmSync(index, { force: true });
+    await git('read-tree', tree);
+    replaceAdminFile(admin, 'index', readFileSync(index));
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -1648,7 +1677,7 @@ export async function runCodingJobInWorktree(
       });
     const adopted = () =>
       adopt().then(
-        () => '',
+        (note) => note && `; ${note}`,
         (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
       );
     let out: CodingJobAgentOutput;
@@ -1658,8 +1687,8 @@ export async function runCodingJobInWorktree(
       if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
       prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, request.stepId);
     } catch (e) {
-      closeJobRun(worktreePath); // no agent ran: nothing to adopt
-      throw e;
+      const note = closedJobRun(worktreePath); // no agent ran: nothing to adopt
+      throw note ? new Error(`${e instanceof Error ? e.message : String(e)} ${note}`) : e;
     }
     startAgentsMd.set(resolve(worktreePath), agentsMd);
     try {
@@ -1681,7 +1710,8 @@ export async function runCodingJobInWorktree(
         testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
         spend: { tokens: out.tokens, costUsd: out.costUsd, ...(out.usage ? { usage: out.usage } : {}) },
       };
-    await adopt();
+    // On a line of its own: the agent's last line may be one NERV reads (`NERV-PACKAGE-REQUEST`).
+    const note = await adopt().then((n) => n && `\n${n}`);
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
@@ -1689,7 +1719,7 @@ export async function runCodingJobInWorktree(
         worktreePath,
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
-        testResult: { passed: false, summary: 'Cancelled before completion' },
+        testResult: { passed: false, summary: `Cancelled before completion${note}` },
         spend: { tokens: out.tokens, costUsd: out.costUsd, ...(out.usage ? { usage: out.usage } : {}) },
       };
     }
@@ -1699,7 +1729,7 @@ export async function runCodingJobInWorktree(
       worktreePath,
       branch,
       diffSummary: summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: out.testPassed, summary: out.testSummary },
+      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}` },
       spend: {
         tokens: out.tokens,
         costUsd: out.costUsd,
