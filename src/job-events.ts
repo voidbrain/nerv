@@ -71,21 +71,32 @@ const resultText = (content: unknown): string =>
       ? content.map((c) => str((c as { text?: unknown }).text)).join('\n')
       : '';
 
-/** Test counts and failing tests (with the message that follows) from TAP-style output. */
+/**
+ * Test counts and failing tests (with the message that follows) from TAP, Node's own report ("ℹ pass 1") or NERV's
+ * quiet one ("✖ tests 2, pass 1, fail 1"). A report with no count of these has none here: it is not "0 passed".
+ */
 function testResult(output: string): NonNullable<JobEvent['result']> {
   const count = (label: string) => {
-    const m = new RegExp(`^# ${label} (\\d+)`, 'm').exec(output);
-    return m ? Number(m[1]) : 0;
+    const m = new RegExp(`^(?:# |ℹ |[✖✔] tests \\d+, .*?\\b)${label} (\\d+)`, 'm').exec(output);
+    return m ? Number(m[1]) : undefined;
   };
+  const [passed, failed] = [count('pass'), count('fail')];
   const lines = output.split('\n');
+  // Node names each failure twice: as it happens, and with its error in the list at the end.
+  const list = lines.lastIndexOf('✖ failing tests:') + 1;
   const failing: { name: string; message: string }[] = [];
   lines.forEach((line, i) => {
-    const m = /^not ok \d+ - (.+)$/.exec(line.trim());
-    if (!m) return;
-    const next = /^\s*(?:error|message):\s*'?(.*?)'?\s*$/.exec(lines[i + 1] ?? '');
-    failing.push({ name: m[1]!, message: next?.[1] ?? '' });
+    const after = lines[i + 1] ?? '';
+    const tap = /^not ok \d+ - (.+)$/.exec(line.trim());
+    const own = i >= list ? /^✖ (?!tests \d)(.+?)(?: \([\d.]+ms\))?$/.exec(line) : null;
+    if (tap) failing.push({ name: tap[1]!, message: /^\s*(?:error|message):\s*'?(.*?)'?\s*$/.exec(after)?.[1] ?? '' });
+    else if (own) failing.push({ name: own[1]!, message: /^\s+(.+)$/.exec(after)?.[1] ?? '' });
   });
-  return { testsPassed: count('pass'), testsFailed: count('fail'), failing };
+  return {
+    ...(passed === undefined ? {} : { testsPassed: passed }),
+    ...(failed === undefined ? {} : { testsFailed: failed }),
+    failing,
+  };
 }
 
 export class JobEventParser {
@@ -93,6 +104,8 @@ export class JobEventParser {
   skipped = 0;
   private pending = new Map<string, Pending>();
   private readonly now: () => string;
+  /** The job's folder, from the stream's first message: paths inside it are shown from there. */
+  private folder = '';
   /** F-216-T02: told each action, a tool call once when it starts and again when it ends, by its id. */
   private readonly told: ((event: JobEvent, id?: string) => void) | undefined;
   constructor(now: () => string = () => new Date().toISOString(), told?: (event: JobEvent, id?: string) => void) {
@@ -114,7 +127,8 @@ export class JobEventParser {
 
   /** One Agent SDK message, or a parsed stream-json line. */
   feedMessage(message: unknown): JobEvent[] {
-    const m = message as { type?: string; message?: { content?: unknown } } | null;
+    const m = message as { type?: string; cwd?: unknown; message?: { content?: unknown } } | null;
+    if (m?.type === 'system' && str(m.cwd)) this.folder = `${str(m.cwd)}/`;
     const content = m?.message?.content;
     if (!Array.isArray(content) || (m?.type !== 'assistant' && m?.type !== 'user')) return [];
     const out: JobEvent[] = [];
@@ -161,11 +175,15 @@ export class JobEventParser {
     return out;
   }
 
+  private inside(text: string): string {
+    return this.folder ? text.replaceAll(this.folder, '') : text;
+  }
+
   private action(call: Pending, output: string, isError: boolean): JobEvent {
     const base = { start: call.start, end: this.now() };
     // B-550-T02: hidden before the cut, which could leave half a secret no pattern knows.
     const tail = redactOutput(output).slice(-TAIL);
-    const file = str(call.input.file_path) || str(call.input.path);
+    const file = this.inside(str(call.input.file_path) || str(call.input.path));
     const files = file ? [file] : undefined;
     switch (call.name) {
       case 'Read':
@@ -212,7 +230,7 @@ export class JobEventParser {
     tail: string,
     isError: boolean,
   ): JobEvent {
-    const command = str(call.input.command);
+    const command = this.inside(str(call.input.command));
     const details = { command, outputTail: tail };
     const exitCode = isError ? 1 : 0;
     const pr = /\/pull\/(\d+)/.exec(output);
