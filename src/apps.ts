@@ -263,10 +263,11 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
   }
   const variables = file.EnvironmentVariables ?? {};
   if (!isRecord(variables)) throw bad('EnvironmentVariables', 'must be a list of names and values');
+  const own = `${id.toUpperCase()}_`;
   for (const [name, v] of Object.entries(variables))
     if (
       typeof v !== 'string' ||
-      (!['PATH', 'LANG', 'TZ'].includes(name) && !new RegExp(`^${id.toUpperCase()}_[A-Z0-9_]+$`).test(name))
+      (!['PATH', 'LANG', 'TZ'].includes(name) && !(name.startsWith(own) && /^[A-Z0-9_]+$/.test(name.slice(own.length))))
     )
       throw bad(`the variable ${name}`, 'is not allowed');
   if (file.RunAtLoad !== true) throw bad('RunAtLoad', 'must be true');
@@ -338,14 +339,50 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path));
 const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + sep);
 
-/** Another program's launchd file as plain words: its character codes, comments and CDATA marks resolved. */
-const plainWords = (text: string) =>
-  text
-    .replaceAll('\0', '')
-    .replace(/<!--[\s\S]*?-->|<!\[CDATA\[|\]\]>/g, '')
-    .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_, hex: string | undefined, dec: string | undefined) =>
-      String.fromCharCode(hex ? parseInt(hex, 16) : Number(dec)),
-    );
+/**
+ * Another program's launchd file as plain words, read once from start to end as XML is: comments left out, CDATA and
+ * character codes as the text they stand for. `sure` is false when a mark is not closed or not one of these (a file
+ * can define words of its own); such a mark hides nothing, its text stays.
+ */
+function plainWords(file: string): { words: string; sure: boolean } {
+  const text = file.replaceAll('\0', '');
+  if (text.startsWith('bplist')) return { words: text, sure: true };
+  let words = '';
+  let sure = true;
+  let at = 0;
+  for (;;) {
+    const mark = text.indexOf('<!', at);
+    words += text.slice(at, mark < 0 ? text.length : mark);
+    if (mark < 0) break;
+    const [open, close] = text.startsWith('<!--', mark) ? ['<!--', '-->'] : ['<![CDATA[', ']]>'];
+    const end = text.startsWith(open, mark) ? text.indexOf(close, mark + open.length) : -1;
+    if (end >= 0) {
+      if (open !== '<!--') words += text.slice(mark + open.length, end);
+      at = end + close.length;
+    } else {
+      sure &&= text.startsWith('<!DOCTYPE', mark);
+      words += '<!';
+      at = mark + 2;
+    }
+  }
+  words = words.replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_, hex: string | undefined, dec: string | undefined) =>
+    String.fromCharCode(hex ? parseInt(hex, 16) : Number(dec)),
+  );
+  return { words, sure };
+}
+
+/** Whether the words name the label or the folder of `id`, and not a longer name. A Mac's disk ignores case. */
+function namesApp(words: string, id: string): boolean {
+  const text = words.toLowerCase();
+  const name = `.${id}`;
+  for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    if (text.startsWith('bplist')) return true; // a binary file has no clear edge of a word
+    const before = text.slice(0, at);
+    const starts = before.endsWith('com.voidbrain') || !/[a-z0-9_-]$/.test(before.slice(-1));
+    if (starts && !/^[a-z0-9._-]/.test(text.slice(at + name.length, at + name.length + 1))) return true;
+  }
+  return false;
+}
 
 /**
  * The rules of a registration that look beyond the app's own files: folder, port and other launchd files. Returns the
@@ -376,18 +413,15 @@ export function checkRoom(
     for (const name of readdirSync(folder)) {
       const path = join(folder, name);
       if (!name.endsWith('.plist') || path === installed.agent) continue;
-      let text: string;
+      let text: ReturnType<typeof plainWords>;
       try {
         text = plainWords(readFileSync(path, 'latin1'));
       } catch {
         unread.push(path);
         continue;
       }
-      if (/<!ENTITY/i.test(text)) unread.push(path);
-      // A binary file has no clear edge of a word, so there a longer name counts too. A Mac's disk ignores case.
-      const [start, end] = text.startsWith('bplist') ? ['', ''] : ['(?<![A-Za-z0-9_-])', '(?![A-Za-z0-9._-])'];
-      if (new RegExp(`(?:com\\.voidbrain|${start})\\.${id}${end}`, 'i').test(text))
-        throw new Error(`${path} uses the label or the folder of ${id}.`);
+      if (!text.sure) unread.push(path);
+      if (namesApp(text.words, id)) throw new Error(`${path} uses the label or the folder of ${id}.`);
     }
   }
   return unread;
