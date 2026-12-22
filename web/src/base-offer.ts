@@ -3,6 +3,7 @@ import { BxAlert, BxButton } from '@voidbrain/bricks/components';
 import { BaseSwitch, type BaseOffer as Offer } from './base-switch.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+import { refreshShellHeaders } from './shell-cache.ts';
 
 /**
  * F-163-T01: when the base that served this page is off, say which known base is up and offer the switch. It never
@@ -54,6 +55,7 @@ export class BaseOffer {
       if (!this.session.token()) return;
       untracked(() => this.session.request('bases'))
         .then((list) => this.bases.remember(list))
+        .then(() => (typeof caches === 'undefined' ? undefined : refreshShellHeaders(caches, (...a) => fetch(...a))))
         .catch(() => undefined);
     });
     void this.bases.offer().then((o) => this.offer.set(o));

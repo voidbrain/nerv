@@ -12,6 +12,7 @@ import {
   type PhoneBase,
   type QrEncoder,
 } from './pairing-qr.ts';
+import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
@@ -304,11 +305,9 @@ export function makeServer(
           '.webmanifest': 'application/manifest+json',
         };
         res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream');
-        // F-163-T01: the page may ask the other bases' /api/alive. A phone keeps this header with the page it caches, often
-        // before this base heard from the others, so a page served on a tailnet name may ask every name of that tailnet.
-        const tailnet = /^[a-z0-9-]+(\.[a-z0-9-]+\.ts\.net)(?::\d+)?$/i.exec(host ?? '')?.[1];
-        const known = await store.dashboards?.().catch(() => undefined); // no list: only its own base and its tailnet
-        const others = [...(tailnet ? [`https://*${tailnet.toLowerCase()}`] : []), ...(known?.origins ?? [])];
+        // F-163-T01: the page may ask the known bases' /api/alive, nothing else. Each address came from another base, so
+        // it is checked again here, where it becomes part of a header.
+        const others = (store.dashboards?.().origins ?? []).filter((o) => plainHttpsOrigin(o));
         res.setHeader(
           'Content-Security-Policy',
           `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
@@ -424,7 +423,7 @@ export function makeServer(
     // F-163-T01 (docs/decisions/base-addresses.md §2): a phone whose own base is off asks another base whether it is up.
     // No credential: the base id only, never cached, readable cross-origin only from the known bases' dashboard origins.
     if (!options.native && req.method === 'GET' && path === '/api/alive') {
-      const known = await store.dashboards?.().catch(() => undefined);
+      const known = store.dashboards?.();
       if (!known?.self) {
         reply(503, { error: 'Kaji unavailable.' });
         return;

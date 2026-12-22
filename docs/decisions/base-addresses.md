@@ -22,7 +22,15 @@ Each base answers, before its authentication gate (`src/server.ts`), an **unauth
 
 Alternative considered: an image or `no-cors` probe (no server change) — rejected because it cannot tell a NERV base from any other server at that address.
 
-As built (#2247): the page's Content-Security-Policy must allow this fetch, and the phone caches that header together with the page, often just after a restart, before the base has heard from the others. So a page served on a tailnet name (`nerv-01.<tailnet>.ts.net`) may connect to every https name of that same tailnet (`https://*.<tailnet>.ts.net`), and any page may connect to the bases already heard from. Accepted risk: a script injected into the page could reach other machines of the owner's tailnet, still not the internet. Limit: with a `phone.url` outside the tailnet's names, a page cached before the other base was heard from cannot check it, so no offer appears until the page is cached again. The two answers given without a credential read only the enrolled bases' ids and addresses, from the registry at most once in 10 seconds.
+As built (#2247, after its security review of 2026-12-22):
+
+- **Which addresses are accepted.** Only a plain https origin: lowercase host names, at most a plain port, no wildcard, separator, credential or path. A base may announce only its own address, in this base's tailnet: `tailscale status` must give that name the address the base is enrolled with. Anything else is refused and logged once. So a base whose `phone.url` is not its tailnet name cannot be switched to, and a base that cannot ask Tailscale accepts no new address.
+- **Kept on disk.** The last accepted address of each enrolled base is in `base-dashboards.json` in the data home (mode 0600), checked again when read, and removed when the base is revoked or enrolled with another key. Without it, a base restarted while the phone's own base is off would not know the page that asks it.
+- **What the page may contact.** The Content-Security-Policy names the known bases only, never the whole tailnet; each address is checked again where the header is written.
+- **Limit: a newly added base.** The phone keeps the page with the header it was cached with. The page puts the current header in that cache each time it is loaded and signed in while its base is on. So a base added since is offered only after the page has been loaded again with the phone's own base on.
+- **Never waiting.** Both answers without a credential use the last known list; the registry is read behind them, at most once in 10 seconds. When the registry fails, `/api/alive` still answers with the base's own id.
+
+Accepted risks. A script injected into the page can send what the page can read, the owner's data and the session included, to any of the named bases, and read what they answer to that origin. The policy is no full barrier either: `connect-src` does not stop such a script from navigating the page to any address with data in it, so the protection against injection stays `script-src 'self'` and escaping. The header also shows the other bases' addresses to anyone who can load the page, before any sign-in: every device in the tailnet that reaches this base (or beyond it, if the owner publishes the dashboard further).
 
 ## 3. A switch is a navigation, never a credential hand-off
 

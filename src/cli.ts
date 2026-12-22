@@ -7,7 +7,7 @@ import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { servedHostNames } from './host-check.ts';
-import { tailnetBase } from './pairing-qr.ts';
+import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
@@ -868,10 +868,18 @@ try {
             })
             .catch(() => {});
         refreshDashboard();
-        runtime.setDashboardOrigin(() => {
-          refreshDashboard();
-          return dashboardOrigin;
-        });
+        // Whose a tailnet name is, asked of Tailscale at most once a minute.
+        let names: { at: number; value: ReturnType<typeof tailnetNames> } | undefined;
+        runtime.setDashboardOrigin(
+          () => {
+            refreshDashboard();
+            return dashboardOrigin;
+          },
+          () => {
+            if (!names || Date.now() - names.at >= 60_000) names = { at: Date.now(), value: tailnetNames() };
+            return names.value;
+          },
+        );
         runtime.setChannelState(() =>
           aoba ? aoba.channelState() : { mode: 'unavailable', checkedAt: new Date().toISOString() },
         );

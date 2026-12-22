@@ -2,7 +2,7 @@ import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
-import { isLoopbackBase, pairingBase } from './pairing-address.ts';
+import { plainHttpsOrigin } from './pairing-address.ts';
 
 import { sanitizePilotOffers, type PilotOffer } from './pilots.ts';
 import { verifyOperatorEntry, type SignedOperatorEntry } from './operator-directory.ts';
@@ -215,10 +215,7 @@ const head = (records: SignedRecord[]) => ({
   serial: records.reduce((m, r) => Math.max(m, r.body.serial), 0),
 });
 /** F-163-T01: a dashboard origin announced on the line is kept only as a plain https origin a phone could open. */
-export function sanitizeDashboard(value: unknown): string | undefined {
-  const origin = pairingBase(value);
-  return origin?.startsWith('https:') && !isLoopbackBase(origin) ? origin : undefined;
-}
+export const sanitizeDashboard = plainHttpsOrigin;
 
 export class KajiLink {
   readonly baseId: string;
@@ -292,7 +289,7 @@ export class KajiLink {
     log?: (line: string) => void;
     channel?: () => ChannelState;
     onChannel?: (baseId: string, channel: HeardChannel | null) => void;
-    /** F-163-T01: this base's own dashboard origin (said in every heartbeat) and a peer's, first-hand and validated. */
+    /** F-163-T01: this base's own dashboard origin (said in every heartbeat) and a peer's, first-hand: null when malformed. */
     dashboard?: () => string | undefined;
     onDashboard?: (baseId: string, origin: string | null) => void;
     health?: () => Promise<BaseHealth>;
@@ -436,7 +433,8 @@ export class KajiLink {
     }
   }
   private heardDashboard(from: string, value: unknown) {
-    this.onDashboard?.(from, sanitizeDashboard(value) ?? null);
+    // none said (an older base, or one that has just started and does not know its address yet): the last one stays
+    if (value !== undefined) this.onDashboard?.(from, sanitizeDashboard(value) ?? null);
   }
   private readonly onVerdict: ((from: string, ask: VerdictAsk) => Promise<PeerVerdict | null>) | undefined;
   private readonly offers: (() => string[]) | undefined;

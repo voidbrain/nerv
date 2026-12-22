@@ -104,7 +104,7 @@ test(
           `!!navigator.serviceWorker.controller && (localStorage.getItem('nerv.bases') ?? '').includes('NERV-02')`,
         );
         await until(`${cachedPolicy}.then((p) => p.includes(${JSON.stringify(OTHER)}))`);
-        assert.deepEqual(otherSeen, [], 'NERV-02 is not asked while NERV-01 is up');
+        assert.equal(otherSeen.length, 0, 'NERV-02 is not asked while NERV-01 is up');
 
         // NERV-01 is off: only the cached page is left.
         await stop();
