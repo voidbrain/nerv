@@ -461,7 +461,7 @@ export class RuntimeChat {
    * B-537 (F-016-T12): the main base's name when it is another one, so the loop reads and answers but changes nothing.
    * Empty on the main base and on a NERV with none; read from the registry, so no `coordinator_state` row is needed.
    */
-  private async alone(): Promise<{ alone?: string }> {
+  async alone(): Promise<{ alone?: string }> {
     const main = await this.host.kaji.main?.();
     if (!main || !this.host.home || main === readConfig(this.host.home).base.id) return {};
     const name = (await this.host.kaji.bases()).find((b) => b.baseId === main)?.name;

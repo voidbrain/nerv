@@ -621,6 +621,7 @@ export class Runtime implements StoreApi {
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
       clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
       agenda: () => this.agenda(),
