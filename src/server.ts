@@ -1729,6 +1729,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.modelCatalogue());
+      } else if (req.method === 'GET' && path === '/api/models/lists') {
+        if (url.search) throw new Error('The model lists take no query parameters.');
+        if (!store.modelLists) {
+          reply(503, { error: 'Model lists unavailable.' });
+          return;
+        }
+        reply(200, store.modelLists());
       } else if (req.method === 'GET' && path === '/api/models') {
         if (!store.modelSetup) {
           reply(503, { error: 'Model setup unavailable.' });

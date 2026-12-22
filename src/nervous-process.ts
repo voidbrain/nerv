@@ -1,6 +1,8 @@
 import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
@@ -45,6 +47,7 @@ const store = new Store(process.argv[2]!, process.argv[3] ? readScrolls(process.
   ...(process.argv[3] ? { home: process.argv[3] } : {}),
   onStep: (name) => watch.step(name),
 });
+provideModelLists(() => readModelLists(process.argv[3] ?? '')); // F-259-T03: the models a queue may name
 // F-121-T02: under the test runner only, a test's Runtime records Bambu Connect hand-offs to a file.
 const bambuLaunchLog = process.argv.find((arg) => arg.startsWith('--bambu-launch-log='))?.slice(19);
 if (bambuLaunchLog && underTestRunner()) {

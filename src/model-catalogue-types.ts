@@ -25,6 +25,8 @@ export interface CatalogueModel {
   strength: ModelStrength | null;
   /** F-154-T03: the owner's price snapshot for this model (per million tokens), when one exists; never a built-in rate. */
   price?: { input: number; output: number; currency: string };
+  /** F-259-T03: a deprecated model's retirement day; null inside when no day is set. */
+  retirement?: { date: string | null };
 }
 
 /** F-154-T05: the parameters a role carries, shown beside its route in the picker (unset means the engine default). */

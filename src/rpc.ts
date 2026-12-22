@@ -223,6 +223,7 @@ export const communicationGraph = [
       'misato.step',
       'consultant.advise',
       'models.reload',
+      'models.discover',
       'model.warm',
       'instrumentality.digest',
     ],

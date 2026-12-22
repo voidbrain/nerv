@@ -1,3 +1,5 @@
+import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
+import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
@@ -256,6 +258,8 @@ export class Runtime implements StoreApi {
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
       freeGB?: () => number;
+      /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
+      modelsApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
     } = {},
@@ -279,7 +283,13 @@ export class Runtime implements StoreApi {
       'nervous',
       test.rpcTimeoutMs,
     );
-    this.brain = new ProcessClient(brainEntry, home ? [home] : [], 'brain', 1500);
+    this.brain = new ProcessClient(
+      brainEntry,
+      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
+      'brain',
+      1500,
+    );
+    if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
@@ -966,6 +976,43 @@ export class Runtime implements StoreApi {
         this.nervous.call('alerts.ingest', { instance: server, ...read, language: readConfig(home).language }),
     });
     this.alertPoller.start(everyMs);
+  }
+  private modelTimer?: NodeJS.Timeout;
+  /** F-259-T03: the Claude models are read about once a day (looked at every hour); a failure keeps the last list. */
+  startModelDiscovery(everyMs = 3_600_000): void {
+    const home = this.home;
+    if (!home || this.modelTimer) return;
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await refreshClaudeModels({
+          home,
+          now: new Date(),
+          language: readConfig(home).language,
+          notice: (message) =>
+            this.notice(message).catch((e: unknown) =>
+              console.error(
+                `Claude model list saved, but its notice of a new model failed (nerv models shows it): ${e instanceof Error ? e.message : 'unknown'}`,
+              ),
+            ),
+          list: async () =>
+            ((await this.brain.call('models.discover', {}, 40_000)) as { models: ListedModel[] | null }).models,
+        });
+      } catch (e) {
+        console.error(
+          `Claude model list not updated, the last one stays: ${e instanceof Error ? e.message : 'unknown'}`,
+        );
+      } finally {
+        busy = false;
+      }
+    };
+    this.modelTimer = setInterval(() => void tick(), everyMs);
+    void tick();
+  }
+  modelLists(): ModelLists {
+    return this.home ? readModelLists(this.home) : {};
   }
   /** F-147: the coordinator's live index for the dashboard card, through the read grants and the tools process. */
   modules(): Promise<ModuleRow[]> {
@@ -2311,6 +2358,7 @@ export class Runtime implements StoreApi {
       this.workshopViewStore = undefined;
       this.requestQueue.close();
       this.alertPoller?.stop();
+      if (this.modelTimer) clearInterval(this.modelTimer);
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();
       this.approvalsController.stopTimers();

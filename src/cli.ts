@@ -1,4 +1,6 @@
 #!/usr/bin/env -S node --use-system-ca
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { CommonSettings, commonSettingsPort, commonSettingsService } from './common-settings.ts';
 import { createStatusReader } from './service-status.ts';
@@ -229,6 +231,7 @@ let store: Store | undefined;
 let running = false;
 try {
   const home = dataHome();
+  provideModelLists(() => readModelLists(home)); // F-259-T03
   // F-016-T17 fourth review: while a promotion is unfinished no command opens the store (it would create or write
   // an empty nerv.sqlite mid-swap); only kaji promote resumes it, and help and service still answer.
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
@@ -749,6 +752,7 @@ try {
         runtime.startWatch();
         runtime.startRouteLog();
         runtime.startAlerts();
+        runtime.startModelDiscovery();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
         // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
         runtime.startStallWatch(

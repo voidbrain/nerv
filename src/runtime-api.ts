@@ -1,3 +1,4 @@
+import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
@@ -507,6 +508,8 @@ export interface StoreApi {
   onResumed?(listener: (reply: ChatReply) => void): void;
   reloadModels?(): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   modelSetup?(): Promise<ModelSetup>;
+  /** F-259-T03: the models each runner's provider lists, for the web forms. */
+  modelLists?(): ModelLists;
   /** F-161-T01: local and cloud models with category, parameter size, capabilities and gauntlet strength. */
   modelCatalogue?(): Promise<ModelCatalogue>;
   /** F-021-T05: the MCP tools granted on this base now, and the suspended ones, for the dashboard's tool list. */
