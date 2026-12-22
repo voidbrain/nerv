@@ -2,18 +2,21 @@
   "version": 1,
   "id": "B-526-T01",
   "parent": "B-526",
-  "title": "Keep the announced update and the last check day across a restart",
-  "goal": "Keep the announced update and the last check day across a restart",
-  "status": "planned",
+  "title": "Keep the announced update across a restart, and include PRs merged after the evening check",
+  "goal": "Keep the announced update across a restart, and include PRs merged after the evening check",
+  "status": "ready",
   "acceptance": [
     "A failing test first: an update announced before a restart is applied at its announced time by the new scheduler, or the owner is told why not; a revision the base already contains is dropped; a postponement (wait) and the once-a-day check survive the restart.",
+    "Owner 2026-12-22, in chat: \"include late PRs\", and \"yes\" to \"When NERV updates at 04:00, should it also include PRs merged after the 21:00 check?\". At the apply hour an announced update moves to the newest main whose CI is green, not to the announced commit. Tests first: a late PR goes in; a main whose CI is pending, failed or unreadable is never installed; \"wait\" stops the update with its late PRs, before and after a restart.",
     "Cause: confirmed in the code and by replaying the scheduler (record, Reproduce). The night of 2026-12-22 is a neighbouring case this step does not change: the announced f7e15ed was already contained in 7c07e6dac, installed by hand at 22:50, so nothing announced was lost; main moved again from 22:53 and the next check was due at 21:00."
   ],
   "dependsOn": [],
   "resources": [
     "src/update-scheduler.ts",
+    "src/update-green.ts",
     "src/cli.ts",
     "test/update-scheduler.test.ts",
+    "test/update-green.test.ts",
     "docs/guides/updates.md",
     "docs/work/records/B-526.md"
   ],
@@ -28,11 +31,11 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "small",
-    "estimate": "1 h agent",
+    "size": "medium",
+    "estimate": "2 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 2
   },
   "category": "code",
   "prs": [
