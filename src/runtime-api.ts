@@ -471,7 +471,8 @@ export interface StoreApi {
   act?(action: OwnerAction): Promise<ActReply>;
   /** F-223-T05: a pending lane and its approval card. */
   proposeLane?(input: {
-    refs: string[];
+    refs?: string[];
+    next?: import('./lane-next.ts').LaneNext;
     runner?: string;
     model: string;
     capUsd?: number;
