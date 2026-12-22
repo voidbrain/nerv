@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import type { CodingJobs } from '../src/coding-job-runner.ts';
 import { defaultPolicy } from '../src/policy.ts';
 import { OWNER_SOURCE, Store } from '../src/store.ts';
 
@@ -15,7 +16,7 @@ afterEach(() => cleanups.splice(0).forEach((f) => f()));
 
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-b536-'));
-  const open = () => new Store(join(dir, 'nerv.db'), { policy });
+  const open = () => new Store(join(dir, 'nerv.db'), { policy, source: 'test' });
   let store = open();
   cleanups.push(() => {
     store.close();
@@ -71,6 +72,18 @@ describe('B-536 an approval recorded before a stop and never run', () => {
     h.approveAndStop(id);
     h.store.decide(id, 'reject', 'telegram');
     assert.equal(grants().standingById(grant.id)!.state, 'proposed');
+  });
+
+  it('a Reject of a package card ends the request and says so, once', () => {
+    const h = setup();
+    const pkg = { runId: 'job-invented', name: 'tiny-date', version: '1.2.3' };
+    const { id } = h.ask('coding.install_package', pkg);
+    h.approveAndStop(id);
+    const told: unknown[] = [];
+    h.store.codingJobs = { refusePackage: (card: unknown) => told.push(card) } as unknown as CodingJobs;
+    assert.deepEqual(h.store.decide(id, 'reject', 'telegram'), { decision: 'reject' });
+    h.store.decide(id, 'reject', 'telegram');
+    assert.deepEqual(told, [pkg]);
   });
 
   it('a Reject after the 60 seconds is recorded too, with no error', () => {

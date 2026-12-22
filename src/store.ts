@@ -1399,17 +1399,18 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts.
+    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
+    // whose approval never ran and is withdrawn here (B-536).
     const packageCard =
       decision === 'reject'
         ? (this.db
             .prepare(
-              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND x.tool='coding.install_package'",
+              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND (a.decision IS NULL OR a.decision='approve') AND x.tool='coding.install_package'",
             )
             .get(id) as { args: string } | undefined)
         : undefined;
     const out = this.sortiesController.decide(id, decision, source, options);
-    if (packageCard) {
+    if (packageCard && out.decision !== 'approve') {
       const card = JSON.parse(packageCard.args) as PackageCard;
       this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });
     }

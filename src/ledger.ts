@@ -914,6 +914,9 @@ export class Ledger {
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);
   }
+  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
+    return this.approvals.withdraw(approvalId, decision, source, now);
+  }
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
     return this.approvals.expiredSince(since, limit);
   }

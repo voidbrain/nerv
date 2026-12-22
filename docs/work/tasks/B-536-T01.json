@@ -4,9 +4,10 @@
   "parent": "B-536",
   "title": "Failing test first: a Reject withdraws an approval that never ran",
   "goal": "Failing test first: a Reject withdraws an approval that never ran",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice."
+    "Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice.",
+    "2026-12-22, implemented: test/reject-after-stop.test.ts, committed failing first. A Reject (or an edit) of an approval that never ran revokes its unused grant and records the new answer (Ledger.withdraw); decideCore runs an action only when the answer itself is an Approve. The ledger keeps both answers. A refused package card ends its request in this case too. Tools with no executor (MCP) keep the first answer, as before."
   ],
   "dependsOn": [],
   "resources": [
@@ -18,7 +19,8 @@
     "docs/work/records/B-536.md",
     "docs/work/records/B-536.json",
     "docs/work/tasks/B-536-T01.json",
-    "docs/work/tasks/B-536-T02.json"
+    "docs/work/tasks/B-536-T02.json",
+    "docs/agents/areas/local-core.md"
   ],
   "capabilities": [
     "bounded-edit"
