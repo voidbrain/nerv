@@ -36,9 +36,11 @@ export interface DrainWait {
 export type Drained = { ok: true; release: () => void } | { ok: false; reasons: string[]; recovery: string[] };
 
 /** What the terminal prints and the Health page shows as the updater's step while it waits. */
-export const drainingLine = (w: DrainWait, reason: DrainReason = 'update'): string =>
-  `Draining for ${reason === 'update' ? 'update' : drainFor(reason)}: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
-  `${formatDate(w.until, 'en').time} at the latest. \`nerv update --cancel-drain\` cancels.`;
+export const drainingLine = (w: DrainWait, reason: DrainReason = 'update', language: 'en' | 'it' = 'en'): string =>
+  language === 'it' && reason === 'update'
+    ? `Aspetto i job prima dell’aggiornamento: ${w.jobs.join(', ')}, al massimo fino alle ${formatDate(w.until, 'it').time}; intanto non ne parte nessuno. \`nerv update --cancel-drain\` annulla.`
+    : `Draining for ${reason === 'update' ? 'update' : drainFor(reason)}: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
+      `${formatDate(w.until, 'en').time} at the latest. \`nerv update --cancel-drain\` cancels.`;
 
 const AGAIN: Record<DrainReason, string> = {
   update: 'Run nerv update again',

@@ -464,6 +464,9 @@ export async function probeDoctor(
   };
 }
 export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
+/** How a refusal for an unanswered health check ends (F-267: `nerv update` says it first, in plain words). */
+export const DOCTOR_UNANSWERED =
+  'so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
 /**
  * B-135: NERV's processes are there but its doctor did not answer. That is not an ownership finding: the owner is told
  * what happened, the time it took, and that nothing was stopped.
@@ -474,7 +477,7 @@ export const doctorUnanswered = (d: DoctorUnanswered): string =>
     : d.outcome === 'timeout'
       ? `NERV did not answer its health check within ${seconds(d.timeoutMs)} (${d.attempts} attempts, ${seconds(d.ms)} in all; the machine may be busy)`
       : `NERV's health check could not be reached (${d.attempts} attempts, ${seconds(d.ms)} in all)`) +
-  ', so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
+  `, ${DOCTOR_UNANSWERED}`;
 export function blockers(action: Action, o: ServiceObservation, next?: string): string[] {
   const out: string[] = [];
   if (o.schema < UPGRADE_CONTRACT.minimumServiceSchema || o.schema > SERVICE_READER_SCHEMA)

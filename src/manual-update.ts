@@ -32,7 +32,12 @@ export interface ManualUpdateDeps {
   resolveUpdate: (channel: UpdateChannel, refresh: boolean) => Promise<UpdateAvailability>;
   lifecycleHost?: () => ServiceHost;
   plan?: (host: ServiceHost, action: 'update' | 'stop' | 'start', nextRevision?: string) => Promise<ServicePlan>;
-  applyPlan?: (host: ServiceHost, plan: ServicePlan, confirm: string) => Promise<ServiceReceipt>;
+  applyPlan?: (
+    host: ServiceHost,
+    plan: ServicePlan,
+    confirm: string,
+    onStep?: (step: string) => void,
+  ) => Promise<ServiceReceipt>;
   readReceipt?: (host: ServiceHost, digest: string) => ServiceReceipt | { state: 'absent' };
   /**
    * B-108: true when this runs inside the service it would update (dashboard Update now, scheduled apply). The
@@ -51,6 +56,10 @@ export interface ManualUpdateDeps {
    */
   drain?: () => Promise<Drained>;
 }
+
+/** The recovery line of a refusal found only after the stop: the service runs again, but it was stopped. */
+export const STOPPED_THEN_STARTED =
+  'The service was stopped for the update, then started again on the current revision.';
 
 /** The planner's blocker for a running service: the only one the outside updater resolves itself, by stopping it. */
 const STOP_FIRST = 'Stop the selected service and descendants first.';
@@ -254,7 +263,7 @@ async function updateOnce(
         reasons: plan.blockers,
         recovery: [
           restarted
-            ? 'The service was stopped for the update, then started again on the current revision.'
+            ? STOPPED_THEN_STARTED
             : 'The service was stopped for the update and did not start again: run `nerv nodes lifecycle-inspect --action start`.',
         ],
       };

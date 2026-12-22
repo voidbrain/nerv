@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-267-T02",
+  "parent": "F-267",
+  "title": "The owner sees one real update with its steps",
+  "goal": "The owner sees nerv update work",
+  "status": "planned",
+  "acceptance": [
+    "On the next update from a terminal, nerv update shows a moving sign on the running step, a time on each, and \"NERV is updated: old → new\" at the end"
+  ],
+  "dependsOn": [
+    "F-267-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.25
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
