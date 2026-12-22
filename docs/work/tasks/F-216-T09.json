@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-216-T09",
+  "parent": "F-216",
+  "title": "Every coding job in a list at /coding/jobs, with search and filters",
+  "goal": "Find any coding job and see how it ended",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22 about 23:10, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: /coding keeps the running jobs and the last few; /coding/jobs lists every job",
+    "Drawn in docs/design/F-216/jobs-list-1440.png and jobs-list-390.png: step and title, agent and model, when and how long, result in words, PR and its state, tests, cost; on the phone one card a job",
+    "🧱 Bricks has the parts: bx-data-table (sorting, a pressable first cell), bx-filter-bar, bx-badge; the phone's cards are looked for there first",
+    "A failing browser test first; Italian and English; axe; 390 px; the filters are in the address, so a link keeps them; compared side by side with the approved drawing"
+  ],
+  "dependsOn": [
+    "F-216-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: a route and one view on released parts. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

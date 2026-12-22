@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-216-T08",
+  "parent": "F-216",
+  "title": "The history of coding jobs: each run's step, result, PR, tests and cost stay in NERV",
+  "goal": "Know what every coding job did, also long after it ended",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22 about 23:10, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: every job is kept with its result, for the list and the page",
+    "What NERV keeps today, read in the code 2026-12-22: eva_jobs has every run with its repository, agent and model, state, start, end and a result line; queue_jobs has the queue, batch, step, model and cause of the jobs a queue started; actions has the arguments of a job started by hand, its step included; the work-usage store has the tokens of claude and codex jobs. Nothing removes eva_jobs or queue_jobs rows",
+    "What is missing: the step of a run as a field, which job a follow-up belongs to, tests passed and failed, files changed, the PR of a run and how it ended, and the cost. The output and the actions of all but the newest 20 are F-216-T06",
+    "A run writes one row when it starts and completes it when it ends; older runs are read from the tables above with what they have, and an unknown value is said as unknown. A run cut off by a stop is marked so",
+    "One read gives a page of runs, newest first, with search and the filters project, agent, state, queue or by hand, and period; a failing test first, across the store and the HTTP API, with an old run and a restart",
+    "Jobs from before this step show less: the list and the page say so in words (\"older job: tests, files changed and cost were not kept\"), never an empty column or a zero"
+  ],
+  "dependsOn": [
+    "F-216-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: a table, the reading of old rows and one filtered read. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
