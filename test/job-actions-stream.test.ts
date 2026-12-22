@@ -10,7 +10,7 @@ import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { readOutputEvents } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
-import { JobEvents, type JobAction, type JobActionsRead } from '../src/job-events.ts';
+import { JobEventParser, JobEvents, type JobAction, type JobActionsRead } from '../src/job-events.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -114,6 +114,64 @@ describe('F-216-T02: the claude runner streams its messages', posix, () => {
     assert.equal(out.testPassed, false);
     assert.match(out.testSummary, /claude output could not be read/);
   });
+
+  it('a message of an unexpected shape is passed over, and the result still read', async () => {
+    const odd = [
+      { type: 'assistant', message: { content: [null, { type: 'text', text: 7 }, { type: 'text', text: 'Looking' }] } },
+      { type: 'user', message: { content: [null, { type: 'tool_result', tool_use_id: 'r', content: [null] }] } },
+    ];
+    const fake = fakeClaude([use('r', 'Read', { file_path: 'a.txt' }), ...odd], [result()]);
+    fake.go();
+    const parser = new JobEventParser();
+    const seen: string[] = [];
+    const out = await createAgentRunner('claude', { bin: fake.bin, timeoutMs: 20_000 })(
+      mkdtempSync(join(root, 'work-')),
+      'p',
+      new AbortController().signal,
+      () => {},
+      (message) => {
+        seen.push(...parser.feedMessage(message).map((e) => e.title));
+        // Whatever goes wrong in a reader of one message, the run goes on.
+        throw new Error('invented');
+      },
+    );
+    assert.equal(out.testSummary, 'Done: 2 tests pass');
+    assert.deepEqual(seen, ['Looking', 'Read a.txt']);
+  });
+
+  it('a failed run with no result says what went to stderr, not a message cut in the middle', async () => {
+    const bin = join(mkdtempSync(join(root, 'cut-')), 'claude');
+    const cut = JSON.stringify(res('r', 'rate limit 429')).slice(0, -4);
+    writeFileSync(
+      bin,
+      `#!${process.execPath}\nprocess.stdout.write(${JSON.stringify(cut)}); process.stderr.write('Please run /login\\n'); process.exitCode = 1;\n`,
+    );
+    chmodSync(bin, 0o755);
+    const out = await run(bin, { messages: [], output: '' });
+    assert.equal(out.testSummary, 'claude exit 1: Please run /login');
+  });
+
+  it('one line of 40 MB is passed over at once, and the result after it read', async () => {
+    const bin = join(mkdtempSync(join(root, 'long-')), 'claude');
+    writeFileSync(
+      bin,
+      `#!${process.execPath}\nconst fs = require('node:fs'); const b = Buffer.alloc(1 << 20, 'x');
+const all = (d) => { for (let at = 0; at < d.length; ) try { at += fs.writeSync(1, d, at); } catch (e) { if (e.code !== 'EAGAIN') throw e; } };
+all(Buffer.from('{"type":"user","text":"')); for (let i = 0; i < 40; i++) all(b);
+all(Buffer.from('"}\\n' + ${JSON.stringify(JSON.stringify(result()))} + '\\n'));\n`,
+    );
+    chmodSync(bin, 0o755);
+    const seen = { messages: [] as unknown[], output: '' };
+    const before = process.cpuUsage();
+    const out = await run(bin, seen);
+    const used = process.cpuUsage(before);
+    assert.equal(out.testSummary, 'Done: 2 tests pass');
+    assert.deepEqual(seen, { messages: [result()], output: '' });
+    assert.ok(
+      used.user + used.system < 3_000_000,
+      `${Math.round((used.user + used.system) / 1000)} ms of processor time`,
+    );
+  });
 });
 
 describe('F-216-T02: the stored actions read from a cursor', () => {
@@ -173,6 +231,45 @@ describe('F-216-T02: the stored actions read from a cursor', () => {
     }
     assert.ok(parts > 1);
     assert.equal(all.length, 201);
+  });
+});
+
+describe('F-216-T02: what is kept of an action', () => {
+  it('hides and cuts the fold key like the rest, also of a call that never ended', () => {
+    const events = new JobEvents();
+    const parser = new JobEventParser(undefined, (e, id) => events.add(e, id));
+    parser.feedMessage(use('a', 'Read', { file_path: `/x/${SECRET}/${'y'.repeat(200_000)}` }));
+    parser.feedMessage(res('a', 'text'));
+    parser.feedMessage(use('b', `tool ${SECRET}`, {}));
+    parser.finish();
+    const kept = JSON.stringify(events.since(0));
+    assert.doesNotMatch(kept, /INVENTED/);
+    assert.ok(kept.length < 5000, `${kept.length} characters`);
+  });
+
+  it('a part fits between the processes whatever its characters', () => {
+    const events = new JobEvents();
+    const odd = (c: string) => ({
+      kind: 'test' as const,
+      title: c.repeat(300),
+      details: { command: c.repeat(1000), outputTail: c.repeat(1000), files: Array(20).fill(c.repeat(300)) },
+      result: { exitCode: 1, failing: Array(20).fill({ name: c.repeat(300), message: c.repeat(300) }) },
+      start: 't0',
+      end: 't1',
+      foldKey: c.repeat(300),
+    });
+    for (let i = 0; i < 40; i++)
+      events.add({ ...odd('界'), result: undefined, details: { outputTail: '界'.repeat(1000) } });
+    events.add(odd('\u0001'));
+    let count = 0;
+    for (let cursor = 0, more = true; more;) {
+      const read = events.since(cursor);
+      count += read.actions.length;
+      assert.ok(read.actions.length);
+      assert.ok(Buffer.byteLength(JSON.stringify(read)) < 60_000, `${Buffer.byteLength(JSON.stringify(read))} bytes`);
+      ({ cursor, more } = read);
+    }
+    assert.equal(count, 41);
   });
 });
 
@@ -238,7 +335,7 @@ describe('F-216-T02: the join, from the runner to the page', posix, () => {
       });
       store.close();
     };
-    return { open, view, close };
+    return { open, view, close, store };
   }
 
   it('an action shows while it runs, then its result in the same place; a reconnect reads them all; no secret', async () => {
@@ -280,6 +377,21 @@ describe('F-216-T02: the join, from the runner to the page', posix, () => {
       assert.deepEqual([...again.actions.values()], [...live.actions.values()]);
       assert.doesNotMatch(live.wire() + again.wire(), /INVENTED/);
       assert.deepEqual((await s.view()).actions, { parsed: true });
+    } finally {
+      fake.go();
+      await s.close();
+    }
+  });
+
+  it('a failed read of the actions leaves the words and the end', async () => {
+    const fake = fakeClaude([text('Looking')], [text('Perché no'), result()]);
+    const s = await served('claude', fake.bin);
+    try {
+      Object.assign(s.store, { codingJobActions: () => Promise.reject(new Error('invented')) });
+      const live = await s.open();
+      fake.go();
+      await live.until(() => false);
+      assert.match(live.wire(), /Looking[^]*Perché no[^]*event: end/);
     } finally {
       fake.go();
       await s.close();
