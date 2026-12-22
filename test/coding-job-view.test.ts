@@ -150,8 +150,14 @@ describe('F-090-T11 coding job view data', () => {
 
   // B-565, review: the owner approves the diff the page shows, so what is hidden never takes other lines with it.
   /** A job whose files change from `before` to `after`, as the page sees it. */
-  function viewOf(before: Record<string, string>, after: Record<string, string>, gh: GhRunner = () => '{}') {
+  function viewOf(
+    before: Record<string, string>,
+    after: Record<string, string>,
+    gh: GhRunner = () => '{}',
+    config: Record<string, string> = {},
+  ) {
     const { repoPath, worktree, jobId } = makeJob();
+    for (const [name, value] of Object.entries(config)) git(repoPath, 'config', name, value);
     for (const files of [before, after]) {
       for (const [name, text] of Object.entries(files)) writeFileSync(join(worktree, name), text);
       git(worktree, 'add', '.');
@@ -209,6 +215,24 @@ describe('F-090-T11 coding job view data', () => {
     const view = viewOf({ 'q.sql': '-- password:\n-- x\nselect 1;\n' }, { 'q.sql': 'select 1;\n' });
     assert.match(view.diff, /\n--- password:\n/);
     assert.match(view.diff, /\n select 1;\n/);
+  });
+
+  it("hides the same whatever Git's own settings make of a diff", () => {
+    const token = 'ghp_inventedINVENTED0123456789ABCD';
+    const before = { 'a.yml': 'one\n\nkept: 1\n' };
+    const after = { 'a.yml': 'one\n\nkept: 1\npassword:\n  hunter2INVENTED\n', [`b-${token}.txt`]: 'shown\n' };
+    const plain = viewOf(before, after).diff;
+    for (const config of [
+      { 'color.ui': 'always' },
+      { 'color.diff': 'always' },
+      { 'diff.suppressBlankEmpty': 'true' },
+      { 'diff.external': 'echo' },
+    ]) {
+      const { diff, hidden } = viewOf(before, after, undefined, config as Record<string, string>);
+      assert.doesNotMatch(diff, /INVENTED/, JSON.stringify(config));
+      assert.equal(diff.replace(/^$/gm, ' ').trimEnd(), plain.trimEnd(), JSON.stringify(config));
+      assert.ok(hidden > 0);
+    }
   });
 
   it('hides a diff at its limit in a moment, whatever a job wrote in it', () => {
