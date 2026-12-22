@@ -3,12 +3,13 @@
 // where the printer's base must still ask. Invented bases, files and ids only; a fake printer, no network.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { mintPeerApproval, type PeerApproval } from '../src/peer-approval.ts';
 import { finishPrintPart } from '../src/print-job.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store } from '../src/store.ts';
 import { card as telegramCard } from '../src/telegram.ts';
 import { fakePrinter, PRINTER } from './fixtures/fake-printer.ts';
@@ -156,6 +157,39 @@ describe("B-497-T03: a model's own words never reach the owner's card for a prin
         { base: 'NERV-02', tool: 'printer.start', args: WORDS },
       ])
         assert.throws(() => start('kaji.run', kaji), /not what NERV sliced/, JSON.stringify(kaji));
+      assert.deepEqual(cards(), []);
+    }));
+
+  it('another spelling of the tool name is refused, not shown on a card', () =>
+    withBase(({ slice, start, cards }) => {
+      const args = slice('NERV-02');
+      for (const tool of ['PRINTER.START', ' printer.start', 'printer.start\n', 'Printer.Pause', ' printer.resume']) {
+        assert.throws(() => start(tool, { ...args, parts: WORDS }), RpcFault, tool);
+        assert.throws(() => start('kaji.run', { base: 'NERV-02', tool, args }), RpcFault, tool);
+        assert.throws(() => start(' Kaji.run', { base: 'NERV-02', tool, args }), RpcFault, tool);
+      }
+      assert.deepEqual(cards(), []);
+    }));
+
+  it('a file is named by its plain path in prints-out, not by a longer way to it', () =>
+    withBase(({ plate, start, receive, cards }) => {
+      const out = dirname(plate);
+      mkdirSync(join(out, WORDS));
+      symlinkSync(plate, join(out, WORDS, 'x.gcode.3mf'));
+      const longer = [
+        `${out}/${WORDS}/../${basename(plate)}`,
+        `${out}/./${basename(plate)}`,
+        join(out, WORDS, 'x.gcode.3mf'),
+      ];
+      for (const gcode3mfPath of longer) {
+        assert.ok(existsSync(gcode3mfPath), 'the path reaches the sliced file');
+        assert.throws(
+          () => start('printer.start', { gcode3mfPath, material: 'TPU' }),
+          /not what NERV sliced/,
+          gcode3mfPath,
+        );
+        assert.throws(() => receive({ gcode3mfPath, material: 'TPU' }), /not what NERV sliced/, gcode3mfPath);
+      }
       assert.deepEqual(cards(), []);
     }));
 
