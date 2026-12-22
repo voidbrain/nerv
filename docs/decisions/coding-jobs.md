@@ -211,20 +211,33 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   proceed-in-sandbox` runs any command inside the sandbox and refuses, in headless mode, one that would leave it. agy
   adds the owner's saved allow rules to the session's and no session setting removes them, so a job is refused while
   agy lists any allow rule.
+- **Nothing of the owner's runs beside a job.** agy starts the owner's hooks, MCP servers and plugins on the host, outside
+  its sandbox, for a job as well. A job is refused while agy lists any, enabled or not, and the error names them; NERV
+  changes none.
 - **Self-check before every job**, because agy updates itself. agy has no way to run one command in its sandbox (`!` in
-  print mode goes to the model), so it is a minimal headless run: `agy --version`; `/permissions` in the worktree, which
-  calls no model, must list every deny rule and no allow rule; then, in a new folder next to the worktree and with the
-  job's own `--settings`, agy runs a script twice, the second time asked to leave the sandbox. The first run must be
-  refused in every denied home folder with the sandbox's own error (EPERM) where NERV itself can write, NERV must find no
-  canary file there, and agy must refuse the second run; `agy --version` must not have changed. Anything else, also
-  an agy that does not answer in 120 s, is a `setup: agy's sandbox self-check failed` error and the job does not run. The
-  canary files and folder are removed; agy keeps the canary's conversation in its own history. The job log names agy's
-  version. Linux's sandbox hides a folder instead of refusing it, so the check does not pass there.
-- **Cost per job**: 12 to 15 s and about 17,000 to 20,000 input tokens (12,000 to 26,000 more read from cache) and 200
-  output tokens on `gemini-4-hydrogen-low`, almost all of it agy's own system prompt. They are not in the job's usage.
+  print mode goes to the model), so the last part is a minimal headless run. In the job's worktree, with the job's own
+  `--settings` text and `--add-dir`:
+  1. `agy --version`, `/permissions`, `/hooks`, `agy plugin list --json` and `agy mcp list`, none of which calls a model.
+     Every deny rule must be there, no allow rule, no unknown kind of rule, no hook, plugin or server.
+  2. agy runs a script of NERV's twice, the second time asked to leave the sandbox. In the sandbox it tries to make a new
+     file in every denied folder, in the home folder itself and beside agy's settings (`~/.gemini`, its `config` and
+     `antigravity-cli`), to read two files NERV planted in the home folder, and to connect to a listener of NERV's on
+     127.0.0.1, to a Unix socket of NERV's in `/tmp` and to 192.0.2.1 (reserved, no host). Each must end with the
+     sandbox's own refusal (EPERM), where NERV can do the same itself, and NERV looks for the files and connections too.
+     agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
+     write, and any other tool call refuses the job.
+  3. `agy --version` must not have changed, and again after the job: if it has, NERV fails the job and takes no commit
+     from it.
+
+  The probes use only files NERV makes, under a random name, and never replace one that exists. Anything else than a pass
+  is a `setup: agy's sandbox self-check failed` error and the job does not run. The files are removed; agy keeps the
+  check's conversation in its own history. The job log names agy's version. Linux's sandbox hides a folder instead of
+  refusing it, so the check is expected to refuse there (not run).
+- **Cost per job**: 21 to 25 s, inside the job's time limit, and about 37,000 tokens (input, output and cache reads) on
+  `gemini-4-hydrogen-low`, almost all of it agy's own system prompt; they count in the job's tokens.
 - **Still writable to job code**: the worktree and the job's Git folder, `/private/tmp`, the user temp folder, and the
-  conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). agy can still replace itself between the
-  check and the job.
+  conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). What B-493-T07 must settle about them is in
+  that step.
 - **`npm ci --offline` cannot work in an agy job**: `~/.npm` is denied, reads included (B-493-T07 settles it).
 
 ## A job that needs a package (F-228)

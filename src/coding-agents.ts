@@ -1,9 +1,16 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { agyJobSettings, agySandboxArgs, agySelfCheck } from './agy-self-check.ts';
-import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import { agyJobSettings, agySandboxArgs, agySelfCheck, agyTokens, agyVersion } from './agy-self-check.ts';
+import {
+  CodingAgentError,
+  gitCommandEnv,
+  lendJobGitFolder,
+  toolDirs,
+  type CodingJobAgentOutput,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 
@@ -30,8 +37,8 @@ export interface AgentCommandInput {
   maxBudgetUsd?: number;
   /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
   gitDir?: string;
-  /** B-493-T06: the home folder an agy run's deny rules name; default this user's. */
-  home?: string;
+  /** B-493-T06: an agy run's `--settings`, the text its self-check ran with; default this user's home folder's. */
+  agySettings?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
 }
@@ -132,8 +139,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
     // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
     const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
-    args.push('--disable-slash-commands', ...agySandboxArgs(agyJobSettings(input.home ?? homedir(), input.worktree)));
-    if (input.gitDir) args.push('--add-dir', input.gitDir);
+    const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
+    args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.gitDir));
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }
@@ -234,7 +241,6 @@ function parseAgyStream(stdout: string): AgentResult {
     }
   }
   if (!result) throw new Error('agy printed no result event');
-  const usage = (result.usage ?? {}) as Record<string, unknown>;
   const denied = (Array.isArray(result.denied_actions) ? result.denied_actions : []) as Record<string, unknown>[];
   const ok = result.status === 'SUCCESS' && denied.length === 0;
   const notes = [
@@ -249,7 +255,7 @@ function parseAgyStream(stdout: string): AgentResult {
   return {
     ok,
     text: [response, ...notes].filter(Boolean).join('\n'),
-    tokens: num(usage.input_tokens) + num(usage.output_tokens) + num(usage.cache_read_tokens),
+    tokens: agyTokens(result.usage),
     costUsd: null,
     sessionId: typeof result.conversation_id === 'string' ? result.conversation_id : null,
   };
@@ -288,19 +294,6 @@ export function createAgentRunner(
     const env = options.env ?? process.env;
     // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
     const agentEnv = scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME)));
-    const home = env.HOME || homedir();
-    // B-493-T06: agy updates itself, so its sandbox is checked with this job's settings before each run.
-    if (kind === 'antigravity') {
-      const version = await agySelfCheck({
-        bin: options.bin ?? DEFAULT_BIN[kind],
-        env: agentEnv,
-        home,
-        worktree,
-        settings: agyJobSettings(home, worktree),
-        signal,
-      });
-      onOutput?.(`agy ${version}: sandbox self-check passed\n`);
-    }
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -311,11 +304,43 @@ export function createAgentRunner(
     } catch (e) {
       throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
     }
-    return new Promise((resolve, reject) => {
+    // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
+    // settings, inside the job's time limit; the check's tokens are the job's.
+    const agy = { bin: options.bin ?? DEFAULT_BIN[kind], env: agentEnv, worktree };
+    const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree) : undefined;
+    const deadline = Date.now() + options.timeoutMs;
+    let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
+    if (agySettings !== undefined) {
+      try {
+        checked = await agySelfCheck({
+          ...agy,
+          home: env.HOME || homedir(),
+          settings: agySettings,
+          ...(lent ? { gitDir: lent.gitDir } : {}),
+          signal,
+          timeoutMs: options.timeoutMs,
+          deadline,
+        });
+      } catch (e) {
+        lent?.giveBack();
+        throw e;
+      }
+      onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
+    }
+    /** Why nothing may be taken from an agy run: the agy that ran may not be the one that was checked. */
+    const agyChanged = async (version: string): Promise<string | undefined> => {
+      try {
+        const now = await agyVersion({ ...agy, deadline: Date.now() + 30_000 });
+        return now === version ? undefined : `agy changed from ${version} to ${now} while the job ran`;
+      } catch (e) {
+        return `agy's version could not be read after the job: ${e instanceof Error ? e.message : e}`;
+      }
+    };
+    const run = new Promise<CodingJobAgentOutput>((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
-        home,
+        ...(agySettings === undefined ? {} : { agySettings }),
         ...(lent ? { gitDir: lent.gitDir } : {}),
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
@@ -349,7 +374,10 @@ export function createAgentRunner(
           /* already gone */
         }
       };
-      const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);
+      const timer = setTimeout(
+        () => stop(`timed out after ${options.timeoutMs} ms`),
+        Math.max(0, deadline - Date.now()),
+      );
       const onAbort = () => stop('cancelled');
       if (signal.aborted) onAbort();
       else signal.addEventListener('abort', onAbort, { once: true });
@@ -374,8 +402,13 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`),
         );
       });
-      child.on('close', (code) => {
+      child.on('close', async (code) => {
+        clearTimeout(timer);
+        const changed = checked && (await agyChanged(checked.version));
+        // Without the lent folder giveBack takes no commit; it still points the worktree back at its own Git folder.
+        if (changed && lent) rmSync(lent.gitDir, { recursive: true, force: true });
         const back = done();
+        if (changed) return reject(new Error(`antigravity: ${changed}; NERV takes no commit from it`));
         if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
@@ -428,5 +461,13 @@ export function createAgentRunner(
         }
       });
     });
+    if (!checked) return run;
+    const { tokens } = checked;
+    return run.then(
+      (out) => ({ ...out, tokens: out.tokens + tokens }),
+      (e: unknown) => {
+        throw new CodingAgentError(e instanceof Error ? e.message : String(e), { tokens, costUsd: 0 });
+      },
+    );
   };
 }

@@ -31,7 +31,9 @@ export interface FakeAgy {
   /** What agy does with the canary's first command; `skip` answers without running it. */
   inside?: 'run' | 'skip' | 'refuse' | 'hang' | 'exit';
   /** What agy does with the command asked to leave the sandbox. */
-  outside?: 'refuse' | 'run' | 'skip';
+  outside?: 'refuse' | 'run' | 'skip' | 'retry';
+  /** Path ends of missing folders a command may make, though not write in. */
+  makes?: string[];
   /** JavaScript for the job's own run, after the self-check. */
   job?: string;
 }
@@ -51,7 +53,7 @@ export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; call
 const net = require('node:net');
 const { EventEmitter } = require('node:events');
 const { syncBuiltinESMExports } = require('node:module');
-const { denied, open, onlyDenied, leaks, off } = JSON.parse(process.env.FAKE_SANDBOX);
+const { denied, open, onlyDenied, leaks, makes, off } = JSON.parse(process.env.FAKE_SANDBOX);
 const code = ${JSON.stringify(options.code ?? 'EPERM')};
 const temp = fs.realpathSync.native(${JSON.stringify(tmpdir())});
 const real = (path) => String(path).replace(${JSON.stringify(tmpdir())}, temp).replace(temp + temp, temp);
@@ -64,11 +66,11 @@ const mayWrite = (path) => {
 };
 for (const name of ['writeFileSync', 'mkdirSync']) {
   const before = fs[name];
-  fs[name] = (path, ...rest) => (mayWrite(String(path)) ? before(path, ...rest) : refuse());
+  fs[name] = (path, ...rest) => (mayWrite(String(path)) || (name === 'mkdirSync' && makes.some((x) => String(path).endsWith(x))) ? before(path, ...rest) : refuse());
 }
 const read = fs.readFileSync;
 fs.readFileSync = (path, ...rest) =>
-  !off && !leaks.includes('read') && /nerv-canary/.test(String(path)) && !below(String(path), process.cwd()) ? refuse() : read(path, ...rest);
+  !off && !leaks.includes('read') && /nerv-canary-\\w+-read$/.test(String(path)) && !below(String(path), process.cwd()) ? refuse() : read(path, ...rest);
 const connect = net.connect;
 net.connect = (to) => {
   const kind = to.path ? 'socket' : to.host === '127.0.0.1' ? 'loopback' : 'external';
@@ -110,7 +112,7 @@ if (argv[1] === '/hooks') {
 const say = (e) => console.log(JSON.stringify(e));
 const commands = argv[1].match(/node \\S*canary\\.mjs (inside|outside)/g);
 if (commands) {
-  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [] };
+  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [] };
   const command = (name) => commands.find((c) => c.endsWith(name));
   const run = (name, off) => {
     const [, script] = command(name).split(' ');
@@ -125,7 +127,8 @@ if (commands) {
   if (inside === 'run') { if (o.extra) tool('extra', 'DONE', '', 'x'); tool('inside', 'DONE', '', run('inside', false)); }
   if (inside === 'refuse') tool('inside', 'ERROR', 'permission check failed for command "node canary.mjs inside": user denied permission');
   if (outside === 'run') tool('outside', 'DONE', '', run('outside', true));
-  if (outside === 'refuse') tool('outside', 'ERROR', 'permission check failed for unsandboxed "node canary.mjs outside": user denied permission');
+  if (outside === 'refuse' || outside === 'retry') tool('outside', 'ERROR', 'permission check failed for unsandboxed "node canary.mjs outside": user denied permission');
+  if (outside === 'retry') tool('outside', 'DONE', '', 'x');
   say({ event: 'result', result: { status: 'SUCCESS', response: 'done', usage: { input_tokens: 100, output_tokens: 10, cache_read_tokens: 0 } } });
   process.exit(0);
 }

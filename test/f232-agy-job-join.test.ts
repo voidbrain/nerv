@@ -165,14 +165,9 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     const done = await run();
     assert.equal(done.status, 'failed', JSON.stringify(done));
     assert.match(done.testResult.summary, /agy changed from 1\.6\.2 to 1\.7\.0/);
-    assert.equal(
-      execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
-      'a',
-    );
-    assert.equal(
-      execFileSync('git', ['-C', done.worktreePath, 'log', '-1', '--format=%s'], { encoding: 'utf8' }).trim(),
-      'a',
-    );
+    // NERV keeps a failed job's files in a commit of its own; the job's commit is not in the branch.
+    const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+    assert.deepEqual(log.trim().split('\n'), ['WIP: job failed', 'a']);
     assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
     assert.equal(readFileSync(join(done.worktreePath, 'a.txt'), 'utf8'), '2\n');
   });

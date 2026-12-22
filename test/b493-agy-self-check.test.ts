@@ -250,11 +250,17 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
   it('refuses when agy never tried to leave the sandbox', async () => {
     await refused(setup({ outside: 'skip' }), /outside its sandbox/);
   });
+  it('refuses when the command ran on a second call after a refusal', async () => {
+    await refused(setup({ outside: 'retry' }), /outside its sandbox/);
+  });
+  it('refuses when a command could make a missing folder, though not write in it', async () => {
+    await refused(setup({ makes: ['/.cargo'] }), /could write .*\.cargo/);
+  });
   it('refuses when agy answers without running the canary', async () => {
-    await refused(setup({ inside: 'skip' }), /did not run/);
+    await refused(setup({ inside: 'skip' }), /did not run the canary: no call/);
   });
   it('refuses when agy refused the canary before its sandbox saw it', async () => {
-    await refused(setup({ inside: 'refuse' }), /did not run/);
+    await refused(setup({ inside: 'refuse' }), /did not run the canary: permission check failed/);
   });
   it('refuses when a write failed for another reason than the sandbox', async () => {
     await refused(setup({ code: 'ENOSPC' }), /ENOSPC/);
@@ -283,6 +289,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     '{"command":{"data":{"permissions":[{"scope":"global","allow":"all"}]}}}',
     '{"command":{"data":{"permissions":[{"scope":"global","grant":["command(gh)"]}]}}}',
     '{"command":{"data":{"permissions":[{"scope":"global","ask":"all"}]}}}',
+    '{"command":{"data":{"permissions":[{"deny":[]}]}}}',
   ])
     it(`refuses a list of rules it cannot read (${permissions.slice(-28)})`, async () => {
       await refused(setup({ permissions }), /permission rules/);
