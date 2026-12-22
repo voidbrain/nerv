@@ -41,7 +41,7 @@ nerv update --background    # the same update in its own session; output in ~/.n
 nerv update --cancel-drain  # NERV starts jobs again; the waiting update stops without changing anything
 ```
 
-When a drain has jobs to wait for, NERV tells you on Telegram once: the jobs, the latest time and how to cancel. It tells you once more when the drain ends; after `nerv service stop` that comes when the service next starts, and after an uninstall never. During the watch's quiet hours (`watch.quietHours`) both notices wait until the quiet hours end.
+When a drain has jobs to wait for, NERV writes one notice in the inbox: the jobs, the latest time and how to cancel. It is a debug notice, so Telegram gets it only with `/notices all` ([notice levels](channels-and-watches.md)). NERV writes one more when the drain ends; after `nerv service stop` that comes when the service next starts, and after an uninstall never. During the watch's quiet hours (`watch.quietHours`) both notices wait until the quiet hours end.
 
 Stopping or removing the service drains the same way (F-226-T02): `nerv service stop`, `nerv service uninstall`, and `nerv nodes lifecycle-inspect` and `lifecycle-apply` with `--action stop` or `uninstall`. They wait for the running jobs, then stop. Past the time limit, or after `nerv update --cancel-drain`, they stop nothing. `lifecycle-inspect` plans once the jobs have ended and `lifecycle-apply` holds the drain again through the stop. A job that starts between the two makes the apply wait for it, or refuse with "make a fresh plan". A job whose runner has stopped never finishes, so no drain waits for it (`nerv eva jobs` reconciles it). During an unfinished coordinator promotion `nerv service stop` does not drain: no command opens the database then.
 

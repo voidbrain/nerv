@@ -1,6 +1,6 @@
 # Telegram notice levels (F-249-T01)
 
-2026-12-22, read from `src/` at `3db74a3c1`. Status: decided by the owner on 2026-12-22. F-249-T02 builds the levels.
+2026-12-22, read from `src/` at `3db74a3c1`. Status: decided by the owner on 2026-12-22. F-249-T02 built the levels (`src/notice-levels.ts`); the line numbers are from before it.
 
 **Decision (owner, 2026-12-22):** "Telegram list ok" and "telegram list ok", answering "Is the Telegram list OK with my
 two changes: 'update available' sent at once, and 'job failed' sent at once for jobs you started by hand?". Against the
@@ -9,7 +9,7 @@ for a queue's job. Every other level is as proposed.
 
 | Level | What it means | What Telegram gets |
 |---|---|---|
-| **important** | the owner must act, something is broken, or the owner set this reminder or timer | at once |
+| **important** | the owner must act, something is broken, or the owner set this reminder or timer | at once: the phone first, Telegram after 10 minutes unopened |
 | **info** | an outcome, a recovery, or a problem NERV retries itself | the daily digest; the dashboard at once |
 | **debug** | a trace of what NERV is doing | only with the setting at `all`; the dashboard always |
 
@@ -111,7 +111,21 @@ Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (start
   after the update, too late to say "wait" from the phone. The cost is up to one message a day.
 - **38, a failed job.** A queue's job is retried, and 23 is sent when the queue is stuck. A job the owner started by hand
   has no queue behind it, so its failure is sent at once. The decision does not name a lane's job: F-249-T02 treats it
-  as info, because 36 is sent when the lane stops.
+  as info, because 36 is sent when the lane stops. The changes the owner asks for on a queue's job count as started by hand.
+
+## Phone push and the digest
+
+**Decision (owner, 2026-12-22):** the owner wrote "i see web push on safari (authorized) too every telegram notif". The
+push-first rule was explained, with the question whether to build it this way; the answer was "ok":
+
+- Important notices keep the F-004-T09 rule of 2026-11-25: push first, a Telegram copy after 10 minutes if the push was
+  not opened and the item not read.
+- The daily digest goes to Telegram only, once, with no push and no second copy.
+- Info and debug notices go to neither channel one by one.
+- Coding-job notices go to Telegram only, as before; their level applies there and they get no push.
+
+Counts from the live database for the 7 days before: 627 brief notices pushed, 602 of them also sent to Telegram about
+10 minutes later, and 463 coding-job notices on Telegram only.
 
 ## Not in the list
 

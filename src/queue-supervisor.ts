@@ -896,7 +896,7 @@ export class QueueSupervisor {
       const still = this.diskStill !== null && !this.diskStillSaid;
       if (!this.diskSaid || still) {
         this.diskSaid = true;
-        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said.
+        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
         if (still) {
           this.diskStillSaid = true;
           this.deps.notify(this.words.diskStill(free.toFixed(1)), 'important');
