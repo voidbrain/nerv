@@ -314,6 +314,30 @@ describe('F-249-T02 the daily digest', () => {
       }
     });
 
+  it('a whole-day failure the inbox could not take is told at the next tick', () => {
+    const home = makeHome();
+    const store = new Store(databasePath(home), undefined, { home });
+    cleanups.push(() => store.close());
+    const error = console.error;
+    console.error = () => {};
+    try {
+      store.db.exec('DROP TABLE notice_digests');
+      store.tick(at(2, '08:00'));
+      store.db.exec(
+        "CREATE TRIGGER full BEFORE INSERT ON deliveries BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END",
+      );
+      store.tick(at(3, '08:00'));
+      store.db.exec('DROP TRIGGER full');
+      const told = () => messages(store).filter((m) => m.startsWith('The daily digest'));
+      assert.deepEqual(told(), []);
+      store.tick(at(3, '08:01'));
+      store.tick(at(3, '08:02'));
+      assert.equal(told().length, 1);
+    } finally {
+      console.error = error;
+    }
+  });
+
   it('keeps a closing sweep’s result, and says where the rest of a longer notice is', () => {
     const home = makeHome();
     const store = new Store(databasePath(home), undefined, { home });
