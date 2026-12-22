@@ -235,8 +235,9 @@ describe('B-538-T02 quiet hours hold the lander messages', () => {
   });
 });
 
-// Assumption (coordinator 2026-12-22): the owner who asks for a landing himself is awake, so its answer does not wait.
-describe('B-538-T02 the answer to a landing the owner asks for', () => {
+// The owner's approved list (docs/design/telegram-notice-levels.md) keeps a landing at info; only an answer that needs
+// him is important and does not wait for the end of quiet hours.
+describe('B-538-T02 the answer to a landing the owner asks for, when it needs him', () => {
   for (const [code, words] of [
     [1, /did not land/],
     [3, /did not land/],
@@ -253,25 +254,29 @@ describe('B-538-T02 the answer to a landing the owner asks for', () => {
       assert.deepEqual(levels, ['important']);
     });
 
-  it('that it landed comes at once too', async () => {
+  it('that it landed is info and waits for the end of quiet hours, as any landing', async () => {
     const { notices, levels, now, ask } = setup();
     now.quiet = true;
     now.merged = true;
     await ask([7], 0);
+    assert.deepEqual(notices, []);
+    now.quiet = false;
+    await until(() => notices.length > 0);
     assert.deepEqual(notices, [LANDED]);
-    assert.deepEqual(levels, ['important']);
+    assert.deepEqual(levels, ['info']);
   });
 
-  it('also when NERV restarts while it lands', async () => {
-    const { notices, now, ask, restart } = setup();
+  it('that another lander is busy waits too, and after a restart a failure is still answered at once', async () => {
+    const { notices, levels, now, ask, restart } = setup();
     now.quiet = true;
     await ask([7], 10, 'another lander (PID 42) is landing #5');
-    assert.equal(notices.length, 1, notices.join('\n'));
-    now.merged = true;
-    writeFileSync(join(dir, 'tool.mjs'), 'process.exit(0);');
+    assert.deepEqual(notices, []);
+    writeFileSync(join(dir, 'tool.mjs'), "console.log('train/7 is on the remote'); process.exit(9);");
     restart();
-    await until(() => notices.length > 1);
-    assert.deepEqual(notices.slice(1), [LANDED]);
+    await until(() => notices.length > 0);
+    assert.equal(notices.length, 1, notices.join('\n'));
+    assert.match(notices[0]!, /Delete that branch/);
+    assert.deepEqual(levels, ['important']);
   });
 
   it('a lander stopped by a signal without a word says so', { skip: process.platform === 'win32' }, async () => {
