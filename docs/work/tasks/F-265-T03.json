@@ -41,12 +41,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. src/mcp.ts, src/config.ts and src/service.ts show the pattern. Not a measurement.",
+    "estimate": "2.25 h agent",
+    "basis": "Re-estimated 2026-12-22 at agent speed, 1.5 h before: the stand-in app moved here from F-265-T02, and the contract added the launchd file checks and the port owner question. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.5,
+    "agentHours": 2.25,
     "baselineAgentHours": 1.5,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 2.25
   },
   "category": "code",
   "areas": [
