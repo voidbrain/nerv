@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [],
+  "id": "F-256-T10",
+  "title": "One approval for several runs of a scheduled coding job: record, card and what ends it",
+  "goal": "One approval for several runs of a scheduled coding job: record, card and what ends it",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first. docs/design/F-256.md, \"One card for several runs\": the card shows repository and address, the full instruction, agent, exact model, effort, every covered time, the number (4 by default, at most 10), the last date (at most 60 days) and the money; a longer instruction, a short model name and values over the limits are refused, each with a test",
+    "The approval is approved only by its own card, unchanged; one test for each thing that ends it: a changed repository, address, instruction, agent, model, effort or time; pause, delete, Stop and a declined card; the last run, last date and money; a takeover and a restored backup. An ended one never becomes live again",
+    "It reuses the queue grants' class and steps (src/queue-grants.ts), whose own tests stay unchanged and pass. It starts no job yet"
+  ],
+  "dependsOn": [
+    "F-256-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "concurrency-control",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  }
+}
