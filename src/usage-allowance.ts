@@ -89,6 +89,8 @@ export function silentSources(
 export interface NoLimit {
   provider: string;
   reason: 'local' | 'unknown';
+  /** B-504-T01: 'cloud' = a cloud plan that has a quota whose kind is not read yet. */
+  plan?: 'cloud';
 }
 /**
  * B-439-T05: one Console credit grant (config.json apiCredit.grants). `usedUsd` is what the Console showed spent at
@@ -151,7 +153,7 @@ export function apiGrantView(
 /** Runners the bar always names: Antigravity has no limit source yet; the local Qwen runner has no quota. */
 const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
   { provider: 'antigravity', reason: 'unknown' },
-  { provider: 'qwen', reason: 'local' },
+  { provider: 'qwen', reason: 'unknown', plan: 'cloud' }, // B-504-T01: the owner's Qwen is the cloud plan (F-232-T02)
 ];
 
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
