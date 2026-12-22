@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-444-T11",
+  "parent": "B-444",
+  "title": "Failing test first: the nervous child creates its queue, job and PR tables with one disk flush each at start-up",
+  "goal": "A new base's nervous child makes its tables before its database waits for the disk on every commit, so a slow disk does not hold the start-up step 'recovering interrupted jobs'",
+  "status": "implemented",
+  "acceptance": [
+    "Found on CI of #2439 (2026-12-22, windows-3, job 157958303776, run 51146791425): test/worker-link-heartbeat.test.ts 'B-046: after a stall, a peer that never answers is still disconnected after one grace budget' reached its 30 s limit while two bases started; the log says 'still in start-up step recovering interrupted jobs' after 10 s. The Store opens its database at synchronous=NORMAL and goes back to FULL, where each commit waits for the disk; the child then created 49 tables and indexes (eva_jobs, queue_*, landings, threads, pr_namings, battery_storage_reminders) on first use. A test on the real child fails first, then the Store creates them while it opens; no time limit is raised",
+    "2026-12-22, implemented: failing test first in its own commit: test/startup-tables.test.ts (the started child held 49 tables and indexes that the opened Store did not). Fix in src/store.ts. Measured from the WAL on a new database, on macOS: commits at FULL from the Store's opening to the end of the first scheduler tick, 8 before and 1 after; on a second start 0 before and after, so an existing base gains only at the first start after an update that adds such a table. Windows itself was not measured: the fix lowers the number of flushes, it does not make a slow disk fast. The tables are created in one write transaction: a second failing test (same file) shows that otherwise two processes opening an older database can both add a queue column, and one then fails with 'duplicate column name'",
+    "Not covered: the same file's B-066-T02 failure on #2435 (job 157947922899) is another cause: worker.run passed its 2,000 ms budget (2,014 ms) while the worker's own calls (sorties.open 554 ms, actions.act 1,186 ms) were slow in a running base"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 2450,
+      "note": "recorded"
+    }
+  ]
+}

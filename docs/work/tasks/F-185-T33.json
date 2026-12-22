@@ -8,7 +8,8 @@
   "acceptance": [
     "The queue's ⋯ menu offers Change agent…: a bx-dialog with the runner and its model pick list; saving keeps the queue's batch, start and length, lets a running step finish, and the next start card names the new runner; a test across the river menu and the forecast settings; owner asked 2026-12-16 ('i cannot change queue provider once it is set?')",
     "2026-12-18, implemented by the queue job; its commit failed on B-452 (job pack), so the coordinator committed the work on branch coding/f-185-t33-salvage: src/queue-runs.ts changeQueueAgent (runner and model checked against the runner's list; start and other runs kept; the supervisor reads the run at the next start, so a running step finishes on the old runner); web/src/queue-menu.ts Change agent… beside Change model… (bx-dialog, runner select, model select follows the runner); River keeps it through the forecast settings (changeQueueAgent in river-view.ts). Unit test in test/queue-runs.test.ts (passes); the browser test test/workshop-river-queue-menu.browser.mjs is extended for the menu and dialog and runs in CI only. Left: CI, a screenshot on the PR.",
-    "2026-12-19, kept implemented (verification sweep #2002): visual: the change-agent dialog's screenshot on the PR is still to attach; its browser test runs in CI"
+    "2026-12-19, kept implemented (verification sweep #2002): visual: the change-agent dialog's screenshot on the PR is still to attach; its browser test runs in CI",
+    "2026-12-22, kept implemented (closing sweep #2390): left: its next-start-card test is in (review of #1971); left: a screenshot of the dialog, and B-430-T01, its browser test's race."
   ],
   "dependsOn": [],
   "resources": [
@@ -44,6 +45,10 @@
     {
       "pr": 2002,
       "note": "verification sweep 2026-12-19"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

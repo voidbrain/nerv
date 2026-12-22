@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-223-T11",
+  "parent": "F-223",
+  "title": "Failing test first: a queue's freeze leaves out the steps a live lane holds",
+  "goal": "A step named by an active lane is not also frozen into a queue's batch, so the two never run the same step",
+  "status": "planned",
+  "acceptance": [
+    "Found in the review of #2262 (F-223-T08, 2026-12-22): a lane proposal leaves out the steps the queues hold, but a queue's freeze (plan() in src/queue-store.ts) does not look at the steps a live or waiting lane holds, so both could start the same step. A failing test first: an active lane naming a step, then a freeze that would take it; then the freeze leaves it out and says why. A lane that ended or was refused holds nothing",
+    "The same review: `nerv lane propose --next` does not notice an open PR that names the step only in its title, as the queue's freeze does; use the queue's rule in both, with a failing test first"
+  ],
+  "dependsOn": [
+    "F-223-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1-2 h",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

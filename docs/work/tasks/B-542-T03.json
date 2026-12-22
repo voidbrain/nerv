@@ -4,21 +4,23 @@
   "parent": "B-542",
   "title": "An 'Internal error' answer from the gate after the action may have run is never read as malformed",
   "goal": "An 'Internal error' answer from the gate after the action may have run is never read as malformed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Safety. An error the nervous process answers as 'Internal error.' (-32603) to actions.act reads as malformed today, and can trigger the cloud fallback (schema-rejected) although the action may have run, so it can run twice. The gate's answer tells a refusal before the action ran from a failure during or after it; the second is recorded as 'may have run' (B-542-T01): no repeat in that request and no cloud fallback. A refused action shape still reads as malformed and still asks the cloud (F-155-T03). Failing test first, with the nervous process failing after the action ran; a security review before it lands.",
-    "Also (security review of B-542-T01, 2026-12-22): a send that fails at actions.preview ('write EPIPE') reads as malformed and can ask the cloud, though nothing ran. process-client.ts throws its own error class for a process that is gone and for a failed send; gateFailure uses the class, not the text ' process unavailable.'. Failing test first."
+    "Also (security review of B-542-T01, 2026-12-22): a send that fails at actions.preview ('write EPIPE') reads as malformed and can ask the cloud, though nothing ran. process-client.ts throws its own error class for a process that is gone and for a failed send; gateFailure uses the class, not the text ' process unavailable.'. Failing test first.",
+    "2026-12-22, implemented on fix/b-542-t03-internal-error (tests committed failing first, with a real nervous process whose ledger refuses the action's result, and a real failed send). An error after the grant was used answers its own code (MAY_HAVE_RUN, src/store-sorties.ts), recorded as 'may have run'. A failed send answers -32006, 'nothing was sent', which the planner already reads as not started, at actions.preview and actions.act alike.",
+    "2026-12-22, after the review at 6803819e: a process that is gone has its own code (PROCESS_GONE, src/rpc.ts), and src/runtime-planning.ts reads the code, not the text (F-250-T01 holds that file; its agent acbbce92074314d78 said yes on 2026-12-22 to exactly these lines of gateFailure and the import). Two reviewers forced failed sends (108 on Node 26, 649 on Node 24): none had reached the child. What decide() and kaji.run answer is B-552."
   ],
   "dependsOn": [
     "B-542-T01"
   ],
   "resources": [
-    "src/nervous-process.ts",
-    "src/process-client.ts",
     "src/rpc.ts",
+    "src/process-client.ts",
+    "src/store-sorties.ts",
     "src/runtime-approvals.ts",
-    "src/runtime-planning.ts",
     "test/gate-unknown-outcome.test.ts",
+    "src/runtime-planning.ts",
     "docs/work/tasks/B-542-T03.json"
   ],
   "capabilities": [
@@ -43,6 +45,10 @@
     {
       "pr": 2429,
       "note": "recorded"
+    },
+    {
+      "pr": 2445,
+      "note": "an error after an action may have run is never read as malformed"
     }
   ],
   "areas": [

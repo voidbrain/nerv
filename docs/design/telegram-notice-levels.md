@@ -56,6 +56,7 @@ for a queue's job. Every other level is as proposed.
 | No. | Notice | Example | Sender | Level | Why |
 |---|---|---|---|---|---|
 | 18 | Update failed, is uncertain, or its result cannot be read | "⚠️ Update abc1234 failed: …" | `update-scheduler.ts:320`, `updater-result.ts:87` | **important** | NERV may be down or on an old copy |
+| 18b | An update left NERV stopped; the updater sends it to Telegram itself, as NERV is off (B-555-T02) | "⚠️ NERV is stopped on BASE-01: its update did not finish…" | `updater-notice.ts` | **important** | nothing else can say it |
 | 19 | Update applied, refused with a next try, or skipped | "✅ Update abc1234 applied…" | `update-scheduler.ts:320`, `updater-result.ts:87` | info | an outcome |
 | 20 | Update available, applied at 03:00 by default unless "wait"; notify only; cancelled | "🔄 Update abc1234 available…" | `update-scheduler.ts:368`, `update-scheduler.ts:351`, `update-scheduler.ts:289` | **important** | the owner can still say "wait" before it is applied |
 | 21 | Applying now; update started | "🔄 Applying update abc1234 now…" | `update-scheduler.ts:300`, `update-scheduler.ts:320` | debug | 18 or 19 follows |
