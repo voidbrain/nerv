@@ -204,7 +204,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(text(li(running) + ' .state')), W.state[0]);
           assert.equal(await evaluate(text(li(running) + ' .what')), 'Sort the reminders by due day');
           assert.match(await evaluate(text(li(running) + ' .meta')), W.sofar);
-          assert.equal(await evaluate(text(li(running) + ' .meta + .meta')), W.subscription);
+          // The count comes with the list's next read.
+          await until(`${text(li(running) + ' .meta + .meta')} === ${JSON.stringify(W.subscription)}`, 15000);
           assert.equal(await evaluate(text(li(failed.jobId) + ' .state')), W.state[1]);
           assert.equal(await evaluate(text(li(failed.jobId) + ' .meta + .meta')), W.spent);
           assert.deepEqual(

@@ -36,6 +36,7 @@ test('each action is a row: what it was on, its result in words, its time to the
   const git = { title: commit, details: { command: commit }, result: { exitCode: 0 } };
   assert.equal(row({ kind: 'git', ...git }).kind, 'commit');
   assert.equal(row({ kind: 'git', ...git }).title, 'Sort the reminders');
+  assert.equal(row({ kind: 'git', ...git }).result, undefined, 'a command that went well needs no word');
   assert.equal(row({ kind: 'git', title: 'git status', result: { exitCode: 0 } }).kind, 'run');
   const create = `gh pr create --title 'Sort the reminders' --fill`;
   const pr = row({ kind: 'pr', title: create, details: { command: create }, result: { exitCode: 0, pr: 9001 } });
