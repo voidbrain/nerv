@@ -339,3 +339,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+// Found with real data: opened on a phone, the River kept the height measured before its tabs moved, and ended far above
+// the window's end.
+test('the River opened on a phone reaches the end of the window', { timeout: 180000 }, async () => {
+  const fixture = await riverMock({
+    language: 'en',
+    clock: CLOCK,
+    prs: PRS,
+    landers: LANDERS,
+    trains: TRAINS,
+    repos: REPOS,
+  });
+  try {
+    await browser(async (b) => {
+      await b.page('Emulation.setDeviceMetricsOverride', {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await fixture.open(b);
+      await b.until(`!!document.querySelector('[data-testid="rv-board"] .bx-lb-train')`, 15000);
+      await new Promise((done) => setTimeout(done, 500));
+      const end = await b.evaluate(
+        `document.querySelector('[data-testid="wg-river"] .bx-rv-scroll').getBoundingClientRect().bottom`,
+      );
+      assert.ok(end > 844 - 60 && end <= 844, `the River ends at ${end} of 844 px`);
+    });
+  } finally {
+    fixture.close();
+  }
+});

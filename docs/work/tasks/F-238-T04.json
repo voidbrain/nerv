@@ -80,6 +80,10 @@
     {
       "pr": 2382,
       "note": "recorded"
+    },
+    {
+      "pr": 2392,
+      "note": "built, draft until a pinned Bricks build"
     }
   ],
   "areas": [
