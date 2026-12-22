@@ -323,16 +323,19 @@ function storedFlag(key: string): boolean {
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
-      />
-      @if (board().landers.length) {
-        <bx-landing-board
-          class="rv-board"
-          data-testid="rv-board"
-          [queues]="board().queues"
-          [landers]="board().landers"
-          [labels]="boardLabels()"
-        />
-      }
+      >
+        @if (board().landers.length) {
+          <bx-landing-board
+            bx-river-landing
+            class="rv-board"
+            data-testid="rv-board"
+            [headingLevel]="3"
+            [queues]="board().queues"
+            [landers]="board().landers"
+            [labels]="boardLabels()"
+          />
+        }
+      </bx-river>
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
@@ -495,24 +498,6 @@ function storedFlag(key: string): boolean {
       .rv-river {
         min-block-size: 0;
         overflow: clip;
-      }
-      /* F-238-T04: the landing board takes its own row under the river, at most a third of the window. */
-      .rv-wrap:has(> .rv-board) {
-        grid-template-rows: auto auto minmax(0, 1fr) auto;
-      }
-      .rv-wrap:has(> .rv-found:empty):has(> .rv-board) {
-        grid-template-rows: auto minmax(0, 1fr) auto;
-      }
-      .rv-wrap:has(> .rv-board) > .rv-river {
-        grid-row: -3 / -2;
-      }
-      .rv-wrap:has(> .rv-board) > :is(.rv-panel, .rv-plan:not(.rv-plan-full)) {
-        grid-row: -3 / -1;
-      }
-      .rv-board {
-        grid-area: -2 / 1 / -1 / 2;
-        max-block-size: 33vh;
-        overflow-y: auto;
       }
       .rv-panel,
       .rv-plan:not(.rv-plan-full) {
@@ -1027,7 +1012,10 @@ export class RiverView {
           id: l.repo,
           repository: mark === name ? name : `${mark} ${name}`,
           queues: l.queues.map((q) => this.queueName(q)).filter((q) => this.queueNames().includes(q)),
-          waiting: l.waiting.map((w) => ({ label: `#${w.number}` + (w.title ? ` ${w.title}` : ''), why: w.why })),
+          waiting: l.waiting.map((w) => ({
+            label: `${name}#${w.number}` + (w.title ? ` ${w.title}` : ''),
+            why: w.why,
+          })),
           trains: l.trains.map((x) => drawn.get(trainId(x))!),
           noTrain: l.noTrain,
         };

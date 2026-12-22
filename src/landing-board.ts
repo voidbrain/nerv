@@ -32,7 +32,16 @@ export function landingBoard(
   words: BoardWords,
 ): BoardLander[] {
   const read = new Map(view.prs.map((p) => [`${p.repo}#${p.number}`, p]));
-  return (view.landers ?? []).map(({ repo, prs }) => {
+  // A train in flight always has its lander, and NERV's own landing waits for one: their repositories have a card too.
+  const held = new Map((view.landers ?? []).map((l) => [l.repo, new Set(l.prs)]));
+  for (const x of view.trains) {
+    if (x.landed) continue;
+    const prs = held.get(x.repo) ?? new Set<number>();
+    for (const n of x.number === null ? x.members : []) prs.add(n);
+    held.set(x.repo, prs);
+  }
+  return [...held].map(([repo, all]) => {
+    const prs = [...all];
     // The lander's own row of the Landing zone (no train PR yet) names its waiting PRs.
     const titles = new Map(view.trains.flatMap((x) => (x.repo === repo ? x.prs.map((p) => [p.number, p.title]) : [])));
     const trains = view.trains.filter((x) => x.repo === repo && !x.landed && x.number !== null);
