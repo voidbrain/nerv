@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-538",
+  "id": "B-539",
   "kind": "bug",
   "title": "A service installed with Homebrew's Node cannot start after a Node upgrade",
   "priority": "P2",

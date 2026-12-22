@@ -20,7 +20,7 @@ const src = (file: string) => JSON.stringify(new URL(`../src/${file}`, import.me
 
 /** A home, an install folder and a Homebrew prefix that are all fakes; the only programs on PATH are two stubs. */
 function fixture(platform: 'darwin' | 'linux') {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-b538-')));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-b539-')));
   const file = (path: string, text: string, mode = 0o600) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text, { mode });
@@ -70,7 +70,7 @@ function fixture(platform: 'darwin' | 'linux') {
 }
 
 for (const platform of ['darwin', 'linux'] as const) {
-  test(`B-538: a ${platform} service installed with Homebrew's Node survives a Node upgrade`, supported, () => {
+  test(`B-539: a ${platform} service installed with Homebrew's Node survives a Node upgrade`, supported, () => {
     const f = fixture(platform);
     try {
       f.install(f.cellar);
@@ -90,7 +90,7 @@ for (const platform of ['darwin', 'linux'] as const) {
     }
   });
 
-  test(`B-538: a ${platform} definition that already names the Cellar path stays NERV's own`, supported, () => {
+  test(`B-539: a ${platform} definition that already names the Cellar path stays NERV's own`, supported, () => {
     const f = fixture(platform);
     try {
       f.file(f.definition.slice(f.dir.length + 1), f.render(f.cellar));
@@ -101,7 +101,7 @@ for (const platform of ['darwin', 'linux'] as const) {
   });
 }
 
-test('B-538: a Node with no Homebrew link keeps its own path', supported, () => {
+test('B-539: a Node with no Homebrew link keeps its own path', supported, () => {
   const f = fixture('darwin');
   try {
     const nvm = f.file('.nvm/versions/node/v1.0.0/bin/node', '#!/bin/sh\n', 0o755);

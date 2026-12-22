@@ -33,14 +33,14 @@ const quoted = (s: string, command = false) =>
 const EPHEMERAL_NODE_RE = /(^|[\\/])fnm_multishells([\\/]|$)/i;
 
 /**
- * B-538: Homebrew removes Cellar/<formula>/<version> on an upgrade and moves its opt/<formula> link to the new one, so
+ * B-539: Homebrew removes Cellar/<formula>/<version> on an upgrade and moves its opt/<formula> link to the new one, so
  * a new definition and launcher name the link; any other Node keeps its path.
  */
 function lastingNode(node: string): string {
   const link = node.replace(/\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/, '/opt/$1/bin/node');
   return existsSync(link) ? link : node;
 }
-/** B-538: the lifecycle's Node: the lasting one, unless the installed definition already names the versioned path. */
+/** B-539: the lifecycle's Node: the lasting one, unless the installed definition already names the versioned path. */
 export function lifecycleNode(definition: string): string {
   const node = process.execPath;
   const lasting = lastingNode(node);

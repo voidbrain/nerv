@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-538-T01",
-  "parent": "B-538",
+  "id": "B-539-T01",
+  "parent": "B-539",
   "title": "Failing test with a fake Homebrew folder, then new definitions name the lasting link and existing ones stay recognised",
   "goal": "Failing test with a fake Homebrew folder, then new definitions name the lasting link and existing ones stay recognised",
   "status": "implemented",
@@ -15,7 +15,7 @@
     "src/node-lifecycle-linux.ts",
     "test/service-homebrew-node.test.ts",
     "docs/INSTALL.md",
-    "docs/work/records/B-538.md"
+    "docs/work/records/B-539.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -37,7 +37,7 @@
   "category": "code",
   "prs": [
     {
-      "pr": 2399,
+      "pr": 2400,
       "note": "recorded"
     }
   ],
