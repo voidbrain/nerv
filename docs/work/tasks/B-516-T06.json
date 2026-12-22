@@ -44,7 +44,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2420,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
