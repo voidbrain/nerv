@@ -76,12 +76,11 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { rerunFailed } from './github-actions.ts';
+import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
 import {
   ghViewer,
   landGreenPrs,
   outsideLander,
-  readKnownFlakes,
   readOpenPrList,
   readPrVerdict,
   type LandGreenResult,
@@ -1842,6 +1841,11 @@ export class Store {
       params,
     );
   }
+  /** B-441-T13: the flaky tests the records list, and what re-runs one once (it remembers the runs it decided). */
+  private readonly knownFlakes = readKnownFlakes(
+    fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
+  );
+  private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
@@ -1851,16 +1855,9 @@ export class Store {
       list: readOpenPrList,
       outside: outsideLander,
       viewer: ghViewer,
-      // B-441-T13: a known flake (docs/work/known-flakes.json) is re-run once, no card: only a run on its first attempt
-      flakes: readKnownFlakes(fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url))),
-      rerun: async (target) => {
-        try {
-          rerunFailed(target, 'main', true);
-          return true;
-        } catch {
-          return false; // no failed first-attempt run left: it was re-run already
-        }
-      },
+      flakes: this.knownFlakes.flakes,
+      aggregates: Object.keys(this.knownFlakes.aggregates),
+      rerun: (target) => this.flakeRerunner.rerun(target),
     });
   }
   /**

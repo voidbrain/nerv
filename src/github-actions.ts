@@ -111,21 +111,12 @@ export function failedRunsFor(
 }
 
 /** Reruns only the failed jobs of the failed runs of this PR at the card's head; refused when there are none. */
-export function rerunFailed(
-  target: PrTarget,
-  defaultBranch: string,
-  firstAttemptOnly = false,
-): { repo: string; pr: number; reran: number[] } {
+export function rerunFailed(target: PrTarget, defaultBranch: string): { repo: string; pr: number; reran: number[] } {
   const state = readForWrite(target, defaultBranch);
   const listed = JSON.parse(
     gh(['api', `repos/voidbrain/${target.repo}/actions/runs?head_sha=${target.head}&per_page=100`]),
   ) as { workflow_runs?: unknown };
-  const ids = failedRunsFor(
-    Array.isArray(listed.workflow_runs) ? listed.workflow_runs : [],
-    target,
-    state.headBranch,
-    firstAttemptOnly,
-  );
+  const ids = failedRunsFor(Array.isArray(listed.workflow_runs) ? listed.workflow_runs : [], target, state.headBranch);
   if (!ids.length) throw new Error(`No failed run of ${target.repo}#${target.pr} at this head to rerun.`);
   for (const id of ids)
     gh(['api', '-X', 'POST', `repos/voidbrain/${target.repo}/actions/runs/${id}/rerun-failed-jobs`]);

@@ -69,16 +69,9 @@ export function partitionPrs(
   repo: string,
   list: unknown,
   viewer: string | null = null,
-  flakes: readonly KnownFlake[] = [],
-): {
-  green: { pr: number; head: string }[];
-  failing: { pr: number; why: string }[];
-  /** B-441-T13: failing PRs whose every failed check is a known flake (also in `failing` until re-run). */
-  flaky: { pr: number; head: string; record: string }[];
-} {
+): { green: { pr: number; head: string }[]; failing: { pr: number; why: string }[] } {
   const green: { pr: number; head: string }[] = [];
   const failing: { pr: number; why: string }[] = [];
-  const flaky: { pr: number; head: string; record: string }[] = [];
   for (const raw of Array.isArray(list) ? (list as Record<string, unknown>[]) : []) {
     const number = raw?.number;
     if (typeof number !== 'number') continue;
@@ -90,35 +83,37 @@ export function partitionPrs(
     }
     if (state.state !== 'open') continue;
     const review = latestVerdict(raw.comments, viewer);
-    if (state.status === 'failed') {
-      failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
-      const known = state.failed.map((name) => flakes.find((f) => f.check === name));
-      if (known.length && known.every(Boolean)) flaky.push({ pr: number, head: state.head, record: known[0]!.record });
-    } else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
+    if (state.status === 'failed') failing.push({ pr: number, why: `check failed: ${state.failed.join(', ')}` });
+    else if (state.status === 'conflict') failing.push({ pr: number, why: 'conflicts with its base' });
     else if (state.status === 'green' && review?.verdict === 'CHANGES')
       failing.push({ pr: number, why: 'changes requested' });
     else if (state.status === 'green' && review?.verdict === 'APPROVE' && review.head === state.head)
       green.push({ pr: number, head: state.head });
   }
-  return { green, failing, flaky };
+  return { green, failing };
 }
 
-/** B-441-T13: a check that fails on a known flake: the record that lists it and the check's name (docs/work/known-flakes.json). */
-export interface KnownFlake {
-  record: string;
-  check: string;
-}
-
-/** The known flakes the records list; a missing or malformed file lists none (nothing is then re-run). */
-export function readKnownFlakes(file: string): KnownFlake[] {
-  try {
-    const list = (JSON.parse(readFileSync(file, 'utf8')) as { flakes?: unknown }).flakes;
-    return (Array.isArray(list) ? list : []).filter(
-      (f): f is KnownFlake => typeof f?.record === 'string' && typeof f?.check === 'string',
-    );
-  } catch {
-    return [];
+/**
+ * B-441-T13: the PRs whose failed checks may be a known flake: at least one is a check the records list a flaky test
+ * for, and each other one only reports other jobs' results (review of #2242). The failing test decides (src/flaky-rerun.ts).
+ */
+function maybeFlaky(
+  repo: string,
+  list: unknown,
+  failing: readonly { pr: number }[],
+  flakes: readonly { record: string; check: string }[],
+  aggregates: readonly string[],
+): { pr: number; head: string; record: string }[] {
+  const flaky: { pr: number; head: string; record: string }[] = [];
+  for (const raw of Array.isArray(list) ? (list as { number: number }[]) : []) {
+    if (!failing.some((f) => f.pr === raw?.number)) continue;
+    const { status, failed, head } = parsePrState(repo, raw.number, raw);
+    const checks = failed.filter((name) => !aggregates.includes(name));
+    const known = checks.map((name) => flakes.find((f) => f.check === name));
+    if (status === 'failed' && known.length && known.every(Boolean))
+      flaky.push({ pr: raw.number, head, record: known[0]!.record });
   }
+  return flaky;
 }
 
 /**
@@ -187,24 +182,27 @@ export async function landGreenPrs(
     outside?(repo: string): { pid: number; prs: number[] } | null;
     /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
     viewer?(): Promise<string | null>;
-    /** B-441-T13: the known flakes (from the records) and the one re-run: true when it ran, false when refused. */
-    flakes?: readonly KnownFlake[];
-    rerun?(target: { repo: string; pr: number; head: string }): Promise<boolean>;
+    /** B-441-T13: the known flakes by check, the checks that only report others, and the one re-run: the record of the
+     * flake it re-ran (or true), null or false when it did not. */
+    flakes?: readonly { record: string; check: string }[];
+    aggregates?: readonly string[];
+    rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
-  const part = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null, deps.flakes);
-  const { green } = part;
-  // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; a refusal (already re-run) leaves it failing.
+  const list = await deps.list(repo);
+  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
+  // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
   const reran: { pr: number; record: string }[] = [];
-  for (const f of deps.rerun ? part.flaky : []) {
+  for (const f of maybeFlaky(repo, list, allFailing, deps.flakes ?? [], deps.aggregates ?? [])) {
     try {
-      if (await deps.rerun!({ repo, pr: f.pr, head: f.head })) reran.push({ pr: f.pr, record: f.record });
+      const did = await deps.rerun?.({ repo, pr: f.pr, head: f.head });
+      if (did) reran.push({ pr: f.pr, record: did === true ? f.record : did });
     } catch {
-      // gone, or a new head: the next pass reads it again
+      // gh failed: the PR stays failing; what was not decided yet is read again on the next pass
     }
   }
-  const failing = part.failing.filter((f) => !reran.some((r) => r.pr === f.pr));
+  const failing = allFailing.filter((f) => !reran.some((r) => r.pr === f.pr));
   if (held) return { started: [], running: true, failing, ...(reran.length ? { reran } : {}) };
   const outside = deps.outside?.(repo);
   if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
