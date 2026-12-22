@@ -118,6 +118,8 @@ export interface EventPayloads {
   'action.failed': {
     tool: string;
     error: string;
+    /** Nobody knows whether it took effect: no answer in time, or NERV stopped meanwhile (B-436-T03). */
+    unknown?: true;
     durationMs?: number;
     evaInstance?: EvaInstanceRef;
     executor?: Executor;

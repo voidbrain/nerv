@@ -115,7 +115,8 @@ describe('B-132: executors that answer later', () => {
       });
       store.workerJobs.bindApproval(lease, card.approvalId!, card);
       await settle(store.decide(card.approvalId!, 'approve', 'owner'));
-      assert.equal(finishedPayload(store, sortie)?.unknown, true);
+      const failed = store.events(sortie).find((e) => e.kind === 'action.failed');
+      assert.equal((failed?.payload as { unknown?: boolean } | undefined)?.unknown, true);
       const { result } = store.db.prepare('SELECT result FROM worker_jobs WHERE id=?').get(lease.id) as {
         result: string;
       };

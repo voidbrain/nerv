@@ -970,7 +970,7 @@ export class StoreSorties {
         timer = setTimeout(
           () =>
             fail(
-              new Error(
+              new OutcomeUnknown(
                 `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
               ),
             ),

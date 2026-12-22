@@ -697,6 +697,11 @@ export class Store {
       else opened(out.result);
     } catch (e) {
       told(e instanceof Error ? e.message : String(e));
+      // B-436-T03: it never began, so its approval ends too: it neither holds the step nor runs after a restart.
+      const card = this.db
+        .prepare('SELECT x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?')
+        .get(approvalId) as { sortieId: string };
+      this.ledger.spear(card.sortieId, 'its push under a queue grant could not begin');
     }
   }
   /**
