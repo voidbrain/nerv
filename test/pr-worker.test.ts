@@ -240,10 +240,11 @@ async function bench() {
     'git',
     `if [ "$1" = push ] && [ "$3" != --delete ]; then job=\${3##*/}; : > '${root}/began-'$job; n=0; while [ ! -e '${root}/go-'$job ] && [ ! -e '${root}/go-all' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; fi\nexec '${real}' "$@"`,
   );
-  // As the real gh: a branch that has a PR gets no second one, and the error names the first.
+  // As the real gh: a branch that has a PR gets no second one, and the error names the first. Its search for the step's
+  // other PRs (B-516-T02) finds none, or waits until the test answers with them (`others`, once `searched` is there).
   fake(
     'gh',
-    `pr='${root}/pr-'\${4##*/}; url=https://example.invalid/org/sample/pull/9\nif [ -e "$pr" ]; then printf 'a pull request for branch "%s" into branch "main" already exists:\\n%s\\n' "$4" "$url" >&2; exit 1; fi\n: > "$pr"; echo "$url"`,
+    `if [ "$2" = list ]; then if [ ! -e '${root}/ask' ]; then echo '[]'; exit 0; fi; : > '${root}/searched'; while [ ! -e '${root}/others' ]; do sleep 0.1; done; cat '${root}/others'; exit 0; fi\npr='${root}/pr-'\${4##*/}; url=https://example.invalid/org/sample/pull/9\nif [ -e "$pr" ]; then printf 'a pull request for branch "%s" into branch "main" already exists:\\n%s\\n' "$4" "$url" >&2; exit 1; fi\n: > "$pr"; echo "$url"`,
   );
   const path = process.env.PATH;
   process.env.PATH = `${bin}${delimiter}${path}`;
@@ -570,3 +571,74 @@ test('B-436-T03: a queue leaves a step alone while the push of its job runs or w
     await b.close();
   }
 });
+
+test(
+  'B-436-T03: a step stays held after a restart during its push, until its result or its time is over',
+  { skip },
+  async () => {
+    const b = await bench();
+    try {
+      const job = 'f-900-t03-0a1b2c3d';
+      const { sortieId, approvalId } = await b.card(job);
+      const held = (at = Date.now()) => [...waitingJobCards(b.store.db, new Date(at)).keys()];
+      const answer = b.approve(approvalId);
+      await b.until(() => b.began(job));
+      const restarted = new Store(b.file);
+      try {
+        restarted.expire();
+      } finally {
+        restarted.close();
+      }
+      assert.equal(b.ended(sortieId).length, 1, 'the new process says that nobody knows the outcome');
+      assert.deepEqual(held(), ['sample:F-900-T03'], 'the push may still go through');
+      assert.deepEqual(held(Date.now() + PR_LIMITS.waitMs + PR_LIMITS.runMs + 60_000), [], 'never for good');
+      b.go(job);
+      await answer;
+      assert.deepEqual(held(), [], 'it answered');
+
+      // A queue grant approved this one, and NERV stopped before its push began: it runs after the restart.
+      const next = await b.card('f-900-t04-0a1b2c3d');
+      b.store.ledger.decide(next.approvalId, 'approve', 'grant:invented');
+      assert.deepEqual(held(), ['sample:F-900-T04']);
+      b.store.ledger.spear(next.sortieId, 'its queue grant ended');
+      assert.deepEqual(held(), []);
+
+      const refused = await b.card('f-900-t05-0a1b2c3d');
+      rmSync(join(b.root, 'remote.git'), { recursive: true });
+      b.go('f-900-t05-0a1b2c3d');
+      assert.match(String((await b.approve(refused.approvalId)).error), /git push/);
+      assert.deepEqual(held(), [], 'a push that failed holds nothing');
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test(
+  "B-436-T03: the search for a step's other PRs runs in the worker, and its words come back unchanged",
+  { skip },
+  async () => {
+    const b = await bench();
+    // The fake gh waits for this process: one blocked on that gh could not answer, and the push would go on after 10 s.
+    const timer = setInterval(() => {
+      if (existsSync(join(b.root, 'searched')))
+        writeFileSync(
+          join(b.root, 'others'),
+          JSON.stringify([
+            { number: 645, title: 'F-900-T06: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+          ]),
+        );
+    }, 20);
+    try {
+      const job = 'f-900-t06-0a1b2c3d';
+      const { approvalId } = await b.card(job);
+      writeFileSync(join(b.root, 'ask'), '');
+      b.go(job);
+      assert.match(String((await b.approve(approvalId)).error), /^PR #645 already has /);
+      assert.equal(b.pushed(job), false);
+    } finally {
+      clearInterval(timer);
+      await b.close();
+    }
+  },
+);
