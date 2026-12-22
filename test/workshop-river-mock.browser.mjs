@@ -357,6 +357,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               undecided: [],
             },
           );
+
+          // F-181-T56: with a wider system font (here the head's text at least 25% wider) the head wraps as it used
+          // to; no control runs past the panel's edge. Last, as it changes the page's text.
+          const headTabs = `document.querySelector('.view-tabs-wrap.river-head [role="tablist"]')`;
+          const narrow = await evaluate(`${headTabs}.getBoundingClientRect().width`);
+          await evaluate(`(async () => {
+            const style = document.createElement('style');
+            style.textContent = '.panel-head, .panel-head * { letter-spacing: 0.25em !important; }';
+            document.head.append(style);
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          })()`);
+          const wide = await evaluate(`(() => {
+            const head = document.querySelector('.panel-head:has(> .view-tabs-wrap.river-head)'), edge = head.getBoundingClientRect().right;
+            const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', '[data-testid="rv-zoom"]',
+              '[data-testid="rv-stack-all"]', '[data-testid="rv-now"]', '[data-testid="qf-open"]'];
+            return { tabs: ${headTabs}.getBoundingClientRect().width,
+              past: controls.filter((s) => head.querySelector(s).getBoundingClientRect().right > edge + 0.5) };
+          })()`);
+          assert.ok(wide.tabs >= narrow * 1.25, `the text at least 25% wider: ${narrow} → ${wide.tabs}`);
+          assert.deepEqual(wide.past, [], 'no control past the panel edge');
         });
       } finally {
         fixture.close();
