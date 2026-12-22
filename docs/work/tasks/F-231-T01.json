@@ -11,7 +11,8 @@
     "2026-12-14, implemented: 14.2.2 -> 14.3.0 in the same PR (owner: the 🦺 Harness guard first; NERV PR freeze, so no new PR). Copied byte for byte from the tag: tools/guard.mjs, tools/new.mjs; AGENTS push-guard line reconciled by hand (the template line, unchanged otherwise); .harness.json version moved",
     "🧑 Owner, after #1677 lands: enable the Claude Code guard adapter in the primary checkout (.claude/settings.local.json, git-ignored; matcher Bash|Edit|MultiEdit|Write|Agent|Task, command node \"$CLAUDE_PROJECT_DIR/tools/guard.mjs\" claude). Check: echo '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"gh pr merge 1\"}}' | node tools/guard.mjs claude; echo $? prints the manual-merge refusal and 2.",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): no implementing PR found by its ID in the commits on main; name the PR, or reopen it",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1876 only names it (areas); left: the owner turns on the Claude Code guard adapter (🧑) and its implementing PR is named."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1876 only names it (areas); left: the owner turns on the Claude Code guard adapter (🧑) and its implementing PR is named.",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the copies are superseded (the Harness is at 14.9.1; implementing PR #1714); left: the owner's guard adapter, .claude/settings.local.json does not exist in the primary checkout."
   ],
   "dependsOn": [],
   "resources": [
@@ -47,6 +48,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

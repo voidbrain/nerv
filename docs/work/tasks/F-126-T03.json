@@ -4,14 +4,15 @@
   "parent": "F-126",
   "title": "Owner decides whether to switch the chat model to gemma4:26b",
   "goal": "The owner chooses gemma4:26b or keeps gemma4:12b from the speed and quality evidence",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The owner's decision (switch or keep, and why) is recorded with the date",
     "2026-11-26 in chat, before the quality evidence: \"gemma4:26b your main model\"; the owner switched NERV-01's live roles (Misato, Casper, Consultant) to gemma4:26b the same day. The evidence of 2026-11-27 (docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md) shows gemma4:12b as good or better on the planner (18/36 against 17/36), embedded (3/4 against 2/4) and cad-3d; the owner confirms the switch or goes back to gemma4:12b",
     "Owner 2026-11-27 in chat: first \"ok\" (about 10:00) to going back to gemma4:12b, then (about 10:10) \"Keep 26b, test more\": gemma4:26b stays the main model on NERV-01 (no switch back), and the owner wants more evidence before the final choice: F-126-T05, F-126-T06 (26b with a larger reply cap and without thinking) and F-126-T07 (gauntlet all on gemma4:12b for comparison). This step closes when the owner confirms or changes the choice on that evidence",
     "Owner 2026-12-03 in chat: \"inkling + qwen3-coder\": inkling-2-mini is the main local model (best planner 21/36, Italian 4/6, coding 4/4, neutral 10/10, whole run in 41 min); qwen3-coder:30b for code and review (coding 4/4, the only code-review pass, 4/6); gemma4:26b retired from the live roles",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
-    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check"
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
+    "2026-12-22, closed (closing sweep #2390): the owner decided on 2026-12-03 in chat (\"inkling + qwen3-coder\"; gemma4:26b retired from the live roles), after the four night comparisons; #984 records it and F-126-T04 (closed) carries it out."
   ],
   "dependsOn": [
     "F-126-T02",
@@ -35,12 +36,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-25: reading the comparison report and choosing. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: reading the comparison report and choosing. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision",
-    "reviewed": "2026-11-27"
+    "reviewed": "2026-12-22"
   },
   "category": "owner-check",
   "prs": [
@@ -50,6 +51,10 @@
     {
       "pr": 984,
       "note": "Owner decision and plan"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [
