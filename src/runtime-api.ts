@@ -40,7 +40,7 @@ export interface ExternalTools {
 /** B-456-T02: a remote result (remoteOutcomeText) that says the action did not run or failed. */
 const REMOTE_FAILED = /\b(?:failed|could not|did not run|refused)\b|nothing was sent/i;
 /** B-456-T02 review: "could not confirm whether it finished": it may have run, so it is never called failed. */
-const REMOTE_UNCERTAIN = /\bcould not confirm\b/i;
+const REMOTE_UNCERTAIN = /\bcould not confirm\b|\bnon può confermare\b/i;
 /** B-456-T02: a reply that says a job went out, waits in a queue or runs. */
 const CLAIMS_SENT =
   /\b(?:inviat[oaie]|spedit[oaie]|in coda|in stampa|sta stampando|avviat[oaie]|partit[oaie]|sent|queued|printing|started)\b/iu;
@@ -112,7 +112,9 @@ export function remoteOutcomeText(
       : `${base} ran ${tool}${about ? ` (“${about.slice(0, 120)}”)` : ''}.`;
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
-    return `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+    return language === 'it'
+      ? `${base} non può confermare se ${tool} è finito: controlla la sua traccia prima di riprovare o di liberare la sua risorsa.`
+      : `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
   // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
   if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
     return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;

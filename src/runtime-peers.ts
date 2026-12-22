@@ -12,6 +12,8 @@ import {
   type ExternalTools,
   type OwnerAction,
 } from './runtime-api.ts';
+import { RpcFault } from './rpc.ts';
+import { ActionOutcomeUnknown } from './runtime-approvals.ts';
 import { WORKER_RESULT_BYTES, type WorkerClaim, type WorkerContext, type WorkerLease } from './worker-jobs.ts';
 
 export interface RuntimePeersHost {
@@ -349,11 +351,16 @@ export class RuntimePeers {
                 },
                 lease,
               )
-              .catch(() => ({
-                outcome: 'invalid',
+              .catch((e: unknown) => ({
+                // B-552: an answer that was lost says nothing about the action: it may have run.
+                outcome:
+                  e instanceof ActionOutcomeUnknown || (e instanceof RpcFault && e.code === -32001)
+                    ? 'uncertain'
+                    : 'invalid',
                 error: 'Worker action failed or its lease/authority changed; inspect the local trace.',
               }))
-              .then((r) => (granted ? this.callGranted(r, item, granted) : r) as Promise<Record<string, unknown>>);
+              .then((r) => (granted ? this.callGranted(r, item, granted) : r) as Promise<Record<string, unknown>>)
+              .then((r) => (r.unknown ? { ...r, outcome: 'uncertain' } : r));
     // Rejecting the approval card already settled this job's receipt: report the refusal, record nothing twice.
     if ('settled' in result) return { refused: result.refused };
     if ('approvalId' in result && result.approvalId) return result;
