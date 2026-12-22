@@ -8,12 +8,13 @@
   "acceptance": [
     "NERV has the harness release with project-harness:F-151-T03 (the sweep tool's fixed list and its rules: whose it is, how old, no program using it). NERV adds no clean-up code of its own and no general rule for old temporary files",
     ".harness.json (worktreeSweep.leftovers) names only folders NERV's own files make, each with that file and its hours, first `nerv-photos-` (src/photos.ts, B-558); every other start is added only after its maker is found in src/, test/ or tools/. A test fails when a listed start is no longer made by the file it names. Chrome's entries (its copies, its socket and its download folders) are the tool's own, off by default: NERV turns them on here, once project-harness:F-151-T03 has the owner's yes",
-    "sweepRepo (src/disk-guard.ts) throws the tool's report away today. The nightly run, the one after a batch and the one on low disk keep its leftover lines: what was removed, how many, whose, and what stays and why, in the service log; a failed run is named there too. No message to the owner for an ordinary night",
+    "sweepRepo (src/disk-guard.ts) throws the tool's report away today. The nightly run, the one after a batch and the one on low disk keep its leftover lines: what was removed, how many, whose, and what stays and why, in the service log; a run that fails or is stopped at its 30 minutes keeps the lines it had printed, and is named there too. No message to the owner for an ordinary night",
     "Leftovers are the Mac's, not a repository's: two sweeps at once, or a repository without the tool, remove nothing twice and stop nothing",
     "Tests failing first, with invented folders in a temporary folder of the test's own, across the supervisor's sweep and the tool (test/queue-disk-sweep.test.ts): an old unused one goes and is in the report, one in use stays; the real temporary folder is never read by a test. Then one dry run on the Mac, its counts recorded, before the first night with --apply"
   ],
   "dependsOn": [
-    "project-harness:F-151-T03"
+    "project-harness:F-151-T03",
+    "B-559-T03"
   ],
   "resources": [
     ".harness.json",
