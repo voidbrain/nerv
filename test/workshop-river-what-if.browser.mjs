@@ -118,6 +118,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`!!${button}`, 10000);
+          // The page starts in English until its settings are read.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           assert.equal(await evaluate(`${button}.textContent.trim()`), w.button);
           assert.ok(await evaluate(`!${line}`), 'no what-if line before the button');
 
