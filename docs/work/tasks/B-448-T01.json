@@ -4,14 +4,16 @@
   "parent": "B-448",
   "title": "Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01)",
   "goal": "Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01)",
-  "status": "implemented",
+  "status": "ready",
   "acceptance": [
     "The notice text and the River head both show Q-01; the CLI accepts 1, Q-01 and q-1 and refuses anything else; API fields keep the integer.",
     "2026-12-19, kept implemented (verification sweep #2002): missing evidence: the notice keeps its own Q-0N copy (src/coding-job-notice.ts:40, 'TODO(B-448, #1941): use its queueName formatter'), so 'one formatter' does not hold yet; the formatter and CLI tests (test/queue-runs.test.ts) pass"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job-notice.ts",
+    "docs/work/tasks/B-448-T01.json",
+    "docs/work/records/B-448.md"
   ],
   "capabilities": [
     "bounded-edit"
