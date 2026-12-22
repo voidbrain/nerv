@@ -175,4 +175,38 @@ describe('F-191-T14 NERV lands a real train', () => {
       assert.equal(git('worktree', 'list').split('\n').length, 1);
     },
   );
+
+  // B-538: a landing of one PR lets the tool build a train, so in a real checkout no other green PR may join it.
+  it('one PR asked for alone lands, and another green PR stays open', { skip, timeout: 120_000 }, async () => {
+    const st = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')) as { prs: Record<string, { state: string }> };
+    git('fetch', '-q', 'origin');
+    for (const n of [23, 24]) {
+      git('checkout', '-q', '-b', `pr-${n}`, 'origin/main');
+      writeFileSync(join(checkout, `file-${n}.txt`), `change ${n}\n`);
+      git('add', '-A');
+      git('commit', '-q', '-m', `change ${n}`);
+      git('push', '-q', 'origin', `HEAD:refs/pull/${n}/head`);
+      st.prs[n] = { ...st.prs[21]!, number: n, title: `change ${n}`, state: 'OPEN', headRefName: `pr-${n}` } as never;
+      Object.assign(st.prs[n]!, { headRefOid: git('rev-parse', 'HEAD') });
+    }
+    git('checkout', '-q', 'main');
+    writeFileSync(join(root, 'state.json'), JSON.stringify(st));
+    const lander = new Lander({
+      db: new DatabaseSync(':memory:'),
+      checkout: () => checkout,
+      notify: () => {},
+      every: 1,
+    });
+    lander.request(
+      { repo: 'alpha', pr: 23, head: (st.prs[23] as unknown as { headRefOid: string }).headRefOid },
+      'one',
+    );
+    await lander.settled('alpha');
+    const after = JSON.parse(readFileSync(join(root, 'state.json'), 'utf8')) as typeof st;
+    assert.deepEqual([after.prs[23]!.state, after.prs[24]!.state], ['MERGED', 'OPEN']);
+    assert.deepEqual(
+      lander.rows().map((r) => [r.pr, r.state, r.exit_code]),
+      [[23, 'merged', 0]],
+    );
+  });
 });
