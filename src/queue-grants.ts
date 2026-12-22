@@ -139,12 +139,12 @@ export function runnerLastStarts(db: DatabaseSync): Map<string, string> {
   }
 }
 
-/** B-512-T01: when the newest ended Codex job failed on its usage limit, that failure; null when a later one did not. */
+/** B-512-T01: the newest Codex queue job that failed on its usage limit; null once a later one got through. */
 export function codexLimitHit(db: DatabaseSync): CodexLimitHit | null {
   try {
     const row = db
       .prepare(
-        "SELECT ended AS at, reset_at AS resetAt, cause FROM queue_jobs WHERE runner = 'codex' AND ended IS NOT NULL ORDER BY ended DESC LIMIT 1",
+        "SELECT ended AS at, reset_at AS resetAt, cause FROM queue_jobs WHERE runner = 'codex' AND (state = 'ended' OR cause = 'quota') AND ended IS NOT NULL ORDER BY ended DESC LIMIT 1",
       )
       .get() as (CodexLimitHit & { cause: string | null }) | undefined;
     return row?.cause === 'quota' ? { at: row.at, resetAt: row.resetAt } : null;

@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { BxRingMeter } from '@voidbrain/bricks/components';
 import type { ApiGrantView, UsageView, UsageWindow } from '../../src/usage-allowance.ts';
-import { formatDate, timeLeft } from '../../src/dates.ts';
+import { formatDate, nearWhen, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -41,7 +41,11 @@ const EVERY_MS = 60_000;
                   t().usSilent
                 }}</span>
               }
-              @if (p.stale) {
+              @if (p.limitHit; as l) {
+                <span class="age" data-testid="usage-limit-hit" [title]="formatDate(l.at, lang()).full">{{
+                  limitText(l.at, l.resetAt)
+                }}</span>
+              } @else if (p.stale) {
                 <span class="age" data-testid="usage-stale" [title]="formatDate(p.observedAt, lang()).full">{{
                   t().usNoReading.replace('{d}', formatDate(p.observedAt, lang()).short)
                 }}</span>
@@ -134,6 +138,13 @@ export class UsageRings {
       .replace('{d}', formatDate(`${g.expires}T00:00:00.000Z`, this.language.lang()).short);
   }
 
+  /** B-512-T01: "limit hit today 10:45, reset unknown", or "…, resets tomorrow 01:00" when the job says when. */
+  protected limitText(at: string, resetAt: string | null): string {
+    const when = (iso: string) => nearWhen(Date.parse(iso), this.now(), this.language.lang());
+    const t = this.t();
+    return `${t.usLimitHit.replace('{d}', when(at))}, ${resetAt ? t.usResets.replace('{d}', when(resetAt)) : t.usResetUnknown}`;
+  }
+
   protected providerName(id: string): string {
     return id.charAt(0).toUpperCase() + id.slice(1);
   }
@@ -147,15 +158,7 @@ export class UsageRings {
   protected ringLabel(provider: string, w: UsageWindow): string {
     const t = this.t();
     const window =
-      w.letter === 'S'
-        ? t.usSession
-        : w.letter === 'W'
-          ? t.usWeek
-          : w.letter === 'M'
-            ? t.usMonth
-            : w.bucket === 'limit'
-              ? t.usLimit
-              : w.bucket;
+      w.letter === 'S' ? t.usSession : w.letter === 'W' ? t.usWeek : w.letter === 'M' ? t.usMonth : w.bucket;
     const parts = [t.usUsed.replace('{n}', String(Math.round(w.usedPercent)))];
     if (w.expectedPercent !== null) parts.push(t.usExpected.replace('{n}', String(w.expectedPercent)));
     if (w.resetsAt) parts.push(t.usResets.replace('{d}', formatDate(w.resetsAt, this.language.lang()).full));

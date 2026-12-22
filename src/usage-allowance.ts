@@ -44,6 +44,8 @@ export interface UsageProvider {
   ageMinutes: number;
   /** Every window is stale: the header says "no reading since …" instead of rings. */
   stale: boolean;
+  /** B-512-T01: instead of windows: a Codex job hit the usage limit (which window, and the share used, are not known). */
+  limitHit?: CodexLimitHit;
   /** B-439-T06: the reading is over a day old while the provider ran jobs: the command that should write it. */
   silent?: string;
   windows: UsageWindow[];
@@ -156,29 +158,18 @@ const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
   { provider: 'qwen', reason: 'unknown', plan: 'cloud' }, // B-504-T01: the owner's Qwen is the cloud plan (F-232-T02)
 ];
 
-/** B-512-T01: the newest Codex job, when it failed on the usage limit (src/queue-grants.ts codexLimitHit). */
+/** B-512-T01: a Codex job that failed on the usage limit, with no later one through (src/queue-grants.ts codexLimitHit). */
 export interface CodexLimitHit {
   at: string;
+  /** null: not known. */
   resetAt: string | null;
 }
-/** B-512-T01: the window of a reading taken from that failure: the limit is used up, which window is not said. */
-const LIMIT_BUCKET = 'limit';
-/** Codex's longest window: a limit hit with no known reset is over after it. */
-const CODEX_LONGEST_MS = 7 * DAY_MINUTES * 60_000;
+/** Codex's shortest window: a limit hit with no known reset may be over after it. */
+const CODEX_SHORTEST_MS = 300 * 60_000;
 
-/** B-512-T01: the snapshots with the Codex reading taken from the failure, when no other Codex reading holds now. */
-function withCodexLimit(snapshots: AllowanceSnapshot[], hit: CodexLimitHit | null, now: number): AllowanceSnapshot[] {
-  if (!hit || (hit.resetAt ? Date.parse(hit.resetAt) : Date.parse(hit.at) + CODEX_LONGEST_MS) <= now) return snapshots;
-  const other = snapshots.find((s) => s.provider === 'codex');
-  if (
-    other &&
-    (Date.parse(other.observedAt) > Date.parse(hit.at) ||
-      other.buckets.some((b) => !isStaleBucket(b, other.observedAt, now)))
-  )
-    return snapshots;
-  const buckets = [{ bucket: LIMIT_BUCKET, usedPercent: 100, windowMinutes: null, resetsAt: hit.resetAt }];
-  return [...snapshots.filter((s) => s !== other), { provider: 'codex', observedAt: hit.at, buckets }];
-}
+/** B-512-T01: whether the limit may still hold: until its reset, or with none known for the shortest window it could be. */
+export const limitHolds = (hit: CodexLimitHit | null, now: number): hit is CodexLimitHit =>
+  !!hit && (hit.resetAt ? Date.parse(hit.resetAt) : Date.parse(hit.at) + CODEX_SHORTEST_MS) > now;
 
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
@@ -259,11 +250,20 @@ export function usageView(
   codexLimit: CodexLimitHit | null = null,
 ): UsageView {
   const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
+  // B-512-T01: the newer of the Codex reading and a limit its job hit is what the header says.
+  const reading = snapshots.find((s) => s.provider === 'codex');
+  const hit =
+    limitHolds(codexLimit, now) && !(reading && Date.parse(reading.observedAt) >= Date.parse(codexLimit.at))
+      ? codexLimit
+      : null;
+  const shown = hit
+    ? [...snapshots.filter((s) => s !== reading), { provider: 'codex', observedAt: hit.at, buckets: [] }]
+    : snapshots;
   return {
     state: 'ready',
     apiCredit: apiGrantView(grants, spentSince, now),
     noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
-    providers: withCodexLimit(snapshots, codexLimit, now).map((s) => {
+    providers: shown.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
       // B-439-T03: a Codex reading lists its limits under default:* and codex:*; one window length shows once, default first.
       const seen = new Set<number>();
@@ -287,7 +287,7 @@ export function usageView(
           windowMinutes: b.windowMinutes,
           usedPercent: b.usedPercent,
           expectedPercent: expected,
-          tone: b.bucket === LIMIT_BUCKET ? 'danger' : over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
+          tone: over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
           resetsAt: b.resetsAt,
           stale,
         };
@@ -296,7 +296,8 @@ export function usageView(
         provider: s.provider,
         observedAt: s.observedAt,
         ageMinutes,
-        stale: windows.every((w) => w.stale),
+        stale: windows.length > 0 && windows.every((w) => w.stale),
+        ...(hit && s.provider === 'codex' ? { limitHit: hit } : {}),
         ...(silent.has(s.provider) ? { silent: silent.get(s.provider)! } : {}),
         windows,
       };

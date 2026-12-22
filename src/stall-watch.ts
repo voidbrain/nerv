@@ -48,9 +48,6 @@ export interface StallRow {
   said: string[];
 }
 
-/** B-441-T02: a stall is said when it was not yet, or when an idle queue has a cause not said in its spell. */
-const unsaid = (r: StallRow) => r.raised === null || r.causes.some((c) => !r.said.includes(c));
-
 /**
  * B-454-T02 (owner 2026-12-18, 'aoba is spamming'): in the day, the first due stall waits this long for others to fall
  * due, and all go out in one message; a said stall that clears and comes back inside it is not said again. An idle,
@@ -66,6 +63,13 @@ const BATCH_MS = STALL_BATCH_MINUTES * 60_000;
  */
 const whatJson = (what: readonly string[], causes: readonly string[] = [], said: readonly string[] = []): string =>
   JSON.stringify(causes.length ? [...what, causes.join(' '), said.join(' ')] : what);
+
+/**
+ * B-441-T02: a stall is said when it was not yet, or when an idle queue has a cause not said in its spell and its last
+ * notice is a batch window old, so a cause that flips quickly is not a notice each time.
+ */
+const unsaid = (r: StallRow, now: Date) =>
+  r.raised === null || (now.getTime() - Date.parse(r.raised) >= BATCH_MS && r.causes.some((c) => !r.said.includes(c)));
 
 export class StallLedger {
   private readonly db: DatabaseSync;
@@ -206,7 +210,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
         ),
       )
       .catch(() => console.error('Stall moving-again notice failed.'));
-  const due = c.ledger.open().filter((r) => unsaid(r) && speaks(r.kind) && isDue(r.kind, r.since, now));
+  const due = c.ledger.open().filter((r) => unsaid(r, now) && speaks(r.kind) && isDue(r.kind, r.since, now));
   // B-454-T03: an overdue procedure of a repository no queue works on goes to Your turn and the inbox, never pushed.
   const works = c.queueRepos?.();
   const pushed = due.filter((r) => r.kind !== 'overdue' || !works?.size || (r.repo !== null && works.has(r.repo)));

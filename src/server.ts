@@ -51,7 +51,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
+import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -907,7 +907,11 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        const codexLimit = store.codexLimitHit?.() ?? null;
+        const hit = store.codexLimitHit?.() ?? null;
+        // B-512-T01: a Codex job by hand is in no queue table: one that started after the limit and got through ends it.
+        const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
+        const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
+        const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
         let snapshots: AllowanceSnapshot[] = [];
         try {
           snapshots = readAllowances(usageStore());
