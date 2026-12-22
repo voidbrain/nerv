@@ -32,6 +32,7 @@ jobs:
       frontend: ${{ steps.select.outputs.frontend }}
       service: ${{ steps.select.outputs.service }}
       docs_only: ${{ steps.changes.outputs.docs_only }}
+      reused: ${{ steps.reuse.outputs.reused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,6 +68,18 @@ jobs:
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Docs-only pull request: $docs_only"
+      # F-264-T01: a push to main skips the heavy jobs only when the tree of its pull request or train passed the complete
+      # suite with every job main would run (read from that run's own jobs). No answer, another tree or a partial run:
+      # reused is not 'true' and everything runs. validate still reports, so the required check stays required.
+      - id: reuse
+        name: Same tree already passed complete (push to main)
+        if: github.event_name == 'push'
+        run: node tools/passed-tree.mjs --github-output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_FULL: ${{ steps.select.outputs.full }}
+          PLAN_UNIT: ${{ steps.select.outputs.unit }}
+          PLAN_FRONTEND: ${{ steps.select.outputs.frontend }}
   # B-416: the required check. The suite with coverage (tests) and every other check (checks) run side by side, each
   # inside its own limit: in one job they took 14 to 20 minutes against a 20-minute limit (the suite alone 10.4 to 15.4
   # minutes over the 20 green runs of 2026-12-15, every test file about 1.5 times slower on a slow runner).
@@ -82,8 +95,10 @@ jobs:
           CHECKS: ${{ needs.checks.result }}
           TESTS: ${{ needs.tests.result }}
           NODE_WORK: ${{ needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true' }}
+          REUSED: ${{ needs.plan.outputs.reused }}
         run: |
           test "$PLAN" = success
+          test "$REUSED" = true && exit 0
           test "$CHECKS" = success
           test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
   # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
@@ -92,7 +107,7 @@ jobs:
   # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
   tests-shard:
     needs: plan
-    if: needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
+    if: needs.plan.outputs.reused != 'true' && (needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true')
     name: tests-${{ matrix.shard }}
     strategy:
       fail-fast: false
@@ -138,7 +153,7 @@ jobs:
           NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
   tests:
     needs: [plan, tests-shard]
-    if: always() && (needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true')
+    if: always() && needs.plan.outputs.reused != 'true' && (needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -168,6 +183,7 @@ jobs:
         run: node tools/coverage-table.mjs --check --github
   checks:
     needs: plan
+    if: needs.plan.outputs.reused != 'true'
     runs-on: ubuntu-latest
     # A hang fails in minutes instead of holding the PR for hours (the Windows test hang of 2026-11-05).
     timeout-minutes: 20
@@ -281,7 +297,7 @@ jobs:
   # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
   browser-extended-1:
     needs: plan
-    if: needs.plan.outputs.frontend == 'true'
+    if: needs.plan.outputs.reused != 'true' && needs.plan.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -323,7 +339,7 @@ jobs:
 
   browser-extended-2:
     needs: plan
-    if: needs.plan.outputs.frontend == 'true'
+    if: needs.plan.outputs.reused != 'true' && needs.plan.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -379,8 +395,10 @@ jobs:
           HALF_1: ${{ needs.browser-extended-1.result }}
           HALF_2: ${{ needs.browser-extended-2.result }}
           FRONTEND: ${{ needs.plan.outputs.frontend }}
+          REUSED: ${{ needs.plan.outputs.reused }}
         run: |
           test "$PLAN" = success
+          test "$REUSED" = true && exit 0
           # Each test ends its own line: bash -e ignores a failure inside an && group that is not the last command.
           for half in "$HALF_1" "$HALF_2"; do
             test "$half" = success || test "$half/$FRONTEND" = skipped/false
@@ -392,7 +410,7 @@ jobs:
   windows-shard:
     needs: plan
     # B-139: skipped only on a docs-only PR for which the plan selected no Node work.
-    if: needs.plan.outputs.docs_only != 'true' || needs.plan.outputs.unit == 'true'
+    if: needs.plan.outputs.reused != 'true' && (needs.plan.outputs.docs_only != 'true' || needs.plan.outputs.unit == 'true')
     name: windows-${{ matrix.shard }}
     strategy:
       fail-fast: false
@@ -464,8 +482,10 @@ jobs:
           SHARDS: ${{ needs.windows-shard.result }}
           DOCS_ONLY: ${{ needs.plan.outputs.docs_only }}
           UNIT: ${{ needs.plan.outputs.unit }}
+          REUSED: ${{ needs.plan.outputs.reused }}
         run: |
           test "$PLAN" = success
+          test "$REUSED" = true && exit 0
           test "$SHARDS" = success || test "$SHARDS/$DOCS_ONLY/$UNIT" = skipped/true/false
 
   full-suite:
