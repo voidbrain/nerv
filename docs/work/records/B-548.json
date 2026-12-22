@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-548",
+  "kind": "bug",
+  "title": "A card's menu loses a key pressed as Suggest runner's answer arrives: Escape leaves it open",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
