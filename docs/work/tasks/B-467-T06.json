@@ -2,17 +2,18 @@
   "version": 1,
   "id": "B-467-T06",
   "parent": "B-467",
-  "title": "When a queue job ends, NERV writes its PR's title and text and fills in the step's record; a job whose step does not fit its result goes back once",
+  "title": "When a queue job ends, NERV writes its PR's title and text and fills in the step's record; a job whose step does not fit its result opens a draft",
   "goal": "A queue job's PR reaches its reviewer with a true title, text and record, with no model spent on what the code knows",
   "status": "ready",
   "acceptance": [
     "Failing tests first, one across the job's end, the PR and the step's file.",
     "Title: the step's ID and title, in place of \"<ID>: coding job <job>\" (src/coding-job-runner.ts, proposePr). Text: what changed (the job's own report), the files changed, the tests run, what is not done or not tried, and who acted. A part the job did not report reads \"not reported by the job\"; it is never guessed. The job's words pass the redaction and length limits its report has today, and an @name in them notifies nobody. The Open PR card shows the same title and text.",
     "Branch: the batch brief (src/batch-brief.ts) no longer tells a job to make a branch queue/q<n>-b<batch>; the job is told the branch it is on, coding/<step>-<8 hex>. In the commit that names the PR (B-467-T04), NERV also writes the real branch and the PR number in the step's file; the record's prose is not rewritten by code.",
-    "Fit, checked before the PR opens: the job says done, but the step is still planned or ready, or an implemented step keeps its old hours, or the record has no line on the step. The job goes back once, in the same session where the runner can resume, asked only for the record. If it still does not fit, the PR opens as a draft and its text says what does not fit. A job that says skipped or blocked is not sent back.",
-    "One extra round at most, within the queue's budget, stop and drain; it counts neither as a failed job nor as a retry of the step.",
+    "Fit, checked before the PR opens: the job says done, but the step is still planned or ready, or an implemented step keeps its old hours, or the record has no line on the step. Then the PR opens as a draft and its text says, one line each, what does not fit. A job that says skipped or blocked is not judged.",
+    "No second run for the record (changed 2026-12-22 with the coordinator: the job sent back once was the costly part, and the draft tells the reviewer the same).",
     "The same for a job in another repository of the solution (Harness, Bricks), whose own checks stay as they are.",
-    "Limit, said in the record: NERV cannot tell a wrong \"implemented\" from a right one; the review still does."
+    "Limit, said in the record: NERV cannot tell a wrong \"implemented\" from a right one; the review still does.",
+    "In two parts. Part 1, built 2026-12-22: a job gets a brief for its one step (src/batch-brief.ts), says the branch it is on and reports only that step; a card proposed before keeps the batch's brief. Part 2: the title, the text, the fit and the draft."
   ],
   "dependsOn": [],
   "resources": [
@@ -23,7 +24,19 @@
     "test/coding-job-runner.test.ts",
     "test/batch-brief.test.ts",
     "docs/work/records/B-467.md",
-    "docs/work/tasks/B-467-T06.json"
+    "docs/work/tasks/B-467-T06.json",
+    "src/job-pr.ts",
+    "src/queue-start.ts",
+    "src/queue-supervisor.ts",
+    "src/mcp-queue-server.ts",
+    "src/coding-agents.ts",
+    "src/claude-sdk-runner.ts",
+    "src/executors.ts",
+    "src/store.ts",
+    "test/job-pr.test.ts",
+    "test/mcp-queue-server.test.ts",
+    "test/queue-start-batch.test.ts",
+    "test/queue-jobs-join.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -37,10 +50,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed, after reading the code. Not a measurement.",
+    "estimate": "1 h agent left",
+    "basis": "Part 1 built 2026-12-22; part 2 is built and reviewed on its branch. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 4
+    "agentHours": 1
   },
   "category": "code",
   "prs": [
