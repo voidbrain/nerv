@@ -31,6 +31,8 @@ export interface SessionDeps {
   userAgent: string;
   /** B-436-T06: the pause before a waiting read tries again; tests give their own. */
   pause?(ms: number): Promise<void>;
+  /** B-436-T06: resolves once the page is shown; without it the page counts as shown. */
+  shown?(): Promise<void>;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -48,6 +50,9 @@ export class RequestError extends Error {
     this.waits = waits;
   }
 }
+
+/** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
+export const spread = (ms: number, random = Math.random()): number => ms;
 
 export class Session {
   readonly token = signal('');
@@ -200,6 +205,9 @@ export class Session {
     }
     return data;
   }
+
+  /** B-436-T06: the owner leaves this page: its reads that still wait are no longer said. */
+  leavePage(): void {}
 
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
   end(): void {

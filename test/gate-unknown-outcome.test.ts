@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
-import { RpcFault } from '../src/rpc.ts';
+import { PROCESS_GONE, RpcFault } from '../src/rpc.ts';
 import { Runtime } from '../src/runtime.ts';
 import { closeServer, removeDir, scope } from './fixtures/teardown.ts';
 
@@ -109,7 +109,7 @@ test(
 for (const [why, error] of [
   ['its answer timed out', timeout()],
   ['its answer was too large', new RpcFault(-32005, 'Child response exceeds IPC bound.')],
-  ['the process ended before it answered', new Error('nervous process unavailable.')],
+  ['the process ended before it answered', new RpcFault(PROCESS_GONE, 'nervous stopped.')],
 ] as const)
   test(`B-542: ${why}: a repeat in other words does not run, and the owner reads why (it)`, async () => {
     const t = await setup([add("Rinnovare l'assicurazione auto"), add('Rinnovare assicurazione auto')]);
@@ -157,7 +157,7 @@ test('B-542: a process that is gone before the action was sent also says that no
   const t = await setup([add('Renew the car insurance'), { reply: 'The gate is down.' }]);
   try {
     t.first('actions.preview', async () => {
-      throw new Error('nervous process unavailable.');
+      throw new RpcFault(PROCESS_GONE, 'nervous stopped.');
     });
     const out = await t.runtime.chat(EN);
     assert.match(out.steps[0]?.reason ?? '', /was not started/);
