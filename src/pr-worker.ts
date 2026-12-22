@@ -1,5 +1,6 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type CodingJobPushRequest } from './coding-job.ts';
+import { PR_LIMITS } from './executors.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -64,14 +65,42 @@ export function openPr<K extends keyof Openers, T>(
   options: Parameters<Openers[K]>[0],
   opener: CodingJobPrOpener | undefined,
   then: (result: ReturnType<Openers[K]>) => T,
+  limits = PR_LIMITS,
 ): T | Promise<T> {
   if (opener) {
     const open = OPENERS[tool] as (o: typeof options, opener: CodingJobPrOpener) => ReturnType<Openers[K]>;
     return then(open(options, opener));
   }
-  const mine = last.then(() => inWorker(tool, options) as Promise<ReturnType<Openers[K]>>);
-  last = mine.catch(() => undefined);
-  return mine.then(then);
+  return inLine(tool, options, limits).then((result) => then(result as ReturnType<Openers[K]>));
+}
+
+function inLine(tool: keyof Openers, options: unknown, limits: typeof PR_LIMITS): Promise<unknown> {
+  return new Promise((done, fail) => {
+    let gaveUp = false;
+    let timer = setTimeout(() => {
+      gaveUp = true;
+      fail(
+        new Error('Not started: the PRs approved before this one are still being opened. Nothing was sent; ask again.'),
+      );
+    }, limits.waitMs);
+    last = last.then(async () => {
+      if (gaveUp) return;
+      clearTimeout(timer);
+      const branch = (options as { branch?: string }).branch;
+      timer = setTimeout(
+        () =>
+          fail(
+            new Error(
+              `${tool} did not finish in time: outcome unknown${branch ? `, branch ${branch}` : ''}. Look at the open PRs on GitHub before you ask again.`,
+            ),
+          ),
+        limits.runMs,
+      );
+      // The next one starts when this one really ended, also after its time is over.
+      await inWorker(tool, options).then(done, fail);
+      clearTimeout(timer);
+    });
+  });
 }
 
 function inWorker(tool: keyof Openers, options: unknown): Promise<unknown> {
@@ -83,7 +112,11 @@ function inWorker(tool: keyof Openers, options: unknown): Promise<unknown> {
     worker.once('message', (reply: PrWorkerReply) => (reply.ok ? done(reply.result) : fail(new Error(reply.error))));
     worker.once('error', fail);
     worker.once('exit', (code) =>
-      fail(new Error(`${tool} stopped before it answered (code ${code}): the PR may be open; check before retrying.`)),
+      fail(
+        new Error(
+          `${tool} stopped before it answered (code ${code}): outcome unknown. Look at the open PRs on GitHub before you ask again.`,
+        ),
+      ),
     );
   });
 }

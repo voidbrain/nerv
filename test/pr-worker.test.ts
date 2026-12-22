@@ -170,14 +170,15 @@ test(
     const own = scope('pr-worker-line');
     const root = own.add(mkdtempSync(join(tmpdir(), 'nerv-b436t03-line-')), removeDir);
     const log = join(root, 'log');
-    writeFileSync(join(root, 'git'), `#!/bin/sh\npwd >> '${log}'\nsleep 1.5\necho 'invented refusal' >&2\nexit 1\n`);
+    writeFileSync(join(root, 'git'), `#!/bin/sh\necho "$*" >> '${log}'\nsleep 1.5\necho 'invented refusal' >&2\nexit 1\n`);
     chmodSync(join(root, 'git'), 0o755);
     const path = process.env.PATH;
     process.env.PATH = `${root}${delimiter}${path}`;
     const open = (name: string, limits: { waitMs: number; runMs: number }) => {
-      mkdirSync(join(root, name));
+      mkdirSync(join(root, name, '.git'), { recursive: true });
       const request = {
         worktreePath: join(root, name),
+        repoPath: join(root, name),
         branch: `coding/${name}`,
         baseBranch: 'main',
         title: 'Bump the value',
@@ -188,7 +189,7 @@ test(
         (e: unknown) => (e as Error).message,
       );
     };
-    const ran = (name: string) => existsSync(log) && readFileSync(log, 'utf8').includes(`/${name}\n`);
+    const ran = (name: string) => existsSync(log) && readFileSync(log, 'utf8').includes(`/${name}/.git/`);
     try {
       const first = open('first', { waitMs: 60_000, runMs: 300 });
       const second = open('second', { waitMs: 400, runMs: 60_000 });
@@ -196,7 +197,7 @@ test(
       assert.match(await first, /outcome unknown.*coding\/first.*open PRs on GitHub.*before you ask again/);
       assert.match(await second, /^Not started: .*Nothing was sent/);
       assert.doesNotMatch(await third, /Not started|unknown/, 'its own time began when the first really ended');
-      assert.deepEqual([ran('first'), ran('second'), ran('third')], [true, false, true]);
+    assert.deepEqual([ran('first'), ran('second'), ran('third')], [true, false, true]);
     } finally {
       process.env.PATH = path;
       await own.close();

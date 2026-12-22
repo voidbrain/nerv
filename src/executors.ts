@@ -1110,6 +1110,13 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
 }
 
 /**
+ * B-436-T03: how long an approved PR waits for those before it, and how long it may take once it started: the push
+ * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
+ */
+export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
+/** Both and a margin, so that src/pr-worker.ts always answers first. */
+const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
+/**
  * Executors that answer later (a promise) and how long the store waits for each before it records action.failed
  * (B-132). The browser driver makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
  */
@@ -1130,15 +1137,14 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
   'printer.pause': 80_000,
   'printer.resume': 80_000,
-  // B-436-T03: the push (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the
-  // git calls around them; one waits for the one before it.
-  'coding.push_pr': 360_000,
-  'solution.reorder_pr': 360_000,
-  'solution.positions_pr': 360_000,
-  'solution.area_edit_pr': 360_000,
-  'solution.notes_pr': 360_000,
-  'solution.runner_pr': 360_000,
-  'solution.new_record_pr': 360_000,
+  // B-436-T03: the wait for the PRs approved before it, then its own time (src/pr-worker.ts).
+  'coding.push_pr': PR_WORKER_MS,
+  'solution.reorder_pr': PR_WORKER_MS,
+  'solution.positions_pr': PR_WORKER_MS,
+  'solution.area_edit_pr': PR_WORKER_MS,
+  'solution.notes_pr': PR_WORKER_MS,
+  'solution.runner_pr': PR_WORKER_MS,
+  'solution.new_record_pr': PR_WORKER_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
