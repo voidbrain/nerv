@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "The contract an app follows so NERV can start, check and stop it",
   "goal": "One page says what an installed app gives NERV, so each project can do its own part in its own backlog",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions names, for an app on this Mac: a built copy and its data outside the checkout; a small file in the installed copy with its id, name, version, loopback address and launchd label; a health answer with its id, version and last use (only a visible page or a change being saved counts as use); always on or on demand",
     "Start and stop go through launchd for every app, as Hobo's service does (hobo pull request 123, open on 2026-12-22): the app then outlives a NERV update and NERV runs no command of its own making. An on-demand app is not started at login",
@@ -35,7 +35,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. The start of each app was read for this plan. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
