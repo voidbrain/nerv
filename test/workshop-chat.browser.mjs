@@ -63,7 +63,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
-      /** @type {{ message: string, conversation?: string }[]} */
+      /** @type {{ message: string, conversation?: string, about?: string }[]} */
       const asked = [];
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
