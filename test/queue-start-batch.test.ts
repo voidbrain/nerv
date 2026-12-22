@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { batchBrief } from '../src/batch-brief.ts';
+import { batchBrief, jobBrief } from '../src/batch-brief.ts';
 import { builtinTools } from '../src/executors.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
 import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
@@ -73,6 +73,13 @@ describe('F-185-T04: queue.start_batch is re-checked at approval', () => {
     assert.equal(decided.error, undefined);
     assert.equal(q.grants.get(1, b.batch)!.state, 'approved');
     assert.equal(q.grants.get(1, b.batch)!.approval, id);
+  });
+
+  it('B-467-T06: a card with the job’s brief is approved, and so is one that waited since before it (above)', () => {
+    const { store, q, b, card, propose } = setup();
+    card.brief = jobBrief(b);
+    assert.equal(store.decide(propose(), 'approve', 'owner').error, undefined);
+    assert.equal(q.grants.get(1, 1)!.state, 'approved');
   });
 
   it('refuses a card whose queue is above the number of queues', () => {
