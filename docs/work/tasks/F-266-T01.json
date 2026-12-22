@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-266-T01",
+  "parent": "F-266",
+  "title": "Drawing of the four states and the list of actions that say nothing",
+  "goal": "The owner sees the four states before any page changes",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"a loader when something doing, like buttons, a feedback if failed, done etc\"",
+    "2026-12-22: docs/design/F-266/README.md with the drawing at 1440 and 390 px (a button, a queue menu, and the cases waits for approval, takes long, cannot tell) and the list of the 19 of 67 actions that say nothing when they fail"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/design/F-266/**",
+    "docs/work/records/F-266.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
