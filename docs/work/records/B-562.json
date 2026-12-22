@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-562",
+  "kind": "bug",
+  "title": "NERV asks its lander for several approved PRs one by one, so each gets its own full CI run",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
