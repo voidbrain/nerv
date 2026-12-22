@@ -487,6 +487,8 @@ test('F-265-T13: a comment mark that is no comment is found or told', posix, asy
     // Without its zero bytes, U+213C U+2D2D reads as <!--.
     Buffer.from(`\ufeff<string>\u213c\u2d2d</string>${label}<string>--></string>`, 'utf16le'),
     '<!--'.repeat(50_000),
+    // The older form of a plist, with an octal code.
+    '{ Label = "com.voidbrain.\\163tandin"; }',
   ]) {
     writeFileSync(other, text);
     const told = terminal(p, 'standin');

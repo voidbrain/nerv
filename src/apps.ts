@@ -342,20 +342,24 @@ const holds = (outer: string, inner: string) => inner === outer || inner.startsW
 /** The marks an ordinary launchd file has besides comments and CDATA; none holds a < or > of its own. */
 const TAG = /<\/?[a-z]+(?:\s+[a-z]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[\w.]+))*\s*\/?>/iy;
 const DOCTYPE = /<!DOCTYPE\s+plist(?:\s+(?:"[^"<>]*"|'[^'<>]*'|[\w.:/-]+))*\s*>/iy;
-const DECLARATION = /<\?xml\s[^<>?]*\?>/iy;
+const DECLARATION =
+  /<\?xml(?:\s+(?:version|standalone)\s*=\s*(?:"[\w.]*"|'[\w.]*'|[\w.]+)|\s+encoding\s*=\s*(?:"utf-8"|'utf-8'|utf-8))*\s*\?>/iy;
 
 /**
  * Another program's launchd file as plain words, read once from start to end: comments left out, CDATA and
  * character codes as the text they stand for. `sure` is false when it has any other mark than those above, such as an
- * open comment, words of its own or a processing instruction: macOS may then read it differently, and the owner is told.
+ * open comment, words of its own, a processing instruction or an encoding that is not UTF-8: macOS may then read it
+ * differently, and the owner is told.
  */
 function plainWords(file: string): { words: string; sure: boolean } {
   const text = file.replaceAll('\0', '');
-  if (text.startsWith('bplist')) return { words: text, sure: true };
+  if (file.startsWith('bplist')) return { words: text, sure: true };
   const first = text.indexOf('<');
   let words = '';
-  let sure = true;
+  // The older form of a plist, { Label = "…"; }, has codes of its own.
+  let sure = !file.includes('\0') && /^(?:\xef\xbb\xbf)?\s*</.test(file);
   let at = 0;
+  const unclosed = new Set<string>(); // a close not found once is not further on either
   /** Where the mark that starts at `mark` ends, when it is one of `form`. */
   const endOf = (form: RegExp, mark: number) => {
     form.lastIndex = mark;
@@ -366,9 +370,12 @@ function plainWords(file: string): { words: string; sure: boolean } {
     words += text.slice(at, mark < 0 ? text.length : mark);
     if (mark < 0) break;
     const [open, close] = text.startsWith('<!--', mark) ? ['<!--', '-->'] : ['<![CDATA[', ']]>'];
-    const end = text.startsWith(open, mark) ? text.indexOf(close, mark + open.length) : -1;
+    // To macOS <!--> is a whole comment, so its close may share the two dashes.
+    const from = mark + (open === '<!--' ? 2 : open.length);
+    const end = text.startsWith(open, mark) && !unclosed.has(close) ? text.indexOf(close, from) : -1;
+    if (end < 0 && text.startsWith(open, mark)) unclosed.add(close);
     if (end >= 0) {
-      if (open !== '<!--') words += text.slice(mark + open.length, end);
+      if (open !== '<!--') words += text.slice(from, end);
       at = end + close.length;
       continue;
     }
