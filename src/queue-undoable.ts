@@ -51,7 +51,8 @@ const BROWSER_CHECK = /\bbrowser check\b/i;
 // index is a part of NERV, not a live check), or when the step also needs an iPhone, an iPad or a simulator.
 const COMMITTED = /\b(committed|CI runs? it|run in CI)\b/i;
 const ASKS_TESTS = /\btests?\b/i;
-const OUT_OF_CI = /\b(not committed|by hand|manual(ly)?|live(?! index)|real|phone|device|printer|mock)\b/i;
+const OUT_OF_CI =
+  /\b(not committed|by hand|manual(ly)?|live(?! index)|real|phone|device|printer|mock|approved design|Safari|Android|tablet|with the owner|VoiceOver|in production|on NERV-\d+)\b/i;
 const IOS = /\b(iPhone|iPad|simulator)\b/i;
 // A screenshot as the evidence counts for a step that is not code (a code step's screenshot is a PR extra).
 const SCREENSHOT = /\bscreenshot/i;
@@ -109,6 +110,8 @@ const catFile: CatFile = (cwd, input) =>
       { timeout: DEADLINE_MS, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
       (e, out) => done(e ? '' : out),
     );
+    // A git that ends before it has read the list closes the pipe (EPIPE); the callback above already answers ''.
+    child.stdin?.on('error', () => undefined);
     child.stdin?.end(input);
   });
 
