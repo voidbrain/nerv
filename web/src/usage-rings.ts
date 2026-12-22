@@ -88,6 +88,9 @@ const EVERY_MS = 60_000;
       --bx-text: var(--text);
       --bx-border: var(--border);
       --bx-surface-raised: var(--panel2);
+      /* B-515: Bricks declares these on :root, so they keep its light colours unless declared again here. */
+      --bx-ring-meter-track: var(--bx-border);
+      --bx-meter-mark: var(--bx-text);
     }
     li {
       display: inline-flex;
