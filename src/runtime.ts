@@ -2040,7 +2040,8 @@ export class Runtime implements StoreApi {
       timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
-      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }) as Promise<LandGreenResult>,
+      // B-540: gh may take 30 s for each read (src/queue-land.ts), so the usual 5 s is too short; nothing waits on this.
+      landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }, 120_000) as Promise<LandGreenResult>,
       // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),

@@ -245,6 +245,17 @@ export async function landGreenPrs(
   return { started, running: false, failing, ...(reran.length ? { reran } : {}) };
 }
 
+/** B-540: why the reads failed, in fixed words: gh's own text can hold the command and paths, so it is never passed on. */
+export function landFailure(error: unknown): string {
+  const e = error as { killed?: unknown; stderr?: unknown } | null;
+  const said = typeof e?.stderr === 'string' ? e.stderr : '';
+  if (e?.killed === true || /timed out|timeout/i.test(said)) return 'gh timed out';
+  if (/HTTP 401|Bad credentials|gh auth login/i.test(said)) return 'gh is not signed in';
+  if (/error connecting|no such host|could not resolve|network is unreachable|connection refused/i.test(said))
+    return 'no network';
+  return 'other error';
+}
+
 const run = promisify(execFile);
 const ghOptions = () => ({ encoding: 'utf8' as const, env: gitCommandEnv(), timeout: 30_000 });
 
