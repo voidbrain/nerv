@@ -46,22 +46,6 @@
       ],
       "file": "test/worker-link-heartbeat.test.ts",
       "test": "B-066-T02: worker-link heartbeats survive slow registry IPC without dropping live sessions"
-    },
-    {
-      "record": "B-459",
-      "checks": [
-        "browser-extended-2"
-      ],
-      "file": "test/workshop-river-unbatched.browser.mjs",
-      "test": "the River's unbatched list hides a collapsed group's rows and shows whole labels (en)"
-    },
-    {
-      "record": "B-459",
-      "checks": [
-        "browser-extended-2"
-      ],
-      "file": "test/workshop-river-unbatched.browser.mjs",
-      "test": "the River's unbatched list hides a collapsed group's rows and shows whole labels (it)"
     }
   ]
 }

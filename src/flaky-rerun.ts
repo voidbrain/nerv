@@ -47,12 +47,16 @@ export function readKnownFlakes(file: string): KnownFlakes {
 
 /**
  * The names of the tests that failed in a job's log: the quiet reporter's `✖ name (file:line)` lines and TAP's
- * `not ok N - name`, without a suite that failed only because a test in it did.
+ * `not ok N - name`, without a suite that failed only because a test in it did. None when they are not as many as the
+ * log's own totals count: a cut log (tools/evaluate.mjs prints the last 24,000 characters) can hide a real failure.
  */
 export function failedTests(log: string): string[] {
   const lines = log.split(/\r?\n/).map((l) => l.replace(/^\S+Z /, ''));
   const names: string[] = [];
+  let counted = 0;
   lines.forEach((line, i) => {
+    const totals = /^✖ tests \d+, |^# (?:fail|cancelled) \d+$/.test(line) ? line : '';
+    for (const m of totals.matchAll(/\b(?:fail|cancelled) (\d+)/g)) counted += Number(m[1]);
     const quiet = /^✖ (?!tests \d+, )(.+?)(?: \([^()]*:\d+\))?$/.exec(line);
     if (quiet) names.push(quiet[1]!);
     const tap = /^\s*not ok \d+ - (.+)$/.exec(line);
@@ -61,7 +65,7 @@ export function failedTests(log: string): string[] {
     if (!lines.slice(i + 1, end < 0 ? i + 1 : end).some((l) => /^\s*failureType: 'subtestsFailed'$/.test(l)))
       names.push(tap[1]!.replace(/\\([#\\])/g, '$1'));
   });
-  return names;
+  return names.length === counted ? names : [];
 }
 
 interface Job {
@@ -115,7 +119,14 @@ export class FlakeRerunner {
     }
     if (ids.some((id) => this.decided.has(id))) return null; // another pass took it while this one read the logs
     for (const id of ids) this.decided.add(id);
-    for (const id of ids) await this.gh(['api', '-X', 'POST', `${repo}/actions/runs/${id}/rerun-failed-jobs`]);
+    let started = false;
+    for (const id of ids)
+      try {
+        await this.gh(['api', '-X', 'POST', `${repo}/actions/runs/${id}/rerun-failed-jobs`]);
+        started = true;
+      } catch (e) {
+        if (!started && id === ids.at(-1)) throw e;
+      }
     return records[0]!;
   }
 
