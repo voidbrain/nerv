@@ -1,3 +1,4 @@
+import type { NoticeLevel } from './notice-levels.ts';
 import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -174,7 +175,7 @@ export interface SessionLimitTickOptions extends Pick<
   owner: string;
   now?: number;
   /** Writes one owner-facing notice (the inbox during `serve`) and returns its ID. */
-  notify: (message: string) => string;
+  notify: (message: string, level: NoticeLevel) => string;
 }
 
 const describe = (intent: ResumeIntent, target: HeadlessResumeTarget | undefined): string =>
@@ -235,7 +236,9 @@ export async function runSessionLimitTick(
   });
   for (const { intent, target } of resumes.list()) {
     if (intent.status === 'pending' || intent.status === 'leased' || intent.status === 'cancelled') continue;
-    resumes.noticeOnce(intent.id, () => options.notify(sessionLimitNotice(intent, target)));
+    const text = sessionLimitNotice(intent, target);
+    const level = text.startsWith(NEEDS_ATTENTION) ? 'important' : 'info';
+    resumes.noticeOnce(intent.id, () => options.notify(text, level));
   }
   return result;
 }

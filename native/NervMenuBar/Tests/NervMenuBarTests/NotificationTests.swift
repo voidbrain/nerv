@@ -28,6 +28,24 @@ final class NotificationTests: XCTestCase {
         let restored = NotificationEngine(storage: storage)
         XCTAssertEqual(try restored.checkpoint(runtime).sequence, 1)
     }
+    // F-249-T02: what NERV holds below the owner's level, and the Telegram digest that tells it, show no banner.
+    func testHeldNoticesAndTheDigestShowNoBanner() async throws {
+        let storage = MemoryCheckpoint(), sink = FakeNotifications(), ids = (0..<3).map { _ in UUID().uuidString }
+        let engine = NotificationEngine(storage: storage)
+        try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let long = String(repeating: "x", count: 3000)
+        let json = """
+        {"items":[
+          {"sequence":1,"id":"\(ids[0])","message":"info job","created":"2030-01-01T00:00:00Z","kind":"coding_job","held":true},
+          {"sequence":2,"id":"\(ids[1])","message":"\(long)","created":"2030-01-01T00:00:00Z","kind":"brief","digest":true},
+          {"sequence":3,"id":"\(ids[2])","message":"important","created":"2030-01-01T00:00:00Z","kind":"brief"}],
+         "head":{"sequence":3,"id":"\(ids[2])"},"next":{"sequence":3,"id":"\(ids[2])"},"reset":false}
+        """
+        let page = try JSONDecoder().decode(InboxPage.self, from: Data(json.utf8))
+        _ = try await engine.consume(runtime: runtime, page: page, sink: sink)
+        XCTAssertEqual(sink.bodies, ["important"])
+        XCTAssertEqual(storage.checkpoint?.sequence, 3)
+    }
     func testOSFailureDoesNotAdvanceCheckpoint() async throws {
         let storage = MemoryCheckpoint(), sink = FakeNotifications(), id = UUID().uuidString
         let engine = NotificationEngine(storage: storage); try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil)); sink.fail = true

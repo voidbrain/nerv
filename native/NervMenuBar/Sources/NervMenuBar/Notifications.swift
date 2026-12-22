@@ -9,8 +9,11 @@ struct ApprovalNotice: Decodable { let id: String; let expires: String; let pend
 struct InboxEntry: Decodable {
     let sequence: Int64; let id: String; let message: String; let created: String
     let kind: String?; let approval: ApprovalNotice?
-    init(sequence: Int64, id: String, message: String, created: String, kind: String? = nil, approval: ApprovalNotice? = nil) {
-        self.sequence = sequence; self.id = id; self.message = message; self.created = created; self.kind = kind; self.approval = approval
+    /// F-249-T02: `held` is below the owner's notice level, `digest` is Telegram's daily digest: neither shows a banner.
+    let held: Bool?; let digest: Bool?
+    var silent: Bool { held == true || digest == true }
+    init(sequence: Int64, id: String, message: String, created: String, kind: String? = nil, approval: ApprovalNotice? = nil, held: Bool? = nil, digest: Bool? = nil) {
+        self.sequence = sequence; self.id = id; self.message = message; self.created = created; self.kind = kind; self.approval = approval; self.held = held; self.digest = digest
     }
 }
 struct InboxPage: Decodable { let items: [InboxEntry]; let head: InboxCheckpoint; let next: InboxCheckpoint; let reset: Bool }
@@ -74,8 +77,8 @@ final class NotificationEngine {
         var identifiers: Set<String> = []
         var approvalIdentifiers: Set<String> = []
         for entry in page.items {
-            guard entry.sequence > cursor.sequence, entry.sequence <= page.head.sequence, UUID(uuidString: entry.id) != nil, entry.message.count <= 500, identifiers.insert(entry.id).inserted else { throw NativeEventError.invalidPage }
-            if let kind = entry.kind, !["reminder", "brief", "approval"].contains(kind) { throw NativeEventError.invalidPage }
+            guard entry.sequence > cursor.sequence, entry.sequence <= page.head.sequence, UUID(uuidString: entry.id) != nil, entry.silent || entry.message.count <= 500, identifiers.insert(entry.id).inserted else { throw NativeEventError.invalidPage }
+            if let kind = entry.kind, !entry.silent, !["reminder", "brief", "approval"].contains(kind) { throw NativeEventError.invalidPage }
             if entry.kind == "approval" {
                 guard let approval = entry.approval, UUID(uuidString: approval.id) != nil, approvalIdentifiers.insert(approval.id).inserted,
                       NativeApproval.date(approval.expires) != nil else { throw NativeEventError.invalidPage }
@@ -90,7 +93,7 @@ final class NotificationEngine {
             // The pending flag is a server snapshot; a later channel decision can still race OS submission.
             let current = entry.approval.map { $0.pending && NativeApproval.date($0.expires)! > clock() } ?? true
             let body = entry.kind == "approval" && language == "it" ? "È stata richiesta una revisione. Apri NERV per controllare lo stato attuale." : entry.message
-            if current && !existing.contains(identifier) { try await sink.deliver(identifier: identifier, body: body) }
+            if current && !entry.silent && !existing.contains(identifier) { try await sink.deliver(identifier: identifier, body: body) }
             try storage.save(runtime, InboxCheckpoint(sequence: entry.sequence, id: entry.id))
         }
         return false

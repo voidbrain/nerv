@@ -20,6 +20,7 @@ import {
   stallsView,
   type StallSources,
 } from '../src/stall-watch.ts';
+import type { NoticeLevel } from '../src/notice-levels.ts';
 import { makeServer } from '../src/server.ts';
 import { TelegramApi, TelegramChannel } from '../src/telegram.ts';
 import { fakeBotApi, until, wait } from './fixtures/delivery-fakes.ts';
@@ -124,7 +125,7 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
     }
   });
 
-  it('every stall due in one check goes out as one message; a failed delivery is tried again', async () => {
+  it('the stalls due in one check go out as one message per level (F-249-T02); only a failed delivery is tried again', async () => {
     const store = new Store(':memory:');
     try {
       const ledger = new StallLedger(store.db);
@@ -135,26 +136,30 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
         ],
         unread: [],
       };
-      let fail = true;
-      const run = () =>
+      let fail: NoticeLevel | undefined = 'important';
+      const run = (min: number) =>
         checkStalls({
           ledger,
           scan: async () => scan,
-          notify: async (m) => {
-            if (fail) throw new Error('inbox down');
-            store.addBrief(m, at(0));
+          notify: async (m, level) => {
+            if (fail === level) throw new Error('inbox down');
+            store.addBrief(m, at(min));
           },
           language: 'it',
           timeZone: 'UTC',
-          now: at(0),
+          now: at(min),
         });
-      await assert.rejects(run(), /inbox down/);
+      await assert.rejects(run(0), /inbox down/);
       assert.deepEqual(briefs(store), []);
-      fail = false;
-      assert.deepEqual(await run(), ['overdue:alpha:audit', 'queue:1']);
-      assert.deepEqual(briefs(store), [
-        'Niente si muove:\n• Alpha: audit in ritardo dal 1 dic.\n• La coda prevista per oggi 08:00 non è partita.',
-      ]);
+      const queue = 'Niente si muove:\n• La coda prevista per oggi 08:00 non è partita.';
+      fail = 'info';
+      await assert.rejects(run(0), /inbox down/);
+      assert.deepEqual(briefs(store), [queue]);
+      fail = undefined;
+      // Alone, an info stall waits its batch window (B-454-T02).
+      assert.deepEqual(await run(0), []);
+      assert.deepEqual(await run(30), ['overdue:alpha:audit']);
+      assert.deepEqual(briefs(store).sort(), ['Niente si muove:\n• Alpha: audit in ritardo dal 1 dic.', queue]);
     } finally {
       store.close();
     }
