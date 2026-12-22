@@ -48,6 +48,8 @@ const SECRET_PATTERNS: RegExp[] = [
   /\bAKIA[A-Z0-9]{16}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
+  // A JSON value to its closing quote, an escaped quote in it included.
+  /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,
   // A JSON value, also in JSON that is itself a string (\"token\": \"…\"), and one cut before its closing quote.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\*"\s*:\s*\\*")(?!\\*")(?:[^"\\]*(?:\\+[^"\\]+)*(\\*")|[^"\n]+$)/gi,
   /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}\s*[=:]\s*)\S+/g,
@@ -56,6 +58,9 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]*:)[^\s/"'`]+(@)/gi,
 ];
 
+/** The text ends after a secret's name: its value may come with the next line. */
+const NAME_LAST =
+  /(?:\b(?:Bearer|token)\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}(?:\s{0,200}[=:]|\\*"\s{0,200}:\s{0,200}\\*"?))\s{0,200}$/i;
 const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
 const QUOTE = '\\\\*["\'`]';
 const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
@@ -77,12 +82,13 @@ const HELD_BACK = 512;
 
 /**
  * B-550-T02: where `text` can be let go, at `cut` or before: never within a secret, which neither half would show to
- * be one, and never at a key's first line that is not decided yet.
+ * be one, and never after a secret's name, or a key's
+ * first line, before what follows is seen.
  */
 function safeCut(text: string, cut: number): number {
   let at = cut;
   for (let moved = true; moved;) {
-    const undecided = KEY_UNDECIDED.exec(text.slice(0, at));
+    const undecided = KEY_UNDECIDED.exec(text.slice(0, at)) ?? NAME_LAST.exec(text.slice(0, at));
     moved = !!undecided;
     if (undecided) at = undecided.index;
     for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
