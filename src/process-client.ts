@@ -11,7 +11,7 @@ export const MAX_CHILD_REQUESTS = 32;
 /** B-436-T01: reads whose concurrent identical calls share one request, retried once when late or refused. */
 const SHARED_READS: ReadonlySet<Method> = new Set<Method>(['approvals.pending']);
 /**
- * B-436-T07: calls that only read (push.key makes its key once). While one is unanswered in the child, also after its
+ * B-436-T07: calls of the nervous child that only read (push.key makes its key once). While one is unanswered in the child, also after its
  * caller timed out, the same one joins it, so a stalled child holds one place for it. The nervous child answers in order,
  * so a joined answer is never older than a write that was already answered. A write is never in this list.
  */
@@ -231,7 +231,7 @@ export class ProcessClient {
   }
   private async send(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
     if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
-    const key = JOINED_READS.has(method) ? `${method} ${JSON.stringify(params)}` : '';
+    const key = this.role === 'nervous' && JOINED_READS.has(method) ? `${method} ${JSON.stringify(params)}` : '';
     const join = () => {
       const same = this.unanswered.get(key);
       return same && this.inTime(same, method, timeoutMs).then((v) => structuredClone(v));
