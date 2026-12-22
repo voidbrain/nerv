@@ -13,6 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { exitWords, NOT_LANDED_GREEN } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
@@ -39,18 +40,19 @@ interface PrComment {
 
 /**
  * The latest "Review verdict:" comment by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
- * COLLABORATOR): APPROVE or CHANGES, and the head it names; null when there is none.
+ * COLLABORATOR): APPROVE or CHANGES, the head it names and its text; null when there is none.
  */
 function latestVerdict(
   comments: unknown,
   viewer: string | null,
-): { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null {
-  let found: { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null = null;
+  reviewers: ReadonlySet<string> = REVIEWERS,
+): { verdict: 'APPROVE' | 'CHANGES'; head: string | null; body: string } | null {
+  let found: { verdict: 'APPROVE' | 'CHANGES'; head: string | null; body: string } | null = null;
   for (const c of Array.isArray(comments) ? (comments as PrComment[]) : []) {
     const login = c?.author?.login;
     const trusted =
       (viewer !== null && typeof login === 'string' && login === viewer) ||
-      (typeof c?.authorAssociation === 'string' && REVIEWERS.has(c.authorAssociation));
+      (typeof c?.authorAssociation === 'string' && reviewers.has(c.authorAssociation));
     if (!trusted) continue;
     const body = typeof c?.body === 'string' ? c.body : '';
     // review of #2023: the verdict is the comment's first line and its head a line of its own, so a quoted older
@@ -60,9 +62,69 @@ function latestVerdict(
       found = {
         verdict: v[1] as 'APPROVE' | 'CHANGES',
         head: /^\s*head\s+([0-9a-f]{40})\s*$/m.exec(body)?.[1] ?? null,
+        body,
       };
   }
   return found;
+}
+
+const OWNER_ONLY = new Set(['OWNER']);
+/** The longest reason the River shows. */
+const REASON = 200;
+
+/**
+ * F-241-T08: a PR row of gh's list (PR_VIEW_FIELDS and `comments`) that was sent back: the newest verdict by the
+ * repository's own account says CHANGES on its current head, or GitHub's review decision asks for changes with no such
+ * approval of that head; `reason` is the verdict's first finding, null when only GitHub says so. Null when it was not.
+ * gh lists a PR's first 100 comments: with that many the newest may be missing, so they are not read. GitHub's decision
+ * names no commit here, so only an approval or GitHub itself ends it.
+ */
+export function prSentBack(row: Record<string, unknown>): { reason: string | null } | null {
+  if (String(row.state).toUpperCase() !== 'OPEN') return null;
+  const all = Array.isArray(row.comments) ? row.comments : [];
+  const review = all.length < LIST_COMMENTS ? latestVerdict(all, null, OWNER_ONLY) : null;
+  const verdict = review && review.head === row.headRefOid ? review : null;
+  if (verdict?.verdict === 'CHANGES') return { reason: firstFinding(verdict.body) };
+  return row.reviewDecision === 'CHANGES_REQUESTED' && !verdict ? { reason: null } : null;
+}
+
+/**
+ * F-241-T08: the first finding of a verdict comment (tools/post-review.mjs) as one plain sentence, for a page: the first
+ * item of its list, else the first sentence after the verdict in words ("Changes needed, two blockers."); null when
+ * there is none. No Markdown, HTML, line break or hidden character; secrets are hidden before anything is cut.
+ */
+export function firstFinding(body: string): string | null {
+  const text = redactOutput(body)
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^\s*(?:Review verdict:.*|head\s+[0-9a-f]{40}|Reviewer:.*|Findings:?)\s*$/gm, '')
+    .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '');
+  const item = /^\s*(?:\d+[.)]|[-*+])\s+(\S[^\n]*(?:\n(?!\s*(?:\d+[.)]|[-*+])\s|\s*\n)[^\n]+)*)/m.exec(text)?.[1];
+  const plain = redactOutput(
+    (item ?? text)
+      .split(/(`[^`]*`)/)
+      .map((part, i) =>
+        i % 2
+          ? part.slice(1, -1)
+          : part
+              .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+              .replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?>/gi, '')
+              .replace(/\*+|~~|^\s*[#>]+\s*/gm, ''),
+      )
+      .join('')
+      .replace(/</g, '‹')
+      .replace(/(‹[^‹>]*)>/g, '$1›')
+      .replace(/\p{Cf}/gu, '')
+      .replace(/[\p{Cc}\s]+/gu, ' ')
+      .trim(),
+  );
+  const sentences = plain
+    .replace(/^changes (?:needed|requested)\s*[:;]\s*/i, '')
+    .split(/(?<=[.!?])\s+(?=[^\p{Ll}\s])/u);
+  const said = item
+    ? sentences[0]!
+    : (sentences.find((s) => !/^(?:changes (?:needed|requested)\b|none\.?$)/i.test(s)) ?? '');
+  if (said.length <= REASON) return said || null;
+  return `${said.slice(0, REASON - 1).replace(/\s+\S*$/, '')}…`;
 }
 
 /** The open PRs the lander may take, and the ones named as failing; drafts, forks and PRs still checking stay quiet. */
@@ -352,7 +414,8 @@ export async function readPrVerdict(
   const nodes = (JSON.parse(stdout) as { data?: { repository?: { pullRequest?: { comments?: { nodes?: unknown } } } } })
     .data?.repository?.pullRequest?.comments?.nodes;
   if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${pr}`);
-  return latestVerdict(nodes, await ghViewer());
+  const found = latestVerdict(nodes, await ghViewer());
+  return found && { verdict: found.verdict, head: found.head };
 }
 
 const list = (n: number[]) => n.map((x) => `#${x}`).join(', ');

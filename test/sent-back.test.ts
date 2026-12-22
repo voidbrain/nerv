@@ -6,6 +6,7 @@ import { landingBoard } from '../src/landing-board.ts';
 import { LandingZoneReader, type LandingZoneView } from '../src/landing-zone.ts';
 import { firstFinding } from '../src/queue-land.ts';
 import { riverReturns, type ReturnBatch, type ReturnStep } from '../src/river-returns.ts';
+// @ts-expect-error a plain ES module tool without types
 import { buildComment } from '../tools/post-review.mjs';
 import { messages } from '../web/src/i18n.ts';
 
@@ -128,6 +129,7 @@ describe('F-241-T08 the first finding, as one plain sentence', () => {
   it('is the first numbered or dashed one, else the first sentence after the verdict in words', () => {
     assert.equal(of('Changes needed.\n\n- First thing.\n- Second.'), 'First thing.');
     assert.equal(of('Changes needed, one blocker. The list is empty at 390 px. More.'), 'The list is empty at 390 px.');
+    assert.equal(of('Changes needed: the title is cut. Also: more.'), 'the title is cut.');
     assert.equal(of('The list\nis empty. More.'), 'The list is empty.');
   });
   it('says none when there is none', () => {

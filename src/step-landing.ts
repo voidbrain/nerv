@@ -4,6 +4,7 @@
  * Read from the Landing zone's own gh lists (src/landing-zone.ts, kept 5 minutes): no read of its own. Plain TypeScript.
  */
 import { failedChecks, outcome, parsePrState, type PrStatus } from './pr-state.ts';
+import { prSentBack } from './queue-land.ts';
 
 /** One PR of a repository's recent list, as a step's landing reads it. */
 export interface PrLanding {
@@ -21,6 +22,8 @@ export interface PrLanding {
   train: number | null;
   /** F-238-T04: the review GitHub asks for or got; absent when gh names none. */
   review?: 'required' | 'changes' | 'approved';
+  /** F-241-T08: a review sent it back on its current head, with its first finding (null: not known); absent otherwise. */
+  sentBack?: { reason: string | null };
 }
 
 const REVIEW: Record<string, PrLanding['review']> = {
@@ -61,6 +64,7 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
     }
     const rollup = (Array.isArray(r.statusCheckRollup) ? r.statusCheckRollup : []) as Record<string, unknown>[];
     const runs = failedChecks(pr, r).filter((c) => c.url);
+    const back = prSentBack(r);
     const passed = rollup.filter((c) => !!c && typeof c === 'object' && outcome(c) === 'passed').length;
     return [
       {
@@ -73,6 +77,7 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
         mergedAt: typeof r.mergedAt === 'string' && r.mergedAt ? r.mergedAt : null,
         train: trainOf.get(pr.pr) ?? null,
         ...(REVIEW[String(r.reviewDecision)] ? { review: REVIEW[String(r.reviewDecision)]! } : {}),
+        ...(back ? { sentBack: back } : {}),
       },
     ];
   });

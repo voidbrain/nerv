@@ -74,6 +74,8 @@ export type LandingZoneView =
 
 /** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
 type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
+/** F-241-T08: with the comments, for the verdict that sent a PR back (src/queue-land.ts). */
+const LIST_FIELDS = `number,title,createdAt,mergedAt,comments,${PR_VIEW_FIELDS}`;
 const DAY_MS = 24 * 60 * 60_000;
 const CACHE_MS = 5 * 60_000;
 /** A failed read is kept too, briefly, so a down gh is not asked again at every view. */
@@ -224,7 +226,15 @@ export function landingTrains(
 /** Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes. */
 /** gh off the service's event loop. */
 const ghListAsync = async (args: string[]): Promise<string> =>
-  (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
+  (
+    await promisify(execFile)('gh', args, {
+      encoding: 'utf8',
+      env: gitCommandEnv(),
+      timeout: 20_000,
+      // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
+      maxBuffer: 64 * 1024 * 1024,
+    })
+  ).stdout;
 
 export class LandingZoneReader {
   /** B-368-T02: the gh lists are kept, not the trains: the running landers are read at every view. */
@@ -271,15 +281,7 @@ export class LandingZoneReader {
         let row: Record<string, unknown> | null = null;
         try {
           const raw: unknown = JSON.parse(
-            await this.run([
-              'pr',
-              'view',
-              String(pr),
-              '--repo',
-              `voidbrain/${repo}`,
-              '--json',
-              `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
-            ]),
+            await this.run(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`, '--json', LIST_FIELDS]),
           );
           if (raw && typeof raw === 'object' && (raw as { number?: unknown }).number === pr)
             row = raw as Record<string, unknown>;
@@ -360,7 +362,7 @@ export class LandingZoneReader {
           '--limit',
           '30',
           '--json',
-          `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
+          LIST_FIELDS,
         ]);
         const list: unknown = JSON.parse(out);
         // F-191-T13: each open train's workflow runs, for its reruns; a failed read leaves them uncounted
