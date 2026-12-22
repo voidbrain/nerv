@@ -35,7 +35,11 @@ const node = (id: string): WorkGraphNode =>
 /** A later batch of `steps` while T01's job card waits; `card` decides or ends that card before a last pass. */
 async function later(
   steps: string[],
-  { language = 'en', folder = 'Alpha' }: { language?: 'en' | 'it'; folder?: string } = {},
+  {
+    language = 'en',
+    folder = 'Alpha',
+    pushing = false,
+  }: { language?: 'en' | 'it'; folder?: string; pushing?: boolean } = {},
   card?: (store: Store, id: string) => void,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-waiting-card-'));
@@ -52,6 +56,11 @@ async function later(
         head: 'a'.repeat(40),
       },
     } as Parameters<Store['proposeCodingPr']>[0])!;
+    if (pushing) {
+      // The owner approved it and its push runs: the grant is used, and it has no result yet.
+      const { grantId } = store.ledger.decide(waiting, 'approve', 'owner');
+      store.ledger.authorize(grantId!, 'coding.push_pr', store.ledger.grantAction(grantId!)!.args);
+    }
     const queues = new QueueStore(store.db);
     const cards: StartBatchCard[] = [];
     const started: string[] = [];
@@ -96,6 +105,14 @@ async function later(
 }
 
 describe('B-516-T03 a job whose Open PR card waits holds its step for later batches', () => {
+  it('B-436-T03: an approved card whose push still runs holds the step too, and says so', async () => {
+    const en = await later(['alpha:F-001-T01'], { pushing: true });
+    assert.deepEqual([en.started, en.causes, en.approval ?? null], [[], ['in-pr'], null]);
+    assert.match(en.wait, /F-001-T01 .*f-001-t01-742ada24.*NERV is opening its PR/);
+    const it = await later(['alpha:F-001-T01'], { pushing: true, language: 'it' });
+    assert.match(it.wait, /F-001-T01 .*NERV sta aprendo la sua PR/);
+  });
+
   it('the step does not start, and the River names the waiting card (en, it)', async () => {
     const en = await later([T(1)]);
     assert.deepEqual(en.started, []);

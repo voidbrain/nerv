@@ -12,6 +12,7 @@ import { PR_LIMITS } from '../src/executors.ts';
 import { openPr } from '../src/pr-worker.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
+import { waitingJobCards } from '../src/step-taken.ts';
 import { OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { removeDir, scope } from './fixtures/teardown.ts';
 
@@ -544,6 +545,28 @@ test('B-436-T03: asking again for a PR that opened late finds that PR and leaves
     );
   } finally {
     PR_LIMITS.runMs = limits;
+    await b.close();
+  }
+});
+
+test('B-436-T03: a queue leaves a step alone while the push of its job runs or waits in line', { skip }, async () => {
+  const b = await bench();
+  try {
+    const jobs = ['f-900-t01-0a1b2c3d', 'f-900-t02-0a1b2c3d'] as const;
+    const [one, two] = [await b.card(jobs[0]), await b.card(jobs[1])];
+    const held = () => [...waitingJobCards(b.store.db, new Date()).keys()].sort();
+    const both = ['sample:F-900-T01', 'sample:F-900-T02'];
+    assert.deepEqual(held(), both, 'their cards wait for the owner');
+    const answers = [b.approve(one.approvalId), b.approve(two.approvalId)];
+    await b.until(() => b.began(jobs[0]));
+    assert.deepEqual(held(), both, 'approved, and no PR on GitHub yet');
+    b.go(jobs[0]);
+    await answers[0];
+    assert.deepEqual(held(), [both[1]]);
+    b.go(jobs[1]);
+    await answers[1];
+    assert.deepEqual(held(), []);
+  } finally {
     await b.close();
   }
 });
