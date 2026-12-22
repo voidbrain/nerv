@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-238-T11",
+  "parent": "F-238",
+  "title": "The River's lines take their queue's colour and say why they are there",
+  "goal": "The River's lines take their queue's colour and say why they are there",
+  "status": "planned",
+  "acceptance": [
+    "The owner, 2026-12-22, on the live River's lines: \"ok but all the same color?\", then \"colour per queue\"; the approved picture is bricks docs/design/river-lines/waits-on-colours.png. A queue keeps its colour by its own number; the words \"waits on\" on a card stay NERV's own",
+    "The owner, 2026-12-22: \"legend will not cover the future. minimize and dialog or skip or better, show on each line its one on hover\", then \"... but will be not legend but motivation\": at each line one or two plain lines with NERV's reason: which step waits for which, when a batch starts or what holds its queue, the finding a PR was sent back for, the checks a train failed on, why a step was skipped, which PRs a lander waits on; \"no reason given\" where NERV has none; Italian and English; on a phone a tap on the line shows it",
+    "Unit tests of each reason, a browser test over every kind of line in Italian and English with axe, and real pictures at 1440 px with a plan as large as the live one, seen by the owner"
+  ],
+  "dependsOn": [
+    "F-238-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

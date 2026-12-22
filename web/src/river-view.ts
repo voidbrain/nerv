@@ -340,6 +340,7 @@ function storedFlag(key: string): boolean {
         [openGroups]="openGroups()"
         [(groupBy)]="groupBy"
         [allLines]="dependencyLines()"
+        [waitsWords]="false"
         [returns]="returns()"
         [tools]="false"
         (openGroupsChange)="keepOpenGroups($event)"
@@ -1589,16 +1590,18 @@ export class RiverView {
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
         const h = health.get(i + 1);
         // B-520: a queue the what-if adds has no runner yet: its head says new.
-        if (i >= this.lanes()) return { name, meta: this.t().rvWhatIfNew };
+        if (i >= this.lanes()) return { name, number: i + 1, meta: this.t().rvWhatIfNew };
         const state = this.queueState(i + 1);
         const meta = [
           ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
           ...(state ? [state] : h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
         ].join(' · ');
-        return meta ? { name, meta } : name;
+        // The colour of the lines that wait for its batches goes by the queue's own number.
+        return { name, number: i + 1, ...(meta ? { meta } : {}) };
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
         name: this.queueName(names.length + i + 1),
+        number: names.length + i + 1,
         // F-185-T26: the steps the owner named for it, before it starts.
         start: [
           this.t().qfStarts.replace('{when}', this.when(r.start as number)),
