@@ -213,7 +213,7 @@ function storedFlag(key: string): boolean {
               />
             </form>
           </bx-toolbar-group>
-          <!-- The mock's one row: Find a step, Stack all, Now (bx-river's own row is left out), + Queue; no Zoom (F-238-T09). -->
+          <!-- The mock's one row: Find a step, Stack all, Now (bx-river's own row is left out), + Queue; no Zoom. -->
           <bx-toolbar-group>
             @if (wide()) {
               <ng-container [ngTemplateOutlet]="stackAll" />
@@ -353,7 +353,7 @@ function storedFlag(key: string): boolean {
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
       >
-        <!-- F-238-T04: above the now line, in place of bx-river's Landing zone. -->
+        <!-- Above the now line, in place of bx-river's Landing zone. -->
         <bx-landing-board
           bx-river-landing
           data-testid="rv-board"
@@ -501,7 +501,7 @@ function storedFlag(key: string): boolean {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
       /* 370 px leaves the River its four queues at 1440 px, a line back to a batch between them too; 320 px, the drawing's,
-         waits for the panels to be Bricks' dock (F-261-T01). */
+         waits for the panels to be Bricks' dock. */
       .rv-wrap:has(.rv-plan) {
         grid-template-columns: minmax(0, 1fr) 370px;
       }
@@ -603,7 +603,7 @@ function storedFlag(key: string): boolean {
     .rv-river ::ng-deep bx-landing-board p {
       font-size: inherit;
     }
-    /* F-238-T04: a stacked card's second line is one line: what the step is gives way, its finish never. */
+    /* A stacked card's second line is one line: what the step is gives way, its finish never. */
     .rv-river ::ng-deep bx-batch-band .bx-sc-two .bx-sc-row-state {
       flex: 0 1 auto;
     }
