@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-436-T07",
+  "parent": "B-436",
+  "title": "A page whose read times out after 5 seconds shows the raw error instead of waiting and trying again",
+  "goal": "A page whose read times out after 5 seconds shows the raw error instead of waiting and trying again",
+  "status": "planned",
+  "acceptance": [
+    "Found with B-436-T06, 2026-12-22: a read the service gives up on after 5000 ms (-32001) still reaches the page as 'The service answered (400): nervous … timed out after 5000 ms; outcome may be unknown.' A failing test first: a GET that times out is answered so that the page waits and tries again by itself, as B-436-T06 does for the full queue, with the same plain words in English and Italian. A write that times out is never repeated and still says that its outcome is not known. A read that keeps timing out says so after a while instead of waiting without an end."
+  ],
+  "dependsOn": [
+    "B-436-T06"
+  ],
+  "resources": [
+    "src/server.ts",
+    "web/src/session.ts",
+    "test/live-feed.test.ts",
+    "docs/work/tasks/B-436-T07.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
