@@ -176,12 +176,12 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(decide('Task', { subagent_type: 'general-purpose' }).permissionDecision, 'deny');
       assert.equal(decide('Workflow', { script: 'x' }).permissionDecision, 'deny');
       assert.equal(decide('Workflow', { subagent_type: 'Explore' }).permissionDecision, 'deny');
-    // Some built-in skills (code-review, review) run in a helper of their own, with no Agent call, and the call does not
-    // say which: every skill is refused, in words of its own.
-    const skill = decide('Skill', { skill: 'code-review' });
-    assert.equal(skill.permissionDecision, 'deny');
-    assert.match(skill.permissionDecisionReason, /^Skills cannot run in a NERV job/);
-    assert.equal(decide('Skill', { skill: 'x', subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Some built-in skills (code-review, review) run in a helper of their own, with no Agent call, and the call does not
+      // say which: every skill is refused, in words of its own.
+      const skill = decide('Skill', { skill: 'code-review' });
+      assert.equal(skill.permissionDecision, 'deny');
+      assert.match(skill.permissionDecisionReason, /^Skills cannot run in a NERV job/);
+      assert.equal(decide('Skill', { skill: 'x', subagent_type: 'Explore' }).permissionDecision, 'deny');
     },
   );
 

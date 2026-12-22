@@ -449,6 +449,30 @@ export function jobReadHookOutput(tool: unknown, input: unknown, worktree: strin
   };
 }
 
+/** B-561: the tools of the `claude` CLI that start a helper agent; `Task` is Agent's name before Claude Code 2.1.63. */
+export const HELPER_TOOLS = ['Agent', 'Task', 'Workflow', 'Skill'] as const;
+
+/**
+ * B-561 (owner 2026-12-22): the `PreToolUse` decision for a helper: only Explore, the search helper, starts. An
+ * allow-list, so a new built-in, project or plugin type stays refused. Workflow starts helpers of its own, and so do some
+ * built-in skills (code-review, review), with no Agent call; a Skill call does not say which, so every skill is refused.
+ */
+export function jobHelperHookOutput(tool: unknown, input: unknown) {
+  const ok =
+    (tool === 'Agent' || tool === 'Task') && (input as { subagent_type?: unknown } | null)?.subagent_type === 'Explore';
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: ok ? ('allow' as const) : ('deny' as const),
+      permissionDecisionReason: ok
+        ? 'Explore, the search helper.'
+        : tool === 'Skill'
+          ? 'Skills cannot run in a NERV job, since some start a helper of their own: do this work yourself.'
+          : 'A NERV job starts only the Explore helper (Agent with subagent_type Explore): do this work yourself.',
+    },
+  };
+}
+
 /** The `PreToolUse` decision for a Bash call, in the shape Claude Code reads from a hook. */
 export function jobHookOutput(command: unknown, worktree: string) {
   const v =
@@ -476,6 +500,11 @@ export function jobCliSettings(worktree: string): string {
         // B-377: the same hook keeps Read, Glob and Grep inside the worktree.
         {
           matcher: READ_TOOLS.join('|'),
+          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
+        },
+        // B-561: and starts no helper but Explore.
+        {
+          matcher: HELPER_TOOLS.join('|'),
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
         },
       ],

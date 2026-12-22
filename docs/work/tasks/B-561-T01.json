@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed, after the probe showed that the job hook can hold the allow-list. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 2
   },
   "category": "code",
   "prs": [],

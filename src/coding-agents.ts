@@ -170,10 +170,30 @@ const tokensIn = (u: Record<string, unknown>): number | null => {
   return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
 };
 
+/**
+ * B-561: a Claude result's `usage` leaves its helpers' tokens out; `modelUsage`, one entry per model, has them. The sum
+ * of those entries, in `usage`'s names; a count one entry lacks is left out (unknown). Without them, `usage` itself.
+ */
+function claudeUsage(result: Record<string, unknown>): Record<string, unknown> {
+  const models = Object.values((result.modelUsage ?? {}) as Record<string, Record<string, unknown>>);
+  if (!models.length) return (result.usage ?? {}) as Record<string, unknown>;
+  const names = {
+    input_tokens: 'inputTokens',
+    output_tokens: 'outputTokens',
+    cache_read_input_tokens: 'cacheReadInputTokens',
+    cache_creation_input_tokens: 'cacheCreationInputTokens',
+  };
+  return Object.fromEntries(
+    Object.entries(names)
+      .filter(([, name]) => models.every((m) => count(m[name]) !== null))
+      .map(([key, name]) => [key, models.reduce((sum, m) => sum + (m[name] as number), 0)]),
+  );
+}
+
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
     const j = JSON.parse(stdout.trim()) as Record<string, unknown>;
-    const usage = (j.usage ?? {}) as Record<string, unknown>;
+    const usage = claudeUsage(j);
     const tokens =
       num(usage.input_tokens) +
       num(usage.output_tokens) +
