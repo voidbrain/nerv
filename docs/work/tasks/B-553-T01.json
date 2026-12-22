@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-553-T01",
+  "parent": "B-553",
+  "title": "Write the branch's entry and then the worktree's HEAD log when a run's commits are taken",
+  "goal": "Write the branch's entry and then the worktree's HEAD log when a run's commits are taken",
+  "status": "implemented",
+  "acceptance": [
+    "test/job-worktree-sweep.test.ts, committed first and failing without the fix: the sweep removes a landed job's worktree and keeps the dirty, used, interrupted, never committed and open PR ones",
+    "2026-12-22, implemented: when it takes a run's commits, NERV writes the branch's log first (a commit entry, or a reset when the run made none) and the worktree's HEAD log last, so a stop between the two leaves a worktree the sweep keeps. Never-committed jobs stay, with and without the change (tried with a copy of the live database). Lands with the sweep that reads the job database (B-501-T01, F-262-T01)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "test/job-worktree-sweep.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-501-T01",
+      "kind": "distinct",
+      "why": "this step keeps the git logs a landed job leaves; B-501-T01 turns on the sweep that reads them"
+    }
+  ]
+}

@@ -311,6 +311,41 @@ for (const f of localArchives) {
     );
   }
 }
+// B-219: two entries added at the same place merge without a conflict and the lines they share are kept once, so the
+// first loses its details block and the second holds the closing lines of both. An entry with an Issue table has one
+// details block (older formats may have none); no entry has two "Next action" lines or two Opened rows.
+function splitEntries(text) {
+  const own = text.replace(/^ {0,3}(`{3,}(?!.*`)|~{3,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*$/gm, ''); // a code block is text
+  return own.split(/^(?=#{2,3} )/m).flatMap((entry) => {
+    const id = /^### ([BF]-\d+)\s*$/m.exec(entry.split('\n')[0])?.[1];
+    if (!id) return [];
+    const count = (line) => entry.match(line)?.length ?? 0;
+    const opens = count(/^<details>/gm),
+      closes = count(/^<\/details>/gm),
+      next = count(/^\*\*Next action \/ closure evidence:\*\*/gm),
+      opened = count(/^\| Opened \|/gm);
+    const signs = [
+      (opens !== closes || opens > 1 || (!opens && count(/^\| \*\*Issue\*\* \|/gm))) &&
+        `${opens} details blocks${opens === closes ? '' : `, ${closes} closed`}`,
+      next > 1 && `${next} "Next action" lines`,
+      opened > 1 && `${opened} Opened rows`,
+    ].filter(Boolean);
+    return signs.length ? [`${id}: ${signs.join(', ')}`] : [];
+  });
+}
+// what the default branch already holds is named, not failed; so is everything when that branch cannot be read
+const readable = Boolean(git('rev-parse', '--verify', '--quiet', `${base}^{commit}`));
+const splitBefore = new Set(published.flatMap((file) => splitEntries(git('show', `${base}:${file}`) ?? '')));
+for (const f of localArchives) {
+  const found = splitEntries(readFileSync(new URL(f, archiveDir), 'utf8'));
+  const repair = `A merge of entries added at the same place moved lines from one into the next: rebuild that region from each side's own additions (git show <parent>:docs/archive/${f} for both parents of the merge), keeping every line (B-219)`;
+  const added = readable ? found.filter((x) => !splitBefore.has(x)) : [];
+  assert(!added.length, `docs/archive/${f}: ${added.join('; ')}. ${repair}`);
+  if (found.length)
+    warnings.push(
+      `docs/archive/${f}, ${readable ? `already on ${branch}` : 'not compared'}: ${found.join('; ')}. ${repair}`,
+    );
+}
 // "this PR" in a line already on the default branch is a placeholder its PR left behind: once merged, a record names
 // the PR (#N) instead, or nobody knows which change it meant and the record waits for a closure no one reconciles.
 const mainBacklog = new Set(mainText.split('\n'));
@@ -373,7 +408,7 @@ for (let i = 0; i < headings.length; i++) {
   const tokens = Math.ceil(body.length / 4);
   if (tokens > recordBudget)
     warnings.push(
-      `${id}: about ${tokens.toLocaleString('en')} tokens, over the ${recordBudget.toLocaleString('en')}-token record budget (rules.budgets.record): move evidence older than the last reconciliation to the step's evidence field (docs/work/tasks/<step>.json, entries date, text, link; BACKLOG-RULES, "Record and evidence requirements")`,
+      `${id}: about ${tokens.toLocaleString('en')} tokens, over the ${recordBudget.toLocaleString('en')}-token record budget (rules.budgets.record): move evidence older than the last reconciliation to the step's evidence field (docs/work/tasks/<step>.json, entries date, text, link; not before your solution's coordinator accepts it, Harness upgrade note 14-13; BACKLOG-RULES, "Record and evidence requirements")`,
     );
 }
 // F-137-T01 (nerv docs/decisions/workshop-v2.md §7): a fenced proposals block in a record source or a document a task
@@ -428,11 +463,13 @@ const checkProposals = (file, text) => {
   }
 };
 // F-155-T02: a step's evidence ({ date, text, link? }) and results ({ date, by, kind: owner | live, result, link? }) are
-// dated JSON entries, at most 200 of each, with the limits work-items.mjs (taskCatalog) has.
+// dated JSON entries, at most 200 of each, with the limits work-items.mjs (taskCatalog) has. F-155-T06: so is its PR and
+// landing history ({ date, text, pr?, train?, commit? }).
 const proofProblems = [];
 const PROOF = {
   evidence: { keys: ['date', 'text', 'link'], texts: ['text'] },
   results: { keys: ['date', 'by', 'kind', 'result', 'link'], texts: ['by', 'result'] },
+  history: { keys: ['date', 'text', 'pr', 'train', 'commit'], texts: ['text'] },
 };
 const checkProof = (id, task) => {
   for (const [field, { keys, texts }] of Object.entries(PROOF)) {
@@ -453,6 +490,13 @@ const checkProof = (id, task) => {
         if (!filled(e[k])) proofProblems.push(`${at} needs ${k}`);
         else if (e[k].length > 2000) proofProblems.push(`${at} ${k} is over 2000 characters`);
       if (field === 'results' && !['owner', 'live'].includes(e.kind)) proofProblems.push(`${at} kind is owner or live`);
+      if (field === 'history') {
+        for (const k of ['pr', 'train'])
+          if (e[k] !== undefined && !(Number.isSafeInteger(e[k]) && e[k] > 0))
+            proofProblems.push(`${at} ${k} is a PR number`);
+        if (e.commit !== undefined && !/^[0-9a-f]{7,40}$/.test(e.commit))
+          proofProblems.push(`${at} commit is a commit id`);
+      }
       if (e.link !== undefined && (!filled(e.link) || /\s/.test(e.link)))
         proofProblems.push(`${at} link is one path or URL`);
       else if (e.link?.length > 500) proofProblems.push(`${at} link is over 500 characters`);
@@ -549,7 +593,7 @@ assert(!proposalProblems.length, proposalProblems.join('\n'));
 checkProofGrows();
 assert(!proofProblems.length, proofProblems.join('\n'));
 // F-145-T02: a UI step (capability ui) of a feature whose record names a mock, once implemented, verified or closed,
-// names in one evidence entry (an acceptance entry, a prs note or its review) the words side-by-side, an existing image
+// names in one evidence entry (an acceptance or evidence entry, a prs note or its review) the words side-by-side, an existing image
 // under the mock's docs/design/<feature>/ folder and the mock's picture (BACKLOG-RULES, "Approved mocks").
 const mockProblems = [];
 const mocks = new Map();
@@ -577,9 +621,15 @@ if (mocks.size && existsSync(taskDir))
     const { pictures, approved } = mocks.get(task?.parent) ?? {};
     if (!pictures || !task.capabilities?.includes?.('ui')) continue;
     if (!['implemented', 'verified', 'closed'].includes(task.status)) continue;
-    const entries = [...(task.acceptance ?? []), ...(task.prs ?? []).map((p) => p?.note), task.review].filter(
-      (v) => typeof v === 'string',
-    );
+    const entries = [
+      ...(task.acceptance ?? []),
+      ...(task.prs ?? []).map((p) => p?.note),
+      task.review,
+      // F-155-T05: an evidence entry's text and link count as one entry; its date counts when the text names no day
+      ...(task.evidence ?? []).map((e) =>
+        [/\b\d{4}-\d{2}-\d{2}\b/.test(e.text) ? '' : e.date, e.text, e.link].filter(Boolean).join(' '),
+      ),
+    ].filter((v) => typeof v === 'string');
     // review of #478: the day the step reached its status (the latest day in an entry naming Implemented, Verified or
     // Closed); a step that got there before the mock was approved, or names no such day, needs no side-by-side
     const reached = entries
@@ -603,7 +653,7 @@ if (mocks.size && existsSync(taskDir))
     );
     if (!shown)
       mockProblems.push(
-        `${task.id}: a UI step of ${task.parent} with a mock, ${task.status}, names no side-by-side screenshot beside ${pictures.join(' or ')} in its evidence: add an acceptance entry with the words side-by-side, the screenshot's path under ${folder} and the mock's path (BACKLOG-RULES, "Approved mocks")`,
+        `${task.id}: a UI step of ${task.parent} with a mock, ${task.status}, names no side-by-side screenshot beside ${pictures.join(' or ')} in its evidence: add an evidence or acceptance entry with the words side-by-side, the screenshot's path under ${folder} and the mock's path (BACKLOG-RULES, "Approved mocks")`,
       );
   }
 assert(!mockProblems.length, mockProblems.join('\n'));

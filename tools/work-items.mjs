@@ -1691,6 +1691,7 @@ function readCatalog(root, config, edits, at) {
       'proposals', // F-137-T01: <path>.md#<anchor>, validated by check:backlog
       'evidence', // F-155-T02: [{ date, text, link? }], append only (check:backlog)
       'results', // F-155-T02: [{ date, by, kind: owner | live, result, link? }], append only (check:backlog)
+      'history', // F-155-T06: [{ date, text, pr?, train?, commit? }], append only (check:backlog)
     ];
     if (
       Object.keys(t).some((k) => !allowed.includes(k)) ||
@@ -1808,10 +1809,12 @@ function readCatalog(root, config, edits, at) {
     if (t.review !== undefined && (typeof t.review !== 'string' || !t.review.trim() || t.review.length > 2000))
       throw Error('Invalid review: ' + file);
     // F-155-T02: what proves the step (evidence) and what the owner or a live run found (results), dated entries kept on
-    // the step in place of docs/archive/evidence-<year>.md and the Markdown result pages.
+    // the step in place of docs/archive/evidence-<year>.md and the Markdown result pages. F-155-T06: and its PR and landing
+    // history.
     for (const [field, keys, texts] of [
       ['evidence', ['date', 'text', 'link'], ['text']],
       ['results', ['date', 'by', 'kind', 'result', 'link'], ['by', 'result']],
+      ['history', ['date', 'text', 'pr', 'train', 'commit'], ['text']],
     ])
       if (
         t[field] !== undefined &&
@@ -1827,12 +1830,14 @@ function readCatalog(root, config, edits, at) {
               new Date(e.date).toISOString().slice(0, 10) !== e.date ||
               texts.some((k) => typeof e[k] !== 'string' || !e[k].trim() || e[k].length > 2000) ||
               (field === 'results' && !['owner', 'live'].includes(e.kind)) ||
+              [e.pr, e.train].some((n) => n !== undefined && !(Number.isSafeInteger(n) && n > 0)) ||
+              (e.commit !== undefined && !/^[0-9a-f]{7,40}$/.test(e.commit)) ||
               (e.link !== undefined &&
                 (typeof e.link !== 'string' || !e.link || e.link.length > 500 || /\s/.test(e.link))),
           ))
       )
         throw Error(
-          `Invalid ${field} (up to 200 dated entries ${keys.join(', ')}; link optional, up to 500 characters; texts up to 2,000): ${file}`,
+          `Invalid ${field} (up to 200 dated entries ${keys.join(', ')}; link, pr, train and commit optional; a link up to 500 characters, texts up to 2,000): ${file}`,
         );
     // Step evidence never stands in for the record's own: the labels check-backlog reads at record level are refused.
     if (
@@ -1979,7 +1984,7 @@ function assertNewIdsFree(root, config) {
       '--limit',
       '200',
       '--json',
-      'number,headRefName,baseRefName,isCrossRepository,files',
+      'number,headRefName,headRefOid,baseRefName,isCrossRepository,files',
     ],
     {
       cwd: root,
@@ -1999,7 +2004,7 @@ function assertNewIdsFree(root, config) {
       process.stderr.write('! work-items check could not list open PRs: their IDs were not compared.\n');
     return;
   }
-  const mine = new Set(added.map((f) => f.split('/').pop()));
+  const mine = new Map(added.map((f) => [f.split('/').pop(), f]));
   const stackedOn = new Set();
   // a branch name names a PR of this repository only (a fork's main is not ours); the chain ends at the default branch
   const own = prs.filter((pr) => !pr.isCrossRepository);
@@ -2010,6 +2015,18 @@ function assertNewIdsFree(root, config) {
     stackBase = pr.baseRefName
   )
     stackedOn.add(pr.number);
+  // B-217: a file that is already in the history this PR shares with the other one is the same record, whichever of the
+  // two was built on the other: no clash. In CI HEAD is a merge commit, so this PR's head comes from the event. A head
+  // git does not have here (not fetched) cannot be compared: it keeps the clash.
+  const head = event?.head?.sha ?? 'HEAD';
+  const unknown = [];
+  const shares = (pr) => {
+    // --all: once both have merged the default branch there are two merge bases, and one of them lacks the file
+    const from = pr.headRefOid ? git('merge-base', '--all', head, pr.headRefOid) : null;
+    if (from?.status !== 0) unknown.push(pr.number);
+    const bases = from?.status === 0 ? from.stdout.trim().split('\n') : [];
+    return (name) => bases.some((base) => git('cat-file', '-e', `${base}:${mine.get(name)}`).status === 0);
+  };
   const clashes = prs
     .filter(
       (pr) =>
@@ -2018,26 +2035,26 @@ function assertNewIdsFree(root, config) {
         !pr.headRefName?.startsWith('train/') &&
         !stackedOn.has(pr.number),
     )
-    .map((pr) => ({
-      pr: pr.number,
-      ids: [
-        ...new Set(
-          (pr.files ?? [])
-            .map((f) =>
-              String(f.path ?? '')
-                .split('/')
-                .pop(),
-            )
-            .filter((name) => mine.has(name))
-            .map((name) => name.replace(/\.(md|json)$/, '')),
-        ),
-      ],
-    }))
+    .map((pr) => {
+      const same = (pr.files ?? [])
+        .map((f) =>
+          String(f.path ?? '')
+            .split('/')
+            .pop(),
+        )
+        .filter((name) => mine.has(name));
+      const shared = same.length ? shares(pr) : null;
+      const own = same.filter((name) => !shared(name)).map((name) => name.replace(/\.(md|json)$/, ''));
+      return { pr: pr.number, ids: [...new Set(own)] };
+    })
     .filter((c) => c.ids.length);
   if (clashes.length)
     throw Error(
       clashes.map((c) => `${c.ids.join(', ')}: also added by open PR #${c.pr}`).join('; ') +
-        '; renumber to the next free ID (node tools/new.mjs takes it)',
+        '; renumber to the next free ID (node tools/new.mjs takes it)' +
+        (unknown.length
+          ? `; git does not have the commits of #${unknown.join(', #')} here (git fetch): if one of the two PRs was built on the other, set the later PR's base to the earlier PR's branch instead of renumbering`
+          : ''),
     );
 }
 // F-140-T01 (review): a coordinator below 13, or one reading a stamp below 13, takes an unset views as "committed" and

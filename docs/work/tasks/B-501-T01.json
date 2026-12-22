@@ -7,10 +7,11 @@
   "status": "implemented",
   "acceptance": [
     "A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. The failing test is committed first and kept unchanged.",
-    "2026-12-22, implemented with the Harness's sweep (project-harness:B-200) on NERV's job database. NERV now writes the job's HEAD log and a commit entry in its branch's log when it takes a run's commits: since B-452-T03 both were lost, so a landed job looked active and without commits. test/job-worktree-sweep.test.ts, failing first: landed goes; dirty, in use, interrupted, never committed and open PR stay. Replaces the tool of #2255"
+    "2026-12-22, implemented with the Harness's sweep (project-harness:B-200) on NERV's job database. The logs a landed job needs are B-553-T01. test/job-worktree-sweep.test.ts, failing first: landed goes; dirty, in use, interrupted, never committed and open PR stay. Replaces the tool of #2255"
   ],
   "dependsOn": [
-    "F-262-T01"
+    "F-262-T01",
+    "B-553-T01"
   ],
   "resources": [
     "src/coding-job.ts",
