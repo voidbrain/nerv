@@ -1728,6 +1728,17 @@ describe(
       assert.equal(step(h).note, 'Already fixed on main');
     });
 
+    it('a changelog entry beside the test is not the fix', async () => {
+      for (const entry of ['changelog/unreleased/B-001.md', 'CHANGELOG.md']) {
+        const h = await run({
+          agentCommits: [{ 'test/invented.test.ts': 'fails\n', [entry]: 'fixed\n' }],
+          agentMarks: later,
+        });
+        assert.equal(job(h).cause, 'fix-missing', entry);
+        assert.equal(h.opened.length, 0, entry);
+      }
+    });
+
     const opens = async (options: Parameters<typeof setup>[0]) => {
       const h = await run({ agentMarks: { ...later, note: 'Done' }, ...options });
       assert.equal(job(h).cause, null, 'not sent back');
