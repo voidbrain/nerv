@@ -18,7 +18,8 @@ import {
  * F-110-T02: the hours and the mode (apply, or notify only) come from the saved policy's schedule, read on every tick
  * (defaults 20:00, 03:00, 08:00–23:00). Times are in the configured time zone.
  * B-526: the announced update and the day of the last check are saved, so a restart before the apply hour keeps them. At
- * the apply hour main is read again and its newest revision with a green CI is applied, PRs merged since included.
+ * the apply hour main is read again and its newest revision with a green CI is applied, PRs merged since included. An
+ * apply hour missed by more than a short grace is not caught up: the update moves to the next one and the owner is told.
  */
 export { isQuietHour };
 
@@ -27,6 +28,10 @@ export interface UpdateSchedulerSettings {
   language: 'en' | 'it';
   target: string;
 }
+
+/** How late an update may still apply: a restart or a short sleep over the apply hour. */
+const APPLY_GRACE_MS = 10 * 60_000;
+const DAY_MS = 86_400_000;
 
 const CHECK_LABEL = 'The daily update check';
 export interface UpdateSchedulerDeps {
@@ -51,6 +56,8 @@ export interface ScheduledUpdate {
   revision: string;
   channel: UpdateChannel;
   applyAt: string;
+  /** B-526: the nights the owner's "wait" added; each allows applyAt one more day ahead. */
+  waits?: number;
 }
 
 /** B-526: what a restart must not lose. */
@@ -76,7 +83,14 @@ export function updateScheduleFile(path: string): SavedUpdateScheduleStore {
         const valid = s && /^[0-9a-f]{40}$/.test(s.revision) && Number.isFinite(Date.parse(s.applyAt));
         return {
           ...(valid
-            ? { scheduled: { revision: s.revision, channel: parseUpdateChannel(s.channel), applyAt: s.applyAt } }
+            ? {
+                scheduled: {
+                  revision: s.revision,
+                  channel: parseUpdateChannel(s.channel),
+                  applyAt: s.applyAt,
+                  ...(Number.isInteger(s.waits) ? { waits: s.waits } : {}),
+                },
+              }
             : {}),
           ...(typeof v.lastCheckDay === 'string' ? { lastCheckDay: v.lastCheckDay } : {}),
         };
@@ -197,6 +211,19 @@ export function postponedText(s: ScheduledUpdate, timeZone: string, language: 'e
     : `⏸ Alright, waiting: update ${rev7(s.revision)} postponed to ${at}.`;
 }
 
+function movedText(s: ScheduledUpdate, timeZone: string, language: 'en' | 'it'): string {
+  const at = when(s.applyAt, timeZone, language);
+  return language === 'it'
+    ? `🔄 Aggiornamento ${rev7(s.revision)} non applicato all'ora prevista. Lo applico ${at} salvo tu dica "aspetta".`
+    : `🔄 Update ${rev7(s.revision)} was not applied at its planned time. Applying ${at} unless you say "wait".`;
+}
+
+function unsavedText(s: ScheduledUpdate, reason: string, language: 'en' | 'it'): string {
+  return language === 'it'
+    ? `⚠️ Aggiornamento ${rev7(s.revision)} non applicato: il suo orario non si può salvare (${reason}). NERV riprova ogni minuto.`
+    : `⚠️ Update ${rev7(s.revision)} not applied: its schedule could not be saved (${reason}). NERV tries again every minute.`;
+}
+
 function applyingText(s: ScheduledUpdate, language: 'en' | 'it'): string {
   return language === 'it'
     ? `🔄 Applico l'aggiornamento ${rev7(s.revision)} (${s.channel}) adesso: backup, prova, installazione, verifica e riavvio.`
@@ -281,6 +308,7 @@ export class AutoUpdateScheduler {
   private lastCheckDay: string | undefined;
   private notified: string | undefined;
   private running = false;
+  private unsavedTold = false;
   private readonly deps: UpdateSchedulerDeps;
 
   constructor(deps: UpdateSchedulerDeps) {
@@ -295,6 +323,22 @@ export class AutoUpdateScheduler {
     this.deps.saved?.save({ ...(scheduled ? { scheduled } : {}), ...(lastCheckDay ? { lastCheckDay } : {}) });
     this.scheduled = scheduled;
     this.lastCheckDay = lastCheckDay;
+  }
+
+  /** Before anything is announced or read at the apply hour: a schedule that cannot be saved is told to the owner once. */
+  private async checkSaved(scheduled: ScheduledUpdate, language: 'en' | 'it'): Promise<void> {
+    try {
+      this.keep(scheduled);
+      this.unsavedTold = false;
+    } catch (error) {
+      if (!this.unsavedTold) {
+        await this.deps.notify(
+          unsavedText(scheduled, error instanceof Error ? error.message : String(error), language),
+        );
+        this.unsavedTold = true;
+      }
+      throw error;
+    }
   }
 
   state(): { scheduled: ScheduledUpdate | undefined; lastCheckDay: string | undefined } {
@@ -319,7 +363,11 @@ export class AutoUpdateScheduler {
     const { timeZone, language } = this.deps.settings();
     const { applyHour } = this.schedule();
     const from = new Date(Math.max(now.getTime(), Date.parse(this.scheduled.applyAt)));
-    const scheduled = { ...this.scheduled, applyAt: nextApplyWindow(from, timeZone, applyHour).toISOString() };
+    const scheduled = {
+      ...this.scheduled,
+      applyAt: nextApplyWindow(from, timeZone, applyHour).toISOString(),
+      waits: (this.scheduled.waits ?? 0) + 1,
+    };
     this.keep(scheduled);
     return { postponed: true, reply: postponedText(scheduled, timeZone, language) };
   }
@@ -344,14 +392,21 @@ export class AutoUpdateScheduler {
       this.notified = cancelled.revision;
       await this.deps.notify(cancelledText(cancelled, language));
     }
-    if (this.scheduled && now.getTime() >= Date.parse(this.scheduled.applyAt)) {
-      if (isQuietHour(local.hour, schedule)) {
-        // A window missed while the service was down is never caught up during the day.
-        const applyAt = nextApplyWindow(now, timeZone, schedule.applyHour).toISOString();
-        this.keep({ ...this.scheduled, applyAt });
-        return { action: 'postponed', applyAt };
-      }
+    const late = this.scheduled ? now.getTime() - Date.parse(this.scheduled.applyAt) : undefined;
+    // Further ahead than an announcement and the owner's waits can put it: saved while the clock was wrong.
+    const stale = late !== undefined && -late > (2 + (this.scheduled?.waits ?? 0)) * DAY_MS;
+    if (this.scheduled && late !== undefined && (late >= 0 || stale)) {
       const announced = this.scheduled;
+      await this.checkSaved(announced, language);
+      if (stale || late > APPLY_GRACE_MS || isQuietHour(local.hour, schedule)) {
+        // A window missed while the service was down is never caught up: the owner first has time to say "wait".
+        const applyAt = nextApplyWindow(now, timeZone, schedule.applyHour).toISOString();
+        const moved: ScheduledUpdate = { revision: announced.revision, channel: announced.channel, applyAt };
+        await this.deps.notify(movedText(moved, timeZone, language));
+        // A "wait" said while the notice is written has moved the update already: it wins.
+        if (this.scheduled === announced) this.keep(moved);
+        return { action: 'postponed', applyAt: this.scheduled.applyAt };
+      }
       const refused = (revision: string, reason: string): AutoUpdateEvaluation => ({
         outcome: 'refused',
         enabled: true,
@@ -447,7 +502,9 @@ export class AutoUpdateScheduler {
           revision: availability.availableRevision,
           channel: availability.channel,
           // B-526: a newer revision never comes sooner than the night the owner's "wait" chose.
-          applyAt: this.scheduled && this.scheduled.applyAt > next ? this.scheduled.applyAt : next,
+          ...(this.scheduled && this.scheduled.applyAt > next
+            ? { applyAt: this.scheduled.applyAt, waits: this.scheduled.waits }
+            : { applyAt: next }),
         };
         this.keep(scheduled);
         await this.deps.notify(announceText(scheduled, timeZone, language));

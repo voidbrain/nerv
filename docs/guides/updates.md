@@ -66,6 +66,7 @@ Automatic updates are off by default. `nerv update-policy on|off|status` turns t
 - **Which revision:** the newest one on main whose CI is green when the update applies, so PRs merged after the check go in too. A revision whose CI is still running or failed is never installed. If no newer revision is green, or GitHub cannot be read, nothing is installed; NERV gives the reason and tries again the next night.
 - **"wait":** it moves the whole update by one night, late PRs included. Say it again for one more night.
 - **After a restart:** the announced update and your "wait" are kept (`~/.nerv/update-schedule.json`). If a manual update has already installed everything, the night's update is dropped.
+- **If the hour is missed:** when NERV was off at the apply hour and comes back more than 10 minutes later, it installs nothing then. The update moves to the next apply hour, and NERV tells you the new time so you can still say "wait".
 - **Nothing announced, nothing applied:** if the check found the base up to date, PRs merged later wait for the next check.
 
 ## Other bases
