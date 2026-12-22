@@ -127,6 +127,44 @@ describe('F-257-T01: a failed sortie is sent again', () => {
     });
   });
 
+  it('a retry approved but not run yet still counts, until its approval can no longer run it', async () => {
+    await withStore(async (store) => {
+      const first = await failedMail(store);
+      const second = (await store.retrySortie(first))!;
+      // NERV stops between the approval and the action: the grant is there, unused, and the sortie closes as failed.
+      store.ledger.decide(second.approvalId!, 'approve', 'owner');
+      store.ledger.close(second.sortieId, 'failed');
+      await assert.rejects(
+        store.retrySortie(first),
+        /already sent again/,
+        'a second tap on the first card still sends',
+      );
+      store.db
+        .prepare('UPDATE grants SET expires=? WHERE action_id IN (SELECT id FROM actions WHERE sortie_id=?)')
+        .run('2020-01-01T00:00:00.000Z', second.sortieId);
+      assert.ok((await store.retrySortie(first))!.approvalId);
+    });
+    await withStore(async (store) => {
+      const first = await failedMail(store);
+      const second = (await store.retrySortie(first))!;
+      store.ledger.decide(second.approvalId!, 'approve', 'owner');
+      store.ledger.withdraw(second.approvalId!, 'reject', 'owner');
+      store.ledger.close(second.sortieId, 'failed');
+      assert.ok((await store.retrySortie(first))!.approvalId, 'a grant taken back runs nothing');
+    });
+  });
+
+  it('a refusal that reaches the owner as a card says that it is a repeat too', async () => {
+    await withStore(async (store) => {
+      const first = await failedMail(store);
+      // The owner's Scrolls refuse the tool now, and send every refusal to the owner.
+      Object.assign(store.ledger.policy, { deny: ['gmail.send'], maxRejects: 0 });
+      const retry = (await store.retrySortie(first))!;
+      assert.equal(retry.outcome, 'approval');
+      assert.match(waiting(store, retry.sortieId).reason, /^Repeat: attempt 2 of S-.*Reject limit reached/);
+    });
+  });
+
   it("goes through every action's checks: a lane's start is refused, a click is bound to the tab open now", async () => {
     await withStore(
       async (store) => {
