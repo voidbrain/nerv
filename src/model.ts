@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { CLOUD_MODELS, type CloudModel } from './cloud-models.ts';
+import { CLOUD_MODELS, DEFAULT_OPUS, type CloudModel } from './cloud-models.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
@@ -420,7 +420,7 @@ export function validateModels(value: unknown): Models {
       throw new Error(`Invalid models.cloud.effort: one of ${EFFORT_LEVELS.join(', ')}.`);
     out.cloud = {
       provider: 'anthropic',
-      model: (c.model as string | undefined) ?? 'claude-opus-5-5',
+      model: (c.model as string | undefined) ?? DEFAULT_OPUS,
       enabled: c.enabled,
       ...(c.monthlyLimitEur !== undefined ? { monthlyLimitEur: c.monthlyLimitEur as number } : {}),
       ...(c.eurPerUsd !== undefined ? { eurPerUsd: c.eurPerUsd as number } : {}),

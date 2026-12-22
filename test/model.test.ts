@@ -66,7 +66,7 @@ const claude = (text: string, stop = 'end_turn') => ({
   usage: { input_tokens: 3, output_tokens: 2 },
 });
 
-test('model config: S² must be on this machine, Umbilical is off unless enabled and defaults to Opus 5.5', () => {
+test('model config: S² must be on this machine, Umbilical is off unless enabled and defaults to Opus 5.6', () => {
   assert.deepEqual(validateModels(undefined), {});
   assert.deepEqual(validateModels({ local: { baseUrl: 'http://127.0.0.1:11434/v1/', model: 'gemma' } }).local, {
     baseUrl: 'http://127.0.0.1:11434/v1',
@@ -308,7 +308,7 @@ test(
       );
       const doctor = JSON.stringify(await (await fetch(base + '/api/doctor', { headers })).json());
       assert.match(doctor, /configured \(gemma\)/);
-      assert.match(doctor, /enabled \(claude-opus-5-5\)/);
+      assert.match(doctor, /enabled \(claude-opus-5-6\)/);
       assert.ok(!doctor.includes(KEY));
       assert.throws(() => authorize('interface', 'coordinator', 'model.complete'));
       // One model call; doctor's read of the model list (F-037, GET /api/tags) is not a model call.
@@ -341,7 +341,7 @@ test('roles pick a route and model per role; Casper stays on the local route', (
   });
   assert.deepEqual(models.roles, { misato: { route: 'cloud' }, casper: { model: 'gemma4:e2b-it-q4_K_M' } });
   assert.equal(forRole(models, 'casper').local?.model, 'gemma4:e2b-it-q4_K_M');
-  assert.equal(forRole(models, 'casper').cloud?.model, 'claude-opus-5-5');
+  assert.equal(forRole(models, 'casper').cloud?.model, 'claude-opus-5-6');
   assert.equal(
     forRole(
       validateModels({
@@ -353,7 +353,7 @@ test('roles pick a route and model per role; Casper stays on the local route', (
     'claude-sonnet-5-5',
   );
   assert.deepEqual(describe(models, true).roles, {
-    misato: 'cloud (claude-opus-5-5)',
+    misato: 'cloud (claude-opus-5-6)',
     casper: 'local (gemma4:e2b-it-q4_K_M)',
     consultant: 'off',
   });
