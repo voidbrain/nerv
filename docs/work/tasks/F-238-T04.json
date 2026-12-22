@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "The River's landing area: a lander card per repository above the queues, its trains above it, and why each PR waits",
   "goal": "The River's landing area: a lander card per repository above the queues, its trains above it, and why each PR waits",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "APPROVED layout, owner 2026-12-22 in chat (\"i like it\"): docs/design/river-v2/matrix-1440.png (source matrix.html). It replaces the owner layout of 2026-12-18 below wherever they differ. From the bottom up: the future steps; the waiting, then the running batches in queue columns with their step cards; the now line; one row of lander cards, one per repository, each as wide as a queue column and never full width; each repository's trains directly above its lander, the one nearest landing on top; then the past",
     "Arrows go up: from each queue to the landers its PRs went to (many to many), and from each lander to its trains",
@@ -21,7 +21,9 @@
     "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)",
     "2026-12-21 (river-f238): back to planned, Bricks first. The owner's lander-row and train-row board is 🧱 Bricks:F-033-T43, built in bricks#563 (green, open, not merged or released); Bricks 0.38.0 has only bx-train-panel. NERV wires it with its landing data (src/landing-zone.ts, step-landings, F-238-T05's reader) once it lands; the reviewDecision field in src/pr-state.ts is still missing and comes with that wiring.",
     "2026-12-22: ready. Its only prerequisite, 🧱 Bricks:F-033-T43, is released in Bricks 0.40.0 (on npm, release run 50953232450): bx-landing-board draws the queues, landers and trains; the reviewDecision field in src/pr-state.ts comes with the wiring",
-    "2026-12-22: a first trial with the board under the queues was built and the owner rejected it (\"should have been a matrix\"); its data code stays (branch feat/f238-t04-landing-board, no PR). Back to planned: waits for the rework of bricks#600"
+    "2026-12-22: a first trial with the board under the queues was built and the owner rejected it (\"should have been a matrix\"); its data code stays (branch feat/f238-t04-landing-board, no PR). Back to planned: waits for the rework of bricks#600",
+    "2026-12-22: built on 🧱 Bricks:F-033-T49, F-033-T50 and F-033-T51 (bricks#603), which the PR waits for as a pinned build. The owner's train icon (\"if train is project related should have icon too, like landers\") is on the past's trains; above the now line it needs a Bricks input. Named differences from the drawing: the plan column stays 400 px as this drawing has it, not the 320 px of the panels drawing (narrower, the calendar's days overlap; F-261-T01); the past's \"open\" is a word on its head, not a button of its own (going up by keys, wheel or touch opens it too); the phone's lander card says the project's icon and not \"NERV lander\", whose tab name and card name are one Bricks input. The CI jobs and reruns the old Landing zone listed come back with F-238-T10; Zoom goes with F-238-T09",
+    "Side-by-side, invented data (2026-12-22): docs/design/river-v2/built-2026-12-22-1440.png against docs/design/river-v2/matrix-1440.png, and built-2026-12-22-390.png against docs/design/river-v2/river-phone.png. Still different, beside the ones above: a done step's fold sits over the cards, not under them; the note line under a batch's head stays; \"Queues\" is not written at the left. With real landing data the same comparison found, and the tests keep, three faults: the past pushed the board off the screen, its trains were out of time order, and a lander without a train drew the old Landing zone again"
   ],
   "dependsOn": [
     "bricks:F-033-T43",

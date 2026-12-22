@@ -110,7 +110,7 @@ const WORDS = {
       ['🦺 Harness lander', '#68 Q-03 checks 2/4', '#70 Q-03 checks 1/4'],
     ],
     trains: [
-      ['Train #69 details checks 12/14 · ~11:10', 'Train #71 details checks 3/14 · ~11:26'],
+      ['Train #69 details checks 12/14 · ~HH:MM', 'Train #71 details checks 3/14 · ~HH:MM'],
       ['Train #12 details 1 check failed'],
       ['No train yet 2 PRs wait for their checks'],
     ],
@@ -122,7 +122,7 @@ const WORDS = {
       ['🦺 Lander Harness', '#68 Q-03 controlli 2/4', '#70 Q-03 controlli 1/4'],
     ],
     trains: [
-      ['Treno #69 dettagli controlli 12/14 · ~11:10', 'Treno #71 dettagli controlli 3/14 · ~11:26'],
+      ['Treno #69 dettagli controlli 12/14 · ~HH:MM', 'Treno #71 dettagli controlli 3/14 · ~HH:MM'],
       ['Treno #12 dettagli 1 controllo fallito'],
       ['Ancora nessun treno 2 PR aspettano i controlli'],
     ],
@@ -203,8 +203,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             texts.map((/** @type {any} */ r) => r.lander),
             w.landers,
           );
+          // The clock ticks: the expected merges are read by their distance, 16 minutes as their starts.
+          const merges = JSON.stringify(texts).match(/~\d\d:\d\d/g) ?? [];
+          const [first, second] = merges.map((m) => Number(m.slice(1, 3)) * 60 + Number(m.slice(4)));
+          assert.equal((second ?? NaN) - (first ?? NaN), 16, merges.join());
           assert.deepEqual(
-            texts.map((/** @type {any} */ r) => r.trains),
+            texts.map((/** @type {any} */ r) =>
+              r.trains.map((/** @type {string} */ x) => x.replace(/~\d\d:\d\d/, '~HH:MM')),
+            ),
             w.trains,
           );
           assert.equal(await evaluate(`!!document.querySelector('[data-zone="landing"]')`), false, 'no Landing zone');
