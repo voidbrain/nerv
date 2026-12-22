@@ -77,7 +77,12 @@ export class AppRunner {
       const app = this.#app(id);
       return app ? await act(app, await appRow(this.place, this.probes, app, this.work(id))) : UNKNOWN;
     } finally {
-      lock.release();
+      // The operation is done: a lock that cannot be read or removed now must not make its answer an error.
+      try {
+        lock.release();
+      } catch (e) {
+        this.#log(id, `its lock stays: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   }
   #launchctl(verb: 'bootstrap' | 'bootout', app: MacApp): Promise<{ status: number }> {
@@ -156,12 +161,13 @@ export class AppRunner {
       await this.#launchctl('bootout', app);
       // Another program on the port is not NERV's to wait for; the row names it.
       const gone = await this.#letGo(app, row.state !== 'port-used');
-      if (gone) {
+      let now = await appRow(this.place, this.probes, app, this.work(id));
+      const done = gone || (now.state === 'port-used' && !now.buttons.includes('stop'));
+      if (done) {
         this.#starting.delete(id);
         this.#failed.delete(id);
+        now = await appRow(this.place, this.probes, app, this.work(id));
       }
-      const now = await appRow(this.place, this.probes, app, this.work(id));
-      const done = gone || (now.state === 'port-used' && !now.buttons.includes('stop'));
       const why = by === 'tap' ? 'by a tap' : 'after its time without use';
       this.#log(id, `${done ? 'stopped' : 'did not stop'} ${why}: ${now.state}`);
       return done ? { status: 200, row: now } : { status: 502, row: now, error: 'It did not stop in 30 seconds.' };
