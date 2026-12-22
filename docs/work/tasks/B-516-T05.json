@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-516-T05",
+  "parent": "B-516",
+  "title": "A queue whose repository another queue took in the same moment waits, instead of recording a failed job",
+  "goal": "Two queues that start at the same moment in one repository: one runs, the other waits for it",
+  "status": "ready",
+  "acceptance": [
+    "A failing test first, across two queues and one repository: both read the repository as free, both start; one job runs, and the other queue waits with the cause repo-held. It gets no failed job row, spends no retry and is not Stuck, and it starts the step once the first job ends.",
+    "In startQueueStep (src/queue-start.ts) a held repository is refused inside the transaction, before the claim, as a drain is since B-502-T01. A start that still loses the lock after its claim (EvaLockedError) takes the claim back.",
+    "An uncertain job that holds the repository still waits for the owner, as today.",
+    "F-239-T02 (up to three jobs in a repository) keeps this rule for a repository at its limit."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-start.ts",
+    "src/queue-grants.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-start-step.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T05.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed, after reading the code. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2422,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
