@@ -275,7 +275,11 @@ for (const [language, words] of /** @type {const} */ ([
         assert.ok((await evaluate(state)).includes(words.waiting));
         await evaluate(`document.querySelector('[data-testid="wg-runner-state"]').scrollIntoView({ block: 'center' })`);
         await shot(page, 'runner-state-390');
-        assert.ok((await evaluate(`document.documentElement.scrollWidth`)) <= 390, 'the page fits 390 px');
+        assert.equal(
+          await evaluate(`document.documentElement.scrollWidth - document.documentElement.clientWidth`),
+          0,
+          'the page fits 390 px',
+        );
         await page('Emulation.clearDeviceMetricsOverride');
 
         // The check opens the owner's card in Needs.

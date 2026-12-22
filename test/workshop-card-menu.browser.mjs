@@ -112,8 +112,8 @@ for (const [language, words] of /** @type {const} */ ([
       const items = `[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;
       const item = (n) => `document.querySelectorAll('[role="menu"] [role="menuitem"]')[${n}]`;
       const inMenu = `document.activeElement?.getAttribute('role') === 'menuitem'`;
-      // F-185-T28: the menu redraws once its Suggest runner item settles (bx-menu places itself once), so a click or key
-      // waits for the settled item, not only for the open menu.
+      // F-185-T28: Suggest runner's item changes when its answer comes (B-548: in the open menu, which bx-menu places
+      // again), so a click or key waits for the settled item, not only for the open menu.
       const settled = `${items}.includes(${JSON.stringify(words.items[6])})`;
       const open = `!!${menu} && ${inMenu} && ${settled}`;
       const key = (target, k, shift = false) =>
