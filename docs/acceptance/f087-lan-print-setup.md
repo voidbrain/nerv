@@ -147,4 +147,4 @@ Use a print that may be lost, and stand next to the printer the whole time. Past
 
 After the print: `metti in pausa la stampa` says "Non ho messo in pausa niente. L'ultima stampa è finita; …" and `riprendi la stampa` says "Non ho ripreso la stampa. L'ultima stampa è finita; …", with no card.
 
-If an answer says the printer "non ha confermato" or "non so se la stampa è in pausa", look at the printer before asking again. Pass if every answer matches what the printer does and nothing moves before the card. NERV cannot stop or cancel a print: use the printer's screen.
+If an answer says the printer "non ha confermato" or "non so se la stampa è in pausa", look at the printer before asking again. Pass if every answer matches what the printer does and nothing moves before the card. NERV cannot cancel a print yet (F-087-T18): use the printer's screen.
