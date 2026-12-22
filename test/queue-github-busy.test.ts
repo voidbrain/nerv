@@ -468,14 +468,17 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
       assert.deepEqual(h.levels, ['info']);
       h.restart();
       if (off === 1) {
-        await h.supervisor.control(1, 'pause');
-        await h.supervisor.control(2, 'pause');
         h.github.count = 10;
         await h.tick(off);
+        assert.deepEqual(h.started, [A, B], 'the first pass sees GitHub free and starts both');
+        // Both wait to start again, at a GitHub that is busy again: a new hold.
+        for (const job of ['job-1', 'job-2'])
+          h.store.grants.endJob(job, 'failed', 'claude exit 1: Claude AI usage limit reached', new Date(h.at.now), {
+            cause: 'quota',
+            resetAt: new Date(h.at.now + 60_000).toISOString(),
+          });
         h.github.count = 63;
         await h.tick(3);
-        await h.supervisor.control(1, 'resume');
-        await h.supervisor.control(2, 'resume');
       } else await h.tick(off);
       for (let i = 0; i < 11; i++) await h.tick(5);
       assert.deepEqual(h.levels, ['info'], `${off} min off: the new hold needs its own 60 minutes`);
