@@ -256,6 +256,8 @@ export class Runtime implements StoreApi {
       freeGB?: () => number;
       /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
       modelsApi?: string;
+      /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
+      rpcTimeoutMs?: number;
     } = {},
   ) {
     this.database = database;
@@ -275,6 +277,7 @@ export class Runtime implements StoreApi {
           ]
         : [database],
       'nervous',
+      test.rpcTimeoutMs,
     );
     this.brain = new ProcessClient(
       brainEntry,
