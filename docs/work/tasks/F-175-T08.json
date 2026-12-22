@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-175-T08",
+  "parent": "F-175",
+  "title": "The agent chat works on the open 🗿 Clay board or mock, with Apply or Discard",
+  "goal": "The owner asks Misato for a change while drawing, on the same page",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"clay board is only for human, in nerv will be too + agent chat to work together?\"",
+    "The floating chat (F-250-T01) is on the Clay page and its About line names the open file; Clay's own prompt (clay:F-004-T02) sends to the same conversation. The proposal shows in Clay's view with Apply and Discard",
+    "An unclear or impossible request gets one question, never a guessed edit",
+    "Browser test failing first with an invented board; Italian and English cases, for example \"aggiungi una nota Ordini accanto al riquadro Clienti\"; axe clean"
+  ],
+  "dependsOn": [
+    "F-175-T07",
+    "F-250-T01",
+    "clay:F-004-T02"
+  ],
+  "resources": [
+    "web/src/**",
+    "shared/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "category": "code"
+}

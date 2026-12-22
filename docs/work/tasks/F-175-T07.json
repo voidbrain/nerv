@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-175-T07",
+  "parent": "F-175",
+  "title": "Misato gets 🗿 Clay's MCP tools for the one open file; nothing is written before Apply",
+  "goal": "Misato can propose changes to the open board or mock and reach no other file",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"clay board is only for human, in nerv will be too + agent chat to work together?\"; the agreed note: clay docs/design/prompts.md, \"What NERV must offer\"",
+    "A tool grant today holds for a whole tool, not for one file (src/mcp.ts): for a turn from the Clay page NERV sets the file from the open page, never from the model, and refuses a call that names another file, creates one or edits the brief",
+    "Misato's operations run as a dry run (clay:F-004-T04) and come back as a proposal with the resulting board or mock; Apply writes them attributed to Misato, Discard writes nothing; when the file changed in between, Apply checks them again and shows the new result or the reason for a refusal",
+    "Failing tests first against a fake Clay server: another file refused, apply, discard, a stale proposal"
+  ],
+  "dependsOn": [
+    "F-175-T04",
+    "clay:F-004-T04"
+  ],
+  "resources": [
+    "src/mcp.ts",
+    "src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "category": "code"
+}
