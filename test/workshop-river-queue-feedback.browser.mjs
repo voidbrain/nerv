@@ -52,10 +52,13 @@ const HOLD = `(() => {
     // The first reads of the controls fail when the test asks for it.
     if (String(url).includes('queues/controls') && init?.method !== 'POST' && sessionStorage.getItem('b545-unread'))
       return Promise.resolve(new Response('{"error":"invented"}', { status: 500, headers: { 'content-type': 'application/json' } }));
-    if (!String(url).includes('queues/controls') || init?.method !== 'POST' || c.mode === 'pass') return real(url, init);
+    // The reads of the controls never end, whether the change itself is answered or not.
+    if (String(url).includes('queues/controls') && init?.method !== 'POST' && c.mode.endsWith('unread'))
+      return new Promise(() => {});
+    if (!String(url).includes('queues/controls') || init?.method !== 'POST' || c.mode.startsWith('pass')) return real(url, init);
     if (c.mode === 'fail')
       return Promise.resolve(new Response('{"error":"invented"}', { status: 500, headers: { 'content-type': 'application/json' } }));
-    if (c.mode === 'silent')
+    if (c.mode.startsWith('silent'))
       return new Promise((_, no) => init.signal?.addEventListener('abort', () => no(init.signal.reason)));
     return new Promise((done) => c.held.push(() => done(real(url, init))));
   };
@@ -215,6 +218,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.equal(store?.queues().control(1), 'paused');
           },
         );
+
+        await t.test('with the read silent too, the message and the next press do not wait for it', async () => {
+          store?.queues().setControl(1, null);
+          await fixture.open(b);
+          await mode('silent-unread');
+          await choose(w.pause);
+          await until(
+            `[...document.querySelectorAll('[role="alert"]')].some((e) => ${w.silent}.test(e.textContent))`,
+            5000,
+          );
+          await mode('pass-unread');
+          await choose(w.pause);
+          await until(`!document.querySelector('[data-testid="rv-control-failed"]')`, 5000);
+          assert.ok((await menu()).includes(w.resume), 'the answered change shows at once');
+          assert.equal(store?.queues().control(1), 'paused');
+          // Answered, the change is no longer on its way: a third press goes out too.
+          await choose(w.resume);
+          for (let i = 0; i < 50 && store?.queues().control(1); i++) await new Promise((r) => setTimeout(r, 100));
+          assert.equal(store?.queues().control(1), null);
+        });
 
         await t.test('a control changed elsewhere is read again', async () => {
           store?.queues().setControl(1, null);
