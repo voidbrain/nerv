@@ -28,9 +28,11 @@ On a base that is behind, NERV:
 1. fetches origin/main into the install folder and previews the update;
 2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched);
 3. stops the service, backs up the data, rehearses the update, builds, starts and verifies the new revision;
-4. starts the previous revision again when a step after the stop refuses.
+4. starts the previous revision again when the update is refused after the stop and nothing was changed.
 
 It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:` and `Next:` lines that say what to do. The result also reaches the inbox once.
+
+When the outcome is `uncertain`, NERV may be stopped: follow the `Next:` lines. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
 
 ### A stop that did not finish
 
