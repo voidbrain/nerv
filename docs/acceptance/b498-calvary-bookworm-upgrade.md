@@ -60,6 +60,12 @@ Expected: `VERSION_CODENAME=bullseye`; `5.10.17-v8+`; the package each kernel fi
 
 ```bash
 nerv service stop
+systemctl --user is-active nerv.service
+```
+
+Expected: `inactive`. If it says anything else, do not go on: a copy of a running database may be damaged. Paste the output and wait. Then:
+
+```bash
 mkdir -p -m 700 ~/.nerv-private
 umask 077
 tar -C ~ -czf ~/.nerv-private/calvary-nerv-state-2026-12.tgz .nerv .config/systemd/user
@@ -77,7 +83,7 @@ chmod 600 ~/calvary-rollback/calvary-nerv-state-2026-12.tgz
 shasum -a 256 ~/calvary-rollback/calvary-nerv-state-2026-12.tgz
 ```
 
-Expected: the service is stopped, the archive exists and only its owner can read it (`-rw-------`), and both checksums are the same.
+Expected: the archive exists and only its owner can read it (`-rw-------`), and both checksums are the same.
 
 **2. On the owner's Mac: image the card (the rollback).** Power Calvary off (`sudo poweroff`). On the Mac, run this once before and once after putting the card in the reader:
 
@@ -110,7 +116,13 @@ systemctl --user is-active nerv.service
 
 Expected: `inactive`. If it says `active`, do not go on.
 
-First run the `apt-mark hold` line from the reply to step 0, if there is one. Then bring bullseye up to date and turn off every extra source:
+First run the `apt-mark hold` line from the reply to step 0, if there is one. Then check it:
+
+```bash
+apt-mark showhold
+```
+
+Expected: every package name of that `hold` line, or nothing when the reply said that nothing is held. If a name is missing, do not go on: paste the output and wait. Then see what bringing bullseye up to date would remove:
 
 ```bash
 find /boot -type f \( -name 'kernel*' -o -name 'vmlinu*' -o -name '*.dtb' -o -name '*.dtbo' -o -name 'start*.elf' -o -name 'fixup*.dat' -o -name 'config.txt' -o -name 'cmdline.txt' \) -exec sha256sum {} + > ~/boot-before.sha256
@@ -123,6 +135,11 @@ Expected: the first count is above 0, and the last line prints the packages the 
 
 ```bash
 sudo apt full-upgrade
+```
+
+Expected: it ends without errors. Go on only then; at an `E:` line or "Errors were encountered", change no source: paste the output and wait. Then turn off every extra source:
+
+```bash
 sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak.bullseye-final
 sudo find /etc/apt/sources.list.d -type f \( -name '*.list' -o -name '*.sources' \) -exec mv {} {}.off \;
 sudo nano /etc/apt/sources.list
@@ -209,7 +226,11 @@ nerv service start
 nerv doctor
 ```
 
-Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; `active`; the service starts (or already runs, since the boot); `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s. Only when all of this is right, clean up on Calvary:
+Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; `active`; the service starts (or already runs, since the boot); `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s.
+
+**If any result is wrong**, do not clean up and do not go on: paste the output of all the commands and wait. The reply names the repair or the rollback: B when the system is right and only NERV's data is not, A when the system itself is wrong. If Calvary does not boot, or its screen or keyboard does not work, and ssh does not answer either, use rollback A.
+
+Only when all of this is right, clean up on Calvary:
 
 ```bash
 apt-get -s autoremove --purge | grep -E '^(Remv|Purg)'
