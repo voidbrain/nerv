@@ -205,7 +205,8 @@ nerv lane revoke <id>               # stops new starts at once; the running job 
 ```
 
 `--next` takes the first N (at most 30) startable steps of the category in Workshop order, only in `codingRepos`, and
-leaves out a step that a running job, an open PR, a claim, a queue's current batch or another lane already holds.
+leaves out a step that a running job, an open PR, a claim or another lane holds, and what a queue's freeze leaves out:
+another queue's batch, a step done in the last 7 days, a skip with nothing changed since, a night's draft.
 
 The CLI proposes; it never approves. The proposal becomes a lane card in the dashboard and Telegram, and only the
 owner's tap there makes it active (see "An agent approving its own lane"). Revoking needs no approval: it only takes
