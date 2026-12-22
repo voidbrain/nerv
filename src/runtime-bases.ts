@@ -32,6 +32,9 @@ export interface RuntimeBasesHost {
   channelFreshMs(): number;
 }
 
+/** How long the answers without a credential reuse the registry's enrolled bases. */
+const DASHBOARDS_MS = 10_000;
+
 /**
  * Operator directory, base health/channel telemetry, peer base list, and remote sortie loader
  * extracted from Runtime (F-095-T03).
@@ -50,6 +53,7 @@ export class RuntimeBases {
   private remoteSortieLoader?: RemoteSortieLoader;
   private readonly dashboardsHeard = new Map<string, string>();
   private ownDashboard: () => string | undefined = () => undefined;
+  private enrolledRead?: { at: number; list: Promise<BaseEntry[]> };
 
   constructor(host: RuntimeBasesHost) {
     this.host = host;
@@ -147,6 +151,26 @@ export class RuntimeBases {
     else this.dashboardsHeard.delete(baseId);
   }
 
+  /**
+   * F-163-T01: this base's id and the other enrolled bases' dashboard origins, for the answers given without a
+   * credential (/api/alive, the page's CSP): never the full list with its health and channels, and the registry is read
+   * at most once in DASHBOARDS_MS.
+   */
+  async dashboards(): Promise<{ self?: string; origins: string[] }> {
+    const now = Date.now();
+    if (!this.enrolledRead || now - this.enrolledRead.at >= DASHBOARDS_MS) {
+      const list = this.host.kaji.bases().then((all) => all.filter((b) => b.status === 'enrolled'));
+      this.enrolledRead = { at: now, list };
+      list.catch(() => (this.enrolledRead = undefined));
+    }
+    const enrolled = await this.enrolledRead.list;
+    const selfKey = this.host.getSelfKey();
+    return {
+      self: enrolled.find((b) => b.publicKey === selfKey)?.baseId,
+      origins: enrolled.flatMap((b) => (b.publicKey === selfKey ? [] : (this.dashboardsHeard.get(b.baseId) ?? []))),
+    };
+  }
+
   notePeerHealth(baseId: string, health: HeardHealth): void {
     this.heard.set(baseId, health);
   }
@@ -209,7 +233,8 @@ export class RuntimeBases {
             : online && heardReach && now - Date.parse(heardReach.at) < ONLINE_MS
               ? heardReach.peers
               : null;
-      const dashboard = self ? this.dashboardOrigin() : this.dashboardsHeard.get(b.baseId);
+      const dashboard =
+        b.status !== 'enrolled' ? undefined : self ? this.dashboardOrigin() : this.dashboardsHeard.get(b.baseId);
       return {
         ...b,
         ...(dashboard ? { dashboard } : {}),

@@ -304,14 +304,11 @@ export function makeServer(
           '.webmanifest': 'application/manifest+json',
         };
         res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream');
-        // F-163-T01: the page may ask the other known bases' /api/alive (their announced dashboard origins), nothing else.
-        let others: string[] = [];
-        try {
-          const list = (await store.bases?.()) as { self?: boolean; dashboard?: string }[] | undefined;
-          others = (list ?? []).filter((b) => !b.self && b.dashboard).map((b) => b.dashboard!);
-        } catch {
-          /* no list: the page may ask only its own base */
-        }
+        // F-163-T01: the page may ask the other bases' /api/alive. A phone keeps this header with the page it caches, often
+        // before this base heard from the others, so a page served on a tailnet name may ask every name of that tailnet.
+        const tailnet = /^[a-z0-9-]+(\.[a-z0-9-]+\.ts\.net)(?::\d+)?$/i.exec(host ?? '')?.[1];
+        const known = await store.dashboards?.().catch(() => undefined); // no list: only its own base and its tailnet
+        const others = [...(tailnet ? [`https://*${tailnet.toLowerCase()}`] : []), ...(known?.origins ?? [])];
         res.setHeader(
           'Content-Security-Policy',
           `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
@@ -427,20 +424,15 @@ export function makeServer(
     // F-163-T01 (docs/decisions/base-addresses.md §2): a phone whose own base is off asks another base whether it is up.
     // No credential: the base id only, never cached, readable cross-origin only from the known bases' dashboard origins.
     if (!options.native && req.method === 'GET' && path === '/api/alive') {
-      if (!store.bases) {
-        reply(503, { error: 'Kaji unavailable.' });
-        return;
-      }
-      const list = (await store.bases()) as { self?: boolean; baseId: string; dashboard?: string }[];
-      const own = list.find((b) => b.self)?.baseId;
-      if (!own) {
+      const known = await store.dashboards?.().catch(() => undefined);
+      if (!known?.self) {
         reply(503, { error: 'Kaji unavailable.' });
         return;
       }
       res.setHeader('Vary', 'Origin');
       const origin = req.headers.origin;
-      if (origin && list.some((b) => b.dashboard === origin)) res.setHeader('Access-Control-Allow-Origin', origin);
-      reply(200, { ok: true, base: own });
+      if (origin && known.origins.includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+      reply(200, { ok: true, base: known.self });
       return;
     }
     const supplied = Buffer.from(req.headers.authorization ?? '');

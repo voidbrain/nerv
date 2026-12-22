@@ -72,7 +72,10 @@ export const messages = {
     updateBroken: 'La copia offline di questa pagina non è più valida. Ricarica per continuare.',
     updateReload: 'Ricarica',
     updateLater: 'Più tardi',
-    baseOfferTitle: 'Base spenta',
+    baseSwitcher: 'Basi',
+    baseHere: 'questa base',
+    baseOff: 'spenta',
+    baseNoAddress: 'nessun indirizzo https',
     baseOfferText: '{off} è spenta, {up} è accesa.',
     baseOfferOpen: 'Apri {up}',
     baseOfferNote:
@@ -1686,7 +1689,10 @@ export const messages = {
     updateBroken: 'The offline copy of this page is out of date. Reload to continue.',
     updateReload: 'Reload',
     updateLater: 'Later',
-    baseOfferTitle: 'Base off',
+    baseSwitcher: 'Bases',
+    baseHere: 'this base',
+    baseOff: 'off',
+    baseNoAddress: 'no https address',
     baseOfferText: '{off} is off, {up} is up.',
     baseOfferOpen: 'Open {up}',
     baseOfferNote:

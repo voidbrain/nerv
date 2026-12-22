@@ -1,5 +1,5 @@
-import { Component, effect, inject, signal } from '@angular/core';
-import { BxButton } from '@voidbrain/bricks/components';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { BxAlert, BxButton } from '@voidbrain/bricks/components';
 import { BaseSwitch, type BaseOffer as Offer } from './base-switch.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -10,65 +10,56 @@ import { Session } from './session.ts';
  */
 @Component({
   selector: 'nerv-base-offer',
-  imports: [BxButton],
+  imports: [BxAlert, BxButton],
   template: `
     @if (offer(); as o) {
-      <section class="base-offer" role="status" [attr.aria-label]="t().baseOfferTitle" data-testid="base-offer">
+      <bx-alert tone="warn" announce="polite" data-testid="base-offer">
         @for (u of o.up; track u.baseId) {
           <p data-testid="base-offer-text">{{ text(o.off, u.baseId) }}</p>
-          <bx-button variant="secondary" (pressed)="go(u)">{{ t().baseOfferOpen.replace('{up}', u.baseId) }}</bx-button>
+          <bx-button variant="secondary" (pressed)="bases.go(u)">{{
+            t().baseOfferOpen.replace('{up}', u.baseId)
+          }}</bx-button>
         }
-        <p class="note">{{ t().baseOfferNote }}</p>
-      </section>
+        <p>{{ t().baseOfferNote }}</p>
+      </bx-alert>
     }
   `,
   styles: `
-    .base-offer {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      border: 1px solid var(--accent);
-      background: var(--panel);
-      border-radius: 8px;
-      padding: 12px 20px;
-      margin: 12px;
+    /* bx-alert and bx-button read the Bricks tokens: map them to the workspace's (the simple page has fewer of them). */
+    :host {
+      display: block;
+      --bx-alert-fg: var(--text);
+      --bx-text: var(--text);
+      --bx-border: var(--border, var(--line));
+      --bx-surface-raised: var(--panel2, var(--panel));
+      --bx-warn: var(--warn, var(--accent));
+    }
+    bx-alert {
+      margin: var(--bx-space-3);
     }
     p {
-      margin: 0;
-      flex: 1 1 240px;
-      color: var(--text);
-    }
-    .note {
-      flex-basis: 100%;
-      color: var(--muted, var(--text));
-      font-size: 0.875rem;
+      margin: var(--bx-space-2) 0;
     }
   `,
 })
 export class BaseOffer {
-  readonly t = inject(Language).t;
-  readonly offer = signal<Offer | null>(null);
+  protected readonly t = inject(Language).t;
+  protected readonly offer = signal<Offer | null>(null);
   private readonly session = inject(Session);
-  private readonly bases = inject(BaseSwitch);
+  protected readonly bases = inject(BaseSwitch);
 
   constructor() {
     // Signed in: this base is up, so keep its list of known bases for the day it is off.
     effect(() => {
       if (!this.session.token()) return;
-      this.session
-        .request('bases')
+      untracked(() => this.session.request('bases'))
         .then((list) => this.bases.remember(list))
         .catch(() => undefined);
     });
     void this.bases.offer().then((o) => this.offer.set(o));
   }
 
-  text(off: string, up: string): string {
+  protected text(off: string, up: string): string {
     return this.t().baseOfferText.replace('{off}', off).replace('{up}', up);
-  }
-
-  go(target: { baseId: string; origin: string }): void {
-    this.bases.go(target);
   }
 }

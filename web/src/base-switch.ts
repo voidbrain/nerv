@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { pairingBase } from '../../src/pairing-address.ts';
 
 /**
@@ -21,6 +22,11 @@ export interface KnownBase {
   dashboard?: string;
 }
 
+/** One base in the switcher: the one that served this page, one a tap opens, one that is off, or one with no https address. */
+export interface ListedBase extends KnownBase {
+  state: 'here' | 'on' | 'off' | 'no-address';
+}
+
 export interface BaseOffer {
   /** The base this page came from, which is off. */
   off: string;
@@ -39,25 +45,46 @@ export interface BaseSwitchDeps {
 
 export class BaseSwitch {
   private readonly deps: BaseSwitchDeps;
+  private readonly list = signal<ListedBase[]>([]);
+  /** The enrolled bases of the last list this page read, for the switcher. */
+  readonly listed = this.list.asReadonly();
 
   constructor(deps: BaseSwitchDeps) {
     this.deps = deps;
+  }
+
+  /** Whether this page may open the base: an http base only from an http page (an https page cannot ask it). */
+  private opens(b: KnownBase): boolean {
+    return !!b.dashboard && (b.dashboard.startsWith('https:') || b.dashboard.startsWith(this.deps.protocol));
+  }
+
+  /** The owner's tap in the switcher: opens a listed base that is on; any other choice does nothing. */
+  choose(baseId: string): void {
+    const base = this.list().find((b) => b.baseId === baseId && b.state === 'on');
+    if (base) this.go({ baseId, origin: base.dashboard! });
   }
 
   /** Keeps the list GET /api/bases returned (ids, names and dashboard origins only), for when this base is off. */
   remember(list: unknown): void {
     if (!Array.isArray(list)) return;
     const kept: KnownBase[] = [];
+    const listed: ListedBase[] = [];
     for (const b of list as Record<string, unknown>[]) {
-      if (!b || typeof b.baseId !== 'string' || !BASE_ID.test(b.baseId)) continue;
+      if (!b || typeof b.baseId !== 'string' || !BASE_ID.test(b.baseId) || b.status === 'revoked') continue;
       const dashboard = pairingBase(b.dashboard);
-      kept.push({
+      const base: KnownBase = {
         baseId: b.baseId,
         ...(typeof b.name === 'string' ? { name: b.name.slice(0, 60) } : {}),
         ...(b.self === true ? { self: true } : {}),
         ...(dashboard ? { dashboard } : {}),
+      };
+      kept.push(base);
+      listed.push({
+        ...base,
+        state: base.self ? 'here' : !this.opens(base) ? 'no-address' : b.online === false ? 'off' : 'on',
       });
     }
+    this.list.set(listed);
     try {
       this.deps.storage()?.setItem(BASES_KEY, JSON.stringify(kept));
     } catch {
@@ -121,10 +148,7 @@ export class BaseSwitch {
     if (!home || (await this.alive(''))) return null;
     const chosen = this.choice();
     const candidates = known
-      .filter(
-        (b) =>
-          !b.self && b.dashboard && (b.dashboard.startsWith('https:') || b.dashboard.startsWith(this.deps.protocol)),
-      )
+      .filter((b) => !b.self && this.opens(b))
       .sort((a, b) => Number(b.baseId === chosen) - Number(a.baseId === chosen));
     const checked = await Promise.all(
       candidates.map(async (b) => ((await this.alive(b.dashboard!, b.baseId)) ? b : null)),

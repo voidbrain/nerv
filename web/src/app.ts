@@ -49,7 +49,8 @@ export const routes: Routes = [
 @Component({
   selector: 'nerv-app',
   imports: [RouterOutlet, BaseOffer],
-  template: '<nerv-base-offer /><router-outlet />',
+  // F-163-T01: deferred, so the base offer and its Bricks parts stay out of the initial bundle.
+  template: '@defer (on immediate) {<nerv-base-offer />}<router-outlet />',
 })
 export class App {
   constructor() {

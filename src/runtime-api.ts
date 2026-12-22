@@ -532,6 +532,8 @@ export interface StoreApi {
   changeModels?(change: ModelChange): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   /** Kaji bases with their live status (F-036): online when heard from within the last 90 s. */
   bases?(): Promise<(BaseEntry & { lastSeen: string | null; online: boolean; self: boolean })[]>;
+  /** F-163-T01: this base's id and the other enrolled bases' dashboard origins, cheap enough for the public answers. */
+  dashboards?(): Promise<{ self?: string; origins: string[] }>;
   /** F-070: authenticated public operator directory (no private channel IDs). */
   operators?(): Promise<PublicOperatorInfo[]>;
   resolveOperator?(query: string): Promise<OperatorResolution>;

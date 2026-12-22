@@ -4,11 +4,6 @@ import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 
-/** F-163-T01: a dashboard origin announced on the line is kept only as a plain http(s) origin a phone could open. */
-export function sanitizeDashboard(value: unknown): string | undefined {
-  const origin = pairingBase(value);
-  return origin && !isLoopbackBase(origin) ? origin : undefined;
-}
 import { sanitizePilotOffers, type PilotOffer } from './pilots.ts';
 import { verifyOperatorEntry, type SignedOperatorEntry } from './operator-directory.ts';
 import type { KeyObject } from 'node:crypto';
@@ -219,6 +214,12 @@ const head = (records: SignedRecord[]) => ({
   count: records.length,
   serial: records.reduce((m, r) => Math.max(m, r.body.serial), 0),
 });
+/** F-163-T01: a dashboard origin announced on the line is kept only as a plain https origin a phone could open. */
+export function sanitizeDashboard(value: unknown): string | undefined {
+  const origin = pairingBase(value);
+  return origin?.startsWith('https:') && !isLoopbackBase(origin) ? origin : undefined;
+}
+
 export class KajiLink {
   readonly baseId: string;
   readonly key: KeyObject;

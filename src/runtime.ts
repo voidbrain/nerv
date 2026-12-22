@@ -1393,6 +1393,9 @@ export class Runtime implements StoreApi {
   dashboardOrigin(): string | undefined {
     return this.basesController.dashboardOrigin();
   }
+  dashboards() {
+    return this.basesController.dashboards();
+  }
   notePeerDashboard(baseId: string, origin: string | null) {
     this.basesController.notePeerDashboard(baseId, origin);
   }

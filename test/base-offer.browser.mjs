@@ -42,7 +42,7 @@ test(
         return;
       }
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.end('<!doctype html><title>NERV-02</title><p>NERV-02 pairing</p>');
+      res.end('<!doctype html><title>NERV-02</title><link rel="icon" href="data:,"><p>NERV-02 pairing</p>');
     });
     await new Promise((done) => other.listen(0, '127.0.0.1', () => done(undefined)));
     otherOrigin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (other.address()).port}`;
@@ -50,7 +50,7 @@ test(
     // list it holds names NERV-02's origin, which its CSP then lets the page ask.
     const store = new Proxy(runtime, {
       get(target, key) {
-        if (key === 'bases') return async () => [{ baseId: 'NERV-02', self: false, dashboard: otherOrigin }];
+        if (key === 'dashboards') return async () => ({ self: undefined, origins: [otherOrigin] });
         const value = Reflect.get(target, key, target);
         return typeof value === 'function' ? value.bind(target) : value;
       },
