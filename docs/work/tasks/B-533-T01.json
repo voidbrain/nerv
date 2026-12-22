@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-533-T01",
+  "parent": "B-533",
+  "title": "The now line stays where it is while each read arrives and on every refresh",
+  "goal": "The now line stays where it is while each read arrives and on every refresh",
+  "status": "planned",
+  "acceptance": [
+    "Failing browser test first (test/workshop-river-steady.browser.mjs): each of the River's reads is held in turn, then a refresh brings a new landed train and one more waiting PR; the now line moves by at most 1 px, at 1440 and 390 px. Seen failing 2026-12-22: 106 px (queue-batches), 364 and 294 px (landing-zone), 75 px (refresh)",
+    "The first paint has the past folded to its head and the last landed train, as docs/design/river-v2/matrix-1440.png. Older past is drawn only when the reader scrolls up to it (wheel, touch or keys); what reads it without drawing it still works: the served lanes, the ticks of finished batches, the carry links",
+    "Trains and landers have their place from the first paint, with a quiet \"reading\" state",
+    "Bricks part, its own step there: bx-river keeps the now line where it is when content above it grows"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
