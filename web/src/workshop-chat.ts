@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, signal } from '@angular/core';
 import { BxButton, BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
 import { speaker, type CommsWho } from '../../src/comms-view.ts';
 import { Language } from './language.ts';
@@ -13,7 +13,7 @@ import { MisatoChat } from './misato-chat.ts';
 @Component({
   selector: 'nerv-workshop-chat',
   // Bricks' own component colours (the message list's) follow the tokens below only under a marked host.
-  host: { 'data-bx-host': '' },
+  host: { 'data-bx-host': '', '[inert]': 'drawing()' },
   imports: [BxButton, BxChat, BxChatPopover],
   template: `
     <bx-chat-popover [buttonLabel]="t().wcButton" [panelLabel]="t().wcTitle" [(open)]="chat.open">
@@ -96,6 +96,14 @@ export class WorkshopChat {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Bricks' popover takes the focus when it is drawn already open (bricks:B-103-T01), as after a page change: while
+   * it is drawn first it is inert, so the focus stays where it was. */
+  protected readonly drawing = signal(true);
+  constructor() {
+    // A phone's next page starts with the chat closed, not under it: one tap opens the same conversation.
+    if (matchMedia('(max-width: 479.98px)').matches) this.chat.open.set(false);
+    afterNextRender(() => this.drawing.set(false));
+  }
   /** As Bricks' own button closes it: the focus goes back to that button. */
   protected close(): void {
     this.chat.open.set(false);
