@@ -401,7 +401,7 @@ export const messages = {
     wcClearContext: 'Togli il contesto',
     wcMessage: 'Messaggio a Misato: chiedi di un passo, di un progetto o di cosa fare dopo',
     wcSend: 'Invia',
-    wcPlaceholder: 'Chiedi a Misato di un passo o progetto',
+    wcPlaceholder: 'Chiedi a Misato di un passo',
     wcStart:
       'Chiedi a Misato: scrivi qui sotto e premi Invia. La pagina e ciò che hai selezionato vanno con il messaggio.',
     agDone: 'Fatto oggi',
