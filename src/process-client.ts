@@ -218,7 +218,8 @@ export class ProcessClient {
             if (p) {
               clearTimeout(p.timer);
               this.pending.delete(id);
-              p.reject(error);
+              // B-542-T03: the child never got it, so nothing ran.
+              p.reject(new RpcFault(-32006, `${this.role} process unavailable; nothing was sent. ${error.message}`));
             }
           }
         });
