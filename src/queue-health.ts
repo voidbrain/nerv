@@ -8,7 +8,15 @@ import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
-  'runner-missing' | 'signed-out' | 'bad-config' | 'quota' | 'rate-limit' | 'crash' | 'timeout' | 'test-first';
+  | 'runner-missing'
+  | 'signed-out'
+  | 'bad-config'
+  | 'quota'
+  | 'rate-limit'
+  | 'crash'
+  | 'timeout'
+  | 'test-first'
+  | 'fix-missing';
 export interface Words {
   en: string;
   it: string;
@@ -133,6 +141,17 @@ function texts(
           fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
+    case 'fix-missing':
+      return {
+        en: {
+          reason: `${runner} committed only the failing test, the fix is missing.`,
+          fix: 'Redo the step on a new branch: the failing test, then the fix (a step that is only a test names only test files in its resources); then save the queue count to ask for a new start card.',
+        },
+        it: {
+          reason: `${runner} ha fatto il commit di solo il test che fallisce, manca la correzione.`,
+          fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi salva il numero di code per chiedere una nuova carta di avvio.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -181,7 +200,9 @@ export function afterRunFailure(
         ? { do: 'wait', until: failure.resetAt }
         : { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'test-first':
-      // B-476-T01: sent back once in a fresh session, whose brief says to commit the test first; then Stuck.
+    case 'fix-missing':
+      // B-476-T01, B-551-T01: sent back once in a fresh session, whose brief says to commit the test, then the fix; then
+      // Stuck.
       return attempt < 2
         ? { do: 'retry', freshSession: true }
         : { do: 'stuck', stepBack: false, notify: true, logTail: null };
