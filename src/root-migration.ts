@@ -314,8 +314,11 @@ function planOf(value: unknown): RootPlan {
   if (!object(value) || value.version !== 1 || value.kind !== 'root-migration' || typeof value.digest !== 'string')
     throw Error('Invalid migration plan.');
   const { digest, ...body } = value;
-  if (hash(canonical(body)) !== digest || body.handlerHash !== handlerHash())
-    throw Error('Migration plan/handler differs from the reviewed digest.');
+  if (hash(canonical(body)) !== digest) throw Error('Migration plan differs from the reviewed digest.');
+  if (body.handlerHash !== handlerHash())
+    throw Error(
+      'This migration plan was made by another NERV version. If it was interrupted, run apply --resume with the version that made the plan; if it was not applied yet, make a new plan with this version.',
+    );
   const keys = [
     'version',
     'kind',
