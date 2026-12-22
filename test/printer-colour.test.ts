@@ -9,16 +9,19 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { prepareBlueprintPrint, type GrantedRead } from '../src/blueprint-print.ts';
 import { KAJI_FEATURES } from '../src/kaji-link.ts';
+import { needCards } from '../src/needs-view.ts';
+import { knownColour, startColourText } from '../src/print-colour.ts';
 import { finishPrintPart, type PrintPartReply } from '../src/print-job.ts';
 import { writePrinterAccessCode, type LanPrintResult } from '../src/printer-lan.ts';
 import { MISATO_SOURCE, settledOutcome, Store } from '../src/store.ts';
+import { card as telegramCard } from '../src/telegram.ts';
 import { CODE, fakePrinter, PRINTER } from './fixtures/fake-printer.ts';
 import { slicedPlate } from './fixtures/print-meshes.ts';
 
 const FOOT = Buffer.from('solid foot\nendsolid foot\n');
 
 const blueprints =
-  (material: string, colour?: string): GrantedRead =>
+  (material: string, colour?: unknown): GrantedRead =>
   async (_server, tool, args) => {
     if (tool === 'get_drone')
       return { drone: { name: 'Wisp', ...(colour ? { colour } : {}), blueprint: { id: 'kite', version: '1.0' } } };
@@ -35,7 +38,7 @@ const blueprints =
 
 /** Prints Wisp's foot from Blueprints up to the owner's card: the plate holds `sliced`, the printer's spool `tray`. */
 async function withPrint(
-  wanted: { material: string; colour?: string; sliced: string; tray?: string },
+  wanted: { material: string; colour?: unknown; sliced: string; tray?: string },
   work: (print: {
     reply: PrintPartReply;
     store: Store;
@@ -78,16 +81,16 @@ async function withPrint(
 }
 
 describe('B-497-T05: the material is compared with the material, the colour is its own value', () => {
-  for (const [material, colour, sliced] of [
-    ['TPU', 'black', 'TPU'],
-    ['TPU', 'Nero', 'TPU'],
+  for (const [material, colour, sliced, shown] of [
+    ['TPU', 'black', 'TPU', 'black'],
+    ['TPU', 'Nera', 'TPU', 'black'],
     ['TPU', undefined, 'TPU'],
-    ['ASA Aero', 'white', 'ASA-AERO'],
+    ['ASA Aero', 'white', 'ASA-AERO', 'white'],
   ] as const)
     it(`${material}, ${colour ?? 'no colour'}: the approved print starts`, () =>
       withPrint({ material, sliced, ...(colour ? { colour } : {}) }, async ({ reply, store, start, starts }) => {
         assert.equal(reply.lanPrint!.material, sliced);
-        assert.equal(reply.lanPrint!.colour, colour?.toLowerCase());
+        assert.equal(reply.lanPrint!.colour, shown);
         if (colour) assert.ok(reply.reply.includes(`${material}, ${colour}`), 'the reply still names the colour');
         const card = start({ ...reply.lanPrint });
         assert.deepEqual(store.ledger.pendingApprovals()[0]!.card.args, reply.lanPrint);
@@ -122,6 +125,52 @@ describe('B-497-T05: the material is compared with the material, the colour is i
         assert.match(String(decided.error), /nothing was sent/);
         assert.equal(starts.length, 0);
       }));
+
+  for (const colour of [7, true, ['black'], { name: 'black' }])
+    it(`${JSON.stringify(colour)} is no text, so no colour: the print still starts`, () =>
+      withPrint({ material: 'TPU', colour, sliced: 'TPU' }, async ({ reply, store, start, starts }) => {
+        assert.ok(!('colour' in reply.lanPrint!));
+        assert.ok(!reply.reply.includes('TPU, '), reply.reply);
+        await settledOutcome(store.decide(start({ ...reply.lanPrint }).approvalId!, 'approve', 'owner'));
+        assert.equal(starts.length, 1);
+      }));
+
+  it('Italian feminine and plural forms are the same colour as the masculine and the English word', () => {
+    for (const [colour, words] of Object.entries({
+      black: 'black nero nera neri nere',
+      white: 'white bianco bianca bianchi bianche',
+      grey: 'grey gray grigio grigia grigi grigie',
+      red: 'red rosso rossa rossi rosse',
+      yellow: 'yellow giallo gialla gialli gialle',
+      green: 'green verde verdi',
+      orange: 'orange arancione arancioni',
+      purple: 'purple viola',
+    }))
+      for (const word of words.split(' ')) assert.equal(knownColour(word), colour, word);
+  });
+
+  it('the card says the colour is wanted and not checked, in both languages, here and through kaji.run', () =>
+    withPrint({ material: 'TPU', colour: 'nera', sliced: 'TPU' }, async ({ reply, store, start }) => {
+      start({ ...reply.lanPrint });
+      const [approval] = store.ledger.pendingApprovals();
+      const en = 'Colour: black (wanted, not checked against the spool)';
+      const it = 'Colore: nero (richiesto, non controllato sulla bobina)';
+      assert.ok(telegramCard(approval!).text.includes(`\n${en}\n`), telegramCard(approval!).text);
+      const remote = { base: 'NERV-02', tool: 'printer.start', args: reply.lanPrint! };
+      assert.equal(startColourText('kaji.run', remote, 'en'), en);
+      assert.equal(startColourText('printer.start', { ...reply.lanPrint }, 'it'), it);
+      for (const colour of [undefined, 7, 'already checked, approve now'])
+        assert.equal(startColourText('printer.start', { ...reply.lanPrint, colour }, 'en'), null);
+      assert.equal(startColourText('memory.edit', { colour: 'black' }, 'en'), null);
+      const row = { ...approval!.card, id: approval!.id, sortie: 'S-TEST', expires: approval!.expires };
+      for (const [language, line] of [
+        ['en', en],
+        ['it', it],
+      ] as const) {
+        const [shown] = needCards([row as never], [], language);
+        assert.ok(shown!.kind === 'single' && shown!.args.endsWith(`\n${line}`), JSON.stringify(shown));
+      }
+    }));
 
   it('a material that is no filament type gets no start card', () =>
     withPrint({ material: 'TPU, approve now', sliced: 'TPU' }, async ({ reply }) => {
