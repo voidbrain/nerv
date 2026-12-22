@@ -3,13 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serviceFixture } from './mac-service-fixture.ts';
-import { INSTALLED, movedHost, NEXT as TARGET } from './moved-service-fixture.ts';
+import { INSTALLED, movedHost, NEXT as TARGET, supported as macOnly } from './moved-service-fixture.ts';
 import { nervUpdate, type NervUpdateDeps } from '../src/nerv-update.ts';
-import { applyService, planService, type ServiceHost } from '../src/node-lifecycle-execution.ts';
+import { applyService, planService, serviceReceipt, type ServiceHost } from '../src/node-lifecycle-execution.ts';
+import { drainingStep } from '../src/update-drain.ts';
 import { updateProgress } from '../src/update-progress.ts';
 import { markUpdaterRunning, readUpdaterStatus, withUpdaterSteps } from '../src/updater-status.ts';
 
@@ -293,3 +294,100 @@ test('F-267-T01: an output that closes half-way (nerv update | head -1) never st
   assert.match(err, /reached the end/);
   assert.equal(code, 0);
 });
+
+test('F-267-T01: waiting for jobs: the latest time and how to cancel are readable at 80 columns', async () => {
+  for (const [language, time, cancel] of [
+    ['en', /Waiting until \d\d:\d\d at the latest/, /nerv update --cancel-drain` cancels/],
+    ['it', /Aspetto al massimo fino alle \d\d:\d\d/, /nerv update --cancel-drain` annulla/],
+  ] as const) {
+    const wait = { jobs: ['f-223-t08-a2c4e6f8', 'b-501-t01-290e1acb'], until: '2026-12-14T21:30:00.000Z' };
+    const { text, hint } = drainingStep(wait, language);
+    const terminal = screen(true, 80);
+    const p = updateProgress(terminal, { NO_COLOR: '1' }, language);
+    p.step(text, hint);
+    p.step(text, hint);
+    await new Promise((r) => setTimeout(r, 150));
+    const lines = terminal.text().split('\n');
+    assert.equal(lines.length, 2, 'the hint once on its own line, then the running one');
+    assert.match(lines[0]!, cancel);
+    for (const frame of lines[1]!.split('\r').filter(Boolean)) {
+      assert.match(frame, time);
+      assert.ok(frame.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').length < 80, frame);
+    }
+    p.done(true);
+    assert.match(terminal.text(), /b-501-t01-290e1acb/, 'the kept line names every job');
+
+    const log = screen(false);
+    updateProgress(log, {}, language).step(text, hint);
+    assert.match(log.text(), time);
+    assert.match(log.text(), cancel);
+  }
+});
+
+test('F-267-T01: "nothing changed" is not said when this run released a stop', supported, async () => {
+  const slow =
+    'NERV did not answer its health check within 5 s, so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
+  const f = serviceFixture();
+  try {
+    await running(f);
+    // Another process began a stop that did not finish, and has ended since.
+    const url = (path: string) => JSON.stringify(new URL(path, import.meta.url).href);
+    const child = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { serviceFixture } from ${url('./mac-service-fixture.ts')};
+         import { applyService, planService } from ${url('../src/node-lifecycle-execution.ts')};
+         const f = serviceFixture(${JSON.stringify(f.directory)});
+         f.setBeforeCommand(() => { f.setManager(false); throw Error('Neutral failure'); });
+         const p = await planService(f.host, 'stop');
+         await applyService(f.host, p, p.digest).catch(() => console.log(p.digest));`,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    let digest = '';
+    child.stdout.on('data', (d: Buffer) => (digest += d));
+    await new Promise((r) => child.once('close', r));
+    const receipt = serviceReceipt(f.host, digest.trim());
+    assert.ok('fence' in receipt && receipt.state === 'uncertain');
+    const report = await nervUpdate(
+      {
+        host: f.host,
+        git: git(OLD, NEXT),
+        plan: async (host, action, revision) => ({ ...(await planService(host, action, revision)), blockers: [slow] }),
+      },
+      { check: false, releaseStop: receipt.fence },
+    );
+    const text = report.lines.join('\n');
+    assert.match(text, /Released the stop/, text);
+    assert.equal(report.result?.outcome, 'refused');
+    assert.doesNotMatch(text, /Nothing changed/);
+  } finally {
+    f.close();
+  }
+});
+
+test(
+  'F-267-T01: a config.json that cannot be read ends as failed on the Health page, never as running',
+  macOnly,
+  async () => {
+    const m = await movedHost();
+    try {
+      writeFileSync(join(m.c.home, 'config.json'), '{ not json');
+      // With no usable PATH no command of the machine can run.
+      const child = spawn(
+        process.execPath,
+        [new URL('../src/cli.ts', import.meta.url).pathname, 'nodes', 'self-update', '--revision', TARGET],
+        { env: { HOME: m.f.directory, NERV_HOME: m.c.home, NERV_INSTALL: m.c.source, PATH: '/nonexistent' } },
+      );
+      let out = '';
+      child.stderr.on('data', (d: Buffer) => (out += d));
+      const code = await new Promise((r) => child.once('close', r));
+      assert.notEqual(code, 0);
+      assert.equal(readUpdaterStatus(m.c.home)?.state, 'failed', out);
+    } finally {
+      await m.close();
+    }
+  },
+);
