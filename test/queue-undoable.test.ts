@@ -68,6 +68,19 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
     ])
       assert.equal(undoableNeed(code(line, 'Unit tests')), 'check', line);
   });
+  it('B-467-T05: a browser check no test in CI can make keeps the step out, whatever tests it asks for', () => {
+    for (const words of [
+      'on Safari',
+      'on Android',
+      'on a tablet',
+      'with the owner',
+      'with VoiceOver',
+      'in production',
+      'on NERV-02 after the update',
+      'against the approved design',
+    ])
+      assert.equal(undoableNeed(code(`Browser check of the card ${words}`, 'Unit tests')), 'check', words);
+  });
   it('B-467-T05: a browser check in a step that also needs an iPhone or a simulator stays out (B-182-T04)', () => {
     assert.equal(
       undoableNeed(
@@ -203,6 +216,12 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
       ['a:B-001-T01', 'a:B-001-T02'],
       async () => '',
     );
+    assert.equal(texts.size, 0);
+  });
+
+  it('B-467-T05: a git that ends before it reads a long list of steps does not end the process', async () => {
+    const steps = Array.from({ length: 5_000 }, (_, i) => `a:B-${100 + (i % 900)}-T${10 + (i % 90)}`);
+    const texts = await readTaskTexts([{ id: 'a', localPath: '/invented/none', defaultBranch: 'main' }], steps);
     assert.equal(texts.size, 0);
   });
 
