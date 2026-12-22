@@ -2,16 +2,16 @@
   "version": 1,
   "id": "B-493-T06",
   "parent": "B-493",
-  "title": "agy coding jobs run in the container",
-  "goal": "agy coding jobs run in the container",
-  "status": "planned",
+  "title": "agy jobs run with the deny list passed via --settings and a per-job sandbox self-check",
+  "goal": "agy jobs run with the deny list passed via --settings and a per-job sandbox self-check",
+  "status": "ready",
   "acceptance": [
-    "A test committed first, failing on the host runner: an agy job (a fake agy in a test image) that writes ~/.cache/x and ~/Library/Caches/x leaves the host's ~/.cache and ~/Library/Caches untouched, and its worktree edit and commit are adopted.",
-    "src/coding-agents.ts starts agy jobs with the runtime's run command, its arguments built by a plain function in src/ with unit tests (mounts, volume, limits, network, removal, one name per job); stream-json from stdout feeds the job view; a cancelled or timed-out job stops its container; a missing runtime, image or sign-in is a named setup error."
+    "2026-12-21, rewritten (owner decision 2026-12-21 in chat: \"agy block-list route\"); was \"agy coding jobs run in the container\" with the container design of B-493-T03 (closed as superseded).",
+    "A test committed first, failing without the change: the agy adapter's --settings carry permissions.deny write_file(<absolute path>) rules for ~/.cache and ~/Library/Caches, and for the other home folders the 2026-12-21 re-check denied (~/.cargo, ~/.gradle, ~/.npm, ~/Library/Preferences, ~/memory, and agy's knowledge, memory, plugin_data, browser_recordings, html_artifacts, scratch and worktrees folders under ~/.gemini/antigravity-cli), absolute paths built from the home folder by a plain function in src/ with unit tests.",
+    "Per-job sandbox self-check, before every agy job: NERV runs a canary write into ~/.cache and into ~/Library/Caches under agy's sandbox with the job's own settings, and refuses to start the job (a named setup error in the job view, the job not run) if either write succeeds, if the canary cannot run, or if it cannot tell; the canary leaves no file behind. It guards against agy updating itself (1.5.30 to 1.6.1 on 2026-12-20) and dropping or changing the rules. The step records how the canary runs (a way agy offers to run one command in its sandbox, or else a minimal headless agy run), its time and token cost per job, and logs agy --version with each job.",
+    "docs/decisions/coding-jobs.md's Antigravity row and sandbox section describe the deny list, the self-check and what stays writable (/private/tmp, the user temp folder, the conversation's own folder under ~/.gemini/antigravity-cli). agy jobs stay off here (B-493-T07 switches them on)."
   ],
-  "dependsOn": [
-    "B-493-T03"
-  ],
+  "dependsOn": [],
   "resources": [
     "AGENTS.md"
   ],
@@ -27,10 +27,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-20",
-    "agentHours": 6
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed (6 h, container route). 2026-12-21 re-estimated for the block-list route: a settings change with a failing-first test (about 1 h) plus the self-check (about 2 h, the canary method still unknown: a headless agy run per job is slower and costs tokens). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "prs": [
