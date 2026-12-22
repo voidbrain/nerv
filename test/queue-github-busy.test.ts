@@ -387,6 +387,40 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     assert.match(h.notes[0]!, /GitHub è occupato.*63 controlli.*ripartono da sole/);
   });
 
+  it('F-260-T03: at night, over 2 hours is said when a night queue should be working; the 1 hour info stays held', async () => {
+    for (const covered of [true, false]) {
+      const h = await queues({ start: 63 });
+      h.quiet.on = true;
+      // Queue 1 has an approved batch: its night is now, or began and ended before now.
+      const clock = (hours: number) => {
+        const d = new Date(h.at.now + hours * 3_600_000);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      };
+      h.store.setNight(1, {
+        runner: 'claude',
+        model: 'default',
+        ...(covered ? { from: clock(-1), to: clock(8) } : { from: clock(-9), to: clock(-1) }),
+      });
+      await h.tick();
+      for (let i = 0; i < 23; i++) await h.tick(5);
+      assert.deepEqual(h.levels, [], '1 h 55 min: the info waits for quiet hours to end');
+      for (let i = 0; i < 20; i++) await h.tick(5);
+      assert.deepEqual(h.levels, covered ? ['important'] : [], `a night queue in its hours: ${covered}`);
+      h.quiet.on = false;
+      await h.tick(5);
+      assert.deepEqual(h.levels, ['important'], 'once in the hold, never again in the morning');
+    }
+  });
+
+  it('F-260-T03: a night queue with no confirmed batch covers nothing', async () => {
+    const h = await queues({ start: 63 });
+    h.quiet.on = true;
+    h.store.setNight(3, { runner: 'claude', model: 'default', from: '00:00', to: '23:59' });
+    await h.tick();
+    for (let i = 0; i < 40; i++) await h.tick(5);
+    assert.deepEqual(h.levels, []);
+  });
+
   it('silences its own late notices, never those of a queue that is not held', async () => {
     const h = await queues({ start: 63 });
     await h.tick();
