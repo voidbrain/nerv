@@ -171,13 +171,18 @@ export async function riverMock({
     /**
      * Logs the browser in, opens the Workshop and shows the River once its bands and Landing cells are drawn.
      * @param {{ page: Function, evaluate: Function, until: Function }} b
+     * @param {string} [held] B-535: the reads whose path has it wait, for a page that gates its fetches.
      */
-    async open({ page, evaluate, until }) {
+    async open({ page, evaluate, until }, held = '') {
       const login = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
       await page('Page.navigate', { url: 'about:blank' });
       await page('Page.addScriptToEvaluateOnNewDocument', { source: clock });
+      if (held) {
+        await page('Page.navigate', { url: origin + '/manifest.webmanifest' });
+        await evaluate(`sessionStorage.setItem('held', ${JSON.stringify(held)})`);
+      }
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
       await until(`document.documentElement.lang === '${language}'`, 10000);
@@ -185,13 +190,13 @@ export async function riverMock({
       await until(`!!document.querySelector('[data-testid="wg-river"] bx-river bx-batch-band')`, 10000);
     },
     /**
-     * F-238-T04: scrolls up to the past, folded to the last landed train until then.
-     * @param {{ evaluate: Function }} b
+     * B-535: opens the past, folded to the last landed train until then, with its own button.
+     * @param {{ evaluate: Function, until: Function }} b
      */
-    async openPast({ evaluate }) {
-      await evaluate(
-        `document.querySelector('[data-testid="wg-river"] .bx-rv-scroll').dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }))`,
-      );
+    async openPast({ evaluate, until }) {
+      const button = `document.querySelector('[data-testid="wg-river"] .bx-rv-past-open')`;
+      await until(`!!${button}`, 10000);
+      if (await evaluate(`${button}.getAttribute('aria-expanded') === 'false'`)) await evaluate(`${button}.click()`);
     },
     /** F-164-T93: the queues' stored controls, without their times. */
     controls() {

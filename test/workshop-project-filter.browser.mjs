@@ -121,13 +121,14 @@ for (const [language, words] of /** @type {const} */ ([
           // Every band's steps and every line, with the River's whole text and names.
           const state = `({ bands: [...${river}.querySelectorAll('bx-batch-band')].map((b) => b.textContent.replace(/\\s+/g, ' ')).join(' | '), needs: [...${river}.querySelectorAll('.bx-wg-line')].filter((g) => g.dataset.edgeKind === 'needs').length })`;
           const shown = async () => ({ ...(await evaluate(state)), beta: await evaluate(said('beta')) });
-          // bx-river draws its lines once it has measured itself.
+          // F-238-T08: every line with the switch on; bx-river draws them once it has measured itself.
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${state}.needs > 0`, 10000);
           // The kept batch comes from its own request: the River draws the order's batch until it answers.
           await until(`${state}.bands.includes('0/4')`, 10000);
           const on = await shown();
-          assert.match(on.bands, /Beta:F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
-          assert.match(on.bands, /Beta:F-010-T03 Shed lights/, 'a planned batch holds a Beta step');
+          assert.match(on.bands, /🔔 F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
+          assert.match(on.bands, /🔔 F-010-T03 Shed lights/, 'a planned batch holds a Beta step');
           assert.ok(on.needs > 0, 'Garden step 7 waits on Beta: a dependency line');
           // Beta off in the chip: none of its steps, in a kept or a planned batch, nor its line.
           await evaluate(`${chipButton}.click()`);
@@ -139,7 +140,7 @@ for (const [language, words] of /** @type {const} */ ([
           const off = await shown();
           assert.deepEqual(off.beta, [], 'nothing of Beta on the River');
           assert.equal(off.needs, 0, 'no dependency line to a Beta step');
-          assert.match(off.bands, /Alpha:F-001-T01 Garden step 1/, 'Alpha stays');
+          assert.match(off.bands, /🪴 F-001-T01 Garden step 1/, 'Alpha stays');
           assert.match(off.bands, /0\/2/, "the kept batch counts Alpha's two steps");
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with Beta off');

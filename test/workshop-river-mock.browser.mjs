@@ -2,7 +2,7 @@
 // F-181-T33, F-181-T35: the River against the mock the owner approved (docs/design/river-v2/mock2-1440.png, "Second
 // pass" in docs/design/river-v2.md), zone by zone on a live-shaped fixture (test/fixtures/river-mock.mjs): real store
 // batches with running steps, a landing train with its PRs, a queue set for later. Zones: 1 the panel head's one row
-// (the view tabs, then Find a step, Zoom, Stack all, Now, + Queue; no side column; B-381, owner 2026-12-14: the view
+// (the view tabs, then Find a step, Stack all, Now, + Queue; no side column; B-381, owner 2026-12-14: the view
 // tabs replace the mock's "· Steps ▸ River" and the Workshop toolbar keeps only its view picker); 2 the past, one
 // line per landed train; 3 the train over its lander; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
@@ -27,7 +27,7 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Train #78$/,
-    landed: /^✓ 🅰 Train #71 · landed \d\d:\d\d · 2 PRs$/,
+    landed: /^🅰 Alpha ✓ Train #71 · landed \d\d:\d\d · 2 PRs$/,
     pastBy: '1 landed today',
     newTab: 'opens in a new tab',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
@@ -51,7 +51,7 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Treno #78$/,
-    landed: /^✓ 🅰 Treno #71 · atterrato alle \d\d:\d\d · 2 PR$/,
+    landed: /^🅰 Alpha ✓ Treno #71 · atterrato alle \d\d:\d\d · 2 PR$/,
     pastBy: '1 atterrato oggi',
     newTab: 'si apre in una nuova scheda',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
@@ -94,7 +94,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${river}.querySelectorAll('.bx-lb-train li').length === 3`, 10000);
 
           // Zone 1: the panel head's one row: the title, the view tabs (B-381), then Find a step (its words in the
-          // field), Zoom, Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
+          // field), Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
           // view picker. F-181-T56: in Italian too the title keeps the row (mock2-1440.png's one-row head).
           const head = `document.querySelector('.view-tabs-wrap.river-head')`;
           assert.equal(
@@ -121,7 +121,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (const sel of [
             '.panel-head:has(> .view-tabs-wrap.river-head) > h2',
             '.view-tabs-wrap.river-head [role="tablist"]',
-            '[data-testid="rv-zoom"]',
             '[data-testid="rv-stack-all"]',
             '[data-testid="rv-now"]',
             '.rv-tools [data-testid="qf-open"]',
@@ -144,7 +143,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Zone 3 (F-238-T04, matrix-1440.png in place of this mock's Landing zone): the train over its lander, each PR
           // with its state; workshop-river-landing-board.browser.mjs tests the whole area.
           const card = `${river}.querySelector('[data-train-id="alpha#78"]')`;
-          assert.match(await evaluate(`${card}.querySelector('.bx-lb-name').firstChild.textContent.trim()`), w.train);
+          assert.match(
+            await evaluate(
+              `[...${card}.querySelector('.bx-lb-name').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('')`,
+            ),
+            w.train,
+          );
           assert.deepEqual(
             await evaluate(
               `[...${card}.querySelectorAll('li')].map((l) => [l.dataset.state, l.querySelector('a').firstChild.textContent.trim()])`,
@@ -336,7 +340,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           })()`);
           const wide = await evaluate(`(() => {
             const head = document.querySelector('.panel-head:has(> .view-tabs-wrap.river-head)'), edge = head.getBoundingClientRect().right;
-            const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', '[data-testid="rv-zoom"]',
+            const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', 
               '[data-testid="rv-stack-all"]', '[data-testid="rv-now"]', '[data-testid="qf-open"]'];
             return { tabs: ${headTabs}.getBoundingClientRect().width,
               past: controls.filter((s) => head.querySelector(s).getBoundingClientRect().right > edge + 0.5) };

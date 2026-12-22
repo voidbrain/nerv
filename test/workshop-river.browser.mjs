@@ -39,9 +39,8 @@ const WORDS = {
     back: 'Back',
     plan: 'Plan',
     planner: 'Day cells',
-    zoom: 'Zoom',
-    day: 'Day',
-    zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
+    groupBy: 'Group by',
+    groups: ['Day', 'Week', 'Month', 'All'],
     toNow: /Now$/,
     stack: 'Stack',
     lineFrom: 'Line from',
@@ -81,9 +80,8 @@ const WORDS = {
     pickDay: /^Scegli un giorno per vederne sessioni e notti\.$/m,
     widen: 'Allarga il piano',
     planner: 'Celle dei giorni',
-    zoom: 'Zoom',
-    day: 'Giorno',
-    zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
+    groupBy: 'Raggruppa per',
+    groups: ['Giorno', 'Settimana', 'Mese', 'Tutto'],
     toNow: /Adesso$/,
     stack: 'Impila',
     stackAll: 'Impila tutto',
@@ -277,9 +275,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(kept, /^ ?Q-01·1 \w+( \w+)? 1\/10 · 9 h/);
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
-          // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
+          // arrows"): with no batch selected and the switch on the river draws every dependency line, in bx-work-graph's line style
           // (🧱 Bricks 0.25.0, B-040): an arrowhead, and a name in the page's words.
-          // F-181-T29 (owner 2026-12-13, "ok, go side rails then"): the River opens with its dependency lines on.
+          // F-238-T08 (owner 2026-12-22): every line only with the switch on; the River opens with none.
+          assert.equal(await evaluate(`${river}.querySelectorAll('bx-river .bx-wg-line').length`), 0);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(
             `[...${river}.querySelectorAll('bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
             5000,
@@ -301,20 +301,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             /^ ?Q-01·2\b.*\d\d:\d\d/,
           );
           // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
-          // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
+          // move to the calendar beside it, F-181-T13).
           // B-352-T02: bx-river's own Zoom and Now row is left out (its `tools` input); the River's toolbar holds them.
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-day, .bx-rv-night, .bx-rv-mark').length`), 0);
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-tools, .bx-rv-nowbtn').length`), 0);
-          const zoom = `document.querySelector('[data-testid="rv-zoom"] select')`;
           const nowButton = `document.querySelector('[data-testid="rv-now"]')`;
+          // F-238-T09 (owner 2026-12-22): the choice sits on the list it regroups, Day first; the top bar has no Zoom.
+          const groups = `${river}.querySelector('bx-river .bx-rv-group')`;
+          assert.equal(await evaluate(`${groups}.getAttribute('aria-label')`), words.groupBy);
           assert.deepEqual(
-            await evaluate(
-              `(() => { const s = ${zoom}; return [s.getAttribute('aria-label'), s.selectedOptions[0].textContent.trim()]; })()`,
-            ),
-            [words.zoom, words.day],
+            await evaluate(`[...${groups}.querySelectorAll('button')].map((b) => b.textContent.trim())`),
+            words.groups,
           );
-          // F-181-T18 (owner 2026-12-11): one time zoom list, Day to All.
-          assert.deepEqual(await evaluate(`[...${zoom}.options].map((o) => o.textContent.trim())`), words.zooms);
+          assert.equal(
+            await evaluate(`${groups}.querySelector('[aria-pressed="true"]').textContent.trim()`),
+            words.groups[0],
+          );
+          assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-tools"] select').length`), 0);
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
           // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now

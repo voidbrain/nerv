@@ -10,7 +10,8 @@
     "Stack all switches the batches, landers and trains together; each card's own choice is remembered on this device the way a batch's is today, and an unknown card is ignored",
     "Bricks first: 🧱 Bricks draws the stacked cards and their button; NERV wires them once a release or next build has them",
     "Failing browser test first; en and it, axe, 390 and 1440 px",
-    "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named"
+    "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named",
+    "2026-12-22: built in the F-238-T04 PR (stackable, stacked, stackToggle of bx-landing-board; test/workshop-river-returns.browser.mjs); waits for the pinned 🧱 Bricks build"
   ],
   "dependsOn": [
     "F-238-T04"
@@ -41,6 +42,10 @@
     {
       "pr": 2382,
       "note": "recorded"
+    },
+    {
+      "pr": 2392,
+      "note": "built, draft until a pinned Bricks build"
     }
   ],
   "areas": [

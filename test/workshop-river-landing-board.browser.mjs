@@ -110,8 +110,11 @@ const WORDS = {
       ['🦺 Harness lander', '#68 Q-03 checks 2/4', '#70 Q-03 checks 1/4'],
     ],
     trains: [
-      ['Train #69 details checks 12/14 · ~HH:MM', 'Train #71 details checks 3/14 · ~HH:MM'],
-      ['Train #12 details 1 check failed'],
+      [
+        `${REPOS[0].emoji} Train #69 details checks 12/14 · ~HH:MM`,
+        `${REPOS[0].emoji} Train #71 details checks 3/14 · ~HH:MM`,
+      ],
+      ['🧱 Train #12 details 1 check failed'],
       ['No train yet 2 PRs wait for their checks'],
     ],
   },
@@ -122,8 +125,11 @@ const WORDS = {
       ['🦺 Lander Harness', '#68 Q-03 controlli 2/4', '#70 Q-03 controlli 1/4'],
     ],
     trains: [
-      ['Treno #69 dettagli controlli 12/14 · ~HH:MM', 'Treno #71 dettagli controlli 3/14 · ~HH:MM'],
-      ['Treno #12 dettagli 1 controllo fallito'],
+      [
+        `${REPOS[0].emoji} Treno #69 dettagli controlli 12/14 · ~HH:MM`,
+        `${REPOS[0].emoji} Treno #71 dettagli controlli 3/14 · ~HH:MM`,
+      ],
+      ['🧱 Treno #12 dettagli 1 controllo fallito'],
       ['Ancora nessun treno 2 PR aspettano i controlli'],
     ],
   },
@@ -253,7 +259,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const paint = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
             const light = (c) => { const [r, g, b] = paint(c).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
             const page = light(getComputedStyle(document.documentElement).getPropertyValue('--panel'));
-            return [...${board}.querySelectorAll('svg path')].map((p) => getComputedStyle(p).stroke).filter((c) => c !== 'none').map((c) => { const l = light(c); return (Math.max(l, page) + 0.05) / (Math.min(l, page) + 0.05); });
+            return [...${board}.querySelectorAll('svg path[data-arrow]')].map((p) => getComputedStyle(p).stroke).filter((c) => c !== 'none').map((c) => { const l = light(c); return (Math.max(l, page) + 0.05) / (Math.min(l, page) + 0.05); });
           })()`);
           assert.ok(contrast.length > 0 && Math.min(...contrast) >= 3, JSON.stringify(contrast));
           // Bottom up: queue heads, the now line, landers as wide as and over a queue column, trains over their lander.

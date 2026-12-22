@@ -19,7 +19,6 @@ import {
   BxIconButton,
   BxLandingBoard,
   BxRiver,
-  BxSelect,
   BxToolbar,
   BxToolbarOverflow,
   BxToolbarGroup,
@@ -29,8 +28,10 @@ import {
   type LandingLander,
   type RiverBatch,
   type RiverChange,
+  type RiverGroupBy,
   type RiverPoolView,
   type RiverQueue,
+  type RiverReturn,
   type RiverTrain,
   type RiverWhatIf,
   type RiverWhatIfView,
@@ -57,7 +58,6 @@ import {
   type KeptStep,
   type PastBatchInput,
   type RiverStepTime,
-  type PoolZoom,
   type RiverFound,
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
@@ -67,6 +67,7 @@ import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
 import { landingBoard, prQueues } from '../../src/landing-board.ts';
+import { riverReturns } from '../../src/river-returns.ts';
 import { batchLanding, landingParts, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
 import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
@@ -108,7 +109,8 @@ import { expectedMerge, riverTrain, trainPanelLabels } from './river-trains.ts';
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
 const FOLD_KEY = 'nerv.river.folded';
-const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
+/** F-238-T07: the landers and trains drawn compact on this device, by their River id. */
+const CARD_FOLD_KEY = 'nerv.river.foldedCards';
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
@@ -136,6 +138,15 @@ function storedFolds(): number[] {
   }
 }
 
+function storedCardFolds(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CARD_FOLD_KEY) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function storedFlag(key: string): boolean {
   try {
     return localStorage.getItem(key) === 'true';
@@ -153,7 +164,7 @@ function storedFlag(key: string): boolean {
  * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
  * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
- * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is left out with its
+ * B-352: the Now button sits on the River's toolbar; bx-river's own tools row is left out with its
  * `tools` input (🧱 Bricks:B-054, B-352-T02) and Now calls its toNow(). B-353: the Find field drops the page's base label margins.
  * B-435-T03: until 🧱 Bricks:B-076 fixes its pool (B-435-T05 drops this), the River passes no milestone of a collapsed group and wraps a time label
  * longer than the pool's time column.
@@ -166,7 +177,6 @@ function storedFlag(key: string): boolean {
     BxLandingBoard,
     BxRiver,
     NgTemplateOutlet,
-    BxSelect,
     BxToolbar,
     BxToolbarOverflow,
     BxToolbarGroup,
@@ -201,18 +211,7 @@ function storedFlag(key: string): boolean {
               />
             </form>
           </bx-toolbar-group>
-          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is left out), + Queue. -->
-          <bx-toolbar-group>
-            <span class="rv-field rv-zoom"
-              ><span aria-hidden="true">{{ t().rvZoom }}:</span>
-              <bx-select
-                data-testid="rv-zoom"
-                [options]="zoomOptions()"
-                [ariaLabel]="t().rvZoom"
-                [value]="zoom()"
-                (valueChange)="setZoom($event)"
-            /></span>
-          </bx-toolbar-group>
+          <!-- The mock's one row: Find a step, Stack all, Now (bx-river's own row is left out), + Queue; no Zoom (F-238-T09). -->
           <bx-toolbar-group>
             @if (wide()) {
               <ng-container [ngTemplateOutlet]="stackAll" />
@@ -232,7 +231,7 @@ function storedFlag(key: string): boolean {
               <ng-container [ngTemplateOutlet]="lines" />
             </bx-toolbar-group>
           } @else {
-            <!-- On a phone (mock2-390.png) the row is Find, Zoom, Now, Plan and ⋯: Stack all, the lines switch and
+            <!-- On a phone (mock2-390.png) the row is Find, Now, Plan and ⋯: Stack all, the lines switch and
                  + Queue wait behind ⋯ (🧱 Bricks bx-toolbar-overflow). -->
             <bx-toolbar-group>
               <bx-toolbar-overflow data-testid="rv-more" [label]="t().rvMore">
@@ -291,16 +290,10 @@ function storedFlag(key: string): boolean {
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
         class="rv-river"
-        (wheel)="reachPast($event.deltaY < 0)"
-        (touchstart)="touchFrom = $event.touches[0]?.clientY ?? 0"
-        (touchmove)="reachPast(($event.touches[0]?.clientY ?? 0) - touchFrom > 24)"
-        (keydown)="reachPast(PAST_KEYS.has($event.key))"
-        (click)="pastPressed($event)"
-        [class.rv-past-more]="pastMore()"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
         [queues]="riverQueues()"
         [batches]="batches()"
-        [trains]="drawnTrains()"
+        [trains]="trains()"
         [nowLabel]="nowLabel()"
         [nowTime]="nowTime()"
         [next]="t().rvNextBand"
@@ -314,7 +307,9 @@ function storedFlag(key: string): boolean {
         [stacked]="stackedBatches()"
         [stackedNote]="true"
         [openGroups]="openGroups()"
-        [(zoom)]="zoom"
+        [(groupBy)]="groupBy"
+        [allLines]="dependencyLines()"
+        [returns]="returns()"
         [tools]="false"
         (openGroupsChange)="keepOpenGroups($event)"
         [changes]="whatIfView().changes"
@@ -338,6 +333,9 @@ function storedFlag(key: string): boolean {
           [landers]="board()"
           [labels]="boardLabels()"
           [trainDetails]="true"
+          [stackable]="true"
+          [stacked]="stackedCards()"
+          (stackToggle)="cardStackToggle($event)"
           (trainOpen)="openTrain($event)"
         />
       </bx-river>
@@ -449,7 +447,7 @@ function storedFlag(key: string): boolean {
       font-size: 0.85rem;
       color: var(--text);
       /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
-         Bricks resolve its component tokens (the Zoom select's colours) from these instead of its light base. */
+         Bricks resolve its component tokens (the plan's selects) from these instead of its light base. */
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
@@ -567,9 +565,6 @@ function storedFlag(key: string): boolean {
     }
     /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
        label wraps inside the column instead (see the class comment). */
-    .rv-past-more ::ng-deep .bx-rv-past-head {
-      cursor: pointer;
-    }
     .rv-river ::ng-deep .bx-rv-flow-label {
       white-space: normal;
       text-wrap: balance;
@@ -684,8 +679,7 @@ function storedFlag(key: string): boolean {
     .rv-tools {
       letter-spacing: normal;
     }
-    /* On a phone the mock's one row: Find, Zoom, Now, Plan and ⋯, close together with no separators; the zoom
-       select keeps its name (its label is drawn on a wide screen only). */
+    /* On a phone the mock's one row: Find, Now, Plan and ⋯, close together with no separators. */
     @media (max-width: 899px) {
       .rv-tools {
         --bx-toolbar-gap: var(--bx-space-1);
@@ -703,12 +697,6 @@ function storedFlag(key: string): boolean {
       .rv-find,
       .rv-input {
         inline-size: 100%;
-      }
-      .rv-zoom > span {
-        display: none;
-      }
-      .rv-zoom bx-select {
-        inline-size: 4.5rem;
       }
     }
     /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */
@@ -761,8 +749,11 @@ export class RiverView {
   readonly repos = input<readonly RepoName[]>([]);
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
-  /** F-181-T29: whether the dependency lines are drawn; the order lines (one batch to the next in a queue) always are. */
-  readonly dependencyLines = model(true);
+  /**
+   * F-181-T29: whether every dependency and order line is drawn; off (the approved drawing), only those of the card
+   * picked, focused or under the pointer.
+   */
+  readonly dependencyLines = model(false);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
@@ -1074,6 +1065,10 @@ export class RiverView {
       prCount: t.rvLbPr,
       prsCount: t.rvLbPrs,
       from: t.rvLbFedBy,
+      stack: t.rvStack,
+      // F-238-T08: a return line in words, on the card it leaves.
+      fixedIn: t.rvReturnFixedIn,
+      nobody: t.rvReturnNobody,
     };
   });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
@@ -1148,34 +1143,11 @@ export class RiverView {
     const open = this.landing().filter((x) => !x.landed && x.number !== null);
     return [...landed, ...open].map((x) => this.drawnTrain(x, several));
   });
-  /** F-238-T04: the past is folded to the last landed train (matrix-1440.png) until the reader scrolls up to it. */
-  private readonly pastAll = signal(false);
-  private readonly lastLanded = computed(
-    () =>
-      this.trains()
-        .filter((x) => x.landed)
-        .at(-1)?.id,
-  );
-  protected readonly drawnTrains = computed(() =>
-    this.trains().filter((x) => !x.landed || this.pastAll() || x.id === this.lastLanded()),
-  );
-  protected readonly pastMore = computed(
-    () => this.drawnTrains().length < this.trains().length || this.pastBands().length < this.pastList().length,
-  );
+  /** The past's count, today's trains only (🧱 Bricks:B-096-T01 folds the past to its last train and opens it). */
   private readonly landedToday = computed(() => {
     const n = this.landing().filter((x) => x.landed && isoDay(Date.parse(x.mergedAt!)) === this.today).length;
-    return n ? this.t().rvPastToday.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n)) : '';
+    return this.t().rvPastToday.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n));
   });
-  /** "open ▸" at the past's end; by keyboard the arrow keys do the same (reachPast), until 🧱 Bricks draws a button. */
-  protected pastPressed(e: Event): void {
-    if ((e.target as Element).closest('.bx-rv-past-head')) this.pastAll.set(true);
-  }
-  protected readonly PAST_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
-  protected touchFrom = 0;
-  /** A reader going up from the River's top asks for the older past. No value: a listener's false stops the event. */
-  protected reachPast(up: boolean): void {
-    if (up && (this.host.nativeElement.querySelector('.bx-rv-scroll')?.scrollTop ?? 0) <= 0) this.pastAll.set(true);
-  }
   /** "~11:20" on a train's card, the day too when it is not today; none for a failed train, or one later than that. */
   private mergesAt(x: LandingTrainView): string | undefined {
     const at = x.checks === 'failed' ? null : expectedMerge(x, this.repoHours(x.repo));
@@ -1185,6 +1157,7 @@ export class RiverView {
     return `~${today ? formatDate(new Date(at).toISOString(), lang).time : nearWhen(at, this.now, lang)}`;
   }
   private drawnTrain(x: LandingTrainView, several: boolean): RiverTrain {
+    const { mark, name } = repoMark(this.repos(), x.repo);
     const train = riverTrain(x, {
       t: this.t(),
       lang: this.language(),
@@ -1193,16 +1166,16 @@ export class RiverView {
       now: this.now,
       several,
     });
-    if (!x.landed) return train;
-    // F-238-T04 (matrix-1440.png): the past's line: ✓, its project's icon (the row's hover and its PRs say the name),
-    // the queues its batches came from, and its day only when it is not today.
+    // F-238-T04 (owner 2026-12-22): every train shows its project's icon, its name for the hover and a screen reader.
+    const marked = { ...train, ...(mark === name ? {} : { mark, project: name }) };
+    if (!x.landed) return marked;
+    // The past's line (matrix-1440.png): ✓, the queues its batches came from, and its day only when it is not today.
     const t = this.t();
-    const { mark, name } = repoMark(this.repos(), x.repo);
     const from = prQueues(this.storeSteps(), x.repo, x.members).map((q) => this.queueName(q));
     return {
-      ...train,
+      ...marked,
       label: [
-        `✓ ${mark === name ? '' : mark + ' '}` +
+        '✓ ' +
           t.rvTrainLanded
             .replace(
               '{train}',
@@ -1217,6 +1190,39 @@ export class RiverView {
       ...(isoDay(Date.parse(x.mergedAt!)) === this.today ? { day: undefined } : {}),
     };
   }
+  /** F-238-T08: the lines of work that goes back down the River, only where both ends are known (src/river-returns.ts). */
+  protected readonly returns = computed((): RiverReturn[] => {
+    const repos = this.repos();
+    const kept = new Map([...this.kept()].map(([q, steps]) => [q, new Map(steps.map((s) => [s.step, s]))]));
+    const plan = [...(this.whatIfPlan()?.plan ?? this.plan())].sort((a, b) => a.round - b.round);
+    const end = (id: string) => {
+      const b = plan.find((x) => x.id === id);
+      return { id, label: b ? this.label(b) : id };
+    };
+    const batches = plan.map((b) => ({
+      id: b.id,
+      steps: b.steps.map((s) => {
+        const of =
+          b.zone === 'running' ? (kept.get(b.queue)?.get(s.id) as { pr?: number | null } | undefined) : undefined;
+        return { id: s.id, done: s.done, skipped: s.skipped, pr: of?.pr ?? null };
+      }),
+    }));
+    return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs()).map((r): RiverReturn => {
+      const repo = r.kind === 'fix' ? r.repo : r.step.slice(0, r.step.indexOf(':'));
+      const { mark, name } = repoMark(repos, repo);
+      const marked = mark === name ? {} : { mark };
+      if (r.kind === 'carry')
+        return {
+          kind: 'carry',
+          what: this.cardIds().get(r.step) ?? refName(repos, r.step),
+          ...marked,
+          from: end(r.from),
+          to: end(r.to),
+        };
+      const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
+      return { kind: 'fix', what: `#${r.pr}`, ...marked, from: { id: `${r.repo}#${r.train}`, label }, to: end(r.to) };
+    });
+  });
   /** The store's batches with their steps' PRs: the running ones, then the past. */
   private readonly storeSteps = computed(() => [
     ...[...this.kept()].map(([queue, steps]) => ({ queue, steps })),
@@ -1630,11 +1636,7 @@ export class RiverView {
     const carries = this.carries();
     const landings = this.landings();
     const details = this.tickDetails();
-    // Folded: the last train's batches; with no landed train, the batch that ended last.
-    const last = this.lastLanded() ?? null;
-    const ended = Math.max(...this.pastList().map((b) => b.ended));
-    const past = this.pastList().filter((b) => this.pastAll() || (last ? b.train === last : b.ended === ended));
-    return past.map((b) => ({
+    return this.pastList().map((b) => ({
       id: b.id,
       label: `${queueName(b.queue)}·${b.batch}`,
       queue: this.queueNames()[b.queue - 1]!,
@@ -1802,7 +1804,7 @@ export class RiverView {
                 },
               };
             }),
-        dependsOn: this.dependencyLines() ? b.dependsOn : [],
+        dependsOn: b.dependsOn,
       };
     });
   }
@@ -1822,7 +1824,29 @@ export class RiverView {
       .filter((b) => shown.has(b.queue))
       .map((b) => b.id);
   });
-  protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
+  protected readonly shownAll = computed(
+    () =>
+      this.shownNames().length === this.queueNames().length && this.stackedCards().length === this.boardCards().length,
+  );
+  /** F-238-T07: the landers and trains drawn compact, kept on this device; every other one shows each PR on a row. */
+  private readonly foldedCards = signal<readonly string[]>(storedCardFolds());
+  private readonly boardCards = computed(() => this.board().flatMap((l) => [l.id, ...l.trains.map((x) => x.id)]));
+  protected readonly stackedCards = computed(() => this.boardCards().filter((id) => !this.foldedCards().includes(id)));
+  protected cardStackToggle(id: string): void {
+    const now = this.foldedCards();
+    this.keepCardFolds(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
+  }
+  /** A train that is gone is forgotten; a lander is kept, it comes back with its repository's next PR. */
+  private keepCardFolds(ids: readonly string[]): void {
+    const drawn = this.boardCards();
+    const kept = ids.filter((id) => !id.includes('#') || drawn.includes(id));
+    this.foldedCards.set(kept);
+    try {
+      localStorage.setItem(CARD_FOLD_KEY, JSON.stringify(kept));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
   protected keepPlanWide(on: boolean): void {
@@ -1907,6 +1931,7 @@ export class RiverView {
   }
   protected showAll(on: boolean): void {
     this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
+    this.keepCardFolds(on ? [] : this.boardCards());
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
@@ -1946,26 +1971,17 @@ export class RiverView {
    * its chips read with their project's name, as the bands' steps do (B-295), and open the step by its node id.
    */
   private readonly poolPlan = computed(() =>
-    riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? [], this.zoom()),
+    riverPool(
+      this.nodes(),
+      this.plan(),
+      this.forecast().items,
+      this.now,
+      this.positions().parked ?? [],
+      this.groupBy(),
+    ),
   );
-  /** B-351: bx-river's Zoom level; the pool groups by its span (src/batch-river.ts). */
-  protected readonly zoom = signal<PoolZoom>('day');
-  protected readonly zoomOptions = computed(() => {
-    const t = this.t();
-    const words: Record<PoolZoom, string> = {
-      day: t.rvDay,
-      week: t.rvWeek,
-      month: t.rvMonth,
-      '3m': t.rv3m,
-      '6m': t.rv6m,
-      all: t.rvAll,
-    };
-    return ZOOMS.map((z) => ({ value: z, label: words[z] }));
-  });
-  protected setZoom(value: string): void {
-    const zoom = ZOOMS.find((z) => z === value);
-    if (zoom) this.zoom.set(zoom);
-  }
+  /** F-238-T09: how the work in no batch is grouped (src/batch-river.ts), picked on its own head. */
+  protected readonly groupBy = signal<RiverGroupBy>('day');
   /** B-352, F-181-T35 (the mock): the toolbar's Now button, always on the row, scrolls the now line into view. */
   protected toNow(): void {
     this.river()?.toNow();
@@ -2002,7 +2018,7 @@ export class RiverView {
   /** B-435-T03: a collapsed group hides its milestones (🧱 Bricks draws them under it; see the class comment). */
   protected readonly milestones = computed(() => {
     const p = this.whatIfPlan()?.pool ?? this.poolPlan();
-    const shown = new Set(openMilestones(p.milestones, p.groups, this.openGroups(), this.zoom()).map((m) => m.id));
+    const shown = new Set(openMilestones(p.milestones, p.groups, this.openGroups(), this.groupBy()).map((m) => m.id));
     return this.pool().milestones.filter((m) => shown.has(m.id));
   });
   private toPool(p: ReturnType<typeof riverPool>) {
@@ -2023,19 +2039,15 @@ export class RiverView {
                 ? t.rvPoolWeek.replace('{day}', dayLabel(g.day!, lang))
                 : g.bucket === 'month'
                   ? monthLabel(g.day!, lang)
-                  : g.bucket === 'months'
-                    ? t.rvPoolMonths
-                        .replace('{from}', monthLabel(g.day!, lang))
-                        .replace('{to}', monthLabel(g.until!, lang))
-                    : g.bucket === 'all'
-                      ? t.rvPoolAll
-                      : t.rvPoolLater;
+                  : g.bucket === 'all'
+                    ? t.rvPoolAll
+                    : t.rvPoolLater;
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     return {
       groups: p.groups.map((g) => ({
         id: g.id,
         label: label(g),
-        // B-351: a day line over a day's group only; a week's or months' group names its span itself.
+        // B-351: a day line over a day's group only; a week's or month's group names its span itself.
         ...(g.day === null || g.until !== null ? {} : { day: dayLabel(g.day, lang) }),
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
@@ -2051,7 +2063,7 @@ export class RiverView {
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
             meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
             owner: s.owner,
-            dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
+            dependsOn: s.dependsOn.map((d) => refName(repos, d)),
           };
         }),
       })),
@@ -2085,7 +2097,7 @@ export class RiverView {
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
     const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
     const plan = this.planFor(this.lanes() + this.extra(), fc);
-    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
+    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.groupBy());
     return { fc, plan, pool };
   });
   /**
@@ -2190,8 +2202,14 @@ export class RiverView {
   protected readonly labels = computed(() => {
     const t = this.t();
     return {
-      past: [t.rvPast, this.landedToday()].filter((w) => w).join(' · '),
-      pastBy: this.pastMore() ? `${t.rvPastOpen} ▸` : '',
+      past: t.rvPast,
+      pastCount: this.landedToday(),
+      pastOpen: t.rvPastOpen,
+      pastClose: t.rvPastClose,
+      // F-238-T08: the return lines in words, on the batches they join.
+      fixing: t.rvReturnFixing,
+      carriedFrom: t.rvReturnFrom,
+      carriedTo: t.rvReturnTo,
       // F-181-T33: the past by train, the pool's flow (🧱 Bricks 0.32.0, F-033-T19, F-033-T22).
       pr: t.rvPr,
       prs: t.rvPrs,
@@ -2210,8 +2228,9 @@ export class RiverView {
       blocked: t.rvBlocked,
       planned: t.rvPlanned,
       unplanned: t.rvUnplanned,
-      zoom: t.rvZoom,
-      zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
+      // F-238-T09: over the list it regroups.
+      groupBy: t.rvGroupBy,
+      groupLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, all: t.rvAll },
       stack: t.rvStack,
       // F-181-T39: each queue head's ⋯ is named for its queue ("Actions for Q-01").
       more: t.rvQueueMore,

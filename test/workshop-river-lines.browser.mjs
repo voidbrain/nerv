@@ -149,6 +149,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+          // F-238-T08: every line is drawn with the switch on.
+          await until(`!!${q('[data-testid="wg-lines-deps"] button')}`, 15000);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(
             `!!${q('[data-testid="wg-river"] bx-river .bx-wg-line')} && !!${q('[data-testid="rv-plan"] nerv-plan-column')}`,
             15000,
@@ -231,7 +234,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `the owner rule, ${look}: lines in the gutters, apart, inside the river`,
             );
           };
-          // F-181-T29 (owner 2026-12-13, "ok, go side rails then"): the River opens with its dependency lines on again.
           await until(
             `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
             15000,
