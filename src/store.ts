@@ -120,6 +120,7 @@ import { createFpvStoreSlice, type FpvStoreSlice, type RegisterBatteryInput } fr
 import {
   advanceCoordinatorFence,
   assertActiveCoordinator,
+  isActiveCoordinator,
   readCoordinatorFencingState,
 } from './coordinator-authority.ts';
 import {
@@ -750,11 +751,18 @@ export class Store {
       home: this.home,
       ledger: this.ledger,
       grants: () => this.queues().grants,
+      lanes: this.lanes,
+      active: () => this.hasCoordinatorAuthority(),
       workerCard: (approvalId) => !!this.workerJobs.approval(approvalId),
       tell: (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
     };
   }
-  /** B-536-T02: at start, approved actions a stop left without their run: each ends as failed and the owner is told. */
+  hasCoordinatorAuthority(): boolean {
+    return isActiveCoordinator({ db: this.db, ...this.coordinatorIdentity() }).ok;
+  }
+  /** B-536-T02: due at start and after every loss of the main role: the tick does it once this base is the main one. */
+  private unrunDue = true;
+  /** B-536-T02: approved actions a stop left without their run: each ends as failed and the owner is told, once. */
   closeUnrunApprovals(): void {
     closeUnrunApprovals(this.unrunHost());
   }
@@ -1186,7 +1194,20 @@ export class Store {
     return this.lists.setDoneById(itemId, done, now);
   }
   tick(now = new Date()): number {
-    this.assertActiveCoordinator(now.getTime());
+    try {
+      this.assertActiveCoordinator(now.getTime());
+    } catch (e) {
+      this.unrunDue = true;
+      throw e;
+    }
+    if (this.unrunDue) {
+      this.unrunDue = false;
+      try {
+        this.closeUnrunApprovals();
+      } catch (e) {
+        console.error(`Approved actions that did not run not closed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     // First: an unreadable config stops the rest of the tick, and the digest is what tells the owner.
     this.noticeDigest(now);
     const count = this.remindersController.tick(now);
@@ -1498,8 +1519,6 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    const unrun = unrunAnswer(this.db, id);
-    if (unrun) return { decision: 'approve', error: unrun, notRun: true };
     // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
     // whose approval never ran and is withdrawn here (B-536).
     const packageCard =
@@ -1510,7 +1529,12 @@ export class Store {
             )
             .get(id) as { args: string } | undefined)
         : undefined;
-    const out = this.sortiesController.decide(id, decision, source, options);
+    const unrun = unrunAnswer(this.db, id);
+    // B-536-T02: a taken back package card can still be refused: that ends its request.
+    if (unrun && !packageCard) return { decision: 'approve', error: unrun, notRun: true };
+    const out = unrun
+      ? { decision: this.ledger.withdraw(id, 'reject', source, new Date(), true) ? 'reject' : 'approve' }
+      : this.sortiesController.decide(id, decision, source, options);
     if (packageCard && out.decision !== 'approve') {
       const card = JSON.parse(packageCard.args) as PackageCard;
       this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });

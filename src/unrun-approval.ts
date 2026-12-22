@@ -1,10 +1,12 @@
 /**
  * B-536-T02: an approval is recorded first and its action runs right after. When NERV stops in between, nothing runs by
- * itself; at the next start the approval is taken back and the owner reads once that the action did not run.
+ * itself; once NERV is back as the main base the approval is taken back and the owner reads once that the action did not
+ * run. Any other base cannot know: the main base may have run it since.
  */
 import { ownerLanguage } from './config.ts';
 import { hasExecutor } from './executors.ts';
 import type { Ledger } from './ledger.ts';
+import type { Lanes } from './lanes.ts';
 import type { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { MISATO_SOURCE, OWNER_SOURCE } from './store.ts';
@@ -35,7 +37,10 @@ export interface UnrunHost {
   readonly db: DatabaseSync;
   readonly home?: string;
   readonly ledger: Ledger;
+  readonly lanes: Lanes;
   grants(): QueueGrants;
+  /** This base is the main one now. */
+  active(): boolean;
   workerCard(approvalId: string): boolean;
   tell(message: string): void;
 }
@@ -51,19 +56,24 @@ interface UnrunRow {
 }
 
 /** Revokes the unused grant, records the action as failed and gives the owner's text; null when there was none. */
-function takeBack(host: UnrunHost, r: { actionId: string; tool: string; sortieId: string; title: string }) {
+function takeBack(
+  host: UnrunHost,
+  r: { actionId: string; tool: string; args: Record<string, unknown>; sortieId: string; title: string },
+) {
   if (!host.ledger.revokeUnrun(r.actionId)) return null;
   const text = unrunText(r.title, r.tool, ownerLanguage(host.home));
   host.ledger.finished(r.sortieId, r.actionId, r.tool, { error: text });
+  if (r.tool === 'lane.approve') host.lanes.releaseCard(String(r.args.laneId));
   return text;
 }
 
 /**
- * At start, for every open request. An outside (MCP) tool's call is the resumed request's to make (F-123), a queue
+ * For every open request. An outside (MCP) tool's call is the resumed request's to make (F-123), a queue
  * grant's own approvals have their own path (Store.resumeGrantPushes), and a card made for another base stays with its
  * worker job.
  */
 export function closeUnrunApprovals(host: UnrunHost): void {
+  if (!host.active()) return;
   const rows = host.db
     .prepare(
       `SELECT a.id,x.id AS actionId,x.tool,x.args,s.id AS sortieId,s.source,s.title FROM approvals a
@@ -76,7 +86,7 @@ export function closeUnrunApprovals(host: UnrunHost): void {
     if (!hasExecutor(r.tool) || host.workerCard(r.id)) continue;
     // One transaction: the revoked grant and the message, so a base that starts many times says it once.
     transaction(host.db, () => {
-      const text = takeBack(host, r);
+      const text = takeBack(host, { ...r, args: JSON.parse(r.args) as Record<string, unknown> });
       if (!text) return;
       endQueueGrants(host.grants(), r);
       endRequest(host, r, text);
@@ -126,15 +136,24 @@ export function unrunAnswer(db: DatabaseSync, approvalId: string): string | unde
 
 /**
  * Claims a resume. An approved action of NERV's own that has not run by then never will: the request goes on reading
- * that it did not run, so a later Approve must not run it.
+ * that it did not run, so a later Approve must not run it. Without the main role the request waits (null).
  */
 export function claimResume(host: UnrunHost, sortieId: string): ReturnType<Ledger['claimResume']> {
+  const unused = host.db
+    .prepare(
+      `SELECT a.id,x.id AS actionId FROM approvals a JOIN actions x ON x.id=a.action_id JOIN grants g ON g.action_id=x.id
+       WHERE x.sortie_id=? AND a.decision='approve' AND g.used IS NULL AND g.revoked IS NULL`,
+    )
+    .all(sortieId) as { id: string; actionId: string }[];
+  if (unused.length && !host.active()) return null;
+  const others = new Set(unused.filter((r) => host.workerCard(r.id)).map((r) => r.actionId));
   return transaction(host.db, () => {
     const claim = host.ledger.claimResume(sortieId);
     if (!claim) return null;
     const { title } = host.db.prepare('SELECT title FROM sorties WHERE id=?').get(sortieId) as { title: string };
     const decisions = claim.decisions.map((d) => {
-      const text = d.notRun && hasExecutor(d.tool) ? takeBack(host, { ...d, sortieId, title }) : null;
+      const text =
+        d.notRun && hasExecutor(d.tool) && !others.has(d.actionId) ? takeBack(host, { ...d, sortieId, title }) : null;
       return text ? { ...d, error: text } : d;
     });
     return { ...claim, decisions };

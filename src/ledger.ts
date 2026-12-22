@@ -918,8 +918,14 @@ export class Ledger {
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);
   }
-  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
-    return this.approvals.withdraw(approvalId, decision, source, now);
+  withdraw(
+    approvalId: string,
+    decision: Exclude<Decision, 'approve'>,
+    source: string,
+    now = new Date(),
+    takenBack = false,
+  ): boolean {
+    return this.approvals.withdraw(approvalId, decision, source, now, takenBack);
   }
   revokeUnrun(actionId: string, now = new Date()): boolean {
     return this.approvals.revokeUnrun(actionId, now);
