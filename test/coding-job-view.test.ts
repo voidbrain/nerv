@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { redactDiff } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
   codingJobWorktree,
@@ -208,6 +209,26 @@ describe('F-090-T11 coding job view data', () => {
     const view = viewOf({ 'q.sql': '-- password:\n-- x\nselect 1;\n' }, { 'q.sql': 'select 1;\n' });
     assert.match(view.diff, /\n--- password:\n/);
     assert.match(view.diff, /\n select 1;\n/);
+  });
+
+  it('hides a diff at its limit in a moment, whatever a job wrote in it', () => {
+    const size = 512 * 1024;
+    const key = '-----BEGIN PRIVATE KEY-----\n';
+    const shapes = {
+      spaces: ' '.repeat(size),
+      tabs: '\t'.repeat(size),
+      'first lines of keys': key.repeat(size / key.length),
+      'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
+      'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
+    };
+    for (const [name, text] of Object.entries(shapes)) {
+      const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];
+      const diff = `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${added.length} @@\n${added.map((l) => `+${l}\n`).join('')}`;
+      const start = performance.now();
+      redactDiff(diff);
+      const ms = performance.now() - start;
+      assert.ok(ms < 3000, `${name}: ${Math.round(ms)} ms`);
+    }
   });
 
   it('hides a secret in the name of a check, and says when a document was cut', () => {
