@@ -6,7 +6,10 @@
  */
 import { isoDay } from './forecast.ts';
 
-/** One side of the comparison: the river's batches with their forecast start and steps, its pool steps with their forecast end, its milestones. */
+/**
+ * One side of the comparison: the river's batches with the start their band shows and their steps, its pool steps with
+ * their forecast end, its milestones.
+ */
 export interface WhatIfSide {
   batches: readonly { id: string; start: number | null; steps: readonly string[] }[];
   steps: readonly { id: string; end: number }[];

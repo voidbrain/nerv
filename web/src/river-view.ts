@@ -1257,11 +1257,12 @@ export class RiverView {
   }
   /**
    * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
-   * B-368: a running batch names the runner that actually ran it instead.
+   * B-368: a running batch names the runner that actually ran it instead. B-520: the saved queues only, so a what-if's
+   * added queue moves no runner to another queue.
    */
   private readonly runners = computed(() => {
     const set = new Map(
-      runRows({ ...this.store.saved(), queues: this.lanes() + this.extra() }, this.now)
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
         .flatMap((r) => r.agents)
         .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
     );
@@ -1286,6 +1287,8 @@ export class RiverView {
       ...names.map((name, i) => {
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
         const h = health.get(i + 1);
+        // B-520: a queue the what-if adds has no runner yet: its head says new.
+        if (i >= this.lanes()) return { name, meta: this.t().rvWhatIfNew };
         const meta = [
           ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
           ...(h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
@@ -1889,17 +1892,28 @@ export class RiverView {
     const t = this.t();
     const lang = this.language();
     const repos = this.repos();
-    const side = (plan: readonly RiverPlanBatch[], pool: ReturnType<typeof riverPool>, fc: Forecast): WhatIfSide => {
+    // B-520: a batch moves by the start its band shows, which a queue with a running batch counts from now (riverTimes).
+    const baseBatches = this.toBatches(this.plan());
+    const side = (
+      plan: readonly RiverPlanBatch[],
+      bands: readonly RiverBatch[],
+      pool: ReturnType<typeof riverPool>,
+      fc: Forecast,
+    ): WhatIfSide => {
       const ends = new Map(fc.items.map((i) => [i.id, i.end]));
+      const starts = new Map(bands.map((b) => [b.id, b.start ?? null]));
       return {
-        batches: plan.map((b) => ({ id: b.id, start: b.start, steps: b.steps.map((s) => s.id) })),
+        batches: plan.map((b) => ({ id: b.id, start: starts.get(b.id) ?? null, steps: b.steps.map((s) => s.id) })),
         steps: pool.groups.flatMap((g) =>
           g.steps.flatMap((s) => (ends.has(s.id) ? [{ id: s.id, end: ends.get(s.id)! }] : [])),
         ),
         milestones: pool.milestones,
       };
     };
-    const moves = whatIfMoves(side(this.plan(), this.poolPlan(), this.forecast()), side(w.plan, w.pool, w.fc));
+    const moves = whatIfMoves(
+      side(this.plan(), baseBatches, this.poolPlan(), this.forecast()),
+      side(w.plan, this.batches(), w.pool, w.fc),
+    );
     const shown = this.toPool(w.pool);
     const milestone = new Map(shown.milestones.map((m) => [m.id, m.label]));
     const at = (ms: number) => {
@@ -1941,7 +1955,7 @@ export class RiverView {
         ],
         baseline: {
           queues: base,
-          batches: this.toBatches(this.plan()),
+          batches: baseBatches,
           pool: basePool.groups,
           milestones: basePool.milestones,
         },
