@@ -13,13 +13,28 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], waiting?: object[] }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
- *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; `landers` and
- *   `waiting` (F-238-T04): the running landers, and the Landing zone's rows of those still waiting for a train.
+ *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
+ *   `landers` (the running ones), `trains` (in place of the two below), `repos` (the first is alpha; each other has 20
+ *   steps), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
+ *   turn), `later` (false: no queue set for later).
  */
-export async function riverMock({ language, clock, past, setup, prs = [], implemented = [], landers = [], waiting = [] }) {
+export async function riverMock({
+  language,
+  clock,
+  past,
+  setup,
+  prs = [],
+  implemented = [],
+  landers = [],
+  trains,
+  repos = [{ id: 'alpha', emoji: '🅰', label: 'Alpha' }],
+  batches = [],
+  titles,
+  later = true,
+}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -50,11 +65,23 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
         ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
         : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
   );
+  for (const { id: repo } of repos.slice(1))
+    for (let n = 1; n <= 20; n++)
+      nodes.push(
+        node(n, {
+          id: `${repo}:${id(n)}`,
+          repo,
+          category: 'code',
+          source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
+          ...(n === 3 ? { claim } : {}),
+        }),
+      );
+  if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
     nodes,
     edges: [],
-    repos: [{ id: 'alpha', emoji: '🅰', label: 'Alpha' }],
+    repos,
   });
   const cli = (/** @type {number} */ q, /** @type {string[]} */ ...a) => {
     const r = spawnSync(
@@ -67,14 +94,16 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
   cli(1, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
   for (const n of [1, 2, 3]) cli(1, 'done', `alpha:${id(n)}`, '--pr', '9');
   cli(2, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`));
+  batches.forEach((steps, i) => cli(3 + i, 'freeze', ...steps));
   const store = new Store(databasePath(home), undefined, { home });
   store.forecastSettings().save({
-    queues: 2,
+    queues: 2 + batches.length,
     hoursPerDay: 4,
     runs: [
       { runner: 'claude', model: 'default', start: 'now' },
       { runner: 'antigravity', model: 'default', start: 'now' },
-      { runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 },
+      ...batches.map((_, i) => ({ runner: i % 2 ? 'claude' : 'codex', model: 'default', start: 'now' })),
+      ...(later ? [{ runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 }] : []),
     ],
   });
   // F-170-T15: the night queue lives in the queue state, not the settings: two drafted steps, one hour a night.
@@ -92,12 +121,12 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
       return store.queues().controls();
     },
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+    ...(trains ? { liveIndexLanding: async () => ({ state: 'ready', hours: 0.5 }) } : {}),
     landingZone: async () => ({
       state: 'ready',
       prs,
       landers,
-      trains: [
-        ...waiting,
+      trains: trains?.(at) ?? [
         {
           repo: 'alpha',
           number: 71,

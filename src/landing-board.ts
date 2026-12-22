@@ -13,10 +13,11 @@ export interface BoardLander {
   queues: number[];
   /** The same, for each PR it holds or carries. */
   queuesOf: Map<number, number[]>;
-  waiting: { number: number; title: string | null; why: string }[];
+  waiting: { number: number; title: string | null; why: string; state: 'waiting' | 'running' | 'failed' }[];
   /** Its trains in flight, the one nearest landing first. */
   trains: LandingTrainView[];
-  noTrain: string;
+  /** Why no train is in flight, said while `trains` is empty. */
+  noTrainReason: string;
 }
 
 /** `rvLbNoTrainChecks` with {n}, "one|many". */
@@ -25,8 +26,9 @@ export interface BoardWords extends PrStateWords {
   rvPrReview: string;
   rvPrChanges: string;
   rvPrUnread: string;
-  rvLbNoTrain: string;
   rvLbNoTrainChecks: string;
+  rvLbNoTrainNext: string;
+  rvLbNoTrainNone: string;
 }
 
 const distinct = (queues: number[]) => [...new Set(queues)].sort((a, b) => a - b);
@@ -65,27 +67,44 @@ export function landingBoard(
         ]),
     );
     const checks = waits.filter((n) => read.get(`${repo}#${n}`)?.status === 'pending').length;
+    const ready = waits.some((n) => {
+      const p = read.get(`${repo}#${n}`);
+      return p?.status === 'green' && p.review !== 'changes' && p.review !== 'required';
+    });
     return {
       repo,
       queues: distinct([...queuesOf.values()].flat()),
       queuesOf,
       waiting: waits.map((number) => {
         const p = read.get(`${repo}#${number}`);
-        const why = !p
-          ? words.rvPrUnread
-          : p.status !== 'green'
-            ? prStateText(p, words)
-            : p.review === 'changes'
-              ? words.rvPrChanges
-              : p.review === 'required'
-                ? words.rvPrReview
-                : words.rvPrWaitsTrain;
-        return { number, title: titles.get(number) ?? null, why };
+        const title = titles.get(number) ?? null;
+        if (!p) return { number, title, why: words.rvPrUnread, state: 'waiting' as const };
+        if (p.status !== 'green')
+          return {
+            number,
+            title,
+            why: prStateText(p, words),
+            state:
+              p.status === 'pending' && p.checks.total
+                ? ('running' as const)
+                : p.status === 'pending' || p.status === 'behind'
+                  ? ('waiting' as const)
+                  : ('failed' as const),
+          };
+        if (p.review === 'changes') return { number, title, why: words.rvPrChanges, state: 'failed' as const };
+        return {
+          number,
+          title,
+          why: p.review === 'required' ? words.rvPrReview : words.rvPrWaitsTrain,
+          state: 'waiting' as const,
+        };
       }),
       trains,
-      noTrain: checks
+      noTrainReason: checks
         ? words.rvLbNoTrainChecks.split('|')[checks === 1 ? 0 : 1]!.replace('{n}', String(checks))
-        : words.rvLbNoTrain,
+        : ready
+          ? words.rvLbNoTrainNext
+          : words.rvLbNoTrainNone,
     };
   });
 }

@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import {
   BxIconButton,
+  BxLandingBoard,
   BxRiver,
   BxSelect,
   BxToolbar,
@@ -102,7 +103,7 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
-import { riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
+import { expectedMerge, riverTrain, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -162,6 +163,7 @@ function storedFlag(key: string): boolean {
   imports: [
     AssignMenu,
     BxIconButton,
+    BxLandingBoard,
     BxRiver,
     NgTemplateOutlet,
     BxSelect,
@@ -292,7 +294,7 @@ function storedFlag(key: string): boolean {
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
         [queues]="riverQueues()"
         [batches]="batches()"
-        [trains]="landedTrains()"
+        [trains]="trains()"
         [nowLabel]="nowLabel()"
         [nowTime]="nowTime()"
         [next]="t().rvNextBand"
@@ -321,7 +323,16 @@ function storedFlag(key: string): boolean {
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
         (trainOpen)="openTrain($event)"
-      />
+      >
+        <!-- F-238-T04: above the now line, in place of bx-river's Landing zone (a phone keeps that zone). -->
+        <bx-landing-board
+          bx-river-landing
+          data-testid="rv-board"
+          [headingLevel]="3"
+          [landers]="board()"
+          [labels]="boardLabels()"
+        />
+      </bx-river>
       @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
@@ -542,6 +553,8 @@ function storedFlag(key: string): boolean {
     }
     .rv-river {
       min-inline-size: 0;
+      /* The approved drawing's 12 px between the columns (docs/design/river-v2/matrix-1440.png). */
+      --bx-river-gap: var(--bx-space-3);
     }
     /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
        label wraps inside the column instead (see the class comment). */
@@ -813,7 +826,10 @@ export class RiverView {
       if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
       landed = true;
       afterNextRender(
-        () => this.host.nativeElement.querySelector('[data-testid="rv-board"]')?.scrollIntoView({ block: 'start' }),
+        () =>
+          this.host.nativeElement
+            .querySelector('[data-testid="rv-board"], bx-river [data-zone="landing"]')
+            ?.scrollIntoView({ block: 'start' }),
         { injector: this.injector },
       );
     });
@@ -978,55 +994,58 @@ export class RiverView {
   /** F-191-T03: the merge trains from gh, for the landing board (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
   private readonly zone = signal<Extract<LandingZoneView, { state: 'ready' }> | null>(null);
-  /** F-238-T04: the landing board: the queues, and each running lander with what it waits on and its trains. */
-  protected readonly board = computed((): { queues: string[]; landers: LandingLander[] } => {
+  /** F-238-T04: the landing board: each repository's lander with what it waits on, its queues and its trains. */
+  protected readonly board = computed((): LandingLander[] => {
     const zone = this.zone();
-    if (!zone) return { queues: [], landers: [] };
+    if (!zone) return [];
     const t = this.t();
-    const drawn = new Map(this.trains().map((x) => [x.id, x]));
     const batches = [
       ...[...this.kept()].map(([queue, steps]) => ({ queue, steps })),
       ...this.pastKept(),
       ...this.closedKept(),
     ];
-    return {
-      queues: this.queueNames(),
-      landers: landingBoard(zone, batches, t).map((l) => {
-        const { mark, name } = repoMark(this.repos(), l.repo);
-        return {
-          id: l.repo,
-          repository: mark === name ? name : `${mark} ${name}`,
-          queues: l.queues.map((q) => this.queueName(q)).filter((q) => this.queueNames().includes(q)),
-          waiting: l.waiting.map((w) => ({
-            label: `${name}#${w.number}` + (w.title ? ` ${w.title}` : ''),
-            why: w.why,
+    return landingBoard(zone, batches, t).map((l) => {
+      const { mark, name } = repoMark(this.repos(), l.repo);
+      const from = (pr: number) => (l.queuesOf.get(pr) ?? []).map((q) => this.queueName(q)).join(', ');
+      return {
+        id: l.repo,
+        repository: t.rvLbName.replace('{project}', name),
+        ...(mark === name ? {} : { mark }),
+        queues: l.queues.map((q) => this.queueName(q)),
+        waiting: l.waiting.map((w) => ({
+          label: `#${w.number}`,
+          why: w.why,
+          state: w.state,
+          from: from(w.number),
+        })),
+        trains: l.trains.map((x) => ({
+          ...this.drawnTrain(x, false),
+          // The card is its repository's and each PR says its own state: no project, check or count is said twice.
+          label: t.rvTrain.replace('{project}', '').replace('{n}', String(x.number)),
+          expectedMerge: this.mergesAt(x),
+          prs: x.prs.map((p) => ({
+            label: `#${p.number}`,
+            state: p.checks ?? x.checks,
+            from: from(p.number),
+            merged: p.merged,
           })),
-          trains: l.trains.map((x) => drawn.get(trainId(x))!),
-          noTrain: l.noTrain,
-        };
-      }),
-    };
+        })),
+        noTrain: t.rvLbNoTrain,
+        noTrainReason: l.noTrainReason,
+      };
+    });
   });
   protected readonly boardLabels = computed((): Partial<LandingBoardLabels> => {
     const t = this.t();
-    const { states, checksOf } = trainPanelLabels(t);
     return {
       board: t.rvLbBoard,
-      queues: t.rvLbQueues,
       landers: t.rvLbLander,
       trains: t.rvLbTrains,
       fedBy: t.rvLbFedBy,
       waitingOn: t.rvLbWaitingOn,
-      states: states!,
-      checksOf: checksOf!,
-      jobs: {
-        queued: t.rvJobQueued,
-        running: t.rvJobRunning,
-        passed: t.rvJobPassed,
-        failed: t.rvJobFailed,
-        rerun: t.rvJobRerun,
-        cancelled: t.rvJobCancelled,
-      },
+      waitingCount: t.rvLbCount,
+      states: { passed: t.rvJobPassed, running: t.rvJobRunning, failed: t.rvJobFailed, waiting: t.rvPrWaiting },
+      checksOf: t.rvLbChecks,
     };
   });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
@@ -1091,23 +1110,28 @@ export class RiverView {
     return l ? this.landingLine(l) : null;
   });
   protected readonly trains = computed((): RiverTrain[] => {
-    const t = this.t();
-    const lang = this.language();
     // A train names its project only when trains of more than one project are drawn; each PR cell always does.
     const several = new Set(this.landing().map((x) => x.repo)).size > 1;
-    return this.landing().map((x) =>
-      riverTrain(x, {
-        t,
-        lang,
-        repos: this.repos(),
-        hours: this.repoHours(x.repo),
-        now: this.now,
-        several,
-      }),
-    );
+    return this.landing().map((x) => this.drawnTrain(x, several));
   });
-  /** The trains bx-river draws, in the past: one in flight is on the landing board (F-238-T04). */
-  protected readonly landedTrains = computed(() => this.trains().filter((x) => x.landed));
+  /** "~11:20" on a train's card, the day too when it is not today; none for a failed train, which does not merge. */
+  private mergesAt(x: LandingTrainView): string | undefined {
+    const at = x.checks === 'failed' ? null : expectedMerge(x, this.repoHours(x.repo));
+    if (at === null) return undefined;
+    const lang = this.language();
+    const today = isoDay(at) === this.today;
+    return `~${today ? formatDate(new Date(at).toISOString(), lang).time : nearWhen(at, this.now, lang)}`;
+  }
+  private drawnTrain(x: LandingTrainView, several: boolean): RiverTrain {
+    return riverTrain(x, {
+      t: this.t(),
+      lang: this.language(),
+      repos: this.repos(),
+      hours: this.repoHours(x.repo),
+      now: this.now,
+      several,
+    });
+  }
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
   private readonly river = viewChild(BxRiver);

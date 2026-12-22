@@ -66,7 +66,7 @@ describe('F-238-T04 the landing board', () => {
     assert.deepEqual(
       en!.waiting.map((w) => [w.number, w.why, w.state]),
       [
-        [11, 'waits for a train', 'waiting'],
+        [11, 'ready', 'waiting'],
         [12, 'checks 1/2', 'running'],
         [13, 'sent back', 'failed'],
         [14, 'in conflict', 'failed'],
@@ -83,7 +83,7 @@ describe('F-238-T04 the landing board', () => {
     assert.deepEqual(
       it!.waiting.map((w) => w.why),
       [
-        'aspetta un treno',
+        'pronta',
         'controlli 1/2',
         'da rifare',
         'in conflitto',
