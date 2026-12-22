@@ -12,6 +12,11 @@ export function trainId(x: LandingTrainView): string {
   return `${x.repo}#${x.number ?? 'lander'}`;
 }
 
+/** F-191-T13: when a train in flight should merge, in ms: its start plus the measured landing hours; null unknown. */
+export function expectedMerge(x: LandingTrainView, hours: number | null | undefined): number | null {
+  return !x.landed && x.startedAt && typeof hours === 'number' ? Date.parse(x.startedAt) + hours * 3600_000 : null;
+}
+
 /**
  * F-191-T03: a Landing zone train as 🧱 Bricks draws it (bx-river's train, bx-train-panel), shared by the River and, for
  * F-191-T04, the Timeline calendar's landings. `several`: trains of more than one project are drawn, so the head names
@@ -40,11 +45,8 @@ export function riverTrain(
     .replace('{project}', c.several ? name : '')
     .trim();
   // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
-  const hours = c.hours;
-  const when =
-    !x.landed && x.startedAt && typeof hours === 'number'
-      ? nearWhen(Date.parse(x.startedAt) + hours * 3600_000, c.now, lang)
-      : null;
+  const at = expectedMerge(x, c.hours);
+  const when = at === null ? null : nearWhen(at, c.now, lang);
   // B-510: the panel's Merge fact (rvTpMerge) already says merge, so there it is the time alone.
   const expected = when && !c.panel ? t.rvTrainExpected.replace('{time}', when) : when;
   // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
