@@ -9,6 +9,7 @@
     "A backup, a fetch or a trial that fails before the checkout begins (the receipt has no checkout:started) and leaves code, data and revision as they were: checked in the code, the claim is released with that reason and NERV starts again. Not provable: it stays stopped and uncertain",
     "A failed checkout, dependencies or build: NERV starts again only when the checkout and node_modules are provably those of the previous revision; otherwise it stays stopped",
     "Free disk space is checked before the stop, against the size of the backup and the new dependencies; too little refuses with nothing stopped, and says how much is missing",
+    "When another operation holds the claim, or the journal cannot be read, \"release it as above first\" can appear with no release step above it: the line then names nerv nodes lifecycle-inspect --action start instead",
     "When NERV stays stopped after an update, the owner gets an important notice through a path that works while NERV is off, if one exists; if none does, the record says so",
     "Tests committed failing first for each end, on the stand-in service of B-555-T01"
   ],
