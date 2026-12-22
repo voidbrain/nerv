@@ -1,7 +1,14 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { BxSpinner } from '@voidbrain/bricks/components';
-import { APPS_CHANNEL, appsWords, fill, isOpeningMessage, type OpeningMessage } from '../../src/apps-view.ts';
+import {
+  APPS_CHANNEL,
+  appsWords,
+  fill,
+  isOpeningMessage,
+  type OpeningAnswer,
+  type OpeningMessage,
+} from '../../src/apps-view.ts';
 import { Language } from './language.ts';
 import { ThemeService } from './theme.ts';
 
@@ -10,7 +17,7 @@ const ASK_MS = 1_000;
 const ALONE_MS = 5_000;
 
 /**
- * F-265-T05: the tab that waits for an app (/apps/open?app=ID). The Apps page that got the owner's tap starts the app and
+ * F-265-T05: the tab that waits for an app (/apps/open?tap=ID). The Apps page that got the owner's tap starts the app and
  * tells this tab when it answers or why it will not; this tab asks for nothing else, holds no sign-in and starts nothing.
  */
 @Component({
@@ -70,7 +77,7 @@ export class AppOpening {
   protected readonly theme = inject(ThemeService);
   protected readonly fill = fill;
   protected readonly w = computed(() => appsWords(this.language.lang()));
-  protected readonly told = signal<Extract<OpeningMessage, { id: string }> | null>(null);
+  protected readonly told = signal<OpeningAnswer | null>(null);
   private readonly alone = signal(false);
   protected readonly waiting = computed(() => !this.alone() && this.told()?.state !== 'failed');
   protected readonly text = computed(() => {
@@ -88,12 +95,12 @@ export class AppOpening {
     policy.content = 'no-referrer';
     document.head.append(policy);
 
-    const id = this.query.get('app') ?? '';
+    const tap = this.query.get('tap') ?? '';
     const channel = new BroadcastChannel(APPS_CHANNEL);
     let heard = Date.now();
     const ask = setInterval(() => {
       if (Date.now() - heard > ALONE_MS) this.alone.set(true);
-      channel.postMessage({ ask: id } satisfies OpeningMessage);
+      channel.postMessage({ ask: tap } satisfies OpeningMessage);
     }, ASK_MS);
     const end = () => {
       clearInterval(ask);
@@ -101,7 +108,7 @@ export class AppOpening {
       policy.remove();
     };
     channel.onmessage = (e: MessageEvent<unknown>) => {
-      if (!isOpeningMessage(e.data) || !('id' in e.data) || e.data.id !== id) return;
+      if (!isOpeningMessage(e.data) || !('tap' in e.data) || e.data.tap !== tap) return;
       heard = Date.now();
       this.alone.set(false);
       this.told.set(e.data);
@@ -109,7 +116,7 @@ export class AppOpening {
       clearInterval(ask);
       if (e.data.state === 'go') location.replace(e.data.address);
     };
-    channel.postMessage({ ask: id } satisfies OpeningMessage);
+    channel.postMessage({ ask: tap } satisfies OpeningMessage);
     inject(DestroyRef).onDestroy(end);
   }
 }

@@ -48,6 +48,7 @@ const en = {
   site: 'Public website · opens on the phone',
   always: 'Always on',
   idle: 'Stops after {n} min unused',
+  updateBy: 'reinstall it in a terminal',
   noIdle: 'Stays on until you stop it',
   notInstalled: 'Not on this Mac yet',
   changedNote: 'Register it again in a terminal',
@@ -56,7 +57,7 @@ const en = {
   noAnswer: 'It runs but does not answer',
   didNotStart: 'Did not start',
   log: 'log: {log}',
-  unfinishedNote: 'Its last update stopped halfway',
+  unfinishedNote: 'Reinstall it in a terminal',
   updatingNote: 'It opens when the update is done',
   stopHeading: 'Stop {name}?',
   unsaved: '{name} has something unsaved. Stop anyway?',
@@ -106,6 +107,7 @@ const it: Words = {
   site: 'Sito pubblico · si apre sul telefono',
   always: 'Sempre accesa',
   idle: 'Si ferma dopo {n} min senza uso',
+  updateBy: 'reinstallala dal terminale',
   noIdle: 'Resta accesa finché non la fermi',
   notInstalled: 'Non ancora su questo Mac',
   changedNote: 'Registrala di nuovo in un terminale',
@@ -114,7 +116,7 @@ const it: Words = {
   noAnswer: 'È in funzione ma non risponde',
   didNotStart: 'Non è partita',
   log: 'registro: {log}',
-  unfinishedNote: 'L’ultimo aggiornamento si è fermato a metà',
+  unfinishedNote: 'Reinstallala dal terminale',
   updatingNote: 'Si apre quando l’aggiornamento è finito',
   stopHeading: 'Fermare {name}?',
   unsaved: '{name} ha qualcosa di non salvato. Fermarla lo stesso?',
@@ -181,8 +183,8 @@ function note(row: AppRow, w: Words): string {
     case 'updating':
       return w.updatingNote;
   }
-  // The update mark takes the badge, so this line says whether the app runs.
-  return row.update ? `${w.states[row.state]} · ${life}` : life;
+  // The update mark takes the badge: this line says whether the app runs, and the way out.
+  return row.update ? `${w.states[row.state]} · ${w.updateBy}` : life;
 }
 
 /** One card. `onMac`: NERV is open at this machine's own address; elsewhere an app's address leads nowhere. */
@@ -224,19 +226,21 @@ export function openProblem(row: AppRow | undefined, lang: Lang): string {
   return `${w.states[row.state]}. ${note(row, w)}`;
 }
 
-/** What the Apps page tells the tab that waits for one app, on a channel that only NERV's own pages can hear. */
+/**
+ * What the Apps page tells the tab that waits for an app, on a channel that only NERV's own pages can hear. `ask` and
+ * `tap` are the random id of one tap on Open: another Apps page, or an earlier tap, never answers for it.
+ */
 export const APPS_CHANNEL = 'nerv-apps';
-export type OpeningMessage =
-  | { ask: string }
-  | { id: string; name: string; state: 'waiting' }
-  | { id: string; name: string; state: 'go'; address: string }
-  | { id: string; name: string; state: 'failed'; why: string };
+export type OpeningAnswer = { tap: string; name: string } & (
+  { state: 'waiting' } | { state: 'go'; address: string } | { state: 'failed'; why: string }
+);
+export type OpeningMessage = { ask: string } | OpeningAnswer;
 
 export function isOpeningMessage(value: unknown): value is OpeningMessage {
   if (typeof value !== 'object' || value === null) return false;
   const m = value as Record<string, unknown>;
   if (typeof m.ask === 'string') return true;
-  if (typeof m.id !== 'string' || typeof m.name !== 'string') return false;
+  if (typeof m.tap !== 'string' || typeof m.name !== 'string') return false;
   return (
     m.state === 'waiting' ||
     (m.state === 'go' && typeof m.address === 'string' && isAppAddress(m.address)) ||

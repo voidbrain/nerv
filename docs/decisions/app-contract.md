@@ -131,7 +131,7 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 **What is written down.** Each registration, removal, start, stop and update gives one line in the service log: the app, what was asked, whether a tap or the idle stop asked, and the result. NERV has no durable log of the owner's taps today.
 
-**No new address.** NERV never runs `tailscale serve` for an app and never passes an app's page through itself. The app's page is on another port, so it cannot read NERV's page or its sign-in; the link carries no token and opens without a referrer or an opener. Open on an app that is off opens NERV's own waiting tab (`/apps/open`) at the tap; the Apps page starts the app and tells that tab, on a channel only NERV's pages hear, when to go on or why not. The waiting tab holds no sign-in and starts nothing, so a link to it does nothing. The page shows Open for an app only when NERV is open at this machine's own address, because an app's address leads nowhere elsewhere.
+**No new address.** NERV never runs `tailscale serve` for an app and never passes an app's page through itself. The app's page is on another port, so it cannot read NERV's page or its sign-in; the link carries no token and opens without a referrer or an opener. Open on an app that is off opens NERV's own waiting tab (`/apps/open`) at the tap; the Apps page starts the app and tells that tab, on a channel only NERV's pages hear, when to go on or why not. Each tap has its own random id, in the tab's address and in every message, so another Apps page or an earlier tap never answers for it. The waiting tab holds no sign-in and starts nothing, so a link to it does nothing. The page shows Open for an app only when NERV is open at this machine's own address, because an app's address leads nowhere elsewhere.
 
 ### Who can read or change an app's data on this Mac
 
@@ -203,7 +203,7 @@ While the phase is `switch` or `try`, the version folder that the rows below che
 
 **A base without launchd** (Linux, Windows) shows its websites and one line: "Apps on this machine need a Mac". `nerv apps add` refuses there and says the same.
 
-**The update mark** goes on Off or Running and takes the badge; the muted line then says whether the app runs. It shows when the installed commit is an ancestor of the checkout's `origin/main` and not equal to it, so a change of documents alone also shows it. NERV fetches nothing for this: the mark can be late, never early. Next to Update stands what is known: "Installed 0123456 · newest known 89abcde, 22 Dec 14:05", the time that `origin/main` last moved on this Mac. If the checkout or the commit is missing, the card says nothing about updates.
+**The update mark** goes on Off or Running and takes the badge; the muted line then says whether the app runs and, until F-265-T07 adds the button or for an app without a build file, to reinstall it in a terminal. It shows when the installed commit is an ancestor of the checkout's `origin/main` and not equal to it, so a change of documents alone also shows it. NERV fetches nothing for this: the mark can be late, never early. Next to Update stands what is known: "Installed 0123456 · newest known 89abcde, 22 Dec 14:05", the time that `origin/main` last moved on this Mac. If the checkout or the commit is missing, the card says nothing about updates.
 
 ## Start, Stop, idle stop
 

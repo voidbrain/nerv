@@ -32,12 +32,14 @@ test('F-265-T05: the muted line says how long it runs, or what is wrong', () => 
   assert.deepEqual(notes({ runs: 'always', idleMinutes: null }), ['Always on', 'Sempre accesa']);
   assert.deepEqual(notes({ idleMinutes: null })[0], 'Stays on until you stop it');
   assert.match(notes({ state: 'port-used', usedBy: null })[0]!, /4390 is used by another program/);
+  assert.deepEqual(notes({ state: 'unfinished' }), ['Reinstall it in a terminal', 'Reinstallala dal terminale']);
   assert.match(notes({ didNotStart: true, log: '/x/app.log' })[1]!, /Non è partita · registro: \/x\/app\.log/);
   const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40) };
+  assert.equal(notes({ update })[1], 'Spenta · reinstallala dal terminale');
   const late = appCard(row({ state: 'running', update }), 'en', true);
   assert.deepEqual(
     [late.state, late.tone, late.note],
-    ['Needs an update', 'warn', 'Running · Stops after 30 min unused'],
+    ['Needs an update', 'warn', 'Running · reinstall it in a terminal'],
   );
 });
 
@@ -86,7 +88,7 @@ test('F-265-T05: the waiting tab goes on, waits, or says why not', () => {
 });
 
 test('F-265-T05: the waiting tab goes to an app or a website only', () => {
-  const go = (address: string) => isOpeningMessage({ id: 'a', name: 'A', state: 'go', address });
+  const go = (address: string) => isOpeningMessage({ tap: 'a', name: 'A', state: 'go', address });
   for (const address of ['http://127.0.0.1:4390', 'https://example.org/map']) assert.ok(go(address), address);
   for (const address of [
     'javascript:alert(1)',

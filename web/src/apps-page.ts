@@ -13,7 +13,7 @@ import {
   isOpeningMessage,
   openProblem,
   stopQuestion,
-  type OpeningMessage,
+  type OpeningAnswer,
 } from '../../src/apps-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -73,7 +73,7 @@ const OPEN_LIMIT_MS = 70_000;
                   }}</bx-button>
                 }
                 @if (c.stop) {
-                  <bx-button [size]="size()" [disabled]="stopping() === c.id" data-act="stop" (pressed)="stop(c.id)">{{
+                  <bx-button [size]="size()" data-act="stop" (pressed)="stop(c.id)">{{
                     stopping() === c.id ? w().stopping : w().stop
                   }}</bx-button>
                 }
@@ -190,10 +190,10 @@ export class AppsPage {
   protected readonly phone = signal(this.narrow.matches);
   protected readonly size = computed(() => (this.phone() ? 'lg' : 'sm'));
   private readonly onMac = isLoopbackHost(location.hostname);
-  /** Apps this page was asked to open and that do not run yet, each with the time it gives up. */
-  private readonly pending = signal<ReadonlyMap<string, number>>(new Map());
-  /** What each waiting tab was told last, for a tab that asks late. */
-  private readonly told = new Map<string, OpeningMessage>();
+  /** Apps this page was asked to open and that do not run yet: the tap's id, when the start was answered, when to give up. */
+  private readonly pending = signal<ReadonlyMap<string, { tap: string; started: number; until: number }>>(new Map());
+  /** What each waiting tab was told last, by the tap's id, for a tab that asks late. */
+  private readonly told = new Map<string, OpeningAnswer>();
   private readonly channel = new BroadcastChannel(APPS_CHANNEL);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private reading: Promise<void> | null = null;
@@ -237,14 +237,21 @@ export class AppsPage {
     return this.answer()?.apps.find((a) => a.id === id);
   }
 
+  /** A read that began after this call: one already on its way can still say how it was before a start or a stop. */
+  private async readAgain(): Promise<void> {
+    await this.reading;
+    await this.read();
+  }
+
   /** Reads the list, tells the waiting tabs, and plans the next read. One read at a time. */
   private read(): Promise<void> {
     clearTimeout(this.timer);
     this.reading ??= (async () => {
+      const began = performance.now();
       try {
         this.answer.set((await this.session.request('apps')) as AppsAnswer);
         this.failure.set('');
-        this.tell();
+        this.tell(began);
       } catch (e) {
         this.failure.set(`${this.w().failed} ${this.why(e)}`);
       } finally {
@@ -263,20 +270,21 @@ export class AppsPage {
   }
 
   /** Each app that a tab waits for: it runs, it will not, or it may still. */
-  private tell(): void {
-    for (const [id, until] of this.pending()) {
+  private tell(began: number): void {
+    for (const [id, { tap, started, until }] of this.pending()) {
+      if (began < started) continue;
       const row = this.row(id);
-      if (row?.state === 'running') this.finish(id, { id, name: row.name, state: 'go', address: row.address });
+      if (row?.state === 'running') this.finish(id, { tap, name: row.name, state: 'go', address: row.address });
       else {
-        const why = openProblem(row, this.language.lang()) || (Date.now() > until ? this.w().noAnswer : '');
-        if (why) this.finish(id, { id, name: row?.name ?? id, state: 'failed', why });
+        const why = openProblem(row, this.language.lang()) || (performance.now() > until ? this.w().noAnswer : '');
+        if (why) this.finish(id, { tap, name: row?.name ?? id, state: 'failed', why });
       }
     }
   }
 
-  private finish(id: string, message: OpeningMessage): void {
+  private finish(id: string, message: OpeningAnswer): void {
     this.pending.update((all) => new Map([...all].filter(([other]) => other !== id)));
-    this.told.set(id, message);
+    this.told.set(message.tap, message);
     this.channel.postMessage(message);
     if ('why' in message) this.said.set(fill(this.w().startFailed, { name: message.name, why: message.why }));
   }
@@ -289,35 +297,41 @@ export class AppsPage {
       window.open(row.address, '_blank', 'noopener,noreferrer');
       return;
     }
-    this.told.set(id, { id, name: row.name, state: 'waiting' });
+    const tap = crypto.randomUUID();
+    this.told.set(tap, { tap, name: row.name, state: 'waiting' });
+    // Until the start is answered no read counts, and a second tap opens no second tab.
+    this.pending.update((all) => new Map(all).set(id, { tap, started: Infinity, until: Infinity }));
     // The tab opens at the tap, before anything is asked, or the browser would block it.
-    window.open(`/apps/open?app=${id}&lang=${this.language.lang()}`, '_blank', 'noopener');
+    window.open(`/apps/open?tap=${tap}&lang=${this.language.lang()}`, '_blank', 'noopener');
     try {
       await this.session.request(`apps/${id}/start`, { method: 'POST', body: '{}' });
-      this.pending.update((all) => new Map(all).set(id, Date.now() + OPEN_LIMIT_MS));
-      await this.read();
+      const started = performance.now();
+      this.pending.update((all) => new Map(all).set(id, { tap, started, until: started + OPEN_LIMIT_MS }));
+      await this.readAgain();
     } catch (e) {
-      await this.read();
+      await this.readAgain();
       const now = this.row(id);
       const why = (now && now.state !== 'off' && openProblem(now, this.language.lang())) || this.why(e);
-      this.finish(id, { id, name: row.name, state: 'failed', why });
+      this.finish(id, { tap, name: row.name, state: 'failed', why });
     }
   }
 
   protected async stop(id: string, anyway = false): Promise<void> {
+    // Its button is not disabled meanwhile: it would lose the focus, and the dialog could not give it back.
+    if (this.stopping()) return;
     const name = this.row(id)?.name ?? id;
     this.said.set('');
     this.stopping.set(id);
     try {
       await this.session.request(`apps/${id}/stop`, { method: 'POST', body: anyway ? '{"anyway":true}' : '{}' });
-      await this.read();
+      await this.readAgain();
       const w = this.w();
       const text = this.row(id)?.runs === 'always' ? w.stoppedAlways : w.stopped;
       this.said.set(`${fill(text, { name })} ${w.keepTab}`);
       // Its Stop button is gone, so the focus goes to what happened.
       this.notice().nativeElement.focus();
     } catch (e) {
-      await this.read();
+      await this.readAgain();
       const row = this.row(id);
       // 409: NERV did nothing. When something could be lost, the owner is asked once more.
       const text =

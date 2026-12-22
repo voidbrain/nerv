@@ -168,12 +168,14 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
   const m = mac(t, 'on-demand', port);
   const real = appsApi(m.runner, 'darwin');
   /** The next request that ends in `path` is held: a read with the answer of its own moment, a start before it begins. */
-  let gate = /** @type {null | { path: string, held: () => void, free: Promise<void> }} */ (null);
+  let gate = /** @type {null | { path: string, held: () => void, free: Promise<unknown> }} */ (null);
   const hold = (path) => {
-    const held = Promise.withResolvers();
-    const free = Promise.withResolvers();
-    gate = { path, held: () => held.resolve(undefined), free: free.promise };
-    return { held: held.promise, release: () => free.resolve(undefined) };
+    let release = () => {};
+    const free = new Promise((done) => (release = () => done(undefined)));
+    const held = new Promise((done) => {
+      gate = { path, held: () => done(undefined), free };
+    });
+    return { held, release: () => release() };
   };
   const { origin, open, link } = await nerv(t, async (req, url) => {
     const mine = gate && url.pathname.endsWith(gate.path) ? gate : null;
@@ -255,8 +257,9 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     await tap(page, `document.querySelector('nerv-apps-page dialog [bx-dialog-actions] button')`);
     await until(`document.querySelector('nerv-apps-page dialog')?.open !== true`);
     assert.equal(m.changes.length, 1);
-    // Also the sign that the dialog's own close event, a frame later, has passed.
     await until(`document.activeElement === ${stopIt}`, 5000);
+    // The dialog's own close event comes a frame later, and would close one opened before it.
+    await evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`);
     await tap(page, stopIt);
     await until(`document.querySelector('nerv-apps-page dialog')?.open === true`);
     // A read that began before the stop still says "running": the card must not.
@@ -285,13 +288,20 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     await until(`!!${stopIt}`);
     await tap(page, stopIt);
     await until(`${badge} === 'Off' && ${canOpen}`);
+    await evaluate(`(() => {
+      window.heard = [];
+      new BroadcastChannel('nerv-apps').onmessage = (e) => window.heard.push(e.data);
+    })()`);
     const slow = hold('/start');
     await tap(page, openIt);
     await slow.held;
     const patient = await tab(waiting);
     await new Promise((done) => setTimeout(done, 2500)); // it has asked at least twice
-    const urls = (await tabs()).map((i) => i.url);
-    assert.ok(!urls.includes(address), 'it does not go on before the app has started');
+    const heard = await evaluate('window.heard');
+    const answers = heard.filter((h) => !h.ask && h.state !== 'waiting');
+    assert.deepEqual(answers, [], 'no other page answers for this tap');
+    assert.ok(heard.filter((h) => h.ask).length >= 2, JSON.stringify(heard));
+    assert.ok(!(await tabs()).some((i) => i.url === address), 'it does not go on before the app has started');
     assert.match(await inTab(patient.targetId, 'document.body.innerText'), /Stand-in/);
     slow.release();
     await closeTab((await tab(address)).targetId);
