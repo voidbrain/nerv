@@ -35,7 +35,12 @@
   "category": "code",
   "prs": [
     {
-      "pr": 2456
+      "pr": 2456,
+      "note": "closed: contained in #2444 and #2421"
+    },
+    {
+      "pr": 2421,
+      "note": "contained"
     }
   ],
   "areas": [
