@@ -37,12 +37,17 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
+  "ownerLink": "docs/acceptance/f152-t10-phone-push-line.md",
   "areas": [
     "old-dashboard-migration"
   ],
   "prs": [
     {
       "pr": 1286
+    },
+    {
+      "pr": 2390,
+      "note": "its owner page, as its turn came"
     }
   ]
 }
