@@ -36,5 +36,6 @@
   "prs": [],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "ownerLink": "docs/decisions/web-terminals.md#open-question-for-the-owner"
 }
