@@ -6,7 +6,7 @@
   "goal": "Know what every coding job did, also long after it ended",
   "status": "planned",
   "acceptance": [
-    "2026-12-22 about 23:10, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: every job is kept with its result, for the list and the page",
+    "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: every job is kept with its result, for the list and the page",
     "What NERV keeps today, read in the code 2026-12-22: eva_jobs has every run with its repository, agent and model, state, start, end and a result line; queue_jobs has the queue, batch, step, model and cause of the jobs a queue started; actions has the arguments of a job started by hand, its step included; the work-usage store has the tokens of claude and codex jobs. Nothing removes eva_jobs or queue_jobs rows",
     "What is missing: the step of a run as a field, which job a follow-up belongs to, tests passed and failed, files changed, the PR of a run and how it ended, and the cost. The output and the actions of all but the newest 20 are F-216-T06",
     "A run writes one row when it starts and completes it when it ends; older runs are read from the tables above with what they have, and an unknown value is said as unknown. A run cut off by a stop is marked so",

@@ -10,12 +10,13 @@
     "Tabs Changes (diff, changed files, rendered changed docs, worktree file tree) and PR (state, checks, review comments, the Open PR action) from CodingJobView (src/coding-job-view.ts) and CodingJobSummary (src/coding-job-output.ts), moving the F-090-T12 job view parts rather than copying them; F-191-T08's PR buttons land in this PR tab when built",
     "A browser test committed failing first; Italian and English; axe; 390 px",
     "2026-12-22: 'Approve the PR' and 'Ask for changes' with its text box, in today's job view, stay: they move to the PR tab. The three tabs are drawn in docs/design/F-216/job-panel-v2-tabs.png; their content is new to the owner, so this step waits for the owner's word on it",
-    "2026-12-22 about 23:00, owner on job-panel-v2-tabs.png: \"changes not in a diff component?\" The Changes tab lists the changed files with their added and removed lines; a press shows that file in 🧱 Bricks' bx-code-view (original and code), side by side in a wide panel, inline in a narrow one and on the phone. A new file is a diff from nothing, a deleted one a diff to nothing, a binary or too large one says so with a link to the PR. Drawn in docs/design/F-216/job-panel-v3-changes-*.png",
+    "2026-12-22, owner on job-panel-v2-tabs.png: \"changes not in a diff component?\" The Changes tab lists the changed files with their added and removed lines; a press shows that file in 🧱 Bricks' bx-code-view (original and code), side by side in a wide panel, inline in a narrow one and on the phone. A new file is a diff from nothing, a deleted one a diff to nothing, a binary or too large one says so with a link to the PR. Drawn in docs/design/F-216/job-panel-v3-changes-*.png",
     "What NERV must send, found 2026-12-22: the job view gives one diff text (cut at 512 KB) and no text per file. The view gets each file's path, state and counts (git diff --numstat and --name-status, base to the branch's commit), and a new read gives a file's two texts, at most 256 KB each, from two refs and a path. It is general, because comparing two branches or commits (asked for F-174) needs the same: only a configured repository, refs git resolves to a commit, a path inside the repository, never a working file. Secrets are hidden in both texts (redactOutput): today the view's diff and rendered docs are sent as they are",
-    "monaco-editor is a new package in NERV: exactly 0.58.0, what 🧱 Bricks builds with, agreed with F-174-T15; added with this step only. The owner's \"nice\" on 2026-12-22 to the complete Coding page, where the package was named, is taken as the yes. Measured in the drawing's build: a page with a diff open loads about 4.4 MB more, before compression. The version brings the dompurify advisories of Bricks B-092 (no fixed release yet). Loaded only when a changed file is opened: a browser test shows that the page asks for none of it before",
+    "monaco-editor is a new package in NERV: exactly 0.58.0, what 🧱 Bricks builds with, agreed with F-174-T15; added with this step only. No commit of the package before the owner's answer about the dompurify advisories it brings (Bricks B-092: one high, one moderate, no fixed release yet); asked 2026-12-22. Measured in the drawing's build: a page with a diff open loads about 4.4 MB more, before compression. Loaded only when a changed file is opened: a browser test shows that the page asks for none of it before",
     "The secrets in today's diff, docs, comments and file names are B-565, fixed before this step; the per-file texts are hidden the same way",
     "The pictures were good for the coordinator on 2026-12-22; differences to make in the build, no redraw: a rendered document below is also in the file list; + and − signs beside changed lines, not squares (Monaco's icon font is loaded); on a phone long lines wrap or scroll inside the diff, never the page. Bricks B-112-T01 to B-112-T03: brackets, scroll strip, a new file's red line",
-    "2026-12-22 about 23:30, owner on the job-panel-v3-changes pictures: \"ok\" (the diff's 4.4 MB only when one opens, signs instead of squares, readable brackets, a narrower strip on the phone). The PR and Raw output tabs are built as in job-panel-v2-tabs.png: the owner objected to the Changes tab only. Ready once F-216-T03 is done"
+    "2026-12-22 about 23:15, owner: \"ok\", one answer to three questions, the Changes tab of the job-panel-v3-changes pictures among them (the diff's 4.4 MB only when one opens, signs instead of squares, readable brackets, a narrower strip on the phone). The PR and Raw output tabs, drawn in job-panel-v2-tabs.png, have no explicit yes yet: asked. Ready once F-216-T03 is done and that answer is in",
+    "2026-12-22 about 23:15, owner: \"a explain changes button, for file, show original, show modified, inline view too?\" An opened file has a bar with its views: Side by side, Inline, Original, Modified; Original and Modified are bx-code-view with one text. The choice holds for every file and is kept on the device; a narrow panel and the phone do not offer Side by side; a new file offers no Original, a deleted one no Modified. Drawn in docs/design/F-216/job-panel-v4-changes-1440.png"
   ],
   "dependsOn": [
     "F-216-T03"
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed: 2 h for the tabs as before, plus the per-file read with its limits and redaction, Monaco in the build and the diff view. Not a measurement.",
+    "estimate": "5.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: 2 h for the tabs as before, plus the per-file read with its limits and redaction, Monaco in the build and the diff view. Not a measurement. The view bar adds 0.5 h.",
     "reviewed": "2026-12-22",
-    "agentHours": 5
+    "agentHours": 5.5
   },
   "category": "code",
   "prs": [
