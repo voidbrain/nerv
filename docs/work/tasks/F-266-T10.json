@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-266-T10",
+  "parent": "F-266",
+  "title": "The Home page and push to talk use the shared way",
+  "goal": "The Home page and push to talk use the shared way",
+  "status": "planned",
+  "acceptance": [
+    "Push to talk says when a draft, a confirm or a spoken reply failed; a checklist item that was not saved goes back or says so",
+    "Its lines leave the list of F-266-T04; the old busy flags, notes and words of these actions go",
+    "Italian and English, axe clean, 1440 and 390 px; a failing browser test first with the request held, then refused"
+  ],
+  "dependsOn": [
+    "F-266-T04"
+  ],
+  "resources": [
+    "web/src/nodo.ts",
+    "web/src/push-subscription.ts",
+    "web/src/device-pairing.ts",
+    "web/src/i18n.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

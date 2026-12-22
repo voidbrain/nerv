@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-266-T03",
+  "parent": "F-266",
+  "title": "One shared way to run an action, with its line and its style guide entry",
+  "goal": "A page runs an action with one call and gets busy, done, failed and Try again",
+  "status": "planned",
+  "acceptance": [
+    "The logic is plain TypeScript in src/ with unit tests written first: ready, busy, done (4 s), failed, waits for approval, cannot tell; a second press while busy sends nothing; the words for a long wait after 5 s",
+    "Try again only when nothing was changed (refused, or the service was not reached before sending); a timeout whose outcome is unknown offers Check again. A busy service (B-547) is asked again by itself",
+    "The page part draws 🧱 Bricks bx-button busy and bx-alert or bx-toast beside the action; Bricks first: a new part goes there",
+    "A style guide entry says when to use it, and that a success is short and a failure stays"
+  ],
+  "dependsOn": [
+    "F-266-T02",
+    "bricks:F-006-T28"
+  ],
+  "resources": [
+    "src/action-run.ts",
+    "web/src/action-run.ts",
+    "web/src/i18n.ts",
+    "docs/style-guide/entries/action-feedback.md",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

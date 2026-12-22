@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-266-T06",
+  "parent": "F-266",
+  "title": "Approvals, inbox and While you were away use the shared way",
+  "goal": "Approvals, inbox and While you were away use the shared way",
+  "status": "planned",
+  "acceptance": [
+    "Second page. A decision says it was taken and what followed; one that needs a tap in Telegram says so",
+    "A decision whose outcome is unknown is never sent again by the page: Check again reads the card",
+    "Its lines leave the list of F-266-T04; the old busy flags, notes and words of these actions go",
+    "Italian and English, axe clean, 1440 and 390 px; a failing browser test first with the request held, then refused"
+  ],
+  "dependsOn": [
+    "F-266-T04"
+  ],
+  "resources": [
+    "web/src/needs-panel.ts",
+    "web/src/inbox-panel.ts",
+    "web/src/away-panel.ts",
+    "web/src/i18n.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

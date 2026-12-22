@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-266-T02",
+  "parent": "F-266",
+  "title": "Owner: yes or changes on the drawing of the four states",
+  "goal": "The owner agrees how every button behaves",
+  "status": "planned",
+  "acceptance": [
+    "The owner looks at docs/design/F-266/four-states-1440.png and says yes, or what to change. No page changes before"
+  ],
+  "dependsOn": [
+    "F-266-T01"
+  ],
+  "resources": [
+    "docs/design/F-266/README.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "ownerLink": "docs/design/F-266/README.md"
+}

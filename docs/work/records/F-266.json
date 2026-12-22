@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-266",
+  "kind": "feature",
+  "title": "Every action shows that it works, and says how it ended",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
