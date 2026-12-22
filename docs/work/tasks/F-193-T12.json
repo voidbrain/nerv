@@ -4,10 +4,11 @@
   "parent": "F-193",
   "title": "Stop a piece whose executor ignores its abort signal before its lock lease ends",
   "goal": "Stop a piece whose executor ignores its abort signal before its lock lease ends",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "F-193-T03's runner gives up on a step whose executor ignores turn.signal: when the wall-clock timeout passes, the runner races the executor against the abort (or renews the item-lock lease while the step runs), so a lock lease (chunkWallTimeoutMs + 5 s) never expires while the step still holds the lock and its model slot; the piece is recorded as step_timeout or uncertain_effect as today",
-    "Tests failing first: an executor that sleeps past the timeout and ignores the signal; the lock and budget slot are released within the lease"
+    "Tests failing first: an executor that sleeps past the timeout and ignores the signal; the lock and budget slot are released within the lease",
+    "2026-12-23, closed (derived closing, F-034-T02): #2371 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-193-T03"
@@ -30,7 +31,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
     "reviewed": "2026-12-21",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

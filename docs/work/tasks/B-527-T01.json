@@ -4,10 +4,11 @@
   "parent": "B-527",
   "title": "Handle errors on upgrade sockets from the moment they arrive",
   "goal": "Handle errors on upgrade sockets from the moment they arrive",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: a client that resets its connection while the worker link is still checking it, or while it is being refused, leaves the server running; the same for the RPC socket's refusals.",
-    "Cause: suspected. The missing listener is confirmed; that this socket was the one that stopped the service is not: the stack names no NERV file. If the test shows another path, record it here."
+    "Cause: suspected. The missing listener is confirmed; that this socket was the one that stopped the service is not: the stack names no NERV file. If the test shows another path, record it here.",
+    "2026-12-23, closed (derived closing, F-034-T02): #2364 merged 2026-12-22 and #2376 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -31,7 +32,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

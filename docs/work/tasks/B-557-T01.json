@@ -4,9 +4,10 @@
   "parent": "B-557",
   "title": "A config.json save on Windows waits while the lock is being deleted",
   "goal": "A config.json save on Windows waits while the lock is being deleted",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Tests, committed failing first with an injected refusal: on Windows EPERM, EACCES and EBUSY on the open of config.json.lock are waited for and the save succeeds; a refusal that lasts ends after the 3 s wait with its own error and writes nothing; on macOS and Linux EPERM stays an error at once, after one open"
+    "Tests, committed failing first with an injected refusal: on Windows EPERM, EACCES and EBUSY on the open of config.json.lock are waited for and the save succeeds; a refusal that lasts ends after the 3 s wait with its own error and writes nothing; on macOS and Linux EPERM stays an error at once, after one open",
+    "2026-12-23, closed (derived closing, F-034-T02): #2453 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [

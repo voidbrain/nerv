@@ -4,9 +4,10 @@
   "parent": "F-218",
   "title": "Design review of docs/design/F-218-T01.md (offer at the refusal)",
   "goal": "Design review of docs/design/F-218-T01.md (offer at the refusal)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A fresh-context review on the strongest model (security and design) posts APPROVE or CHANGES with the head commit, and the verdict is written into docs/design/F-218-T01.md, \"Design review\"; it answers the note's three open points"
+    "A fresh-context review on the strongest model (security and design) posts APPROVE or CHANGES with the head commit, and the verdict is written into docs/design/F-218-T01.md, \"Design review\"; it answers the note's three open points",
+    "2026-12-23, closed (derived closing, F-034-T02): #2369 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-218-T01"
@@ -29,7 +30,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
     "reviewed": "2026-12-21",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [

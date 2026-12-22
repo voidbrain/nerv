@@ -4,11 +4,12 @@
   "parent": "B-448",
   "title": "Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01)",
   "goal": "Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The notice text and the River head both show Q-01; the CLI accepts 1, Q-01 and q-1 and refuses anything else; API fields keep the integer.",
     "2026-12-19, kept implemented (verification sweep #2002): missing evidence: the notice keeps its own Q-0N copy (src/coding-job-notice.ts:40, 'TODO(B-448, #1941): use its queueName formatter'), so 'one formatter' does not hold yet; the formatter and CLI tests (test/queue-runs.test.ts) pass",
-    "2026-12-22 (sweep #2391), kept implemented: missing: one formatter: src/coding-job-notice.ts:41 still keeps its own queueName copy (TODO B-448)."
+    "2026-12-22 (sweep #2391), kept implemented: missing: one formatter: src/coding-job-notice.ts:41 still keeps its own queueName copy (TODO B-448).",
+    "2026-12-23, closed (derived closing, F-034-T02): #1941 merged 2026-12-18, #2002 merged 2026-12-19, #2391 merged 2026-12-22, and #2395 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -31,7 +32,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

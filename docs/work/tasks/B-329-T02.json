@@ -4,11 +4,12 @@
   "parent": "B-329",
   "title": "The one-channel test holds both bases' ports until their listeners bind them",
   "goal": "No other test can take a port the first one-channel case picked",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-22, CI run 51031834036 (tests-3, #2383): the case \"one channel: while the main base is online…\" timed out after 15 s waiting for the relayed card. #2383 changes nothing it uses.",
     "B-329-T01 held the port of the later cases only; this one still picks `pa` and `pb` with freePort() and binds them later. With `pa` taken by another server the same time-out was reproduced (15.2 s): the relay fails and the card goes to the second base's own bot. The CI log does not show the port was taken, so this is the likely cause, not a proven one. 25 runs as is, at a load of about 40, all passed.",
-    "Failing test first (another server takes the port in between, as in B-329-T01), then heldPort for both. The time-out also prints the link's log lines, so the next failure names its cause."
+    "Failing test first (another server takes the port in between, as in B-329-T01), then heldPort for both. The time-out also prints the link's log lines, so the next failure names its cause.",
+    "2026-12-23, closed (derived closing, F-034-T02): #2402 merged 2026-12-22 and #2414 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-329-T01"
@@ -32,7 +33,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
