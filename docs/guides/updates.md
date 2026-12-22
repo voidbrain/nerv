@@ -61,7 +61,12 @@ The number is the stop's fence, printed in that line. It checks again that the s
 
 ## Automatic updates
 
-Automatic updates are off by default. `nerv update-policy on|off|status` turns them on for this base: a check at 20:00 announces an available revision, and it is applied at 03:00 through the same safe path unless you answer "aspetta" or "wait". The [install guide](../INSTALL.md) lists the times you can change.
+Automatic updates are off by default. `nerv update-policy on|off|status` turns them on for this base: a check at 20:00 announces an available revision, and at 03:00 NERV updates through the same safe path unless you answer "aspetta" or "wait". The [install guide](../INSTALL.md) lists the times you can change.
+
+- **Which revision:** the newest one on main whose CI is green when the update applies, so PRs merged after the check go in too. A revision whose CI is still running or failed is never installed. If no newer revision is green, or GitHub cannot be read, nothing is installed; NERV gives the reason and tries again the next night.
+- **"wait":** it moves the whole update by one night, late PRs included. Say it again for one more night.
+- **After a restart:** the announced update and your "wait" are kept (`~/.nerv/update-schedule.json`). If a manual update has already installed everything, the night's update is dropped.
+- **Nothing announced, nothing applied:** if the check found the base up to date, PRs merged later wait for the next check.
 
 ## Other bases
 

@@ -696,3 +696,27 @@ test('B-526: an unreadable saved schedule counts as none', () => {
     s.remove();
   }
 });
+
+test('B-526: a notice that fails at the apply hour does not lose the update; the next minute tries again', async () => {
+  let fail = false;
+  const evaluated: (string | undefined)[] = [];
+  const scheduler = new AutoUpdateScheduler({
+    readPolicy: () => enabled,
+    check: async () => availability(),
+    evaluate: async (input) => {
+      evaluated.push(input.revision);
+      return completed(input);
+    },
+    notify: () => {
+      if (fail) throw new Error('Process queue is full.');
+    },
+    settings: () => ({ timeZone: TZ, language: 'en', target: 'NERV-01' }),
+    newestGreen: async () => ({ revision: B }),
+  });
+  await scheduler.tick(at('2026-11-16T19:00:00Z'));
+  fail = true;
+  await assert.rejects(scheduler.tick(at('2026-11-17T02:00:00Z')), /queue is full/);
+  fail = false;
+  assert.equal((await scheduler.tick(at('2026-11-17T02:01:00Z'))).action, 'evaluated');
+  assert.deepEqual(evaluated, [B]);
+});
