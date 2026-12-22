@@ -4,7 +4,7 @@
   "parent": "F-260",
   "title": "Failing test first: a GitHub hold over 2 hours is said at night when a night queue should be working",
   "goal": "Failing test first: a GitHub hold over 2 hours is said at night when a night queue should be working",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Quiet hours hold the important notice of a GitHub hold over 2 hours (src/queue-supervisor.ts sayBusy) even while a night queue with a confirmed batch is in its hours, and the hold also silences that queue's own late notice (src/stall-notices.ts busy): with GitHub's runners down from 23:00, a night where nothing starts is told only when quiet hours end. The important notice goes through when the nightCovers rule of src/runtime.ts (B-441-T02) holds; the info notice after 1 hour stays held. Failing test first"
   ],
@@ -12,7 +12,11 @@
     "F-249-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts",
+    "src/runtime.ts",
+    "test/queue-github-busy.test.ts",
+    "docs/design/telegram-notice-levels.md"
   ],
   "capabilities": [
     "bounded-edit"

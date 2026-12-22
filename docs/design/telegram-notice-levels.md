@@ -111,7 +111,7 @@ F-249-T02 gave these the level of the closest notice above; the owner has not be
 |---|---|---|---|---|---|
 | 47 | Update moved to the next apply hour because the hour was missed (B-526) | "Update abc1234 was not applied…" | `update-scheduler.ts` | **important** | as 20: the owner can still say "wait" |
 | 48 | Update time could not be saved (B-526); once per start of NERV, until it can be saved | "… could not be saved…" | `update-scheduler.ts` | **important** | nothing is installed until it is fixed |
-| 49 | Queues start nothing because GitHub is busy (F-260-T01): once after 1 h, once more after 2 h; one for all queues | "The queues start nothing since 10:15 because GitHub is busy…" | `queue-supervisor.ts` | info after 1 h; **important** after 2 h | as 29: resumes alone, and over 2 h work stands still, as 25 |
+| 49 | Queues start nothing because GitHub is busy (F-260-T01): once after 1 h, once more after 2 h; one for all queues | "The queues start nothing since 10:15 because GitHub is busy…" | `queue-supervisor.ts` | info after 1 h; **important** after 2 h | as 29: resumes alone, and over 2 h work stands still, as 25; the important one is also said in quiet hours while a night queue should be working (F-260-T03) |
 | 50 | The daily digest failed for a whole day, also when `config.json` cannot be read; once, and a line on Health | "The daily digest of notices failed for a whole day…" | `failure-tracker.ts` (called in `store.ts`) | **important** | info notices reach no phone until it works; "works again" is info, as 17 |
 
 Important: 1, 2, 3, 8, 11, 12, 13, 15, 18, 20, 23, 24, 25, 27, 35, 36, 38 (started by hand), 43, 47, 48, 49 (after 2 h), 50. Info: 4 to 7, 9, 10, 14, 16, 17, 19, 26, 28 to 31, 34, 37,
