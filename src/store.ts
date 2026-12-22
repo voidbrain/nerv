@@ -1008,11 +1008,14 @@ export class Store {
       this.wholeJobHandoffs = new WholeJobHandoffStore(this.db);
       // B-444-T11: the nervous child uses these as soon as it starts, so their tables are created here, before the
       // connection waits for the disk on every commit again: created on first use, each cost a disk flush there.
-      new EvaJobs(this.db);
-      this.queues();
-      void this.prThreads;
-      void this.lander;
-      void this.fpv.batteryStorageReminders;
+      // One write transaction: a second process opening the same database cannot add a column between look and ALTER.
+      transaction(this.db, () => {
+        new EvaJobs(this.db);
+        this.queues();
+        void this.prThreads;
+        void this.lander;
+        void this.fpv.batteryStorageReminders;
+      });
     } catch (error) {
       this.db.close();
       throw error;
