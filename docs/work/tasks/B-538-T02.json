@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-538-T02",
   "parent": "B-538",
-  "title": "NERV closes a train it started itself when a restart leaves it behind",
-  "goal": "NERV closes a train it started itself when a restart leaves it behind",
+  "title": "NERV closes a train it started itself, and says once that a PR waits and once how it ended",
+  "goal": "NERV closes a train it started itself, and says once that a PR waits and once how it ended",
   "status": "planned",
   "acceptance": [
-    "Failing test first: NERV stops during a train; at the next start it closes that train's PR and deletes its branch before the landing runs again, so the PR lands without the owner; a train branch NERV did not start is never touched and still ends with exit 9 and its notice."
+    "Failing test first: NERV stops during a train; at the next start it closes that train's PR and deletes its branch before the landing runs again, so the PR lands without the owner; a train branch NERV did not start is never touched and still ends with exit 9 and its notice.",
+    "Failing test first, across queue, lander and inbox: while a repository stays over its open-PR limit and the same PR is asked for again every 10 minutes on the same head (a leftover train branch, exit 9; GitHub did not answer, exit 1; its check running again), the owner gets one message when that PR's branch starts waiting and one when it lands or fails, not one or two per try; a restart of NERV does not repeat them. In NERV's quiet hours (the watch's quietHours) neither is sent: each is held until they end, not dropped, and a PR that started waiting and ended within them gives only its end. Today Lander.notify in src/store.ts is addBrief, which checks no quiet hours."
   ],
   "dependsOn": [
     "B-538-T01"
