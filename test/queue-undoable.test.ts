@@ -68,6 +68,17 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
     ])
       assert.equal(undoableNeed(code(line, 'Unit tests')), 'check', line);
   });
+  it('B-467-T05: a browser check in a step that also needs an iPhone or a simulator stays out (B-182-T04)', () => {
+    assert.equal(
+      undoableNeed(
+        code(
+          'A browser check at 320-430 px: every visible control of the form ends inside its card; a test for it',
+          "The When field matches the What field's height on iOS (iOS simulator, 390 px)",
+        ),
+      ),
+      'check',
+    );
+  });
   it('B-467-T05: an owner question with no answer yet stays open, however it says so', () => {
     for (const words of [
       'not yet answered',
