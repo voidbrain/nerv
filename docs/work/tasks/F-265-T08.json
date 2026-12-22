@@ -3,11 +3,12 @@
   "id": "F-265-T08",
   "parent": "F-265",
   "title": "Owner: open, stop and look from the phone",
-  "goal": "The owner uses the page with real apps",
+  "goal": "The owner uses the page with the stand-in app of NERV's own tests and with OpenBando",
   "status": "planned",
   "acceptance": [
-    "The implementing agent writes the page with exact commands and expected results (nerv apps add for each app installed by then; OpenBando needs no install)",
-    "With no terminal open: Open on an app that is off opens it, Stop turns it off, an unused one stops by itself; on the phone OpenBando opens and the others say Mac only. The result is recorded"
+    "The implementing agent writes the page with exact commands and expected results: install and register the invented stand-in app that NERV's own tests use (F-265-T02), register OpenBando's public address, and remove the stand-in at the end. No other project's app has to be installed for this step",
+    "With no terminal open: Open on the stand-in, which is off, opens its page; Stop turns it off; unused, it stops by itself (the page sets a short time for the check); Update brings its next version. On the phone OpenBando opens and the stand-in shows no Open. The result is recorded",
+    "Not needed to pass: if a real on-demand app is installed by then, the owner also opens and stops that one, and the result is a dated note in the record"
   ],
   "dependsOn": [
     "F-265-T05",
