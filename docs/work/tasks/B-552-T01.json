@@ -4,20 +4,24 @@
   "parent": "B-552",
   "title": "Failing test first: a worker's approved action never runs twice when its result is not recorded",
   "goal": "Failing test first: a worker's approved action never runs twice when its result is not recorded",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first through the real Store with an invented outside effect: a worker-bound card is approved, the effect happens, its result is refused by the ledger; a second Approve runs nothing. The same for a worker's action its ballot grants (no card), on a resend of the same request.",
     "The approval and the used grant are committed before the action runs; the fence stays (a lease or authority that changed before the approval still rejects and runs nothing); a stop of NERV during the action never leaves a card that can run it again.",
-    "The owner reads, in English and Italian, that the action may have happened and to check before asking again, never 'Internal error.', from decide() here and from kaji.run on another base (B-542-T03's MAY_HAVE_RUN).",
-    "A security review of the approval path before it lands."
+    "The owner reads, in English and Italian, that nobody knows whether the action took effect and to check before asking again, never 'Internal error.', from decide() here and from kaji.run on another base. Nothing is sent again by itself. Whether the owner may send it again is F-257-T01's open question, not decided here.",
+    "A security review of the approval path before it lands.",
+    "2026-12-22, implemented on fix/b-552-approved-once, on top of F-257-T01 (#2421, head ef170283); reproduced there first: a second Approve of a coding.push_pr card opened a second PR, both when the ledger refused the result and when the other base's receipt could not be written. No new state: the action is recorded as action.failed, which F-257-T01's retry already reads as a possible repeat, and the other base gets the existing outcome 'uncertain'. The fence, the approval and its used grant are one transaction, and the action runs after it; the same for another base's action without a card and for one the sending base approved (F-121-T09). A resend of a request without a card never ran twice before either: its claim was already committed, so it answered 'uncertain'. When NERV stops during the action, the card stays approved and used, so nothing runs it again."
   ],
   "dependsOn": [
-    "B-542-T03"
+    "F-257-T01"
   ],
   "resources": [
     "src/store-sorties.ts",
-    "src/worker-jobs.ts",
+    "src/store.ts",
+    "src/runtime-peers.ts",
+    "src/runtime-api.ts",
     "test/worker-approval-once.test.ts",
+    "docs/work/records/B-552.md",
     "docs/work/tasks/B-552-T01.json"
   ],
   "capabilities": [
