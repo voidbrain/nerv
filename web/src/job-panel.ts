@@ -251,6 +251,10 @@ const AGAIN_MS = 3000;
     }
     /* The tabs stay on one line in a narrow panel: Bricks' own spacing tokens, tighter. */
     @container (max-width: 440px) {
+      /* The state and the buttons stand together under the name. */
+      .title {
+        flex-basis: 100%;
+      }
       .body {
         --bx-tabs-gap: 4px;
         --bx-tabs-tab-padding: 4px 8px;

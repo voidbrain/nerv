@@ -109,7 +109,7 @@ function rowResult(a: JobAction, kind: JobRow['kind'], language: DateLanguage): 
   }
   if (kind === 'pull-request' && r?.pr !== undefined)
     return /\bpr create\b/.test(a.details?.command ?? a.title) ? words.opened(r.pr) : `#${r.pr}`;
-  return r?.exitCode === undefined ? '' : `exit ${r.exitCode}`;
+  return r?.exitCode ? `exit ${r.exitCode}` : '';
 }
 
 /** The failing tests with their messages; else the change; else the command and the end of what it printed. */
