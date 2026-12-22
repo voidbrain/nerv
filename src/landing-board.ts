@@ -1,6 +1,7 @@
 /**
- * F-238-T04: the landing board (owner layout 2026-12-18): one lander per repository with a lander running, with the
- * PRs it waits on and why, the queues its PRs came from, and its trains in flight or why there is none. From what the
+ * F-238-T04: the landing board (approved drawing docs/design/river-v2/matrix-1440.png): one lander per
+ * repository with a lander or a train, with the PRs it waits on and why, the queues its PRs came from, and its trains
+ * in flight or why there is none. From what the
  * Landing zone reads (src/landing-zone.ts) and the queue store's batches. No Node import: the River uses it.
  */
 import { prStateText, type PrStateWords } from './batch-landing.ts';
@@ -10,8 +11,10 @@ export interface BoardLander {
   repo: string;
   /** The numbers of the queues whose steps opened its PRs. */
   queues: number[];
+  /** The same, for each PR it holds or carries. */
+  queuesOf: Map<number, number[]>;
   waiting: { number: number; title: string | null; why: string }[];
-  /** Its trains in flight. */
+  /** Its trains in flight, the one nearest landing first. */
   trains: LandingTrainView[];
   noTrain: string;
 }
@@ -25,6 +28,8 @@ export interface BoardWords extends PrStateWords {
   rvLbNoTrain: string;
   rvLbNoTrainChecks: string;
 }
+
+const distinct = (queues: number[]) => [...new Set(queues)].sort((a, b) => a - b);
 
 export function landingBoard(
   view: Extract<LandingZoneView, { state: 'ready' }>,
@@ -44,20 +49,26 @@ export function landingBoard(
     const prs = [...all];
     // The lander's own row of the Landing zone (no train PR yet) names its waiting PRs.
     const titles = new Map(view.trains.flatMap((x) => (x.repo === repo ? x.prs.map((p) => [p.number, p.title]) : [])));
-    const trains = view.trains.filter((x) => x.repo === repo && !x.landed && x.number !== null);
+    const trains = view.trains
+      .filter((x) => x.repo === repo && !x.landed && x.number !== null)
+      .sort((a, b) => a.number! - b.number!);
     const carried = new Set(trains.flatMap((x) => x.members));
     const waits = prs.filter((n) => !carried.has(n));
-    const mine = new Set([...prs, ...carried].map((n) => `${repo}#${n}`));
+    const queuesOf = new Map(
+      [...new Set([...prs, ...carried])]
+        .sort((a, b) => a - b)
+        .map((n) => [
+          n,
+          distinct(
+            batches.filter((b) => b.steps.some((s) => s.pr === n && s.step.split(':')[0] === repo)).map((b) => b.queue),
+          ),
+        ]),
+    );
     const checks = waits.filter((n) => read.get(`${repo}#${n}`)?.status === 'pending').length;
     return {
       repo,
-      queues: [
-        ...new Set(
-          batches
-            .filter((b) => b.steps.some((s) => typeof s.pr === 'number' && mine.has(`${s.step.split(':')[0]}#${s.pr}`)))
-            .map((b) => b.queue),
-        ),
-      ].sort((a, b) => a - b),
+      queues: distinct([...queuesOf.values()].flat()),
+      queuesOf,
       waiting: waits.map((number) => {
         const p = read.get(`${repo}#${number}`);
         const why = !p
