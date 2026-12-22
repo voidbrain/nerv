@@ -10,7 +10,8 @@
     "From Clay's prompt (clay:F-004-T03) NERV starts a coding job on a new branch of an allowlisted repository through the existing start card and shows it in the job view; today a job starts from a backlog step (src/coding-job-start.ts), so the task text and a standing brief are the new input",
     "The standing brief: change only docs/design/<feature>/, mocks and boards only through Clay's MCP server. NERV checks the changed files at the end and opens no pull request when one is outside that folder",
     "The run's diff shows beside the mock rendered before and after (Clay's view); the owner merges or closes, the agent never merges",
-    "Failing tests first with a fake runner: a run inside the folder, a run outside it"
+    "Failing tests first with a fake runner: a run inside the folder, a run outside it",
+    "From the review of clay#69 (2026-12-22): when NERV saves an approved change it first compares the file on disk with the change's `before` text, and saves nothing when they differ; a test covers a file changed between the approval and the save"
   ],
   "dependsOn": [
     "F-175-T04",
