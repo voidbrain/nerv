@@ -1,0 +1,281 @@
+// @ts-check
+// F-216-T03: the job panel on /coding in Chrome (run `npm run build` first), in English and Italian: a running claude
+// job whose actions come as they happen, with its header, ticks and tabs; a failed one beside it, its problem rows
+// open; 1440 and 390 px, axe clean. Invented jobs only. With JOB_PANEL_SHOTS=<folder> it keeps a picture of each, to
+// lay beside docs/design/F-216/job-panel-v2-1440.png and -390.png.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const NO_FINDINGS = { violations: [], undecided: [] };
+const SHOTS = process.env.JOB_PANEL_SHOTS;
+const WORDS = {
+  en: {
+    tabs: ['Actions', 'Raw output'],
+    state: ['running', 'failed'],
+    fold: 'read 12 files',
+    failed: 'failed 12 passed, 2 failed',
+    opened: 'opened #9001',
+    sofar: /^claude · opus · started \d\d:\d\d · \d+ (?:s|min) so far$/,
+    subscription: 'Claude subscription',
+    spent: '$0.84 · 412k tokens · API credit',
+    running: 'running',
+  },
+  it: {
+    tabs: ['Azioni', 'Output grezzo'],
+    state: ['in corso', 'non riuscito'],
+    fold: '12 file letti',
+    failed: 'falliti 12 superati, 2 falliti',
+    opened: 'aperta #9001',
+    sofar: /^claude · opus · iniziato \d\d:\d\d · \d+ (?:s|min) finora$/,
+    subscription: 'abbonamento Claude',
+    spent: '$0.84 · 412k token · credito API',
+    running: 'in corso',
+  },
+};
+
+let n = 0;
+/** One call and its answer, as claude streams them. */
+const call = (name, input, output = '', isError = false) => {
+  const id = `call-${++n}`;
+  return [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } },
+    {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: id, content: output, is_error: isError }] },
+    },
+  ];
+};
+const say = (text) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+const RUNNING = [
+  say('I read the reminders list and its tests first.'),
+  ...Array.from({ length: 12 }, (_, i) => call('Read', { file_path: `src/reminders/part-${i + 1}.ts` }, 'x')).flat(),
+  ...call('Grep', { pattern: 'dueDay' }, 'src/a.ts'),
+  ...['src/reminders/sort.ts', 'src/reminders/list.ts', 'test/reminders-sort.test.ts'].flatMap((file_path) =>
+    call('Edit', { file_path, old_string: 'a', new_string: 'b' }, 'ok'),
+  ),
+  ...call('Bash', { command: 'node --test test/reminders-sort.test.ts' }, 'ℹ pass 14\nℹ fail 0'),
+  ...call('Bash', { command: 'git commit -m "Sort the reminders by due day"' }, 'ok'),
+  ...call(
+    'Bash',
+    { command: 'gh pr create --title "Sort the reminders by due day" --fill' },
+    'https://github.invalid/o/r/pull/9001',
+  ),
+  ...call('Edit', { file_path: 'docs/reminders.md', old_string: 'a', new_string: 'b' }, 'ok'),
+];
+const [typecheck, typechecked] = call('Bash', { command: 'npm run typecheck' }, 'ok');
+const FAILED = [
+  ...Array.from({ length: 4 }, (_, i) => call('Read', { file_path: `src/calendar-${i}.ts` }, 'x')).flat(),
+  ...call('Edit', { file_path: 'src/calendar.ts', old_string: 'a', new_string: 'b' }, 'ok'),
+  ...call(
+    'Bash',
+    { command: 'npm test -- calendar' },
+    [
+      'ℹ pass 12',
+      'ℹ fail 2',
+      '✖ failing tests:',
+      '✖ week 1 starts on the Monday before 4 January (1ms)',
+      '  expected 1, got 53',
+      '✖ the week column keeps its width at 390 px (1ms)',
+      '  expected 28, got 41',
+    ].join('\n'),
+    true,
+  ),
+  ...call('Edit', { file_path: 'dates.ts', old_string: 'a', new_string: 'b' }, 'ok'),
+  ...call('Bash', { command: 'npm run build' }, 'dates.ts:48:11 - error TS2322\nFound 1 error.', true),
+];
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the job panel shows a job as its actions, live (${language})`, { timeout: 240000 }, async () => {
+    const W = WORDS[language];
+    const root = mkdtempSync(join(tmpdir(), 'nerv-job-panel-web-'));
+    const web = join(root, 'web');
+    cpSync(resolve('dist/web/browser'), web, { recursive: true });
+    const repos = ['nerv', 'bricks'].map((id) => {
+      const localPath = join(root, id);
+      mkdirSync(join(localPath, 'docs/work/tasks'), { recursive: true });
+      const [step, title] =
+        id === 'nerv' ? ['F-900-T02', 'Sort the reminders by due day'] : ['F-901-T04', 'Week numbers in the calendar'];
+      writeFileSync(join(localPath, `docs/work/tasks/${step}.json`), JSON.stringify({ title }));
+      execFileSync('git', ['init', '-q', '-b', 'main', localPath]);
+      execFileSync('git', ['-C', localPath, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        localPath,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      return { id, localPath, defaultBranch: 'main' };
+    });
+    const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
+    /** @type {(m: unknown) => void} */
+    let tell = () => {};
+    let finish = () => {};
+    const finished = new Promise((done) => (finish = () => done(undefined)));
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => repos,
+      runnerFor: (agent) => async (_w, _p, _s, onOutput, onMessage) => {
+        onOutput?.('invented words\n');
+        if (agent === 'claude-sdk') {
+          for (const m of FAILED) onMessage?.(m);
+          return { testPassed: false, testSummary: 'The build fails', tokens: 412_300, costUsd: 0.84 };
+        }
+        for (const m of RUNNING) onMessage?.(m);
+        onMessage?.(typecheck);
+        tell = (m) => onMessage?.(m);
+        await finished;
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      notify: () => {},
+    });
+    store.codingJobs = jobs;
+    const graph = {
+      repos: [
+        { id: 'nerv', emoji: '𖣂', label: 'NERV' },
+        { id: 'bricks', emoji: '🧱', label: 'Bricks' },
+      ],
+    };
+    Object.assign(store, { liveIndexGraph: () => ({ state: 'ready', graph }), codingJobView: () => undefined });
+    const token = 'p'.repeat(32);
+    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    let running;
+    try {
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const failed = jobs.start(
+        { repoId: 'bricks', agent: 'claude-sdk', model: 'sonnet', prompt: 'p', stepId: 'F-901-T04' },
+        sortie,
+      );
+      await jobs.settled(failed.jobId)?.catch(() => {});
+      running = jobs.start(
+        { repoId: 'nerv', agent: 'claude', model: 'opus', prompt: 'p', stepId: 'F-900-T02' },
+        sortie,
+      ).jobId;
+      const li = (id) => `li[data-job="${id}"]`;
+      const text = (sel) =>
+        `(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '').replace(/\\s+/g, ' ').trim()`;
+      const rows = (id) =>
+        `[...document.querySelectorAll(${JSON.stringify(li(id) + ' .bx-tl-list > bx-timeline-item')})].map((r) => (r.querySelector('summary') ?? r).innerText.replace(/\\s+/g, ' ').trim())`;
+      await browser(async ({ page, evaluate, until, errors }) => {
+        for (const width of [1440, 390]) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: width === 390 ? 844 : 900,
+            deviceScaleFactor: 2,
+            mobile: width === 390,
+          });
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
+          await until(`${rows(running)}.length >= 9 && ${rows(failed.jobId)}.length >= 5`, 60000);
+          await until(`${text(li(running) + ' [role=tab]')} === ${JSON.stringify(W.tabs[0])}`, 10000);
+          await until(`${text(li(running) + ' .title')}.startsWith('𖣂')`, 10000);
+
+          // The header: icon, project and step, state, step title, who runs it, what it bills.
+          assert.equal(await evaluate(text(li(running) + ' .title')), '𖣂 NERV F-900-T02');
+          assert.equal(await evaluate(text(li(running) + ' .state')), W.state[0]);
+          assert.equal(await evaluate(text(li(running) + ' .what')), 'Sort the reminders by due day');
+          assert.match(await evaluate(text(li(running) + ' .meta')), W.sofar);
+          assert.equal(await evaluate(text(li(running) + ' .meta + .meta')), W.subscription);
+          assert.equal(await evaluate(text(li(failed.jobId) + ' .state')), W.state[1]);
+          assert.equal(await evaluate(text(li(failed.jobId) + ' .meta + .meta')), W.spent);
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('${li(running)} [role=tab]')].map((b) => b.innerText.trim())`,
+            ),
+            W.tabs,
+          );
+          assert.equal(
+            await evaluate(
+              `new Set([...document.querySelectorAll('${li(running)} [role=tab]')].map((b) => b.offsetTop)).size`,
+            ),
+            1,
+            'the tabs stand on one line',
+          );
+
+          // The rows: runs of one kind folded, results in words, the last one running; problems open, with why.
+          const shown = await evaluate(rows(running));
+          assert.ok(
+            shown.some((r) => r.includes(W.fold)),
+            JSON.stringify(shown),
+          );
+          assert.ok(shown.some((r) => r.includes(W.opened)));
+          const problems = await evaluate(rows(failed.jobId));
+          assert.ok(
+            problems.some((r) => r.includes(W.failed)),
+            JSON.stringify(problems),
+          );
+          assert.match(await evaluate(text(li(failed.jobId) + ' .bx-tl-list')), /expected 1, got 53.*Found 1 error/);
+          if (width === 1440) assert.ok(shown.at(-1).includes(W.running), shown.at(-1));
+
+          assert.ok(
+            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+            `no sideways scroll at ${width} px`,
+          );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, `axe at ${width} px`);
+          if (SHOTS) {
+            mkdirSync(SHOTS, { recursive: true });
+            const { cssContentSize: size } = await page('Page.getLayoutMetrics');
+            const shot = await page('Page.captureScreenshot', {
+              format: 'png',
+              captureBeyondViewport: true,
+              clip: { x: 0, y: 0, width, height: size.height, scale: 1 },
+            });
+            writeFileSync(join(SHOTS, `built-${width}-${language}.png`), Buffer.from(shot.data, 'base64'));
+          }
+
+          // A tick leads to its row, on the Actions tab, from the raw output too.
+          await evaluate(`document.querySelectorAll('${li(failed.jobId)} [role=tab]')[1].click()`);
+          await until(`${text(li(failed.jobId) + ' [data-testid="cj-output"]')}.includes('invented words')`, 5000);
+          await evaluate(`document.querySelector('${li(failed.jobId)} bx-timeline-ticks button').click()`);
+          await until(
+            `document.activeElement?.closest('bx-timeline-item') === document.querySelector('${li(failed.jobId)} bx-timeline-item')`,
+            5000,
+          );
+
+          if (width === 1440) {
+            // The running action gets its result in its place; a new one comes after it.
+            const before = shown.length;
+            tell(typechecked);
+            tell(say('One more look.'));
+            await until(`${rows(running)}.length === ${before + 1}`, 10000);
+            const after = await evaluate(rows(running));
+            assert.match(after.at(-2), /npm run typecheck exit 0/);
+            assert.match(after.at(-1), /One more look\./);
+          }
+        }
+        assert.deepEqual(errors, []);
+      });
+    } finally {
+      finish();
+      if (running) await jobs.settled(running)?.catch(() => {});
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}

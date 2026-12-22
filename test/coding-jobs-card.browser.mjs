@@ -115,18 +115,24 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       };
       await open();
       const row = `nerv-coding-jobs-card li[data-job="${jobId}"]`;
+      // F-216-T03: the panel names the project and the step, then who runs it; the newest job is open, and one whose
+      // actions are not parsed opens on its raw output, with the reason.
+      assert.match(await evaluate(`document.querySelector('${row} .title').textContent`), /Sample F-153-T06/);
       assert.match(
-        await evaluate(`document.querySelector('${row} .title').textContent`),
-        /F-153-T06 · sample · opencode/,
+        await evaluate(`document.querySelector('${row} .meta').textContent`),
+        /^opencode · qwen3-coder:30b · /,
       );
-      await evaluate(`document.querySelector('${row} .toggle').click()`);
+      await until(`!!document.querySelector('${row} [data-testid="cj-not-parsed"]')`, 10000);
       await until(
         `document.querySelector('${row} [data-testid="cj-output"]')?.textContent.includes('[redacted]')`,
         10000,
       );
       const shown = await evaluate(`document.querySelector('${row} [data-testid="cj-output"]').textContent`);
       assert.ok(!shown.includes('ghp_'), 'the secret never reaches the page');
-      assert.equal(await evaluate(`document.querySelector('${row} .toggle').getAttribute('aria-expanded')`), 'true');
+      assert.equal(
+        await evaluate(`document.querySelector('${row} .toggle button').getAttribute('aria-expanded')`),
+        'true',
+      );
 
       await evaluate(AXE_SOURCE);
       for (const theme of ['simple', 'eva'])
@@ -139,7 +145,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
 
       // F-090-T12: while it runs, Stop is the only action, and it is the owner's card.
       await until(`!!document.querySelector('${row} [data-testid="cj-stop"]')`, 5000);
-      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"]').click()`);
+      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"] button').click()`);
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
@@ -161,11 +167,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
 
       // A reload shows the output again, from what the service keeps.
       await page('Page.reload', { ignoreCache: true });
-      await until(
-        `!!document.querySelector('${row} .toggle') && document.querySelector('${row} .toggle').getAttribute('aria-expanded') === 'false'`,
-        30000,
-      );
-      await evaluate(`document.querySelector('${row} .toggle').click()`);
+      await until(`document.querySelector('${row} .toggle button')?.getAttribute('aria-expanded') === 'true'`, 30000);
       await until(
         `document.querySelector('${row} [data-testid="cj-output"]')?.textContent.includes('installing')`,
         10000,
@@ -197,8 +199,9 @@ test('the Coding jobs card streams a running job’s redacted output until it en
 
       // With its PR open: Approve, whose approved card runs gh pr review --approve and nothing that merges.
       prOpen = true;
-      await evaluate(`document.querySelector('${row} .toggle').click()`);
-      await evaluate(`document.querySelector('${row} .toggle').click()`);
+      await evaluate(`document.querySelector('${row} .toggle button').click()`);
+      await until(`!document.querySelector('${row} [data-testid="cj-view"]')`, 5000);
+      await evaluate(`document.querySelector('${row} .toggle button').click()`);
       await until(`!!document.querySelector('${row} [data-testid="cj-approve"]')`, 10000);
       assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /#7/);
       await evaluate(`document.querySelector('${row} [data-testid="cj-approve"]').click()`);
@@ -217,7 +220,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the job view open');
 
       await choose(evaluate, SELECT.lang, 'it');
-      await until(`document.querySelector('${row} .toggle')?.textContent.includes('Nascondi output')`, 5000);
+      await until(`document.querySelector('${row} .toggle')?.textContent.includes('Nascondi')`, 5000);
       assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /finito/);
       await until(
         `document.querySelector('${row} [data-testid="cj-live"]')?.textContent.includes('Il lavoro è finito')`,
