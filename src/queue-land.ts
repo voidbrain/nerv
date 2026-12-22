@@ -24,6 +24,8 @@ export interface LandGreenResult {
   /** Review of #2023: a merge-when-green outside NERV holds the repository's lock: nothing was requested. */
   outside?: { pid: number; prs: number[] };
   failing: { pr: number; why: string }[];
+  /** B-441-T13: PRs whose known-flaky failed check NERV re-ran, once (with the record that lists the flake). */
+  reran?: { pr: number; record: string }[];
 }
 
 const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -92,6 +94,29 @@ export function partitionPrs(
 }
 
 /**
+ * B-441-T13: the PRs whose failed checks may be a known flake: at least one is a check the records list a flaky test
+ * for, and each other one only reports other jobs' results (review of #2242). The failing test decides (src/flaky-rerun.ts).
+ */
+function maybeFlaky(
+  repo: string,
+  list: unknown,
+  failing: readonly { pr: number }[],
+  flakes: readonly { record: string; check: string }[],
+  aggregates: readonly string[],
+): { pr: number; head: string; record: string }[] {
+  const flaky: { pr: number; head: string; record: string }[] = [];
+  for (const raw of Array.isArray(list) ? (list as { number: number }[]) : []) {
+    if (!failing.some((f) => f.pr === raw?.number)) continue;
+    const { status, failed, head } = parsePrState(repo, raw.number, raw);
+    const checks = failed.filter((name) => !aggregates.includes(name));
+    const known = checks.map((name) => flakes.find((f) => f.check === name));
+    if (status === 'failed' && known.length && known.every(Boolean))
+      flaky.push({ pr: raw.number, head, record: known[0]!.record });
+  }
+  return flaky;
+}
+
+/**
  * Review of #2023: the merge-when-green lander holding voidbrain/`repo`'s lock (tools/merge-when-green.mjs, F-141-T01:
  * `<cache>/merge-when-green/voidbrain@<repo>.lock`, and the older `voidbrain-<repo>.lock`), read as the tool reads it: a
  * PID that ended or runs no merge-when-green is stale, and one whose command ps cannot read holds it; null when none
@@ -157,13 +182,30 @@ export async function landGreenPrs(
     outside?(repo: string): { pid: number; prs: number[] } | null;
     /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
     viewer?(): Promise<string | null>;
+    /** B-441-T13: the known flakes by check, the checks that only report others, and the one re-run: the record of the
+     * flake it re-ran (or true), null or false when it did not. */
+    flakes?: readonly { record: string; check: string }[];
+    aggregates?: readonly string[];
+    rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
-  const { green, failing } = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null);
-  if (held) return { started: [], running: true, failing };
+  const list = await deps.list(repo);
+  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
+  // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
+  const reran: { pr: number; record: string }[] = [];
+  for (const f of maybeFlaky(repo, list, allFailing, deps.flakes ?? [], deps.aggregates ?? [])) {
+    try {
+      const did = await deps.rerun?.({ repo, pr: f.pr, head: f.head });
+      if (did) reran.push({ pr: f.pr, record: did === true ? f.record : did });
+    } catch {
+      // gh failed: the PR stays failing; what was not decided yet is read again on the next pass
+    }
+  }
+  const failing = allFailing.filter((f) => !reran.some((r) => r.pr === f.pr));
+  if (held) return { started: [], running: true, failing, ...(reran.length ? { reran } : {}) };
   const outside = deps.outside?.(repo);
-  if (outside) return { started: [], running: true, outside, failing };
+  if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
     try {
@@ -173,7 +215,7 @@ export async function landGreenPrs(
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
     }
   }
-  return { started, running: false, failing };
+  return { started, running: false, failing, ...(reran.length ? { reran } : {}) };
 }
 
 const run = promisify(execFile);
@@ -288,5 +330,8 @@ export function landGreenText(queue: number, repo: string, open: number, limit: 
         ? 'a lander already holds the repository; NERV starts no second one.'
         : 'no PR is green and approved on its head yet, so no lander started.';
   const fail = r.failing.length ? ` Failing: ${r.failing.map((f) => `#${f.pr} (${f.why})`).join(', ')}.` : '';
-  return head + did + fail;
+  const again = r.reran?.length
+    ? ` NERV re-ran ${r.reran.map((x) => `${list([x.pr])} once (known flake ${x.record})`).join(', ')}.`
+    : '';
+  return head + did + again + fail;
 }

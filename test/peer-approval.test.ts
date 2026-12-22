@@ -179,6 +179,24 @@ describe('F-121-T09: one approval covers printer.start on the slicing base', () 
     });
   });
 
+  it('F-087-T16: a resume runs only on the approval of the card NERV made; without one there is no card here', async () => {
+    const args = { print: 'neutral.gcode.3mf', id: 'a'.repeat(32) };
+    const good = mintPeerApproval('NERV-02', 'printer.resume', args)!;
+    for (const [tool, given] of [
+      ['printer.resume', undefined],
+      ['printer.resume', { ...good, hash: peerApprovalHash('NERV-02', 'printer.resume', { ...args, print: 'x' }) }],
+      ['printer.pause', undefined],
+    ] as const)
+      await withBases(async (_main, slicer) => {
+        await assert.rejects(receive(slicer, 'NERV-01', tool, args, given), /only from the owner's own words/);
+        assert.equal(slicer.db.prepare('SELECT count(*) AS n FROM approvals').get()!.n, 0);
+      });
+    await withBases(async (_main, slicer) => {
+      const r = await receive(slicer, 'NERV-01', 'printer.resume', args, good);
+      assert.deepEqual([r.card?.decision, r.delivered], ['approve', false]);
+    });
+  });
+
   it('the approval passes the worker line and the gate call schemas it crosses', () => {
     const approval = mintPeerApproval('NERV-02', 'printer.start', PRINT)!;
     const key = 'A'.repeat(44);
