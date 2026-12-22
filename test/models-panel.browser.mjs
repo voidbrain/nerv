@@ -313,10 +313,11 @@ test(
         assert.equal(readConfig(home).pilots?.find((p) => p.id === 'printer')?.model, 'z-coder:27b');
 
         // Change Misato to z-coder:27b -> persists via PUT /api/models
-        // F-154-T03: the picker lists the three current Claude models beside the configured one (4 local + 4 cloud).
+        // F-154-T03: the picker lists the current Claude models beside the configured one (4 local + 5 cloud; F-259-T01:
+        // claude-opus-5-6 joined on purpose).
         await evaluate(`document.querySelector('nerv-models-panel [data-role="misato"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 8`,
+          `document.querySelectorAll('nerv-models-panel [data-role="misato"] [role="option"]').length === 9`,
           5000,
         );
         await evaluate(`(() => {
@@ -341,7 +342,7 @@ test(
         // F-154-T03: the consultant picks a cloud model with its price per million tokens shown in the hint.
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
-          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 9`,
+          `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 10`,
           5000,
         );
         const haikuHint = await evaluate(
