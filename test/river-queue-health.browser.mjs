@@ -14,6 +14,11 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const NO_FINDINGS = { violations: [], undecided: [] };
+/** What each queue's bands say, with the words of their labels. */
+const BANDS = `Object.fromEntries([...document.querySelectorAll('[data-testid="wg-river"] bx-batch-band')].map((b) => [
+  b.dataset.batchId,
+  [b.textContent, ...[...b.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))].join(' | '),
+]))`;
 
 for (const [language, words] of /** @type {const} */ ([
   [
@@ -23,6 +28,7 @@ for (const [language, words] of /** @type {const} */ ([
       working: /Q-02[^]*working/,
       wait: 'Alpha has 23 open PRs (limit 10)',
       action: 'starts the next step once the open PRs fall under the limit',
+      next: /next F-010-T01 ~\d{2}:\d{2}/,
     },
   ],
   [
@@ -32,6 +38,7 @@ for (const [language, words] of /** @type {const} */ ([
       working: /Q-02[^]*al lavoro/,
       wait: 'Alpha ha 23 PR aperte (limite 10)',
       action: 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
+      next: /poi F-010-T01 ~\d{2}:\d{2}/,
     },
   ],
 ])) {
@@ -56,7 +63,13 @@ for (const [language, words] of /** @type {const} */ ([
     });
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
-      nodes: [step('alpha:F-001-T01', 1), step('beta:F-010-T01', 2)],
+      nodes: [
+        step('alpha:F-001-T01', 1),
+        step('beta:F-010-T01', 2),
+        step('alpha:F-001-T02', 3),
+        step('beta:F-010-T02', 4),
+        ...[1, 2, 3, 4, 5, 6].map((n) => step(`${n % 2 ? 'alpha' : 'beta'}:F-02${n}-T01`, 4 + n)),
+      ],
       edges: [],
       repos: [
         { id: 'alpha', emoji: '🚦', label: 'Alpha' },
@@ -65,8 +78,8 @@ for (const [language, words] of /** @type {const} */ ([
     });
     const store = new Store(':memory:', undefined, { home });
     store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
-    store.queues().freeze(1, ['alpha:F-001-T01']);
-    store.queues().freeze(2, ['beta:F-010-T01']);
+    store.queues().freeze(1, ['alpha:F-001-T01', 'alpha:F-001-T02']);
+    store.queues().freeze(2, ['beta:F-010-T01', 'beta:F-010-T02']);
     const since = new Date(Date.now() - 25 * 60_000).toISOString();
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -80,6 +93,8 @@ for (const [language, words] of /** @type {const} */ ([
           causes: ['pr-limit'],
           since,
           action: words.action,
+          // B-505-T02: NERV's hold lasts past its limit: nothing says when it ends.
+          noEnd: 'stuck',
         },
         { queue: 2, state: 'working', batch: 1, wait: null, causes: [], since: null, action: null },
       ],
@@ -115,6 +130,25 @@ for (const [language, words] of /** @type {const} */ ([
         const [a, b] = /** @type {string[]} */ (await evaluate(heads));
         assert.match(a, words.stuck, 'the stuck queue says since when');
         assert.match(b, words.working, 'the working queue says it works');
+        // B-505-T02: the Stuck queue's batches show no time, not even the forecast's; the other queue's do.
+        const clock = /\d{2}:\d{2}/;
+        const said = async (when) => {
+          const bands = /** @type {Record<string, string>} */ (await evaluate(BANDS));
+          assert.ok(bands['q1-b1'] && bands['q1-b2'] && bands['q2-b1'], Object.keys(bands).join());
+          assert.doesNotMatch(bands['q1-b1'], clock, `the Stuck queue's batch, ${when}`);
+          assert.doesNotMatch(bands['q1-b2'], clock, `its next batch, ${when}`);
+          assert.match(bands['q2-b1'], words.next, `the working queue, ${when}`);
+          return bands;
+        };
+        await said('closed');
+        for (const id of ['q1-b1', 'q2-b1'])
+          await evaluate(
+            `document.querySelector('bx-batch-band[data-batch-id="${id}"] .bx-bb-top > button:not(.bx-bb)').click()`,
+          );
+        await until(`${river}.textContent.includes('Invented step beta:F-010-T02')`, 5000);
+        const open = await said('open');
+        assert.match(open['q2-b1'], /F-010-T02[^|]*~[^|]*\d{2}:\d{2}/, "the working queue's cards say their finish");
+        assert.match(open['q1-b1'], /Invented step alpha:F-001-T02/, "the Stuck queue's cards are open too");
         assert.deepEqual(
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
           NO_FINDINGS,
