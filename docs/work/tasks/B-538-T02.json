@@ -41,7 +41,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2443,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ],
