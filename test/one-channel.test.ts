@@ -193,8 +193,11 @@ test(
   async () => {
     const A = keys(),
       B = keys();
-    const pa = await freePort(),
-      pb = await freePort();
+    const heldA = await heldPort(),
+      heldB = await heldPort();
+    const pa = heldA.port,
+      pb = heldB.port;
+    const linkLog: string[] = [];
     const homeA = mkdtempSync(join(tmpdir(), 'nerv-one-a-')),
       homeB = mkdtempSync(join(tmpdir(), 'nerv-one-b-'));
     const sa = new Store(join(homeA, 'nerv.sqlite')),
@@ -228,7 +231,7 @@ test(
       key: A.privateKey,
       publicKey: A.publicKey,
       registry: port(ra),
-      log: () => {},
+      log: (m) => linkLog.push('A: ' + m),
       onRelay: async (from, relay) =>
         relayWorks ? aoba!.relayed(from, from === 'NERV-02' ? 'Tabgha' : from, relay) : false,
     });
@@ -237,7 +240,7 @@ test(
       key: B.privateKey,
       publicKey: B.publicKey,
       registry: port(rb),
-      log: () => {},
+      log: (m) => linkLog.push('B: ' + m),
       onPendingApprovals: async (ids) => sb.pendingApprovalIds(ids),
       onDecide: async (id, d) => decisionText(sb.decide(id, d, 'telegram')),
     });
@@ -275,6 +278,8 @@ test(
       intruder.listen(pa, '127.0.0.1', done);
     });
     try {
+      await heldA.release();
+      await heldB.release();
       await la.start(60_000);
       await lb.start(60_000);
       await aoba.start(100);
@@ -285,7 +290,11 @@ test(
         sb.runAction(s, { tool: 'memory.remember', args: { text: 'Coffee at 8' }, stage: 'production' }).outcome,
         'approval',
       );
-      await until(() => botA.sent().some((m) => m.text.startsWith('🛰 Tabgha · ') && !!m.reply_markup), 15000);
+      await until(() => botA.sent().some((m) => m.text.startsWith('🛰 Tabgha · ') && !!m.reply_markup), 15000).catch(
+        (e: unknown) => {
+          throw new Error(`${(e as Error).message}; link log: ${linkLog.join(' | ') || '(empty)'}`);
+        },
+      );
       assert.equal(botB.sent().length, 0, "Tabgha's own bot stays quiet");
       assert.ok(
         botB.calls.some((c) => c.method === 'getUpdates'),
@@ -399,6 +408,8 @@ test(
       await aoba.stop();
       await la.stop();
       await lb.stop();
+      await heldA.release();
+      await heldB.release();
       if (intruder.listening) await new Promise<void>((done) => intruder.close(() => done()));
       sa.close();
       sb.close();
