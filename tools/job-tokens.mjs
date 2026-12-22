@@ -3,7 +3,8 @@
 // Privacy: the report names step IDs, repository folder names, tool names, file basenames, check names and the
 // script of a Bash command (`npm run check:fast`, `node x.mjs`, `git diff`), never transcript text, prompts,
 // other command arguments or paths. NERV-local: the harness's tools/work-usage.mjs never reads transcripts.
-// Usage: npm run job:tokens -- [--days N] [--json]   (default: the last 14 days, by transcript modification time)
+// Usage: npm run job:tokens -- [--days N] [--repo FOLDER] [--json]   (default: the last 14 days, by transcript
+// modification time, every repository; F-258-T02 adds the per-repository section and --repo)
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -15,6 +16,10 @@ const CHECKS = [
   ['format:check', /\bformat:check\b|prettier\b.*--check/],
   ['check:fast', /\bcheck:fast\b/],
   ['lint', /\brun lint\b/],
+];
+const COVERS = [
+  'Covers: NERV queue jobs with a Claude Code transcript (~/.claude/projects/*job-*), in every repository NERV runs them for',
+  'Not covered: agy, codex and opencode jobs, sub-agents of jobs and sessions, interactive sessions',
 ];
 const FAILED = /exit code [1-9]|npm error|Code style issues|\[warn\]/i;
 
@@ -178,6 +183,32 @@ const stats = (jobs, key) => {
   return { median: median(values), mean: mean(values), p90: p90(values) };
 };
 
+// One row per repository folder, heaviest first.
+function byRepo(jobs, all) {
+  const groups = new Map();
+  for (const j of jobs) groups.set(j.repo, [...(groups.get(j.repo) ?? []), j]);
+  return [...groups]
+    .map(([repo, group]) => {
+      const totals = group.map((j) => j.total),
+        sum = totals.reduce((a, b) => a + b, 0),
+        fast = group.map((j) => j.checks.get('check:fast')).filter(Boolean),
+        runs = fast.reduce((a, c) => a + c.runs, 0),
+        failed = fast.reduce((a, c) => a + c.failed, 0);
+      return {
+        repo,
+        jobs: group.length,
+        median: median(totals),
+        p90: p90(totals),
+        share: all ? Math.round((100 * sum) / all) : 0,
+        agentsOpened: Math.round((100 * group.filter((j) => j.procedures.has('AGENTS.md')).length) / group.length),
+        checkFastFailed: runs ? Math.round((100 * failed) / runs) : null,
+        sum,
+      };
+    })
+    .sort((a, b) => b.sum - a.sum || a.repo.localeCompare(b.repo))
+    .map(({ sum: _sum, ...row }) => row);
+}
+
 export function analyse(jobs) {
   const used = jobs.filter((j) => j.turns > 0),
     n = used.length,
@@ -241,13 +272,19 @@ export function analyse(jobs) {
     },
     checks: Object.fromEntries(checks),
     checkFastFailures: top(fastFailures, 10),
+    repos: byRepo(used, all),
   };
 }
 
 const k = (v) => Math.round(v).toLocaleString('en-US');
 
-export function render(r, days) {
-  const out = [`Queue jobs, last ${days} days: ${r.jobs} transcripts`, '', 'Per job (tokens)'];
+export function render(r, days, repo) {
+  const out = [
+    `Queue jobs, last ${days} days${repo ? `, repository ${repo}` : ''}: ${r.jobs} transcripts`,
+    ...COVERS,
+    '',
+    'Per job (tokens)',
+  ];
   const label = { first: 'first context', turns: 'turns', output: 'output', cacheWrite: 'cache write', cacheRead: 'cache read', total: 'total' };
   for (const [key, s] of Object.entries(r.perJob))
     out.push(`  ${label[key].padEnd(14)} median ${k(s.median).padStart(11)}  mean ${k(s.mean).padStart(11)}  p90 ${k(s.p90).padStart(11)}`);
@@ -277,19 +314,37 @@ export function render(r, days) {
   for (const [name, c] of Object.entries(r.checks))
     out.push(`  ${name.padEnd(15)} runs ${String(c.runs).padStart(5)} in ${String(c.jobs).padStart(4)} jobs, failed ${c.failed}, output ${k(c.tokens)} tok`);
   out.push(`  check:fast failing step: ${r.checkFastFailures.length ? list(r.checkFastFailures) : 'none'}`);
+  out.push(
+    '',
+    'Per repository (tokens; AGENTS.md: share of jobs that opened it; check:fast: share of runs that failed)',
+    `  ${'repository'.padEnd(18)} ${'jobs'.padStart(5)} ${'median'.padStart(11)} ${'p90'.padStart(11)} ${'share'.padStart(6)} ${'AGENTS.md'.padStart(10)} ${'check:fast'.padStart(11)}`,
+  );
+  for (const x of r.repos)
+    out.push(
+      `  ${x.repo.padEnd(18)} ${String(x.jobs).padStart(5)} ${k(x.median).padStart(11)} ${k(x.p90).padStart(11)} ${`${x.share}%`.padStart(6)} ${`${x.agentsOpened}%`.padStart(10)} ${(x.checkFastFailed === null ? '-' : `${x.checkFastFailed}%`).padStart(11)}`,
+    );
   return out.join('\n');
 }
 
 function main(args) {
   let days = 14,
-    json = false;
+    json = false,
+    repo = '';
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--json') json = true;
+    else if (args[i] === '--repo' && /^\w[\w.-]*$/.test(args[i + 1] ?? '')) repo = args[++i];
     else if (args[i] === '--days' && /^[1-9]\d*$/.test(args[i + 1] ?? '')) days = Number(args[++i]);
-    else throw Error(`Usage: npm run job:tokens -- [--days N] [--json] (unknown or invalid: ${args[i]})`);
+    else throw Error(`Usage: npm run job:tokens -- [--days N] [--repo FOLDER] [--json] (unknown or invalid: ${args[i]})`);
   }
-  const report = analyse(findTranscripts(join(homedir(), '.claude', 'projects'), days).map(readJob));
-  console.log(json ? JSON.stringify({ days, ...report }, null, 2) : render(report, days));
+  const jobs = findTranscripts(join(homedir(), '.claude', 'projects'), days)
+      .map(readJob)
+      .filter((j) => !repo || j.repo === repo),
+    report = analyse(jobs);
+  console.log(
+    json
+      ? JSON.stringify({ days, repo: repo || 'all', covers: COVERS, ...report }, null, 2)
+      : render(report, days, repo),
+  );
 }
 
 // B-411: realpath on both sides, false on error, so a symlinked start runs and an unresolved argv[1] does nothing.
