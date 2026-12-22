@@ -1797,8 +1797,13 @@ export class RiverView {
           .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
       ),
   );
-  /** B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. */
-  private readonly noEnd = computed(() => unknownWaitQueues([...this.health().values()]));
+  /**
+   * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A what-if
+   * draws a queue above the count only as one that runs again, so there a drain is left out.
+   */
+  private readonly noEnd = computed(() =>
+    unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain' || this.extra() === 0)),
+  );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
     // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
@@ -2094,7 +2099,11 @@ export class RiverView {
     if (!s) return '';
     const t = this.t();
     if (!s.at) return t.rvMissing.replace('{q}', s.query);
-    const start = this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null;
+    const queue = this.plan().find((b) => b.id === s.at!.batch)?.queue;
+    const start =
+      queue !== undefined && this.noEnd().has(queue)
+        ? null
+        : (this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null);
     const n = s.at.batches === 1 ? t.rvBatchOne : t.rvBatches.replace('{n}', String(s.at.batches));
     return (start === null ? t.rvFoundNoDay : t.rvFound)
       .replace('{step}', refLabel(this.repos(), s.at.step))
@@ -2336,7 +2345,7 @@ export class RiverView {
   }
   protected readonly picked = computed(() => {
     const b = this.plan().find((x) => x.id === this.selected());
-    return b ? batchGroup(b) : null;
+    return b ? batchGroup(this.noEnd().has(b.queue) ? { ...b, start: null } : b) : null;
   });
   protected readonly nowLabel = computed(() => `${this.t().rvNow} ${this.nowTime()}`);
   /** F-181-T33: the time rail's words beside the running bands (🧱 Bricks 0.32.0, F-033-T20). */
