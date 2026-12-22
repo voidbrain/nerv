@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { RpcFault } from '../src/rpc.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -12,6 +13,11 @@ import { closeServer, removeDir, scope } from './fixtures/teardown.ts';
 // run, so the planner could do it a second time.
 type Call = (method: string, ...rest: unknown[]) => Promise<unknown>;
 
+/** The nervous process, whose next send a test can fail. */
+interface Child {
+  pid: number;
+  send(message: unknown, sent: (error: Error | null) => void): boolean;
+}
 /** A Runtime whose planner answers from `script`; `prompts` holds what the planner was told at each step. */
 async function setup(script: object[]) {
   const own = scope('gate-unknown-outcome');
@@ -43,9 +49,10 @@ async function setup(script: object[]) {
   writeFileSync(join(home, 'config.json'), JSON.stringify({ timeZone: 'UTC', models: { local } }));
   const runtime = own.add(new Runtime(join(home, 'nerv.sqlite'), undefined, home), (r) => r.close());
   await runtime.ready();
-  const nervous = runtime.nervous as unknown as { child: { pid: number }; call: Call };
+  const nervous = runtime.nervous as unknown as { child: Child; call: Call };
   const real = nervous.call.bind(nervous) as Call;
   return {
+    home,
     runtime,
     prompts,
     nervous,
@@ -159,6 +166,48 @@ test('B-542: a process that is gone before the action was sent also says that no
     await t.close();
   }
 });
+
+test('B-542-T03: the action ran and its result could not be recorded: it may have run, and it runs once', async () => {
+  const t = await setup([add('Renew the car insurance'), add('Renew car insurance')]);
+  try {
+    // The nervous process itself fails, after the reminder is written: the ledger refuses the action's result.
+    const db = new DatabaseSync(join(t.home, 'nerv.sqlite'));
+    db.exec(
+      "CREATE TRIGGER full BEFORE INSERT ON events WHEN NEW.kind='action.done' BEGIN SELECT RAISE(ABORT,'disk full'); END",
+    );
+    db.close();
+    const out = await t.runtime.chat(EN);
+    assert.deepEqual(await titles(t.runtime), ['Renew the car insurance']);
+    assert.match(out.steps[0]?.reason ?? '', /may have run/);
+    assert.doesNotMatch(JSON.stringify(out), /malformed|disk full/);
+    assert.match(out.reply ?? '', /^I do not know whether reminders\.add/);
+  } finally {
+    await t.close();
+  }
+});
+
+for (const method of ['actions.preview', 'actions.act'])
+  test(`B-542-T03: a send that fails (write EPIPE) at ${method}: nothing ran, and the planner may propose it again`, async () => {
+    const t = await setup([add('Renew the car insurance'), add('Renew the car insurance'), { reply: 'Reminder set.' }]);
+    try {
+      const child = t.nervous.child;
+      t.first(method, (run) => {
+        const send = child.send;
+        child.send = (_message, sent) => {
+          child.send = send;
+          setImmediate(() => sent(new Error('write EPIPE')));
+          return false;
+        };
+        return run();
+      });
+      const out = await t.runtime.chat(EN);
+      assert.match(out.steps[0]?.reason ?? '', /was not started/);
+      assert.deepEqual(await titles(t.runtime), ['Renew the car insurance']);
+      assert.equal(out.reply, 'Reminder set.');
+    } finally {
+      await t.close();
+    }
+  });
 
 test('B-542: a read whose answer was lost may be read again', async () => {
   const list = { action: { tool: 'reminders.list', args: {} } };
