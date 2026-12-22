@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { batchBrief } from '../src/batch-brief.ts';
+import { batchBrief, jobBrief } from '../src/batch-brief.ts';
 import { QueueStore, queueBatchText } from '../src/queue-store.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -88,6 +88,44 @@ describe('F-185-T09 the batch brief', () => {
       /nerv queue 2 report --file/,
     ])
       assert.match(text, rule);
+  });
+
+  it('B-467-T06: a queue job is told the branch it is on, and nothing a job cannot do; the other rules stay', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const b = q.freeze(2, ['alpha:F-001-T01', 'beta:F-002-T01'], at);
+    const text = jobBrief(b);
+    assert.match(text, /^Q-02, batch 1: read this brief before step 1\./);
+    assert.match(text, /1\. alpha:F-001-T01\n2\. beta:F-002-T01\n/);
+    assert.match(text, /your job is only the step it was started for/);
+    // Review of part 1: opencode and agy jobs have no queue tools, and a job writes no batch report.
+    assert.match(text, /without queue_progress, say done or skipped, with the reason, in your last message/);
+    assert.match(text, /name the question in the skip note/);
+    assert.doesNotMatch(text, /in the report/);
+    const verify = structuredClone(b);
+    verify.steps[0]!.brief = 'verify and close';
+    assert.match(jobBrief(verify), /name that item in the step and in your note/);
+    assert.match(batchBrief(verify), /name that item in the step and the report/);
+    assert.match(text, /coding\/<job>/);
+    assert.match(text, /NERV pushes, opens the PR and adds its number/);
+    for (const no of [/queue\/q2-b1/, /--pr/, /nerv queue 2/, /one per repository for the batch/, /closing sweep \(/])
+      assert.doesNotMatch(text, no);
+    for (const rule of [
+      /never edit, switch or pull the primary checkout/,
+      /never touch a live service/,
+      /AGENTS\.md/,
+      /docs\/work\/tasks\/<ID>\.json/,
+      /when it asks the owner a question with no recorded answer/,
+      /makes two commits in this order/,
+      /STYLE-GUIDE\.md/,
+      /npm run check:fast/,
+      /git ls-tree -r --name-only/,
+      /Never force-push, never print secrets/,
+      /by PID/,
+    ])
+      assert.match(text, rule);
+    // An agent outside a job still makes its own branch and PR.
+    assert.match(batchBrief(b), /one branch for the batch \(queue\/q2-b1\)/);
+    assert.match(batchBrief(b), /nerv queue 2 done STEP --pr N/);
   });
 
   it('a generated batch starts with the instructions step and ends with the closing sweep', () => {

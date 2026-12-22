@@ -5,7 +5,7 @@
  * re-checks again and starts one step through the store's own CodingJobs. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { batchBrief } from './batch-brief.ts';
+import { batchBrief, jobBrief } from './batch-brief.ts';
 import type { CodingJobStart } from './coding-job-runner.ts';
 import { nearWhen } from './dates.ts';
 import { activeDrain, EvaDrainingError, EvaLockedError, lockHolder } from './eva-jobs.ts';
@@ -158,7 +158,8 @@ export function approveStartBatch(
   if (!grant || grant.state !== 'proposed' || !approvalId || grant.approval !== approvalId) throw stale;
   const current = checkBatch(stores, card.queue, card.batch, card.frozen);
   // F-185-T30: the consent covers what every agent is told, so the brief on the card is the batch's own.
-  if (card.brief !== batchBrief(current))
+  // B-467-T06: a card proposed before jobs had their own brief carries the batch's, still the text its agents are told.
+  if (card.brief !== jobBrief(current) && card.brief !== batchBrief(current))
     throw new Error("The card's brief is not this batch's brief: nothing starts.");
   if (grant.frozen !== card.frozen || JSON.stringify(grant.steps) !== JSON.stringify(card.steps))
     throw new Error("The card's steps differ from the ones proposed for this batch: nothing starts.");
