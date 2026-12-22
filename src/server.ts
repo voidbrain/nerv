@@ -2186,6 +2186,9 @@ export function makeServer(
     } catch (e) {
       // B-436-T06: the queue was full, so nothing was started: the page waits and asks again.
       if (e instanceof RpcFault && e.code === -32004) reply(503, { error: e.message, waiting: true });
+      // B-436-T07: a read that got no answer in time can be asked again; a write cannot, its outcome is not known.
+      else if (req.method === 'GET' && e instanceof RpcFault && e.code === -32001)
+        reply(503, { error: e.message, waiting: true, late: true });
       else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };

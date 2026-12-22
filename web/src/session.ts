@@ -42,12 +42,18 @@ export class RequestError extends Error {
   readonly status: number;
   /** B-436-T06: the service's queue was full and nothing was started: the same call can be made again. */
   readonly waits: boolean;
-  constructor(status: number, message: string, waits = false) {
+  /** B-436-T07: it waits because the service did not answer in time, not because its queue was full. */
+  readonly late: boolean;
+  constructor(status: number, message: string, waits = false, late = false) {
     super(message);
     this.status = status;
     this.waits = waits;
+    this.late = late;
   }
 }
+
+/** B-436-T07: about a minute of a service that does not answer (5 s each, with the pauses between them). */
+const MAX_LATE_READS = 5;
 
 export class Session {
   readonly token = signal('');
@@ -162,10 +168,14 @@ export class Session {
     }
   }
 
-  /** Asks again after 1 s, doubling up to 15 s, for as long as this sign-in lasts. */
+  /**
+   * Asks again after 1 s, doubling up to 15 s, for as long as this sign-in lasts. B-436-T07: a service that still does
+   * not answer in time after MAX_LATE_READS more reads is said to the page instead.
+   */
   private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
     const token = this.token();
     const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+    let late = 0;
     for (let ms = 1000; ; ms = Math.min(ms * 2, 15_000)) {
       // The caller marks this read as waiting before the first pause starts.
       await Promise.resolve();
@@ -175,6 +185,7 @@ export class Session {
         return await this.send(path, init);
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
+        if (e.late && ++late === MAX_LATE_READS) throw new RequestError(503, 'NERV did not answer in time.');
       }
     }
   }
@@ -196,6 +207,7 @@ export class Session {
         response.status,
         typeof message === 'string' && message ? message : 'Request failed',
         response.status === 503 && (data as { waiting?: unknown }).waiting === true,
+        (data as { late?: unknown }).late === true,
       );
     }
     return data;
