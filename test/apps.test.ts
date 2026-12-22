@@ -21,7 +21,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { installStandIn, standInAgent } from './fixtures/stand-in-app/install.ts';
+import { installStandIn, standInAgent, standInNode } from './fixtures/stand-in-app/install.ts';
 import { parseAgentFile } from '../src/apps-plist.ts';
 import { APPS_FILE, inspectApp, readApps, writeApps, type AppsPlace } from '../src/apps.ts';
 import { appRows, readHealth, stateOf, type AppFacts, type AppWork, type Probes } from '../src/apps-state.ts';
@@ -77,7 +77,7 @@ function probes(p: AppsPlace, fake: Fake): Probes {
         if (fake.launchctl) return { status: fake.launchctl, out: '' };
         const l = fake.loaded;
         if (!l) return { status: 113, out: '' };
-        const argv = l.args ?? [process.execPath, join(p.userHome, '.standin/app/server.mjs')];
+        const argv = l.args ?? [standInNode(p.userHome), join(p.userHome, '.standin/app/server.mjs')];
         return {
           status: 0,
           out: `${args[1]} = {\n\tpath = ${l.path}\n\tstate = x\n\targuments = {\n${argv.map((a) => `\t\t${a}`).join('\n')}\n\t}\n${l.pid ? `\tpid = ${l.pid}\n` : ''}}\n`,
@@ -256,7 +256,7 @@ test('F-265-T03: a Node link moved while the question waits is not registered', 
   mkdirSync(join(p.userHome, 'other'));
   writeFileSync(join(p.userHome, 'other/node'), '', { mode: 0o755 });
   const link = join(p.userHome, 'node');
-  symlinkSync(process.execPath, link);
+  symlinkSync(standInNode(p.userHome), link);
   const program = join(p.userHome, '.standin/app/server.mjs');
   installStandIn(p.userHome, {
     keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
@@ -273,7 +273,7 @@ test('F-265-T03: each rule on the launchd file refuses', posix, async (t) => {
   const p = place(t);
   const s = (v: string) => `<string>${v}</string>`;
   const base = join(p.userHome, '.standin');
-  const node = s(process.execPath);
+  const node = s(standInNode(p.userHome));
   const file = s(join(base, 'app/server.mjs'));
   mkdirSync(join(p.userHome, 'elsewhere'));
   writeFileSync(join(p.userHome, 'elsewhere/server.mjs'), '');
@@ -340,14 +340,14 @@ test('F-265-T03: Node may be named by a package manager’s link', posix, async 
   const p = place(t);
   mkdirSync(join(p.userHome, 'opt/bin'), { recursive: true });
   const link = join(p.userHome, 'opt/bin/node');
-  symlinkSync(process.execPath, link);
+  symlinkSync(standInNode(p.userHome), link);
   const program = join(p.userHome, '.standin/app/server.mjs');
   installStandIn(p.userHome, {
     keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
   });
   const io = terminal(p, 'standin');
   await runApps(['add', 'standin'], io.io);
-  assert.ok(io.text().includes(realpathSync(process.execPath)), 'what the link leads to is shown');
+  assert.ok(io.text().includes(realpathSync(standInNode(p.userHome))), 'what the link leads to is shown');
   assert.equal(readApps(p.home).size, 1);
   rmSync(link);
   symlinkSync('/bin/sh', link);
@@ -436,6 +436,59 @@ test('F-265-T03: another launchd file with its label or folder refuses the id', 
   // Both of the places the contract names, at once.
   writeFileSync(join(p.userHome, 'Library/LaunchAgents/com.voidbrain.standin.plist'), standInAgent(p.userHome));
   await assert.rejects(add(p), /two launchd files/);
+});
+
+test('F-265-T03: comment and CDATA marks in another launchd file hide nothing', posix, async (t) => {
+  const p = place(t);
+  installStandIn(p.userHome);
+  const other = join(p.userHome, 'daemons/other.plist');
+  const label = '<string>com.voidbrain.standin</string>';
+  for (const text of [
+    `<string><![CDATA[<!--]]></string>${label}<!-- x -->`,
+    `<!-- <![CDATA[ -->${label}<!-- ]]> -->`,
+    `<!-- a <!-- b -->${label}`,
+    `<!-<!-- x -->- ${label} -->`,
+    '<string>com.voidbrain.<!-- a --><!-- b -->standin</string>',
+    `<!-- never closed ${label}`,
+    `<![CDATA[ never closed ${label}`,
+  ]) {
+    writeFileSync(other, text);
+    await assert.rejects(add(p), /other\.plist/, text);
+  }
+  // Marks that are not XML: nobody can say what launchd makes of them, so the owner is told.
+  for (const text of ['<string>x</string><!-- never closed', '<![CDATA[ never closed', '<string>a <! b</string>']) {
+    writeFileSync(other, text);
+    const told = terminal(p, 'standin');
+    await runApps(['add', 'standin'], told.io);
+    assert.match(told.text(), /Not checked.*other\.plist/, text);
+  }
+  writeFileSync(other, '<!DOCTYPE plist PUBLIC "x" "y"><!-- com.voidbrain.standin --><string>org.other</string>');
+  const fine = terminal(p, 'standin');
+  await runApps(['add', 'standin'], fine.io);
+  assert.doesNotMatch(fine.text(), /Not checked/, 'a comment names nothing that runs');
+});
+
+test("F-265-T03: a variable must begin with the id's own name", posix, async (t) => {
+  const p = place(t);
+  const variable = (name: string) =>
+    installStandIn(p.userHome, {
+      keys: { EnvironmentVariables: `<dict><key>${name}</key><string>x</string></dict>` },
+    });
+  for (const name of [
+    'STANDIN_',
+    'STANDIN',
+    'STANDINS_A',
+    'standin_A',
+    'STANDIN_a',
+    'STANDIN_A.B',
+    'XSTANDIN_A',
+    '.*_A',
+  ]) {
+    variable(name);
+    await assert.rejects(add(p), /is not allowed/, name);
+  }
+  variable('STANDIN_A_2');
+  await add(p);
 });
 
 test('F-265-T03: an always-on app lives in LaunchAgents', posix, async (t) => {
@@ -622,7 +675,7 @@ test('F-265-T03: another version folder is Changed, unless this update put it th
   });
   assert.equal((await row(p, {})).state, 'changed');
   const back = { since: '2026-12-22T14:05:00.000Z', folder: '/h/.standin/set-aside' };
-  const args = [process.execPath, join(p.userHome, '.standin', folder, 'server.mjs')];
+  const args = [standInNode(p.userHome), join(p.userHome, '.standin', folder, 'server.mjs')];
   const good = { loaded: { path: agent, pid: PID, args }, listeners: [ours], health: healthy };
   assert.equal((await row(p, good, { unfinished: { phase: 'try', folder, back } })).state, 'running');
   const failed = await row(p, {}, { unfinished: { phase: 'try', folder, back } });

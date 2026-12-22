@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { AppRunner } from '../../src/apps-launchd.ts';
 import { inspectApp, writeApps, type AppsPlace } from '../../src/apps.ts';
 import type { Probes } from '../../src/apps-state.ts';
-import { installStandIn } from './stand-in-app/install.ts';
+import { installStandIn, standInNode } from './stand-in-app/install.ts';
 
 export const posix = { skip: process.platform === 'win32' ? 'POSIX file owners and modes' : false };
 export const PID = 777;
@@ -101,7 +101,7 @@ export function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand'):
       if (verb === 'print') {
         assert.equal(target, label);
         if (!m.loaded) return { status: 113, out: '' };
-        const argv = [process.execPath, join(userHome, '.standin/app/server.mjs')].map((a) => `\t\t${a}\n`).join('');
+        const argv = [standInNode(userHome), join(userHome, '.standin/app/server.mjs')].map((a) => `\t\t${a}\n`).join('');
         const pid = m.loaded.pid ? `\tpid = ${m.loaded.pid}\n` : '';
         return { status: 0, out: `x = {\n\tpath = ${m.loaded.path}\n\targuments = {\n${argv}\t}\n${pid}}\n` };
       }
