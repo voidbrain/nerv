@@ -75,6 +75,8 @@ export interface QueueSupervisorDeps {
   note(ref: string): string | undefined;
   /** A card's decision and expiry; null when there is no such card. */
   approval(id: string): { decision: string | null; expires: string } | null;
+  /** B-444-T07: declines a pending queue card whose grant is gone (absent: such cards wait for their expiry). */
+  cancelCard?(id: string): Promise<unknown>;
   /** The approvals path (`runtime.act`, as `/api/actions` uses). */
   act(action: {
     request: string;
@@ -520,6 +522,7 @@ export class QueueSupervisor {
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
     this.nightlySweep(now);
+    await this.cancelOrphans(now);
     const lowGB = this.checkDisk(now);
     if (lowGB === null) await this.proposeNight(now, settings, count);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
@@ -1290,7 +1293,8 @@ export class QueueSupervisor {
       if (s) claimed.push({ id: s.id, queue, runner: c.runner, model: c.model, until });
     }
     if (!claimed.length) return;
-    const queues = claimed.map(({ queue, runner, model, until }) => ({ queue, runner, model, until }));
+    // B-444-T07: each queue's entry carries its grant's id, so an approval can only match this card's own grants.
+    const queues = claimed.map(({ id, queue, runner, model, until }) => ({ queue, runner, model, until, grant: id }));
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
@@ -1303,6 +1307,46 @@ export class QueueSupervisor {
     } catch (e) {
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
+    }
+  }
+
+  /**
+   * B-444-T07: a pending queue.allow or queue.allow_night card whose grant is no longer proposed (Pause, Stop, its end, a
+   * new card replacing it) is declined at once, so the owner is not left a card that can approve nothing. A card names its
+   * grants (`grant`), so one still waiting for its card id is not mistaken for an orphan; a card from before the grant id
+   * is left to expire.
+   */
+  private async cancelOrphans(now: Date): Promise<void> {
+    if (!this.deps.cancelCard) return;
+    let rows: { id: string; tool: string; args: string }[];
+    try {
+      rows = this.deps.db
+        .prepare(
+          "SELECT a.id AS id, x.tool AS tool, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.decision IS NULL AND a.expires > ? AND x.tool IN ('queue.allow', 'queue.allow_night')",
+        )
+        .all(now.toISOString()) as typeof rows;
+    } catch {
+      return;
+    }
+    for (const r of rows) {
+      let grants: string[];
+      try {
+        const args = JSON.parse(r.args) as { grant?: unknown; queues?: { grant?: unknown }[] };
+        grants = (r.tool === 'queue.allow' ? [args.grant] : (args.queues ?? []).map((q) => q.grant)).filter(
+          (g): g is string => typeof g === 'string',
+        );
+      } catch {
+        continue;
+      }
+      if (!grants.length) continue;
+      if (grants.some((id) => this.store.grants.standingById(id)?.state === 'proposed')) continue;
+      try {
+        await this.deps.cancelCard(r.id);
+      } catch (e) {
+        console.error(
+          `A queue card without a grant could not be cancelled; the next pass retries: ${e instanceof Error ? e.message : e}`,
+        );
+      }
     }
   }
 
@@ -1328,6 +1372,8 @@ export class QueueSupervisor {
       model: choice.model,
       ...(choice.until ? { until: choice.until } : {}),
       ...(choice.steps !== null ? { steps: choice.steps } : {}),
+      // B-444-T07: bound to the grant claimed above before the card is shown.
+      grant: s.id,
     };
     const timeZone = this.deps.timeZone?.();
     try {
