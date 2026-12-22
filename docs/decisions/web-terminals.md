@@ -1,7 +1,7 @@
 # Web terminals, the Coding page and what moves over from herdr (F-174-T01)
 
-Status: **approved by the owner** (2026-12-09 and 2026-12-15, answers at the end); one question is
-open, about paired phones. Owner direction 2026-12-03 ("part of the porting of herdr, with
+Status: **approved by the owner** (2026-12-09 and 2026-12-15, answers at the end); two questions are
+open, at the end. Owner direction 2026-12-03 ("part of the porting of herdr, with
 windows with magnetic borders"; "drag and drop in future terminal in browser for path") and 2026-12-04 (live coding
 gets its own page). This is stage 3 of [coding jobs](coding-jobs.md), which left web terminals out of scope. The
 Coding page is built (F-174-T11); the terminals are not.
@@ -39,8 +39,9 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 
 - **The shell.** The owner's login shell (`$SHELL -l`) as the owner's user, in a folder chosen from: an allowlisted
   repository's worktree, a coding job's worktree ("open in a terminal" on the job view), or the home folder. The
-  primary checkouts and `~/.nerv-app` show the AGENTS.md warning when opened and are never a default. It is a warning
-  only: a real shell can write there, so NERV does not call them read-only in a terminal. The environment is the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
+  primary checkouts and `~/.nerv-app` are offered read-only in the list (opening one there shows the AGENTS.md
+  warning) and never used as a default. A real shell can write there, so how to keep this is open question 2 below.
+  The environment is the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config variables); NERV's own secrets and variables are never passed.
 - **Limits.** At most 8 terminals per base. A terminal ends when its shell exits or the owner closes it; there is no
   idle kill (an agent may run for hours). Each keeps the last 256 KB of output in memory only, so a reload or a second
@@ -127,9 +128,14 @@ a reload).
 4. **A file dropped from the Mac:** found on the base by name, size and date. 2026-12-09, the same "yes"; 2026-12-15:
    "but if dragged in file viewer can upload", so a drop on the folder tree or the viewer uploads (F-174-T13).
 
-## Open question for the owner
+## Open questions for the owner
 
-May a paired phone type in a terminal, or only watch? A terminal can do everything the owner can do on the Mac, and a
-paired phone stays signed in until 90 days without use, so whoever holds it unlocked could type there. Recommended: a
-phone only watches, and the owner switches typing on for a device in Settings, from the Mac. The four answers above did
-not ask this. F-174-T28 holds it; until it is answered, F-174-T02 refuses terminals to every paired device.
+F-174-T28 holds both.
+
+1. **Paired phones.** May a paired phone type in a terminal, or only watch? A terminal can do everything the owner can do on the Mac, and a
+   paired phone stays signed in until 90 days without use, so whoever holds it unlocked could type there. Recommended: a
+   phone only watches, and the owner switches typing on for a device in Settings, from the Mac. The four answers above did
+   not ask this. Until it is answered, F-174-T02 refuses terminals to every paired device.
+2. **`~/.nerv-app` and the primary checkouts.** This design offers them read-only, but a real shell can write there, also
+   after a `cd` from another folder. Is a warning enough, or should a sandbox refuse writes to them in every terminal?
+   Until it is answered, F-174-T02 opens no terminal in them.

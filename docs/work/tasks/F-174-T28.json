@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-174-T28",
   "parent": "F-174",
-  "title": "Owner: may a paired phone type in a terminal, or only watch?",
-  "goal": "Owner: may a paired phone type in a terminal, or only watch?",
+  "title": "Owner: may a paired phone type in a terminal, and how do NERV's own folders stay read-only there?",
+  "goal": "Owner: may a paired phone type in a terminal, and how do NERV's own folders stay read-only there?",
   "status": "planned",
   "acceptance": [
-    "The question in plain words: a terminal on the Coding page can do everything you can do on the Mac. A paired phone stays signed in until it has not been used for 90 days, so whoever holds it unlocked could type there. Recommended: a phone only watches, and you switch typing on for a device in Settings, from the Mac. The other choice: every paired device may type. Until you answer, F-174-T02 refuses terminals to every paired device",
-    "The answer and its date go in docs/decisions/web-terminals.md and F-174's Notes; then a step for what it needs (watching from a device, the switch in Settings)"
+    "Question 1, paired phones: a terminal on the Coding page can do everything you can do on the Mac. A paired phone stays signed in until it has not been used for 90 days, so whoever holds it unlocked could type there. Recommended: a phone only watches, and you switch typing on for a device in Settings, from the Mac. The other choice: every paired device may type. Until you answer, F-174-T02 refuses terminals to every paired device",
+    "Question 2, NERV's own folders: the design offers ~/.nerv-app and the primary checkouts read-only, but a real shell can write there, also after a cd from another folder. Is a warning enough, or should a sandbox refuse writes to them in every terminal? Until you answer, F-174-T02 opens no terminal in them",
+    "The answers and their dates go in docs/decisions/web-terminals.md and F-174's Notes; then a step for what they need (watching from a device and the switch in Settings; the sandbox)"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,5 +38,5 @@
   "areas": [
     "coding-agents"
   ],
-  "ownerLink": "docs/decisions/web-terminals.md#open-question-for-the-owner"
+  "ownerLink": "docs/decisions/web-terminals.md#open-questions-for-the-owner"
 }
