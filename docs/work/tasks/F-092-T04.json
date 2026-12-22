@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-092-T04",
   "parent": "F-092",
-  "title": "Owner check on the Mac",
-  "goal": "A short recording replays correctly",
+  "title": "Owner: grant Accessibility to the service's node",
+  "goal": "The service can control the desktop",
   "status": "planned",
   "ownerLink": "docs/acceptance/f092-desktop-replay.md",
   "acceptance": [
-    "Owner grants Accessibility to the service's node, records a short mouse-only sequence, approves its replay, and tries a mismatch and an interruption"
+    "Owner grants Accessibility to the service's node, records a short mouse-only sequence, approves its replay, and tries a mismatch and an interruption",
+    "2026-12-21 (owner-step triage): narrowed to step 1 of docs/acceptance/f092-desktop-replay.md: granting Accessibility (System Settings, a security permission) stays the owner's; recording, replay, mismatch and interruption move to the agent (F-092-T06). Expected: `nerv doctor` shows desktopControl available: true"
   ],
   "dependsOn": [
     "F-092-T05"
@@ -30,8 +31,8 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement.",
-    "reviewed": "2026-11-14",
+    "basis": "Estimated 2026-11-14 from the owner jobs case study, before design. Not a measurement. 2026-12-21: narrowed to the Accessibility grant (owner-step triage); hours unchanged.",
+    "reviewed": "2026-12-21",
     "ownerHours": 0.25,
     "agentHours": 0,
     "ownerKind": "procedure"
@@ -39,5 +40,11 @@
   "category": "owner-check",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

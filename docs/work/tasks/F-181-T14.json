@@ -15,7 +15,8 @@
     "2026-12-11 (Queue A batch 32), skipped: not started, so the batch PR carrying the B-320 flake fix (each such failure costs a whole train) is not held for a 3 h UI step, and to stay within one agent's context. Found for the next start: Bricks 0.23.0 bx-river already takes `pool` (RiverPoolGroup, RiverPoolStep with owner, projectMark and dependsOn), `milestones` and `parked`, and draws every line with nothing selected (riverAllLinks, pool chips included); the future's date strips are already gone from NERV's river. Parked steps live only in the positions draft (PositionsDraft.positions().parked), so the river needs that read. Still to build: a pure pool and milestone forecast in src/ (groups under estimate labels from forecast().items, milestones from areaForecast and feature ends; unit tests first), wiring in web/src/river-view.ts with Italian and English labels, and a browser test first.",
     "2026-12-12 (Queue A batch 37, from F-181-T08): when the pool is built, give each pool step its dependsOn (RiverPoolStep.dependsOn) so bx-river draws the line to its chip; that is the part of F-181-T08's \"lines to the pool\" left here.",
     "2026-12-12 (Queue A batch 38), implemented: riverPool in src/batch-river.ts (unit tests first) takes the open steps in no batch (owner steps too; not blocked, awaiting verification or parked) in Workshop order under estimate labels from their forecast start (~HH:MM today, tomorrow ~HH:MM, a day this week, then next week and later folded to their count), each with the batches and pool steps it needs (the lines end at its chip, the part of F-181-T08 left here), and the milestones (an area or a feature whose open steps all land) under the group where the forecast places their last landing, else the next group down, else the last; web/src/river-view.ts gives them to bx-river with the parked steps from the positions draft, Italian and English; test/workshop-river-pool.browser.mjs (committed failing first) checks the chips, the owner mark, a line to a chip, both milestones, axe and a chip opening its step. Not checked here: a parked step in the browser (unit tested only) and the owner's look at the flow.",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock, owner picks; earlier sweep kept it: (Queue A batch 31), skipped: not started after F-181-T10 and F-181-T13 to keep the batch within one agent's co; earlier sweep kept it: (Queue A batch 32), skipped: not started, so the batch PR carrying"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock, owner picks; earlier sweep kept it: (Queue A batch 31), skipped: not started after F-181-T10 and F-181-T13 to keep the batch within one agent's co; earlier sweep kept it: (Queue A batch 32), skipped: not started, so the batch PR carrying",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): everything has evidence (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-pool.png beside docs/design/river-v2/mock2-1440.png: the flow with day lines, ETA rows, folded next week, project and area marks; test/workshop-river-pool.browser.mjs chips, owner mark, a line to a chip, both milestones, axe; Blocked (2) in workshop-river-blockers; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence) except one: the Parked fold is unit tested only, no browser test draws a parked step in the pool. Left: a case in test/workshop-river-pool.browser.mjs with a parked step in the positions draft, asserting the folded \"Parked (1)\" after Blocked, en and it"
   ],
   "dependsOn": [
     "bricks:F-033-T08",
@@ -39,7 +40,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
+    "reviewed": "2026-12-21",
     "agentHours": 3
   },
   "category": "code",
@@ -71,6 +72,10 @@
     {
       "pr": 1539,
       "note": "Queue A batch 38"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, Parked fold not browser-tested"
     }
   ]
 }

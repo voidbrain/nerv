@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-522",
+  "kind": "bug",
+  "title": "Italian River: a stacked band's fold reads '✓ 3 fatto' instead of '✓ 3 fatti'",
+  "priority": "P3",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}
