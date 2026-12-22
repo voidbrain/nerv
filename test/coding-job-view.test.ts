@@ -185,7 +185,7 @@ describe('F-090-T11 coding job view data', () => {
       { 'c.yml': yml.replace('1I', '2I'), 'c.json': json.replace('1I', '2I') },
     );
     assert.doesNotMatch(view.diff, /INVENTED/);
-    assert.match(view.diff, / password:\n-  \[redacted\]\n\+  \[redacted\]\n kept: 1\n/);
+    assert.match(view.diff, / password:\n- {2}\[redacted\]\n\+ {2}\[redacted\]\n kept: 1\n/);
     assert.match(view.diff, / {3}"password":\n- {4}"\[redacted\]"\n\+ {4}"\[redacted\]"\n \}/);
     assert.equal(view.hidden, 4);
     assert.equal(viewOf({ 'a.txt': '1\n' }, { 'a.txt': '[redacted]\n' }).hidden, 0);

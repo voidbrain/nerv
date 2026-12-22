@@ -39,15 +39,27 @@ test('the Coding jobs card streams a running job’s redacted output until it en
   let say = () => {};
   /** @type {() => void} */
   let finish = () => {};
-  let jobFolder = '';
   const finished = new Promise((r) => (finish = () => r(undefined)));
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
     runnerFor: () => async (folder, _p, _s, onOutput) => {
-      jobFolder = folder;
       say = (t) => onOutput?.(t);
       await finished;
+      // B-565: a commit with an invented token; the job view and the PR's card say that a value is hidden.
+      writeFileSync(join(folder, 'b.txt'), 'shown\nghp_inventedINVENTED0123456789ABCD\n');
+      execFileSync('git', ['-C', folder, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        folder,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'b',
+      ]);
       return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
     },
     notify: () => {},
@@ -167,20 +179,6 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         `!!document.querySelector('${row} .toggle') && document.querySelector('${row} .toggle').getAttribute('aria-expanded') === 'false'`,
         30000,
       );
-      // B-565: a commit with an invented token; the job view and the PR's card say that a value is hidden.
-      writeFileSync(join(jobFolder, 'b.txt'), 'shown\nghp_inventedINVENTED0123456789ABCD\n');
-      execFileSync('git', ['-C', jobFolder, 'add', '.']);
-      execFileSync('git', [
-        '-C',
-        jobFolder,
-        '-c',
-        'user.email=t@example.invalid',
-        '-c',
-        'user.name=t',
-        'commit',
-        '-qm',
-        'b',
-      ]);
       await evaluate(`document.querySelector('${row} .toggle').click()`);
       await until(
         `document.querySelector('${row} [data-testid="cj-output"]')?.textContent.includes('installing')`,
