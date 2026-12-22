@@ -206,6 +206,17 @@ export class Lanes {
     );
   }
 
+  /** F-223-T08: the steps (repo:STEP-ID) a lane still holds: one the owner can approve now, or an active one. */
+  held(now = new Date()): string[] {
+    const rows = this.db
+      .prepare("SELECT * FROM lanes WHERE state='active' OR (state='pending' AND until>?)")
+      .all(now.toISOString()) as unknown as Row[];
+    return rows
+      .flatMap((r) => toLane(r).refs)
+      .filter((r) => r.state === 'pending' || r.state === 'started')
+      .map((r) => `${r.repo}:${r.step}`);
+  }
+
   /**
    * Writes the lane back. A lane another process stopped or rejected meanwhile (`nerv lane revoke`) stays so: its state
    * and reason are never overwritten here.
@@ -350,10 +361,10 @@ export class Lanes {
     return lane;
   }
 
-  reject(id: string, now = new Date()): void {
+  reject(id: string, now = new Date(), stopReason = 'the owner rejected it'): void {
     const lane = this.get(id);
     if (lane?.state !== 'pending') return;
-    Object.assign(lane, { state: 'rejected', stopReason: 'the owner rejected it', decided: iso(now) });
+    Object.assign(lane, { state: 'rejected', stopReason, decided: iso(now) });
     this.save(lane);
   }
 

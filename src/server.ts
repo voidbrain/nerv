@@ -1894,7 +1894,7 @@ export function makeServer(
           (b.until !== undefined && typeof b.until !== 'string')
         )
           throw new Error(
-            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+            'A lane needs refs (repo:STEP-ID strings) or next (count, category and optionally repo), never both, model, capUsd (or jobs for an opencode lane) and optionally until.',
           );
         req.setTimeout(MODEL_TIMEOUT_MS + 5000);
         reply(

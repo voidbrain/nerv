@@ -27,6 +27,9 @@ const node = (repo: string, stepId: string, placement: number | null, extra: Par
     ...extra,
   }) as unknown as WorkGraphNode;
 
+/** Nothing taken, both invented repositories in codingRepos. */
+const FREE = { taken: new Set<string>(), repos: new Set(['alpha', 'beta']) };
+
 describe('F-223-T08 nextLaneRefs', () => {
   const nodes = [
     node('alpha', 'F-001-T01', 3),
@@ -42,7 +45,7 @@ describe('F-223-T08 nextLaneRefs', () => {
   ];
 
   it('takes the next N of a category in the invented order, never the ones that cannot start', () => {
-    assert.deepEqual(nextLaneRefs(nodes, { count: 3, category: 'code' }), [
+    assert.deepEqual(nextLaneRefs(nodes, { count: 3, category: 'code' }, FREE), [
       'beta:F-002-T01',
       'alpha:F-001-T02',
       'alpha:F-001-T01',
@@ -50,16 +53,21 @@ describe('F-223-T08 nextLaneRefs', () => {
   });
 
   it('keeps to one repository when asked, and returns fewer when fewer are ready', () => {
-    assert.deepEqual(nextLaneRefs(nodes, { count: 9, category: 'code', repo: 'alpha' }), [
+    assert.deepEqual(nextLaneRefs(nodes, { count: 9, category: 'code', repo: 'alpha' }, FREE), [
       'alpha:F-001-T02',
       'alpha:F-001-T01',
     ]);
-    assert.deepEqual(nextLaneRefs(nodes, { count: 2, category: 'docs' }), ['beta:F-002-T02']);
+    assert.deepEqual(nextLaneRefs(nodes, { count: 2, category: 'docs' }, FREE), ['beta:F-002-T02']);
+  });
+
+  it('leaves out a taken step and a repository outside codingRepos', () => {
+    const only = { taken: new Set(['alpha:F-001-T02']), repos: new Set(['alpha']) };
+    assert.deepEqual(nextLaneRefs(nodes, { count: 3, category: 'code' }, only), ['alpha:F-001-T01']);
   });
 
   it('follows a changed order: the same nodes with other placements give other steps', () => {
     const moved = nodes.map((n) => (n.id === 'alpha:F-001-T01' ? { ...n, placement: 0.5 } : n));
-    assert.deepEqual(nextLaneRefs(moved, { count: 1, category: 'code' }), ['alpha:F-001-T01']);
+    assert.deepEqual(nextLaneRefs(moved, { count: 1, category: 'code' }, FREE), ['alpha:F-001-T01']);
   });
 });
 
@@ -74,6 +82,7 @@ describe('F-223-T08 parseLaneNext', () => {
       null,
       { count: 0, category: 'code' },
       { count: 1.5, category: 'code' },
+      { count: 31, category: 'code' },
       { count: 1, category: 'x' },
     ])
       assert.throws(() => parseLaneNext(bad));

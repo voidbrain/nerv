@@ -1561,7 +1561,9 @@ export async function tryRunCliCommand(
       const config = readConfig(home);
       // F-223-T07: a local (opencode) lane gives a job count instead of a dollar cap; the service checks which.
       if (
-        (next === undefined ? !refs.length : refs.length > 0 || category === undefined) ||
+        (next === undefined
+          ? !refs.length || category !== undefined || nextRepo !== undefined
+          : refs.length > 0 || category === undefined) ||
         !model ||
         (cap === undefined) === (jobs === undefined)
       )
