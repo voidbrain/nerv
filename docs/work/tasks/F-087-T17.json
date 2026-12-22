@@ -34,5 +34,11 @@
   "category": "owner-check",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2387,
+      "note": "recorded"
+    }
   ]
 }

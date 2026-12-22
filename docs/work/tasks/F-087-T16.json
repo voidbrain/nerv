@@ -51,5 +51,11 @@
       "kind": "distinct",
       "why": "T13's AI watch never stops the print; T16 acts only on the owner's own words"
     }
+  ],
+  "prs": [
+    {
+      "pr": 2387,
+      "note": "recorded"
+    }
   ]
 }
