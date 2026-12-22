@@ -23,6 +23,15 @@ export type FailureTracker = ReturnType<typeof failureTracker>;
 
 export function failureTracker(file: string, notify: (message: string, level: NoticeLevel) => void) {
   const write = (all: Failures) => writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
+  /** A notice that could not be written puts the entry back, so the next attempt tells it. */
+  const tell = (before: Failures, message: string, level: NoticeLevel) => {
+    try {
+      notify(message, level);
+    } catch (e) {
+      write(before);
+      throw e;
+    }
+  };
   return {
     /**
      * `key` names the attempt (a night, a day, a delivery), so the same attempt again is counted once. With `apartMs`,
@@ -48,15 +57,15 @@ export function failureTracker(file: string, notify: (message: string, level: No
       write({ ...all, [kind]: { date: key, nights, first, label } });
       // F-249: with no fresh backup the owner must hear it; push and the update check are tried again by NERV.
       const level = kind === 'push' || kind === 'update-check' ? 'info' : 'important';
-      if (nights === 2) notify(`${label} failed ${words.inARow} (${why}); ${words.next}`, level);
+      if (nights === 2) tell(all, `${label} failed ${words.inARow} (${why}); ${words.next}`, level);
     },
     succeeded(kind: string, label: string) {
       const all = read(file);
       const was = all[kind];
       if (!was) return;
-      delete all[kind];
-      write(all);
-      if (was.nights >= 2) notify(`${label} works again.`, 'info');
+      const { [kind]: _, ...rest } = all;
+      write(rest);
+      if (was.nights >= 2) tell(all, `${label} works again.`, 'info');
     },
   };
 }
