@@ -57,6 +57,7 @@ describe('F-090-T06 coding agent adapters', () => {
       '--permission-mode',
       'acceptEdits',
       '--setting-sources=',
+      '--disable-slash-commands',
       '--settings',
       JSON.stringify(settings),
       '--append-system-prompt',
