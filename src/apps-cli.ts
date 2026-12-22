@@ -1,3 +1,5 @@
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   IDLE_MINUTES,
@@ -60,7 +62,11 @@ async function confirmed(io: AppsTerminal, id: string): Promise<boolean> {
   return false;
 }
 
-function describe(io: AppsTerminal, { app, args, current, variables, agent }: InstalledApp, unread: string[]): void {
+function describe(
+  io: AppsTerminal,
+  { app, args, leadsTo, current, variables, agent }: InstalledApp,
+  unread: string[],
+): void {
   const base = appBase(io.place, app.id);
   const lines = [
     `${app.name} (${app.id}): ${app.what.en}`,
@@ -68,6 +74,7 @@ function describe(io: AppsTerminal, { app, args, current, variables, agent }: In
       ? 'How long: always on. macOS starts it at every login without asking NERV.'
       : `How long: started from NERV; it stops after ${IDLE_MINUTES} minutes without use.`,
     `Runs: ${args.join(' ')}`,
+    ...(leadsTo === args[0] ? [] : [`Its Node path is a link to ${leadsTo}`]),
     `Version: ${app.version} (${app.source.commit.slice(0, 7)}), in ${base}/${current}`,
     `Address: ${app.address}, on this Mac only`,
     `Data: ${app.data === 'own' ? `in ${base}/data` : 'in a folder of its own choice, outside its version folders'}`,
@@ -76,7 +83,7 @@ function describe(io: AppsTerminal, { app, args, current, variables, agent }: In
     app.build
       ? `Update: at your tap, runs ${app.build} and new code from the main branch of ${app.source.checkout}`
       : 'Update: not from NERV; it has no build file.',
-    ...unread.map((path) => `Not checked, because it cannot be read: ${path}`),
+    ...unread.map((path) => `Not checked, because NERV cannot read it: ${path}`),
   ];
   for (const line of lines) io.print(line);
 }
@@ -105,6 +112,7 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   if (
     fingerprint !== shown.installed.fingerprint ||
     current !== shown.installed.current ||
+    app.version !== shown.installed.app.version ||
     app.source.commit !== shown.installed.app.source.commit
   )
     throw new Error(`${id} changed while the question waited. Nothing was registered: run it again.`);
@@ -119,8 +127,19 @@ async function add(io: AppsTerminal, id: string): Promise<void> {
   save(io, apps, { kind: 'mac', id, app, current, fingerprint, ...kept });
 }
 
+/** One line in the service's own log (docs/decisions/app-contract.md, "What is written down"). */
+function writeLog(io: AppsTerminal, id: string, what: string): void {
+  const line = `apps: ${id} ${what}, ${new Date(io.probes.now()).toISOString()}\n`;
+  appendFileSync(join(io.place.home, 'service.log'), line, { mode: 0o600 });
+}
+
 function save(io: AppsTerminal, apps: Map<string, AppEntry>, entry: AppEntry): void {
   writeApps(io.place.home, apps.set(entry.id, entry));
+  const what =
+    entry.kind === 'site'
+      ? entry.address
+      : `${entry.current}, version ${entry.app.version}, commit ${entry.app.source.commit.slice(0, 7)}`;
+  writeLog(io, entry.id, `registered in a terminal, ${what}`);
   io.print(`${entry.id} is registered. nerv apps shows its state.`);
 }
 
@@ -155,6 +174,7 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     const apps = readApps(io.place.home);
     if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
     writeApps(io.place.home, apps);
+    writeLog(io, id, 'removed in a terminal');
     io.print(
       `${id} is no longer registered. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,
     );

@@ -26,7 +26,7 @@ Read in the repositories' `origin/main` and in this Mac's launchd files on 2026-
 
 **The id** is 2 to 20 small letters and digits, starting with a letter; no dash, so `com.voidbrain.fpvbuddy-mcp` (FPVBuddy's live tools service) or `~/.nerv-app` can never be an app. `nerv`, `coordinator` and `agent` are reserved, and so are `node`, `dyld`, `openssl` and `ssl`: their variables (`NODE_OPTIONS`) would steer the program itself. Registration also refuses an id when:
 
-- another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`;
+- another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`, in any spelling (capitals, a relative path, character codes). A file that NERV cannot read or that defines words of its own is listed for the owner as not checked;
 - the label is loaded in launchd from another file than the app's own;
 - `~/.<id>` is, holds or lies inside NERV's data home or its install folder;
 - it is a name whose folder other programs use: `ssh`, `gnupg`, `aws`, `config`, `cache`, `claude`, `codex`, `docker`, `npm`, `git`. An app's installer also refuses a `~/.<id>` that exists and is not its own.
@@ -116,8 +116,8 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 **What the launchd file may hold.** Checked at registration and again before each start:
 
-- Its program is a Node binary by absolute path (a package manager's link to it is allowed, such as Homebrew's `/opt/homebrew/opt/node/bin/node`, which stays valid when Node is updated; the program itself is the owner's or the system's and not writable by others), followed by one file inside the version folder and nothing else. No shell, `env`, `osascript` or other program, no Node flag before that file.
-- Only these keys: `Label`, `ProgramArguments`, `WorkingDirectory`, `EnvironmentVariables`, `RunAtLoad`, `KeepAlive`, `StandardOutPath`, `StandardErrorPath`, `Umask`, `ThrottleInterval`, `ExitTimeOut`, `ProcessType`. `KeepAlive` is only true or false. `ExitTimeOut` is absent or 1 to 20.
+- Its program is a Node binary by absolute path (a package manager's link to it is allowed, such as Homebrew's `/opt/homebrew/opt/node/bin/node`, which stays valid when Node is updated; the program it leads to is called `node` too, is the owner's or the system's and not writable by others; `add` prints it), followed by one file inside the version folder and nothing else. No shell, `env`, `osascript` or other program, no Node flag before that file. Limits: a program renamed to `node` cannot be told from Node, and Homebrew's `bin` folder is writable by this Mac's administrators, so another administrator could swap the link.
+- Only these keys: `Label`, `ProgramArguments`, `WorkingDirectory`, `EnvironmentVariables`, `RunAtLoad`, `KeepAlive`, `StandardOutPath`, `StandardErrorPath`, `Umask`, `ThrottleInterval`, `ExitTimeOut`, `ProcessType`. `KeepAlive` is only true or false. `ExitTimeOut` is absent or 1 to 20. `Umask` is absent or keeps group and others from writing; `ProcessType` is one of launchd's four words; `ThrottleInterval` is a number.
 - `WorkingDirectory` is `~/.<id>` or inside it. `StandardOutPath` and `StandardErrorPath` are files directly in `~/.<id>/logs`. Otherwise an app's output could be added to a file such as a shell profile.
 - It is plain XML with only the types these keys need. A comment, a character code, a control character or a repeated key is refused, so NERV and launchd cannot read one file in two ways.
 - Variables by allowlist: `PATH`, `LANG`, `TZ`, and names that begin with the id in capitals and `_` (`HOBO_PORT`). `add` prints the names and never the values, which can be keys.
@@ -129,7 +129,7 @@ Nothing in those arguments comes from a page, a message or the health answer.
 
 **One at a time.** Each app has one lock, taken by start, stop, idle stop and update, and held for the whole operation. It holds the operation, its process number and when that process started, and counts as left over when no process has both: after a restart of the Mac another program can have the same number. A tap while it is held gets "Updating" or "Stopping" and does nothing; the idle stop skips that minute.
 
-**What is written down.** Each registration, start, stop and update gives one line in the service log: the app, what was asked, whether a tap or the idle stop asked, and the result. NERV has no durable log of the owner's taps today.
+**What is written down.** Each registration, removal, start, stop and update gives one line in the service log: the app, what was asked, whether a tap or the idle stop asked, and the result. NERV has no durable log of the owner's taps today.
 
 **No new address.** NERV never runs `tailscale serve` for an app and never passes an app's page through itself. The app's page is on another port, so it cannot read NERV's page or its sign-in; the link carries no token and opens without a referrer or an opener.
 

@@ -195,15 +195,20 @@ function checkOwned(place: AppsPlace, path: string, mayMiss = false): void {
   }
 }
 
-/** Node by absolute path. A package manager's link is followed; the program itself must not be writable by others. */
-function checkNode(place: AppsPlace, program: AgentValue | undefined): string {
+/**
+ * Node by absolute path. A package manager's link is followed: what it leads to must be called node too, so that a link
+ * cannot stand for a shell, and must not be writable by others. A renamed program cannot be told from Node.
+ */
+function checkNode(place: AppsPlace, program: AgentValue | undefined): { node: string; leadsTo: string } {
   if (typeof program !== 'string' || !isPlainPath(program) || basename(program) !== 'node')
     throw new Error('The launchd file must run Node by its full path.');
   const s = statSync(program, { throwIfNoEntry: false });
   if (!s?.isFile()) throw new Error(`Node is not at ${program}.`);
+  const leadsTo = realpathSync(program);
+  if (basename(leadsTo) !== 'node') throw new Error(`${program} leads to ${leadsTo}, which is not Node.`);
   if ((s.uid !== 0 && s.uid !== place.uid) || s.mode & 0o022)
     throw new Error(`Node at ${program} can be changed by others.`);
-  return program;
+  return { node: program, leadsTo };
 }
 
 export interface InstalledApp {
@@ -211,6 +216,8 @@ export interface InstalledApp {
   app: AppManifest;
   current: string;
   args: string[];
+  /** The program behind the Node path, when that is a link. */
+  leadsTo: string;
   /** Names of the launchd file's variables, never their values. */
   variables: string[];
   fingerprint: string;
@@ -235,7 +242,7 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
   const args = file.ProgramArguments;
   if (!Array.isArray(args) || args.length !== 2)
     throw bad('ProgramArguments', 'must be Node and one file, nothing else');
-  const node = checkNode(place, args[0]);
+  const { node, leadsTo } = checkNode(place, args[0]);
   const program = args[1];
   const inside = typeof program === 'string' && program.startsWith(base + sep) ? program.slice(base.length + 1) : '';
   const current = /^(app|versions\/[^/]+)\/./.exec(inside)?.[1] ?? '';
@@ -262,6 +269,14 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
   if (file.RunAtLoad !== true) throw bad('RunAtLoad', 'must be true');
   if (found[0] === 'always' ? file.KeepAlive !== true : (file.KeepAlive ?? false) !== false)
     throw bad('KeepAlive', found[0] === 'always' ? 'must be true for an always-on app' : 'must be absent on demand');
+  const umask = file.Umask;
+  if (umask !== undefined && (typeof umask !== 'number' || umask > 0o777 || (umask & 0o022) !== 0o022))
+    throw bad('Umask', 'must be a number that lets only the owner write (18 is 022)');
+  const kind = file.ProcessType;
+  if (kind !== undefined && !['Background', 'Standard', 'Adaptive', 'Interactive'].includes(kind as string))
+    throw bad('ProcessType', 'must be Background, Standard, Adaptive or Interactive');
+  if (file.ThrottleInterval !== undefined && typeof file.ThrottleInterval !== 'number')
+    throw bad('ThrottleInterval', 'must be a number');
   const exit = file.ExitTimeOut;
   if (exit !== undefined && (typeof exit !== 'number' || exit < 1 || exit > 20))
     throw bad('ExitTimeOut', 'must be 1 to 20');
@@ -310,6 +325,7 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
     app,
     current,
     args: [node, program],
+    leadsTo,
     variables: Object.keys(variables),
     fingerprint: createHash('sha256').update(JSON.stringify(pinned)).digest('hex'),
   };
@@ -318,9 +334,18 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path));
 const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + sep);
 
+/** Another program's launchd file as plain words: its character codes, comments and CDATA marks resolved. */
+const plainWords = (text: string) =>
+  text
+    .replaceAll('\0', '')
+    .replace(/<!--[\s\S]*?-->|<!\[CDATA\[|\]\]>/g, '')
+    .replace(/&#(?:x([0-9a-f]{1,4})|(\d{1,5}));/gi, (_, hex: string | undefined, dec: string | undefined) =>
+      String.fromCharCode(hex ? parseInt(hex, 16) : Number(dec)),
+    );
+
 /**
  * The rules of a registration that look beyond the app's own files: folder, port and other launchd files. Returns the
- * launchd files that could not be read, for the owner to know.
+ * launchd files that could not be read or understood, for the owner to know.
  */
 export function checkRoom(
   place: AppsPlace,
@@ -349,14 +374,15 @@ export function checkRoom(
       if (!name.endsWith('.plist') || path === installed.agent) continue;
       let text: string;
       try {
-        text = readFileSync(path, 'latin1').replaceAll('\0', '');
+        text = plainWords(readFileSync(path, 'latin1'));
       } catch {
         unread.push(path);
         continue;
       }
-      // A binary file has no clear end of a word, so there a longer name counts too.
-      const end = text.startsWith('bplist') ? '' : '(?![A-Za-z0-9._-])';
-      if (new RegExp(`(?:com\\.voidbrain\\.|/\\.)${id}${end}`).test(text))
+      if (/<!ENTITY/i.test(text)) unread.push(path);
+      // A binary file has no clear edge of a word, so there a longer name counts too. A Mac's disk ignores case.
+      const [start, end] = text.startsWith('bplist') ? ['', ''] : ['(?<![A-Za-z0-9_-])', '(?![A-Za-z0-9._-])'];
+      if (new RegExp(`(?:com\\.voidbrain|${start})\\.${id}${end}`, 'i').test(text))
         throw new Error(`${path} uses the label or the folder of ${id}.`);
     }
   }
