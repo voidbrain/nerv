@@ -13,7 +13,8 @@
     "Owner 2026-12-03 (genUI, \"ok\"): the panel renders bricks' runway surface type (bricks:F-021-T01), so a model can answer \"what is blocking?\" in chat with the same component; until that ships the panel uses a plain component with the same data shape",
     "Built 2026-12-04: the panel sits under the areas panel and Arrange; a block that is a step opens its panel; source problems are the work_graph answer's plus the repositories the runway could not read; a plain component until bricks:F-021-T01 ships. Owner check after the next NERV update: run `nerv tools grant coordinator/runway`, open /full → Workshop: the Agent runway lists every project's hours",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
+    "2026-12-22, kept implemented (closing sweep #2390): left: merged and tested (runway-panel browser test); left: the live look it names, coordinator/runway granted and the Agent runway listing every project's hours."
   ],
   "dependsOn": [
     "coordinator:F-033-T08"
@@ -67,6 +68,10 @@
     {
       "pr": 1011,
       "note": "Runway panel"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ]
 }
