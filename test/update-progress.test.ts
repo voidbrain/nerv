@@ -2,6 +2,7 @@
 // Mac service) → the steps the Health page keeps → what the terminal prints. No real service, git or network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -262,4 +263,33 @@ test('F-267-T01: the dashboard updater records and logs the same steps', support
   } finally {
     f.close();
   }
+});
+
+test('F-267-T01: an output that closes half-way (nerv update | head -1) never stops the update', async () => {
+  const module = new URL('../src/update-progress.ts', import.meta.url).href;
+  const child = spawn(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { updateProgress } from ${JSON.stringify(module)};
+       const p = updateProgress(process.stdout, {}, 'en');
+       p.step('one');
+       await new Promise((r) => process.stdin.once('data', r)); // the reader has gone
+       for (const s of ['two', 'three', 'four']) { p.step(s); await new Promise((r) => setTimeout(r, 20)); }
+       console.error('reached the end');
+       process.exit(0);`,
+    ],
+    { stdio: ['pipe', 'pipe', 'pipe'] },
+  );
+  let err = '';
+  child.stderr.on('data', (d: Buffer) => (err += d));
+  await new Promise((r) => child.stdout.once('data', r));
+  const closed = new Promise((r) => child.stdout.once('close', r));
+  child.stdout.destroy();
+  await closed;
+  child.stdin.write('go');
+  const code = await new Promise((r) => child.once('close', r));
+  assert.match(err, /reached the end/);
+  assert.equal(code, 0);
 });
