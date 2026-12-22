@@ -1,3 +1,4 @@
+import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
 import { LedgerApprovals } from './ledger-approvals.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -723,7 +724,7 @@ export class Ledger {
           {
             actionId: row.action_id,
             tool: row.tool,
-            args: JSON.parse(row.args) as Record<string, unknown>,
+            args: promptArgs(row.tool, JSON.parse(row.args) as Record<string, unknown>),
             decision: row.decision,
             ...(done?.kind === 'action.done' ? { result: outcome.result } : {}),
             ...(done?.kind === 'action.failed' ? { error: outcome.error } : {}),
@@ -913,6 +914,9 @@ export class Ledger {
   }
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);
+  }
+  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
+    return this.approvals.withdraw(approvalId, decision, source, now);
   }
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
     return this.approvals.expiredSince(since, limit);

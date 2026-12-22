@@ -1129,6 +1129,44 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
+  'printer.pause': {
+    type: 'object',
+    required: ['words'],
+    properties: {
+      words: { type: 'string', minLength: 1, maxLength: 80 },
+      conversation: { type: 'string', minLength: 1, maxLength: 100 },
+      from: { type: 'string', pattern: '^[A-Z0-9-]{2,16}$' },
+      id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
+    },
+    additionalProperties: false,
+  },
+  // F-087-T16: the sortie of the owner's request, and the paused print another base read: no words for the card.
+  'printer.resume': {
+    type: 'object',
+    required: ['sortieId'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      remote: {
+        type: 'object',
+        required: ['base', 'print'],
+        properties: {
+          base: { type: 'string', pattern: '^[A-Z0-9-]{2,16}$' },
+          print: {
+            type: 'object',
+            required: ['name', 'id'],
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 80 },
+              id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
+            },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+  },
   'actions.act': {
     type: 'object',
     required: ['sortieId', 'tool', 'args', 'stage'],
