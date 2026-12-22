@@ -115,6 +115,8 @@ const LIVE_EVERY_MS = 30_000;
 const OPEN_CARDS_KEY = 'nerv.river.openCards';
 /** F-238-T04: how long the River waits for its first landing read, so that the landers have their place from the start. */
 const FIRST_READ_MS = 1000;
+/** The same for a later read, before the River says that its landers are old. */
+const SLOW_READ_MS = 5000;
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
@@ -282,6 +284,7 @@ function storedFlag(key: string): boolean {
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       <nerv-queue-menu (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
+      <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       @if (!opened()) {
         <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
       } @else {
@@ -469,10 +472,10 @@ function storedFlag(key: string): boolean {
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
-      /* The plan column is the drawing's 400 px (matrix-1440.png): narrower, a calendar day with a night and a session
-         overlaps the next, until its panels are Bricks' dock (F-261-T01). */
+      /* 370 px leaves the River its four queues at 1440 px, a line back to a batch between them too; 320 px, the drawing's,
+         waits for the panels to be Bricks' dock (F-261-T01). */
       .rv-wrap:has(.rv-plan) {
-        grid-template-columns: minmax(0, 1fr) 400px;
+        grid-template-columns: minmax(0, 1fr) 370px;
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
@@ -595,6 +598,26 @@ function storedFlag(key: string): boolean {
     }
     .rv-found {
       color: var(--muted);
+    }
+    /* Its line is always kept free over the River, so that saying it moves nothing. */
+    .rv-wrap {
+      position: relative;
+      padding-block-start: 1.5rem;
+    }
+    /* From 900 px the grid's own gap gives most of that room. */
+    @media (min-width: 900px) {
+      .rv-wrap {
+        padding-block-start: 0.5rem;
+      }
+    }
+    .rv-unread {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      margin: 0;
+      color: var(--warn);
+      line-height: 1.5rem;
+      white-space: nowrap;
     }
     .rv-reading {
       margin: 0;
@@ -1005,17 +1028,23 @@ export class RiverView {
         );
       })
       .catch(() => this.prLandings.set(null));
+    // A read that fails, or is slow, keeps the last good landers and trains, and the line over the River says so.
+    const slow = setTimeout(() => this.unread.set(true), this.opened() ? SLOW_READ_MS : FIRST_READ_MS);
     void this.session
       .request('landing-zone')
       .then((r) => {
         const view = r as LandingZoneView;
-        this.zone.set(view.state === 'ready' ? view : null);
-        this.landing.set(view.state === 'ready' ? view.trains : []);
+        this.unread.set(view.state !== 'ready');
+        if (view.state !== 'ready') return;
+        this.zone.set(view);
+        this.landing.set(view.trains);
+        this.landersReadAt.set(Date.now());
       })
-      .catch(() => {
-        /* not read: the landing board stays empty */
-      })
-      .finally(() => this.opened.set(true));
+      .catch(() => this.unread.set(true))
+      .finally(() => {
+        clearTimeout(slow);
+        this.opened.set(true);
+      });
   }
 
   /**
@@ -1025,6 +1054,14 @@ export class RiverView {
   protected readonly opened = signal(false);
   /** F-191-T03: the merge trains from gh, for the landing board (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
+  /** F-238-T04: whether the last landing read failed or is late, and when one last answered. */
+  private readonly unread = signal(false);
+  private readonly landersReadAt = signal<number | null>(null);
+  protected readonly unreadWords = computed(() => {
+    const at = this.landersReadAt();
+    if (!this.unread()) return '';
+    return at === null ? this.t().rvUnread : this.t().rvUnreadKept.replace('{time}', this.clock(at));
+  });
   private readonly zone = signal<Extract<LandingZoneView, { state: 'ready' }> | null>(null);
   /** F-238-T04: the landing board: each repository's lander with what it waits on, its queues and its trains. */
   protected readonly board = computed((): LandingLander[] => {

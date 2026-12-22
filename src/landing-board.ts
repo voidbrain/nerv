@@ -33,8 +33,12 @@ export interface BoardWords extends PrStateWords {
   rvPrUnread: string;
   rvLbNoTrainChecks: string;
   rvLbNoTrainNext: string;
+  rvLbNoLander: string;
   rvLbNoTrainNone: string;
 }
+
+/** The statuses that keep a PR from landing; one this page does not know is not a failure. */
+const BROKEN: ReadonlySet<string> = new Set(['failed', 'conflict', 'closed', 'fork']);
 
 const distinct = (queues: number[]) => [...new Set(queues)].sort((a, b) => a - b);
 
@@ -56,6 +60,7 @@ export function landingBoard(
   const read = new Map(view.prs.map((p) => [`${p.repo}#${p.number}`, p]));
   // A train in flight always has its lander, and NERV's own landing waits for one: their repositories have a card too.
   const held = new Map((view.landers ?? []).map((l) => [l.repo, new Set(l.prs)]));
+  const running = new Set(held.keys());
   for (const x of view.trains) {
     if (x.landed) continue;
     const prs = held.get(x.repo) ?? new Set<number>();
@@ -70,7 +75,8 @@ export function landingBoard(
       .filter((x) => x.repo === repo && !x.landed && x.number !== null)
       .sort((a, b) => a.number! - b.number!);
     const carried = new Set(trains.flatMap((x) => x.members));
-    const waits = prs.filter((n) => !carried.has(n));
+    // The lander's lock keeps the list it started with: a PR merged since waits on nothing.
+    const waits = prs.filter((n) => !carried.has(n) && read.get(`${repo}#${n}`)?.status !== 'merged');
     const queuesOf = new Map(
       [...new Set([...prs, ...carried])].sort((a, b) => a - b).map((n) => [n, prQueues(batches, repo, [n])]),
     );
@@ -91,15 +97,15 @@ export function landingBoard(
           return {
             number,
             title,
-            why: prStateText(p, words),
+            why: prStateText(p, words) ?? words.rvPrUnread,
             state:
               p.status === 'pending' && p.checks.total
                 ? ('running' as const)
                 : p.status === 'draft'
                   ? ('sent-back' as const)
-                  : p.status === 'pending' || p.status === 'behind'
-                    ? ('waiting' as const)
-                    : ('failed' as const),
+                  : BROKEN.has(p.status)
+                    ? ('failed' as const)
+                    : ('waiting' as const),
           };
         if (p.review === 'changes') return { number, title, why: words.rvPrChanges, state: 'sent-back' as const };
         return {
@@ -113,7 +119,9 @@ export function landingBoard(
       noTrainReason: checks
         ? words.rvLbNoTrainChecks.split('|')[checks === 1 ? 0 : 1]!.replace('{n}', String(checks))
         : ready
-          ? words.rvLbNoTrainNext
+          ? running.has(repo)
+            ? words.rvLbNoTrainNext
+            : words.rvLbNoLander
           : words.rvLbNoTrainNone,
     };
   });
