@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-259-T12",
+  "parent": "F-259",
+  "title": "Codex jobs take an effort level",
+  "goal": "A codex coding job runs at the chosen effort",
+  "status": "planned",
+  "acceptance": [
+    "Checked 2026-12-22 without starting a job: `codex exec --help` (0.171.0-alpha) has no effort flag but takes `-c key=value`; the key is model_reasoning_effort (Codex config reference). The bundled list gives each model its default and its levels, for example gpt-6-luna: medium, low to max.",
+    "Failing tests first: a chosen level adds `-c model_reasoning_effort=LEVEL`; only levels in the model's discovered list (F-259-T06) are taken.",
+    "With no choice nothing is passed, so Codex uses the level in the owner's own ~/.codex/config.toml when there is one, else the model's. \"Default\" names it honestly: \"Codex's own setting\" when that key is there (only that key is read, nothing is written), else the model's level."
+  ],
+  "dependsOn": [
+    "F-259-T11",
+    "F-259-T06"
+  ],
+  "resources": [
+    "src/coding-agents.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
