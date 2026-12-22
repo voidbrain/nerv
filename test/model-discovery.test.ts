@@ -397,3 +397,35 @@ it('F-259-T03 join: the brain asks with its key, the service saves, says it and 
     models.close();
   }
 });
+
+it('F-259-T03 join: a notice that fails is logged as such, not as a list that was not read', async () => {
+  saveKey();
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ timeZone: 'UTC', language: 'en' }));
+  const models = createServer((_req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ data: [wave, ...known], has_more: false, last_id: 'claude-haiku-5-5' }));
+  });
+  await new Promise<void>((done) => models.listen(0, '127.0.0.1', done));
+  const modelsApi = `http://127.0.0.1:${(models.address() as { port: number }).port}/v1/models`;
+  const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }), modelsApi });
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (...line: unknown[]) => void logged.push(line.join(' '));
+  try {
+    await runtime.ready();
+    runtime.notice = async () => {
+      throw new Error('invented inbox failure');
+    };
+    runtime.startModelDiscovery();
+    const ours = () => logged.filter((line) => line.includes('invented inbox failure'));
+    for (let i = 0; i < 500 && !ours().length; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(runtime.modelLists().claude?.models[0]?.id, 'claude-opus-9');
+    assert.deepEqual(ours(), [
+      'Claude model list saved, but its notice of a new model failed (nerv models shows it): invented inbox failure',
+    ]);
+  } finally {
+    console.error = original;
+    await runtime.close();
+    models.close();
+  }
+});
