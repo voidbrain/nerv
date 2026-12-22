@@ -293,7 +293,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length) {
+      @if (store.controlsRead() === false || failedControls().length || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -311,10 +311,10 @@ function storedFlag(key: string): boolean {
               </span>
             </bx-alert>
           }
+          @if (phoneStates(); as states) {
+            <p class="rv-phone-states" data-testid="rv-phone-states">{{ states }}</p>
+          }
         </div>
-      }
-      @if (phoneStates(); as states) {
-        <p class="rv-phone-states" data-testid="rv-phone-states">{{ states }}</p>
       }
       @if (!opened()) {
         <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
@@ -2076,7 +2076,8 @@ export class RiverView {
     const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
     const same = new Map<string, number[]>();
     this.queueNames().forEach((_, i) => {
-      const state = drawn.has(i + 1) ? null : this.queueState(i + 1);
+      // A queue the what-if adds is new: its head says so.
+      const state = i >= this.lanes() || drawn.has(i + 1) ? null : this.queueState(i + 1);
       if (state) same.set(state, [...(same.get(state) ?? []), i + 1]);
     });
     return [...same]
