@@ -6,8 +6,8 @@ import { formatDurationMs } from './timing.ts';
  * plain line when it starts and one when it ends. NO_COLOR leaves out the colours.
  */
 export interface UpdateProgress {
-  /** A step begins; the one before it, if still open, is done. The same step again changes nothing. */
-  step(text: string): void;
+  /** A step begins, with a hint on its own line above it; the one before it, if still open, is done. The same step again changes nothing. */
+  step(text: string, hint?: string): void;
   /** The running step, if one is open, has ended; also called once at the end of the update. */
   done(ok: boolean): void;
 }
@@ -50,9 +50,10 @@ export function updateProgress(
     open = undefined;
   };
   return {
-    step(text) {
+    step(text, hint) {
       if (open?.text === text) return;
       done(true);
+      if (hint) out.write(`${hint}\n`);
       open = { text, at: performance.now() };
       if (!live) return void out.write(`${text}…\n`);
       draw();

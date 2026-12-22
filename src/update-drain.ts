@@ -42,6 +42,20 @@ export const drainingLine = (w: DrainWait, reason: DrainReason = 'update', langu
     : `Draining for ${reason === 'update' ? 'update' : drainFor(reason)}: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
       `${formatDate(w.until, 'en').time} at the latest. \`nerv update --cancel-drain\` cancels.`;
 
+/** F-267: the same wait for a terminal: the latest time first, so a narrow line keeps it, and the hint apart. */
+export const drainingStep = (w: DrainWait, language: 'en' | 'it'): { text: string; hint: string } => {
+  const { time } = formatDate(w.until, language);
+  return language === 'it'
+    ? {
+        text: `Aspetto al massimo fino alle ${time} i job ${w.jobs.join(', ')}`,
+        hint: 'Prima dell’aggiornamento aspetto i job in corso; intanto non ne parte nessuno. `nerv update --cancel-drain` annulla.',
+      }
+    : {
+        text: `Waiting until ${time} at the latest for ${w.jobs.join(', ')}`,
+        hint: 'The update waits for the running coding jobs; no new one starts. `nerv update --cancel-drain` cancels.',
+      };
+};
+
 const AGAIN: Record<DrainReason, string> = {
   update: 'Run nerv update again',
   stop: 'Run the stop again',

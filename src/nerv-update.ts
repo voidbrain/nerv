@@ -15,7 +15,7 @@ import {
   type ServiceHost,
 } from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
-import { drainingLine, drainLive, type DrainWait } from './update-drain.ts';
+import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
 import type { UpdateProgress } from './update-progress.ts';
 import { markUpdaterStep, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
@@ -297,9 +297,9 @@ export async function nervUpdate(
   const updater = outsideUpdaterDeps({
     ...deps,
     onDrainWait: (wait) => {
-      const line = drainingLine(wait, 'update', language);
-      markUpdaterStep(home, line);
-      deps.progress?.step(line);
+      markUpdaterStep(home, drainingLine(wait, 'update', language));
+      const { text, hint } = drainingStep(wait, language);
+      deps.progress?.step(text, hint);
       deps.onDrainWait?.(wait);
     },
   });
@@ -314,7 +314,7 @@ export async function nervUpdate(
   return {
     ok: result.outcome === 'completed',
     lines: [
-      ...(slowHealth(result) ? [WORDS[language].slow] : []),
+      ...(slowHealth(result) && !held.released.length ? [WORDS[language].slow] : []),
       ...lines,
       ...(result.entered ? enteredLines(result.entered, language) : []),
       ...outcomeLines(source, status.availability.installedRevision, result, language),
