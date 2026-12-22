@@ -174,15 +174,15 @@ extension NotificationTests {
             XCTAssertEqual(storage.checkpoint, page.next)
         }
     }
-    func testMalformedApprovalMetadataFailsBeforeAnySubmission() async throws {
-        let storage = MemoryCheckpoint(), sink = FakeNotifications()
-        let consumer = NotificationEngine(storage: storage)
-        try consumer.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
-        let id = UUID().uuidString
-        let page = InboxPage(items: [InboxEntry(sequence: 1, id: id, message: "Invalid", created: "x", kind: "approval")], head: InboxCheckpoint(sequence: 1, id: id), next: InboxCheckpoint(sequence: 1, id: id), reset: false)
-        do { _ = try await consumer.consume(runtime: runtime, page: page, sink: sink); XCTFail("Missing approval identity accepted") } catch { }
-        XCTAssertTrue(sink.delivered.isEmpty)
-        XCTAssertEqual(storage.checkpoint?.sequence, 0)
+    // B-533: one item the app cannot use is skipped; before, it stopped every later notification.
+    func testMalformedApprovalMetadataIsSkippedAndTheRestGoesOn() async throws {
+        let (sink, storage) = try await consumed([
+            InboxEntry(sequence: 1, id: UUID().uuidString, message: "No approval data", created: "x", kind: "approval"),
+            InboxEntry(sequence: 2, id: UUID().uuidString, message: "Bad identity", created: "x", kind: "approval", approval: ApprovalNotice(id: "x", expires: "2030-01-01T01:00:00Z", pending: true)),
+            InboxEntry(sequence: 3, id: UUID().uuidString, message: "Bad date", created: "x", kind: "approval", approval: ApprovalNotice(id: UUID().uuidString, expires: "soon", pending: true)),
+            InboxEntry(sequence: 4, id: UUID().uuidString, message: "after", created: "x", kind: "brief")])
+        XCTAssertEqual(sink.bodies, ["after"])
+        XCTAssertEqual(storage.checkpoint?.sequence, 4)
     }
 }
 
@@ -198,12 +198,54 @@ extension NotificationTests {
 }
 
 extension NotificationTests {
-    func testDuplicateApprovalIdentityFailsBeforeAnySubmission() async throws {
+    func testDuplicateApprovalIdentityIsShownOnce() async throws {
         let storage = MemoryCheckpoint(), sink = FakeNotifications()
         let engine = NotificationEngine(storage: storage), first = approvalPage().items[0], secondID = UUID().uuidString
         try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
         let page = InboxPage(items: [first, InboxEntry(sequence: 2, id: secondID, message: first.message, created: first.created, kind: "approval", approval: first.approval)], head: InboxCheckpoint(sequence: 2, id: secondID), next: InboxCheckpoint(sequence: 2, id: secondID), reset: false)
-        do { _ = try await engine.consume(runtime: runtime, page: page, sink: sink); XCTFail("Duplicate approval accepted") } catch { }
-        XCTAssertTrue(sink.delivered.isEmpty); XCTAssertEqual(storage.checkpoint?.sequence, 0)
+        let now = NativeApproval.date("2030-01-01T00:30:00Z")!
+        _ = try await engine.consume(runtime: runtime, page: page, sink: sink, clock: { now })
+        XCTAssertEqual(sink.delivered.count, 1); XCTAssertEqual(storage.checkpoint?.sequence, 2)
+    }
+}
+
+/// B-533: every kind the inbox feed holds, and what the app shows for it. Invented texts.
+extension NotificationTests {
+    private func consumed(_ items: [InboxEntry]) async throws -> (FakeNotifications, MemoryCheckpoint) {
+        let storage = MemoryCheckpoint(), sink = FakeNotifications(), engine = NotificationEngine(storage: storage)
+        try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let last = InboxCheckpoint(sequence: items.last!.sequence, id: items.last!.id)
+        _ = try await engine.consume(runtime: runtime, page: InboxPage(items: items, head: last, next: last, reset: false), sink: sink)
+        return (sink, storage)
+    }
+    private func shows(_ kind: String, id: String = UUID().uuidString) async throws -> Bool {
+        let (sink, storage) = try await consumed([
+            InboxEntry(sequence: 1, id: id, message: "notice", created: "x", kind: kind),
+            InboxEntry(sequence: 2, id: UUID().uuidString, message: "after", created: "x", kind: "brief")])
+        XCTAssertEqual(sink.bodies.last, "after")
+        XCTAssertEqual(storage.checkpoint?.sequence, 2)
+        return sink.bodies.first == "notice"
+    }
+    func testAlertWithItsOwnIdIsShown() async throws {
+        let shown = try await shows("alert", id: "alert-" + String(repeating: "0a", count: 20)); XCTAssertTrue(shown)
+    }
+    func testCodingJobIsShown() async throws { let shown = try await shows("coding_job"); XCTAssertTrue(shown) }
+    func testBatteryCheckIsShown() async throws { let shown = try await shows("battery_resistance"); XCTAssertTrue(shown) }
+    func testUnknownKindIsShown() async throws { let shown = try await shows("a_later_kind"); XCTAssertTrue(shown) }
+    func testInboxOnlyAlertIsSilent() async throws {
+        let shown = try await shows("alert_inbox", id: "alert-" + String(repeating: "0a", count: 20)); XCTAssertFalse(shown)
+    }
+    func testInboxOnlyBriefIsSilent() async throws { let shown = try await shows("brief_inbox"); XCTAssertFalse(shown) }
+    func testAlertAsTheLastItemKeepsItsPositionInTheFile() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("state.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let value = InboxCheckpoint(sequence: 1, id: "alert-" + String(repeating: "0a", count: 20))
+        try CheckpointFile(file: file).save(runtime, value)
+        XCTAssertEqual(try CheckpointFile(file: file).load(runtime), value)
+    }
+    func testLongTextIsCutForTheBanner() async throws {
+        let (sink, storage) = try await consumed([InboxEntry(sequence: 1, id: UUID().uuidString, message: String(repeating: "é", count: 3000), created: "x", kind: "brief")])
+        XCTAssertEqual(sink.bodies, [String(repeating: "é", count: 499) + "…"])
+        XCTAssertEqual(storage.checkpoint?.sequence, 1)
     }
 }
