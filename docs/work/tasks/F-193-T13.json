@@ -4,7 +4,7 @@
   "parent": "F-193",
   "title": "The coder and reviewer turns: what a piece's two models may do with no person present, under the ledger and hard limits",
   "goal": "Give reviewedPiece (#2367) real coder and reviewer turns that call the piece's models, bounded, gated by the ledger and reviewed for security before any plan can start",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 in chat: \"ok\" to this step at 5 h with the limits below, the cap of 60 model calls included (per approved plan: coordinator, 2026-12-22, after the review of #2388). No other record holds these turns: F-193-T04's branch injects them and leaves them out, F-193-T12 (#2371) only stops a piece that ignores its timeout, F-241 reviews pull requests, F-193-T10 is a trial with coding jobs.",
     "May do with no person present, only inside a plan the owner approved: the coder turn is the piece's pilot on its own model; it gets the piece's goal, its item keys, the approved pieces' results and the reviewer's last findings, calls NERV's registered tools one at a time and writes its result. It may read. It may change local data only when its pilot is at stage Production, the change is Green in the ledger and the item is one of the piece's keys; a pilot at Prototype or Test only reads and proposes. The reviewer turn is one new model call with a fresh context that gets the goal and the coder's result and answers approve, request_changes or escalate with short findings; it has no tools.",
@@ -19,7 +19,8 @@
   "dependsOn": [
     "F-193-T03",
     "F-238-T04",
-    "F-087-T11"
+    "F-087-T11",
+    "F-087-T16"
   ],
   "resources": [
     "AGENTS.md"
@@ -46,6 +47,10 @@
     {
       "pr": 2388,
       "note": "recorded"
+    },
+    {
+      "pr": 2367,
+      "note": "implemented, with F-193-T04"
     }
   ],
   "areas": [
