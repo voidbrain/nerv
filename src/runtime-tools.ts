@@ -52,7 +52,7 @@ import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
-import { ShippedReader } from './shipped-work.ts';
+import { filesUnread, ShippedReader } from './shipped-work.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -595,7 +595,13 @@ export async function readQueueNext(
         undoableSteps(ready, texts),
         verify,
       );
+      const cutFiles = new Set(
+        ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
+      );
       const said = [
+        ...[...cutFiles].map(
+          (pr) => ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
+        ),
         ...unread.map(
           (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
         ),

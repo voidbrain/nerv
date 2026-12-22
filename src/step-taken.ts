@@ -6,7 +6,7 @@
 import type { StepClaim, WorkGraphNode } from './live-index.ts';
 import { shippedSteps, type ShippedWork } from './queues.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
-import { ShippedReader } from './shipped-work.ts';
+import { filesUnread, ShippedReader } from './shipped-work.ts';
 
 export interface TakenSteps {
   /** The open PRs, by the words that name their steps (`shippedSteps`). */
@@ -69,6 +69,13 @@ async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClai
         { owner: c.owner, branch: c.branch ?? null, since: null, expires: new Date(c.expires).toISOString() },
       ]),
   );
+}
+
+/** B-516-T06: the open PR that may do `step`, its file list cut before the step's file; none when the step is held. */
+export function unreadPr(step: string, { prs, claims }: TakenSteps): number | undefined {
+  if (claims.has(step) || shippedSteps([step], prs).has(step)) return undefined;
+  const pr = filesUnread(step, prs);
+  return pr && Number(pr.ref.slice('PR #'.length));
 }
 
 /** The step's node with its open PR and its claim as GitHub has them now. */

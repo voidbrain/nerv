@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-516-T06",
+  "parent": "B-516",
+  "title": "An open PR that changes a step's own file and code holds the step, whatever its title",
+  "goal": "A queue starts no second job on a step that an open PR already does",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, across the read of GitHub and the queue: an open PR that changes docs/work/tasks/<step>.json and something outside docs/ holds that step before a start and at the freeze, a merge train's PR too. A PR that changes only docs/ does not, unless its title or branch names the exact step, as before.",
+    "A file list that GitHub cut (at 100 files) never makes a step free: when the step's file could be in the part left out, the step waits and the River names the PR, in English and Italian; the freeze says it in its note.",
+    "The files come with the list of open PRs, in one call; no call per PR.",
+    "2026-12-23, implemented, tests first. The live case: project-harness#704, open for five minutes and titled B-224, when queue 1 started project-harness:B-224-T01. GitHub sorts the files by path (seen on nerv #2425, #2426 and #2457), so a cut list still answers for every path before its last one. Limits: a code PR that only adds a note to another step's file holds that step until it merges; the check just before a job's push (B-516-T02, refuseStepInOtherPr) still reads title and branch only"
+  ],
+  "dependsOn": [
+    "B-516-T04"
+  ],
+  "resources": [
+    "src/shipped-work.ts",
+    "src/queues.ts",
+    "src/step-taken.ts",
+    "src/queue-supervisor.ts",
+    "src/runtime-tools.ts",
+    "test/shipped-work.test.ts",
+    "test/queue-taken-join.test.ts",
+    "test/queue-freeze-taken-join.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T06.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed, after reading the code. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
