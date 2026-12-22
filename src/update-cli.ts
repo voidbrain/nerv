@@ -10,6 +10,7 @@ import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { lifecycleGit, nervUpdate } from './nerv-update.ts';
 import { writeUpdaterResult } from './updater-result.ts';
 import { noticeStopped } from './updater-notice.ts';
+import type { ManualUpdateResult } from './manual-update.ts';
 import { readConfig } from './config.ts';
 import { markUpdaterFailed, markUpdaterRunning } from './updater-status.ts';
 import { updateProgress } from './update-progress.ts';
@@ -79,21 +80,24 @@ export async function updateCommand(args: string[], home: string): Promise<void>
         ? linuxServiceHost(home)
         : macServiceHost(home);
   let run: { channel: string; revision: string } | undefined;
+  let ended: ManualUpdateResult | undefined;
   const language = readConfig(home).language === 'it' ? 'it' : 'en';
   const progress = updateProgress(process.stdout, process.env, language);
   const report = await nervUpdate(
     {
       host,
       git: lifecycleGit,
-      writeResult: (result) => writeUpdaterResult(home, result),
+      writeResult: (result) => writeUpdaterResult(home, (ended = result)),
       language,
       progress,
       // F-226: the Health page shows the run and its steps.
       onStart: (started) => markUpdaterRunning(home, (run = started)),
     },
     options,
-  ).catch((error: unknown) => {
+  ).catch(async (error: unknown) => {
     progress.done(false);
+    // B-555-T02: a full disk refuses the result's file; the owner still hears that NERV is stopped.
+    if (ended) await noticeStopped(home, ended);
     // The Health page shows a failed run, never one left "running" (as nodes self-update does).
     if (run) markUpdaterFailed(home, run, error);
     throw error;

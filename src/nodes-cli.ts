@@ -175,8 +175,9 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       }
       progress?.done((result as ManualUpdateResult).outcome === 'completed');
       // B-108-T02: leave the result for the restarted service to report in the inbox.
-      writeUpdaterResult(dataHome(), result as ManualUpdateResult);
+      // B-555-T02: the notice goes first: a full disk refuses the result's file.
       await noticeStopped(dataHome(), result as ManualUpdateResult);
+      writeUpdaterResult(dataHome(), result as ManualUpdateResult);
     } else if (command === 'lifecycle-inspect') {
       // F-226-T02: a stop or uninstall is planned once the running coding jobs have ended (none starts meanwhile), and
       // applied drained, so none starts between the plan and the stop.

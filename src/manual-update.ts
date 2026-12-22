@@ -235,11 +235,18 @@ async function updateOnce(
         revision: targetRevision,
         planDigest: preview.digest,
         reasons: other,
-        recovery: ['Nothing was stopped; NERV keeps running the current revision.'],
+        recovery: [
+          (await observedStopped(host))
+            ? 'Nothing was stopped: NERV was stopped already.'
+            : 'Nothing was stopped; NERV keeps running the current revision.',
+        ],
       };
     if (preview.blockers.length) {
       const stopped = await stopService(deps, host);
-      if (typeof stopped === 'object') return { channel, revision: targetRevision, ...stopped };
+      if (typeof stopped === 'object') {
+        const unfinished = { channel, revision: targetRevision, ...stopped };
+        return stopped.outcome === 'uncertain' ? sayStopped(host, unfinished) : unfinished;
+      }
       stoppedHere = stopped === 'here';
     }
   }
@@ -249,6 +256,11 @@ async function updateOnce(
   // end keeps the lifecycle's claim and is never followed by a start: the owner recovers it.
   if (!stoppedHere || result.outcome === 'completed') return result;
   if (result.outcome === 'refused') return startAgain(deps, host, result);
+  return sayStopped(host, result);
+}
+
+/** B-555: an uncertain end of our own stop or update says first that NERV is stopped, when that is seen. */
+async function sayStopped(host: ServiceHost, result: ManualUpdateResult): Promise<ManualUpdateResult> {
   return (await observedStopped(host))
     ? { ...result, stopped: true, recovery: ['NERV is stopped: the update did not finish.', ...result.recovery] }
     : result;
