@@ -14,7 +14,12 @@
   "areas": [
     "assistant-skills"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2412,
+      "note": "recorded"
+    }
+  ],
   "id": "F-256-T11",
   "title": "A covered run of a scheduled coding job starts, is counted once and tells the owner",
   "goal": "A covered run of a scheduled coding job starts, is counted once and tells the owner",
