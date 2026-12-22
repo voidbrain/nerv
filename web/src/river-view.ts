@@ -99,7 +99,7 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
-import { riverTrain, trainPanelLabels } from './river-trains.ts';
+import { riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -995,31 +995,29 @@ export class RiverView {
     const l = id === null ? undefined : this.landings().get(id);
     return l ? this.landingLine(l) : null;
   });
-  protected readonly trains = computed((): RiverTrain[] => {
-    const t = this.t();
-    const lang = this.language();
-    // A train names its project only when trains of more than one project are drawn; each PR cell always does.
-    const several = new Set(this.landing().map((x) => x.repo)).size > 1;
-    return this.landing().map((x) =>
-      riverTrain(x, {
-        t,
-        lang,
-        repos: this.repos(),
-        hours: this.repoHours(x.repo),
-        now: this.now,
-        several,
-      }),
-    );
-  });
+  protected readonly trains = computed((): RiverTrain[] => this.landing().map((x) => this.drawTrain(x)));
+  private drawTrain(x: LandingTrainView, panel = false): RiverTrain {
+    return riverTrain(x, {
+      t: this.t(),
+      lang: this.language(),
+      repos: this.repos(),
+      hours: this.repoHours(x.repo),
+      now: this.now,
+      // A train names its project only when trains of more than one project are drawn; each PR cell always does.
+      several: new Set(this.landing().map((l) => l.repo)).size > 1,
+      panel,
+    });
+  }
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
   private readonly river = viewChild(BxRiver);
   /** B-356-T01: the open train with its project and the batches it carried. */
   protected readonly trainPanel = computed(() => {
     const id = this.openedTrain();
-    const train = this.trains().find((x) => x.id === id);
-    if (!train) return null;
-    const { mark, name } = repoMark(this.repos(), train.id.split('#')[0]);
+    const x = this.landing().find((l) => trainId(l) === id);
+    if (!x) return null;
+    const train = this.drawTrain(x, true);
+    const { mark, name } = repoMark(this.repos(), x.repo);
     return {
       train,
       project: mark === name ? name : `${mark} ${name}`,
