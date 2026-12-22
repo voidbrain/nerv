@@ -8,7 +8,7 @@ import { argsHash } from './ledger.ts';
  * place of its own card only for these tools, only from a base in its `prints.accept`, only for exactly that base, tool
  * and arguments, once, before it expires. Anything else raises that base's own card as before.
  */
-export const PEER_APPROVED_TOOLS: ReadonlySet<string> = new Set(['printer.start']);
+export const PEER_APPROVED_TOOLS: ReadonlySet<string> = new Set(['printer.start', 'printer.resume']);
 export const PEER_APPROVAL_MS = 5 * 60_000;
 /**
  * What a base says in its Kaji heartbeat when it takes such an approval. The main base sends one only to a base that

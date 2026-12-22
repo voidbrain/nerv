@@ -6,7 +6,7 @@
   "goal": "Calvary gets security fixes again",
   "status": "planned",
   "acceptance": [
-    "On Calvary: /etc/os-release reads bookworm; apt's security source is security.debian.org again (no archive.debian.org line); the NERV service runs, its heartbeat is heard and the Kaji link to NERV-01 and NERV-02 reads ok; the RE toolkit (tshark, adb, binwalk, a JDK, Ghidra) is installed from the normal mirrors; the clockworkpi source is as the plan decided",
+    "On Calvary: /etc/os-release reads bookworm; apt's security source is security.debian.org again (no archive.debian.org line); the NERV service runs, its heartbeat is heard and the Kaji link to NERV-01 and NERV-02 reads ok; the RE toolkit is installed: tshark, adb, binwalk and a JDK from the normal mirrors, Ghidra from its upstream release archive (bookworm has no arm64 package); the clockworkpi source is as the plan decided",
     "No test: an operating-system upgrade of one host; this verification is the check, its commands and output recorded"
   ],
   "dependsOn": [

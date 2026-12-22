@@ -76,6 +76,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
+import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
 import {
   ghViewer,
   landGreenPrs,
@@ -152,7 +153,7 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties } from './store-sorties.ts';
+import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -1399,17 +1400,18 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts.
+    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
+    // whose approval never ran and is withdrawn here (B-536).
     const packageCard =
       decision === 'reject'
         ? (this.db
             .prepare(
-              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND x.tool='coding.install_package'",
+              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND (a.decision IS NULL OR a.decision='approve') AND x.tool='coding.install_package'",
             )
             .get(id) as { args: string } | undefined)
         : undefined;
     const out = this.sortiesController.decide(id, decision, source, options);
-    if (packageCard) {
+    if (packageCard && out.decision !== 'approve') {
       const card = JSON.parse(packageCard.args) as PackageCard;
       this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });
     }
@@ -1487,6 +1489,22 @@ export class Store {
       if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
       throw e;
     }
+  }
+  /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    if (ask.from === undefined)
+      try {
+        this.assertActiveCoordinator();
+      } catch {
+        const refused = { sortieId: '', actionId: '', outcome: 'reject', refused: 'standby' } as const;
+        return { ...refused, reason: 'This base is not the active coordinator.' };
+      }
+    return this.sortiesController.pausePrinter(ask);
+  }
+  /** F-087-T16: the owner's card to resume the print, from his own words (StoreSorties.resumePrinter). */
+  async resumePrinter(ask: Parameters<StoreSorties['resumePrinter']>[0]): Promise<ResumeAsked> {
+    this.assertActiveCoordinator();
+    return this.sortiesController.resumePrinter(ask);
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
@@ -1854,11 +1872,24 @@ export class Store {
       params,
     );
   }
+  /** B-441-T13: the flaky tests the records list, and what re-runs one once (it remembers the runs it decided). */
+  private readonly knownFlakes = readKnownFlakes(
+    fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
+  );
+  private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
-    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander, viewer: ghViewer });
+    return landGreenPrs(repo, {
+      lander,
+      list: readOpenPrList,
+      outside: outsideLander,
+      viewer: ghViewer,
+      flakes: this.knownFlakes.flakes,
+      aggregates: Object.keys(this.knownFlakes.aggregates),
+      rerun: (target) => this.flakeRerunner.rerun(target),
+    });
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),

@@ -23,7 +23,7 @@ Before enabling cross-base execution, review [worker protocol](../decisions/work
 
 ## Printing on another base
 
-The part library stays on the base that holds it; a print request sends the part to the slicing base over the Kaji line, only when that base does not already hold the same file. On the library base add `"prints": {"slicer": "NERV-02"}` to `config.json`; on the slicing base add `"prints": {"accept": ["NERV-01"]}`, its own `slicer-profiles.json`, and offer the hand-off with `nerv kaji offer <current offers…> bambu.handoff`. With the A1 in Developer Mode, the slicing base also gets `"printer": {"host": "<printer IP>", "serial": "<serial>", "ca": "<Bambu Studio's resources/cert/printer.cer>"}` under `prints`, the access code with `nerv printer code`, and `printer.start` in its offers: a print then starts on the printer after the owner's card ([setup page](../acceptance/f087-lan-print-setup.md)). Details: [print hand-off decision](../decisions/bambu-print-handoff.md), section 3. and 2.
+The part library stays on the base that holds it; a print request sends the part to the slicing base over the Kaji line, only when that base does not already hold the same file. On the library base add `"prints": {"slicer": "NERV-02"}` to `config.json`; on the slicing base add `"prints": {"accept": ["NERV-01"]}`, its own `slicer-profiles.json`, and offer the hand-off with `nerv kaji offer <current offers…> bambu.handoff`. With the A1 in Developer Mode, the slicing base also gets `"printer": {"host": "<printer IP>", "serial": "<serial>", "ca": "<Bambu Studio's resources/cert/printer.cer>"}` under `prints`, the access code with `nerv printer code`, and `printer.start` in its offers: a print then starts on the printer after the owner's card ([setup page](../acceptance/f087-lan-print-setup.md)). Ask "stato stampante", "a che punto è la stampa?" or "printer status" in chat to read the printer from either base, with no card (both bases need this version). "Metti in pausa la stampa" or "pause the print" pauses it at once, with no card; "riprendi la stampa" or "resume the print" asks for your card first, and needs `printer.resume` in the slicing base's offers. Details: [print hand-off decision](../decisions/bambu-print-handoff.md), section 3. and 2.
 
 ## Discover, inspect and bootstrap node candidates
 
@@ -64,7 +64,7 @@ nerv root-migration apply --plan activation.json --confirm EXACT_DIGEST --confir
 nerv root-migration status --digest EXACT_DIGEST
 ```
 
-Peers omit `--new-key`. Migration enables `kaji.rootBinding: true` (schema 6). Interrupted migrations lock mutations until resumed with `--resume --reason "…"`.
+Peers omit `--new-key`. Migration enables `kaji.rootBinding: true` (schema 6). Interrupted migrations lock mutations until resumed with `--resume --reason "…"`. Resume with the NERV version that made the plan: another version refuses it ("made by another NERV version") and changes nothing. A plan not applied yet is made again after an update. `status` shows on any version whether a plan was applied: `absent` means it never started.
 
 ## Relocating the coordinator
 

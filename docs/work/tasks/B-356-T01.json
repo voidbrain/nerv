@@ -10,7 +10,8 @@
     "2026-12-16 (Queue QA, branch queue/qa-1216): skipped again, Bricks first: bx-river's trainOpen is on npm (0.34.0), but no Bricks part draws a train's detail and no Bricks step for one exists on main or any Bricks branch (only B-055 mentions it); bx-group-panel rows are still step cards with no new-tab link (F-072-T01's item actions, unreleased, add a menu, not links). Bricks need, as in B-356's 2026-12-15 note: a train detail panel (project and number, checks, merge time, each PR as a link in a new tab with the newTab words, its batches), Close and Escape emitting closed so the host returns focus to the train head; it needs a Bricks record before NERV builds this step",
     "2026-12-18 (job-b-356-t01, queue 2 batch 20): implemented on Bricks 0.36.0, which carries bx-train-panel (F-033-T37) and bx-river's focusTrain. The River's trainOpen opens the panel in the plan column (project, label, checks, start and merge time, each PR a link opening a new tab, its batches), Close and Escape hide it and focus returns to the head; en and it words rvTp*. The browser test was committed first (test/workshop-river-landing.browser.mjs, commit 063a55cee) and runs in CI only: not run here (no browser in the job); the Angular build did not run here either (the sandbox cannot read ~/.angular-config.json), so CI is the first compile and test of this step. A screenshot beside the approved mock is still to attach to the PR",
     "2026-12-18 review of #1925: the browser tests no longer blur before axe; the panel takes focus on its heading (tabindex -1), not its close button, whose tooltip covered .bx-tp-fact (NERV's interim fix; the Bricks tooltip fix is 🧱 Bricks:F-033-T39, bricks#502). Close and Escape still return focus to the train head; axe passes without blurring (failing test first).",
-    "2026-12-19, kept implemented (verification sweep #2002): visual: the train panel beside the approved mock is still to attach; its browser test runs in CI"
+    "2026-12-19, kept implemented (verification sweep #2002): visual: the train panel beside the approved mock is still to attach; its browser test runs in CI",
+    "2026-12-22 (sweep #2391), kept implemented: missing: a picture of the open train panel beside the mock; the 2026-12-21 River pictures do not show it."
   ],
   "dependsOn": [
     "bricks:B-055-T01"
@@ -59,6 +60,10 @@
     {
       "pr": 2002,
       "note": "verification sweep 2026-12-19"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [
