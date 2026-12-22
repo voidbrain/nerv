@@ -237,9 +237,9 @@ Expected: `dd` ends with a byte count equal to the card size, and the last two c
 watch -n 5 vcgencmd measure_temp
 ```
 
-- Up to 80 degrees: go on. Do not start one of the upgrade commands below above 70: wait until it cools.
-- Above 80: the fan must start by itself within a few seconds. If it does not, turn it on by hand and leave it on until the end of step 3: `sudo systemctl stop devterm-fan-temp-daemon`, then `sudo gpio mode 17 out && sudo gpio write 17 1`.
-- **At 85: stop.** Do not switch off and do not press Ctrl-C: that would cut the upgrade in the middle. Pause it with `sudo pkill -STOP -x dpkg`, and let it go on with `sudo pkill -CONT -x dpkg` once it is below 70. If it does not cool down in ten minutes, tell the agent and leave it paused.
+- Do not start one of the upgrade commands below above 70 degrees: wait until it cools.
+- While the packages change, `watch` may show an error instead of a temperature: `vcgencmd` is being replaced. Its number comes back later.
+- **Above 80:** check that the fan turns, keep the power connected and let the upgrade finish. Do not switch off, do not press Ctrl-C and do not pause it: a cut leaves the system half changed. Tell the agent.
 
 **Questions the upgrade may ask.** "Restart services during package upgrades without asking?": Yes. A page of news in a text viewer (`:` or `END` at the bottom): press `q`. A changed config file: "keep the current version".
 
@@ -270,7 +270,17 @@ systemctl is-enabled NetworkManager
 cat /etc/apt/preferences.d/no-raspi-firmware
 ```
 
-Expected: the ten names of the `hold` line; `clockworkpi.list.off` and no `clockworkpi.list`; `masked`; the three lines of the pin. If anything differs, do not go on: paste the output and wait. Then see what bringing bullseye up to date would remove:
+Expected: the ten names of the `hold` line; `clockworkpi.list.off` and no `clockworkpi.list`; `masked`; the three lines of the pin. If anything differs, do not go on: paste the output and wait. Now **turn the fan on by hand and leave it on until the reboot of step 4**. While `vcgencmd` is being replaced the vendor's script would read 0 degrees and switch the fan off:
+
+```bash
+sudo systemctl stop devterm-fan-temp-daemon
+sudo gpio mode 17 out && sudo gpio write 17 1
+systemctl is-active devterm-fan-temp-daemon
+```
+
+Expected: the fan turns, and `inactive`. If the fan does not turn, do not go on. Look again before each upgrade command: if the fan has stopped, or Calvary was restarted, run the three lines again. The reboot gives the fan back to the script.
+
+Then see what bringing bullseye up to date would remove:
 
 ```bash
 find /boot -type f \( -name 'kernel*' -o -name 'vmlinu*' -o -name '*.dtb' -o -name '*.dtbo' -o -name 'start*.elf' -o -name 'fixup*.dat' -o -name 'config.txt' -o -name 'cmdline.txt' \) -exec sha256sum {} + > ~/boot-before.sha256
@@ -381,7 +391,7 @@ Expected: `dpkg --audit` prints nothing; `sshd ok`; `enabled`; the three package
 sudo reboot
 ```
 
-Expected: Calvary boots to the DevTerm screen with the keyboard working. The desktop looks plainer than before: that is expected.
+Expected: Calvary boots to the DevTerm screen with the keyboard working. The fan stops: its script has it again and starts it only above 80 degrees. The desktop looks plainer than before: that is expected.
 
 **5. On Calvary: confirm and start.**
 
