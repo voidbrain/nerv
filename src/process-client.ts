@@ -51,6 +51,7 @@ const JOINED_READS: ReadonlySet<Method> = new Set<Method>([
   'reminders.page',
   'reminders.pending',
   'runtime.doctor',
+  'runtime.ping',
   'sorties.closedSince',
   'sorties.explain',
   'sorties.get',
