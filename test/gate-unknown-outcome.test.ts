@@ -177,6 +177,45 @@ test('B-542: a read whose answer was lost may be read again', async () => {
   }
 });
 
+for (const [language, request, title, claimed, line] of [
+  [
+    'en',
+    EN,
+    'Renew the car insurance',
+    'Done, the reminder is set.',
+    /^I do not know whether reminders\.add .* was done/,
+  ],
+  [
+    'it',
+    IT,
+    "Rinnovare l'assicurazione auto",
+    'Fatto, il promemoria è impostato.',
+    /^Non so se reminders\.add .* è andata a buon fine/,
+  ],
+] as const)
+  test(`B-542: the model says it is done after a lost answer: the owner first reads that NERV does not know (${language})`, async () => {
+    const t = await setup([add(title), { reply: claimed }]);
+    try {
+      t.first('actions.act', lost(timeout()));
+      const out = await t.runtime.chat(request);
+      assert.match(out.reply ?? '', line);
+      assert.ok(out.reply?.endsWith(claimed), out.reply);
+    } finally {
+      await t.close();
+    }
+  });
+
+test('B-542: the unknown outcome is said once when the reply already says it', async () => {
+  const t = await setup([add('Renew the car insurance'), add('Renew car insurance')]);
+  try {
+    t.first('actions.act', lost(timeout()));
+    const out = await t.runtime.chat(EN);
+    assert.equal(out.reply?.match(/I do not know whether/g)?.length, 1);
+  } finally {
+    await t.close();
+  }
+});
+
 test('B-542: at the step limit the reply also names the action nobody knows about', async () => {
   const list = (n: number) => ({ action: { tool: 'reminders.list', args: { n } } });
   const t = await setup([add('Renew the car insurance'), ...Array.from({ length: 12 }, (_, n) => list(n))]);
