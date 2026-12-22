@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { defaultPolicy } from '../src/policy.ts';
+import { RuntimeApprovals, type RuntimeApprovalsHost } from '../src/runtime-approvals.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store } from '../src/store.ts';
+import type { Step } from '../src/misato.ts';
 import { decisionText } from '../src/telegram.ts';
 
 const cleanups: (() => void)[] = [];
@@ -22,7 +24,11 @@ function setup(language: 'en' | 'it' = 'en') {
   const home = mkdtempSync(join(tmpdir(), 'nerv-b536-t02-'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language, timeZone: 'Europe/Rome' }));
   const open = () =>
-    new Store(join(home, 'nerv.db'), { policy: { ...defaultPolicy, blue: ['reminders.add'] }, source: 'test' }, home);
+    new Store(
+      join(home, 'nerv.db'),
+      { policy: { ...defaultPolicy, blue: ['reminders.add'] }, source: 'test' },
+      { home },
+    );
   let store = open();
   cleanups.push(() => {
     store.close();
@@ -172,5 +178,35 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     assert.deepEqual(h.told(), []);
     assert.equal(h.store.sortie(waiting)?.status, 'open');
     assert.equal(h.store.list().length, 1);
+  });
+
+  // Review of #2397: the resumed request told the model "The owner approved it; it ran." for an action with no outcome,
+  // so the reply could tell the owner it was done. Real ledger claim, real resume; the model's turn is only recorded.
+  it('a resumed chat request never reads that an action ran when it did not', async () => {
+    const h = setup();
+    const sortie = h.sortie(MISATO_SOURCE);
+    const id = h.add(sortie);
+    h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
+    // Resumed before any start-up step saw it: approved, no result, no error.
+    h.store.ledger.decide(id, 'approve', 'telegram');
+    const steps: Step[] = [];
+    const answers: Record<string, () => unknown> = {
+      'misato.resumable': () => h.store.ledger.resumable(),
+      'watch.get': () => null,
+      'misato.claim': () => h.store.ledger.claimResume(sortie),
+    };
+    const approvals = new RuntimeApprovals({
+      nervous: { call: async (method: string) => answers[method]!() },
+      resumeListeners: [],
+      record: async (_sortie: string, _steps: Step[], step: Step) => void steps.push(step),
+      clarificationHistory: async () => ({ context: [], original: 'Water the plants' }),
+      loop: async () => null,
+    } as unknown as RuntimeApprovalsHost);
+    await approvals.sweep();
+    assert.equal(h.store.list().length, 0);
+    assert.deepEqual(
+      steps.map((s) => s.reason),
+      ['The owner approved it, but it did not run.'],
+    );
   });
 });

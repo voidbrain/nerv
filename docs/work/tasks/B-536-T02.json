@@ -6,7 +6,8 @@
   "goal": "Tell the owner when an approved action did not run because NERV stopped",
   "status": "ready",
   "acceptance": [
-    "Today, after a stop between an approval and its run, nothing runs by itself, but nobody is told (and a proposal's request closes as done, B-026). At start, such an action is recorded as failed with its reason and the owner reads once that it did not run and can be asked again. Failing test first. Pushes and starts a queue grant approved keep their own restart path (Store.resumeGrantPushes)"
+    "Today, after a stop between an approval and its run, nothing runs by itself, but nobody is told (and a proposal's request closes as done, B-026). At start, such an action is recorded as failed with its reason and the owner reads once that it did not run and can be asked again. Failing test first. Pushes and starts a queue grant approved keep their own restart path (Store.resumeGrantPushes)",
+    "Review of #2397 (2026-12-22): a resumed chat request never tells the model that an approved action ran when it did not (resumeCore), so the owner is not told it was done. Failing test first"
   ],
   "dependsOn": [
     "B-536-T01"
@@ -17,6 +18,7 @@
     "src/ledger-approvals.ts",
     "src/nervous-process.ts",
     "src/telegram.ts",
+    "src/runtime-approvals.ts",
     "src/unrun-approval.ts",
     "test/unrun-approval.test.ts",
     "docs/work/records/B-536.md",
