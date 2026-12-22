@@ -8,9 +8,12 @@
   "acceptance": [
     "Both keep what they prove. F-026: the stall is told apart from a refusal (after T01) or the test waits by its own timeout; no production timeout is raised for a test's sake. F-013: the due time is taken so that the CLI writers run across it, however long runtime.add() takes. Evidence: #2400 run 51047147888, windows-1 job 157636085319 (26.1 s against 3.0 and 4.5 s in passing runs) and windows-3 job 157636085332 (14.1 s against 5.6 and 6.2 s); both reproduced on a Mac only with an added stall (5.3 s at actions.preview; 1.6 s after runtime.add())."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-542-T01"
+  ],
   "resources": [
-    "AGENTS.md"
+    "test/watch-runtime.test.ts",
+    "test/runtime-load.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
