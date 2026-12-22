@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 12 | 3 | 44 | 34 |
+| **This week** | 12 | 3 | 45 | 34 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 134 | 180 |
+| **Open** | 134 | 181 |
 | **Require Human 🧑** | 26 | 14 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1067 h agent + 33.5 h owner across 708 open steps of 130 features and 137 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 1068.5 h agent + 33.5 h owner across 710 open steps of 130 features and 138 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -998,6 +998,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-550"></a>[🐞 B-550](#top)
+
+**A job output text that is only a secret is shown with the secret in full**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-550-T01 — Redaction hides a secret that is the whole text (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | `redactOutput` (src/coding-job-output.ts) hides tokens, keys and secret values in a coding job's output, its actions in the job view and the API jobs' reports. When the whole text was only the secret, the secret stayed, with `[redacted]` beside it: the replace callback read the whole text, its last argument, as one of the pattern's groups. Ten of the eleven kinds of secret tested were affected; a quoted JSON value was not. A secret with anything else around it, a line break included, was hidden. |
+| **Reproduce** | A command in a job prints only a token, with no line break: its output in the job view shows the token. |
+| **Check** | `test/coding-job-output.test.ts`, "B-550": every kind of secret, as the whole text, with a line break before or after, and inside a line; and one through the job view's actions. Invented values only. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-550-t01"></a>B-550-T01 — Redaction hides a secret that is the whole text | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-550.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-550-T01: [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -7638,9 +7679,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-542-T01 — A gate timeout is recorded as an unknown outcome, never as malformed (Ready).
+💻 **→** Next: B-542-T01 — A gate timeout is recorded as an unknown outcome, never as malformed (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7650,11 +7691,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-542-t01"></a>B-542-T01 — A gate timeout is recorded as an unknown outcome, never as malformed | — | 0 h | 1.5 h | Ready | updates-and-reliability | [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded |
-| 🟢 Small | <a id="b-542-t02"></a>B-542-T02 — Two Windows tests fail on a stalled runner: the F-026 action budget (5000 ms RPC) and the F-013 load test (its writers start after the due time) | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2.5 h | 0 of 2 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-542-t01"></a>B-542-T01 — A gate timeout is recorded as an unknown outcome, never as malformed | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-542-T02](#b-542-t02), [B-542-T03](#b-542-t03) | updates-and-reliability | [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded; [PR #2429](https://github.com/voidbrain/nerv/pull/2429) implements |
+| 🟢 Small | <a id="b-542-t02"></a>B-542-T02 — Two Windows tests fail on a stalled runner: the F-026 action budget (5000 ms RPC) and the F-013 load test (its writers start after the due time) | — | 0 h | 1 h | Implemented; verification pending | [B-542-T01](#b-542-t01) | — | ci-and-tests | [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded; [PR #2427](https://github.com/voidbrain/nerv/pull/2427) opened by NERV |
+| 🟡 Medium | <a id="b-542-t03"></a>B-542-T03 — An 'Internal error' answer from the gate after the action may have run is never read as malformed | — | 0 h | 1.5 h | Planned | [B-542-T01](#b-542-t01) | — | updates-and-reliability | [PR #2429](https://github.com/voidbrain/nerv/pull/2429) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 4 h | 0 of 3 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -7663,7 +7705,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-542-T01: [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded · B-542-T02: [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded. — |
+| PR / evidence | Steps: B-542-T01: [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded; [PR #2429](https://github.com/voidbrain/nerv/pull/2429) implements · B-542-T02: [PR #2406](https://github.com/voidbrain/nerv/pull/2406) recorded; [PR #2427](https://github.com/voidbrain/nerv/pull/2427) opened by NERV · B-542-T03: [PR #2429](https://github.com/voidbrain/nerv/pull/2429) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -12106,9 +12148,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-329-T02 — The one-channel test holds both bases' ports until their listeners bind them (Ready).
+💻 **→** Next: B-329-T02 — The one-channel test holds both bases' ports until their listeners bind them (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -12120,7 +12162,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-329-t02"></a>B-329-T02 — The one-channel test holds both bases' ports until their listeners bind them | — | 0 h | 0.5 h | Ready | ci-and-tests | [PR #2402](https://github.com/voidbrain/nerv/pull/2402) recorded |
+| 🟢 Small | <a id="b-329-t02"></a>B-329-T02 — The one-channel test holds both bases' ports until their listeners bind them | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #2402](https://github.com/voidbrain/nerv/pull/2402) recorded; [PR #2414](https://github.com/voidbrain/nerv/pull/2414) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.5 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -12138,7 +12180,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-329-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) recorded; [PR #1729](https://github.com/voidbrain/nerv/pull/1729) recorded · B-329-T02: [PR #2402](https://github.com/voidbrain/nerv/pull/2402) recorded. — |
+| PR / evidence | Steps: B-329-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) recorded; [PR #1729](https://github.com/voidbrain/nerv/pull/1729) recorded · B-329-T02: [PR #2402](https://github.com/voidbrain/nerv/pull/2402) recorded; [PR #2414](https://github.com/voidbrain/nerv/pull/2414) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
@@ -13610,7 +13652,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-519-t01"></a>B-519-T01 — Make the no-Back-tooltip check show tooltips the way a person does, and audit the other script-focus tooltip checks | — | 0 h | 1.5 h | Ready | frontend | [PR #2334](https://github.com/voidbrain/nerv/pull/2334) step recorded |
+| 🟡 Medium | <a id="b-519-t01"></a>B-519-T01 — Make the no-Back-tooltip check show tooltips the way a person does, and audit the other script-focus tooltip checks | — | 0 h | 1.5 h | Ready | frontend | [PR #2334](https://github.com/voidbrain/nerv/pull/2334) step recorded; [PR #2418](https://github.com/voidbrain/nerv/pull/2418) opened by NERV |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -13620,7 +13662,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-519-T01: [PR #2334](https://github.com/voidbrain/nerv/pull/2334) step recorded. — |
+| PR / evidence | Steps: B-519-T01: [PR #2334](https://github.com/voidbrain/nerv/pull/2334) step recorded; [PR #2418](https://github.com/voidbrain/nerv/pull/2418) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
