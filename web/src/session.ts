@@ -57,7 +57,7 @@ export class RequestError extends Error {
 /** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
 export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
 
-/** B-436-T07: about a minute of a service that does not answer (5 s each, with the pauses between them). */
+/** B-436-T07: tries once a read was late: about a minute (5 s each and the pauses), 90 s where the service asks twice. */
 const MAX_LATE_READS = 5;
 
 export class Session {
@@ -205,7 +205,9 @@ export class Session {
         return await this.send(path, init);
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
-        if (e.late && ++late === MAX_LATE_READS) throw new RequestError(503, 'NERV did not answer in time.');
+        // Once one was late the process may be stuck, and its queue full because of it: a full queue counts too.
+        if ((e.late || refused.late || late) && ++late === MAX_LATE_READS)
+          throw new RequestError(503, 'NERV did not answer in time.');
       }
     }
   }

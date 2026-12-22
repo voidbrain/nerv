@@ -67,10 +67,11 @@ test('B-436-T01: concurrent approvals.pending calls beyond the bound share one r
 test('B-436-T01: an approvals.pending that times out is retried once, with one warning a minute', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-b436-retry-'));
   const file = join(dir, 'late.mjs');
-  // Ignores every odd request (the child is busy) and answers every even one.
+  // Answers every odd request late, after the caller's 100 ms (the child is busy), and every even one at once. B-436-T07:
+  // it used to drop the odd ones, which no child does; a read asked again now joins the one still unanswered.
   writeFileSync(
     file,
-    "let n=0;process.on('message',(m)=>{if(++n%2)return;process.send({jsonrpc:'2.0',id:m.id,result:[]});});" +
+    "let n=0;process.on('message',(m)=>{setTimeout(()=>process.send({jsonrpc:'2.0',id:m.id,result:[]}),++n%2?200:0);});" +
       "process.on('disconnect',()=>process.exit(0));process.send({nerv:'ready'});",
   );
   const c = new ProcessClient(pathToFileURL(file), [], 'nervous', 100);
