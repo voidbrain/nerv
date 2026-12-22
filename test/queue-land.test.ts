@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
+  landFailure,
   landGreenPrs,
   landGreenText,
   outsideLander,
@@ -462,6 +463,70 @@ else process.stdout.write('voidbrain\\n');
       else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+// B-540 review: the nervous process hides an ordinary error as "Internal error.", so its reason is a fixed word; gh's own
+// text, which can hold the command and paths, never reaches the log.
+describe('B-540 a gh that fails, through the Runtime', { skip: process.platform === 'win32' }, () => {
+  const cases: [string, string, string][] = [
+    ['not signed in', 'HTTP 401: Bad credentials (https://api.github.com/graphql)', 'gh is not signed in'],
+    ['offline', 'error connecting to api.github.com', 'no network'],
+    ['anything else', 'invented failure in /invented/path', 'other error'],
+  ];
+  it('logs a fixed reason, never the text of gh', { timeout: 60_000 }, async (t) => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { databasePath } = await import('../src/config.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-land-fail-'));
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/usr/bin/env node
+process.stderr.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'said'))}, 'utf8'));
+process.exitCode = 1;
+`,
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: home, defaultBranch: 'main' }] }),
+    );
+    const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
+    process.env.PATH = bin + delimiter + process.env.PATH;
+    process.env.HOME = home;
+    const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
+    const errors: string[] = [];
+    try {
+      await runtime.ready();
+      t.mock.method(console, 'error', (line: string) => errors.push(String(line)));
+      const supervisor = (runtime as unknown as { queueSupervisor(): object }).queueSupervisor() as {
+        landOverLimit(q: number, wait: object, now: Date): void;
+      };
+      let clock = Date.parse('2030-01-08T09:00:00.000Z');
+      for (const [what, said, reason] of cases) {
+        writeFileSync(join(home, 'said'), said);
+        errors.length = 0;
+        clock += 3_600_000;
+        supervisor.landOverLimit(1, { repo: 'alpha', open: 12, limit: 10 }, new Date(clock));
+        const mine = () => errors.filter((line) => line.startsWith('Lander start'));
+        for (let i = 0; i < 400 && !mine().length; i++) await new Promise((r) => setTimeout(r, 25));
+        assert.deepEqual(mine(), [`Lander start for alpha failed: ${reason}`], what);
+      }
+    } finally {
+      await runtime.close();
+      process.env.PATH = saved.PATH;
+      process.env.HOME = saved.HOME;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('B-540 why the lander did not start', () => {
+  it('a gh stopped at its time limit reads as a time-out', () => {
+    const stopped = Object.assign(new Error('Command failed: gh pr list'), { killed: true, signal: 'SIGTERM' });
+    assert.equal(landFailure(stopped), 'gh timed out');
+    assert.equal(landFailure(new Error('Unexpected end of JSON input')), 'other error');
   });
 });
 

@@ -176,6 +176,11 @@ export async function landGreenPrs(
   return { started, running: false, failing };
 }
 
+/** B-540: why the reads failed, in fixed words: gh's own text can hold the command and paths, so it is never passed on. */
+export function landFailure(_error: unknown): string {
+  return '';
+}
+
 const run = promisify(execFile);
 const ghOptions = () => ({ encoding: 'utf8' as const, env: gitCommandEnv(), timeout: 30_000 });
 
