@@ -227,7 +227,8 @@ export class ForecastStore {
 
   /**
    * F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93). B-545: `pending` until the
-   * service answers; without an answer the controls are read, and a change that did not happen goes into `failed`.
+   * service answers or its time is up; a change refused or without an answer goes into `failed`. The controls are read
+   * behind it, and that read takes back a failure whose change did happen.
    */
   control(queue: number, action: QueueControlAction): Promise<void> {
     this.failed.update((m) => without(m, queue));
@@ -241,16 +242,16 @@ export class ForecastStore {
         if (outcome !== 'done')
           this.failed.update((m) => new Map(m).set(queue, { action, answered: outcome === 'refused' }));
         this.pending.update((m) => without(m, queue));
+        void this.readControls();
       });
     this.asked.set(queue, mine);
     return mine;
   }
 
-  /** B-545: whether the queue holds the control the action asked for; if not, whether the service refused or said nothing. */
+  /** B-545: whether the service took the change, refused it or said nothing in time. */
   private async sendControl(queue: number, action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
     const want = CONTROL_AFTER[action];
     this.controlChanges++;
-    let outcome: 'done' | 'refused' | 'silent' = 'done';
     try {
       await this.session.request('queues/controls', {
         method: 'POST',
@@ -261,13 +262,12 @@ export class ForecastStore {
         ...all.filter((c) => c.queue !== queue),
         ...(want ? [{ queue, control: want }] : []),
       ]);
+      return 'done';
     } catch (e) {
-      outcome = e instanceof RequestError && e.status ? 'refused' : 'silent';
+      return e instanceof RequestError && e.status ? 'refused' : 'silent';
+    } finally {
+      this.controlChanges++;
     }
-    this.controlChanges++;
-    await this.readControls();
-    const now = this.controls().find((c) => c.queue === queue)?.control ?? null;
-    return this.controlsRead() === true && now === want ? 'done' : outcome;
   }
 
   /** B-545: the owner closed a queue's failure. */
