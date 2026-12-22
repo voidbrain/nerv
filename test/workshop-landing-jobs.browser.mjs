@@ -180,9 +180,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const landing = await evaluate(text(zone));
           for (const job of w.jobs) assert.ok(landing.includes(job), `${job} in ${landing}`);
           assert.ok(landing.includes(w.reruns), landing);
-          // B-510-T01: the panel's Merge fact is followed by the time alone: merge is said once.
-          assert.ok(!landing.includes(w.expected), `the expected merge does not repeat merge: ${landing}`);
-          assert.ok(/Merge \S/.test(landing) && !/merge\s+merge/i.test(landing), `Merge, then its time: ${landing}`);
+          assert.ok(landing.includes(w.expected), landing);
           assert.ok(landing.includes(w.nerv), landing);
           assert.ok(landing.includes('Invented PR 11'), 'a PR cell names its title');
           assert.equal(
@@ -198,6 +196,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'river axe',
           );
+          // B-510: the train's panel says merge once (its Merge fact, then the time); the head above keeps its own words.
+          const panel = '[data-testid="wg-river"] bx-train-panel';
+          await evaluate(`${q(zone + ' [data-train-id="alpha#101"] button.bx-rv-train-open')}.click()`);
+          await until(`!!${q(panel)}`, 10000);
+          const facts = await evaluate(text(panel));
+          assert.match(facts, /Merge \S/);
+          assert.ok(!facts.includes(w.expected), `the panel does not repeat merge: ${facts}`);
+          assert.doesNotMatch(facts, /merge\s+merge/i);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
