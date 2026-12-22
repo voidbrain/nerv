@@ -253,6 +253,8 @@ export class Runtime implements StoreApi {
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
       freeGB?: () => number;
+      /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
+      rpcTimeoutMs?: number;
     } = {},
   ) {
     this.database = database;
@@ -272,6 +274,7 @@ export class Runtime implements StoreApi {
           ]
         : [database],
       'nervous',
+      test.rpcTimeoutMs,
     );
     this.brain = new ProcessClient(brainEntry, home ? [home] : [], 'brain', 1500);
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
@@ -2133,9 +2136,14 @@ export class Runtime implements StoreApi {
   queueControls(): QueueControlRow[] {
     return this.queues().controls();
   }
-  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  /**
+   * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
+   * answer comes once the control is stored; the pass that obeys it goes on by itself.
+   */
   async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
-    await this.queueSupervisor().control(queue, action);
+    const supervisor = this.queueSupervisor();
+    supervisor.setControl(queue, action);
+    void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));
     return this.queueControls();
   }
   private stallLedger?: StallLedger;
