@@ -87,17 +87,17 @@ export class NoticeLevels {
   /**
    * The daily digest: at the first tick at or after `at` of a local day, every held info notice no digest told yet, once,
    * in as many messages as it takes. The day, the messages and the marks are one transaction, so a stop never repeats or
-   * loses one, and a day missed while NERV was down is told at the next tick.
+   * loses one, and a day missed while NERV was down is told at the next tick. False before `at`: nothing was tried.
    */
   digest(
     o: { at: string; timeZone: string; language: 'it' | 'en'; send: (message: string) => string },
     now: Date,
-  ): number {
+  ): boolean {
     const { date, minutes } = localClock(now, o.timeZone);
     const [h, m] = o.at.split(':').map(Number);
-    if (minutes < h! * 60 + m!) return 0;
-    if (this.db.prepare('SELECT 1 FROM notice_digests WHERE day=?').get(date)) return 0;
-    return transaction(this.db, () => {
+    if (minutes < h! * 60 + m!) return false;
+    if (this.db.prepare('SELECT 1 FROM notice_digests WHERE day=?').get(date)) return true;
+    transaction(this.db, () => {
       this.db.prepare('INSERT INTO notice_digests(day, at) VALUES(?, ?)').run(date, now.toISOString());
       const waiting = this.db
         .prepare(
@@ -122,7 +122,7 @@ export class NoticeLevels {
         this.db.prepare("INSERT INTO delivery_levels(delivery_id, level, held) VALUES(?, 'digest', 0)").run(id);
         for (const told of part.ids) tell.run(id, told);
       });
-      return waiting.length;
     });
+    return true;
   }
 }

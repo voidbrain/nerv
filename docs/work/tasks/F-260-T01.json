@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "F-260-T01",
+  "parent": "F-260",
+  "title": "Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub",
+  "goal": "Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub",
+  "status": "implemented",
+  "acceptance": [
+    "Above the limit no queue starts a step, a running job goes on, the River says 'GitHub is busy: 63 checks waiting' in en and it, and nothing goes to the phone for the first 60 minutes; it starts again by itself once the line is shorter.",
+    "Built 2026-12-22, failing tests first. While more than queueWaitingChecksLimit (config.json, 0 to 1000, default 40, 0 off) check jobs are queued across codingRepos, no queue starts a step; once held, they start again at 75% of the limit (30), so a count around 40 does not start and stop them. Running jobs, landers, freezes and sweeps go on. The open PR limit stays as it is.",
+    "Decision (owner, 2026-12-22, '40 ok'): the limit is 40, released at 30, not 20. Shown the time a line takes to clear, measured by the reviewer of #2381 with about 20 jobs running at once: 20 waiting 5 to 6 minutes, 40 about 11, 60 about 16, 135 about 37. F-260-T02 measures a real day.",
+    "What passes while GitHub is busy: a verify step frozen to end in a records-only PR ('verify and close (implemented)', F-252-T01); it still runs a few short checks (8 on the docs-only #2361). What waits: every other start, a 'verify and close:' step that may still write what is missing (B-445-T02), and every retry after a usage limit, because its session pushes.",
+    "The read (corrected in the review of #2381): GraphQL calls of two repositories each, side by side, as one read shared by all queues, at most every 3 minutes: queued check runs on the heads of all open PRs (30 a page, further pages read) and on main's 3 newest commits. Measured 2026-12-22 on the 10 repositories of codingRepos: 5 calls, 2.1 to 2.9 s, 25 GraphQL points a read, so 8.3 points a minute and 500 of 5000 points an hour, whatever the number of queues; none while no queue has a step to start. All 10 in one call failed with 'Resource limits for this query exceeded' and gave 15 of about 159 checks beside the error. Compared with counting job by job over REST the same minute (first version, six repositories): 88 to 90 against 91.",
+    "Unknown count: a part GitHub does not answer for keeps its last good count for 10 minutes, so one failed call never frees a hold at once; then its repositories are not counted and the log names them. With every part unread for 10 minutes the queues do not wait and the log says so. This differs from the open PR count, which waits while unread, on purpose: this rule only spares GitHub, and when GitHub is down the PR count and the claims (B-516-T01) already stop every start.",
+    "River: 'GitHub is busy: 63 checks waiting · starts again by itself once fewer checks wait' / 'GitHub è occupato: 63 controlli in attesa · riparte da sola quando i controlli in attesa calano', state waiting, never stuck however long. One info notice after 60 minutes of one continuous hold and one important notice after 2 hours (F-249-T02, the rule of NERV's own queue hold; quiet hours hold both, and a hold already over 2 hours is said once, as important), with the count and since when the oldest run that waits; again only for a new hold (the count was released, or no queue waited for 10 minutes; a service restart also starts a new one). The held queue's own idle and night stalls and the general idle one are not said meanwhile; another queue's night, and a queue set for a time, are. Open: review, live check after the service update."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/github-busy.ts",
+    "src/queue-supervisor.ts",
+    "src/queue-idle.ts",
+    "src/stall-notices.ts",
+    "src/config.ts",
+    "src/runtime.ts",
+    "test/queue-github-busy.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2381,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-185-T11",
+      "kind": "distinct",
+      "why": "that limit counts the open PRs of one repository; this one counts the check jobs waiting for a runner across all of them"
+    },
+    {
+      "step": "B-516-T03",
+      "kind": "distinct",
+      "why": "that one holds a single step whose job already committed; this one holds every start while GitHub is busy"
+    }
+  ]
+}

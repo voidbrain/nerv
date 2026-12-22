@@ -1315,3 +1315,42 @@ test('B-450 re-review: an HTML send that fails for another reason (a 5xx, a time
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('F-087-T16: a forwarded message or one through a bot reaches chat as quoted, so it never pauses the print', async () => {
+  const token = 'tg-f087-t16-token';
+  const tg = await fakeTelegram(token);
+  const home = mkdtempSync(join(tmpdir(), 'nerv-tg-f087-t16-'));
+  const store = new Store(join(home, 'nerv.sqlite'));
+  const asked: (boolean | undefined)[] = [];
+  const channel = new TelegramChannel({
+    api: new TelegramApi(token, tg.base),
+    store: {
+      inboxPage: store.inboxPage.bind(store),
+      approvals: store.approvals.bind(store),
+      pendingApprovalIds: store.pendingApprovalIds.bind(store),
+      decide: store.decide.bind(store),
+      chat: async (_text: string, _conversation: string, options: { quoted?: boolean }) => {
+        asked.push(options.quoted);
+        return { sortieId: '', reply: `n${asked.length}`, steps: [], waiting: [] };
+      },
+    } as unknown as StoreApi,
+    chatId: OWNER,
+    statePath: join(home, 'telegram-state.json'),
+    log: () => {},
+  });
+  try {
+    await channel.start(50);
+    for (const extra of [{}, { forward_origin: { type: 'hidden_user' } }, { via_bot: { id: 9 } }]) {
+      tg.text(OWNER, 'metti in pausa la stampa');
+      Object.assign((tg.updates.at(-1) as { message: object }).message, extra);
+      const n = tg.updates.length;
+      await until(() => tg.sent().some((m) => m.text === `n${n}`));
+    }
+    assert.deepEqual(asked, [undefined, true, true]);
+  } finally {
+    await channel.stop();
+    store.close();
+    await tg.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

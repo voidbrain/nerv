@@ -4,7 +4,7 @@
   "parent": "F-218",
   "title": "Design review of docs/design/F-218-T01.md (offer at the refusal)",
   "goal": "Design review of docs/design/F-218-T01.md (offer at the refusal)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A fresh-context review on the strongest model (security and design) posts APPROVE or CHANGES with the head commit, and the verdict is written into docs/design/F-218-T01.md, \"Design review\"; it answers the note's three open points"
   ],
@@ -32,7 +32,12 @@
     "agentHours": 1
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2369,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

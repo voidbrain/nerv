@@ -77,6 +77,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
+import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
 import {
   ghViewer,
   landGreenPrs,
@@ -144,7 +145,7 @@ import type { PushSubscriptionRecord } from './push.ts';
 import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
-import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
+import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
@@ -153,7 +154,7 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties } from './store-sorties.ts';
+import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -241,6 +242,7 @@ export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }
   return { ...rest, ...(await pending) };
 }
 /** Sorties the owner starts directly hold one action and close once it settles. */
+const DIGEST_LABEL = 'The daily digest of notices';
 /** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
 const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 export const OWNER_SOURCE = 'owner';
@@ -1164,18 +1166,28 @@ export class Store {
   }
   tick(now = new Date()): number {
     this.assertActiveCoordinator(now.getTime());
+    // First: an unreadable config stops the rest of the tick, and the digest is what tells the owner.
+    this.noticeDigest(now);
     const count = this.remindersController.tick(now);
     const lang = this.remindersController.reminderDefaults().language;
     this.fpv.tick(now, lang);
-    this.noticeDigest(now);
     return count;
+  }
+  /** B-161: failures in a row of push and the daily digest, told through the inbox. */
+  private get failures(): FailureTracker | undefined {
+    return this.home
+      ? failureTracker(
+          join(this.home, FAILURES_FILE),
+          (message, level) => void this.addBrief(message, new Date(), undefined, { level }),
+        )
+      : undefined;
   }
   private digestError: string | undefined;
   /** F-249-T02: at the brief's time; with the brief off when quiet hours end, else 08:00. Telegram only, never pushed. */
   private noticeDigest(now: Date): void {
     try {
       const config = this.home ? readConfig(this.home) : undefined;
-      this.noticeLevels.digest(
+      const ran = this.noticeLevels.digest(
         {
           at: config?.brief?.at ?? config?.watch?.quietHours?.until ?? '08:00',
           timeZone: config?.timeZone ?? 'Europe/Rome',
@@ -1185,11 +1197,23 @@ export class Store {
         now,
       );
       this.digestError = undefined;
+      if (ran) this.failures?.succeeded('digest', DIGEST_LABEL);
     } catch (e) {
       // The tick goes on (expiry, the scheduler's heartbeat); the next one tries again, and the log says it once.
       const why = e instanceof Error ? e.message : String(e);
       if (why !== this.digestError) console.error(`Daily digest failed: ${why}; tried again at every tick.`);
       this.digestError = why;
+      try {
+        // Kept in the data home, so NERV's nightly restart does not start the day again; Health reads it too.
+        this.failures?.failed('digest', now.toISOString(), DIGEST_LABEL, why, {
+          inARow: 'for a whole day',
+          next: 'NERV keeps trying. The notices are in the inbox.',
+          at: now,
+          apartMs: 86_400_000,
+        });
+      } catch (e) {
+        console.error(`Daily digest failure not told: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   }
   private _pushController?: StorePush;
@@ -1200,12 +1224,7 @@ export class Store {
       getPushFetch: () => this.pushFetch,
       getPushSubject: () => (this.home ? readConfig(this.home).push?.subject : undefined),
       // B-161-T03: push delivery failing twice in a row reaches the owner's inbox once (Telegram delivers it).
-      failures: this.home
-        ? failureTracker(
-            join(this.home, FAILURES_FILE),
-            (message, level) => void this.addBrief(message, new Date(), undefined, { level }),
-          )
-        : undefined,
+      failures: this.failures,
       auth: this.authFailures(),
     }));
   }
@@ -1458,17 +1477,18 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts.
+    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
+    // whose approval never ran and is withdrawn here (B-536).
     const packageCard =
       decision === 'reject'
         ? (this.db
             .prepare(
-              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND x.tool='coding.install_package'",
+              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND (a.decision IS NULL OR a.decision='approve') AND x.tool='coding.install_package'",
             )
             .get(id) as { args: string } | undefined)
         : undefined;
     const out = this.sortiesController.decide(id, decision, source, options);
-    if (packageCard) {
+    if (packageCard && out.decision !== 'approve') {
       const card = JSON.parse(packageCard.args) as PackageCard;
       this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });
     }
@@ -1546,6 +1566,22 @@ export class Store {
       if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
       throw e;
     }
+  }
+  /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    if (ask.from === undefined)
+      try {
+        this.assertActiveCoordinator();
+      } catch {
+        const refused = { sortieId: '', actionId: '', outcome: 'reject', refused: 'standby' } as const;
+        return { ...refused, reason: 'This base is not the active coordinator.' };
+      }
+    return this.sortiesController.pausePrinter(ask);
+  }
+  /** F-087-T16: the owner's card to resume the print, from his own words (StoreSorties.resumePrinter). */
+  async resumePrinter(ask: Parameters<StoreSorties['resumePrinter']>[0]): Promise<ResumeAsked> {
+    this.assertActiveCoordinator();
+    return this.sortiesController.resumePrinter(ask);
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
@@ -1913,11 +1949,24 @@ export class Store {
       params,
     );
   }
+  /** B-441-T13: the flaky tests the records list, and what re-runs one once (it remembers the runs it decided). */
+  private readonly knownFlakes = readKnownFlakes(
+    fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
+  );
+  private readonly flakeRerunner = new FlakeRerunner(this.knownFlakes);
   /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
   async queueLandGreen(repo: string): Promise<LandGreenResult> {
     const lander = this.lander;
     if (!lander) throw new Error("NERV's lander is not available on this base.");
-    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander, viewer: ghViewer });
+    return landGreenPrs(repo, {
+      lander,
+      list: readOpenPrList,
+      outside: outsideLander,
+      viewer: ghViewer,
+      flakes: this.knownFlakes.flakes,
+      aggregates: Object.keys(this.knownFlakes.aggregates),
+      rerun: (target) => this.flakeRerunner.rerun(target),
+    });
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),
