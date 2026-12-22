@@ -441,6 +441,7 @@ export class CodingJobs {
       ...(input.onBehalfOf ? { onBehalfOf: input.onBehalfOf } : {}),
     });
     const actedBy = `Acted by: ${actorLine(actor)}.`;
+    const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
     const summary: CodingJobSummary = {
       jobId: runId,
       worktreeJob: jobId,
@@ -449,6 +450,7 @@ export class CodingJobs {
       model: input.model ?? null,
       ...(input.agent === 'claude-sdk' ? { billing: 'api-credit' as const } : {}),
       stepId: input.stepId ?? null,
+      ...(title ? { title } : {}),
       started: new Date().toISOString(),
       state: 'running',
       actor,
@@ -460,6 +462,7 @@ export class CodingJobs {
     this.controllers.set(runId, controller);
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
+      summary.ended = new Date().toISOString();
       output.end();
       parser.finish();
       this.controllers.delete(runId);
@@ -479,7 +482,6 @@ export class CodingJobs {
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
     // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
     const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
-      const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
       return {
         outcome,
         jobId: runId,
@@ -526,7 +528,10 @@ export class CodingJobs {
     }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
-      onMessage: (message: unknown) => void parser.feedMessage(message),
+      onMessage: (message: unknown) => {
+        parser.feedMessage(message);
+        if (parser.tokens) summary.tokensSoFar = parser.tokens;
+      },
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };
@@ -545,6 +550,7 @@ export class CodingJobs {
       .then(
         async (res) => {
           freeLease();
+          summary.spend = { tokens: res.spend.tokens, costUsd: res.spend.costUsd };
           // A limit hand-off and a stop end the ledger job `interrupted`; a refused start, a failure `failed`.
           await closeUsage(
             res.spend.usage,

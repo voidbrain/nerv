@@ -17,7 +17,14 @@ export interface CodingJobSummary {
   /** F-213-T02: set when the job bills the owner's Console API credit (claude-sdk), not a subscription login. */
   billing?: 'api-credit';
   stepId: string | null;
+  /** F-216-T03: the step's title, when its repository names one. */
+  title?: string;
   started: string;
+  /** F-216-T03: when it ended, and what it spent once that is known. */
+  ended?: string | null;
+  spend?: { tokens: number; costUsd: number };
+  /** F-216-T03: the tokens the agent has reported while it runs; absent when it reports none before its end. */
+  tokensSoFar?: number;
   /** B-387: `not_started` when the job was refused before its agent ran. */
   state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
   /** F-173-T04: who acted, from the job record. */

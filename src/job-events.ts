@@ -99,6 +99,9 @@ function testResult(output: string): NonNullable<JobEvent['result']> {
   };
 }
 
+/** The counts of a claude message that make its tokens, as the job's end adds them up (`parseAgentOutput`). */
+const COUNTED = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'];
+
 export class JobEventParser {
   /** Lines that were not a valid event stream line. */
   skipped = 0;
@@ -108,9 +111,16 @@ export class JobEventParser {
   private folder = '';
   /** F-216-T02: told each action, a tool call once when it starts and again when it ends, by its id. */
   private readonly told: ((event: JobEvent, id?: string) => void) | undefined;
+  /** F-216-T03: what each claude message reported as used; a message comes once a block, with the count so far. */
+  private readonly used = new Map<string, number>();
   constructor(now: () => string = () => new Date().toISOString(), told?: (event: JobEvent, id?: string) => void) {
     this.now = now;
     this.told = told;
+  }
+
+  /** The tokens reported so far; 0 when none were. */
+  get tokens(): number {
+    return [...this.used.values()].reduce((a, b) => a + b, 0);
   }
 
   /** One stream-json line. A malformed line is skipped and counted. */
@@ -127,7 +137,20 @@ export class JobEventParser {
 
   /** One Agent SDK message, or a parsed stream-json line. */
   feedMessage(message: unknown): JobEvent[] {
-    const m = message as { type?: string; cwd?: unknown; message?: { content?: unknown } } | null;
+    const m = message as {
+      type?: string;
+      cwd?: unknown;
+      message?: { id?: unknown; usage?: Record<string, unknown> | null; content?: unknown };
+    } | null;
+    const id = str(m?.message?.id);
+    const usage = m?.type === 'assistant' && id ? m.message?.usage : undefined;
+    if (usage) {
+      const counts = COUNTED.map((name) => usage[name]).filter((n) => Number.isSafeInteger(n) && (n as number) > 0);
+      this.used.set(
+        id,
+        (counts as number[]).reduce((a, b) => a + b, 0),
+      );
+    }
     if (m?.type === 'system' && str(m.cwd)) this.folder = `${str(m.cwd)}/`;
     const content = m?.message?.content;
     if (!Array.isArray(content) || (m?.type !== 'assistant' && m?.type !== 'user')) return [];

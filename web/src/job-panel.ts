@@ -1,0 +1,533 @@
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
+  BxBadge,
+  BxButton,
+  BxTabPanel,
+  BxTabs,
+  BxTimeline,
+  BxTimelineDetail,
+  BxTimelineTicks,
+} from '@voidbrain/bricks/components';
+import {
+  offersJobActions,
+  readOutputEvents,
+  type CodingJobSummary,
+  type OutputRead,
+} from '../../src/coding-job-output.ts';
+import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
+import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
+import { projectName } from '../../src/running-agents.ts';
+import { Language } from './language.ts';
+import { PrButtons } from './pr-buttons.ts';
+import { SW_BYPASS, Session } from './session.ts';
+
+/** F-090-T12: the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11). */
+interface JobView {
+  jobId: string;
+  branch: string;
+  baseBranch: string;
+  worktreePath: string;
+  /** F-191-T19: the commit the diff describes; the Open PR card approves it. */
+  head: string;
+  pr: { number: number; state: string; url: string } | null;
+  checks: { name: string; status: string; conclusion: string }[];
+  comments: { author: string; state?: string; body: string }[];
+  diff: string;
+  changedFiles: string[];
+  docs: { path: string; html: string }[];
+}
+
+/** A running job's stream that broke off is opened again after this long. */
+const AGAIN_MS = 3000;
+
+/**
+ * F-216-T03 (docs/design/F-216/job-panel-v2-1440.png): one coding job: its header, a tick per action, and tabs with the
+ * actions as they happen (🧱 Bricks' action timeline) and the raw output. It follows the job's own stream while it is
+ * open, and adapts to its own width, so it can stand in a list, beside or inside a window. F-090-T12: under the tabs the
+ * job's PR, checks, comments and changes, and its actions, each the owner's card (F-216-T04 moves them into tabs).
+ */
+@Component({
+  selector: 'nerv-job-panel',
+  imports: [BxBadge, BxButton, BxTabs, BxTabPanel, BxTimeline, BxTimelineDetail, BxTimelineTicks, PrButtons],
+  template: `
+    @let j = job();
+    <div class="line">
+      <h3 class="title">
+        @if (icon()) {
+          <span aria-hidden="true">{{ icon() }}</span>
+        }
+        {{ name() }}
+      </h3>
+      <bx-badge class="state" [attr.data-state]="j.state" [tone]="tone()">{{ stateWord() }}</bx-badge>
+      @if (j.state === 'running' && !j.external) {
+        <bx-button variant="secondary" size="sm" data-testid="cj-stop" [ariaLabel]="t().cjStop + ' · ' + name()" (pressed)="act('coding.stop_job', { jobId: j.worktreeJob })">{{ t().cjStop }}</bx-button>
+      }
+      <!-- An agent outside NERV's runner is listed only: no output, stop or follow-up of its own. -->
+      @if (!j.external) {
+        <bx-button class="toggle" variant="ghost" size="sm" [expanded]="open()" [controls]="bodyId()" [ariaLabel]="(open() ? t().cjHide : t().cjShow) + ' · ' + name()" (pressed)="toggled.emit()">{{ open() ? t().cjHide : t().cjShow }}</bx-button>
+      }
+    </div>
+    @if (j.title || j.what) {
+      <p class="what">{{ j.title ?? j.what }}{{ j.pr ? ' · #' + j.pr : '' }}</p>
+    }
+    <p class="meta">{{ lines().who }}</p>
+    @if (lines().cost) {
+      <p class="meta">{{ lines().cost }}</p>
+    }
+    @if (actNote()) {
+      <p class="meta" role="status" data-testid="cj-act-note">{{ actNote() }}</p>
+    }
+    @if (open() && !j.external) {
+      <div class="body" [id]="bodyId()">
+        <bx-timeline-ticks [label]="actionsLabel()" [labels]="words()" [actions]="rows()" (picked)="reveal($event)" />
+        <bx-tabs [label]="name()" [tabs]="tabs()" [(selected)]="tab">
+          <ng-template bxTabPanel="actions">
+            @if (reason()) {
+              <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
+            } @else {
+              @if (earlier()) {
+                <p class="meta" data-testid="cj-earlier">{{ earlierText() }}</p>
+              }
+              @if (rows().length) {
+                <bx-timeline [label]="actionsLabel()" [labels]="words()" [follow]="j.state === 'running'" [actions]="rows()">
+                  <ng-template bxTimelineDetail let-row><pre class="out">{{ detail(row.id) }}</pre></ng-template>
+                </bx-timeline>
+              } @else {
+                <p class="meta">{{ ended() ? t().jpNoActions : t().jpWaiting }}</p>
+              }
+            }
+          </ng-template>
+          <ng-template bxTabPanel="raw">
+            @if (reason()) {
+              <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
+            }
+            <pre class="out raw" role="log" tabindex="0" [attr.aria-label]="t().cjOutput + ' ' + name()" data-testid="cj-output">{{ text() }}</pre>
+            <p class="meta" role="status" data-testid="cj-live">
+              @if (truncated()) {
+                {{ t().cjTruncated }}
+              }
+              {{ ended() ? t().cjEnded : t().cjLive }}
+            </p>
+          </ng-template>
+        </bx-tabs>
+        @if (offersJobActions(j.state)) {
+          <div class="actions" data-testid="cj-actions">
+            @if (view(); as v) {
+              @if (v.pr) {
+                @if (v.pr.state === 'OPEN') {
+                  <button type="button" data-testid="cj-approve" (click)="act('coding.approve_pr', { jobId: j.worktreeJob })">{{ t().cjApprove }}</button>
+                }
+              } @else {
+                <button type="button" data-testid="cj-open-pr" (click)="openPr(v)">{{ t().cjOpenPr }}</button>
+              }
+            }
+          </div>
+          <div class="changes">
+            <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
+            <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
+            <button
+              type="button"
+              data-testid="cj-ask-changes"
+              (click)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
+            >
+              {{ t().cjAskChanges }}
+            </button>
+          </div>
+        }
+        @if (view(); as v) {
+          <dl class="data" data-testid="cj-view">
+            <dt>{{ t().cjPr }}</dt>
+            <dd>
+              @if (v.pr) {
+                <a [href]="v.pr.url" target="_blank" rel="noopener">#{{ v.pr.number }}</a> · {{ v.pr.state }}
+                @if (v.pr.state === 'OPEN') {
+                  <!-- Land, Add to train, Update, Rerun, or Send to an agent on a conflict. -->
+                  <nerv-pr-buttons [repo]="j.repoId" [pr]="v.pr.number" [about]="j.stepId ?? j.jobId" />
+                }
+              } @else {
+                {{ t().cjNoPr }}
+              }
+            </dd>
+            @if (v.checks.length) {
+              <dt>{{ t().cjChecks }}</dt>
+              <dd>
+                @for (c of v.checks; track c.name) {
+                  <span class="check">{{ c.name }}: {{ c.conclusion || c.status }}</span>
+                }
+              </dd>
+            }
+            @if (v.comments.length) {
+              <dt>{{ t().cjComments }}</dt>
+              <dd>
+                @for (c of v.comments; track $index) {
+                  <p class="comment"><strong>{{ c.author }}</strong>{{ c.state ? ' · ' + c.state : '' }}: {{ c.body }}</p>
+                }
+              </dd>
+            }
+            <dt>{{ t().cjChanged }}</dt>
+            <dd>{{ v.changedFiles.length ? v.changedFiles.join(', ') : t().cjNoChanges }}</dd>
+          </dl>
+          @for (d of v.docs; track d.path) {
+            <section class="doc" [attr.aria-label]="d.path">
+              <h4>{{ d.path }}</h4>
+              <div [innerHTML]="d.html"></div>
+            </section>
+          }
+          @if (v.diff) {
+            <pre class="out raw" tabindex="0" [attr.aria-label]="t().cjDiff">{{ v.diff }}</pre>
+          }
+        }
+      </div>
+    }
+  `,
+  styles: `
+    :host {
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-control-bg: var(--panel2);
+      --bx-control-fg: var(--text);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-on-status: var(--brand-fg);
+      --bx-info: var(--accent);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-disclosure-fg: var(--text);
+      --bx-log-max-height: 360px;
+      display: block;
+      container-type: inline-size;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--panel);
+    }
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .title {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .what {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .meta {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    bx-timeline-ticks {
+      margin-block: 8px 12px;
+    }
+    /* The tabs stay on one line in a narrow panel: Bricks' own spacing tokens, tighter. */
+    @container (max-width: 440px) {
+      .body {
+        --bx-tabs-gap: 4px;
+        --bx-tabs-tab-padding: 4px 8px;
+      }
+    }
+    button {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 12px;
+    }
+    button:focus-visible,
+    textarea:focus-visible,
+    .out:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .out {
+      margin: 6px 0;
+      padding: 8px;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .raw {
+      max-height: 320px;
+      overflow: auto;
+    }
+    .actions,
+    .changes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      margin-top: 8px;
+    }
+    .actions:empty {
+      display: none;
+    }
+    .changes label {
+      flex-basis: 100%;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    textarea {
+      flex: 1 1 14rem;
+      min-width: 0;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font: inherit;
+      font-size: var(--control-font, 13px);
+    }
+    .data {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 4px 10px;
+      margin: 8px 0 0;
+      font-size: 13px;
+    }
+    .data dt {
+      color: var(--muted);
+    }
+    .data dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .check {
+      margin-right: 8px;
+    }
+    .comment {
+      margin: 0 0 4px;
+    }
+    a {
+      color: var(--accent);
+    }
+    .doc h4 {
+      font-size: 13px;
+      margin: 8px 0 4px;
+    }
+    .doc ::ng-deep :is(p, ul, h1, h2, h3, h4) {
+      font-size: 13px;
+      color: var(--text);
+      margin: 0 0 4px;
+    }
+    .doc ::ng-deep a {
+      color: var(--accent);
+    }
+  `,
+})
+export class JobPanel {
+  readonly job = input.required<CodingJobSummary>();
+  /** The project's icon, when it is known. */
+  readonly icon = input('');
+  readonly open = input(false);
+  /** The time the header counts to. */
+  readonly now = input.required<number>();
+  readonly toggled = output<void>();
+
+  private readonly session = inject(Session);
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  protected readonly offersJobActions = offersJobActions;
+
+  protected readonly name = computed(() => {
+    const j = this.job();
+    return `${projectName(j.repoId)} ${j.stepId ?? j.jobId}`;
+  });
+  protected readonly bodyId = computed(() => `cj-body-${this.job().jobId}`);
+  protected readonly actionsLabel = computed(() => `${this.t().jpActionsOf} ${this.name()}`);
+  protected readonly lines = computed(() => jobLines(this.job(), this.now(), this.language.lang()));
+  protected readonly words = computed(() => timelineWords(this.language.lang()));
+  protected readonly tone = computed(() => {
+    const state = this.job().state;
+    return state === 'running' ? 'accent' : state === 'completed' ? 'ok' : state === 'failed' ? 'danger' : 'neutral';
+  });
+  protected readonly tabs = computed(() => [
+    { id: 'actions', label: this.t().jpActions },
+    { id: 'raw', label: this.t().jpRaw },
+  ]);
+  protected readonly tab = signal('actions');
+
+  private readonly actions = signal<readonly JobAction[]>([]);
+  protected readonly earlier = signal(0);
+  protected readonly reason = signal('');
+  protected readonly text = signal('');
+  protected readonly truncated = signal(false);
+  protected readonly ended = signal(false);
+  protected readonly view = signal<JobView | null>(null);
+  protected readonly actNote = signal('');
+  protected readonly rows = computed(() => jobRows(this.actions(), this.language.lang()));
+  protected readonly earlierText = computed(() =>
+    (this.earlier() === 1 ? this.t().jpEarlierOne : this.t().jpEarlier).replace('{n}', String(this.earlier())),
+  );
+  private readonly timeline = viewChild(BxTimeline);
+  private stream: AbortController | null = null;
+
+  constructor() {
+    const id = computed(() => this.job().jobId);
+    const follows = computed(() => this.open() && !this.job().external);
+    effect(() => {
+      const jobId = id();
+      const on = follows();
+      untracked(() => {
+        this.stream?.abort();
+        if (on) void this.follow(jobId);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => this.stream?.abort());
+  }
+
+  protected stateWord(): string {
+    const t = this.t();
+    const words = {
+      running: t.cjRunning,
+      completed: t.cjCompleted,
+      cancelled: t.cjCancelled,
+      not_started: t.cjNotStarted,
+      failed: t.cjFailed,
+    };
+    return words[this.job().state];
+  }
+
+  protected detail(id: string): string {
+    return this.rows().find((r) => r.id === id)?.detail ?? '';
+  }
+
+  /** A tick leads to its row, on the Actions tab. */
+  protected reveal(id: string): void {
+    this.tab.set('actions');
+    setTimeout(() => this.timeline()?.reveal(id));
+  }
+
+  /** F-090-T12: an action is proposed to the service; the owner's card decides it ("Waiting for you"). */
+  protected async act(tool: string, args: Record<string, unknown>): Promise<void> {
+    const t = this.t();
+    const job = this.job();
+    try {
+      const r = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({ request: `${tool} ${job.stepId ?? job.worktreeJob}`, tool, args, stage: 'production' }),
+      })) as { outcome: string; reason?: string };
+      this.actNote.set(
+        r.outcome === 'approval'
+          ? t.cjActWaiting
+          : r.outcome === 'grant'
+            ? t.cjActDone
+            : `${t.cjActRefused} ${r.reason ?? ''}`,
+      );
+    } catch (e) {
+      this.actNote.set(`${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
+
+  /** Open PR: the existing coding.push_pr card with the job's branch; merging stays merge-when-green. */
+  protected openPr(v: JobView): void {
+    const job = this.job();
+    void this.act('coding.push_pr', {
+      worktreePath: v.worktreePath,
+      branch: v.branch,
+      baseBranch: v.baseBranch,
+      title: `${job.stepId ?? job.worktreeJob}: coding job ${job.worktreeJob}`,
+      diffSummary: v.changedFiles.join(', ') || 'no changed files',
+      head: v.head,
+    });
+  }
+
+  private async readView(signal: AbortSignal): Promise<void> {
+    try {
+      const v = (await this.session.request(`coding/jobs/${encodeURIComponent(this.job().worktreeJob)}`)) as JobView;
+      if (!signal.aborted) this.view.set(v);
+    } catch {
+      if (!signal.aborted) this.view.set(null);
+    }
+  }
+
+  /** Follows the job from the start of what the service keeps, until it ends or the panel closes. */
+  private async follow(jobId: string): Promise<void> {
+    const controller = new AbortController();
+    const { signal } = controller;
+    this.stream = controller;
+    this.ended.set(false);
+    void this.readView(signal);
+    while (!signal.aborted && !this.ended()) {
+      try {
+        await this.readStream(jobId, signal);
+      } catch {
+        /* The network or the service: asked again below. */
+      }
+      if (!signal.aborted && !this.ended()) await new Promise((done) => setTimeout(done, AGAIN_MS));
+    }
+    if (!signal.aborted) void this.readView(signal);
+  }
+
+  private async readStream(jobId: string, signal: AbortSignal): Promise<void> {
+    const response = await fetch(`/api/coding/jobs/${encodeURIComponent(jobId)}/output`, {
+      headers: { Authorization: 'Bearer ' + this.session.token(), ...SW_BYPASS },
+      signal,
+    });
+    // A job the service no longer keeps has nothing more to say.
+    if (response.status === 404) this.ended.set(true);
+    if (!response.ok || !response.body) return;
+    this.text.set('');
+    this.truncated.set(false);
+    this.actions.set([]);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    for (;;) {
+      const next = await reader.read();
+      if (next.done || signal.aborted) return;
+      const read = readOutputEvents(pending, decoder.decode(next.value, { stream: true }));
+      pending = read.pending;
+      for (const e of read.events) {
+        if (e.event === 'output') {
+          const out = e.data as OutputRead;
+          this.text.update((s) => s + out.text);
+          if (out.truncated) this.truncated.set(true);
+        } else if (e.event === 'actions') this.onActions(e.data as JobActionsRead);
+        else if (e.event === 'end') this.ended.set(true);
+      }
+    }
+  }
+
+  private onActions(read: JobActionsRead): void {
+    // A runner whose stream is not parsed opens on its raw output, and says why there are no actions.
+    if (read.reason && !this.reason()) this.tab.set('raw');
+    this.reason.set(read.reason ?? '');
+    this.earlier.set(read.earlier);
+    this.actions.update((kept) => mergeActions(kept, read));
+  }
+}
