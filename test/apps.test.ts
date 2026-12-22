@@ -687,7 +687,13 @@ test('F-265-T03: the stand-in app answers its health and ends on SIGTERM', posix
       res.resume();
       return (await readHealth(port, 'standin'))?.lastUse;
     };
-    for (const origin of ['https://example.org', 'http://127.0.0.1:4317', 'null', undefined])
+    for (const origin of [
+      'https://example.org',
+      'http://127.0.0.1:4317',
+      `http://localhost:${port}`,
+      'null',
+      undefined,
+    ])
       assert.equal(await ping(origin), health?.lastUse, origin);
     assert.notEqual(await ping(`http://127.0.0.1:${port}`), health?.lastUse);
   } finally {

@@ -21,7 +21,7 @@ const server = createServer((req, res) => {
     res.end(JSON.stringify({ app: id, version, lastUse, busy: false }));
   } else if (req.method === 'POST' && req.url === '/used') {
     // The page's ping: a browser names the page a POST comes from. Another site or port, or no name, is no use.
-    if (req.headers.origin === `http://${req.headers.host}`) lastUse = new Date().toISOString();
+    if (req.headers.origin === `http://127.0.0.1:${port}`) lastUse = new Date().toISOString();
     res.writeHead(204).end();
   } else if (req.method === 'GET' && req.url === '/') {
     // No frame: a hidden one on another site would ping as this page does.
