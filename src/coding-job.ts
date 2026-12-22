@@ -240,12 +240,13 @@ function refuseStepInOtherPr(repoPath: string, branch: string, head: string): vo
   };
   let prs: Listed[];
   try {
-    // Searched by the record, not the step: a title may shorten its later IDs ("B-516-T01, T02").
+    // A title by the record, since it may shorten its later IDs ("B-516-T01, T02"), or another job's branch of the step.
+    const search = `"${step.replace(/-T\d+$/, '')}" in:title OR head:coding/${step.toLowerCase()}-`;
     prs = JSON.parse(
       execFileSync(
         'gh',
         [
-          ...['pr', 'list', '--state', 'all', '--limit', '50', '--search', `"${step.replace(/-T\d+$/, '')}"`],
+          ...['pr', 'list', '--state', 'all', '--limit', '50', '--search', search],
           ...['--json', 'number,title,state,headRefName,mergeCommit,files'],
         ],
         {

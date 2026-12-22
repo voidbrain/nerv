@@ -182,7 +182,7 @@ export function shippedSteps(steps: readonly string[], sources: readonly Shipped
     const parts = /^(.+-T)(\d+)$/.exec(id);
     const shortened = parts
       ? new RegExp(
-          `(?<![A-Za-z0-9-])(?:([A-Za-z0-9-]+):)?${parts[1]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d+((?:\\s*(?:,|/|&|and)\\s*T\\d+)+)(?![A-Za-z0-9])`,
+          `(?<![A-Za-z0-9-])(?:([A-Za-z0-9-]+):)?${parts[1]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d+((?:\\s*(?:,\\s*(?:and|&)?|/|&|\\+|and)\\s*T\\d+)+)(?![A-Za-z0-9])`,
           'g',
         )
       : null;

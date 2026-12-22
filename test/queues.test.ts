@@ -288,6 +288,8 @@ test('B-516-T03: a title that shortens the later IDs ("F-001-T01, T02") names ev
   assert.ok(names('F-001-T02', 'F-001-T01, T02 records'));
   assert.ok(names('F-001-T03', 'F-001-T01, T02 and T03: records'));
   assert.ok(names('F-001-T03', 'F-001-T01/T02/T03 records'));
+  assert.ok(names('F-001-T03', 'F-001-T01, T02, and T03: records'));
+  assert.ok(names('F-001-T02', 'F-001-T01 + T02: records'));
   assert.ok(!names('F-001-T03', 'F-001-T01, T02 records'));
   assert.ok(!names('F-001-T02', 'F-001-T01, T020 records'));
   assert.ok(!names('F-002-T02', 'F-001-T01, T02 records'));

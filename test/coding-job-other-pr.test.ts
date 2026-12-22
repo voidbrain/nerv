@@ -69,7 +69,12 @@ async function approve(prs: Pr[] | null) {
     join(bin, 'gh'),
     `#!/usr/bin/env node
 const a = process.argv.slice(2).join(' ');
-if (a.startsWith('pr list') && ${listed !== undefined}) process.stdout.write(${JSON.stringify(JSON.stringify(listed ?? []))});
+// GitHub's search: words of the title, or the start of the head branch; a branch is not found by the words in it.
+const search = process.argv[process.argv.indexOf('--search') + 1];
+const words = /"([^"]+)" in:title/.exec(search)?.[1];
+const head = /head:(\\S+)/.exec(search)?.[1];
+const found = (p) => (words && p.title.includes(words)) || (head && p.headRefName.startsWith(head));
+if (a.startsWith('pr list') && ${listed !== undefined}) process.stdout.write(JSON.stringify(${JSON.stringify(listed ?? [])}.filter(found)));
 else if (a.startsWith('pr create')) {
   require('node:fs').writeFileSync(${JSON.stringify(created)}, a);
   process.stdout.write('https://example.invalid/org/alpha/pull/661\\n');
@@ -118,7 +123,7 @@ describe(
       ],
       ['open', { number: 646, title: 'fix(F-001-T01): the invented fix', state: 'OPEN' }, /PR #646 .*F-001-T01.*open/],
       [
-        'open, named by its branch only',
+        "open, named by another job's branch only",
         { number: 647, title: 'Invented fix', state: 'OPEN', headRefName: 'coding/f-001-t01-0825b2fd' },
         /PR #647/,
       ],
@@ -156,6 +161,10 @@ describe(
           { number: 603, title: 'F-001-T010: other', state: 'OPEN' },
           { number: 604, title: 'beta:F-001-T01: other', state: 'OPEN' },
         ],
+      ],
+      [
+        "only an agent's branch names the step, not its title (GitHub's search does not find it: a known limit)",
+        [{ number: 606, title: 'Invented fix', state: 'OPEN', headRefName: 'fix/f-001-t01-notes' }],
       ],
       ["the only PR is this branch's own", [{ number: 605, title: 'Invented', state: 'OPEN', headRefName: BRANCH }]],
       ['GitHub does not say', null],
