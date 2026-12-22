@@ -14,7 +14,6 @@
     "src/runtime-planning.ts",
     "src/runtime-approvals.ts",
     "src/misato.ts",
-    "src/rpc.ts",
     "test/gate-unknown-outcome.test.ts",
     "docs/work/tasks/B-542-T01.json"
   ],
