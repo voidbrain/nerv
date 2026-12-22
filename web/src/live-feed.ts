@@ -3,6 +3,7 @@ import {
   DASHBOARD_PARTS,
   healthGlance,
   keyed,
+  onlyTheUpdate,
   readStream,
   sameValue,
   toApproval,
@@ -204,9 +205,11 @@ export class LiveFeed {
       if (sorties) this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
       if (approvals) this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
       if (parts.has('doctor')) {
-        this.health.set(healthGlance(doctor));
-        const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
-        this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
+        if (!onlyTheUpdate(this.session.updating(), this.health(), doctor)) {
+          this.health.set(healthGlance(doctor));
+          const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
+          this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
+        }
         const language = (doctor as { language?: unknown } | null)?.language;
         if (typeof language === 'string') this.language.set(language);
         this.build.set((doctor as { build?: unknown } | null)?.build ?? null);

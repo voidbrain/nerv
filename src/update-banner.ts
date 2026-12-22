@@ -4,6 +4,7 @@ import { updaterView } from './health-view.ts';
 export interface UpdateShown {
   state: string;
   revision: string | null;
+  release?: string;
   at: string;
   step?: string;
   reasons?: string[];
@@ -71,7 +72,7 @@ export function updateBanner(seen: UpdateSeen, now: number, language: 'en' | 'it
   const s = seen.status;
   if (!s) return null;
   const w = WORDS[language],
-    rev = (s.revision ?? '').slice(0, 7);
+    rev = s.release ? `v${s.release}` : '';
   if (s.state === 'running') {
     if (seen.offSince === null)
       return {

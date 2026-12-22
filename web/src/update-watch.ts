@@ -66,7 +66,7 @@ export class UpdateWatch {
     } catch (e) {
       if (this.status()?.state !== 'running') return;
       if (e instanceof RequestError && notReached(e.status)) this.offSince.update((at) => at ?? this.deps.now());
-      else this.clear();
+      else if (e instanceof RequestError && e.status === 401) this.clear();
       return;
     }
     this.offSince.set(null);

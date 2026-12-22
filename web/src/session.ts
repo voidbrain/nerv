@@ -64,7 +64,7 @@ export class Session {
   readonly ended = signal<Ended>('');
   /** B-436-T06: a read waits for a place in the service's full queue. */
   readonly waiting = signal(false);
-  /** F-267-T03: NERV updates itself: a read that does not reach it waits until it is back. */
+  /** F-267-T03: NERV updates itself: a read it cannot answer waits until it is back (not a refusal, 401, 403 or 404). */
   readonly updating = signal(false);
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
@@ -221,7 +221,7 @@ export class Session {
         response.status,
         typeof message === 'string' && message ? message : 'Request failed',
         (response.status === 503 && (data as { waiting?: unknown }).waiting === true) ||
-          (this.updating() && notReached(response.status)),
+          (this.updating() && ![401, 403, 404].includes(response.status)),
       );
     }
     return data;

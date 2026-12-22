@@ -18,6 +18,8 @@ export interface UpdaterStatus {
   state: UpdaterState;
   channel: string;
   revision: string | null;
+  /** F-267-T03: the revision's version as the page's header names it (`1.N`), once the install folder has it. */
+  release?: string;
   /** When this run was handed off (or started from a terminal). */
   startedAt: string;
   /** The last change: the hand-off, a step, or the outcome. */
@@ -55,6 +57,7 @@ function readRaw(home: string): UpdaterStatus | null {
       state: v.state as UpdaterState,
       channel: typeof v.channel === 'string' ? v.channel : 'main',
       revision: typeof v.revision === 'string' ? v.revision : null,
+      ...(typeof v.release === 'string' ? { release: v.release.slice(0, 20) } : {}),
       startedAt: v.startedAt,
       at: v.at,
       ...(typeof v.step === 'string' ? { step: v.step.slice(0, 200) } : {}),
@@ -120,11 +123,27 @@ export function markUpdaterStep(home: string, step: string): void {
   }
 }
 
+/** Best effort, as a step: which version the running update installs. */
+function markUpdaterRelease(home: string, release: string): void {
+  try {
+    const status = readRaw(home);
+    if (status?.state === 'running') write(home, { ...status, release });
+  } catch {
+    /* display only */
+  }
+}
+
 function finish(home: string, input: Omit<UpdaterStatus, 'version' | 'startedAt' | 'at'>): void {
   const now = new Date().toISOString();
   const previous = readRaw(home);
   const same = previous?.state === 'running' && previous.revision === input.revision;
-  write(home, { version: 1, ...input, startedAt: same ? previous.startedAt : now, at: now });
+  write(home, {
+    version: 1,
+    ...input,
+    ...(same && previous.release ? { release: previous.release } : {}),
+    startedAt: same ? previous.startedAt : now,
+    at: now,
+  });
 }
 
 /** The updater's outcome (called with the inbox copy, `writeUpdaterResult`). `started` is not an outcome. */
@@ -237,9 +256,11 @@ export function withUpdaterSteps(
     ...deps,
     ...(deps.fetchRevision
       ? {
-          fetchRevision: (revision: string) => {
+          fetchRevision: async (revision: string) => {
             step(w.fetch(short(revision)));
-            return deps.fetchRevision!(revision);
+            await deps.fetchRevision!(revision);
+            const release = await deps.releaseOf?.(revision).catch(() => null);
+            if (release) markUpdaterRelease(home, release);
           },
         }
       : {}),

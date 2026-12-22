@@ -130,6 +130,15 @@ export function healthGlance(doctor: unknown): HealthGlance {
   return Array.isArray(d.degraded) && d.degraded.length > 0 ? 'degraded' : 'ok';
 }
 
+const WORSE = ['ok', 'degraded', 'issue'];
+/**
+ * F-267-T03: whether a doctor's answer is only NERV's own update at work: its processes stop and start, so an answer
+ * worse than the one before (or than none) says nothing until the update ended. What was wrong before stays shown.
+ */
+export function onlyTheUpdate(updating: boolean, before: HealthGlance, doctor: unknown): boolean {
+  return updating && WORSE.indexOf(healthGlance(doctor)) > Math.max(0, WORSE.indexOf(before));
+}
+
 /** Structural equality for JSON values: what a poll returns. */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;

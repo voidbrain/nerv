@@ -5,7 +5,7 @@
 // when the new version answers, and never over what the owner is writing. No real update runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -30,7 +30,18 @@ test(
     const home = mkdtempSync(join(tmpdir(), 'nerv-f267-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:');
-    Object.assign(store, { setLanguage: async (/** @type {string} */ language) => ({ language }) });
+    // A well base: what is red in this test, the update made red.
+    let brainAlive = true;
+    const doctor = store.doctor.bind(store);
+    Object.assign(store, {
+      doctor: () => ({ ...doctor(), processes: { nervous: true, brainAlive }, degraded: [] }),
+      agenda: () => {
+        if (!brainAlive) throw new Error('nervous agenda timed out after 5000 ms; outcome may be unknown.');
+        return { state: 'off' };
+      },
+      modelUsage: async (/** @type {any} */ before, /** @type {any} */ limit) => store.usage.page(before, limit),
+      setLanguage: async (/** @type {string} */ language) => ({ language }),
+    });
     const token = 'u'.repeat(32);
     let port = 0;
     /** @type {import('node:http').Server} */
@@ -72,7 +83,10 @@ test(
         };
         const noError = async () => {
           const text = await evaluate(`document.body.innerText`);
-          assert.doesNotMatch(text, /not reached|Internal error|Request failed|could not|unreachable/i);
+          assert.doesNotMatch(
+            text,
+            /not reached|Internal error|Request failed|could not|unreachable|timed out|process is down/i,
+          );
         };
         const width = (/** @type {number} */ w, /** @type {number} */ h) =>
           page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
@@ -83,9 +97,12 @@ test(
         await evaluate(`window.before = true`);
         assert.equal(await evaluate(TEXT), '');
         markUpdaterRunning(home, RUN);
+        // As the updater leaves it once the install folder has the new version (withUpdaterSteps).
+        const file = join(home, 'updater-status.json');
+        writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), release: '1.1748' }));
         markUpdaterStep(home, UPDATE_STEPS.en.stop);
         // The stream says it: far sooner than the 30 s look.
-        await until(says('NERV is updating to bbbbbbb: Stopping the service'), 10000);
+        await until(says('NERV is updating to v1.1748: Stopping the service'), 10000);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), CLEAN, 'axe on the running step');
         const colour = `getComputedStyle(document.querySelector('[data-testid="update-banner"]')).borderTopColor`;
@@ -94,6 +111,11 @@ test(
         const calm = await evaluate(colour);
         await shot('1440-1-running');
 
+        // The brain goes first: every section reads a base that is stopping.
+        brainAlive = false;
+        await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
+        await new Promise((done) => setTimeout(done, 2000));
+        await noError();
         await stop();
         await until(says('NERV is off while it updates'), 15000);
         // Long enough for every section's own poll to meet a NERV that is off.
@@ -112,6 +134,10 @@ test(
         markUpdaterStep(home, UPDATE_STEPS.en.verify);
         await start();
         await until(says('Checking that NERV answers'), 15000);
+        // The sections read a base whose brain has not started yet.
+        await new Promise((done) => setTimeout(done, 5000));
+        await noError();
+        brainAlive = true;
         markUpdaterFinished(home, DONE);
         await until(
           `window.before === undefined && document.body.innerText.toLowerCase().includes('connected')`,
@@ -144,7 +170,7 @@ test(
         await shot('390-2-off');
         markUpdaterFinished(home, DONE);
         await start();
-        await until(says('NERV is updated to bbbbbbb.'), 20000);
+        await until(says('NERV is updated'), 20000);
         await until(says('You are writing'), 15000);
         assert.equal(await evaluate(`window.before`), true, 'no reload over what is written');
         assert.equal(await evaluate(`${field}.value`), 'A half-written note');
@@ -160,7 +186,7 @@ test(
         );
         markUpdaterRunning(home, RUN);
         await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
-        await until(says('NERV si aggiorna a bbbbbbb: avviato'), 10000);
+        await until(says('NERV si aggiorna: avviato'), 10000);
         markUpdaterFinished(home, { ...DONE, outcome: 'refused', reasons: ['An invented reason.'] });
         await until(says('An invented reason.'), 10000);
         await shot('390-4-refused');
