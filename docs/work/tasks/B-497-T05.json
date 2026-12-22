@@ -18,7 +18,6 @@
     "src/kaji-link.ts",
     "src/cli.ts",
     "src/executors.ts",
-    "src/store-sorties.ts",
     "test/printer-colour.test.ts",
     "test/blueprint-print.test.ts",
     "test/print-transfer.test.ts",
