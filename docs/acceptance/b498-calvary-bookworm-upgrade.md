@@ -30,9 +30,12 @@ libnode72 raspinfo rpi-eeprom libraspberrypi-bin libwacom2 lxinput lxplug-ptbatt
 
 - 16 GB of 29 are free. `lightdm` runs and the default target is graphical. No Sense HAT board was seen (the owner has not confirmed it yet).
 
+**The fan (B-498-T04).** It was not working on 2026-12-22, before any upgrade: the vendor's script asks `/opt/vc/bin/vcgencmd` for the temperature, that file did not exist, and the script then takes the temperature as 0 and keeps the fan off. The owner added a link to the real program the same day, at about 11:45, and the link answers (`temp=52.1'C`). The script starts the fan only above 80 degrees, and **nobody has seen it start yet**: step 0 tries the fan by hand before the long upgrade.
+
 **What comes back after the upgrade:**
 
-- `cron`: yes, it must be there. Step 4 checks it before the reboot and installs it if it is missing.
+- `cron`: yes, it must be there. Step 4 installs it if it is missing and checks it before the reboot.
+- `vcgencmd`, which the fan needs: its package today, `libraspberrypi-bin`, is removed, and `raspi-utils-core` brings it back at the same place. Steps 4 and 5 check it.
 - `raspberrypi-ui-mods` (the look and the panel of the Raspberry Pi desktop): not before the reboot, and only if the owner wants it. NERV does not need it. Its bookworm version brings two new Wayland desktops and deletes `/etc/X11/xorg.conf.d/99-vc4.conf`, a risk for the DevTerm's own screen. Without it `lightdm` starts a plainer X desktop. Step 5 has the optional lines, to run once everything else is right.
 - `rpi-eeprom`, `raspinfo` and `libraspberrypi-bin`: no. `rpi-eeprom` updates the board's boot chip, which is not wanted here, and `raspi-utils` replaces the tools of the other two.
 - `python3.9-venv`: a Python environment made with 3.9 has to be made again; NERV uses none.
@@ -132,6 +135,44 @@ EOF
 
 Expected: `held in the rehearsal: 10`; for both releases `sources read: 4 of 4` and no `NOT VALID`; `debian-archive-keyring_2021.1.1+deb11u1_all.deb`; no package in a `REMOVED` line that the removal check of step 3 names; no `network-manager`, `raspi-firmware`, `linux-image`, `raspberrypi-…` or `devterm-…` in a `WATCH` line; `== end` as the last line. Paste all of the output into chat and wait for the reply. With `NOT VALID` the lists mean nothing. It is an indication only: the second rehearsal starts from today's system, not from the first upgrade's result, so the removal checks of step 3 decide.
 
+Then check that the system folders are links, which bookworm needs:
+
+```bash
+ls -ld /bin /sbin /lib
+```
+
+Expected: three lines that end with `-> usr/bin`, `-> usr/sbin` and `-> usr/lib` (they did on 2026-12-22). If one does not, stop and tell the agent.
+
+**The fan.** The link is in place since 2026-12-22; it was made with these two commands, which are **not** to be run again:
+
+```text
+sudo mkdir -p /opt/vc/bin
+sudo ln -s /usr/bin/vcgencmd /opt/vc/bin/vcgencmd
+```
+
+(To undo it: `sudo rm /opt/vc/bin/vcgencmd`.) Check that the script now reads a real temperature:
+
+```bash
+sudo /opt/vc/bin/vcgencmd measure_temp
+systemctl is-active devterm-fan-temp-daemon
+sleep 15; sudo journalctl -u devterm-fan-temp-daemon --since '-12 s' --no-pager | grep -c 'not found'
+```
+
+Expected: `temp=` with a number near 50, `active`, and `0`: the script asks every 5 seconds, so without the link the last line would be 2 or 3. If the second line says something else, paste the output and wait. Then hear the fan once, by hand:
+
+```bash
+sudo systemctl stop devterm-fan-temp-daemon
+sudo gpio mode 17 out && sudo gpio write 17 1
+```
+
+Expected: the fan turns. Then give it back to the script, which stops it again while Calvary is below 80 degrees:
+
+```bash
+sudo systemctl start devterm-fan-temp-daemon
+```
+
+If the fan did not turn, do not start the upgrade: tell the agent.
+
 **1. On Calvary: stop the service and take the restorable copies.**
 
 ```bash
@@ -167,7 +208,14 @@ Expected: the archive exists and only its owner can read it (`-rw-------`), and 
 diskutil list physical
 ```
 
-Expected: the second time one more disk is listed, with the card's size and a Linux partition. That is the card: use its number for `N` in every line below. Then:
+Expected: the second time one more disk is listed, with the card's size and a Linux partition. That is the card: use its number for `N` in every line below. The image is as large as the whole card, so check the space on the Mac:
+
+```bash
+diskutil info /dev/diskN | grep 'Disk Size'
+df -h ~
+```
+
+Expected: `Avail` in the second output is at least 5 GB more than the card's size. If it is not, free some space first: a full disk cuts the image short. Then:
 
 ```bash
 diskutil unmountDisk /dev/diskN
@@ -182,6 +230,18 @@ sudo dd if=/dev/rdiskN bs=4m | shasum -a 256
 Expected: `dd` ends with a byte count equal to the card size, and the last two checksums are the same: the image is the card. If they differ, do not go on. The image also holds the base's key and credentials, so it stays in `~/calvary-rollback` (or on a USB stick kept by the owner) until step 6. Put the card back and boot Calvary.
 
 **3. On Calvary: upgrade in place.** Work at Calvary's own screen and keyboard, or over ssh inside `tmux` (`tmux new -s upgrade`; after a lost connection `tmux attach -t upgrade`): an upgrade cut in the middle leaves the system half changed.
+
+**Watch the temperature all the time.** Open a second terminal (or a second `tmux` window: `Ctrl-b`, then `c`) and leave this running:
+
+```bash
+watch -n 5 vcgencmd measure_temp
+```
+
+- Up to 80 degrees: go on. Do not start one of the upgrade commands below above 70: wait until it cools.
+- Above 80: the fan must start by itself within a few seconds. If it does not, turn it on by hand and leave it on until the end of step 3: `sudo systemctl stop devterm-fan-temp-daemon`, then `sudo gpio mode 17 out && sudo gpio write 17 1`.
+- **At 85: stop.** Do not switch off and do not press Ctrl-C: that would cut the upgrade in the middle. Pause it with `sudo pkill -STOP -x dpkg`, and let it go on with `sudo pkill -CONT -x dpkg` once it is below 70. If it does not cool down in ten minutes, tell the agent and leave it paused.
+
+**Questions the upgrade may ask.** "Restart services during package upgrades without asking?": Yes. A page of news in a text viewer (`:` or `END` at the bottom): press `q`. A changed config file: "keep the current version".
 
 NERV started again by itself at the boot. Stop it once more and check that it is stopped:
 
@@ -288,11 +348,19 @@ sudo sed -i 's/bullseye/bookworm/g' /etc/apt/sources.list.d/tailscale.list
 Any other `.off` file stays off: name it in the reply to step 5. Then check `cron`:
 
 ```bash
-dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' cron || sudo apt install cron
+sudo apt install cron
+dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' cron
 systemctl is-enabled cron
 ```
 
-Expected: `ii  cron`, or apt installs it; then `enabled`. Then:
+Expected: apt installs it or says it is already the newest version; then `ii  cron` and `enabled`. With anything else (`rc` means removed), do not reboot: paste the output and wait. Then check that the fan still gets a temperature:
+
+```bash
+dpkg -S /usr/bin/vcgencmd
+sudo /opt/vc/bin/vcgencmd measure_temp
+```
+
+Expected: `raspi-utils-core: /usr/bin/vcgencmd`, then `temp=` with a number. If the file is missing, run `sudo apt install raspi-utils-core` and both lines again. Without a temperature do not reboot: the fan would stay off. Then:
 
 ```bash
 sudo apt update
@@ -323,11 +391,14 @@ uname -r
 node --version
 sudo systemctl is-active ssh
 systemctl is-active dhcpcd networking wpa_supplicant NetworkManager systemd-networkd
+sudo /opt/vc/bin/vcgencmd measure_temp
+systemctl is-active devterm-fan-temp-daemon cron
+sleep 15; sudo journalctl -u devterm-fan-temp-daemon --since '-12 s' --no-pager | grep -c 'not found'
 nerv service start
 nerv doctor
 ```
 
-Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; `active`; then `active` three times and `inactive` twice, so only `dhcpcd` manages the network, as before the upgrade; the service starts (or already runs, since the boot); `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s.
+Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; `active`; then `active` three times and `inactive` twice, so only `dhcpcd` manages the network, as before the upgrade; `temp=` with a number, `active` twice and `0`, so the fan's script reads the temperature; the service starts (or already runs, since the boot); `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s.
 
 **If any result is wrong**, do not clean up and do not go on: paste the output of all the commands and wait. The reply names the repair or the rollback: B when the system is right and only NERV's data is not, A when the system itself is wrong. If Calvary does not boot, or its screen or keyboard does not work, and ssh does not answer either, use rollback A.
 
