@@ -604,9 +604,9 @@ function storedFlag(key: string): boolean {
       position: relative;
       padding-block-start: 1.5rem;
     }
-    /* From 900 px the grid's own gap gives most of that room. */
+    /* From 900 px the grid's own gap gives most of that room, unless a search answer has its line there. */
     @media (min-width: 900px) {
-      .rv-wrap {
+      .rv-wrap:has(> .rv-found:empty) {
         padding-block-start: 0.5rem;
       }
     }
