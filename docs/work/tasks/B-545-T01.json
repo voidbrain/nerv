@@ -6,7 +6,7 @@
   "goal": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, committed 2026-12-22: test/queue-control-reply.test.ts (fails: the answer waits for the supervisor's pass) and test/workshop-river-queue-feedback.browser.mjs (written on #2392's River, not run yet: the Mac was too busy)",
+    "Failing tests first, committed 2026-12-22: test/queue-control-reply.test.ts (fails: the answer waits for the supervisor's pass) and test/workshop-river-queue-feedback.browser.mjs (on #2392's River: all five cases fail in English and in Italian, each for its own reason)",
     "Pause, Stop and Resume answer once the control is stored; the supervisor's pass goes on by itself",
     "The menu changes at the click; the queue's head says NERV works on it until the service answers; a failure is said and the menu goes back",
     "The controls follow the service: read again with the River's other live state (every 30 s) and after a change, so another tab, another device or the service itself shows without a reload",
