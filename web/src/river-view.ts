@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { Router } from '@angular/router';
 import {
   afterNextRender,
   Component,
@@ -16,6 +17,8 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  BxAlert,
+  BxButton,
   BxIconButton,
   BxLandingBoard,
   BxRiver,
@@ -76,7 +79,7 @@ import { stepCategoryWords } from '../../src/live-index-charts.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import { ForecastStore } from './forecast-store.ts';
+import { CONTROL_AFTER, ForecastStore, type QueueControlAction } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
@@ -85,7 +88,7 @@ import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { ChatOpen } from './chat-open.ts';
-import { QueueMenu, type QueueChoice } from './queue-menu.ts';
+import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
@@ -100,6 +103,7 @@ import {
   removeLaterRun,
   runLine,
   runRows,
+  type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
@@ -169,6 +173,8 @@ function storedFlag(key: string): boolean {
   selector: 'nerv-river',
   imports: [
     AssignMenu,
+    BxAlert,
+    BxButton,
     BxIconButton,
     BxLandingBoard,
     BxRiver,
@@ -285,6 +291,24 @@ function storedFlag(key: string): boolean {
       <nerv-queue-menu (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
+      <!-- B-545: what a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
+      <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
+      @if (store.controlsRead() === false) {
+        <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
+      }
+      @for (f of failedControls(); track f.queue) {
+        <bx-alert tone="danger" announce="assertive" data-testid="rv-control-failed">
+          {{ f.words }}
+          <span bx-alert-actions>
+            <bx-button size="sm" data-testid="rv-control-again" (pressed)="control(f.queue, f.action)">{{
+              t().rvTryAgain
+            }}</bx-button>
+            <bx-button size="sm" variant="ghost" data-testid="rv-control-dismiss" (pressed)="store.dismissFailed(f.queue)">{{
+              t().rvDismiss
+            }}</bx-button>
+          </span>
+        </bx-alert>
+      }
       @if (!opened()) {
         <p class="rv-river rv-reading" data-testid="rv-reading" aria-busy="true">{{ t().rvReading }}</p>
       } @else {
@@ -787,7 +811,8 @@ export class RiverView {
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
-  private readonly store = inject(ForecastStore);
+  protected readonly store = inject(ForecastStore);
+  private readonly router = inject(Router);
   private readonly session = inject(Session);
   protected readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
@@ -959,7 +984,18 @@ export class RiverView {
     this.readLive();
     // B-368-T02: the queues, their agents and the landers change while the page is open: read again every 30 s.
     const live = setInterval(() => this.readLive(), LIVE_EVERY_MS);
-    this.destroyRef.onDestroy(() => clearInterval(live));
+    this.destroyRef.onDestroy(() => {
+      clearInterval(live);
+      this.healthReads.forEach(clearTimeout);
+    });
+  }
+
+  /** B-441-T06: each queue's health for its head and its running batch's line. */
+  private readHealth(): void {
+    void this.session
+      .request('queues/health')
+      .then((r) => this.health.set(new Map(((r as { queues?: QueueHealth[] }).queues ?? []).map((h) => [h.queue, h]))))
+      .catch(() => this.health.set(new Map()));
   }
 
   private readLive(): void {
@@ -1011,11 +1047,8 @@ export class RiverView {
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
       });
-    // B-441-T06: each queue's health for its head and its running batch's line.
-    void this.session
-      .request('queues/health')
-      .then((r) => this.health.set(new Map(((r as { queues?: QueueHealth[] }).queues ?? []).map((h) => [h.queue, h]))))
-      .catch(() => this.health.set(new Map()));
+    void this.store.readControls();
+    this.readHealth();
     // F-238-T02: where each done step's PR stands, for the finished batches' landing lines.
     void this.session
       .request('live-index/step-landings')
@@ -1531,13 +1564,22 @@ export class RiverView {
   private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
     const runners = this.runners();
     const health = this.health();
+    const pending = this.store.pending();
     return [
       ...names.map((name, i) => {
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
         const h = health.get(i + 1);
         const meta = [
           ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
-          ...(h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
+          ...(pending.has(i + 1)
+            ? [this.workingWords(pending.get(i + 1)!)]
+            : h
+              ? [
+                  h.causes.includes('card')
+                    ? this.t().rvHealthApproval
+                    : queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso))),
+                ]
+              : []),
         ].join(' · ');
         return meta ? { name, meta } : name;
       }),
@@ -1945,7 +1987,7 @@ export class RiverView {
       later ? 'later' : this.queueOpen(name) ? 'stacked' : 'folded',
       x,
       y,
-      preview ? null : queueControls(settings, queue, this.now, this.store.controls()),
+      preview ? null : this.menuControls(settings, queue),
       run?.model ?? 'default',
       run?.runner ?? 'claude',
     );
@@ -1969,8 +2011,46 @@ export class RiverView {
     else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
     else if (action === 'agent') this.store.keep(changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
     else if (action === 'remove') this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
-    else void this.store.control(n, action);
+    else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
+    else void this.control(n, action);
   }
+  /** B-545: the pass that obeys a control goes on after the answer: the queue's health is read as it ends, too. */
+  protected async control(queue: number, action: QueueControlAction): Promise<void> {
+    await this.store.control(queue, action);
+    this.readHealth();
+    for (const ms of [3_000, 10_000]) this.healthReads.push(setTimeout(() => this.readHealth(), ms));
+  }
+  private readonly healthReads: ReturnType<typeof setTimeout>[] = [];
+  /** B-545: a queue's controls for its menu, a Pause, Stop or Resume on its way shown as done. */
+  private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number): MenuControls {
+    const pending = this.store.pending();
+    const controls = [...pending].reduce<readonly QueueControlState[]>((all, [q, action]) => {
+      const control = CONTROL_AFTER[action];
+      return [...all.filter((c) => c.queue !== q), ...(control ? [{ queue: q, control }] : [])];
+    }, this.store.controls());
+    return {
+      ...queueControls(settings, queue, this.now, controls),
+      known: this.store.controlsRead() === true || pending.has(queue),
+      busy: pending.has(queue),
+      card: this.health().get(queue)?.causes.includes('card') ?? false,
+    };
+  }
+  private workingWords(action: QueueControlAction): string {
+    const t = this.t();
+    return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[action];
+  }
+  protected readonly controlSaid = computed(() =>
+    [...this.store.pending()].map(([q, a]) => `${this.queueName(q)}: ${this.workingWords(a)}`).join('. '),
+  );
+  protected readonly failedControls = computed(() => {
+    const t = this.t();
+    const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed };
+    return [...this.store.failed()].map(([queue, action]) => ({
+      queue,
+      action,
+      words: words[action].replace('{queue}', this.queueName(queue)),
+    }));
+  });
   protected showAll(on: boolean): void {
     this.keepOpenCards(on ? [...this.batches().map((b) => b.label), ...this.boardCards()] : []);
   }

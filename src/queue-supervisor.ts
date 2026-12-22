@@ -188,6 +188,8 @@ export interface QueueStatus {
   wait: string | null;
   /** B-441-T01: the kinds behind `wait`, for the queue health (src/queue-idle.ts). */
   causes: QueueCause[];
+  /** B-545: the approval id of the card behind the cause 'card'. */
+  approval?: string | null;
   waiting: QueueWait[];
 }
 
@@ -509,6 +511,12 @@ export class QueueSupervisor {
    * every pass until the job is marked stopped, so a Stop stored mid-pass or a failed call still stops it.
    */
   async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
+    this.setControl(queue, action);
+    return this.tick();
+  }
+
+  /** B-545: the control stored, without the pass that obeys it. */
+  setControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): void {
     const now = this.deps.now?.() ?? new Date();
     if (queue === 'all') {
       if (action === 'pause') this.store.pauseAll(now);
@@ -525,7 +533,6 @@ export class QueueSupervisor {
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
     else throw new Error('A queue takes pause, stop or resume.');
-    return this.tick();
   }
 
   /** One pass at a time; a tick asked for during a pass runs once after it. */
@@ -1058,7 +1065,19 @@ export class QueueSupervisor {
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
   health(now: Date = this.deps.now?.() ?? new Date()): QueueHealth[] {
-    return queueHealth(this.statuses, this.idleSince, now, this.deps.language());
+    // B-545: a control changed since the last pass is said at once; what that pass knew of the wait is out of date.
+    const statuses = this.statuses.map((s) => {
+      const control = this.store.control(s.queue);
+      return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
+    });
+    return queueHealth(statuses, this.idleSince, now, this.deps.language());
+  }
+
+  /** B-545: the queue waits for the owner's card. */
+  private waitCard(st: QueueStatus, wait: string, approval: string | null): void {
+    st.wait = wait;
+    st.causes = ['card'];
+    st.approval = approval;
   }
 
   private async queuePass(
@@ -1087,8 +1106,7 @@ export class QueueSupervisor {
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
       if (decided === null) {
-        st.causes = ['card'];
-        return void (st.wait = this.words.card);
+        return this.waitCard(st, this.words.card, g.approval);
       }
       st.wait = decided;
       if (!ctx.resaved) return;
@@ -1257,7 +1275,7 @@ export class QueueSupervisor {
     const s = this.store.grants.standing(queue);
     if (s?.state === 'proposed') {
       const decided = this.allowDecided(s, ctx.now);
-      if (decided === null) return void (st.wait = this.words.queueCard);
+      if (decided === null) return this.waitCard(st, this.words.queueCard, s.approval);
       st.wait = decided;
       return ctx.resaved ? this.proposeAllow(queue, ctx) : undefined;
     }
@@ -1453,7 +1471,7 @@ export class QueueSupervisor {
       ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
       : chosen;
     const s = this.store.grants.proposeStanding(queue, choice, ctx.now);
-    if (!s) return void (st.wait = this.words.queueCard);
+    if (!s) return this.waitCard(st, this.words.queueCard, null);
     const args: AllowCard = {
       queue,
       runner: choice.runner,
@@ -1477,7 +1495,7 @@ export class QueueSupervisor {
       });
       if (!res.approvalId) throw new Error(res.reason);
       this.store.grants.setStandingApproval(s.id, res.approvalId);
-      st.wait = this.words.queueCard;
+      this.waitCard(st, this.words.queueCard, res.approvalId);
     } catch (e) {
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuseStanding(s.id, reason, ctx.now);

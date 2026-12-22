@@ -2118,9 +2118,14 @@ export class Runtime implements StoreApi {
   queueControls(): QueueControlRow[] {
     return this.queues().controls();
   }
-  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  /**
+   * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
+   * answer comes once the control is stored; the pass that obeys it goes on by itself.
+   */
   async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
-    await this.queueSupervisor().control(queue, action);
+    const supervisor = this.queueSupervisor();
+    supervisor.setControl(queue, action);
+    void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));
     return this.queueControls();
   }
   private stallLedger?: StallLedger;

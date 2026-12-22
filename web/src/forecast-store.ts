@@ -32,6 +32,17 @@ function legacy(): Partial<ForecastSettings> {
   }
 }
 
+export type QueueControlAction = 'pause' | 'stop' | 'resume';
+
+/** B-545: the control a queue holds after each action. */
+export const CONTROL_AFTER = { pause: 'paused', stop: 'stopped', resume: null } as const;
+
+function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
+  const next = new Map(map);
+  next.delete(key);
+  return next;
+}
+
 /**
  * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, kept sessions),
  * shared by the Timeline and Your turn, so a session kept or moved in one shows in the other at once, and kept in
@@ -63,6 +74,11 @@ export class ForecastStore {
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
+  /** B-545: whether the last read of the controls answered; null until the first one ends. */
+  readonly controlsRead = signal<boolean | null>(null);
+  /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
+  readonly pending = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
+  readonly failed = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
 
@@ -86,16 +102,7 @@ export class ForecastStore {
       })
       .catch(() => this.landingHours.set(null));
     void this.loadNights();
-    void this.session
-      .request('queues/controls')
-      .then((r) => {
-        const v = r as { controls: QueueControlState[]; spend?: { queue: number; usd: number }[] };
-        this.controls.set(v.controls);
-        this.spend.set(v.spend ?? []);
-      })
-      .catch(() => {
-        /* not read: no queue is drawn paused or stopped */
-      });
+    void this.readControls();
     void this.session
       .request('usage')
       .then((r) => {
@@ -187,13 +194,57 @@ export class ForecastStore {
     );
   }
 
-  /** F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93); the controls after it. */
-  async control(queue: number, action: 'pause' | 'stop' | 'resume'): Promise<void> {
-    const r = (await this.session.request('queues/controls', {
-      method: 'POST',
-      body: JSON.stringify({ queue, action }),
-    })) as { controls: QueueControlState[] };
-    this.controls.set(r.controls);
+  /** B-545: counts the changes to the controls, so a read that began before one never lands after it. */
+  private controlChanges = 0;
+
+  /** B-545: each queue's control as the service holds it now; read again while the River is open. */
+  async readControls(): Promise<void> {
+    const before = this.controlChanges;
+    try {
+      const v = (await this.session.request('queues/controls')) as {
+        controls: QueueControlState[];
+        spend?: { queue: number; usd: number }[];
+      };
+      if (before !== this.controlChanges) return;
+      this.controls.set(v.controls);
+      this.spend.set(v.spend ?? []);
+      this.controlsRead.set(true);
+    } catch {
+      if (before === this.controlChanges) this.controlsRead.set(false);
+    }
+  }
+
+  /**
+   * F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93). B-545: `pending` until the
+   * service answers; without an answer the controls are read, and a change that did not happen goes into `failed`.
+   */
+  async control(queue: number, action: QueueControlAction): Promise<void> {
+    if (this.pending().has(queue)) return;
+    this.controlChanges++;
+    this.failed.update((m) => without(m, queue));
+    this.pending.update((m) => new Map(m).set(queue, action));
+    let answered = true;
+    try {
+      await this.session.request('queues/controls', { method: 'POST', body: JSON.stringify({ queue, action }) });
+      const control = CONTROL_AFTER[action];
+      this.controls.update((all) => [
+        ...all.filter((c) => c.queue !== queue),
+        ...(control ? [{ queue, control }] : []),
+      ]);
+    } catch {
+      answered = false;
+    }
+    this.controlChanges++;
+    await this.readControls();
+    const now = this.controls().find((c) => c.queue === queue)?.control ?? null;
+    if (!answered && !(this.controlsRead() && now === CONTROL_AFTER[action]))
+      this.failed.update((m) => new Map(m).set(queue, action));
+    this.pending.update((m) => without(m, queue));
+  }
+
+  /** B-545: the owner closed a queue's failure. */
+  dismissFailed(queue: number): void {
+    this.failed.update((m) => without(m, queue));
   }
 
   keep(next: Partial<ForecastSettings>): void {
