@@ -33,7 +33,7 @@ export interface LandingRow {
   reason: string | null;
   requested: string;
   updated: string;
-  /** B-538-T02: who asked; the owner's answer comes at once. */
+  /** B-538-T02: who asked; the owner is answered at once when the landing needs him. */
   asked_by: 'owner' | 'queue';
 }
 
@@ -292,10 +292,22 @@ export class Lander {
     if (!about.length) return;
     const prs = about.map((r) => r.pr);
     this.endWaits(repo, (pr) => prs.includes(pr));
-    this.addNotice(repo, prs, 1, cause, askedByOwner(about), level ?? (cause === null ? 'info' : 'important'), message);
+    const retries = level === 'debug'; // NERV tries again alone: nothing for the owner to do
+    this.addNotice(
+      repo,
+      prs,
+      1,
+      cause,
+      !retries && askedByOwner(about),
+      level ?? (cause === null ? 'info' : 'important'),
+      message,
+    );
   }
 
-  /** Assumption (coordinator 2026-12-22): the owner who asked is awake, so his answer is sent at once, quiet hours or not. */
+  /**
+   * `asked`: the owner asked for this landing and it was refused, failed or needs him: important, and sent at once also in
+   * quiet hours. One that landed is info and held, as his approved list says (docs/design/telegram-notice-levels.md).
+   */
   private addNotice(
     repo: string,
     prs: number[],
@@ -576,6 +588,6 @@ export class Lander {
     }
     // one PR that did not land has its own line already
     if (landed.length || (ended && rows.length > 1))
-      this.sayEnd(repo, landed, askedByOwner(rows), runNotice(repo, code, landed, back));
+      this.sayEnd(repo, landed, false, runNotice(repo, code, landed, back));
   }
 }
