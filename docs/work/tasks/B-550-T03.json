@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-550-T03",
+  "parent": "B-550",
+  "title": "A CLI job's last message is redacted before it reaches the inbox and the queue",
+  "goal": "A CLI job's last message is redacted before it reaches the inbox and the queue",
+  "status": "ready",
+  "acceptance": [
+    "A failing test first, invented values: a claude, codex, opencode or agy job whose last message, or error output, holds a secret ends with a summary that hides it, whole or cut by the 600-character tail (src/coding-agents.ts)",
+    "The inbox notice, the queue's reason and the job's stored detail take that summary; one test across the join",
+    "A package request and a usage-limit message in the last message are still read as today"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "test/coding-agents.test.ts",
+    "docs/work/records/B-550.md",
+    "docs/work/tasks/B-550-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed, after reading the code. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
