@@ -2,7 +2,7 @@
 // fake A1 stands in for the printer; no test reaches a real one.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,14 @@ import { describe, it } from 'node:test';
 import { builtinTools, execute } from '../src/executors.ts';
 import { KajiLink } from '../src/kaji-link.ts';
 import { createRootKey, Registry, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
-import { PrinterOffline, readBasePrinter, writePrinterAccessCode, type PrinterConnect } from '../src/printer-lan.ts';
+import {
+  printerConnectError,
+  PrinterOffline,
+  readBasePrinter,
+  startLanPrint,
+  writePrinterAccessCode,
+  type PrinterConnect,
+} from '../src/printer-lan.ts';
 import {
   answerPrinterAsk,
   askRemotePrinter,
@@ -22,6 +29,7 @@ import {
 import { Runtime } from '../src/runtime.ts';
 import { OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { CODE, fakePrinter, PRINTER } from './fixtures/fake-printer.ts';
+import { slicedPlate } from './fixtures/print-meshes.ts';
 
 /** A full status report as the A1 sends it (OpenBambuAPI, pushing.pushall), neutral values. */
 const PRINTING = {
@@ -53,7 +61,7 @@ async function withPrinter<T>(
   }
 }
 const offline: PrinterConnect = async () => {
-  throw new PrinterOffline('The printer at 192.168.0.50 did not answer on port 8883.');
+  throw new PrinterOffline('The printer did not answer.');
 };
 
 describe('F-087-T11: the printer reading', () => {
@@ -101,6 +109,60 @@ describe('F-087-T11: the printer reading', () => {
     ]);
     assert.deepEqual(printerFaults({ print_error: 0, hms: [{ attr: 0x05000300, code: 0x00040001 }] }), []);
     assert.equal(printerFaults({ gcode_state: 'PAUSE' }), undefined);
+  });
+});
+
+describe('F-087-T11: why the printer could not be reached is a fixed reason (review of #2385)', () => {
+  const SECRET = /192\.168|00M00A|11X11B|invented|printer\.cer|ab12cd34/;
+  // What Node and the printer may put in an error: the address, the serial, the certificate's name, a path.
+  const raw = [
+    Object.assign(new Error('connect ECONNRESET 192.168.0.50:8883'), { code: 'ECONNRESET' }),
+    Object.assign(new Error('Hostname/IP does not match: CN=00M00A000000000, 192.168.0.50'), {
+      code: 'ERR_TLS_CERT_ALTNAME_INVALID',
+    }),
+    Object.assign(new Error("ENOENT: no such file or directory, open 'C:\\\\invented\\\\printer.cer'"), {
+      code: 'ENOENT',
+    }),
+    new Error('The device at 192.168.0.50 names 11X11B111111111'),
+  ];
+
+  it('a failed connection or certificate never shows the address, the serial, a certificate name or a path', () =>
+    withPrinter(async (home) => {
+      for (const error of raw) {
+        const reading = await readBasePrinter(home, () => Promise.reject(error));
+        assert.equal(reading.state, 'UNREADABLE');
+        assert.ok(reading.why);
+        for (const text of [JSON.stringify(reading), say(reading, 'it'), say(reading, 'en')])
+          assert.doesNotMatch(text, SECRET);
+      }
+    }));
+
+  it('nor does what another base passes on over the Kaji line', () =>
+    withPrinter(async (home) => {
+      const answer = await answerPrinterAsk(['NERV-01'], 'NERV-01', () =>
+        readBasePrinter(home, () => Promise.reject(raw[0]!)),
+      );
+      assert.doesNotMatch(JSON.stringify(answer), SECRET);
+    }));
+
+  it('printer.start fails with a fixed reason too', () =>
+    withPrinter(async (home) => {
+      mkdirSync(join(home, 'prints-out'));
+      const plate = join(home, 'prints-out', 'neutral.gcode.3mf');
+      writeFileSync(plate, slicedPlate(['TPU']));
+      for (const error of raw)
+        await assert.rejects(
+          startLanPrint(
+            { home, gcode3mfPath: plate, material: 'TPU' },
+            { config: PRINTER, accessCode: CODE, connect: () => Promise.reject(error) },
+          ),
+          (e: Error) => !SECRET.test(e.message) && /nothing was sent/.test(e.message),
+        );
+    }));
+
+  it('the real TLS connection to a device that refuses, resets or shows another certificate says no address', () => {
+    for (const error of raw) assert.doesNotMatch(printerConnectError(error).message, SECRET);
+    assert.ok(printerConnectError(Object.assign(new Error('x'), { code: 'EHOSTUNREACH' })) instanceof PrinterOffline);
   });
 });
 
