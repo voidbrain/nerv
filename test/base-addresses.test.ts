@@ -94,29 +94,81 @@ test('F-163-T01: a base may announce only its own address in this tailnet; the r
   await bases.notePeerDashboard('NERV-02', null);
   await bases.notePeerDashboard('NERV-09', `https://nerv-03.${TAILNET}`);
   assert.deepEqual(bases.dashboards().origins, []);
-  assert.ok(log.some((l) => l.includes('NERV-02')));
+  assert.equal(log.length, 4, log.join('\n')); // one line for each reason
   await bases.notePeerDashboard('NERV-02', TWO + ':8443');
   assert.deepEqual(bases.dashboards(), { self: 'NERV-01', origins: [TWO + ':8443'] });
 });
 
-test('F-163-T08: the refused addresses of a base are logged at most once per hour, whatever it announces', async (t) => {
+test('F-163-T08: a refusal is logged at most once per hour for each base and reason', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T09:00:00Z') });
   const log: string[] = [];
   const bases = controller(undefined, async () => registered(), log);
+  let asked = true;
+  bases.setDashboardOrigin(
+    () => ONE,
+    async () => (asked ? tailnet() : undefined),
+  );
   const announce = async () => {
     for (let i = 0; i < 5; i++) await bases.notePeerDashboard('NERV-02', `https://host${i}.example.org`);
     await bases.notePeerDashboard('NERV-02', null);
+    await bases.notePeerDashboard('NERV-02', ONE);
+    await bases.notePeerDashboard('NERV-02', `https://nerv-03.${TAILNET}`);
     await bases.notePeerDashboard('NERV-02', TWO);
+    asked = false;
+    await bases.notePeerDashboard('NERV-02', TWO);
+    asked = true;
+    return log.splice(0);
   };
-  await announce();
+  const each = [
+    'Dashboard address of NERV-02 refused (https://host0.example.org): it is not in this tailnet.',
+    'Dashboard address of NERV-02 refused: it is not a plain https address.',
+    `Dashboard address of NERV-02 refused (${ONE}): it is this base.`,
+    `Dashboard address of NERV-02 refused (https://nerv-03.${TAILNET}): it is not its own.`,
+    `Dashboard address of NERV-02 refused (${TWO}): this base cannot ask Tailscale whose address it is.`,
+  ];
+  assert.deepEqual(await announce(), each);
   t.mock.timers.tick(59 * 60_000);
-  await announce();
-  assert.equal(log.length, 1, log.join('\n'));
+  assert.deepEqual(await announce(), []);
   await bases.notePeerDashboard('NERV-03', ONE);
-  assert.equal(log.length, 2, 'another base has its own hour');
+  assert.deepEqual(log.splice(0), [`Dashboard address of NERV-03 refused (${ONE}): it is this base.`]);
   t.mock.timers.tick(60_000);
-  await announce();
-  assert.equal(log.length, 3);
+  assert.deepEqual(await announce(), each);
+});
+
+test('F-163-T08: a kept address that is no longer the base own is dropped at once, but not when Tailscale cannot be asked', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-base-addresses-'));
+  const known = await tailnet();
+  const moved = new Map(known.addresses).set(`nerv-02.${TAILNET}`, ['100.64.0.9']);
+  const renamed = { ...known, self: 'nerv-01.other99.ts.net' };
+  try {
+    // Whatever the base announces next (the same address, another bad one, a malformed one), the kept one is checked.
+    for (const [names, next] of [
+      [{ ...known, addresses: moved }, TWO],
+      [{ ...known, addresses: moved }, 'https://evil.example.org'],
+      [{ ...known, addresses: moved }, null],
+      [renamed, TWO],
+    ] as const) {
+      let answer: Awaited<ReturnType<typeof tailnet>> | undefined = known;
+      const bases = controller(home, async () => registered());
+      bases.setDashboardOrigin(
+        () => ONE,
+        async () => answer,
+      );
+      await bases.notePeerDashboard('NERV-02', TWO);
+      answer = undefined;
+      await bases.notePeerDashboard('NERV-02', TWO);
+      assert.deepEqual(bases.dashboards().origins, [TWO], 'Tailscale cannot be asked');
+      answer = known;
+      await bases.notePeerDashboard('NERV-02', 'https://evil.example.org');
+      assert.deepEqual(bases.dashboards().origins, [TWO], 'another address is refused, the kept one is still its own');
+      answer = names;
+      await bases.notePeerDashboard('NERV-02', next);
+      assert.deepEqual(bases.dashboards().origins, [], String(next));
+      assert.doesNotMatch(readFileSync(join(home, 'base-dashboards.json'), 'utf8'), /nerv-02/);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('F-163-T08: a base revoked while Tailscale is asked is not written back', async () => {
