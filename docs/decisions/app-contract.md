@@ -1,6 +1,6 @@
 # The app contract: how NERV starts, checks, stops and updates an app (F-265-T02)
 
-Status: **proposed 2026-12-22**, waits for its security review. Nothing is built yet.
+Status: **approved in security review 2026-12-22**, as a design; no code or launchd behaviour is proven by that. F-265-T04, F-265-T07 and F-265-T10 each get a security review of their own.
 
 The owner decided on 2026-12-22, in chat ("launcher ok. can save some space and equal h tho", on the [approved drawing](../design/F-265/README.md)): Hobo is always on; the others stop after 30 minutes without use; each card has an Update button when a newer version exists; only OpenBando opens on the phone. The rest of this page is the agent's design under those decisions.
 
@@ -149,13 +149,13 @@ NERV looks when the page asks for the list, not in the background. It asks launc
 
 Health is read only from launchd's own process: 2 seconds, no redirect followed, 4 KB at most, JSON with exactly the four fields and their types, the right id. Anything else is no answer.
 
-The first row that fits is the state:
+While the phase is `switch` or `try`, the version folder that the rows below check is the new one of the update's record. The first row that fits is the state:
 
 | # | State on the card | Proof | Buttons |
 |---|---|---|---|
 | 1 | Online | A website: a link, never checked, so the word means only "on the web" | Open |
 | 2 | Updating | An update holds the lock and its process lives | none |
-| 3 | Update unfinished | The phase written last is `switch`, `try` or `back`, no process holds the lock, and the new version is not Running ("Update") | Put back |
+| 3 | Update unfinished | The phase written last is `switch`, `try` or `back`, and no process holds the lock. Not in `switch` or `try` when the new version is Running ("Update") | Put back |
 | 4 | Not installed | No launchd file, or no `app.json` in the version folder it names | none |
 | 5 | Changed | The fingerprint or a check of the launchd file fails | Stop, if loaded |
 | 6 | Port in use | Someone other than launchd's process for this label listens on the port, or the port answers and nobody is visible | Stop, if loaded |
@@ -188,7 +188,7 @@ The first row that fits is the state:
 
 **NERV keeps the previous version beside the new one and changes only which one launchd starts.** The app does one thing: it builds its next version into a folder that NERV names. Everything that can break halfway is NERV's own code, so nothing depends on the update code of an app that may be half replaced.
 
-An update runs as a launchd job of its own, `io.nerv.app-update.<id>`, as NERV's own updater does (`src/updater-job.ts`): a NERV restart does not end it. Its launchd file is a fixed text with NERV's Node, NERV's `src/cli.ts` and the id. The job takes the lock and keeps **one record of this update** in NERV's home. The record is always written whole: to a new file, flushed to the disk, renamed, and the folder flushed, before the next action begins. It holds the phase together with everything a way back needs: the old and the new version folder, the full old launchd text, whether the app ran, whether it had a `data` folder, the name of the snapshot, and the name and time for data set aside. So `switch` is never written without them.
+An update runs as a launchd job of its own, `io.nerv.app-update.<id>`, as NERV's own updater does (`src/updater-job.ts`): a NERV restart does not end it. Its launchd file is a fixed text with NERV's Node, NERV's `src/cli.ts` and the id. The job takes the lock and keeps **one record of this update** in NERV's home. The record is always written whole: to a new file, flushed to the disk, renamed, and the folder flushed, before the next action begins. It holds the phase together with everything a way back needs: the old and the new version folder, the full old launchd text, whether the app ran, whether it had a `data` folder, the name of the snapshot, the name and time for data set aside, and the current and previous folder that `apps.json` named. So `switch` is never written without them.
 
 | Phase | What happens | Limit | If it fails, times out or is killed |
 |---|---|---|---|
@@ -205,11 +205,11 @@ An update runs as a launchd job of its own, `io.nerv.app-update.<id>`, as NERV's
 1. The app is stopped. **If it does not stop, `back` ends here**, before any data is touched, and the state stays Update unfinished. An always-on app's launchd file then leaves `LaunchAgents`, so that no login starts it before step 4.
 2. Only for `data: own`: `data`, if there is one, is renamed to the record's set-aside name, unless that name exists already. What the new version saved stays there.
 3. Only for `data: own`: the snapshot is copied to `data.new`, which is renamed to `data`, unless `data` exists already. A half-made `data.new` is thrown away first. If the app had no `data` folder before the update, there is no snapshot and this step does nothing: the old version starts without data, as it was.
-4. The record's old launchd text is put in its place, and the app is started if it ran. Then the phase is `done`, with the old folder still current.
+4. The record's old launchd text is put in its place, `apps.json` gets the current and previous folder of before the update again (a kill in `done` can have changed them), and the app is started if it ran. Then the phase is `done`.
 
 Each step looks at what is there, so `back` can run any number of times and from any point. It needs no code of the app, and the old version's folder was never touched. It has 10 minutes.
 
-- **When the job itself sees the failure**, it runs `back` at once. **After a kill or a restart of the Mac:** in `ask`, `build`, `stop` or `copy` nothing of the installed app has changed, and the next look clears the lock. **If the new version is found Running after a kill in `switch` or `try`** (launchd kept it, or a login started it), the update worked: the card shows Running, and the next action that takes the lock writes `done`. So work the owner did in it is never put aside. Otherwise, in `switch`, `try` or `back`, the state is "Update unfinished", NERV starts nothing for this app, and the owner's tap on Put back runs the same job with `back`. Before the tap counts, the page says what it means: "Back to the version of 12 Dec. What was saved since 22 Dec 14:05 is put aside in <folder>."
+- **When the job itself sees the failure**, it runs `back` at once. **After a kill or a restart of the Mac:** in `ask`, `build`, `stop` or `copy` nothing of the installed app has changed, and the next look clears the lock. **If the new version is found Running after a kill in `switch` or `try`** (launchd kept it, or a login started it), the update worked: the card shows Running, and NERV's first look that finds it so takes the lock and writes `done`. After that, work done in the new version can no longer be put aside. If the Mac restarts before any look, an on-demand app is off and Update unfinished; then the warning below names the date. Otherwise, in `switch`, `try` or `back`, the state is "Update unfinished", NERV starts nothing for this app, and the owner's tap on Put back runs the same job with `back`. Before the tap counts, the page says what it means: "Back to the version of 12 Dec. What was saved since 22 Dec 14:05 is put aside in <folder>."
 - **Nothing is cleared at the end of an update**, so there is no moment without a way back. Two version folders stay: the current and the previous one. The next update deletes in its `ask` phase every other version folder (`~/.<id>/app` too, once it is neither), every `.new` folder, and the snapshots other than the last three. After a `back`, current and previous are what they were before the update; so a `versions/<commit>` left by a failed try is deleted there, and the same commit is built afresh. What was set aside is never deleted by NERV.
 - An app whose data is `elsewhere` gets its old version back and its data as it is; that is why it may only write what the previous version can read.
 - NERV does not count an app's data. An app that wants to say "3 places are missing" says it on its own page; the snapshot is still there.
