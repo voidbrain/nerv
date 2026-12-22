@@ -1,101 +1,261 @@
+// F-257-T01: a sortie that ended on a failed action can be sent again by id. The retry goes through the same checks as
+// any action, always waits on a new card, and the card says that it is a repeat and what is not known about the first
+// try. Invented addresses, pages and messages only; no network.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { OWNER_SOURCE, Store } from '../src/store.ts';
+import { NativeAuth } from '../src/native-auth.ts';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
+import { MISATO_SOURCE, OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 
-// F-257-T01: a sortie that ended action.failed can be re-sent by id, once more per call, never twice at once.
-// Invented addresses and messages only; no network.
-
-function withStore(work: (store: Store) => Promise<void>) {
+async function withStore(work: (store: Store, home: string) => Promise<void>, config: object = {}) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-sortie-retry-'));
+  writeFileSync(join(home, 'config.json'), JSON.stringify(config));
   const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
-  return work(store).finally(() => {
+  try {
+    await work(store, home);
+  } finally {
     store.close();
     rmSync(home, { recursive: true, force: true });
-  });
+  }
 }
 
 const ARGS = { to: 'someone@example.test', subject: 'Invoice', body: 'Neutral.' };
+const mail = (store: Store, send: () => Promise<unknown>) => Object.assign(store, { gmail: { send } });
+const approve = (store: Store, id: string) => settledOutcome(store.decide(id, 'approve', 'owner'));
 
-/** Sends a mail that the executor refuses with `error`, so the sortie ends action.failed. */
-async function failedSortie(store: Store, error: string): Promise<string> {
-  Object.assign(store, { gmail: { send: () => Promise.reject(new Error(error)) } });
-  const sortie = store.ledger.openSortie(OWNER_SOURCE, 'send the invoice mail', 'trusted');
+/** Sends a mail that fails with `error` after the owner's approval, so the sortie ends on a failed action. */
+async function failedMail(store: Store, error = 'fetch failed: socket hang up', source = OWNER_SOURCE) {
+  mail(store, () => Promise.reject(new Error(error)));
+  const sortie = store.ledger.openSortie(source, 'send the invoice mail', 'trusted');
   const card = store.runAction(sortie, { tool: 'gmail.send', stage: 'production', args: ARGS });
-  const decided = store.decide(card.approvalId!, 'approve', 'owner') as { pending?: Promise<unknown> };
-  await decided.pending;
-  assert.ok(store.events(sortie).some((e) => e.kind === 'action.failed'));
+  await approve(store, card.approvalId!);
+  if (source === MISATO_SOURCE) store.ledger.close(sortie, 'failed');
   return sortie;
 }
 
-const retried = (store: Store, sortieId: string) =>
-  store.events(sortieId).find((e) => e.kind === 'sortie.retried')?.payload as
-    { of: string; attempt: number; repeat: boolean } | undefined;
+/** An action written to the ledger as run and failed, for tools whose executor this test does not have. */
+function failedAction(store: Store, tool: string, args: Record<string, unknown>) {
+  const sortie = store.ledger.openSortie(OWNER_SOURCE, `failed ${tool}`, 'trusted');
+  const p = store.ledger.propose(sortie, { tool, args, stage: 'production' });
+  const grant = p.grantId ?? store.ledger.decide(p.approvalId!, 'approve', 'owner').grantId!;
+  store.ledger.authorize(grant, tool, args);
+  store.ledger.finished(sortie, p.actionId, tool, { error: 'It failed.' });
+  store.ledger.close(sortie, 'failed');
+  return sortie;
+}
 
-describe('F-257-T01: re-send a failed sortie by id', () => {
-  it('re-sends the original tool and message as a new attempt linked to the first', async () => {
+const count = (store: Store) => Number(store.db.prepare('SELECT count(*) AS n FROM sorties').get()!.n);
+const link = (store: Store, sortie: string) =>
+  store.events(sortie).find((e) => e.kind === 'sortie.retried')?.payload as object | undefined;
+const waiting = (store: Store, sortie: string) => store.approvals().find((a) => a.card.sortieId === sortie)!.card;
+
+describe('F-257-T01: a failed sortie is sent again', () => {
+  it('as a new sortie linked to the first, with the same action, on a card that says it is a repeat', async () => {
     await withStore(async (store) => {
-      const first = await failedSortie(store, 'SMTP refused the message.');
-      const retry = store.retrySortie(first)!;
+      const first = await failedMail(store);
+      const retry = (await store.retrySortie(first))!;
       assert.notEqual(retry.sortieId, first);
+      assert.equal(retry.outcome, 'approval');
       assert.equal(retry.attempt, 2);
+      assert.equal(retry.repeat, true, 'the mail may have gone before the connection broke');
+      assert.deepEqual(link(store, retry.sortieId), { of: first, attempt: 2, repeat: true });
+      const card = waiting(store, retry.sortieId);
+      assert.equal(card.tool, 'gmail.send');
+      assert.deepEqual(card.args, ARGS);
+      const ref = `S-${first.slice(0, 4).toUpperCase()}`;
+      assert.ok(card.reason.startsWith(`Repeat: attempt 2 of ${ref}, which failed. `), card.reason);
+      assert.match(card.reason, /does not know whether gmail\.send took effect/);
+      assert.doesNotMatch(card.reason, /socket hang up/, 'an error can carry outside text: it stays off the card');
+    });
+  });
+
+  it('an action that only reads is no possible double effect, and still waits on a card', async () => {
+    await withStore(async (store) => {
+      const first = failedAction(store, 'reminders.list', {});
+      const retry = (await store.retrySortie(first))!;
+      assert.equal(retry.outcome, 'approval', 'granted at once the first time, on a card the second');
       assert.equal(retry.repeat, false);
-      assert.ok(retry.approvalId, 'the same gate applies: gmail.send waits for the owner again');
-      const action = store.db.prepare('SELECT tool,args FROM actions WHERE sortie_id=?').get(retry.sortieId) as {
-        tool: string;
-        args: string;
-      };
-      assert.equal(action.tool, 'gmail.send');
-      assert.deepEqual(JSON.parse(action.args), ARGS);
-      assert.deepEqual(retried(store, retry.sortieId), { of: first, attempt: 2, repeat: false });
+      assert.match(waiting(store, retry.sortieId).reason, /^Repeat: attempt 2 of S-.*only reads/);
     });
   });
 
-  it('refuses a second re-send of the same failed sortie', async () => {
+  it('once while the retry waits or after it ran; a failed retry is retried in its turn', async () => {
     await withStore(async (store) => {
-      const first = await failedSortie(store, 'SMTP refused the message.');
-      store.retrySortie(first);
-      assert.throws(() => store.retrySortie(first), /already re-sent/);
-    });
-  });
-
-  it('counts attempts along the chain', async () => {
-    await withStore(async (store) => {
-      const first = await failedSortie(store, 'SMTP refused the message.');
-      const second = store.retrySortie(first)!;
-      const decided = store.decide(second.approvalId!, 'approve', 'owner') as { pending?: Promise<unknown> };
-      await decided.pending;
-      const third = store.retrySortie(second.sortieId)!;
+      const first = await failedMail(store);
+      const second = (await store.retrySortie(first))!;
+      await assert.rejects(store.retrySortie(first), /already sent again/);
+      await approve(store, second.approvalId!);
+      await assert.rejects(store.retrySortie(first), /already sent again/);
+      const third = (await store.retrySortie(second.sortieId))!;
       assert.equal(third.attempt, 3);
-      assert.equal(retried(store, third.sortieId)?.of, second.sortieId);
+      mail(store, () => Promise.resolve({ id: 'sent-1' }));
+      await approve(store, third.approvalId!);
+      assert.equal(store.sortie(third.sortieId)?.status, 'done');
+      await assert.rejects(store.retrySortie(third.sortieId), /Only a failed sortie/);
     });
   });
 
-  it('refuses a sortie that is not in a failed end state, and says nothing for an unknown id', async () => {
+  it('two calls at the same time open one retry', async () => {
     await withStore(async (store) => {
-      Object.assign(store, { gmail: { send: () => Promise.resolve({ id: 'sent-1' }) } });
+      const first = await failedMail(store);
+      const both = await Promise.allSettled([store.retrySortie(first), store.retrySortie(first)]);
+      assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+      assert.equal(count(store), 2);
+    });
+  });
+
+  it('a retry that never ran does not use up the only one: rejected, or refused before its card', async () => {
+    await withStore(async (store) => {
+      const first = await failedMail(store);
+      const second = (await store.retrySortie(first))!;
+      store.decide(second.approvalId!, 'reject', 'owner');
+      const again = (await store.retrySortie(first))!;
+      assert.equal(again.attempt, 2);
+      assert.ok(again.approvalId);
+    });
+    await withStore(async (store) => {
+      const first = failedAction(store, 'coding.start_job', { repoId: 'gone', prompt: 'Neutral.' });
+      await assert.rejects(store.retrySortie(first), /codingRepos/);
+      assert.equal(count(store), 1, 'nothing was opened');
+      await assert.rejects(store.retrySortie(first), /codingRepos/, 'the same reason, not "already sent again"');
+    });
+  });
+
+  it("goes through every action's checks: a lane's start is refused, a click is bound to the tab open now", async () => {
+    await withStore(
+      async (store) => {
+        const lane = failedAction(store, 'coding.start_job', {
+          repoId: 'nerv',
+          laneId: 'L-1',
+          startRef: 'a'.repeat(40),
+        });
+        await assert.rejects(store.retrySortie(lane), /set only by a lane/);
+        const url = 'https://page.example.test/now';
+        store.browserDriver = (() => ({
+          getActiveTab: () => Promise.resolve({ active: true, tabId: 'tab-now', url }),
+        })) as unknown as NonNullable<Store['browserDriver']>;
+        const click = failedAction(store, 'browser.click', {
+          control: 'Skip',
+          tabId: 'tab-old',
+          origin: 'https://page.example.test',
+          url: 'https://page.example.test/old',
+        });
+        const retry = (await store.retrySortie(click))!;
+        const { args } = waiting(store, retry.sortieId);
+        assert.deepEqual([args.control, args.tabId, args.url], ['Skip', 'tab-now', url]);
+      },
+      { browser: { allowedOrigins: ['https://page.example.test'], debugPort: 9333 } },
+    );
+  });
+
+  it("the owner's note on a step is in the prompt once", async () => {
+    await withStore(
+      async (store) => {
+        store.stepNotes().save({ ref: 'nerv:F-001-T02', text: 'Keep it small.' }, new Date('2030-01-05T09:00:00Z'));
+        const { args } = await store.prepareProposal({
+          tool: 'coding.start_job',
+          stage: 'production',
+          args: { repoId: 'nerv', stepId: 'F-001-T02', prompt: 'Work on it.' },
+        });
+        const retry = (await store.retrySortie(failedAction(store, 'coding.start_job', args)))!;
+        assert.deepEqual(waiting(store, retry.sortieId).args, args);
+      },
+      { codingRepos: [{ id: 'nerv', localPath: '/invented/nerv', defaultBranch: 'main' }] },
+    );
+  });
+
+  it("a request Misato planned is the owner's own the second time, so it closes with its card", async () => {
+    await withStore(async (store) => {
+      const first = await failedMail(store, 'It failed.', MISATO_SOURCE);
+      const retry = (await store.retrySortie(first))!;
+      store.decide(retry.approvalId!, 'reject', 'owner');
+      assert.equal(store.sortie(retry.sortieId)?.status, 'failed');
+    });
+  });
+
+  it('refuses what did not end on a failed action, what runs elsewhere and what NERV started; unknown is null', async () => {
+    await withStore(async (store) => {
       const open = store.ledger.openSortie(OWNER_SOURCE, 'still running', 'trusted');
-      assert.throws(() => store.retrySortie(open), /not failed/);
-      const card = store.runAction(open, { tool: 'gmail.send', stage: 'production', args: ARGS });
-      const decided = store.decide(card.approvalId!, 'approve', 'owner') as { pending?: Promise<unknown> };
-      await decided.pending;
-      assert.throws(() => store.retrySortie(open), /not failed/);
-      assert.equal(store.retrySortie('00000000-0000-4000-8000-000000000000'), null);
-      assert.equal(store.db.prepare('SELECT count(*) AS n FROM sorties').get()!.n, 1, 'no sortie was opened');
+      await assert.rejects(store.retrySortie(open), /Only a failed sortie/);
+      store.ledger.close(open, 'failed');
+      await assert.rejects(store.retrySortie(open), /did not end on a failed action/);
+      store.ledger.setExternal([{ name: 'files.write', effect: 'write-external' }]);
+      await assert.rejects(store.retrySortie(failedAction(store, 'files.write', {})), /ask for it again in chat/);
+      const own = store.ledger.openSortie('hyuga', 'a watch', 'trusted');
+      store.ledger.close(own, 'failed');
+      await assert.rejects(store.retrySortie(own), /Only your own requests/);
+      const before = count(store);
+      assert.equal(await store.retrySortie('00000000-0000-4000-8000-000000000000'), null);
+      assert.equal(count(store), before);
     });
   });
+});
 
-  it('marks the retry a repeat when the first attempt may have taken effect', async () => {
-    await withStore(async (store) => {
-      const first = await failedSortie(
-        store,
-        'The executor did not answer in time: outcome unknown — it may still finish; check before retrying.',
-      );
-      const retry = store.retrySortie(first)!;
-      assert.equal(retry.repeat, true);
-      assert.equal(retried(store, retry.sortieId)?.repeat, true);
+describe('F-257-T01 the join: POST /api/sorties/:id/retry through the running service', () => {
+  it('needs the admin token and no body, opens the card, and says what went wrong', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-sortie-retry-route-'));
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    const token = 'f'.repeat(32);
+    const server = makeServer(runtime, token);
+    try {
+      await runtime.ready();
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      const retry = async (id: string, auth: string | undefined = token, body: object = {}) => {
+        const res = await fetch(`${base}/api/sorties/${id}/retry`, {
+          method: 'POST',
+          headers: { ...(auth ? { authorization: `Bearer ${auth}` } : {}), 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, reply: (await res.json()) as Record<string, unknown> };
+      };
+      const failed = await runtime.act({
+        request: 'Move it',
+        tool: 'reminders.update',
+        args: { id: 'no-such-reminder', title: 'Neutral' },
+      });
+      assert.ok(failed.error, 'the first try failed in its executor');
+      const id = failed.sortieId;
+      assert.equal((await retry(id, '')).status, 401);
+      assert.equal((await retry(id, token, { force: true })).status, 400);
+      assert.equal((await retry('00000000-0000-4000-8000-000000000000')).status, 404);
+      const { status, reply } = await retry(id);
+      assert.equal(status, 200);
+      assert.equal(reply.repeat, true);
+      const card = (await runtime.approvals()).find((a) => a.id === reply.approvalId)!.card;
+      assert.match(card.reason, /^Repeat: attempt 2 of S-/);
+      const again = await retry(id);
+      assert.equal(again.status, 400);
+      assert.match(String(again.reply.error), /already sent again/, 'the reason crosses the process line');
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+      await runtime.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('answers 503 where retries are not available, 403 to a read-only client', async () => {
+    await withStore(async (store, home) => {
+      const token = 'f'.repeat(32);
+      const auth = new NativeAuth(home);
+      const server = makeServer(Object.assign(Object.create(store) as Store, { retrySortie: undefined }), token, {
+        native: { auth, fingerprint: '', port: 0, webPort: 0 },
+      });
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/sorties/${'0'.repeat(8)}/retry`;
+      const status = async (bearer: string) =>
+        (await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${bearer}` }, body: '{}' })).status;
+      try {
+        assert.equal(await status(token), 503);
+        assert.equal(await status(auth.claim(auth.issue('Phone').ticket).token), 403);
+      } finally {
+        await new Promise<void>((done) => server.close(() => done()));
+        auth.close();
+      }
     });
   });
 });
