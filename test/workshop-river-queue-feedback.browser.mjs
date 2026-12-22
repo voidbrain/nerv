@@ -19,6 +19,8 @@ const WORDS = {
     resume: 'Resume',
     resuming: /resuming/,
     approval: /waits for your approval/,
+    one: 'waits for your approval',
+    many: 'wait for your approval',
     card: 'Open the card',
     failed: /Q-01.*(could not|not paused)/,
     again: 'Try again',
@@ -30,6 +32,8 @@ const WORDS = {
     resume: 'Riprendi',
     resuming: /riprende/,
     approval: /aspetta la tua approvazione/,
+    one: 'aspetta la tua approvazione',
+    many: 'aspettano la tua approvazione',
     card: 'Apri la carta',
     failed: /Q-01.*non/,
     again: 'Riprova',
@@ -304,6 +308,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`on a phone the River says the state of a queue with no batch (${language})`, { timeout: 120000 }, async () => {
     const w = WORDS[language];
     const queues = [1, 2, 3, 4, 5, 6, 7, 8];
+    let waiting = queues;
     const fixture = await riverMock({
       language,
       clock: CLOCK,
@@ -318,7 +323,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         });
         Object.assign(s, {
           queueHealth: () =>
-            queues.map((queue) => ({
+            waiting.map((queue) => ({
               queue,
               state: 'waiting',
               batch: null,
@@ -358,15 +363,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         }
         assert.ok(empty.length > 0 && empty.length < names.length, `some queues hold no batch: ${empty} of ${names}`);
         await until(`!!${line} && ${line}.checkVisibility()`, 5000);
-        const said = /** @type {string} */ (await evaluate(`${line}.textContent.replace(/\\s+/g, ' ').trim()`));
-        assert.match(said, w.approval);
-        assert.deepEqual(said.match(/Q-\d+/g), empty, 'only the queues without a card to say it');
+        const said = () => evaluate(`${line}.textContent.replace(/\\s+/g, ' ').trim()`);
+        // Only the queues without a card to say it, those with the same state named once together.
+        assert.ok(empty.length > 1, 'several queues hold no batch');
+        assert.equal(await said(), `${empty.join(', ')}: ${w.many}`);
         assert.ok(await evaluate(`${line}.scrollWidth <= ${line}.clientWidth + 1`), 'the line reads whole');
         await evaluate(AXE_SOURCE);
         assert.deepEqual(
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
           { violations: [], undecided: [] },
         );
+        // One queue alone keeps the singular.
+        waiting = [Number(empty.at(-1)?.slice(2))];
+        await fixture.open(b);
+        await until(`!!${line}`, 5000);
+        assert.equal(await said(), `${empty.at(-1)}: ${w.one}`);
       });
     } finally {
       fixture.close();
