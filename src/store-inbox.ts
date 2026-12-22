@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { withSurface } from './inbox-surfaces.ts';
 import { checkHistory, historyPage, type HistoryPage } from './history.ts';
 import type { Ledger } from './ledger.ts';
+import type { NoticeLevel, NoticeLevels } from './notice-levels.ts';
 import type { ReminderKind } from './reminder-time.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { InboxCheckpoint, InboxEntry, InboxPage, Reminder } from './store.ts';
@@ -18,12 +19,17 @@ export interface BriefOptions {
   beforeStop?: boolean;
   /** B-454-T03: kept in the inbox only (kind `brief_inbox`): never pushed, never sent to Telegram. */
   inboxOnly?: boolean;
+  /** F-249-T02: the daily digest: Telegram once, never pushed (owner 2026-12-22). */
+  telegramOnly?: boolean;
+  /** F-249-T02: how much it matters; absent: sent at once. A brief written for a day keeps its own time, never held. */
+  level?: NoticeLevel;
 }
 
 export interface StoreInboxHost {
   readonly db: DatabaseSync;
   readonly ledger: Ledger;
   readonly watch: Watch;
+  readonly noticeLevels: NoticeLevels;
   normalizeRow<T extends { kind?: unknown; end?: string | null | undefined }>(
     row: T,
   ): T & { kind: ReminderKind; end: string | null };
@@ -152,7 +158,9 @@ export class StoreInbox {
       this.host.db
         .prepare('INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,?,?,?,NULL)')
         .run(id, options.inboxOnly ? 'brief_inbox' : 'brief', message, created);
-      if (!options.beforeStop && !options.inboxOnly) this.host.queuePushFirst?.(id, now);
+      const held = day === undefined && this.host.noticeLevels.mark(id, options.level);
+      if (!held && !options.beforeStop && !options.inboxOnly && !options.telegramOnly)
+        this.host.queuePushFirst?.(id, now);
       return { id, created };
     };
     if (day === undefined) return transaction(this.host.db, insert);
@@ -210,9 +218,10 @@ export class StoreInbox {
       const rows = this.host.db
         .prepare(
           `SELECT d.rowid AS sequence,d.id,d.message,d.created,d.kind,a.id AS approvalId,a.expires,a.decision,
-        s.surface AS surfaceJson,s.answer AS answerJson,c.notice AS noticeJson
+        s.surface AS surfaceJson,s.answer AS answerJson,c.notice AS noticeJson,l.held,l.level
         FROM deliveries d LEFT JOIN approval_deliveries n ON n.delivery_id=d.id LEFT JOIN approvals a ON a.id=n.approval_id
         LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id LEFT JOIN delivery_coding_jobs c ON c.delivery_id=d.id
+        LEFT JOIN delivery_levels l ON l.delivery_id=d.id
         WHERE d.rowid>? ORDER BY d.rowid LIMIT ?`,
         )
         .all(after, limit) as {
@@ -227,13 +236,17 @@ export class StoreInbox {
         surfaceJson: string | null;
         answerJson: string | null;
         noticeJson: string | null;
+        held: number | null;
+        level: string | null;
       }[];
       const now = new Date().toISOString();
-      const items: InboxEntry[] = rows.map(({ approvalId, expires, decision, noticeJson, ...item }) => {
+      const items: InboxEntry[] = rows.map(({ approvalId, expires, decision, noticeJson, held, level, ...item }) => {
         const notice = readCodingJobNotice(noticeJson);
         return {
           ...withSurface(item),
           ...(notice ? { notice } : {}),
+          ...(held ? { held: true } : {}),
+          ...(level === 'digest' ? { digest: true } : {}),
           ...(approvalId && expires
             ? { approval: { id: approvalId, expires, pending: decision === null && expires > now } }
             : {}),

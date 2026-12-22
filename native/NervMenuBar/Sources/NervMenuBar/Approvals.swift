@@ -37,9 +37,8 @@ indirect enum ApprovalJSON: Codable {
     }
 }
 
-enum NativeApprovalError: LocalizedError {
+enum NativeApprovalError: Error {
     case invalidPage
-    var errorDescription: String? { "Approval cards unavailable: invalid or oversized response. Refresh to retry." }
 }
 
 struct NativeApproval: Decodable, Identifiable {
