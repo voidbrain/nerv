@@ -8,10 +8,11 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { PR_LIMITS } from '../src/executors.ts';
 import { openPr } from '../src/pr-worker.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
-import { Store } from '../src/store.ts';
+import { OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { removeDir, scope } from './fixtures/teardown.ts';
 
 for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
@@ -207,3 +208,222 @@ test(
     }
   },
 );
+
+/**
+ * A real Store with a repository and a bare remote; each `card` is a finished job's push the owner can approve. A push
+ * waits until its file `go-<job>` exists, so a test says when it ends.
+ */
+async function bench() {
+  const own = scope('pr-worker-bench');
+  const root = own.add(mkdtempSync(join(tmpdir(), 'nerv-b436t03-bench-')), removeDir);
+  const repo = join(root, 'sample');
+  const remote = join(root, 'remote.git');
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+  git('init', '-q', '--bare', '-b', 'main', remote);
+  git('init', '-q', '-b', 'main', repo);
+  git('-C', repo, 'config', 'user.email', 'test@example.invalid');
+  git('-C', repo, 'config', 'user.name', 'Test');
+  writeFileSync(join(repo, 'index.ts'), 'export const value = 1;\n');
+  git('-C', repo, 'add', '.');
+  git('-C', repo, 'commit', '-qm', 'init');
+  git('-C', repo, 'remote', 'add', 'origin', remote);
+  git('-C', repo, 'push', '-q', 'origin', 'main');
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  const fake = (name: string, script: string) => {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  fake(
+    'git',
+    `if [ "$1" = push ]; then job=\${3##*/}; : > '${root}/began-'$job; n=0; while [ ! -e '${root}/go-'$job ] && [ ! -e '${root}/go-all' ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; fi\nexec '${real}' "$@"`,
+  );
+  fake('gh', 'echo https://example.invalid/org/sample/pull/9');
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  own.add(path, (p) => void (process.env.PATH = p));
+  const file = join(root, 'nerv.sqlite');
+  const store = new Store(file);
+  own.add(store, (s) => {
+    if (s.db.isOpen) s.close();
+  });
+  const until = async (what: () => unknown) => {
+    for (let n = 0; n < 200 && !what(); n++) await wait(50);
+    assert.ok(what(), 'waited 10 s for it');
+  };
+  return {
+    store,
+    root,
+    file,
+    until,
+    go: (job: string) => writeFileSync(join(root, `go-${job}`), ''),
+    began: (job: string) => existsSync(join(root, `began-${job}`)),
+    pushed: (job: string) => git('ls-remote', '--heads', remote, `coding/${job}`) !== '',
+    status: (sortieId: string) =>
+      (store.db.prepare('SELECT status FROM sorties WHERE id=?').get(sortieId) as { status: string }).status,
+    ended: (sortieId: string) =>
+      (
+        store.db
+          .prepare(
+            "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('action.done','action.failed') ORDER BY sequence",
+          )
+          .all(sortieId) as { kind: string; payload: string }[]
+      ).map((e) => ({ kind: e.kind, ...(JSON.parse(e.payload) as { error?: string; result?: { prUrl?: string } }) })),
+    /** A push card in a sortie of the owner, or of Misato, which then waits for it. */
+    card: async (jobId: string, source: string = OWNER_SOURCE) => {
+      const job = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId, prompt: 'Bump the value' },
+        [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        async (worktree) => {
+          writeFileSync(join(worktree, 'index.ts'), `export const value = '${jobId}';\n`);
+          git('-C', worktree, 'commit', '-qam', 'bump');
+          return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+        },
+      );
+      const sortieId = store.ledger.openSortie(source, `Open the PR of ${jobId}`, 'trusted');
+      const { approvalId } = store.runAction(sortieId, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: {
+          worktreePath: job.worktreePath,
+          branch: job.branch,
+          baseBranch: 'main',
+          title: 'Bump the value',
+          diffSummary: job.diffSummary,
+          head: git('-C', job.worktreePath, 'rev-parse', 'HEAD'),
+        },
+      });
+      assert.ok(approvalId);
+      if (source === 'misato') store.ledger.note(sortieId, 'misato.waiting', { approvalIds: [approvalId] });
+      return { sortieId, approvalId };
+    },
+    approve: (approvalId: string) => settledOutcome(store.decide(approvalId, 'approve', 'owner')),
+    /** A test that failed half-way leaves no push behind: the next test's would wait for it. */
+    close: async () => {
+      writeFileSync(join(root, 'go-all'), '');
+      await wait(1500);
+      await own.close();
+    },
+  };
+}
+
+test(
+  'B-436-T03: while a push runs, Misato is not told that it ran, and expiry does not fail its sortie',
+  { skip },
+  async () => {
+    const b = await bench();
+    try {
+      const asked = await b.card('asked', 'misato');
+      const answer = b.approve(asked.approvalId);
+      await b.until(() => b.began('asked'));
+      assert.deepEqual(b.store.ledger.resumable(), [], 'its push still runs');
+      b.go('asked');
+      await answer;
+      assert.deepEqual(b.store.ledger.resumable(), [asked.sortieId], 'it goes on with the result');
+
+      const own = await b.card('own');
+      const opened = b.approve(own.approvalId);
+      await b.until(() => b.began('own'));
+      b.store.expire();
+      assert.equal(b.status(own.sortieId), 'open');
+      b.go('own');
+      assert.equal((await opened).error, undefined);
+      assert.equal(b.status(own.sortieId), 'done');
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test(
+  'B-436-T03: a push cut off by a stop is settled as unknown at the next start, so nothing waits for it forever',
+  { skip },
+  async () => {
+    const b = await bench();
+    try {
+      const asked = await b.card('asked', 'misato');
+      void b.approve(asked.approvalId);
+      await b.until(() => b.began('asked'));
+      const next = new Store(b.file); // what the next start reads
+      try {
+        next.expire();
+        assert.deepEqual(next.ledger.resumable(), [asked.sortieId]);
+        assert.deepEqual(
+          b
+            .ended(asked.sortieId)
+            .map((e) => [e.kind, /does not know whether coding\.push_pr took effect/.test(e.error ?? '')]),
+          [['action.failed', true]],
+        );
+      } finally {
+        next.close();
+      }
+      b.go('asked');
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test('B-436-T03: a PR stopped while it waits in line never starts, and is not listed as done', { skip }, async () => {
+  const b = await bench();
+  try {
+    const first = await b.card('first');
+    const second = await b.card('second');
+    const one = b.approve(first.approvalId);
+    const two = b.approve(second.approvalId);
+    await b.until(() => b.began('first'));
+    const stop = b.store.spear(second.sortieId, 'the owner stopped it');
+    assert.deepEqual([stop.revoked, stop.happened], [1, []]);
+    assert.equal(b.store.spear(first.sortieId, 'too late for this one').happened.length, 1);
+    b.go('first');
+    b.go('second');
+    await one;
+    assert.match(String((await two).error), /^Not started: .*Nothing was sent/);
+    assert.deepEqual([b.began('second'), b.pushed('first'), b.pushed('second')], [false, true, false]);
+  } finally {
+    await b.close();
+  }
+});
+
+test('B-436-T03: once the service stops, no waiting PR starts', { skip }, async () => {
+  const b = await bench();
+  try {
+    const first = await b.card('first');
+    const second = await b.card('second');
+    void b.approve(first.approvalId);
+    const two = b.approve(second.approvalId);
+    await b.until(() => b.began('first'));
+    b.store.close();
+    b.go('first');
+    b.go('second');
+    await two;
+    assert.deepEqual([b.began('second'), b.pushed('second')], [false, false]);
+  } finally {
+    await b.close();
+  }
+});
+
+test('B-436-T03: a PR that opens after its time was over is still recorded and followed, once', { skip }, async () => {
+  const b = await bench();
+  const limits = PR_LIMITS.runMs;
+  const followed: string[] = [];
+  Object.assign(b.store, { watchPr: (url: string) => void followed.push(url) });
+  try {
+    PR_LIMITS.runMs = 1000;
+    const { sortieId, approvalId } = await b.card('late');
+    assert.match(String((await b.approve(approvalId)).error), /outcome unknown/);
+    b.go('late');
+    await b.until(() => b.ended(sortieId).length === 2);
+    const [unknown, done] = b.ended(sortieId);
+    assert.deepEqual(
+      [unknown?.kind, done?.kind, done?.result?.prUrl],
+      ['action.failed', 'action.done', 'https://example.invalid/org/sample/pull/9'],
+    );
+    await b.approve(approvalId);
+    assert.deepEqual(followed, ['https://example.invalid/org/sample/pull/9']);
+  } finally {
+    PR_LIMITS.runMs = limits;
+    await b.close();
+  }
+});
