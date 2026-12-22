@@ -2191,7 +2191,10 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
+      // B-436-T06: the queue was full: the page waits and asks again. Only a read: a write may have done part of its work.
+      if (req.method === 'GET' && e instanceof RpcFault && e.code === -32004)
+        reply(503, { error: e.message, waiting: true });
+      else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };
   const server = options.tls
