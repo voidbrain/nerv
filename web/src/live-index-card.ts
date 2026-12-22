@@ -597,6 +597,18 @@ function readSideHidden(): boolean {
       gap: var(--bx-space-2, 8px) var(--bx-space-4, 16px);
       min-width: 0;
     }
+    /* On a wide screen it stays on the title's row, as the mock: the River's toolbar gives up its Find field's
+       width instead of wrapping (river-view). */
+    @media (min-width: 1400px) {
+      .river-head {
+        flex: 1 1 0;
+        flex-wrap: nowrap;
+      }
+      .river-head > .view-tabs,
+      .river-head > bx-filter-chip {
+        flex-shrink: 0;
+      }
+    }
     .wg-split {
       display: grid;
       grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);

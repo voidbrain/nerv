@@ -604,11 +604,41 @@ function storedFlag(key: string): boolean {
       color: var(--text);
       font: inherit;
     }
-    /* The mock's Find field (about 150 px, mock2-1440.png): at 12rem the Italian head wrapped under its title (F-181-T56). */
+    /* The mock's Find field, about 150 px (mock2-1440.png). */
     .rv-input {
       margin: 0;
       inline-size: 9.5rem;
       max-inline-size: 100%;
+    }
+    /* On a wide screen the head is one row whatever the language or font, as the mock: the Find field gives up
+       its width first (to 5rem), the other controls keep theirs. */
+    @media (min-width: 1400px) {
+      .rv-tools {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        flex-wrap: nowrap;
+        white-space: nowrap;
+      }
+      .rv-tools bx-toolbar {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+      }
+      .rv-tools bx-toolbar,
+      .rv-tools bx-toolbar-group {
+        flex-wrap: nowrap;
+      }
+      .rv-tools bx-toolbar-group,
+      .rv-tools nerv-queue-form {
+        flex-shrink: 0;
+      }
+      .rv-tools bx-toolbar-group:first-child {
+        flex: 0 1 9.5rem;
+        min-inline-size: 5rem;
+      }
+      .rv-find,
+      .rv-input {
+        inline-size: 100%;
+      }
     }
     .rv-btn[aria-pressed='true'] {
       border-color: var(--accent);
