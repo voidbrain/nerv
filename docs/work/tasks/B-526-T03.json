@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-526-T03",
+  "parent": "B-526",
+  "title": "No \"was not applied\" notice when a manual update already installed the announced revision",
+  "goal": "No \"was not applied\" notice when a manual update already installed the announced revision",
+  "status": "ready",
+  "acceptance": [
+    "Tests first, with a restart: a manual update spans the apply hour and NERV is back after the 10-minute grace. Main is read before the notice. With nothing newer on main the announced update is dropped without a notice; if main moved on after that update, the newer revision is announced for the next apply hour. If main cannot be read, the update still moves and the owner is told."
+  ],
+  "dependsOn": [
+    "B-526-T01"
+  ],
+  "resources": [
+    "src/update-scheduler.ts",
+    "test/update-scheduler.test.ts",
+    "docs/guides/updates.md",
+    "docs/work/records/B-526.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
