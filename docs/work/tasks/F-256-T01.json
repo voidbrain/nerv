@@ -23,12 +23,13 @@
   "id": "F-256-T01",
   "title": "Design note: what a schedule is, which jobs it runs, its limits and missed runs",
   "goal": "Design note: what a schedule is, which jobs it runs, its limits and missed runs",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-21 in chat: \"one general schedule yes\" (asked: a general schedule for every Misato job, or for code jobs only)",
     "docs/design/F-256.md: a schedule names a Misato job (chat task, keeper check, code job, reminder that does work) and when it runs (once, daily, weekly, at a time, Europe/Rome); every run is a normal job inside the keeper limits the owner set on 2026-12-21 (no start past 90 % of a subscription's five-hour window, paid API stops at 5 dollars a day) and the owner hours and night window",
     "It says what happens to a missed run (service down, limits reached: run once when possible or skip, never catch up a backlog), who may create one (the owner in chat or the ⋯ menu; never content Misato reads), how the owner sees, pauses and deletes them, and how the existing fixed timers (reminders, morning brief, chronicle, auto-update, coordinator refresh) relate: kept as they are or moved onto it",
-    "Ends with the owner's open questions in plain words, each with a recommended answer"
+    "Ends with the owner's open questions in plain words, each with a recommended answer",
+    "2026-12-22, written: docs/design/F-256.md. It finds that a watch (F-026) already runs a Misato request at a daily time from config.json, so a schedule grows out of it instead of adding a second scheduler. Two assumptions: NERV has no \"owner hours\" setting, so the hours are its quiet hours; the 90 % rule is not in the code yet and is one function shared with F-192-T04. Adding a schedule from the ⋯ menu is in no step: question 5 asks. Not reviewed yet."
   ],
   "dependsOn": [],
   "resources": [
