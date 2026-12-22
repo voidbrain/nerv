@@ -264,6 +264,16 @@ test(
         relay: (text, cards) => lb.relay({ text, cards }),
       },
     });
+    // B-329-T02: the ports were picked free above and are bound only by the links' start(); on a busy runner another
+    // test's server took one meanwhile, the listen failed silently and the relay never reached Aoba.
+    const intruder = httpServer((_req, res) => {
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((done) => {
+      intruder.once('error', () => done());
+      intruder.listen(pa, '127.0.0.1', done);
+    });
     try {
       await la.start(60_000);
       await lb.start(60_000);
@@ -389,6 +399,7 @@ test(
       await aoba.stop();
       await la.stop();
       await lb.stop();
+      if (intruder.listening) await new Promise<void>((done) => intruder.close(() => done()));
       sa.close();
       sb.close();
       await botA.close();
