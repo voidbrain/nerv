@@ -235,10 +235,11 @@ export interface DecideResult {
   decision: string;
   result?: unknown;
   error?: string;
+  unknown?: true;
   pending?: Promise<RunOutcome>;
 }
-/** What a granted executor came to. */
-export type RunOutcome = { result: unknown } | { error: string };
+/** What a granted executor came to. `unknown` (B-552): it ran and its result was lost, so it may have taken effect. */
+export type RunOutcome = { result: unknown } | { error: string; unknown?: true };
 /** Waits for an executor that answers later and folds its result or error into the reply (F-089-T06). */
 export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }>(
   value: T,
