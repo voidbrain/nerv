@@ -195,7 +195,7 @@ describe('F-090-T10 redaction', () => {
     assert.equal(redactOutput(`{"token": "${x}`), '{"token": "[redacted]');
   });
 
-  it('B-550-T02: a value on the line after its name is hidden in the live output too', () => {
+  it('B-550-T05: a value on the line after its name is hidden in the live output too', () => {
     for (const [name, value] of [
       ['password:', x],
       ['api_key =', x],
@@ -203,6 +203,8 @@ describe('F-090-T10 redaction', () => {
       ['token', x],
       ['INVENTED_SECRET=', x],
       ['"token":', `"${x}"`],
+      ['"token"', `: "${x}"`],
+      ['password', `= ${x}`],
     ] as const) {
       const text = `start\n${name}\n${value}\nafter\n`;
       const out = new JobOutput();
@@ -216,7 +218,7 @@ describe('F-090-T10 redaction', () => {
     assert.equal(prose.read(0).text, 'the next token\nis a word\n');
   });
 
-  it('B-550-T02: a JSON value with a quote in it is hidden to its end', () => {
+  it('B-550-T05: a JSON value with a quote in it is hidden to its end', () => {
     const text = JSON.stringify({ password: `ab"${x}`, other: 'shown' });
     assert.equal(redactOutput(text), '{"password":"[redacted]","other":"shown"}');
   });
@@ -237,6 +239,26 @@ describe('F-090-T10 redaction', () => {
       const start = performance.now();
       redactOutput(part.repeat(200_000 / part.length));
       assert.ok(performance.now() - start < 1000, JSON.stringify(part));
+    }
+  });
+
+  it('B-550-T05: odd text in the live output is read at once, in large chunks and line by line', () => {
+    for (const part of [
+      'token\n',
+      'password:\n',
+      '"token":\n',
+      'Bearer\n',
+      'TOKEN=\n',
+      '-----BEGIN PRIVATE KEY-----"\n',
+      '-----BEGIN PRIVATE KEY-----",\n',
+    ]) {
+      const text = part.repeat(Math.ceil(48_000 / part.length));
+      for (const chunks of [text.match(/[^]{1,8000}/g)!, [text], text.slice(0, 12_000).split(/(?<=\n)/)]) {
+        const out = new JobOutput();
+        const start = performance.now();
+        for (const chunk of chunks) out.append(chunk);
+        assert.ok(performance.now() - start < 1000, `${JSON.stringify(part)} in ${chunks.length} chunks`);
+      }
     }
   });
 });
