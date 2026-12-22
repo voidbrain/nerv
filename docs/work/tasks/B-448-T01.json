@@ -12,7 +12,9 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job-notice.ts",
+    "docs/work/tasks/B-448-T01.json",
+    "docs/work/records/B-448.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,6 +35,10 @@
   },
   "category": "code",
   "prs": [
+    {
+      "pr": 2395,
+      "note": "finished after the sweep of 2026-12-22"
+    },
     {
       "pr": 1941,
       "note": "record and fix"

@@ -6,13 +6,24 @@
   "goal": "A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit",
   "status": "implemented",
   "acceptance": [
+    "Corrected 2026-12-22 (review of #2395), replaces 'when no other reading exists' in the header line below: the newer of the last Codex reading and the limit failure is shown, because a reading hours old hid a limit hit minutes ago; with no known reset it says 'reset unknown', no share used, for at most 5 hours or until a later Codex job gets through.",
     "When a codex job ends with a usage-limit error (codex exec JSON: an \"error\" or \"turn.failed\" event whose message says the usage limit is hit), the job is recorded as failed with cause limit, not \"completed\"; the queue holds with a limit cause and offers the switch to another runner with room (F-221-T02), never restarting the same runner every ~30 min; a failing test first with an invented codex JSON stream",
     "The Codex reading in the header (B-439) takes the limit from that failure when no other reading exists",
     "2026-12-22 (sweep #2391), kept implemented: #2328 merged on green CI: the failed job, its cause and the switch card (F-221-T02) are wired; missing: the second acceptance line, the header's Codex reading taken from that failure, is not built."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/usage-allowance.ts",
+    "src/queue-grants.ts",
+    "src/server.ts",
+    "src/runtime.ts",
+    "src/runtime-api.ts",
+    "src/store.ts",
+    "web/src/usage-rings.ts",
+    "web/src/i18n.ts",
+    "test/codex-limit-reading.test.ts",
+    "docs/work/tasks/B-512-T01.json",
+    "docs/work/records/B-512.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,6 +47,10 @@
     "workshop-and-planning"
   ],
   "prs": [
+    {
+      "pr": 2395,
+      "note": "finished after the sweep of 2026-12-22"
+    },
     {
       "pr": 2328,
       "note": "opened by NERV"

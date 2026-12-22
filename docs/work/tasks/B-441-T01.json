@@ -12,7 +12,10 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts",
+    "test/queue-stuck-card.test.ts",
+    "docs/work/tasks/B-441-T01.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,6 +36,10 @@
   },
   "category": "code",
   "prs": [
+    {
+      "pr": 2395,
+      "note": "finished after the sweep of 2026-12-22"
+    },
     {
       "pr": 1897,
       "note": "record"

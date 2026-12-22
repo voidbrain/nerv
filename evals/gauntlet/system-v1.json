@@ -579,6 +579,31 @@
         "web/",
         "test/workshop-river-landing-board.browser.mjs",
         "test/workshop-river-landing-read.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-m",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-m",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
         "test/workshop-river-returns.browser.mjs",
         "test/workshop-river-steady.browser.mjs",
         "test/fixtures/browser.mjs"

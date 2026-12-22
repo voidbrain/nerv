@@ -163,7 +163,13 @@ test('canLeaveMachine and Runtime.useSeatPool block local-only and tainted data 
   }));
   const cloudUrl = await cloud.start();
   const home = mkdtempSync(join(tmpdir(), 'nerv-pool-runtime-'));
-  writeFileSync(join(home, 'config.json'), JSON.stringify({}));
+  // B-497-T07: only a granted tool reaches the gate, so both are grants of an invented MCP server that is never started.
+  const grant = { server: 'custom', effect: 'irreversible', eva: '02', fingerprint: '0123456789abcdef' };
+  const tools = {
+    mcp: [{ id: 'custom', command: 'node', args: [] }],
+    grants: ['private', 'external'].map((tool) => ({ ...grant, tool })),
+  };
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ tools }));
   writeFileSync(join(home, 'scrolls.json'), JSON.stringify(policy), { mode: 0o600 });
   writeSeatKey(home, 'cloud-1', 'key-1234567890');
   const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);

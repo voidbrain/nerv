@@ -501,7 +501,18 @@
       "id": "browser-workshop-l",
       "files": [
         "test/workshop-river-landing-board.browser.mjs",
-        "test/workshop-river-landing-read.browser.mjs",
+        "test/workshop-river-landing-read.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-m",
+      "files": [
         "test/workshop-river-returns.browser.mjs",
         "test/workshop-river-steady.browser.mjs"
       ],
