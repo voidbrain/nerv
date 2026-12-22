@@ -39,6 +39,23 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     },
   );
 
+  it('B-516-T04: an open list cut at 50 is reported unread, not read as if whole', async () => {
+    const full = JSON.stringify(
+      Array.from({ length: 50 }, (_, i) => ({
+        number: i + 1,
+        title: `B-001-T01: invented ${i}`,
+        body: '',
+        headRefName: 'x',
+        files: [{ path: 'src/a.ts' }],
+      })),
+    );
+    const reader = new ShippedReader(async () => full);
+    const { sources, unread } = await reader.readOpen(['alpha']);
+    assert.deepEqual(sources, []);
+    assert.equal(unread.length, 1);
+    assert.match(unread[0]!.why, /cut at 50/);
+  });
+
   it('keeps a failed read for a while, then reads again', async () => {
     let calls = 0;
     let now = 1_000_000;
