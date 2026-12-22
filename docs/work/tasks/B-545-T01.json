@@ -19,12 +19,19 @@
   "dependsOn": [],
   "resources": [
     "web/src/i18n.ts",
+    "web/src/forecast-store.ts",
+    "web/src/queue-menu.ts",
     "src/queue-supervisor.ts",
     "src/queue-idle.ts",
     "src/needs-view.ts",
     "test/queue-control-reply.test.ts",
     "test/workshop-river-queue-feedback.browser.mjs",
-    "docs/work/records/B-545.md"
+    "docs/work/records/B-545.md",
+    ".github/workflows/ci.yml",
+    "docs/test-capability-index.md",
+    "evals/gauntlet/runners.json",
+    "test/evaluation-runner.test.mjs",
+    "test/gauntlet.test.mjs"
   ],
   "capabilities": [
     "bounded-edit"
