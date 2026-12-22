@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-174-T24",
+  "parent": "F-174",
+  "title": "Saved SSH hosts: read from ~/.ssh/config, the list and its settings page",
+  "goal": "Saved SSH hosts: read from ~/.ssh/config, the list and its settings page",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-19 in chat: \"ok\" to all five answers of docs/decisions/coding-remote-hosts.md, whose sections 1, 2 and 7 this step builds: each non-wildcard Host of ~/.ssh/config is offered, the owner picks which to save with a label, at most 8. NERV stores label and alias only, in its own SQLite: no key, passphrase or password. FTP and FTPS are refused",
+    "A failing test first, with an invented config file; nothing of the hosts goes to Git, the Kaji line, other bases or, beyond the label, the ledger; Italian and English; axe clean; 390 px; the host picker comes from Bricks"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
