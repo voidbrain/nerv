@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 12 | 3 | 45 | 34 |
+| **This week** | 12 | 3 | 49 | 34 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 134 | 181 |
+| **Open** | 134 | 185 |
 | **Require Human 🧑** | 26 | 14 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1068.5 h agent + 33.5 h owner across 710 open steps of 130 features and 138 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 1074.75 h agent + 33.75 h owner across 718 open steps of 130 features and 142 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -159,6 +159,55 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-16 |
 | Verification | Pending |
 | Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### <a id="f-249"></a>[✨ F-249](#top)
+
+**Telegram notice levels: only very important messages reach the phone**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0.25 h | — | [B-543-T01](#b-543-t01), [F-260-T03](#f-260-t03) | 🤖 | — | — |
+
+💻 **→** Next: F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-19: too many Telegram notifications; wants levels, set to only very important messages. /log only sets the trace detail of chat replies, not proactive notices; B-446 (quiet-hours digest), B-450 (notices by outcome) and F-102 (quiet hours) do not filter by importance |
+| **Reproduce** | During a day with 4 queues running, count the Telegram messages NERV sends unasked: queue and coding-job notices, landings, idle notices, alerts; most are not ones the owner must act on |
+| **Check** | Each proactive Telegram notice has a level; with the owner's setting at 'important' only the important ones are sent at once, the rest wait for the daily digest or the dashboard; a test per level |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-249-t02"></a>F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard | — | 0 h | 0.25 h | Implemented; verification pending | — | [B-543-T01](#b-543-t01), [F-260-T03](#f-260-t03) | companion-and-phone | 🤖 | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) made ready with the owner's levels; [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.25 h | 1 of 2 completed | | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | Completed | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) recorded |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-249.md) · [Notes](work/notes/F-249/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-249-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) recorded · F-249-T02: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) made ready with the owner's levels; [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
 
 </details>
 
@@ -2214,55 +2263,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
-
-</details>
-
----
-
-### <a id="f-249"></a>[✨ F-249](#top)
-
-**Telegram notice levels: only very important messages reach the phone**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard (Ready).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-19: too many Telegram notifications; wants levels, set to only very important messages. /log only sets the trace detail of chat replies, not proactive notices; B-446 (quiet-hours digest), B-450 (notices by outcome) and F-102 (quiet hours) do not filter by importance |
-| **Reproduce** | During a day with 4 queues running, count the Telegram messages NERV sends unasked: queue and coding-job notices, landings, idle notices, alerts; most are not ones the owner must act on |
-| **Check** | Each proactive Telegram notice has a level; with the owner's setting at 'important' only the important ones are sent at once, the rest wait for the daily digest or the dashboard; a test per level |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
-|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-249-t02"></a>F-249-T02 — Send only important Telegram notices at once; the rest go to the digest and the dashboard | — | 0 h | 3 h | Ready | companion-and-phone | 🤖 | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) made ready with the owner's levels |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 1 of 2 completed | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-249-t01"></a>F-249-T01 — List every proactive Telegram notice with a proposed level; the owner picks which are very important | — | 0 h | Completed | [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) recorded |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-249.md) · [Notes](work/notes/F-249/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-249-T01: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) recorded · F-249-T02: [PR #2098](https://github.com/voidbrain/nerv/pull/2098) recorded; [PR #2361](https://github.com/voidbrain/nerv/pull/2361) made ready with the owner's levels. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-19 |
-| Verification | Pending |
-| Reviewed | 2026-12-19 |
 
 </details>
 
@@ -7716,6 +7716,132 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-543"></a>[🐞 B-543](#top)
+
+**The Mac menu bar app stops showing notifications at the first alert, coding-job or long notice**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h agent + 0.25 h owner | [F-249-T02](#f-249-t02) | — | 🤖 | ⏳ 🧑‍🔧 | — |
+
+💻 **→** Next: B-543-T01 — Accept every inbox kind, alert ids and long texts in the Mac app's notifications (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-22, found while building F-249-T02: NotificationEngine.consume (native/NervMenuBar/Sources/NervMenuBar/Notifications.swift) refuses a whole inbox page when one item has a kind other than reminder, brief or approval, an id that is not a UUID (alerts use alert-<hash>), or more than 500 characters. The saved position then never moves past that item, so no later notification is shown. Reproduced 2026-12-22 in a test with the real store and server and invented notices; not seen in the owner's app. |
+| **Reproduce** | Give the app's NotificationEngine a page with an alert, coding_job, alert_inbox or brief_inbox item, or a brief over 500 characters: consume throws invalidPage and the checkpoint stays where it was. F-249-T02 lets held notices of any kind or length and the daily digest pass, but an alert's id is still refused |
+| **Check** | The app shows a banner for every notice sent at once, alerts and coding jobs included, cuts a long one, shows none for inbox-only items, and moves on; a Swift test per kind |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-543-t01"></a>B-543-T01 — Accept every inbox kind, alert ids and long texts in the Mac app's notifications | — | 0 h | 0.25 h | Implemented; verification pending | [F-249-T02](#f-249-t02) | [B-543-T02](#b-543-t02), [B-543-T03](#b-543-t03), [B-543-T04](#b-543-t04) | companion-and-phone | 🤖 | [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded |
+| 🟢 Small | <a id="b-543-t04"></a>B-543-T04 — The Mac app reads the inbox even when it rejects an approval card | — | 0 h | 0.25 h | Implemented; verification pending | [B-543-T01](#b-543-t01) | [B-543-T02](#b-543-t02) | companion-and-phone | 🤖 | [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded |
+| 🟢 Small | <a id="b-543-t02"></a>B-543-T02 — Owner: install the new Mac app build once, with notifications off, then turn them on | — | 0 h | 0 h agent + 0.25 h owner | Planned | [B-543-T01](#b-543-t01), [B-543-T04](#b-543-t04) | — | companion-and-phone | ⏳ 🧑‍🔧 | — |
+| 🟡 Medium | <a id="b-543-t03"></a>B-543-T03 — Run the Mac app's notification tests on pull requests, on Linux | — | 0 h | 1.5 h | Planned | [B-543-T01](#b-543-t01) | — | ci-and-tests | ⏳ 🤖 | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2 h agent + 0.25 h owner | 0 of 4 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-543.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-543-T01: [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded · B-543-T04: [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-544"></a>[🐞 B-544](#top)
+
+**An owner notice whose inbox write fails is only logged for queues and the update check, never tried again**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-544-T01 — Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once (Planned).
+
+| | |
+|---|---|
+| **Issue** | Queue notices (src/queue-supervisor.ts notify, the GitHub hold's included) and the daily update check (src/cli.ts) send through runtime.notice without waiting for it: a failed inbox write is logged, the sender takes the notice as said, and the owner never gets it. Found in the review of F-249-T02, which fixed the same for the synchronous senders of src/failure-tracker.ts |
+| **Reproduce** | Make the inbox insert fail once (a trigger that aborts) while a queue gets stuck or a GitHub hold passes 2 hours: the log has the error, and no later pass writes the notice |
+| **Check** | A test where the inbox write fails once: the next pass writes the notice, once |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-544-t01"></a>B-544-T01 — Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once | — | 0 h | 1.5 h | Planned | updates-and-reliability |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-544.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-545"></a>[🐞 B-545](#top)
+
+**The River does not follow Pause, Stop and Resume: no feedback, old menu, failures unsaid**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-545-T01 — Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card (Ready).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-22 15:48 on the live River: "resume but did not work. or did not feedback. resume still visible after first click". 15:52, with Q-04 stopped at 15:49:47 and the open page still showing it as running: "i see pause and stop. no resume or run". The pause was in fact removed at once and a queue card was made at 15:47:56, but the page said nothing. Read in the code (0d80dde77 and #2392 alike, web/src/forecast-store.ts is the same file in both): (1) the page changes the menu only when the POST answers, and the answer waits for the supervisor's whole pass (QueueSupervisor.control returns tick(); Runtime.queueControl awaits it), which reads the live index and makes the queue's card; (2) a failed POST is dropped (void this.store.control); (3) the controls are read once, when the page loads, never again, though the River reads its other live state every 30 s; (4) a failed read is swallowed and drawn as no queue paused or stopped; (5) a queue whose queue.allow card waits has no cause 'card' (queue-supervisor.ts underGrant sets only the wait text), so its head says just 'waiting'. |
+| **Reproduce** | node --test test/queue-control-reply.test.ts (the late answer). Then npm run build and node --test test/workshop-river-queue-feedback.browser.mjs (the page). By hand: open the River in two tabs, stop a queue in one, read its menu in the other. |
+| **Check** | Both tests pass, en and it. On the live River: Resume changes the menu at once, the head says it resumes, then that it waits for the owner's approval, and the menu opens the card. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-545-t01"></a>B-545-T01 — Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card | — | 0 h | 4 h | Ready | workshop-and-planning | [PR #2436](https://github.com/voidbrain/nerv/pull/2436) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-545.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-545-T01: [PR #2436](https://github.com/voidbrain/nerv/pull/2436) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
 ### <a id="f-090"></a>[✨ F-090](#top)
 
 **Resume interrupted coding work without the editor**
@@ -8530,48 +8656,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-260"></a>[✨ F-260](#top)
-
-**Queues wait while GitHub is busy**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | The runners on GitHub are shared by all repositories. Measured 2026-12-22, 07:49 UTC, six repositories: 19 jobs running, 63 waiting; six successful NERV runs had 5 to 16 jobs and waited 4 to 10 minutes on average, 25 at most. The open PR limit (F-185-T11) counts PRs in one repository, not the checks that wait, so queues go on adding work to a full line. Owner 2026-12-22: '20 pr was a number to not clog github. is 20 right?', then 'add the rule'. |
-| **Reproduce** | With more than 40 check jobs queued on GitHub across the coding repositories, a queue with a startable step starts it. |
-| **Check** | Above the limit no queue starts a step, a running job goes on, the River says 'GitHub is busy: 63 checks waiting' in en and it, and nothing goes to the phone for the first 60 minutes, then one notice; it starts again by itself once the line is shorter. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-260-t01"></a>F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub | — | 0 h | 3 h | Implemented; verification pending | — | [F-260-T02](#f-260-t02) | workshop-and-planning | [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded |
-| 🟢 Small | <a id="f-260-t02"></a>F-260-T02 — Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it | — | 0 h | 1 h | Planned | [F-260-T01](#f-260-t01) | — | workshop-and-planning | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-260.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-260-T01: [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
 ### <a id="f-122"></a>[✨ F-122](#top)
 
 **Deliver Grover alerts**
@@ -9307,6 +9391,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-19 |
 | Verification | Pending |
 | Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="f-260"></a>[✨ F-260](#top)
+
+**Queues wait while GitHub is busy**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 4.5 h | [F-249-T02](#f-249-t02) | — | 🤖 | — | — |
+
+💻 **→** Next: F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | The runners on GitHub are shared by all repositories. Measured 2026-12-22, 07:49 UTC, six repositories: 19 jobs running, 63 waiting; six successful NERV runs had 5 to 16 jobs and waited 4 to 10 minutes on average, 25 at most. The open PR limit (F-185-T11) counts PRs in one repository, not the checks that wait, so queues go on adding work to a full line. Owner 2026-12-22: '20 pr was a number to not clog github. is 20 right?', then 'add the rule'. |
+| **Reproduce** | With more than 40 check jobs queued on GitHub across the coding repositories, a queue with a startable step starts it. |
+| **Check** | Above the limit no queue starts a step, a running job goes on, the River says 'GitHub is busy: 63 checks waiting' in en and it, and after 60 minutes one info notice waits for the digest, and after 2 hours one important notice goes to the phone (F-249-T02); it starts again by itself once the line is shorter. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-260-t01"></a>F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub | — | 0 h | 3 h | Implemented; verification pending | — | [F-260-T02](#f-260-t02) | workshop-and-planning | [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded |
+| 🟢 Small | <a id="f-260-t02"></a>F-260-T02 — Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it | — | 0 h | 1 h | Planned | [F-260-T01](#f-260-t01) | — | workshop-and-planning | — |
+| 🟢 Small | <a id="f-260-t03"></a>F-260-T03 — Failing test first: a GitHub hold over 2 hours is said at night when a night queue should be working | — | 0 h | 0.5 h | Planned | [F-249-T02](#f-249-t02) | — | workshop-and-planning | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 4.5 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-260.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-260-T01: [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -12807,6 +12934,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-530-T01: [PR #2374](https://github.com/voidbrain/nerv/pull/2374) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-534"></a>[🐞 B-534](#top)
+
+**A stop between a Telegram send and its checkpoint can repeat one message**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-534-T01 — Decide and, if wanted, prevent the repeat after a stop between send and checkpoint (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-22, review of F-249-T02: TelegramChannel.deliverOnce sends an inbox item and then saves its position; if NERV stops in between, the next start sends that item again, the daily digest included. At most the one message in flight is repeated; none is lost. |
+| **Reproduce** | Stop NERV after Telegram accepted a message and before telegram-state.json is written; start it again: the same message is sent again |
+| **Check** | Decided whether one possible repeat is accepted (as for the push fallback, owner decision 2026-11-25: at least once) or prevented; if prevented, a test that stops between the send and the checkpoint |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-534-t01"></a>B-534-T01 — Decide and, if wanted, prevent the repeat after a stop between send and checkpoint | — | 0 h | 1 h | Planned | companion-and-phone |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-534.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
