@@ -167,6 +167,56 @@ describe('F-087-T11: why the printer could not be reached is a fixed reason (rev
   });
 });
 
+describe('F-087-T16: what to check when the certificate file or the upload fails', () => {
+  it('a missing, unreadable or wrong certificate file names the setting to check, not another printer', () => {
+    for (const code of [
+      'ENOENT',
+      'EACCES',
+      'EISDIR',
+      'ERR_OSSL_PEM_NO_START_LINE',
+      'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+    ]) {
+      const error = printerConnectError(
+        Object.assign(new Error("open 'C:\\\\invented\\\\printer.cer'"), { code }),
+      ) as Error & {
+        why: PrinterReading['why'];
+      };
+      assert.match(error.message, /prints\.printer\.ca/, code);
+      assert.doesNotMatch(error.message, /invented|not the configured printer/, code);
+      const said = (language: 'it' | 'en') =>
+        printerStatusText({ state: 'UNREADABLE', why: error.why }, language, {
+          now: new Date(),
+          timeZone: 'Europe/Rome',
+        });
+      assert.match(said('it'), /controlla.*prints\.printer\.ca sulla base della stampante/, code);
+      assert.match(said('en'), /check.*prints\.printer\.ca on the printer's base/, code);
+    }
+  });
+
+  it('a connection that breaks during the upload says the print was not started', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-printer-upload-'));
+    try {
+      mkdirSync(join(home, 'prints-out'));
+      const plate = join(home, 'prints-out', 'part.gcode.3mf');
+      writeFileSync(plate, slicedPlate(['TPU']));
+      const printer = fakePrinter({ after: 'PREPARE' });
+      const connect: PrinterConnect = async (port, reuse) => {
+        if (port !== 8883 && port !== 990) throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+        return printer.connect(port, reuse);
+      };
+      const error = await startLanPrint(
+        { home, gcode3mfPath: plate, material: 'TPU' },
+        { config: PRINTER, accessCode: CODE, connect, confirmMs: 200 },
+      ).catch((e: Error) => e);
+      assert.match((error as Error).message, /the print was not started/);
+      assert.doesNotMatch((error as Error).message, /nothing was sent/);
+      assert.equal(printer.starts.length, 0);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('F-087-T11: the answer in words', () => {
   const RUNNING: PrinterReading = {
     state: 'RUNNING',
