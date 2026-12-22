@@ -1,0 +1,179 @@
+// B-516-T01: the join between the queue supervisor and what GitHub knows now. The live index reads a step's PRs from its
+// record on main, where an open job PR is not named yet (the job names it on its own branch), and reads a claim only when
+// something else in the repository changed; so a step can look free in the graph while a PR or a claim holds it. The
+// supervisor's GitHub reads here are the real Runtime's, over a fake `gh`; the graph names neither PR nor claim.
+// Invented data.
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import { databasePath } from '../src/config.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
+import { QueueStore } from '../src/queue-store.ts';
+import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
+import { Runtime } from '../src/runtime.ts';
+
+const T = (n: number) => `alpha:F-001-T0${n}`;
+const node = (id: string): WorkGraphNode =>
+  ({
+    id,
+    repo: 'alpha',
+    stepId: id.slice('alpha:'.length),
+    kind: 'step',
+    title: `Invented ${id}`,
+    state: 'available',
+    status: 'ready',
+    agentReady: true,
+    remainingHours: 1,
+    dependsOn: [],
+    category: 'code',
+    runner: null,
+    placement: null,
+    prs: [],
+    claim: null,
+  }) as unknown as WorkGraphNode;
+
+interface Github {
+  prs?: { number: number; title: string; headRefName: string; files: { path: string }[] }[];
+  /** The claims registry's entries; null: the repository has no claims branch; 'down': GitHub does not answer. */
+  claims?: { task: string; owner: string; state: string; expires: number }[] | null | 'down';
+}
+
+/** Approves queue 1's batch of `steps` and runs one more pass; the steps started, and what the queue says. */
+async function pass(steps: string[], github: Github, language: 'en' | 'it' = 'en') {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-queue-taken-'));
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  const prs = (github.prs ?? []).map((p) => ({ body: '', isDraft: false, ...p }));
+  const claims = github.claims ?? null;
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/usr/bin/env node
+const a = process.argv.slice(2);
+const claims = ${JSON.stringify(claims)};
+const fail = (why) => { process.stderr.write(why + '\\n'); process.exit(1); };
+if (a[0] === 'pr' && a[1] === 'list') process.stdout.write(${JSON.stringify(JSON.stringify(prs))});
+else if (a[0] === 'api' && a.some((x) => x.includes('.harness-claims.json'))) {
+  if (claims === null) fail('gh: Not Found (HTTP 404)');
+  if (claims === 'down') fail('gh: Bad Gateway (HTTP 502)');
+  process.stdout.write(JSON.stringify({ version: 1, fence: 9, claims }));
+} else fail('fake gh: unknown ' + a.join(' '));
+`,
+  );
+  chmodSync(join(bin, 'gh'), 0o755);
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ timeZone: 'UTC' }));
+  const path = process.env.PATH;
+  process.env.PATH = bin + delimiter + path;
+  const runtime = new Runtime(databasePath(home), undefined, home);
+  const db = new DatabaseSync(':memory:');
+  try {
+    await runtime.ready();
+    const real = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps;
+    const queues = new QueueStore(db);
+    const cards: StartBatchCard[] = [];
+    const started: string[] = [];
+    let approved = false;
+    const supervisor = new QueueSupervisor({
+      ...real,
+      db,
+      settings: () => ({ queues: 1 }),
+      nodes: async () => steps.map(node),
+      repos: () => ['alpha'],
+      language: () => language,
+      note: () => undefined,
+      approval: () => ({
+        decision: approved ? 'approve' : null,
+        expires: new Date(Date.now() + 3_600_000).toISOString(),
+      }),
+      act: async (action: { args: Record<string, unknown> }) => {
+        cards.push(action.args as unknown as StartBatchCard);
+        return { approvalId: 'ap-1', outcome: 'approval', reason: 'Invented.' };
+      },
+      startStep: async (p: { step: string }) => {
+        started.push(p.step);
+        return { state: 'running', jobId: 'job-1' };
+      },
+      notify: () => undefined,
+      freeGB: () => 100,
+      coverBatch: undefined,
+      next: undefined,
+      sweep: undefined,
+    } as unknown as QueueSupervisorDeps);
+    queues.freeze(1, steps);
+    await supervisor.tick();
+    approveStartBatch(
+      { grants: queues.grants, queues, count: 1 },
+      cards[0] as unknown as Record<string, unknown>,
+      'ap-1',
+    );
+    approved = true;
+    await supervisor.tick();
+    const status = supervisor.status().find((s) => s.queue === 1)!;
+    return { started, wait: status.wait ?? '', causes: status.causes };
+  } finally {
+    process.env.PATH = path;
+    await runtime.close();
+    db.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+const jobPr = {
+  number: 582,
+  title: 'F-001-T01: coding job f-001-t01-d6bb9458',
+  headRefName: 'coding/f-001-t01-d6bb9458',
+  files: [{ path: 'src/a.ts' }],
+};
+const claim = (task: string, extra: { state?: string; expires?: number } = {}) => ({
+  task,
+  owner: 'agent-a',
+  state: 'active',
+  expires: Date.now() + 3_600_000,
+  ...extra,
+});
+
+describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: process.platform === 'win32' }, () => {
+  it('a step whose job PR is open, not named on main, is not started again; the River says so in en and it', async () => {
+    const en = await pass([T(1)], { prs: [jobPr] });
+    assert.deepEqual(en.started, []);
+    assert.match(en.wait, /F-001-T01 is already in PR #582/);
+    assert.ok(en.causes.includes('in-pr'));
+    const it = await pass([T(1)], { prs: [jobPr] }, 'it');
+    assert.deepEqual(it.started, []);
+    assert.match(it.wait, /F-001-T01 è già nella PR #582/);
+  });
+
+  it("a job's PR that changes only docs/ holds its step too", async () => {
+    const r = await pass([T(1)], { prs: [{ ...jobPr, files: [{ path: 'docs/a.md' }] }] });
+    assert.deepEqual(r.started, []);
+    assert.match(r.wait, /PR #582/);
+  });
+
+  it('a step claimed since the index was built is not started: the queue takes the next step', async () => {
+    const r = await pass([T(1), T(2)], { claims: [claim('F-001-T01')] });
+    assert.deepEqual(r.started, [T(2)]);
+  });
+
+  it('a claimed step alone starts nothing and names who holds it', async () => {
+    const r = await pass([T(1)], { claims: [claim('F-001-T01')] });
+    assert.deepEqual(r.started, []);
+    assert.match(r.wait, /F-001-T01 is claimed by agent-a/);
+    assert.ok(r.causes.includes('claimed'));
+  });
+
+  it('a claim that cannot be read is unknown ownership: nothing starts, and the queue says why', async () => {
+    const r = await pass([T(1)], { claims: 'down' });
+    assert.deepEqual(r.started, []);
+    assert.match(r.wait, /alpha.*HTTP 502/);
+  });
+
+  it("a released or expired claim, another step's PR, or no claims branch holds nothing", async () => {
+    const other = { ...jobPr, title: 'F-001-T011: other', headRefName: 'coding/f-001-t011-d6bb9458' };
+    const past = [claim('F-001-T01', { state: 'released' }), claim('F-001-T01', { expires: Date.now() - 1000 })];
+    assert.deepEqual((await pass([T(1)], { prs: [other], claims: past })).started, [T(1)]);
+    assert.deepEqual((await pass([T(1)], {})).started, [T(1)]);
+  });
+});
