@@ -33,7 +33,7 @@ Read in the repositories' `origin/main` and in this Mac's launchd files on 2026-
 
 An app `<id>` has:
 
-- **A built copy**, never a checkout: a branch switch or `npm ci` must not reach a running app. The first install puts it in `~/.<id>/app`; each update adds a folder beside it, `~/.<id>/versions/<commit>`. **The current version is the one the launchd file names.** Below, "the version folder" is that one.
+- **A built copy**, never a checkout: a branch switch or `npm ci` must not reach a running app. The first install puts it in `~/.<id>/app`; each update adds a folder beside it, `~/.<id>/versions/<commit>`. A version folder is exactly `~/.<id>/app` or `~/.<id>/versions/<40 hex digits>`, nothing else. `apps.json` records which one is current; below, "the version folder" is that one, and the launchd file must name it.
 - **Its data** outside every version folder: in `~/.<id>/data`, or in a folder the owner named (Blueprints, Clay) or shares with another program (FPVBuddy's store).
 - **A launchd file** with the label `com.voidbrain.<id>`:
   - *Always on* (Hobo): `~/Library/LaunchAgents/com.voidbrain.<id>.plist`, `RunAtLoad` and `KeepAlive` true. **launchd starts it at every login without asking NERV.**
@@ -72,7 +72,7 @@ What each app promises:
 
 - It listens on 127.0.0.1 only, on its own port, and answers only a loopback `Host`. It refuses a change, and any answer with the owner's data, to a request that a browser marks as coming from another site. The process launchd starts is the one that listens, not a child of it.
 - On SIGTERM it finishes the write in hand, closes its data and ends within 20 seconds; then launchd kills it.
-- An install never deletes or changes the owner's data without a snapshot taken first; Hobo's installer is the model. A version whose data is `elsewhere` never changes the form of that data by itself at a start: the version before must still be able to read it.
+- An install never deletes or changes the owner's data without a snapshot taken first; Hobo's installer is the model. A version whose data is `elsewhere` writes nothing, at a start or later, that the version before cannot read; each such app has a test that the previous version reads what the new one wrote.
 - An uninstall leaves the data.
 
 ## Ports
@@ -117,7 +117,7 @@ Nothing in those arguments comes from a page, a message or the health answer.
 - Variables by allowlist: `PATH`, `LANG`, `TZ`, and names that begin with the id in capitals and `_` (`HOBO_PORT`). `add` prints the names and never the values, which can be keys.
 - The files, the app's folder and their parents belong to the owner, are not writable by others, and no part of a path is a link.
 
-**What is pinned.** Registration keeps a fingerprint of the launchd file, with the version folder's path replaced by a mark, and of every field of `app.json` except `version` and `source.commit`. So a switch of version alone changes nothing in it. When it no longer matches, the card says "Changed: register it again" and **NERV** starts and updates nothing. For an always-on app that is all NERV can do: launchd still starts it at login, changed or not. Stop works. Limit: the app's own code is not pinned; a program that can write in the owner's home folder can change it.
+**What is pinned.** Registration keeps a fingerprint of the launchd file, with the current version folder's path (whole, or followed by `/`) replaced by a mark, and of every field of `app.json` except `version` and `source.commit`. So a switch made by NERV changes nothing in it, and a launchd file that names any other folder than the recorded one shows as Changed. When it no longer matches, the card says "Changed: register it again" and **NERV** starts and updates nothing. For an always-on app that is all NERV can do: launchd still starts it at login, changed or not. Stop works. Limit: the app's own code is not pinned; a program that can write in the owner's home folder can change it.
 
 **Who may start, stop or update.** The signed-in owner, by a tap: the same sign-in the modules switches need (the owner's browser, a paired phone or the base's own token). The bearer travels in a header, so another site's page cannot send it. The request carries the app's id and nothing else. The native companion, another base, a coding job and Misato cannot; Misato opening an app is F-265-T09, with an approval card. NERV does one thing without a tap: the idle stop.
 
@@ -155,11 +155,11 @@ The first row that fits is the state:
 |---|---|---|---|
 | 1 | Online | A website: a link, never checked, so the word means only "on the web" | Open |
 | 2 | Updating | An update holds the lock and its process lives | none |
-| 3 | Update unfinished | The phase written last is `switch`, `try` or `back`, and no process holds the lock ("Update") | Put back |
+| 3 | Update unfinished | The phase written last is `switch`, `try` or `back`, no process holds the lock, and the new version is not Running ("Update") | Put back |
 | 4 | Not installed | No launchd file, or no `app.json` in the version folder it names | none |
 | 5 | Changed | The fingerprint or a check of the launchd file fails | Stop, if loaded |
 | 6 | Port in use | Someone other than launchd's process for this label listens on the port, or the port answers and nobody is visible | Stop, if loaded |
-| 7 | Running | Loaded from the registered file; its process, and no other, listens on the port, on 127.0.0.1 only; health is right | Open, Stop, Update |
+| 7 | Running | Loaded from the registered file; its process, with its program in the version folder, and no other listens on the port, on 127.0.0.1 only; health is right | Open, Stop, Update |
 | 8 | Starting | Loaded, and NERV started it less than 60 seconds ago | Stop |
 | 9 | Not answering | Loaded with a process that fits no row above, or an always-on app that is loaded without a process (launchd is restarting it after a crash) | Stop |
 | 10 | Off | Nothing above: not loaded, or an on-demand app that ended; the port is free | Open, Update |
@@ -188,30 +188,30 @@ The first row that fits is the state:
 
 **NERV keeps the previous version beside the new one and changes only which one launchd starts.** The app does one thing: it builds its next version into a folder that NERV names. Everything that can break halfway is NERV's own code, so nothing depends on the update code of an app that may be half replaced.
 
-An update runs as a launchd job of its own, `io.nerv.app-update.<id>`, as NERV's own updater does (`src/updater-job.ts`): a NERV restart does not end it. Its launchd file is a fixed text with NERV's Node, NERV's `src/cli.ts` and the id. The job takes the lock and writes each phase in NERV's home before it begins:
+An update runs as a launchd job of its own, `io.nerv.app-update.<id>`, as NERV's own updater does (`src/updater-job.ts`): a NERV restart does not end it. Its launchd file is a fixed text with NERV's Node, NERV's `src/cli.ts` and the id. The job takes the lock and keeps **one record of this update** in NERV's home. The record is always written whole: to a new file, flushed to the disk, renamed, and the folder flushed, before the next action begins. It holds the phase together with everything a way back needs: the old and the new version folder, the full old launchd text, whether the app ran, whether it had a `data` folder, the name of the snapshot, and the name and time for data set aside. So `switch` is never written without them.
 
 | Phase | What happens | Limit | If it fails, times out or is killed |
 |---|---|---|---|
-| `ask` | The app must not be Changed, Port in use or `busy` | 10 s | Nothing changed: "Clay has something unsaved" |
-| `build` | `<node> <version folder>/<build file> ~/.<id>/versions/<commit>.new`, with `HOME`, `PATH` (the Node folder and the system's) and `LANG` only. It builds `origin/main` in a temporary folder; it never pulls, switches, builds in or writes to the checkout. NERV checks the result as at a registration, then renames it to `<commit>`. The old version keeps running | 15 min | Nothing changed; the `.new` folder is deleted by the next update |
+| `ask` | The app must not be Changed, Port in use, `busy` or **Update unfinished**. The new commit is fixed here: the checkout's `origin/main` as this Mac knows it. Old folders are deleted (below) | 1 min | Nothing of the installed app changed: "Clay has something unsaved" |
+| `build` | `<node> <version folder>/<build file> ~/.<id>/versions/<commit>.new <commit>`, with `HOME`, `PATH` (the Node folder and the system's) and `LANG` only. It builds **that commit** in a temporary folder; it never pulls, switches, builds in or writes to the checkout. NERV checks the result as at a registration, and that its `source.commit` is the asked one, then renames it to `<commit>`. The old version keeps running | 15 min | Nothing changed; the `.new` folder is deleted by the next update |
 | `stop` | `busy` is asked again, then the app is stopped as by Stop, if it ran | 2 min | The old version is started again if it ran; after a kill it is Off |
-| `copy` | Only for `data: own`: the stopped app's `data` is copied to `~/.<id>/snapshots/<time>.new`, then renamed | 5 min | As `stop`; the copy is deleted by the next update |
-| `switch` | The launchd file with the new version folder's path (in the program, and in a variable that names a place inside the old one, as Hobo's page folder) is written beside the old one, then renamed over it. The old text is kept in NERV's home. One rename: a login at that moment starts the old version or the new one, never a mix | 10 s | `back` |
-| `try` | NERV starts the new version and waits for Running with the new commit's version | 60 s | `back` |
-| `done` | The app runs, or is stopped again if it was off. Also written when `back` has ended | | |
+| `copy` | Only for `data: own`: the stopped app's `data`, if there is one, is copied to `~/.<id>/snapshots/<time>.new`, then renamed | 5 min | As `stop`; the copy is deleted by the next update |
+| `switch` | The launchd file with the new version folder's path (in the program, and in a variable that names a place inside the old one, as Hobo's page folder) is written beside the old one, then renamed over it. One rename: a login at that moment starts the old version or the new one, never a mix | 10 s | `back` |
+| `try` | NERV starts the new version and waits for Running, with launchd's process running from the new version folder | 60 s | `back` |
+| `done` | `apps.json` names the new folder as current and the old one as previous. The app runs, or is stopped again if it was off | | |
 
-`back` puts the version before in place again:
+`back` puts the version before in place again. It uses only this update's record; if the record is missing or cannot be read, it stops before its first step and says so.
 
-1. The app is stopped. An always-on app's launchd file leaves `LaunchAgents`, so that no login starts it before step 4.
-2. Only for `data: own`: `data` is renamed to `data-set-aside-<time of this update>`, unless that name exists already. What the new version saved stays there.
-3. Only for `data: own`: the snapshot is copied to `data.new`, which is renamed to `data`, unless `data` exists already. A half-made `data.new` is thrown away first.
-4. The old launchd file is put in its place, and the app is started if it ran.
+1. The app is stopped. **If it does not stop, `back` ends here**, before any data is touched, and the state stays Update unfinished. An always-on app's launchd file then leaves `LaunchAgents`, so that no login starts it before step 4.
+2. Only for `data: own`: `data`, if there is one, is renamed to the record's set-aside name, unless that name exists already. What the new version saved stays there.
+3. Only for `data: own`: the snapshot is copied to `data.new`, which is renamed to `data`, unless `data` exists already. A half-made `data.new` is thrown away first. If the app had no `data` folder before the update, there is no snapshot and this step does nothing: the old version starts without data, as it was.
+4. The record's old launchd text is put in its place, and the app is started if it ran. Then the phase is `done`, with the old folder still current.
 
 Each step looks at what is there, so `back` can run any number of times and from any point. It needs no code of the app, and the old version's folder was never touched. It has 10 minutes.
 
-- **When the job itself sees the failure**, it runs `back` at once. **After a kill or a restart of the Mac:** in `ask`, `build`, `stop` or `copy` nothing of the installed app has changed, and the next look clears the lock. In `switch`, `try` or `back` the state is "Update unfinished", NERV starts nothing for this app, and the owner's tap on Put back runs the same job with `back`.
-- **Nothing is cleared at the end of an update**, so there is no moment without a way back. The next update deletes, in its `ask` phase, the versions other than the current and the previous one, and the snapshots other than the last three. What was set aside is never deleted by NERV.
-- An app whose data is `elsewhere` gets its old version back and its data as it is; that is why such an app may not change the form of its data at a start.
+- **When the job itself sees the failure**, it runs `back` at once. **After a kill or a restart of the Mac:** in `ask`, `build`, `stop` or `copy` nothing of the installed app has changed, and the next look clears the lock. **If the new version is found Running after a kill in `switch` or `try`** (launchd kept it, or a login started it), the update worked: the card shows Running, and the next action that takes the lock writes `done`. So work the owner did in it is never put aside. Otherwise, in `switch`, `try` or `back`, the state is "Update unfinished", NERV starts nothing for this app, and the owner's tap on Put back runs the same job with `back`. Before the tap counts, the page says what it means: "Back to the version of 12 Dec. What was saved since 22 Dec 14:05 is put aside in <folder>."
+- **Nothing is cleared at the end of an update**, so there is no moment without a way back. Two version folders stay: the current and the previous one. The next update deletes in its `ask` phase every other version folder (`~/.<id>/app` too, once it is neither), every `.new` folder, and the snapshots other than the last three. After a `back`, current and previous are what they were before the update; so a `versions/<commit>` left by a failed try is deleted there, and the same commit is built afresh. What was set aside is never deleted by NERV.
+- An app whose data is `elsewhere` gets its old version back and its data as it is; that is why it may only write what the previous version can read.
 - NERV does not count an app's data. An app that wants to say "3 places are missing" says it on its own page; the snapshot is still there.
 - After an update only `version` and `source.commit` of `app.json` may differ; anything else fails `build`, and the owner installs and registers that version himself.
 - An update runs new code from the project's `main`, with its packages. That is what the owner's tap agrees to.
