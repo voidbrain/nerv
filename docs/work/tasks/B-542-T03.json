@@ -45,6 +45,10 @@
     {
       "pr": 2429,
       "note": "recorded"
+    },
+    {
+      "pr": 2445,
+      "note": "an error after an action may have run is never read as malformed"
     }
   ],
   "areas": [
