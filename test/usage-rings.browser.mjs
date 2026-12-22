@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { QueueGrants } from '../src/queue-grants.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -17,11 +18,13 @@ const WORDS = {
     week: /^Claude week: 27% used, \d+% expected by now, resets /,
     rings: 'Agent usage',
     noLimit: ['Antigravity no limit known', 'Qwen cloud plan, limit unknown'],
+    limitHit: /^limit hit .+ \d\d:\d\d, reset unknown$/,
   },
   it: {
     week: /^Claude settimana: 27% usato, \d+% previsto a questo punto, si azzera /,
     rings: 'Uso degli agenti',
     noLimit: ['Antigravity nessun limite noto', 'Qwen piano cloud, limite sconosciuto'],
+    limitHit: /^limite raggiunto .+ \d\d:\d\d, ripristino sconosciuto$/,
   },
 };
 
@@ -49,6 +52,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       }),
     );
     const store = new Store(':memory:', undefined, { home });
+    // B-512-T01: a Codex queue job that failed on its usage limit, with no Codex snapshot.
+    new QueueGrants(store.db);
+    store.db
+      .prepare(
+        "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, started, ended, cause) VALUES(1, 1, 's', 'j', 'codex', 'default', 'failed', 1, ?, ?, 'quota')",
+      )
+      .run(at(-3), at(-2));
     const token = 'r'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', usageStore: usage });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -88,6 +98,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...document.querySelectorAll('[data-testid="usage-no-limit"]')].map((li) => [...li.children].map((c) => c.textContent.trim()).join(' '))`,
           ),
           w.noLimit,
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="usage-limit-hit"]').textContent.trim()`),
+          w.limitHit,
         );
         await evaluate(AXE_SOURCE);
         // axe cannot decide a one-letter text; the letters' contrast is measured instead.

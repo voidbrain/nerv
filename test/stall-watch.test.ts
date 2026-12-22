@@ -251,14 +251,17 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
         const ledger = new StallLedger(store.db);
         assert.deepEqual(await check(store, ledger, () => pr, at(60)), ['idle:queue:1']);
         assert.deepEqual(await check(store, ledger, () => pr, at(65)), []);
-        assert.deepEqual(await check(store, ledger, () => held, at(70)), ['idle:queue:1']);
+        // A cause that flips quickly waits until the last notice is 30 minutes old.
+        assert.deepEqual(await check(store, ledger, () => held, at(70)), []);
+        assert.deepEqual(await check(store, ledger, () => pr, at(80)), []);
+        assert.deepEqual(await check(store, ledger, () => held, at(90)), ['idle:queue:1']);
         // Both causes said: neither coming back nor holding together is news, also after a restart.
         const restarted = new StallLedger(store.db);
-        assert.deepEqual(await check(store, restarted, () => pr, at(75)), []);
-        assert.deepEqual(await check(store, restarted, () => both, at(120)), []);
+        assert.deepEqual(await check(store, restarted, () => pr, at(95)), []);
+        assert.deepEqual(await check(store, restarted, () => both, at(125)), []);
         assert.deepEqual(briefs(store), [line('repository alpha busy'), line('alpha has 41 open PRs')]);
         // The spell ends once; a new one, past the batch window, says its cause again.
-        await check(store, restarted, () => ({ stalls: [], unread: [] }), at(125));
+        await check(store, restarted, () => ({ stalls: [], unread: [] }), at(130));
         assert.equal(briefs(store)[0], 'Moving again:\n• Q-01 runs again (none since today 09:00).');
         await check(store, restarted, () => ({ stalls: [], unread: [] }), at(160));
         assert.deepEqual(await check(store, restarted, () => pr, at(165)), ['idle:queue:1']);
@@ -274,7 +277,7 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
         await check(store, ledger, () => pr, at(60));
         assert.deepEqual(await check(store, ledger, () => held, at(70), { quiet: () => true }), []);
         assert.equal(stallsView(ledger, 'en', { now: at(70), timeZone: 'UTC' }).stalls.length, 1);
-        assert.deepEqual(await check(store, ledger, () => held, at(80)), ['idle:queue:1']);
+        assert.deepEqual(await check(store, ledger, () => held, at(90)), ['idle:queue:1']);
       } finally {
         store.close();
       }
@@ -287,7 +290,7 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
         await check(store, ledger, () => pr, at(60));
         await check(store, ledger, () => ({ stalls: [], unread: [] }), at(65));
         assert.deepEqual(await check(store, ledger, () => pr, at(70)), []);
-        assert.deepEqual(await check(store, ledger, () => held, at(75)), ['idle:queue:1']);
+        assert.deepEqual(await check(store, ledger, () => held, at(90)), ['idle:queue:1']);
       } finally {
         store.close();
       }
