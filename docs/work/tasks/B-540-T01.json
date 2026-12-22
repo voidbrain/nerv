@@ -7,13 +7,16 @@
   "status": "implemented",
   "acceptance": [
     "The result of a slow read reaches the queue log and the inbox; a real failure names its reason",
-    "2026-12-22, implemented on the local branch fix/b-540-land-read-limit, not pushed: the request has 120 s (each gh read has its own 30 s limit; the reads run in the nervous process and nothing waits on them), and the log line ends with the error. Two tests failed first, then test/queue-land.test.ts and the supervisor tests pass (96 of 96). Not tried on the running service."
+    "2026-12-22, implemented on the local branch fix/b-540-land-read-limit, not pushed: the request has 120 s (each gh read has its own 30 s limit; the reads run in the nervous process and nothing waits on them), and the log line ends with the error. Two tests failed first, then test/queue-land.test.ts and the supervisor tests pass (96 of 96). Not tried on the running service.",
+    "2026-12-22, review (CHANGES) fixed: the nervous process answered \"Internal error.\" for any gh failure, and the first test skipped that step. It now answers one of four fixed words (gh timed out, gh is not signed in, no network, other error), never the text of gh; the test goes through the Runtime with a failing gh and failed first."
   ],
   "dependsOn": [],
   "resources": [
     "src/runtime.ts",
     "src/queue-supervisor.ts",
-    "test/queue-land.test.ts"
+    "test/queue-land.test.ts",
+    "src/queue-land.ts",
+    "src/nervous-process.ts"
   ],
   "capabilities": [
     "bounded-edit"
