@@ -3,7 +3,7 @@
 // waiting to merge? what is their situation? how many checks done/to do? put some loaders or the hand emoji to show
 // waiting"): its card is Waiting, not Finished, and says "Steps finished" apart from its landing line (waiting for
 // review, checks passed of total with ⏳, sent back with ✋) with the train that carries its PRs; its panel shows the two
-// lines and links that train. On the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs): queue B's batch
+// lines and links that train. F-238-T03: each done step's tick names its PR and the PR's state. On the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs): queue B's batch
 // does three steps with PRs (one green in train #78, one with 9 of 14 checks, one a draft) and skips the rest.
 // Italian and English, axe at 1440 and 390 px. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -29,7 +29,14 @@ const PRS = [
   landing(81, 'green', { train: 78 }),
   landing(82, 'pending', { checks: { passed: 9, total: 14 } }),
   landing(83, 'draft'),
+  landing(84, 'merged'),
 ];
+/** Queue B's batch before: one step, its PR merged. */
+const past = (/** @type {number} */ now) => {
+  const at = (/** @type {number} */ min) => new Date(now - min * 60_000).toISOString();
+  const steps = [{ step: id(90), state: 'done', pr: 84, note: null, updated: at(240) }];
+  return [{ queue: 2, batch: 0, frozen: at(400), ended: at(230), steps }];
+};
 
 const WORDS = {
   en: {
@@ -38,6 +45,8 @@ const WORDS = {
     line: '1 waiting for review · 1 PR checks 9/14 ⏳ · 1 sent back ✋',
     train: 'Train #78',
     newTab: 'opens in a new tab',
+    prs: ['PR #81: checks passed', 'PR #82: checks 9/14', 'PR #83: sent back'],
+    merged: 'PR #84: merged',
   },
   it: {
     waiting: 'in attesa',
@@ -45,6 +54,8 @@ const WORDS = {
     line: '1 in attesa di revisione · 1 PR con controlli 9/14 ⏳ · 1 da rifare ✋',
     train: 'Treno #78',
     newTab: 'si apre in una nuova scheda',
+    prs: ['PR #81: controlli superati', 'PR #82: controlli 9/14', 'PR #83: da rifare'],
+    merged: 'PR #84: in main',
   },
 };
 
@@ -60,7 +71,7 @@ function setup(store) {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`a batch card says its steps finished apart from its landing (${language})`, { timeout: 180000 }, async () => {
     const w = WORDS[language];
-    const fixture = await riverMock({ language, clock: CLOCK, setup, prs: PRS, implemented: [11, 12, 13] });
+    const fixture = await riverMock({ language, clock: CLOCK, past, setup, prs: PRS, implemented: [11, 12, 13] });
     const river = `document.querySelector('[data-testid="wg-river"]')`;
     const b2 = `${river}.querySelector('[data-batch-id="q2-b1"]')`;
     const panel = `document.querySelector('[data-testid="rv-landing"]')`;
@@ -110,6 +121,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const note = await text(`${b2}.querySelector('.bx-bb-note')`);
           assert.ok(note.startsWith(w.finished + ' · '), note);
           assert.ok(note.endsWith(w.train), note);
+          // F-238-T03: a done step's tick names its PR and the PR's state, on hover and to a screen reader; a skipped
+          // step has no PR to name. The batch before says its PR merged.
+          const ticks = await evaluate(
+            `[...${b2}.querySelectorAll('.bx-bb-tick')].map((t) => [t.getAttribute('aria-label'), t.getAttribute('title')])`,
+          );
+          assert.equal(ticks.length, 10);
+          w.prs.forEach((line, i) => assert.ok(ticks[i][0].endsWith(`, ${line}`), `${ticks[i][0]}: ${line}`));
+          for (const [name, title] of ticks) assert.equal(title, name);
+          assert.ok(
+            ticks.slice(3).every(([name]) => !name.includes('PR #')),
+            JSON.stringify(ticks),
+          );
+          const before = await evaluate(
+            `${river}.querySelector('[data-batch-id="q2-p0"] .bx-bb-tick')?.getAttribute('aria-label') ?? ''`,
+          );
+          assert.ok(before.endsWith(`, ${w.merged}`), before);
           // The batch panel: the two lines, and the landing line links the train in a new tab.
           await evaluate(`${b2}.querySelector('button.bx-bb').click()`);
           await until(`!!${panel}`, 5000);

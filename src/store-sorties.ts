@@ -375,25 +375,30 @@ export class StoreSorties {
       .get(id);
     if (queueCard && decision !== 'reject' && !ownerTap(source))
       throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
-    const applied = this.host.ledger.decide(id, decision, source);
+    let applied = this.host.ledger.decide(id, decision, source);
+    const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
+    // B-536: an approval can be recorded and its action not run yet: NERV stopped in between, or the resumed request has
+    // not made an outside tool's call. Any answer but Approve then withdraws it, so nothing runs now or later.
+    if (decision !== 'approve' && action && !action.used && this.host.ledger.withdraw(id, decision, source))
+      applied = { decision };
+    const unrun = action && !action.used && hasExecutor(action.tool) ? action : undefined;
     if (laneCard && applied.decision === 'reject')
       this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));
-    const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
-    if (applied.grantId && action && !action.used && hasExecutor(action.tool)) {
-      const outcome = this.run(action.sortieId, action.actionId, applied.grantId, action.tool, action.args, {
-        ownerApproved: applied.decision === 'approve',
+    if (decision === 'approve' && applied.decision === 'approve' && applied.grantId && unrun) {
+      const outcome = this.run(unrun.sortieId, unrun.actionId, applied.grantId, unrun.tool, unrun.args, {
+        ownerApproved: true,
         approvalId: id,
       });
       if (outcome instanceof Promise) {
         return {
           decision: applied.decision,
           pending: outcome.then((o) => {
-            this.settle(action.sortieId, 'error' in o ? 'failed' : 'done');
+            this.settle(unrun.sortieId, 'error' in o ? 'failed' : 'done');
             return o;
           }),
         };
       }
-      this.settle(action.sortieId, 'error' in outcome ? 'failed' : 'done');
+      this.settle(unrun.sortieId, 'error' in outcome ? 'failed' : 'done');
       return { decision: applied.decision, ...outcome };
     }
     const sortie = this.host.db

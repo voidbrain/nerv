@@ -4,11 +4,12 @@
   "parent": "B-183",
   "title": "Count paired devices only in the push status; drop an earlier install's unpaired subscriptions",
   "goal": "Health and the base card count the devices Settings lists, and leftovers go without a manual step",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test (committed first) saves an unpaired iPhone subscription, an unpaired Mac one and a paired iPhone one, and expects 1 device and 1 unpaired subscription in the store status, the base card and the Health line",
     "When a paired device saves a subscription, unpaired subscriptions with the same user-agent platform are removed; another platform's stay",
-    "2026-12-06, kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-22 (sweep #2391): closed: #881 merged on green CI (run 46020118047); wired on main: src/store-push.ts, src/health-view.ts and live.js; both acceptance lines are automated tests; the phone check is its own step, B-183-T02, whose procedure is in docs/work/records/B-183.md, Notes."
   ],
   "resources": [
     "src/store-push.ts",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-27: one status query, one cleanup in the save, two render lines, tests. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27: one status query, one cleanup in the save, two render lines, tests. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
@@ -49,6 +50,10 @@
     {
       "pr": 881,
       "note": "found from git log by B-370-T01"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ]
 }
