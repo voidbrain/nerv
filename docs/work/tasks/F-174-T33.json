@@ -9,10 +9,10 @@
     "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
     "A Compare button opens a window: project, then two sides, each a branch, commit, worktree or main, found by typing; a button swaps them. It opens with the current worktree against main",
     "The two ways as one choice, in these words: \"everything that differs\" and \"what this branch added since it split off\"",
-    "The list of files with added and removed lines and the totals; a file opens in bx-code-view, side by side or inline (it has both: `original`, `diffLayout`); in a narrow window and on the phone inline, with the list first",
-    "No difference, a limit reached, a binary file and a branch that is gone each say so in words",
+    "The list of files with added and removed lines and the totals; a file opens in the same view as in the Changes tab of a job (F-216-T04), with its choice of side by side, inline, original or modified; in a narrow window and on the phone the list comes first",
+    "No difference, a limit reached, a binary file and a branch that is gone each say so in words. A file that is in the list although both texts look the same differs only in a hidden secret, and says that",
     "Read-only: no merge, copy or revert from here",
-    "Bricks first: the list from existing parts; if the Changes view of a coding job (F-216) already draws one, use that",
+    "The list and the file view are the parts of the Changes tab (F-216-T04), used again and not copied; what is missing in them is built in Bricks first",
     "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture beside the approved one"
   ],
   "dependsOn": [
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "2.25 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed; 3 h before the list and file view came from F-216-T04. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 3
+    "agentHours": 2.25
   },
   "category": "code",
   "prs": [],
