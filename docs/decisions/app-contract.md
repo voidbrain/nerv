@@ -147,7 +147,7 @@ An app has no sign-in: whoever reaches its port can read and change what its pag
 | Codex and Antigravity coding jobs | No, unless the owner's own Codex settings open its network | No |
 | OpenCode coding jobs, which have no sandbox | Yes | **Yes: a limit**, as for any program without a sandbox |
 
-F-265-T10 closes the ports of every registered app, and FPVBuddy's 8787, to NERV's jobs where the job's sandbox can. It comes before the first app with the owner's data is registered.
+F-265-T10 closes the ports of every registered app, and FPVBuddy's 8787, to NERV's jobs where the job's sandbox can. It comes before the first app with the owner's data is registered. **Hobo is not registered before the owner has answered F-265-T11**, because of the limit for Claude and OpenCode jobs.
 
 **What each sandbox can block**, measured 2026-12-22 on macOS 27.2 with two servers of the test's own on 127.0.0.1, one on a registered port (4390) and one on a free port, and a third the job itself starts:
 
@@ -161,6 +161,17 @@ F-265-T10 closes the ports of every registered app, and FPVBuddy's 8787, to NERV
 - **EVA**: the sandbox denies the ports after every allow, the proxy refuses them although Scrolls allows them, and a job that asks for one is not started. `apps.json` is read when the job starts: an app registered later is closed to the next job. When it cannot be read, no job with a network starts.
 - **Claude, the limit**: a job's own tests start servers and must reach them, so NERV cannot close all local ports. NERV cannot put its own sandbox around Claude's either: macOS refuses one inside another. So a Claude job could read and change an app's data through its port while the app runs. What holds it back is only that its commands follow the job command list and that it has no other way out to the network than its model. The app being Off, its usual state, closes the way.
 - **Codex**: NERV now passes `sandbox_workspace_write.network_access=false` itself. Without it, an owner's Codex settings that open the network for his own sessions would open every local port to a job too (measured).
+
+**An alternative: a key for the app's data** (not built; the owner chooses in F-265-T11). It leaves the jobs' own servers and tests alone:
+
+- The app makes a random key at its first start, in a file of its own under `~/.<id>`, mode 0600. A Claude job cannot read the owner's home folder, so it cannot read the key.
+- Every request for data needs the key in a header. The page's own files and `/app/health` stay without one: they hold no data.
+- NERV's Open reads the file and opens the page with the key after `#`, which no browser sends to a server. The page keeps it in its own storage and removes it from the address. Not a cookie: browsers send cookies to every port of 127.0.0.1, also to a server that a job started.
+- A tool that reads the app's data, as NERV's modules do, reads the same file.
+
+It closes Claude and claude-sdk jobs. It does not close OpenCode jobs, which can read the file as any program of the owner's can, until they have a sandbox (B-491-T02). What stays: while the app is off, a job could answer on its port with a page of its own and take a key the browser kept; for an app that is always on that is only the moment of a restart. A bookmark works only after the first Open from NERV in that browser, and pictures that the page loads by address need a way of their own, because an image request carries no header.
+
+Estimate, not a measurement: 1.5 h agent in NERV (the contract, Open, the stand-in, tests and security review). Each app has its own part, about as much, in its own backlog.
 
 ## The states and what proves them
 
