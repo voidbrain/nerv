@@ -3,7 +3,7 @@
 // and the waiting calls filled the queue. Invented data only; git and gh are fakes in front of PATH.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
@@ -189,7 +189,7 @@ test(
         diffSummary: '1 file changed',
         head: 'a'.repeat(40),
       };
-      return Promise.resolve(openPr('coding.push_pr', request, undefined, () => 'opened', limits)).catch(
+      return Promise.resolve(openPr('coding.push_pr', request, undefined, undefined, () => 'opened', limits)).catch(
         (e: unknown) => (e as Error).message,
       );
     };
@@ -372,6 +372,10 @@ test('B-436-T03: a PR stopped while it waits in line never starts, and is not li
     const second = await b.card('second');
     const one = b.approve(first.approvalId);
     const two = b.approve(second.approvalId);
+    // A push a queue's grant approved, and the queue was paused or stopped meanwhile.
+    const queued = await b.card('queued');
+    const three = b.approve(queued.approvalId);
+    b.store.db.prepare("UPDATE approvals SET source='grant:ended' WHERE id=?").run(queued.approvalId);
     await b.until(() => b.began('first'));
     const stop = b.store.spear(second.sortieId, 'the owner stopped it');
     assert.deepEqual([stop.revoked, stop.happened], [1, []]);
@@ -379,7 +383,8 @@ test('B-436-T03: a PR stopped while it waits in line never starts, and is not li
     b.go('first');
     b.go('second');
     await one;
-    assert.match(String((await two).error), /^Not started: .*Nothing was sent/);
+    for (const stopped of [two, three]) assert.match(String((await stopped).error), /^Not started: .*Nothing was sent/);
+    assert.equal(b.began('queued'), false);
     assert.deepEqual([b.began('second'), b.pushed('first'), b.pushed('second')], [false, true, false]);
   } finally {
     await b.close();
@@ -422,6 +427,15 @@ test('B-436-T03: a PR that opens after its time was over is still recorded and f
     );
     await b.approve(approvalId);
     assert.deepEqual(followed, ['https://example.invalid/org/sample/pull/9']);
+
+    const refused = await b.card('refused');
+    const answer = b.approve(refused.approvalId);
+    await b.until(() => b.began('refused'));
+    rmSync(join(b.root, 'remote.git'), { recursive: true });
+    assert.match(String((await answer).error), /outcome unknown/);
+    b.go('refused');
+    await b.until(() => b.ended(refused.sortieId).length === 2);
+    assert.match(b.ended(refused.sortieId)[1]?.error ?? '', /git push/, 'the owner can read why it failed');
   } finally {
     PR_LIMITS.runMs = limits;
     await b.close();

@@ -647,6 +647,14 @@ export class Store {
     this.ledger.decide(p.approvalId, 'approve', `grant:${grant}`);
     return p.approvalId;
   }
+  /** B-436-T03: false when the queue grant that approved it ended; a card the owner approved holds. */
+  queueGrantHolds(approvalId: string | undefined): boolean {
+    const row = this.db.prepare('SELECT source FROM approvals WHERE id=?').get(approvalId ?? '') as
+      { source: string | null } | undefined;
+    if (!row?.source?.startsWith('grant:')) return true;
+    const s = this.queues().grants.standingById(row.source.slice('grant:'.length));
+    return this.queues().grants.standingLive(s) && s.queue <= this.queueCount();
+  }
   /** F-185-T34: runs a grant-approved push's executor once (push the approved commit, open the PR); a failure is told. */
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) =>

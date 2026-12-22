@@ -172,6 +172,8 @@ export class StoreSorties {
   private settledOnce = false;
   /** B-552: the worker jobs whose approved action runs in this process now. */
   private readonly runningLeases = new Set<string>();
+  /** B-436-T03: the approved actions that run, or wait to, in this process now. */
+  private readonly runningActions = new Set<string>();
 
   constructor(host: StoreSortiesHost) {
     this.host = host;
@@ -526,7 +528,9 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const log = (what: string, e: unknown) =>
       console.error(`${tool} in ${sortieId}: ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
+      this.runningActions.delete(actionId);
       try {
         this.settleRun(sortieId, tool, outcome);
       } catch (e) {
@@ -934,6 +938,21 @@ export class StoreSorties {
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
         ...(approvalId ? { approvalId } : {}),
+        line: {
+          wait: () => this.host.ledger.waitInLine(actionId),
+          leave: () =>
+            this.host.db.isOpen &&
+            process.connected !== false &&
+            this.host.ledger.leaveLine(actionId) &&
+            this.host.store.queueGrantHolds(approvalId),
+          late: (outcome) => {
+            try {
+              this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
+            } catch (e) {
+              console.error(`${tool} in ${sortieId}: its late result was not recorded: ${String(e)}`);
+            }
+          },
+        },
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
@@ -987,7 +1006,8 @@ export class StoreSorties {
     // B-413-T02: and so does its error (a server message, the page's control names, a window title).
     if (outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
-    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-436-T03: its sortie may have closed meanwhile (stopped, or its time was over).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.taintLate(sortieId, 'tool:' + tool);
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
     if ('result' in outcome && judge)
@@ -1138,8 +1158,14 @@ export class StoreSorties {
           });
         }
       });
+    if (!this.settledOnce)
+      // B-436-T03: an action an earlier run of NERV started and never finished: nobody waits for it any more.
+      for (const { sortieId, actionId, tool } of this.host.ledger.running())
+        if (!this.runningActions.has(actionId))
+          this.host.ledger.finished(sortieId, actionId, tool, { error: effectUnknown(tool, this.language()) }, now);
     if (n || !this.settledOnce) {
       this.settledOnce = true;
+      const running = new Set(this.host.ledger.running().map((r) => r.sortieId));
       const stuck = this.host.db
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
@@ -1148,6 +1174,7 @@ export class StoreSorties {
         )
         .all(OWNER_SOURCE) as { id: string; source: string }[];
       for (const s of stuck) {
+        if (running.has(s.id)) continue;
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
         const ran = this.host.db.prepare("SELECT 1 FROM events WHERE sortie_id=? AND kind='action.done'").get(s.id);
         this.host.ledger.close(s.id, s.source === OWNER_SOURCE && !ran ? 'failed' : 'done', now);

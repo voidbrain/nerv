@@ -1159,6 +1159,14 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   if (!(tool in LATE_EXECUTOR_MS)) return undefined;
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
 }
+export interface ActionLine {
+  /** It waits: stopping it now means that it never happened. */
+  wait(): void;
+  /** It waits no more; false when it was stopped, or NERV is stopping: it must not start. */
+  leave(): boolean;
+  /** What it came to after its time was over and its outcome was called unknown. */
+  late(outcome: { result: unknown } | { error: string }): void;
+}
 /** `ownerApproved`: the grant came from the owner approving this action's card (F-089-T06). */
 export interface ExecuteContext {
   sortieId?: string;
@@ -1169,6 +1177,8 @@ export interface ExecuteContext {
   ownerApproved?: boolean;
   /** F-185-T04: the card the owner approved, when the grant came from one. */
   approvalId?: string;
+  /** B-436-T03: an action that waits for others before it starts (src/pr-worker.ts). */
+  line?: ActionLine;
   /** B-379: the request's time, for tools that compare dates (pantry); the clock when absent. */
   now?: Date;
 }
@@ -1828,7 +1838,7 @@ function executeRaw(
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
       };
-      return openPr('coding.push_pr', request, backend.codingPrOpener, ({ pushed, files }) => {
+      return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
         // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
         // review class is set now, from the files the pushed head changes, and stored with the thread.
         try {
@@ -1864,13 +1874,14 @@ function executeRaw(
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
       const request = { checkout: solutionCheckout(backend), ...parseReorderRequest(args) };
-      return openPr('solution.reorder_pr', request, backend.codingPrOpener, (out) => out);
+      return openPr('solution.reorder_pr', request, backend.codingPrOpener, context.line, (out) => out);
     }
     case 'solution.positions_pr':
       return openPr(
         'solution.positions_pr',
         { checkout: solutionCheckout(backend), ...parsePositionsRequest(args) },
         backend.codingPrOpener,
+        context.line,
         (out) => out,
       );
     case 'solution.area_edit_pr':
@@ -1878,12 +1889,13 @@ function executeRaw(
         'solution.area_edit_pr',
         { checkout: solutionCheckout(backend), ...parseAreaEditRequest(args) },
         backend.codingPrOpener,
+        context.line,
         (out) => out,
       );
     case 'solution.notes_pr': {
       const request = parseNotesPrRequest(args);
       const options = { checkout: solutionCheckout(backend), ...request };
-      return openPr('solution.notes_pr', options, backend.codingPrOpener, (out) => {
+      return openPr('solution.notes_pr', options, backend.codingPrOpener, context.line, (out) => {
         // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
         const notes = backend.stepNotes?.();
         if (notes) {
@@ -1900,12 +1912,13 @@ function executeRaw(
         'solution.runner_pr',
         { checkout: solutionCheckout(backend), ...parseRunnerPrRequest(args) },
         backend.codingPrOpener,
+        context.line,
         (out) => out,
       );
     case 'solution.new_record_pr': {
       const request = parseNewRecordRequest(args);
       const options = { checkout: solutionCheckout(backend), ...request };
-      return openPr('solution.new_record_pr', options, backend.codingPrOpener, (out) => {
+      return openPr('solution.new_record_pr', options, backend.codingPrOpener, context.line, (out) => {
         // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
         if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
         // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.

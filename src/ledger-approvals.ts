@@ -232,6 +232,20 @@ export class LedgerApprovals {
     });
     if (reason) throw new Error(`A.T. Field denied: ${reason}.`);
   }
+  /** B-436-T03: approved actions whose grant is used but that wait for others before they start. */
+  private readonly inLine = new Set<string>();
+  waitInLine(actionId: string): void {
+    this.inLine.add(actionId);
+  }
+  /** It waits no more; true when it may start: neither it nor its sortie was stopped meanwhile. */
+  leaveLine(actionId: string): boolean {
+    this.inLine.delete(actionId);
+    return !!this.host.db
+      .prepare(
+        "SELECT 1 FROM grants g JOIN actions x ON x.id=g.action_id JOIN sorties s ON s.id=x.sortie_id WHERE x.id=? AND g.used IS NOT NULL AND g.revoked IS NULL AND s.status<>'revoked'",
+      )
+      .get(actionId);
+  }
   /** Spear of Longinus: revoke grants, stand down approvals, close the sortie. Effects already executed are reported, never assumed undone. */
   spear(
     sortieId: string,
@@ -242,6 +256,13 @@ export class LedgerApprovals {
       const sortie = this.host.db.prepare('SELECT status FROM sorties WHERE id=?').get(sortieId) as
         { status: string } | undefined;
       if (!sortie) throw new Error('No sortie with that ID.');
+      // B-436-T03: one that waits in line did not happen: its grant counts as unused, so it is revoked with the others.
+      for (const id of this.inLine)
+        this.host.db
+          .prepare(
+            'UPDATE grants SET used=NULL WHERE action_id=? AND revoked IS NULL AND action_id IN (SELECT id FROM actions WHERE sortie_id=?)',
+          )
+          .run(id, sortieId);
       const revoked = Number(
         this.host.db
           .prepare(

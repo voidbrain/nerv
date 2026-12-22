@@ -1,6 +1,6 @@
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type CodingJobPushRequest } from './coding-job.ts';
-import { PR_LIMITS } from './executors.ts';
+import { PR_LIMITS, type ActionLine } from './executors.ts';
 import {
   openAreaEditPrs,
   openNewRecordPr,
@@ -64,6 +64,7 @@ export function openPr<K extends keyof Openers, T>(
   tool: K,
   options: Parameters<Openers[K]>[0],
   opener: CodingJobPrOpener | undefined,
+  line: ActionLine | undefined,
   then: (result: ReturnType<Openers[K]>) => T,
   limits = PR_LIMITS,
 ): T | Promise<T> {
@@ -71,34 +72,41 @@ export function openPr<K extends keyof Openers, T>(
     const open = OPENERS[tool] as (o: typeof options, opener: CodingJobPrOpener) => ReturnType<Openers[K]>;
     return then(open(options, opener));
   }
-  return inLine(tool, options, limits).then((result) => then(result as ReturnType<Openers[K]>));
-}
-
-function inLine(tool: keyof Openers, options: unknown, limits: typeof PR_LIMITS): Promise<unknown> {
-  return new Promise((done, fail) => {
+  const { waitMs, runMs } = limits;
+  return new Promise<T>((done, fail) => {
+    const notStarted = (why: string) => fail(new Error(`Not started: ${why}. Nothing was sent; ask again.`));
     let gaveUp = false;
-    let timer = setTimeout(() => {
+    line?.wait();
+    const waiting = setTimeout(() => {
       gaveUp = true;
-      fail(
-        new Error('Not started: the PRs approved before this one are still being opened. Nothing was sent; ask again.'),
-      );
-    }, limits.waitMs);
+      line?.leave();
+      notStarted('the PRs approved before this one are still being opened');
+    }, waitMs);
     last = last.then(async () => {
       if (gaveUp) return;
-      clearTimeout(timer);
+      clearTimeout(waiting);
+      if (line && !line.leave()) return notStarted('it was stopped while it waited for the PRs before it');
+      let over = false;
       const branch = (options as { branch?: string }).branch;
-      timer = setTimeout(
-        () =>
-          fail(
-            new Error(
-              `${tool} did not finish in time: outcome unknown${branch ? `, branch ${branch}` : ''}. Look at the open PRs on GitHub before you ask again.`,
-            ),
+      const running = setTimeout(() => {
+        over = true;
+        fail(
+          new Error(
+            `${tool} did not finish in time: outcome unknown${branch ? `, branch ${branch}` : ''}. Look at the open PRs on GitHub before you ask again.`,
           ),
-        limits.runMs,
-      );
+        );
+      }, runMs);
       // The next one starts when this one really ended, also after its time is over.
-      await inWorker(tool, options).then(done, fail);
-      clearTimeout(timer);
+      try {
+        const result = then((await inWorker(tool, options)) as ReturnType<Openers[K]>);
+        if (over) line?.late({ result });
+        else done(result);
+      } catch (e) {
+        if (over) line?.late({ error: e instanceof Error ? e.message : String(e) });
+        else fail(e as Error);
+      } finally {
+        clearTimeout(running);
+      }
     });
   });
 }
