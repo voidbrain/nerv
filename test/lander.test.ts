@@ -127,7 +127,8 @@ describe('every lander exit reaches someone (join with the real merge-when-green
     lander.request({ repo: 'alpha', pr: 11, head: A }, 'one');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'failed');
-    assert.equal(notices.at(-1), 'Lander for alpha ended with nothing landed (exit 3: a check failed).');
+    // B-538-T02: one PR that did not land is one message, with its check and log link
+    assert.deepEqual(notices, [`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`]);
   });
 
   it('a new head since the card is named, not landed', { skip, timeout: 60_000 }, async () => {
