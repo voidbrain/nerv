@@ -292,7 +292,7 @@ function storedFlag(key: string): boolean {
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
         [queues]="riverQueues()"
         [batches]="batches()"
-        [trains]="trains()"
+        [trains]="landedTrains()"
         [nowLabel]="nowLabel()"
         [nowTime]="nowTime()"
         [next]="t().rvNextBand"
@@ -736,7 +736,7 @@ export class RiverView {
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
-  /** F-191-T13: scroll the Landing zone into view once, as soon as a train in flight is drawn. */
+  /** F-191-T13: scroll the landing board into view once, as soon as a train in flight is drawn. */
   readonly atLanding = input(false);
 
   private readonly lang = inject(Language);
@@ -807,14 +807,13 @@ export class RiverView {
       if (this.selected() !== null) this.openedTrain.set(null);
     });
     void this.viewsStore.read();
-    // F-191-T13: the agenda's train line: once a train in flight is drawn, its Landing zone scrolls into view.
+    // F-191-T13: the agenda's train line: once a train in flight is drawn, the landing board scrolls into view.
     let landed = false;
     effect(() => {
       if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
       landed = true;
       afterNextRender(
-        () =>
-          this.host.nativeElement.querySelector('bx-river [data-zone="landing"]')?.scrollIntoView({ block: 'start' }),
+        () => this.host.nativeElement.querySelector('[data-testid="rv-board"]')?.scrollIntoView({ block: 'start' }),
         { injector: this.injector },
       );
     });
@@ -972,11 +971,11 @@ export class RiverView {
         this.landing.set(view.state === 'ready' ? view.trains : []);
       })
       .catch(() => {
-        /* not read: the Landing zone stays empty */
+        /* not read: the landing board stays empty */
       });
   }
 
-  /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
+  /** F-191-T03: the merge trains from gh, for the landing board (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
   private readonly zone = signal<Extract<LandingZoneView, { state: 'ready' }> | null>(null);
   /** F-238-T04: the landing board: the queues, and each running lander with what it waits on and its trains. */
@@ -1107,6 +1106,8 @@ export class RiverView {
       }),
     );
   });
+  /** The trains bx-river draws, in the past: one in flight is on the landing board (F-238-T04). */
+  protected readonly landedTrains = computed(() => this.trains().filter((x) => x.landed));
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
   private readonly river = viewChild(BxRiver);
