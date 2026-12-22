@@ -43,6 +43,8 @@ export interface QueueIdleStatus {
   job: unknown;
   wait: string | null;
   causes: readonly QueueCause[];
+  /** B-545: the approval id of the card behind the cause 'card'. */
+  approval?: string | null;
 }
 
 export interface QueueHealth {
@@ -61,6 +63,8 @@ export interface QueueHealth {
   since: string | null;
   /** What NERV does about it, in NERV's language; null while it works. */
   action: string | null;
+  /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
+  approval?: string;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -166,6 +170,7 @@ export function queueHealth(
         causes: [...s.causes],
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+        ...(s.approval ? { approval: s.approval } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -176,6 +181,7 @@ export function queueHealth(
       causes,
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
+      ...(s.approval ? { approval: s.approval } : {}),
     };
   });
 }
