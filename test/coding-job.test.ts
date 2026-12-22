@@ -1790,6 +1790,58 @@ describe("B-467-T04 NERV names the PR in the job's own step and moves the job wo
   });
 });
 
+// B-464-T02: the owner-check step a job left (B-464-T01) lists the PR in the same commit as the job's own step.
+describe("B-464-T02 NERV names the PR in the owner-check step the job left, with the job's own step", () => {
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+  const branch = 'coding/b-900-t01-0123abcd';
+  const setup = (check: Record<string, unknown>) => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    git('-C', repoPath, 'checkout', '-q', '-b', branch);
+    mkdirSync(join(repoPath, 'docs/work/tasks'), { recursive: true });
+    const tasks = {
+      'B-900-T01': { id: 'B-900-T01', status: 'implemented' },
+      'B-900-T02': { id: 'B-900-T02', status: 'planned', category: 'owner-check', dependsOn: ['B-900-T01'], ...check },
+      'B-900-T03': { id: 'B-900-T03', status: 'planned', category: 'owner-check', dependsOn: ['B-900-T09'] },
+    };
+    for (const [id, task] of Object.entries(tasks))
+      writeFileSync(join(repoPath, `docs/work/tasks/${id}.json`), JSON.stringify(task));
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'implement B-900-T01');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const request = { worktreePath: repoPath, repoPath, branch, baseBranch: 'main', title: 'Job', head };
+    const prsOf = (id: string) =>
+      (
+        JSON.parse(git('-C', remotePath, 'show', `refs/heads/${branch}:docs/work/tasks/${id}.json`)) as {
+          prs?: { pr: number }[];
+        }
+      ).prs?.map((p) => p.pr);
+    return { remotePath, head, request, prsOf };
+  };
+
+  it("lists the PR in the job's step and in the owner-check step waiting on it, in one commit", () => {
+    const { remotePath, head, request, prsOf } = setup({});
+    pushBranchAndOpenPr(request, () => 'https://github.com/voidbrain/nerv/pull/62');
+    assert.deepEqual(prsOf('B-900-T01'), [62]);
+    assert.deepEqual(prsOf('B-900-T02'), [62]);
+    assert.equal(prsOf('B-900-T03'), undefined, 'an owner-check step waiting on another step is not named');
+    const tip = git('-C', remotePath, 'rev-parse', `refs/heads/${branch}`);
+    assert.equal(git('-C', remotePath, 'rev-parse', `${tip}^`), head, 'one commit on the approved one');
+  });
+
+  it('names the owner-check step that does not name the PR yet, when the job step already does', () => {
+    const { head, request, prsOf, remotePath } = setup({});
+    git('-C', request.repoPath, 'checkout', '-q', branch);
+    const file = join(request.repoPath, 'docs/work/tasks/B-900-T01.json');
+    writeFileSync(file, JSON.stringify({ id: 'B-900-T01', status: 'implemented', prs: [{ pr: 63, note: 'x' }] }));
+    git('-C', request.repoPath, 'commit', '-q', '-am', 'name it');
+    const next = git('-C', request.repoPath, 'rev-parse', 'HEAD');
+    pushBranchAndOpenPr({ ...request, head: next }, () => 'https://github.com/voidbrain/nerv/pull/63');
+    assert.deepEqual(prsOf('B-900-T02'), [63]);
+    assert.equal(git('-C', remotePath, 'rev-parse', `refs/heads/${branch}^`), next);
+    assert.notEqual(head, next);
+  });
+});
+
 // B-438-T02: #2215's naming push failed once ('LibreSSL SSL_connect: SSL_ERROR_SYSCALL'), was logged and never tried
 // again, so check:pr-record failed until a hand edit. Requirement changed in review of #2225: the approval tries the
 // naming once, with no waits (no retries held on the event loop); a naming that fails comes back with the PR, and the

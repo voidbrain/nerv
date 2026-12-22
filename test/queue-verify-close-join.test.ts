@@ -106,6 +106,26 @@ describe('B-445-T07 the freeze reads merged work', () => {
     }
   });
 
+  it('B-445-T09: open PRs that cannot be read let the freeze go ahead, with the note that they could not be read', async () => {
+    const { home, store } = closedQueue();
+    const shipped = new ShippedReader(async (args) => {
+      if (args.includes('open')) throw new Error('invented: rate limited');
+      return '[]';
+    });
+    try {
+      const r = await readQueueNext({ home, toolsProcess, shipped }, store.queues(), 1);
+      assert.equal(r.frozen, true);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        [T(2), T(3)],
+      );
+      assert.match(r.note, /open PRs of alpha could not be read.*not checked against them/);
+      assert.doesNotMatch(r.note, /merged work of alpha could not be read/);
+    } finally {
+      store.close();
+    }
+  });
+
   it('merged work that cannot be read freezes the steps as normal jobs and says so in the note', async () => {
     const { home, store } = closedQueue();
     const shipped = new ShippedReader(async () => {
