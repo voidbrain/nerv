@@ -4,7 +4,7 @@
   "parent": "B-497",
   "title": "printer.start labels checked against the slice record, so a mismatched label is refused",
   "goal": "printer.start labels checked against the slice record, so a mismatched label is refused",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "The parts, drone and sha256 labels are bound to the slice record for that gcode3mfPath (printer.start checks them on the slicing base, or the coordinator fills them in from the fleet.print slice of the same path); a label that does not match the slice is refused before anything reaches the printer; the sha256 named is the part files' and the gcode file's own hash is checked too; failing test first."
   ],
@@ -12,7 +12,17 @@
     "B-497-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/store-sorties.ts",
+    "src/printer-lan.ts",
+    "src/ledger.ts",
+    "test/printer-start-card.test.ts",
+    "test/printer-control.test.ts",
+    "test/peer-approval.test.ts",
+    "test/printer-lan.test.ts",
+    "docs/work/records/B-497.md",
+    "docs/work/tasks/B-497-*.json",
+    "docs/decisions/bambu-print-handoff.md",
+    "docs/agents/areas/distributed.md"
   ],
   "capabilities": [
     "bounded-edit"
