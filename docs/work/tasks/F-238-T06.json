@@ -6,11 +6,12 @@
   "goal": "Owner: final acceptance of the River's landing area against the approved drawing",
   "status": "planned",
   "acceptance": [
-    "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the landers and trains with docs/design/river-v2/matrix-1440.png; then on the phone with river-phone.png. Expected: every zone matches",
+    "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the landers and trains with docs/design/river-v2/matrix-1440.png; press Stack all and compare with compact-1440.png; then on the phone with river-phone.png. Expected: every zone matches",
     "Answer in chat: \"landing accepted\", or the zones that differ (each becomes a step)"
   ],
   "dependsOn": [
-    "F-238-T04"
+    "F-238-T04",
+    "F-238-T07"
   ],
   "resources": [
     "AGENTS.md"

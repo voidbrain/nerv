@@ -21,6 +21,10 @@ From the bottom up:
 
 Arrows go up: queue to lander (many to many), lander to train. The old Landing zone goes. "No train yet" says why. A repository with no lander and no train shows nothing.
 
+Stacked (**APPROVED**, owner 2026-12-22, "nice"; 𖣂 NERV:F-238-T07; source [compact.html](river-v2/compact.html)): landers and trains get the batches' Stack button, and Stack all switches all of them.
+
+![The River with batches, landers and trains stacked](river-v2/compact-1440.png)
+
 On the phone (**APPROVED**, owner 2026-12-22, "approve"), one repository shows at a time, with a tab for each:
 
 ![The River on the phone](river-v2/river-phone.png)
