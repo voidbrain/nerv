@@ -1,0 +1,122 @@
+// F-238-T11 (the owner, 2026-12-22: "show on each line its one on hover", "will be not legend but motivation"): why each
+// line of the River is there, from what NERV knows; what it does not know is null, never a guess. Invented data.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { riverPlan } from '../src/batch-river.ts';
+import type { BoardLander } from '../src/landing-board.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { backReason, landerReasons, needReasons, reasonLine, startReason } from '../src/river-reasons.ts';
+import { messages } from '../web/src/i18n.ts';
+
+const en = messages.en;
+const it_ = messages.it;
+const of = (id: string) => ({ id: id.slice(id.indexOf(':') + 1), title: `Invented ${id.slice(-3)}` });
+
+describe('F-238-T11 the reasons at the River’s lines', () => {
+  it('the plan names the pairs of steps that make a batch wait, without the done ones', () => {
+    const id = (n: number) => `alpha:F-001-T${String(n).padStart(2, '0')}`;
+    const { nodes } = readWorkGraphAnswer({
+      version: 1,
+      nodes: Array.from({ length: 21 }, (_, i) => ({
+        id: id(i + 1),
+        repo: 'alpha',
+        stepId: id(i + 1).slice(6),
+        parent: 'F-001',
+        kind: 'step',
+        title: `Invented step ${i + 1}`,
+        status: i === 1 ? 'closed' : 'planned',
+        state: i === 1 ? 'done' : i === 20 ? 'locked' : 'available',
+        agentReady: i !== 20,
+        areas: ['core'],
+        area: 'core',
+        agentHours: 1,
+        remainingHours: i === 1 ? 0 : 1,
+        dependsOn: i === 20 ? [id(1), id(2), id(12)] : [],
+        placement: i + 1,
+        source: { file: `docs/work/tasks/F-001-T${i + 1}.json`, url: null },
+      })),
+      edges: [],
+      repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+    });
+    const plan = riverPlan(nodes, { queues: 2 });
+    const waiting = plan.find((b) => b.steps.some((s) => s.id === id(21)))!;
+    assert.deepEqual(
+      waiting.needs.map((n) => [n.step, n.needs]),
+      [
+        [id(21), id(1)],
+        [id(21), id(12)],
+      ],
+    );
+    assert.deepEqual([...new Set(waiting.needs.map((n) => n.batch))].sort(), [...waiting.dependsOn].sort());
+  });
+
+  it('a waiting batch: which step needs which, two named and the rest counted', () => {
+    const needs = [1, 2, 3].map((n) => ({ step: `a:S-0${n}`, needs: `b:T-0${n}`, batch: 'q2-b1' }));
+    assert.deepEqual(needReasons({ needs: needs.slice(0, 1) }, 'Q-01·2', of, en), {
+      'q2-b1': 'Q-01·2 waits: S-01 needs T-01 (Invented -01), not done yet',
+    });
+    assert.match(needReasons({ needs }, 'Q-01·2', of, en)['q2-b1']!, /T-01 .*; S-02 needs T-02 .* \+ 1 more$/);
+    assert.match(needReasons({ needs }, 'Q-01·2', of, it_)['q2-b1']!, /^Q-01·2 aspetta: S-01 ha bisogno di T-01/);
+    assert.deepEqual(needReasons({ needs: [] }, 'Q-01·2', of, en), {});
+  });
+
+  it('a queue’s next batch: when it starts, or what holds the queue', () => {
+    assert.equal(startReason('Q-01·1', { hold: null, time: '14:00' }, en), 'starts when Q-01·1 ends, about 14:00');
+    assert.equal(startReason('Q-01·1', { hold: null, time: null }, it_), 'parte quando finisce Q-01·1');
+    assert.equal(
+      startReason('Q-01·1', { hold: 'paused', time: '14:00' }, en),
+      'starts after Q-01·1; the queue is held now: paused',
+    );
+  });
+
+  it('work that goes back: the checks, the first finding, why it was skipped; null when not known', () => {
+    assert.equal(
+      backReason('failed', '#17', ['browser 3', 'lint', 'unit'], en),
+      '#17 failed: browser 3, lint + 1 more',
+    );
+    assert.equal(backReason('sent-back', '#18', 'The test\n  is missing', en), '#18 sent back: The test is missing');
+    assert.equal(
+      backReason('moved', 'F-001-T13', 'aspetta una risposta', it_),
+      'F-001-T13 spostato: aspetta una risposta',
+    );
+    for (const none of [null, undefined, '', '  ', []]) assert.equal(backReason('moved', 'x', none, en), null);
+  });
+
+  it('is one short line with no secret in it', () => {
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    assert.doesNotMatch(backReason('moved', 'x', `token=${secret}`, en)!, /a1B2/);
+    assert.equal(reasonLine('word '.repeat(90))!.length <= 200, true);
+    assert.match(reasonLine('word '.repeat(90))!, /…$/);
+  });
+
+  it('a lander: which PRs of each queue wait and for what, and what its train carries', () => {
+    const lander: BoardLander = {
+      repo: 'beta',
+      queues: [1, 2, 3],
+      queuesOf: new Map([
+        [11, [1]],
+        [12, [1, 2]],
+        [13, [3]],
+      ]),
+      waiting: [
+        { number: 11, title: null, why: 'checks 9 of 14', state: 'running' },
+        { number: 12, title: null, why: 'in review', state: 'waiting' },
+      ],
+      trains: [],
+      noTrainReason: '1 PR waits for its checks',
+    };
+    const said = landerReasons(lander, en);
+    assert.deepEqual(
+      [...said.queues],
+      [
+        [1, '#11: checks 9 of 14 · #12: in review'],
+        [2, '#12: in review'],
+      ],
+    );
+    assert.equal(said.train, '1 PR waits for its checks');
+    const train = { number: 20, members: [13] } as unknown as BoardLander['trains'][number];
+    const riding = landerReasons({ ...lander, trains: [train] }, en);
+    assert.equal(riding.queues.get(3), '#13: in train #20');
+    assert.equal(riding.train, 'train #20 carries #13');
+  });
+});

@@ -1,0 +1,115 @@
+/**
+ * F-238-T11 (the owner, 2026-12-22: "show on each line its one on hover", "will be not legend but motivation"): why each
+ * line of the River is there, in one or two plain sentences, from what NERV knows. What it does not know is null, and
+ * 🧱 Bricks then says that no reason is given: never a guess.
+ * No Node import: the River uses it.
+ */
+import type { RiverPlanBatch } from './batch-river.ts';
+import { redactOutput } from './coding-job-output.ts';
+import type { BoardLander } from './landing-board.ts';
+
+export interface ReasonWords {
+  rvWhyWaits: string;
+  rvWhyNeeds: string;
+  rvWhyMore: string;
+  rvWhyStarts: string;
+  rvWhyStartsAt: string;
+  rvWhyHeld: string;
+  rvWhyFailed: string;
+  rvWhySentBack: string;
+  rvWhyMoved: string;
+  rvWhyInTrain: string;
+  rvWhyCarries: string;
+}
+
+/** The longest reason, and how many of several are named before "+ N more". */
+const LONGEST = 200;
+const NAMED = 2;
+
+/** One plain line: a review's or a queue's words may hold line breaks, or a secret. */
+export function reasonLine(text: string | null | undefined): string | null {
+  const line = redactOutput(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return line.length > LONGEST ? `${line.slice(0, LONGEST - 1).trimEnd()}…` : line || null;
+}
+
+const fill = (words: string, values: Readonly<Record<string, string>>) =>
+  words.replace(/\{(\w+)\}/g, (all, name: string) => values[name] ?? all);
+
+function several(parts: readonly string[], words: ReasonWords, separator: string): string {
+  const more = parts.length - NAMED;
+  return [
+    parts.slice(0, NAMED).join(separator),
+    ...(more > 0 ? [fill(words.rvWhyMore, { n: String(more) })] : []),
+  ].join(' ');
+}
+
+/** Why a batch waits on each other batch, by its id: the pairs of steps, two named. */
+export function needReasons(
+  b: Pick<RiverPlanBatch, 'needs'>,
+  label: string,
+  of: (step: string) => { readonly id: string; readonly title: string },
+  words: ReasonWords,
+): Record<string, string> {
+  const pairs = new Map<string, string[]>();
+  for (const n of b.needs) {
+    const needed = of(n.needs);
+    const said = fill(words.rvWhyNeeds, { step: of(n.step).id, needs: needed.id, title: needed.title });
+    pairs.set(n.batch, [...(pairs.get(n.batch) ?? []), said]);
+  }
+  return Object.fromEntries(
+    [...pairs].map(([batch, said]) => [
+      batch,
+      reasonLine(fill(words.rvWhyWaits, { batch: label, why: several(said, words, '; ') }))!,
+    ]),
+  );
+}
+
+/** When a batch starts: after the one before it in its queue (`time`: when that ends), or what holds the queue. */
+export function startReason(
+  before: string,
+  { hold, time }: { hold: string | null; time: string | null },
+  words: ReasonWords,
+): string {
+  const why = hold
+    ? fill(words.rvWhyHeld, { batch: before, why: hold })
+    : fill(time ? words.rvWhyStartsAt : words.rvWhyStarts, { batch: before, time: time ?? '' });
+  return reasonLine(why)!;
+}
+
+/** Why work goes back: the checks a PR failed on in its train, what a review found first, why a step was skipped. */
+export function backReason(
+  kind: 'failed' | 'sent-back' | 'moved',
+  what: string,
+  why: string | readonly string[] | null | undefined,
+  words: ReasonWords,
+): string | null {
+  const line = reasonLine(typeof why === 'string' ? why : why?.length ? several(why, words, ', ') : null);
+  const said = { failed: words.rvWhyFailed, 'sent-back': words.rvWhySentBack, moved: words.rvWhyMoved }[kind];
+  return line && reasonLine(fill(said, { what, why: line }));
+}
+
+/** Which PRs a lander has from each queue and what each waits for, and what its next train carries or waits for. */
+export function landerReasons(
+  l: BoardLander,
+  words: ReasonWords,
+): { queues: Map<number, string>; train: string | null } {
+  const said = new Map(l.waiting.map((w) => [w.number, `#${w.number}: ${w.why}`]));
+  for (const x of l.trains)
+    for (const n of x.members) said.set(n, fill(words.rvWhyInTrain, { pr: `#${n}`, n: String(x.number) }));
+  const next = l.trains[0];
+  return {
+    queues: new Map(
+      l.queues.flatMap((q) => {
+        const prs = [...l.queuesOf].flatMap(([n, from]) => (from.includes(q) && said.has(n) ? [said.get(n)!] : []));
+        return prs.length ? [[q, reasonLine(several(prs, words, ' · '))!] as const] : [];
+      }),
+    ),
+    train: next
+      ? reasonLine(
+          fill(words.rvWhyCarries, { n: String(next.number), prs: next.members.map((n) => `#${n}`).join(', ') }),
+        )
+      : reasonLine(l.noTrainReason),
+  };
+}

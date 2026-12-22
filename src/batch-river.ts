@@ -64,6 +64,8 @@ export interface RiverPlanBatch {
   since: number | null;
   /** The batches that hold a prerequisite of one of its steps. */
   dependsOn: string[];
+  /** F-238-T11: its open steps with an open prerequisite in another batch, in its order. */
+  needs: { step: string; needs: string; batch: string }[];
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
@@ -406,6 +408,7 @@ export function riverPlan(
         start: known.length ? Math.min(...known) : null,
         since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,
         dependsOn: [],
+        needs: [],
       });
     }
   }
@@ -414,7 +417,10 @@ export function riverPlan(
     for (const s of b.steps)
       for (const d of byId.get(s.id)!.dependsOn) {
         const h = holder.get(d);
-        if (h && h !== b.id) needs.add(h);
+        if (!h || h === b.id) continue;
+        needs.add(h);
+        const on = byId.get(d);
+        if (!s.done && !s.skipped && on && !isDone(on)) b.needs.push({ step: s.id, needs: d, batch: h });
       }
     b.dependsOn = [...needs];
   }

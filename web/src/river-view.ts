@@ -71,6 +71,7 @@ import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-w
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
 import { landingBoard, prQueues } from '../../src/landing-board.ts';
 import { riverReturns } from '../../src/river-returns.ts';
+import { backReason, landerReasons, needReasons, startReason } from '../../src/river-reasons.ts';
 import { batchLanding, landingParts, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
 import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
@@ -1140,6 +1141,7 @@ export class RiverView {
         from: from(pr),
         failedChecks: failed.get(`${l.repo}#${pr}`) ?? [],
       });
+      const reasons = landerReasons(l, t);
       const from = (pr: number) => (l.queuesOf.get(pr) ?? []).map((q) => this.queueName(q)).join(', ');
       return {
         id: l.repo,
@@ -1158,6 +1160,8 @@ export class RiverView {
         })),
         noTrain: t.rvLbNoTrain,
         noTrainReason: l.noTrainReason,
+        queueReasons: Object.fromEntries([...reasons.queues].map(([q, why]) => [this.queueName(q), why])),
+        ...(reasons.train ? { trainReason: reasons.train } : {}),
       };
     });
   });
@@ -1338,6 +1342,12 @@ export class RiverView {
             busy: (workingMarker(n, this.jobs(), now)?.source ?? 'pr') !== 'pr',
           }))
         : null;
+    const why = (
+      ...[kind, what, reason]: [Parameters<typeof backReason>[0], string, Parameters<typeof backReason>[2]]
+    ) => {
+      const said = backReason(kind, what, reason, this.t());
+      return said ? { reason: said } : {};
+    };
     return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs(), steps).map((r): RiverReturn => {
       const repo = r.kind === 'carry' ? r.step.slice(0, r.step.indexOf(':')) : r.repo;
       const { mark, name } = repoMark(repos, repo);
@@ -1349,6 +1359,11 @@ export class RiverView {
           ...marked,
           from: end(r.from),
           to: end(r.to),
+          ...why(
+            'moved',
+            this.cardIds().get(r.step) ?? refName(repos, r.step),
+            r.reason ?? plan.find((b) => b.id === r.from)?.steps.find((s) => s.id === r.step)?.reason,
+          ),
         };
       if (r.kind === 'sent-back')
         return {
@@ -1357,9 +1372,18 @@ export class RiverView {
           ...marked,
           from: { id: r.repo, label: this.t().rvLbName.replace('{project}', name) },
           ...(r.to ? { to: end(r.to) } : {}),
+          ...why('sent-back', `#${r.pr}`, r.reason),
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
-      return { kind: 'fix', what: `#${r.pr}`, ...marked, from: { id: `${r.repo}#${r.train}`, label }, to: end(r.to) };
+      const failed = this.landing().find((x) => x.repo === r.repo && x.number === r.train)?.failed ?? [];
+      return {
+        kind: 'fix',
+        what: `#${r.pr}`,
+        ...marked,
+        from: { id: `${r.repo}#${r.train}`, label },
+        to: end(r.to),
+        ...why('failed', `#${r.pr}`, r.reason ?? failed.map((f) => f.name)),
+      };
     });
   });
   /** The store's batches with their steps' PRs: the running ones, then the past. */
@@ -1850,6 +1874,8 @@ export class RiverView {
     const kinds = stepCategoryWords(t);
     const carries = this.carries();
     const details = this.tickDetails();
+    const titles = new Map(this.nodes().map((n) => [n.id, n.title]));
+    const stepOf = (id: string) => ({ id: this.cardIds().get(id) ?? refName(repos, id), title: titles.get(id) ?? '' });
     return plan.map((b) => {
       // F-185-T19: a step its queue carried from an earlier batch says from where, and why it was skipped there.
       const from = (id: string) => carries.get(b.id)?.get(id)?.from;
@@ -1943,8 +1969,26 @@ export class RiverView {
           };
         }),
         dependsOn: b.dependsOn,
+        // F-238-T11: why each line that ends here is there.
+        needReasons: needReasons(b, this.label(b), stepOf, t),
+        ...this.startWhy(b, plan, start),
       };
     });
+  }
+  /** F-238-T11: a batch starts when the one before it in its queue ends, or once what holds the queue is over. */
+  private startWhy(b: RiverPlanBatch, plan: readonly RiverPlanBatch[], start: number | null): { startReason?: string } {
+    const before = plan.filter((x) => x.queue === b.queue && x.round < b.round).at(-1);
+    if (!before) return {};
+    const health = this.health().get(b.queue);
+    const wait = this.prWaits().get(b.queue);
+    const paused = this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused');
+    const hold =
+      this.queueState(b.queue) ??
+      (paused ? this.t().rvQueuePaused : null) ??
+      (health ? queueHealthWait(health) : null) ??
+      (wait ? this.prWaitWords(wait) : null);
+    const time = start === null ? null : this.eta(start);
+    return { startReason: startReason(this.label(before), { hold, time }, this.t()) };
   }
   /** F-238-T07: the batches, landers and trains opened (OPEN_CARDS_KEY); a card opens on its own button. */
   private readonly openCards = signal<readonly string[]>(storedOpenCards());
@@ -2446,6 +2490,8 @@ export class RiverView {
       more: t.rvQueueMore,
       now: t.rvToNow,
       // F-181-T08: each dependency line's name (🧱 Bricks 0.25.0, B-040).
+      noReason: t.rvWhyNone,
+      alsoThrough: t.rvWhyAlso,
       lineFrom: t.rvLineFrom,
       lineTo: t.rvLineTo,
       pool: t.rvPool,
