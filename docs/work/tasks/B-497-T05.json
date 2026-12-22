@@ -4,7 +4,7 @@
   "parent": "B-497",
   "title": "Failing test first: a Blueprint print of a coloured drone starts, its material not refused as 'TPU, black'",
   "goal": "Failing test first: a Blueprint print of a coloured drone starts, its material not refused as 'TPU, black'",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "finishPrintPart gives printer.start the bare material (TPU) the sliced file names, not the material with the drone's colour (src/blueprint-print.ts makes 'TPU, black'), so an approved print of a drone with a colour starts on the fake printer; the colour still shows in the reply; the B-497-T01 test that expects 'TPU, black' changes with the reason said."
   ],
@@ -13,7 +13,18 @@
   ],
   "resources": [
     "src/blueprint-print.ts",
-    "src/print-job.ts"
+    "src/print-job.ts",
+    "src/print-transfer.ts",
+    "src/kaji-link.ts",
+    "src/cli.ts",
+    "src/executors.ts",
+    "src/store-sorties.ts",
+    "test/printer-colour.test.ts",
+    "test/blueprint-print.test.ts",
+    "test/print-transfer.test.ts",
+    "docs/work/records/B-497.md",
+    "docs/work/tasks/B-497-T05.json",
+    "docs/decisions/bambu-print-handoff.md"
   ],
   "capabilities": [
     "bounded-edit"
