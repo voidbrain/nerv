@@ -72,6 +72,10 @@ export class BaseDashboards {
     this.save();
   }
 
+  drop(baseId: string): void {
+    if (this.kept.delete(baseId)) this.save();
+  }
+
   /** Forgets every base that is not enrolled with the key its address was heard under. */
   prune(enrolled: readonly BaseEntry[]): void {
     const before = this.kept.size;

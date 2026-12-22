@@ -38,7 +38,7 @@ export interface RuntimeBasesHost {
 
 /** How long the answers without a credential reuse the registry's enrolled bases. */
 const DASHBOARDS_MS = 10_000;
-/** A base's refused addresses are logged at most this often, whatever it announces (F-163-T08). */
+/** A base's refused addresses are logged at most this often for each reason (F-163-T08). */
 const REFUSAL_LOG_MS = 60 * 60_000;
 
 /**
@@ -162,16 +162,18 @@ export class RuntimeBases {
     }
   }
 
-  /** A peer's dashboard origin as it announced it (null: malformed). Refused, and logged at most hourly, unless it is its own. */
+  /** A peer's dashboard origin as it announced it (null: malformed). Refused unless it is its own. */
   async notePeerDashboard(baseId: string, origin: string | null): Promise<void> {
     await this.readEnrolled();
     const base = this.enrolled?.find((b) => b.baseId === baseId);
     if (!base) return; // enrolled since the last read: its next heartbeat says it again
-    const why = !origin
-      ? 'it is not a plain https address'
-      : this.tailnetNames
-        ? announceRefusal(origin, base, this.dashboardOrigin(), await this.tailnetNames())
-        : null;
+    const names = await this.tailnetNames?.();
+    const refusal = (said: string) =>
+      this.tailnetNames ? announceRefusal(said, base, this.dashboardOrigin(), names) : null;
+    // The kept address is checked with every announcement, whatever it says; not when Tailscale cannot be asked.
+    const kept = this.dashboardsHeard.get(baseId);
+    if (names && kept && refusal(kept)) this.dashboardsHeard.drop(baseId);
+    const why = origin ? refusal(origin) : 'it is not a plain https address';
     if (origin && !why) {
       if (this.dashboardsHeard.has(base, origin)) return;
       // Asking Tailscale takes seconds: a base revoked meanwhile, or a registry that fails now, keeps nothing (F-163-T08).
@@ -181,8 +183,9 @@ export class RuntimeBases {
       return;
     }
     const now = Date.now();
-    if (now - (this.refusalLogged.get(baseId) ?? -Infinity) < REFUSAL_LOG_MS) return;
-    this.refusalLogged.set(baseId, now);
+    const about = `${baseId} ${why}`;
+    if (now - (this.refusalLogged.get(about) ?? -Infinity) < REFUSAL_LOG_MS) return;
+    this.refusalLogged.set(about, now);
     this.log(`Dashboard address of ${baseId} refused${origin ? ` (${origin})` : ''}: ${why}.`);
   }
 
