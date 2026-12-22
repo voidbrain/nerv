@@ -1,0 +1,352 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { databasePath, readConfig } from '../src/config.ts';
+import { sanitizeRelay } from '../src/kaji-link.ts';
+import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
+import { Store } from '../src/store.ts';
+import { TelegramApi, TelegramChannel, type OneChannel } from '../src/telegram.ts';
+import { watchQuiet } from '../src/watch.ts';
+import { fakeBotApi, fakePushService, until, wait } from './fixtures/delivery-fakes.ts';
+
+// F-249-T03 (owner 2026-12-23: "i am still receiving telegram notification in silent hours", "you will not wake me up to
+// auth a card"): in quiet hours only reminders and timers the owner set, attack warnings and serious alarms, and "NERV is
+// down" reach Telegram or the phone. The rest is one message when they end, then the cards that still wait.
+const OWNER = 5150;
+const TOKEN = '123456:' + 'n'.repeat(35);
+const HOUR = 3_600_000;
+const cleanups: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const c of cleanups.splice(0).reverse()) await c();
+});
+
+const clock = (offset: number) => new Date(Date.now() + offset).toISOString().slice(11, 16);
+/** A home whose quiet hours hold now, or ended an hour ago; the real clock runs, so the test works at any hour. */
+function makeHome() {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-night-'));
+  cleanups.push(() => rmSync(home, { recursive: true, force: true }));
+  const save = (night: boolean) =>
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        port: 4317,
+        language: 'en',
+        timeZone: 'UTC',
+        models: {},
+        base: { id: 'NERV-01', name: 'NERV-01' },
+        // The daily digest is not due while the test runs, unless the test asks for it.
+        brief: { at: clock(2 * HOUR) },
+        watch: {
+          triggers: [],
+          quietHours: night
+            ? { from: clock(-HOUR), until: clock(HOUR) }
+            : { from: clock(-3 * HOUR), until: clock(-HOUR) },
+        },
+      }),
+    );
+  save(true);
+  return { home, night: () => save(true), day: () => save(false) };
+}
+async function fakes() {
+  const push = await fakePushService(201);
+  const bot = await fakeBotApi(TOKEN);
+  cleanups.push(
+    () => push.close(),
+    () => bot.close(),
+  );
+  return { push, bot };
+}
+type Fakes = Awaited<ReturnType<typeof fakes>>;
+/** One life of the service over the home. `chat`: what Misato does with the owner's message. */
+async function serve(
+  home: string,
+  f: Fakes,
+  o: {
+    device?: boolean;
+    oneChannel?: OneChannel;
+    fallbackMs?: number;
+    chat?: (store: Store) => Promise<ChatReply>;
+  } = {},
+) {
+  const store = new Store(databasePath(home), undefined, { home });
+  if (o.device) store.savePushSubscription(f.push.subscription);
+  let resumed: (reply: ChatReply) => void = () => {};
+  const api = Object.assign(Object.create(store) as object, {
+    quietHours: () => watchQuiet(new Date(), 'UTC', readConfig(home).watch?.quietHours),
+    onResumed: (listener: (reply: ChatReply) => void) => (resumed = listener),
+    ...(o.chat ? { chat: () => o.chat!(store) } : {}),
+  }) as unknown as StoreApi;
+  const channel = new TelegramChannel({
+    api: new TelegramApi(TOKEN, f.bot.base),
+    store: api,
+    chatId: OWNER,
+    statePath: join(home, 'telegram-state.json'),
+    log: () => {},
+    pushFallbackMs: o.fallbackMs ?? 60_000,
+    morningWaitMs: 0,
+    ...(o.oneChannel ? { oneChannel: o.oneChannel } : {}),
+  });
+  await channel.start(40);
+  let stopped = false;
+  const stop = async () => {
+    if (stopped) return;
+    stopped = true;
+    await channel.stop();
+    store.close();
+  };
+  cleanups.push(stop);
+  return { store, channel, stop, resumed: (reply: string) => resumed({ sortieId: '', reply, steps: [], waiting: [] }) };
+}
+const brief = (store: Store, text: string, level?: 'urgent' | 'important' | 'info') =>
+  store.addBrief(text, new Date(), undefined, level ? { level } : {}).id;
+const card = async (store: Store, sortie: string, id: string) =>
+  (await store.ledger.propose(sortie, { tool: 'queue.allow', args: { id }, stage: 'production' })).approvalId!;
+const count = (f: Fakes, text: string) => f.bot.sent.filter((t) => t.includes(text)).length;
+const reply = (text: string): ChatReply => ({ sortieId: '', reply: text, steps: [], waiting: [] });
+const ownerWrites = (f: Fakes, text: string) =>
+  f.bot.updates.push({
+    update_id: f.bot.updates.length + 1,
+    message: {
+      date: Math.floor(Date.now() / 1000),
+      text,
+      chat: { id: OWNER, type: 'private' },
+      from: { id: OWNER },
+    },
+  });
+
+describe('F-249-T03: quiet hours', () => {
+  it('only a reminder and an urgent notice go out; the rest is one message in the morning, once, across a restart', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    const night = await serve(h.home, f);
+    brief(night.store, 'QUEUE STUCK', 'important');
+    const read = brief(night.store, 'READ IN THE APP', 'important');
+    brief(night.store, 'NO LEVEL');
+    brief(night.store, 'JUST AN OUTCOME', 'info');
+    night.store.addCodingJobNotice('JOB FAILED', undefined, undefined, 'important');
+    night.store.db
+      .prepare("INSERT INTO deliveries(id,kind,message,created) VALUES('odd','battery_resistance','NEW KIND',?)")
+      .run(new Date().toISOString());
+    brief(night.store, 'ATTACK', 'urgent');
+    night.store.add('Water the plants', new Date(Date.now() + 1000).toISOString());
+    await wait(1100);
+    night.store.tick(new Date());
+    await until(() => count(f, 'Water the plants') === 1 && count(f, 'ATTACK') === 1);
+    await wait(200);
+    assert.equal(f.bot.sent.length, 2, f.bot.sent.join(' | '));
+    assert.ok(
+      (night.store.inbox() as { message: string }[]).some((d) => d.message === 'QUEUE STUCK'),
+      'on the dashboard',
+    );
+    await night.stop();
+
+    const again = await serve(h.home, f);
+    await wait(200);
+    assert.equal(f.bot.sent.length, 2, 'a restart at night sends nothing');
+    again.store.inboxRead(read);
+    h.day();
+    await until(() => count(f, 'QUEUE STUCK') === 1);
+    await wait(200);
+    assert.equal(f.bot.sent.length, 3, 'one message for the whole night');
+    for (const text of ['QUEUE STUCK', 'NO LEVEL', 'JOB FAILED', 'NEW KIND'])
+      assert.ok(f.bot.sent[2]!.includes(text), text);
+    assert.ok(!f.bot.sent[2]!.includes('READ IN THE APP'));
+    assert.ok(!f.bot.sent[2]!.includes('JUST AN OUTCOME'), 'info stays with the daily digest');
+    brief(again.store, 'BY DAY', 'important');
+    await until(() => count(f, 'BY DAY') === 1);
+  });
+
+  it('the phone is as quiet as Telegram, also for the copy of a push from before the night', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    h.day();
+    const { store } = await serve(h.home, f, { device: true, fallbackMs: 600 });
+    brief(store, 'EVENING', 'important');
+    await until(() => f.push.received.length === 1);
+    h.night();
+    brief(store, 'AT NIGHT', 'important');
+    brief(store, 'ALARM', 'urgent');
+    await until(() => f.push.received.length === 2);
+    await until(() => count(f, 'ALARM') === 1);
+    await wait(500);
+    assert.match(JSON.stringify(f.push.received[1]), /ALARM/);
+    assert.equal(f.push.received.length, 2);
+    assert.equal(f.bot.sent.length, 1, f.bot.sent.join(' | '));
+    h.day();
+    await until(() => count(f, 'AT NIGHT') === 1);
+    await wait(300);
+    assert.equal(f.bot.sent.length, 2);
+    assert.match(f.bot.sent[1]!, /EVENING/);
+  });
+
+  it('no card at night; in the morning each one that still waits, with its buttons, only the first with a sound', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    const night = await serve(h.home, f);
+    const sortie = night.store.ledger.openSortie('misato', 'Night work', 'trusted');
+    const ids = [];
+    for (const n of ['one', 'two', 'answered']) ids.push(await card(night.store, sortie, n));
+    const gone = night.store.ledger.openSortie('misato', 'Stopped', 'trusted');
+    ids.push(await card(night.store, gone, 'void'));
+    brief(night.store, 'QUEUE STUCK', 'important');
+    await until(() => Date.parse(night.store.approvals(20)[0]!.expires) > Date.now() + 1.9 * HOUR);
+    assert.equal(f.bot.sent.length, 0);
+    const before = night.store.approvals(20).map((a) => [a.id, a.expires, a.card.expires]);
+    await night.stop();
+
+    const again = await serve(h.home, f);
+    await wait(300);
+    assert.equal(f.bot.sent.length, 0);
+    assert.deepEqual(
+      again.store.approvals(20).map((a) => [a.id, a.expires, a.card.expires]),
+      before,
+      'counted once',
+    );
+    // Nothing is ever approved by waiting: every card is still the owner's to answer.
+    assert.ok(again.store.approvals(20).every((a) => a.decision === null));
+    again.store.ledger.decide(ids[2]!, 'reject', 'dashboard');
+    again.store.ledger.spear(gone, 'stopped');
+    h.day();
+    await until(() => f.bot.sent.length === 3);
+    await wait(300);
+    assert.equal(f.bot.sent.length, 3);
+    assert.match(f.bot.bodies[0]!.text, /QUEUE STUCK/);
+    assert.equal(f.bot.bodies[0]!.reply_markup, undefined, 'the message first');
+    const cards = f.bot.bodies.slice(1);
+    assert.deepEqual(
+      cards.map((c) => c.reply_markup!.inline_keyboard[0]![0]!.callback_data).sort(),
+      [`a:${ids[0]}`, `a:${ids[1]}`].sort(),
+    );
+    assert.deepEqual(
+      cards.map((c) => c.disable_notification ?? false),
+      [false, true],
+    );
+  });
+
+  it('a card keeps its own end when waiting would be wrong: a machine moves, a job already ended', async () => {
+    const h = makeHome();
+    const store = new Store(databasePath(h.home), undefined, { home: h.home });
+    try {
+      const sortie = store.ledger.openSortie('misato', 'Night work', 'trusted');
+      const plain = await card(store, sortie, 'one');
+      const ends = new Date(Date.now() + HOUR / 2).getTime();
+      const capped = store.ledger.propose(
+        sortie,
+        { tool: 'queue.allow', args: { id: 'two' }, stage: 'production' },
+        new Date(),
+        ends,
+      ).approvalId!;
+      const printer = store.ledger.propose(sortie, {
+        tool: 'printer.start',
+        args: {},
+        stage: 'production',
+      }).approvalId!;
+      const read = (id: string) => store.approvals(20).find((a) => a.id === id)!.expires;
+      const [was, wasPrinter] = [read(plain), read(printer)];
+      store.holdApprovals([plain, capped, printer]);
+      assert.ok(read(plain) > was);
+      assert.equal(read(capped), new Date(ends).toISOString());
+      assert.equal(read(printer), wasPrinter);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('the owner writes at night: the answer and the card of that message come at once, another card does not', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    const mine: string[] = [];
+    const { store, resumed } = await serve(h.home, f, {
+      chat: async (s) => {
+        const sortie = s.ledger.openSortie('misato', 'Cancel it', 'trusted');
+        s.ledger.note(sortie, 'misato.request', { text: 'cancel it', conversation: `telegram:${OWNER}` });
+        mine.push(await card(s, sortie, 'mine'));
+        return reply('ANSWER');
+      },
+    });
+    const other = store.ledger.openSortie('misato', 'Night work', 'trusted');
+    await card(store, other, 'other');
+    resumed('NOBODY WAITS FOR THIS');
+    await wait(300);
+    assert.equal(f.bot.sent.length, 0);
+    ownerWrites(f, 'cancel it');
+    await until(() => f.bot.sent.length === 2);
+    resumed('DONE');
+    await until(() => count(f, 'DONE') === 1);
+    await wait(200);
+    assert.equal(f.bot.sent.length, 3, f.bot.sent.join(' | '));
+    assert.equal(count(f, 'ANSWER'), 1);
+    const buttons = f.bot.bodies.flatMap((b) => b.reply_markup?.inline_keyboard[0]?.[0]?.callback_data ?? []);
+    assert.deepEqual(buttons, [`a:${mine[0]}`]);
+    h.day();
+    await until(() => count(f, 'NOBODY WAITS FOR THIS') === 1);
+  });
+
+  it('between bases: this one relays only what may come at night, and the main base holds the rest it is given', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    const relayed: [string, boolean][] = [];
+    const { store, channel } = await serve(h.home, f, {
+      oneChannel: {
+        quiet: async () => true,
+        relay: async (text, _cards, urgent) => (relayed.push([text, urgent]), true),
+      },
+    });
+    brief(store, 'HELD', 'important');
+    brief(store, 'ALARM', 'urgent');
+    await until(() => relayed.length === 1);
+    await wait(150);
+    assert.deepEqual(relayed, [['ALARM', true]]);
+
+    assert.equal(await channel.relayed('NERV-02', 'Beta', { text: 'FROM BETA', cards: [] }), true);
+    assert.equal(f.bot.sent.length, 0);
+    await channel.relayed('NERV-02', 'Beta', { text: 'BETA ALARM', cards: [], urgent: true });
+    assert.equal(count(f, 'BETA ALARM'), 1);
+    assert.equal(sanitizeRelay({ text: 'x', cards: [], urgent: true })!.urgent, true);
+    assert.equal(sanitizeRelay({ text: 'x', cards: [], urgent: 1 })!.urgent, undefined);
+  });
+
+  it('what the version before held in its file is told in the morning', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    writeFileSync(
+      join(h.home, 'telegram-state.json'),
+      JSON.stringify({ cards: [], inbox: { sequence: 0 }, heldJobs: [{ id: 'old', message: 'OLD JOB' }] }),
+    );
+    const { store } = await serve(h.home, f);
+    store.db
+      .prepare("INSERT INTO deliveries(id,kind,message,created) VALUES('old','coding_job','OLD JOB',?)")
+      .run(new Date().toISOString());
+    await wait(200);
+    assert.equal(f.bot.sent.length, 0);
+    h.day();
+    await until(() => count(f, 'OLD JOB') === 1);
+    await wait(150);
+    assert.equal(f.bot.sent.length, 1);
+  });
+
+  it('nothing but these files can reach Telegram or the phone, so a new sender cannot go around the rule', () => {
+    // telegram.ts holds in `out` and `relayed`; push is queued only by StorePush.queuePushFirst; the updater's own
+    // notice says NERV is off, which the owner wants at night; cli-commands.ts links a chat while the owner types.
+    const src = join(import.meta.dirname, '../src');
+    const using = (pattern: RegExp) =>
+      readdirSync(src, { recursive: true, encoding: 'utf8' })
+        .filter((p) => p.endsWith('.ts') && pattern.test(readFileSync(join(src, p), 'utf8')))
+        .map((p) => p.replaceAll('\\', '/'))
+        .sort();
+    assert.deepEqual(using(/new TelegramApi\(/), ['cli-commands.ts', 'cli.ts', 'updater-notice.ts']);
+    assert.deepEqual(using(/api\.telegram\.org|['"]sendMessage['"]/), ['telegram.ts']);
+    assert.deepEqual(using(/sendWebPush\(/), ['push.ts', 'store-push.ts']);
+    assert.deepEqual(using(/\.queuePush\(/), ['store-push.ts']);
+    const telegram = readFileSync(join(src, 'telegram.ts'), 'utf8');
+    assert.equal(telegram.match(/\bapi\.send\(/g)?.length, 2, 'sendMessage and a list the owner asked for');
+    // What NERV sends on its own is in these methods, and they never call the bot past `out`.
+    for (const name of ['deliverOnce', 'pushFallback', 'morning', 'start']) {
+      const body = new RegExp(`\\n  (?:private )?(?:async )?${name}\\([^]*?\\n  }\\n`).exec(telegram)?.[0];
+      assert.ok(body, name);
+      if (name !== 'morning') assert.doesNotMatch(body, /sendLocal|sendMessage/, name);
+    }
+  });
+});
