@@ -40,5 +40,17 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-266-T05",
+      "kind": "distinct",
+      "why": "The same change on other pages: F-266-T11 is the Coding page and the Workshop chat, F-266-T05 the River's queue menu"
+    },
+    {
+      "step": "F-266-T09",
+      "kind": "distinct",
+      "why": "The same change on other pages: F-266-T11 is the Coding page and the Workshop chat, F-266-T09 the full page's panels and Settings"
+    }
   ]
 }
