@@ -24,9 +24,9 @@ function setup() {
   });
   const ask = (tool: string, args: Record<string, unknown>) => {
     const sortie = store.ledger.openSortie(OWNER_SOURCE, 'Invented request', 'trusted');
-    const { approvalId, reason } = store.runAction(sortie, { tool, args, stage: 'production' });
+    const { actionId, approvalId, reason } = store.runAction(sortie, { tool, args, stage: 'production' });
     assert.ok(approvalId, reason);
-    return { id: approvalId, sortie };
+    return { id: approvalId, sortie, actionId };
   };
   return {
     get store() {
@@ -34,6 +34,10 @@ function setup() {
     },
     ask,
     reminder: () => ask('reminders.add', { title: 'Water the plants', due: '2099-01-01T09:00:00Z' }),
+    pump() {
+      store.ledger.setExternal([{ name: 'hub.run_pump', effect: 'physical', eva: 'eva-01' }]);
+      return ask('hub.run_pump', { pumpId: 'p1' });
+    },
     /** NERV records the approval and stops before it runs the action; then it starts again. */
     approveAndStop(id: string) {
       store.ledger.decide(id, 'approve', 'telegram');
@@ -114,5 +118,26 @@ describe('B-536 an approval recorded before a stop and never run', () => {
     assert.deepEqual(h.store.decide(id, 'reject', 'telegram'), { decision: 'approve' });
     assert.deepEqual(h.card(id), { decision: 'approve', source: 'telegram' });
     assert.equal(h.store.list().length, 1);
+  });
+
+  // Review of #2397: an outside (MCP) tool has no executor here; the resumed request makes the call with the grant.
+  it('a Reject of an outside tool’s approval withdraws it: the call is never authorised', () => {
+    const h = setup();
+    const { id, sortie, actionId } = h.pump();
+    h.approveAndStop(id);
+    assert.deepEqual(h.store.decide(id, 'reject', 'telegram'), { decision: 'reject' });
+    assert.deepEqual(h.card(id), { decision: 'reject', source: 'telegram' });
+    assert.throws(() => h.store.authorizeApproved(sortie, actionId), /No approved MCP action/);
+    assert.deepEqual(h.store.decide(id, 'approve', 'telegram'), { decision: 'reject' });
+    assert.throws(() => h.store.authorizeApproved(sortie, actionId), /No approved MCP action/);
+  });
+
+  it('an outside tool whose call was already authorised keeps its first answer', () => {
+    const h = setup();
+    const { id, sortie, actionId } = h.pump();
+    h.store.decide(id, 'approve', 'telegram');
+    h.store.authorizeApproved(sortie, actionId);
+    assert.deepEqual(h.store.decide(id, 'reject', 'telegram'), { decision: 'approve' });
+    assert.deepEqual(h.card(id), { decision: 'approve', source: 'telegram' });
   });
 });
