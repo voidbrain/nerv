@@ -15,6 +15,7 @@ export interface ProgressOutput {
   isTTY?: boolean;
   columns?: number;
   write(text: string): unknown;
+  on?(event: 'error', listener: () => void): unknown;
 }
 
 const WORDS = { en: { done: 'done', failed: 'failed' }, it: { done: 'fatto', failed: 'non riuscito' } } as const;
@@ -28,6 +29,8 @@ export function updateProgress(
   env: NodeJS.ProcessEnv,
   language: 'en' | 'it' = 'en',
 ): UpdateProgress {
+  // The reader may leave (`nerv update | head -1`): display only, so it never stops an update half-way.
+  out.on?.('error', () => {});
   const live = out.isTTY === true && env.TERM !== 'dumb';
   const paint = (sign: string, colour: number) => (env.NO_COLOR ? sign : `\x1b[${colour}m${sign}\x1b[0m`);
   let open: { text: string; at: number; timer?: NodeJS.Timeout } | undefined;
