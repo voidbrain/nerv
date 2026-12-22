@@ -6,6 +6,7 @@
  * job's end or a step's progress from the store on its next tick. A queue above the count drains: its running job
  * finishes, nothing new starts. Plain TypeScript; the runtime gives it the live index, the gate and the RPC.
  */
+import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
@@ -102,7 +103,7 @@ export interface QueueSupervisorDeps {
   openPrs?(repo: string): OpenPrCount;
   prLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
-  notify?(message: string): void;
+  notify?(message: string, level: NoticeLevel): void;
   /**
    * B-435-T04: NERV's quiet hours (the watch's `quietHours`, as stall notices use them): a stuck queue's card is held,
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
@@ -824,6 +825,7 @@ export class QueueSupervisor {
           : []),
         ...(owner.length ? [w.lateOwner, ...owner.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
       ].join('\n'),
+      'info',
     );
     this.store.markLateSaid(
       unsaid.map((l) => l.step),
@@ -849,7 +851,7 @@ export class QueueSupervisor {
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
-        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')));
+        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')), 'info');
       }
     }
   }
@@ -893,12 +895,12 @@ export class QueueSupervisor {
     if (this.deps.notify && !this.deps.quiet?.(now)) {
       const still = this.diskStill !== null && !this.diskStillSaid;
       if (!this.diskSaid || still) {
-        const parts: string[] = [];
-        if (!this.diskSaid) parts.push(this.words.diskCard(free.toFixed(1)));
-        if (still) parts.push(this.words.diskStill(this.diskStill!.toFixed(1)));
         this.diskSaid = true;
-        if (still) this.diskStillSaid = true;
-        this.deps.notify(parts.join(' '));
+        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said.
+        if (still) {
+          this.diskStillSaid = true;
+          this.deps.notify(this.words.diskStill(free.toFixed(1)), 'important');
+        } else this.deps.notify(this.words.diskCard(free.toFixed(1)), 'info');
       }
     }
     return free;
@@ -940,7 +942,7 @@ export class QueueSupervisor {
       .then((result) => {
         const line = landGreenText(queue, wait.repo, open, wait.limit, result);
         this.deps.log?.(line);
-        if (!this.deps.quiet?.(now)) this.deps.notify?.(line);
+        if (!this.deps.quiet?.(now)) this.deps.notify?.(line, 'debug');
       })
       .catch(() => console.error(`Lander start for ${wait.repo} failed.`));
   }
@@ -1063,7 +1065,7 @@ export class QueueSupervisor {
       const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
       const reasons = this.store.stuckNow(queue, nodes, now, named);
       if (!reasons) continue;
-      this.deps.notify(this.stuckCard(queue, reasons));
+      this.deps.notify(this.stuckCard(queue, reasons), 'important');
       this.store.markStuckSaid(queue, now);
     }
   }
@@ -1546,8 +1548,8 @@ export class QueueSupervisor {
           // The line is the step's note, which the batch text shows, and the message.
           const line = this.words.fromPr(queueName(queue), s.step, pr.number);
           this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
-          this.deps.notify?.(line);
-        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
+          this.deps.notify?.(line, 'debug');
+        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step), 'info');
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
@@ -1589,6 +1591,7 @@ export class QueueSupervisor {
         const w = this.words;
         this.deps.notify?.(
           w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+          'important',
         );
       }
       this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);

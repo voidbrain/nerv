@@ -1,3 +1,4 @@
+import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
 import { queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
@@ -189,6 +190,8 @@ export interface InboxEntry {
   actor?: Actor;
   /** B-450: what a coding job came to, for its Telegram notice. */
   notice?: CodingJobNotice;
+  /** F-249-T02: below the owner's notice level: no channel sends it. */
+  held?: true;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
   surface?: Surface;
   answer?: SurfaceAnswer | null;
@@ -256,6 +259,7 @@ export class Store {
   private readonly inboxSurfaces: InboxSurfaces;
   private readonly alertLedger: StoreAlerts;
   readonly circuits: IncidentCircuitStore;
+  private readonly noticeLevels: NoticeLevels;
   private readonly fpv: FpvStoreSlice;
   readonly resumeIntents: ResumeIntentStore;
   readonly sessionLimits: SessionLimitResumes;
@@ -352,7 +356,7 @@ export class Store {
             });
       },
       onEnded: (end) => this.laneJobEnded(end),
-      notify: (message, actor, notice) => this.addCodingJobNotice(message, actor, notice),
+      notify: (message, actor, notice, level) => this.addCodingJobNotice(message, actor, notice, level),
       sessionLimits: this.sessionLimits,
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
@@ -393,7 +397,12 @@ export class Store {
     if (jobId && Number.isSafeInteger(pr) && pr > 0) this.queues().jobPr(jobId, pr);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
-  addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
+  addCodingJobNotice(
+    message: string,
+    actor?: Actor,
+    notice?: CodingJobNotice,
+    level: NoticeLevel | undefined = notice && codingNoticeLevel(notice),
+  ): void {
     transaction(this.db, () => {
       const id = randomUUID();
       this.db
@@ -407,6 +416,7 @@ export class Store {
         this.db
           .prepare('INSERT INTO delivery_coding_jobs(delivery_id, notice) VALUES(?, ?)')
           .run(id, JSON.stringify(notice));
+      this.noticeLevels.mark(id, level);
     });
   }
   private lanesValue?: Lanes;
@@ -449,11 +459,13 @@ export class Store {
     for (const lane of this.lanes.unnoticed())
       transaction(this.db, () => {
         if (!this.lanes.claimNotice(lane.id)) return;
+        const id = randomUUID();
         this.db
           .prepare(
             "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
           )
-          .run(randomUUID(), laneNotice(lane, language), now.toISOString());
+          .run(id, laneNotice(lane, language), now.toISOString());
+        this.noticeLevels.mark(id, lane.state === 'done' ? 'info' : 'important');
       });
   }
   /**
@@ -593,7 +605,7 @@ export class Store {
       });
       if (result.outcome !== 'approval' || !result.approvalId)
         throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
-      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'waiting'));
+      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'waiting'), 'debug');
       return result.approvalId;
     }
     this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
@@ -680,7 +692,12 @@ export class Store {
           ...settledLine({ message: row.message, notice, ...(actor ? { actor } : {}) }, outcome, detail),
         );
       } else if (detail?.error)
-        this.addCodingJobNotice(`Coding job ${jobId}: ${detail.error[0]!.toLowerCase()}${detail.error.slice(1)}`);
+        this.addCodingJobNotice(
+          `Coding job ${jobId}: ${detail.error[0]!.toLowerCase()}${detail.error.slice(1)}`,
+          undefined,
+          undefined,
+          'info',
+        );
     });
   }
   /**
@@ -738,7 +755,7 @@ export class Store {
     this.landerValue = new Lander({
       db: this.db,
       checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
-      notify: (message) => this.addBrief(message),
+      notify: (message, level) => this.addBrief(message, new Date(), undefined, { level }),
       readVerdict: readPrVerdict,
     });
     return this.landerValue;
@@ -919,8 +936,14 @@ export class Store {
     // F-124-T01, additive: per-channel delivery state (Telegram, push) of each inbox item.
     this.deliveryChannels = new DeliveryChannels(this.db);
     // F-122-T04: the alert ledger (episodes and reads), created at open so a standby holds the replicated tables.
-    this.alertLedger = new StoreAlerts(this.db, (deliveryId, now) =>
-      this.pushController.queuePushFirst(deliveryId, now),
+    this.noticeLevels = new NoticeLevels(
+      this.db,
+      () => (this.home ? readConfig(this.home).notices?.telegramLevel : undefined) ?? DEFAULT_NOTICE_SETTING,
+    );
+    this.alertLedger = new StoreAlerts(
+      this.db,
+      (deliveryId, now) => this.pushController.queuePushFirst(deliveryId, now),
+      this.noticeLevels,
     );
     this.db.exec(RESUME_INTENT_SCHEMA);
     this.db.exec(SESSION_LIMIT_SCHEMA);
@@ -955,7 +978,9 @@ export class Store {
       this.db,
       options.home ? join(options.home, 'photos') : path !== ':memory:' ? join(dirname(path), 'photos') : undefined,
     );
-    this.fpv = createFpvStoreSlice(this.db, this.remindersController, this.photos);
+    this.fpv = createFpvStoreSlice(this.db, this.remindersController, this.photos, (id) =>
+      this.noticeLevels.mark(id, 'info'),
+    );
     this.cooking = createCookingStoreSlice(this.db);
     this.watch = new Watch(this.db, this.ledger);
     this.db.exec(STALL_NOTICES_SCHEMA);
@@ -1001,7 +1026,7 @@ export class Store {
       home: this.home,
       watch: this.watch,
       watchStarted: this.watchStarted,
-      addBrief: (message, now, day) => this.addBrief(message, now, day),
+      addBrief: (message, now, level) => this.addBrief(message, now, undefined, { level }),
       deliverApproval: (approvalId, now) => this.sortiesController.deliverApproval(approvalId, now),
     }));
   }
@@ -1140,7 +1165,21 @@ export class Store {
     const count = this.remindersController.tick(now);
     const lang = this.remindersController.reminderDefaults().language;
     this.fpv.tick(now, lang);
+    this.noticeDigest(now);
     return count;
+  }
+  /** F-249-T02: at the brief's time; with the brief off when quiet hours end, else 08:00. Telegram only, never pushed. */
+  private noticeDigest(now: Date): void {
+    const config = this.home ? readConfig(this.home) : undefined;
+    this.noticeLevels.digest(
+      {
+        at: config?.brief?.at ?? config?.watch?.quietHours?.until ?? '08:00',
+        timeZone: config?.timeZone ?? 'Europe/Rome',
+        language: config?.language ?? 'en',
+        send: (message) => this.addBrief(message, now, undefined, { telegramOnly: true }).id,
+      },
+      now,
+    );
   }
   private _pushController?: StorePush;
   private get pushController(): StorePush {
@@ -1151,7 +1190,10 @@ export class Store {
       getPushSubject: () => (this.home ? readConfig(this.home).push?.subject : undefined),
       // B-161-T03: push delivery failing twice in a row reaches the owner's inbox once (Telegram delivers it).
       failures: this.home
-        ? failureTracker(join(this.home, FAILURES_FILE), (message) => void this.addBrief(message))
+        ? failureTracker(
+            join(this.home, FAILURES_FILE),
+            (message, level) => void this.addBrief(message, new Date(), undefined, { level }),
+          )
         : undefined,
       auth: this.authFailures(),
     }));
@@ -1159,7 +1201,10 @@ export class Store {
   /** F-138-T02: auth failures of the credentials the store uses (push, Gmail), told to the owner through the inbox. */
   private authFailures(): AuthFailures | undefined {
     return this.home
-      ? authFailures(join(this.home, AUTH_FAILURES_FILE), (message) => void this.addBrief(message))
+      ? authFailures(
+          join(this.home, AUTH_FAILURES_FILE),
+          (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
+        )
       : undefined;
   }
   getOrGenerateVapidKeys(): { publicKey: string; privateKey: string } {
@@ -1280,6 +1325,7 @@ export class Store {
       db: this.db,
       ledger: this.ledger,
       watch: this.watch,
+      noticeLevels: this.noticeLevels,
       normalizeRow: (row) => this.remindersController.normalizeRow(row),
       watchIsQuiet: (now) => this.watchController.watchIsQuiet(now),
       queuePushFirst: (deliveryId, now) => this.pushController.queuePushFirst(deliveryId, now),
@@ -1364,7 +1410,9 @@ export class Store {
     return this.inboxController.waitingQuestions(now);
   }
   /** F-172-T03: attack alerts raised in this process, told to the owner through the inbox. */
-  private readonly attackAlert = attackAlerts((message) => void this.addBrief(message));
+  private readonly attackAlert = attackAlerts(
+    (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
+  );
   private _sortiesController?: StoreSorties;
   private get sortiesController(): StoreSorties {
     return (this._sortiesController ??= new StoreSorties({

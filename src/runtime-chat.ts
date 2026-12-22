@@ -1,12 +1,13 @@
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
-import { helpText, readCommand, statusText, type StatusBase } from './chat-command.ts';
+import { helpText, noticeSetting, noticesText, readCommand, statusText, type StatusBase } from './chat-command.ts';
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
-import { ownerLanguage, readConfig } from './config.ts';
+import { ownerLanguage, readConfig, setNoticeLevel } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
 import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
+import { DEFAULT_NOTICE_SETTING } from './notice-levels.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
@@ -244,6 +245,12 @@ export class RuntimeChat {
         } else {
           reply = it ? 'Usa /log conversation|steps|all.' : 'Usage: /log conversation|steps|all.';
         }
+      } else if (command.name === 'notices') {
+        const home = this.host.home;
+        const wanted = noticeSetting(command.target);
+        if (home && wanted) setNoticeLevel(home, wanted);
+        const setting = home ? readConfig(home).notices?.telegramLevel : undefined;
+        reply = noticesText(setting ?? DEFAULT_NOTICE_SETTING, /^\/notifiche/i.test(message.trim()) ? 'it' : lang);
       } else {
         reply =
           (command.name === 'unknown' ? (it ? 'Comando non supportato.\n' : 'Unknown command.\n') : '') +

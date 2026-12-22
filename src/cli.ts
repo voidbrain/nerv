@@ -772,9 +772,9 @@ try {
               : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
           undefined,
           // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
-          (message) =>
+          (message, level) =>
             void runtime
-              .notice(message)
+              .notice(message, { level })
               .catch((error) =>
                 console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
               ),
@@ -798,7 +798,9 @@ try {
           tailnet: () => tailnetBase(config.port),
         });
         // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
-        const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
+        const attackAlert = attackAlerts(
+          (message) => void runtime.notice(message, { level: 'important' }).catch(() => {}),
+        );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
           server = makeServer(runtime, () => readToken(home), {
@@ -871,9 +873,9 @@ try {
               notify: (message, options) => runtime.notice(message, options),
               failures: failureTracker(
                 join(home, FAILURES_FILE),
-                (message) =>
+                (message, level) =>
                   void runtime
-                    .notice(message)
+                    .notice(message, { level })
                     .catch((error) =>
                       console.error(`Update check notice: ${error instanceof Error ? error.message : String(error)}`),
                     ),
@@ -893,7 +895,7 @@ try {
           const live = readConfig(home);
           void reportUpdaterResult(
             home,
-            (message) => runtime.notice(message),
+            (message, level) => runtime.notice(message, { level }),
             live.language === 'it' ? 'it' : 'en',
             live.timeZone,
           ).catch((error) =>
@@ -961,7 +963,10 @@ try {
             api: new TelegramApi(
               () => readTelegramToken(home) ?? '',
               telegramBase(),
-              authFailures(join(home, AUTH_FAILURES_FILE), (message) => void runtime.notice(message).catch(() => {})),
+              authFailures(
+                join(home, AUTH_FAILURES_FILE),
+                (message) => void runtime.notice(message, { level: 'important' }).catch(() => {}),
+              ),
             ),
             store: runtime,
             chatId: config.telegram.chatId,
@@ -1100,7 +1105,7 @@ try {
             // F-135-T02: on another base, the main base silent past the limit, and back, reach the owner's inbox once.
             watchMain: {
               limitMs: MAIN_SILENCE_MS,
-              notify: (message) => runtime.notice(message),
+              notify: (message, level) => runtime.notice(message, { level }),
               language: () => (live().language === 'it' ? 'it' : 'en'),
               timeZone: () => live().timeZone,
               quiet: (now) => mainWatchQuiet(now, live().timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
