@@ -4,7 +4,7 @@
   "parent": "B-497",
   "title": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
   "goal": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A proposed tool that is neither built in nor a granted MCP tool of this base is refused before the owner sees a card: printer.<U+200B>start, a Cyrillic letter, printer_start, kaji.run<U+200B>, another case or a space; inside kaji.run the action must have the shape of an offered name. Granted MCP tools, kaji.run of another base's own MCP tool and built-in tools keep their cards. Failing test first."
   ],
@@ -18,7 +18,8 @@
     "test/seat-pool.test.ts",
     "test/provenance.test.ts",
     "docs/work/tasks/B-497-T07.json",
-    "docs/work/records/B-497.md"
+    "docs/work/records/B-497.md",
+    "test/printer-start-card.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

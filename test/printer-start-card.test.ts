@@ -156,7 +156,7 @@ describe("B-497-T03: a model's own words never reach the owner's card for a prin
         { base: 'NERV-02', tool: ' printer.start ', args: good },
         { base: 'NERV-02', tool: 'printer.start', args: WORDS },
       ])
-        assert.throws(() => start('kaji.run', kaji), /not what NERV sliced/, JSON.stringify(kaji));
+        assert.throws(() => start('kaji.run', kaji), /not what NERV sliced|no tool by that name/, JSON.stringify(kaji));
       assert.deepEqual(cards(), []);
     }));
 

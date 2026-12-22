@@ -25,6 +25,7 @@ import {
 } from './executors.ts';
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
+import { OFFER_NAME } from './mcp.ts';
 import type { Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
@@ -411,6 +412,13 @@ export class StoreSorties {
     agenda?: unknown,
     peerApproval?: PeerApproval,
   ): ActResult {
+    // B-497-T07: a name NERV does not have runs nothing, but its card would look real. Another base's own tools are not
+    // known here, so inside kaji.run only the shape of an offered name is held; that base refuses what it does not offer.
+    if (
+      !this.host.ledger.knows(proposal.tool) ||
+      (proposal.tool === 'kaji.run' && !(typeof proposal.args.tool === 'string' && OFFER_NAME.test(proposal.args.tool)))
+    )
+      throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
     const onlyCovered = ownerWordsOnly(proposal);

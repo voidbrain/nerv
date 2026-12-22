@@ -158,6 +158,10 @@ export class Ledger {
   setExternal(tools: Tool[]): void {
     this.external = new Map(tools.map((t) => [t.name, t]));
   }
+  /** A built-in tool or a granted MCP tool of this base. */
+  knows(tool: string): boolean {
+    return this.tools.has(tool) || this.external.has(tool);
+  }
   isExternal(tool: string): boolean {
     return this.external.has(tool) && !this.tools.has(tool);
   }
