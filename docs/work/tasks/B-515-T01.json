@@ -12,10 +12,9 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md",
-    "src/executors.ts",
-    "src/queue-store.ts",
-    "src/store.ts"
+    "web/src/usage-rings.ts",
+    "test/usage-rings.browser.mjs",
+    "docs/work/records/B-515.md"
   ],
   "capabilities": [
     "bounded-edit"
