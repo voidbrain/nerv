@@ -1,20 +1,20 @@
 {
   "version": 1,
-  "id": "B-536-T04",
-  "parent": "B-536",
+  "id": "B-537-T04",
+  "parent": "B-537",
   "title": "Background work with no role check: brief, watch, alerts, night run, queues, landings",
   "goal": "Nothing starts by itself on a base under another main",
   "status": "planned",
   "acceptance": [
-    "Each timer and start-up job in B-536's list is read once more; one that acts without the role check gets a failing test, then the check; one already stopped by B-536-T02 is only named in the record",
+    "Each timer and start-up job in B-537's list is read once more; one that acts on a base under another main gets a failing test, then its own check, not the store's shared one",
     "The notice that the main base is off (F-135), snapshots, log rotation and the updater still run on every base, and a NERV never enrolled starts everything as today"
   ],
   "dependsOn": [
-    "B-536-T02"
+    "B-537-T02"
   ],
   "resources": [
     "docs/decisions/coordinator-relocation.md",
-    "docs/work/records/B-536.md"
+    "docs/work/records/B-537.md"
   ],
   "capabilities": [
     "bounded-edit"

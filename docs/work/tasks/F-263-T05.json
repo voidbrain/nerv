@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Only after the owner's yes to question 1: docs/decisions/remote-inference.md section 3 names the one exception (chosen in advance, per role and base, shown on every answer)",
-    "Failing tests first: the setting is validated; the default is refuse; Casper never takes a cloud choice; local-only and outside text never go to the cloud; without a limit or a price the call is refused; no print, coding job, merge or NERV-01 card starts in this mode"
+    "Failing tests first: the setting is validated; the default is refuse; Casper never takes a cloud choice; local-only and outside text never go to the cloud; without a limit or a price the call is refused; no print, coding job, merge or NERV-01 card starts in this mode",
+    "Misato's optional cloud fallback (F-155-T03, src/runtime-planning.ts) is reused or replaced, so one setting decides; when it answers, the answer names the cloud model"
   ],
   "dependsOn": [
     "F-263-T02",

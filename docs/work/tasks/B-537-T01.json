@@ -1,19 +1,19 @@
 {
   "version": 1,
-  "id": "B-536-T01",
-  "parent": "B-536",
+  "id": "B-537-T01",
+  "parent": "B-537",
   "title": "Failing test: a base under another main acts by itself",
   "goal": "The bug is proved before anything is changed",
   "status": "planned",
   "acceptance": [
     "A committed test fails on today's code: a base enrolled under another main, with no coordinator_state row and a model that answers, adds a list item from a chat request while the main one is off",
     "Beside it, tests that pass today and must keep passing: a NERV never enrolled; a main base with no coordinator_state row; a worker job for the main one and its approval; a reminder kept on the base itself still rings",
-    "It lands in the same PR as B-536-T02, as its first commit; the fix does not edit it"
+    "It lands in the same PR as B-537-T02, as its first commit; the fix does not edit it"
   ],
   "dependsOn": [],
   "resources": [
     "docs/decisions/coordinator-relocation.md",
-    "docs/work/records/B-536.md"
+    "docs/work/records/B-537.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -37,6 +37,10 @@
     {
       "pr": 2393,
       "note": "recorded"
+    },
+    {
+      "pr": 2396,
+      "note": "draft: failing test and fix"
     }
   ],
   "areas": [

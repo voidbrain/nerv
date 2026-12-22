@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-536",
+  "id": "B-537",
   "kind": "bug",
   "title": "A base that answers while the main one is off can cause effects",
   "priority": "P2",
