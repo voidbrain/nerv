@@ -253,7 +253,9 @@ test('F-265-T04: a stranger on the port is named after Stop, and never ended', p
   await m.runner.start('standin');
   await m.runner.settled();
   m.stranger = true;
-  const answer = await m.runner.stop('standin', { by: 'tap' });
+  // Two programs on the port: whose health would answer is unknown, so NERV asks first.
+  assert.equal((await m.runner.stop('standin', { by: 'tap' })).status, 409);
+  const answer = await m.runner.stop('standin', { by: 'tap', anyway: true });
   assert.equal(answer.status, 200);
   assert.equal(answer.row?.state, 'port-used');
   assert.equal(answer.row?.usedBy, 'python');

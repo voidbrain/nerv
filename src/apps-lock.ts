@@ -13,18 +13,22 @@ interface AppLock {
   release: () => void;
 }
 
-/** When the process started, as ps says it; null: no such process. */
+/** When the process started, as ps says it, always in UTC so a new time zone changes nothing; null: no such process. */
 async function processStart(probes: Probes, pid: number): Promise<string | null> {
-  const { status, out } = await probes.run('/bin/ps', ['-o', 'lstart=', '-p', String(pid)]);
+  const { status, out } = await probes.run('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { TZ: 'UTC' });
   return status === 0 && out.trim() ? out.trim() : null;
 }
+const gone = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
+/** The lock's text; null: there is none. One that cannot be read is an error: nobody may take it for released. */
 function read(path: string): string | null {
   try {
     return readFileSync(path, 'utf8');
-  } catch {
-    return null;
+  } catch (e) {
+    if (gone(e)) return null;
+    throw new Error(`NERV cannot read the lock ${path}, so it starts and stops nothing.`);
   }
 }
+const TRIES = 20;
 function holderOf(text: string): { operation: AppOperation; pid: number; started: string } | null {
   try {
     const v = JSON.parse(text) as { operation: AppOperation; pid: number; started: string };
@@ -52,7 +56,7 @@ export async function takeLock(
   const temporary = `${lock}.${token}`;
   writeFileSync(temporary, own, { mode: 0o600 });
   try {
-    for (;;) {
+    for (let i = 0; i < TRIES; i++) {
       try {
         linkSync(temporary, lock); // whole or not at all, and never over another one
         return {
@@ -72,8 +76,9 @@ export async function takeLock(
       const aside = `${temporary}.old`;
       try {
         renameSync(lock, aside);
-      } catch {
-        continue;
+      } catch (e) {
+        if (gone(e)) continue;
+        throw e;
       }
       if (read(aside) !== seen)
         try {
@@ -83,6 +88,7 @@ export async function takeLock(
         }
       rmSync(aside, { force: true });
     }
+    throw new Error(`NERV could not lock ${id}: try again.`);
   } finally {
     rmSync(temporary, { force: true });
   }

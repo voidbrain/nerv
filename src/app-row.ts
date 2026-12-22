@@ -38,8 +38,8 @@ export interface AppRow {
   didNotStart?: true;
   /** Port in use: the program that listens; null when another user's program does. */
   usedBy?: string | null;
-  /** From its health answer, when it gives one. */
-  busy?: boolean;
+  /** From its health answer; `busy` null: it has a process and NERV cannot ask it. */
+  busy?: boolean | null;
   lastUse?: string;
   /** A newer commit is known on this Mac: the installed one, the newest one and when this Mac last saw it. */
   update?: { installed: string; newest: string; seenAt?: string };

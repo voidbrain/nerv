@@ -306,7 +306,7 @@ export async function appRow(place: AppsPlace, probes: Probes, entry: MacApp, wo
       buttons,
       ...(changed ? { why: changed } : {}),
       ...(state === 'port-used' ? { usedBy: listeners.find((l) => l.pid !== loaded?.pid)?.command ?? null } : {}),
-      ...(health ? { busy: health.busy, lastUse: health.lastUse } : {}),
+      ...(health ? { busy: health.busy, lastUse: health.lastUse } : loaded?.pid ? { busy: null } : {}),
       ...(update ? { update } : {}),
       ...(now && (state === 'not-answering' || work.didNotStart) ? { log: now.log } : {}),
       ...(work.didNotStart && (state === 'not-answering' || state === 'off') ? { didNotStart: true as const } : {}),

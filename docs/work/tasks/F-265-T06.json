@@ -8,7 +8,8 @@
   "acceptance": [
     "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in apps.json and changed with nerv apps idle <id> <minutes>|always; the approved drawing has no control for it on the card",
     "An app with a visible page, use inside the time or something unsaved (busy) is never stopped; a hidden tab does not keep it running (assumption in the contract); one whose last use cannot be read is left running",
-    "Only an app that launchd runs under its registered label is stopped, never a copy the owner started in a terminal; the last use comes from the app, so a NERV restart changes nothing; after the Mac slept the first check only looks. Tests with a fake clock"
+    "Only an app that launchd runs under its registered label is stopped, never a copy the owner started in a terminal; the last use comes from the app, so a NERV restart changes nothing; after the Mac slept the first check only looks. Tests with a fake clock",
+    "The idle stop decides under the app's lock: only in the state Running, with lastUse and busy asked again there; an app that NERV cannot ask is left running"
   ],
   "dependsOn": [
     "F-265-T04"
@@ -17,7 +18,8 @@
     "src/apps-idle.ts",
     "src/apps-cli.ts",
     "src/cli.ts",
-    "test/apps-idle.test.ts"
+    "test/apps-idle.test.ts",
+    "src/apps-launchd.ts"
   ],
   "capabilities": [
     "bounded-edit"

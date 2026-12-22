@@ -110,7 +110,9 @@ export class AppRunner {
       if (row.state === 'running' || row.state === 'starting') return { status: 200, row };
       if (row.state !== 'off') return { status: 409, row, error: refusal(row) };
       // An on-demand app that ended by itself is still in launchd's list.
-      if (await askLaunchd(this.probes, this.place.uid, id)) {
+      const left = await askLaunchd(this.probes, this.place.uid, id);
+      if (left?.pid) return { status: 200, row: await appRow(this.place, this.probes, app, this.work(id)) };
+      if (left) {
         await this.#launchctl('bootout', app);
         if (!(await this.#letGo(app, false)))
           return { status: 502, row, error: 'launchd does not let go of its last run.' };
@@ -149,11 +151,15 @@ export class AppRunner {
       if (row.state === 'off') return { status: 200, row };
       if (!row.buttons.includes('stop')) return { status: 409, row, error: refusal(row) };
       if (row.busy && !anyway) return { status: 409, row, error: `${row.name} has something unsaved.` };
-      this.#starting.delete(id);
-      this.#failed.delete(id);
+      if (row.busy === null && row.state !== 'starting' && !anyway)
+        return { status: 409, row, error: `NERV cannot tell whether ${row.name} has something unsaved.` };
       await this.#launchctl('bootout', app);
       // Another program on the port is not NERV's to wait for; the row names it.
       const gone = await this.#letGo(app, row.state !== 'port-used');
+      if (gone) {
+        this.#starting.delete(id);
+        this.#failed.delete(id);
+      }
       const now = await appRow(this.place, this.probes, app, this.work(id));
       const done = gone || (now.state === 'port-used' && !now.buttons.includes('stop'));
       const why = by === 'tap' ? 'by a tap' : 'after its time without use';
