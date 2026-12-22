@@ -774,7 +774,7 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
   const folder = lstatSync(runDir, { throwIfNoEntry: false });
   if (!folder) {
     await restoreJobHead(worktreePath);
-    return `The job's run folder ${runDir} is gone: any commits it made are lost, their files stay uncommitted in ${worktreePath}.`;
+    return `The job's run folder ${runDir} is gone, and the commits it made, if there were some, are lost; their files stay uncommitted in ${worktreePath}.`;
   }
   if (!folder.isDirectory()) throw new Error(`${runDir} is not a folder: NERV takes nothing from it.`);
   const own = join(runDir, 'objects');
