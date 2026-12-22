@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-533",
+  "kind": "bug",
+  "title": "No check refuses a printer serial number or a home-network address in public files",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
