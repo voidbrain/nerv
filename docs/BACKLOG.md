@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 4 | 3 | 22 | 23 |
+| **This week** | 4 | 3 | 23 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 126 | 169 |
+| **Open** | 126 | 170 |
 | **Require Human 🧑** | 26 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 967.25 h agent + 33 h owner across 632 open steps of 122 features and 126 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 968.25 h agent + 33 h owner across 633 open steps of 122 features and 127 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5696,6 +5696,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-524"></a>[🐞 B-524](#top)
+
+**A job's first npm check fails with a missing package: its worktree starts without node_modules**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-524-T01 — Job command guard and rules: install before the first npm check (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-21, 508 queue-job transcripts over 14 days: npm run check:fast failed 279 of 625 runs, 95 of them at check:gauntlet-ledger with Cannot find package '@voidbrain/gauntlet-protocol' (ERR_MODULE_NOT_FOUND), still daily (12-19 28, 12-20 10, 12-21 14). Cause: NERV creates a job's worktree with git worktree add and installs nothing, so node_modules does not exist; check:gauntlet-ledger is simply the first check in check:fast that imports a package. In all 96 such errors the job had not yet run npm ci --offline --ignore-scripts; after it, the same check passed. Each costs the job a turn, about 1.6k tokens of error output and a misleading package name. |
+| **Reproduce** | Start a coding job on NERV; in its fresh worktree (no node_modules) run npm run check:fast before npm ci --offline --ignore-scripts: it stops at check:gauntlet-ledger with Cannot find package '@voidbrain/gauntlet-protocol'. |
+| **Check** | A failing test first: in a worktree whose lockfile lists packages and that has no node_modules, the job command guard refuses npm test and npm run with one line that says to run npm ci --offline --ignore-scripts first, and allows them once node_modules exists; the job rules say the worktree starts without node_modules. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-524-t01"></a>B-524-T01 — Job command guard and rules: install before the first npm check | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2346](https://github.com/voidbrain/nerv/pull/2346) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-524.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-524-T01: [PR #2346](https://github.com/voidbrain/nerv/pull/2346) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="f-083"></a>[✨ F-083](#top)
 
 **Saved recipes: keep them by category, recall them, compute only from saved values**
@@ -9058,7 +9099,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🟣 Very large | 13.5 h | [F-174-T11](#f-174-t11), [F-185-T21](#f-185-t21), `bricks:F-058-T02` | — | 🤖 | — | — |
 
-💻 **→** Next: F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted (Planned).
+💻 **→** Next: F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -9070,7 +9111,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-216-t01"></a>F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted | — | 0 h | 3 h | Planned | — | [F-216-T02](#f-216-t02) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🟡 Medium | <a id="f-216-t01"></a>F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted | — | 0 h | 3 h | Implemented; verification pending | — | [F-216-T02](#f-216-t02) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2261](https://github.com/voidbrain/nerv/pull/2261) opened by NERV |
 | 🟡 Medium | <a id="f-216-t02"></a>F-216-T02 — Job events served to the web, live | — | 0 h | 2 h | Planned | [F-216-T01](#f-216-t01) | [F-216-T03](#f-216-t03) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
 | 🔴 Large | <a id="f-216-t03"></a>F-216-T03 — The job panel on /coding: header, action timeline on Bricks, raw output a click away | — | 0 h | 4.5 h | Planned | [F-216-T02](#f-216-t02), `bricks:F-058-T02`, [F-174-T11](#f-174-t11) | [F-216-T04](#f-216-t04), [F-216-T05](#f-216-t05) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #1703](https://github.com/voidbrain/nerv/pull/1703) depends on F-174-T11 |
 | 🟡 Medium | <a id="f-216-t04"></a>F-216-T04 — Changes and PR tabs in the job panel | — | 0 h | 2 h | Planned | [F-216-T03](#f-216-t03) | — | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
@@ -9084,7 +9125,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-216-T01: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T02: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T03: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #1703](https://github.com/voidbrain/nerv/pull/1703) depends on F-174-T11 · F-216-T04: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T05: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded. — |
+| PR / evidence | Steps: F-216-T01: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2261](https://github.com/voidbrain/nerv/pull/2261) opened by NERV · F-216-T02: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T03: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #1703](https://github.com/voidbrain/nerv/pull/1703) depends on F-174-T11 · F-216-T04: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T05: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -11745,9 +11786,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-464-T02 — The owner-check step a job added names the job's PR once NERV opens it (Planned).
+💻 **→** Next: B-464-T02 — The owner-check step a job added names the job's PR once NERV opens it (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -11759,7 +11800,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-464-t02"></a>B-464-T02 — The owner-check step a job added names the job's PR once NERV opens it | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-464-t02"></a>B-464-T02 — The owner-check step a job added names the job's PR once NERV opens it | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2341](https://github.com/voidbrain/nerv/pull/2341) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -11777,7 +11818,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-464-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2149](https://github.com/voidbrain/nerv/pull/2149); [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep. — |
+| PR / evidence | Steps: B-464-T01: [PR #2033](https://github.com/voidbrain/nerv/pull/2033) recorded; [PR #2149](https://github.com/voidbrain/nerv/pull/2149); [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-464-T02: [PR #2341](https://github.com/voidbrain/nerv/pull/2341) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-19 |
