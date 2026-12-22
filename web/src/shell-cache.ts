@@ -11,6 +11,7 @@ export async function refreshShellHeaders(store: CacheStorage, load: typeof fetc
   const fresh = await load('/index.html?ngsw-bypass=true', { cache: 'no-store' });
   if (!fresh.ok) return;
   const policy = fresh.headers.get('content-security-policy');
+  if (!policy) return; // not the base's own answer: the cached page must never lose its policy
   const text = await fresh.clone().text();
   for (const name of names) {
     const cache = await store.open(name);

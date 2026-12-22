@@ -38,6 +38,8 @@ export interface RuntimeBasesHost {
 
 /** How long the answers without a credential reuse the registry's enrolled bases. */
 const DASHBOARDS_MS = 10_000;
+/** A base's refused addresses are logged at most this often, whatever it announces (F-163-T08). */
+const REFUSAL_LOG_MS = 60 * 60_000;
 
 /**
  * Operator directory, base health/channel telemetry, peer base list, and remote sortie loader
@@ -56,11 +58,11 @@ export class RuntimeBases {
   private ownChannel: () => ChannelState = () => ({ mode: 'unknown', checkedAt: new Date().toISOString() });
   private remoteSortieLoader?: RemoteSortieLoader;
   private readonly dashboardsHeard: BaseDashboards;
-  private readonly refusedDashboards = new Map<string, string>();
+  private readonly refusalLogged = new Map<string, number>();
   private readonly log: (line: string) => void;
   private ownDashboard: () => string | undefined = () => undefined;
   private tailnetNames?: () => Promise<TailnetNames | undefined>;
-  private enrolledRead?: { at: number; done: Promise<void> };
+  private enrolledRead?: { at: number; done: Promise<boolean> };
   private enrolled?: BaseEntry[];
   private configuredId?: string;
 
@@ -160,7 +162,7 @@ export class RuntimeBases {
     }
   }
 
-  /** A peer's dashboard origin as it announced it (null: malformed). Refused, and logged once, unless it is its own. */
+  /** A peer's dashboard origin as it announced it (null: malformed). Refused, and logged at most hourly, unless it is its own. */
   async notePeerDashboard(baseId: string, origin: string | null): Promise<void> {
     await this.readEnrolled();
     const base = this.enrolled?.find((b) => b.baseId === baseId);
@@ -171,30 +173,41 @@ export class RuntimeBases {
         ? announceRefusal(origin, base, this.dashboardOrigin(), await this.tailnetNames())
         : null;
     if (origin && !why) {
-      this.refusedDashboards.delete(baseId);
-      this.dashboardsHeard.keep(base, origin);
+      if (this.dashboardsHeard.has(base, origin)) return;
+      // Asking Tailscale takes seconds: a base revoked meanwhile, or a registry that fails now, keeps nothing (F-163-T08).
+      const still = (await this.readEnrolled(true)) && this.enrolled?.find((b) => b.baseId === baseId);
+      if (still && still.publicKey === base.publicKey && still.address === base.address)
+        this.dashboardsHeard.keep(still, origin);
       return;
     }
-    const said = `${origin} ${why}`;
-    if (this.refusedDashboards.get(baseId) === said) return;
-    this.refusedDashboards.set(baseId, said);
+    const now = Date.now();
+    if (now - (this.refusalLogged.get(baseId) ?? -Infinity) < REFUSAL_LOG_MS) return;
+    this.refusalLogged.set(baseId, now);
     this.log(`Dashboard address of ${baseId} refused${origin ? ` (${origin})` : ''}: ${why}.`);
   }
 
-  /** Reads the enrolled bases at most once in DASHBOARDS_MS; a failed read leaves the last list in force. */
-  private readEnrolled(): Promise<void> {
+  /**
+   * Reads the enrolled bases, at most once in DASHBOARDS_MS unless `fresh`; false when the read failed, which leaves the
+   * last list in force.
+   */
+  private readEnrolled(fresh = false): Promise<boolean> {
     const now = Date.now();
-    if (!this.enrolledRead || now - this.enrolledRead.at >= DASHBOARDS_MS)
-      this.enrolledRead = {
+    if (fresh || !this.enrolledRead || now - this.enrolledRead.at >= DASHBOARDS_MS) {
+      const read: { at: number; done: Promise<boolean> } = {
         at: now,
         done: this.host.kaji.bases().then(
           (all) => {
+            // a later read is under way: its list is the newer one, so wait for that
+            if (this.enrolledRead && this.enrolledRead !== read) return this.enrolledRead.done;
             this.enrolled = all.filter((b) => b.status === 'enrolled');
             this.dashboardsHeard.prune(this.enrolled);
+            return true;
           },
-          () => undefined,
+          () => false,
         ),
       };
+      this.enrolledRead = read;
+    }
     return this.enrolledRead.done;
   }
 

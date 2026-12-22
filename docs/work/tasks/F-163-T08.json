@@ -4,7 +4,7 @@
   "parent": "F-163",
   "title": "Follow-ups of the base address review: header cache refusals, revoke during the check, hourly log",
   "goal": "A revoked or misbehaving base leaves no trace in what the phone may contact",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the security review that approved #2247 (2026-12-22): web/src/shell-cache.ts never caches a reply that has no Content-Security-Policy header; the refusal cases (no header, a failed reply, another page, the same header) are tested",
     "A base revoked while Tailscale is being asked whose address it is, is not written back to base-dashboards.json: enrolment is read again before the write",
@@ -16,7 +16,12 @@
     "F-163-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/runtime-bases.ts",
+    "src/base-dashboards.ts",
+    "web/src/shell-cache.ts",
+    "test/**",
+    "docs/decisions/base-addresses.md",
+    "docs/work/records/F-163.md"
   ],
   "capabilities": [
     "bounded-edit"

@@ -61,9 +61,13 @@ export class BaseDashboards {
     return [...this.kept.values()].map((k) => k.origin);
   }
 
-  keep(base: BaseEntry, origin: string): void {
+  /** Whether this address is already kept under the base's present key. */
+  has(base: BaseEntry, origin: string): boolean {
     const now = this.kept.get(base.baseId);
-    if (now?.origin === origin && now.publicKey === base.publicKey) return;
+    return now?.origin === origin && now.publicKey === base.publicKey;
+  }
+
+  keep(base: BaseEntry, origin: string): void {
     this.kept.set(base.baseId, { origin, publicKey: base.publicKey });
     this.save();
   }
