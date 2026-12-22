@@ -9,6 +9,8 @@ import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
 import { removeDir, scope } from './fixtures/teardown.ts';
 
 for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
@@ -132,5 +134,30 @@ test('B-436-T03: a refused push comes back with the words of git, and nothing is
     assert.equal(t.pushed(), '');
   } finally {
     await t.close();
+  }
+});
+
+test('B-436-T03: the owner who approves a slow push from the dashboard gets its answer, not a closed connection', async () => {
+  const store = new Store(':memory:');
+  const decide = async () => {
+    await wait(700);
+    return { decision: 'approve', result: { prUrl: 'https://example.invalid/org/sample/pull/9' } };
+  };
+  const token = 'f'.repeat(32);
+  const server = makeServer(Object.assign(store, { decide }) as never, token);
+  server.timeout = 200; // 15 s in the service
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const { port } = server.address() as { port: number };
+    const answer = await fetch(`http://127.0.0.1:${port}/api/approvals/0a1b2c3d-0000-4000-8000-000000000000`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+      body: '{"decision":"approve"}',
+    });
+    assert.equal(answer.status, 200);
+    assert.match(await answer.text(), /pull\/9/);
+  } finally {
+    await new Promise<void>((done) => (server.close(() => done()), server.closeAllConnections()));
+    store.close();
   }
 });
