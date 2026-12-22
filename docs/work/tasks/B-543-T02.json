@@ -6,14 +6,14 @@
   "goal": "Owner: install the new Mac app build once, with notifications off, then turn them on",
   "status": "planned",
   "acceptance": [
-    "The owner follows native/README.md, 'Update the installed app', once, after F-249-T02, B-543-T01 and B-543-T04 are all on main; a reminder set for two minutes later shows one banner, and banners still show the day after the daily digest"
+    "The owner follows docs/acceptance/companion-live-checks.md, 'Update the installed app', once, after F-249-T02, B-543-T01 and B-543-T04 are all on main; a reminder set for two minutes later shows one banner, and banners still show the day after the daily digest"
   ],
   "dependsOn": [
     "B-543-T01",
     "B-543-T04"
   ],
   "resources": [
-    "native/README.md"
+    "docs/acceptance/companion-live-checks.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -39,5 +39,5 @@
   "areas": [
     "companion-and-phone"
   ],
-  "ownerLink": "native/README.md#update-the-installed-app"
+  "ownerLink": "docs/acceptance/companion-live-checks.md#update-the-installed-app"
 }

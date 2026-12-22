@@ -6,7 +6,7 @@
  * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
  */
-import type { NoticeLevel } from './notice-levels.ts';
+import type { NoticeLevel } from './notice-level.ts';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
