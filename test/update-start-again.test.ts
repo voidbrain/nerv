@@ -157,6 +157,78 @@ test('B-555-T01: a service that was already stopped stays stopped after a refuse
   }
 });
 
+test('B-555-T01: NERV was started but not confirmed: the result never says that it is stopped', supported, async () => {
+  const { f, update, runs } = await runningService();
+  try {
+    refuseTrial(f);
+    f.setHealth(() => ({
+      ok: false,
+      checkedAt: new Date().toISOString(),
+      commit: null,
+      baseId: null,
+      database: null,
+      nervous: false,
+      brain: false,
+      failures: ['Neutral slow start'],
+      waitedMs: 0,
+    }));
+    const result = await update();
+    assert.equal(result.outcome, 'uncertain', JSON.stringify(result));
+    assert.ok(await runs());
+    assert.match(result.reasons.join('\n'), /Neutral slow start/);
+    assert.match(result.recovery[0]!, /NERV may be running/);
+    assert.doesNotMatch(result.recovery.join('\n'), /NERV is stopped/);
+    // The start's claim is held, so a start would be refused until it is released.
+    assert.doesNotMatch(result.recovery.join('\n'), /^Start it with/m);
+    assert.match(result.recovery.at(-1)!, /release.*first.*nerv service start/);
+  } finally {
+    f.close();
+  }
+});
+
+test(
+  'B-555-T01: the start is refused and no claim is held: nerv service start is the next step',
+  supported,
+  async () => {
+    const { f, update, runs } = await runningService();
+    try {
+      refuseTrial(f);
+      const result = await update({
+        plan: async (host, action, revision) => {
+          const plan = await planService(host, action, revision);
+          return action === 'start' ? { ...plan, blockers: ['Neutral blocker'] } : plan;
+        },
+      });
+      assert.equal(result.outcome, 'uncertain');
+      assert.equal(await runs(), false);
+      assert.match(result.recovery[0]!, /NERV is stopped/);
+      assert.match(result.recovery.at(-1)!, /^Start it with nerv service start/);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('B-555-T01: the owner stopped NERV just before the updater would: it stays stopped', supported, async () => {
+  const { f, update, runs } = await runningService();
+  try {
+    refuseTrial(f);
+    let plans = 0;
+    const result = await update({
+      plan: async (host, action, revision) => {
+        const plan = await planService(host, action, revision);
+        if (++plans === 1) f.setManager(false);
+        return plan;
+      },
+    });
+    assert.equal(result.outcome, 'refused', JSON.stringify(result));
+    assert.doesNotMatch(result.recovery.join('\n'), /started again/);
+    assert.equal(await runs(), false);
+  } finally {
+    f.close();
+  }
+});
+
 /**
  * The commands NERV itself runs: `nodes self-update` is what the service starts at 04:00 and for Update now. launchctl,
  * ps and git are stand-ins on PATH, and the sandbox refuses the real launchctl, so the machine's own NERV is out of reach.
