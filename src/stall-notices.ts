@@ -62,7 +62,8 @@ export interface StallInput {
   /** Each project's reviews and activities; null when the index cannot be read. */
   health: readonly ProjectHealth[] | null;
   /** B-441-T01: each queue's health from the supervisor (src/queue-idle.ts); an idle one is named with its cause. */
-  queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'>[];
+  queues?: readonly (Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'> &
+    Partial<Pick<QueueHealth, 'causes'>>)[];
   /** B-441-T10: the last self-update (src/updater-status.ts); an uncertain one is said, never released by NERV (F-005). */
   updater?: Pick<UpdaterStatus, 'state' | 'at' | 'reasons' | 'recovery' | 'dismissed'> | null;
 }
@@ -155,7 +156,11 @@ export function scanStalls(input: StallInput): StallScan {
     }));
   stalls.push(...idleQueues);
 
-  if (input.nodes === null) unread.push('idle', 'queue:', 'night:');
+  // F-260-T01: queues that wait while GitHub is busy are no stall, nor is the ready work they leave: nothing is said, and
+  // a notice said before stays as it is.
+  const busy = (input.queues ?? []).filter((q) => q.causes?.includes('github-busy'));
+  if (input.nodes === null || busy.length)
+    unread.push('idle', 'queue:', 'night:', ...busy.map((q) => `idle:queue:${q.queue}`));
   else if (!queues.length && !idleQueues.length) {
     // A late queue says it alone: no idle notice beside it.
     const agentRuns =
@@ -176,7 +181,7 @@ export function scanStalls(input: StallInput): StallScan {
       stalls.push({ key: `no-lander:${repo}`, kind: 'no-lander', repo, what: waiting.map((pr) => `#${pr}`) });
   }
 
-  stalls.push(...queues);
+  if (!busy.length) stalls.push(...queues);
 
   const { updater } = input;
   if (updater?.state === 'uncertain' && !updater.dismissed)

@@ -51,6 +51,7 @@ import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type St
 import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
+import { RESUME_SHARE, WAITING_CHECKS_LIMIT } from './github-busy.ts';
 import { TakenUnread, withTaken, type TakenSteps } from './step-taken.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
@@ -104,6 +105,10 @@ export interface QueueSupervisorDeps {
   /** B-516-T01: a repository's open PRs and claims as GitHub has them now; rejects when unread (absent: not asked). */
   taken?(repo: string): Promise<TakenSteps>;
   prLimit?: number;
+  /** F-260-T01: the check jobs that wait on GitHub in these repositories; rejects when unknown (absent: not asked). */
+  waitingChecks?(repos: readonly string[]): Promise<number>;
+  /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
+  waitingChecksLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
   notify?(message: string): void;
   /**
@@ -216,6 +221,7 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
+    githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     takenUnread: (repo: string, e: unknown) =>
       `the open PRs and claims of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
@@ -315,6 +321,7 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
+    githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
     takenUnread: (repo: string, e: unknown) =>
       `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
@@ -421,6 +428,10 @@ export class QueueSupervisor {
   private diskLow = false;
   /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
   private diskSaid = false;
+  /** F-260-T01: this pass's read, whether the queues hold for GitHub, and whether the log already said it is unread. */
+  private busyRead: Promise<number | null> | undefined;
+  private busy = false;
+  private busyUnread = false;
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
@@ -540,6 +551,7 @@ export class QueueSupervisor {
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
+    this.busyRead = undefined;
     this.nightlySweep(now);
     await this.cancelOrphans(now);
     const lowGB = this.checkDisk(now);
@@ -941,6 +953,32 @@ export class QueueSupervisor {
       this.nightlyDay = day;
       this.sweepAll();
     }
+  }
+
+  /**
+   * F-260-T01: the checks waiting on GitHub while the queues hold for them, else null: held above the limit, let go at
+   * RESUME_SHARE of it. Read once a pass, for all queues. An unknown count holds nothing: the rule only spares GitHub,
+   * and a GitHub that is down already stops every start (the open PRs and claims cannot be read either).
+   */
+  private githubBusy(): Promise<number | null> {
+    return (this.busyRead ??= (async () => {
+      const limit = this.deps.waitingChecksLimit ?? WAITING_CHECKS_LIMIT;
+      if (!this.deps.waitingChecks || limit === 0) return null;
+      try {
+        const count = await this.deps.waitingChecks(this.deps.repos());
+        this.busyUnread = false;
+        this.busy = count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
+        return this.busy ? count : null;
+      } catch (e) {
+        if (!this.busyUnread)
+          this.deps.log?.(
+            `The checks waiting on GitHub cannot be read (${e instanceof Error ? e.message : String(e)}): the queues do not wait for them.`,
+          );
+        this.busyUnread = true;
+        this.busy = false;
+        return null;
+      }
+    })());
   }
 
   /**
@@ -1653,6 +1691,13 @@ export class QueueSupervisor {
         now: ctx.now,
       });
     let next = pick(nodes);
+    // F-260-T01: a step could start, and too many checks wait on GitHub: it waits for a shorter line.
+    const waitingChecks = next.step ? await this.githubBusy() : null;
+    if (waitingChecks !== null) {
+      st.waiting = next.waiting;
+      st.causes = ['github-busy'];
+      return void (st.wait = this.words.githubBusy(waitingChecks));
+    }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
     // there gives way to the next. Unread is unknown ownership: nothing starts.
     if (this.deps.taken) {
