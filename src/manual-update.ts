@@ -460,7 +460,7 @@ async function startAgain(
         : 'NERV may be running: the update was refused and changed nothing, but the start after it was not confirmed. Check with nerv service status.',
       ...recovery,
       claimed(host)
-        ? `If NERV is stopped, release the operation as above first, then run ${start}`
+        ? `An unfinished operation holds the service: release it as above first, then run ${start}`
         : `Start it with ${start}`,
     ],
   };
