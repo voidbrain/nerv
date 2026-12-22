@@ -222,6 +222,8 @@ test("B-552: a base that lost its own gate's answer tells the asking base that n
   for (const [lost, outcome] of [
     [new ActionOutcomeUnknown(-32603, 'No answer.'), 'uncertain'],
     [new RpcFault(-32001, 'nervous actions.act timed out after 5000 ms; outcome may be unknown.'), 'uncertain'],
+    // Its own gate answered, but the result was lost (the test above).
+    [{ outcome: 'grant', error: 'NERV does not know.', unknown: true }, 'uncertain'],
     [new RpcFault(REFUSED_BEFORE_GATE, 'No such tab.'), 'invalid'],
   ] as const) {
     const receipts: { outcome?: string }[] = [];
@@ -231,7 +233,7 @@ test("B-552: a base that lost its own gate's answer tells the asking base that n
           method === 'worker.claim' ? { state: 'claimed', lease: { id: 'x' } } : void receipts.push(params.result),
       },
       getSelfKey: () => 'key',
-      act: () => Promise.reject(lost),
+      act: () => (lost instanceof Error ? Promise.reject(lost) : Promise.resolve(lost)),
     } as never);
     const context = { session: randomUUID(), epoch: 1, expires: Date.now() + 60_000, ownerKey: 'owner' };
     const item = { id: randomUUID(), request: 'Do it', tool: 'reminders.add', args: {} };
