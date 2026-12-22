@@ -220,6 +220,58 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     assert.deepEqual((await pass([T(1)], {})).started, [T(1)]);
   });
 
+  // project-harness#704 (2026-12-23): its title named B-224 and its branch no step, and a queue did B-224-T01 again.
+  const unnamed = { number: 704, title: 'F-001: an invented fix', headRefName: 'fix/f-001-invented' };
+  const own = { path: 'docs/work/tasks/F-001-T01.json' };
+
+  it("B-516-T06: an open PR that changes the step's own file and code holds it, whatever its title", async () => {
+    for (const pr of [
+      { ...unnamed, files: [own, { path: 'src/a.ts' }] },
+      { ...unnamed, title: 'Merge train: #1, #2', headRefName: 'train/1-2', files: [own, { path: 'tools/a.mjs' }] },
+    ]) {
+      const r = await pass([T(1), T(2)], { prs: [pr] });
+      assert.deepEqual(r.started, [T(2)], pr.title);
+    }
+    const alone = await pass([T(1)], { prs: [{ ...unnamed, files: [own, { path: 'src/a.ts' }] }] });
+    assert.deepEqual(alone.started, []);
+    assert.match(alone.wait, /F-001-T01 is already in PR #704/);
+  });
+
+  it("B-516-T06: a PR that only records the step, or changes another step's file, does not hold it", async () => {
+    for (const files of [
+      [own, { path: 'docs/work/records/F-001.md' }],
+      [{ path: 'docs/work/tasks/F-001-T011.json' }, { path: 'src/a.ts' }],
+      [{ path: 'docs/notes/docs/work/tasks/F-001-T01.json' }, { path: 'src/a.ts' }],
+    ])
+      assert.deepEqual((await pass([T(1)], { prs: [{ ...unnamed, files }] })).started, [T(1)]);
+  });
+
+  // GitHub gives the first 100 files of a PR, by path, and how many there are.
+  it('B-516-T06: a file list cut before the step file starts nothing and says so, in en and it', async () => {
+    const files = Array.from({ length: 100 }, (_, i) => ({ path: `docs/a/${String(i).padStart(3, '0')}.md` }));
+    const cut = { ...unnamed, files, changedFiles: 101 };
+    const en = await pass([T(1)], { prs: [cut] });
+    assert.deepEqual(en.started, []);
+    assert.match(en.wait, /F-001-T01.*PR #704.*more files than GitHub lists/);
+    const it = await pass([T(1)], { prs: [cut] }, 'it');
+    assert.deepEqual(it.started, []);
+    assert.match(it.wait, /F-001-T01.*PR #704.*più file di quanti GitHub ne elenca/);
+  });
+
+  it('B-516-T06: a file list cut after the place of the step file is enough', async () => {
+    const files = Array.from({ length: 99 }, (_, i) => ({ path: `src/${String(i).padStart(3, '0')}.ts` }));
+    const free = { ...unnamed, files: [{ path: 'docs/a.md' }, ...files], changedFiles: 300 };
+    assert.deepEqual((await pass([T(1)], { prs: [free] })).started, [T(1)]);
+    const held = await pass([T(1)], { prs: [{ ...unnamed, files: [own, ...files], changedFiles: 300 }] });
+    assert.match(held.wait, /F-001-T01 is already in PR #704/);
+  });
+
+  it('B-516-T06: a cut list that shows only docs, the step file among them, holds the step', async () => {
+    const files = Array.from({ length: 99 }, (_, i) => ({ path: `docs/a/${String(i).padStart(3, '0')}.md` }));
+    const r = await pass([T(1)], { prs: [{ ...unnamed, files: [...files, own], changedFiles: 101 }] });
+    assert.match(r.wait, /F-001-T01 is already in PR #704/);
+  });
+
   // The queue's own limit of ready PRs (10) holds it long before; these run with that limit raised.
   const others = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ ...jobPr, number: 3000 - i, title: `Invented ${i}`, headRefName: 'x' }));

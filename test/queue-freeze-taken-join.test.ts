@@ -138,6 +138,31 @@ describe('B-445-T05 the freeze reads open PRs', () => {
     }
   });
 
+  it("B-516-T06: a step whose own file an open code PR changes is left out; a cut file list is said in the note", async () => {
+    const own = { path: 'docs/work/tasks/B-001-T02.json' };
+    const docs = Array.from({ length: 100 }, (_, i) => ({ path: `docs/a/${String(i).padStart(3, '0')}.md` }));
+    for (const [pr, frozen, note] of [
+      [{ files: [own, { path: 'src/a.ts' }] }, [T(3)], /alpha:B-001-T02 taken: open PR #2045 names it/],
+      [{ files: [own] }, [T(2), T(3)], null],
+      [{ files: docs, changedFiles: 101 }, [T(2), T(3)], /PR #2045 of alpha changes more files than GitHub lists/],
+    ] as const) {
+      const { home, store } = closedQueue();
+      const open = [{ number: 2045, title: 'B-001: invented', body: '', headRefName: 'fix/x', ...pr }];
+      const shipped = new ShippedReader(async (args) => (args.includes('open') ? JSON.stringify(open) : '[]'));
+      try {
+        const r = await readQueueNext({ home, toolsProcess, shipped }, store.queues(), 1);
+        assert.deepEqual(
+          r.batch!.steps.map((s) => s.step),
+          frozen,
+        );
+        if (note) assert.match(r.note, note);
+        else assert.doesNotMatch(r.note, /2045/);
+      } finally {
+        store.close();
+      }
+    }
+  });
+
   it('B-516-T04: with more open PRs than one read gives, a step in a PR it read stays out and the note says the list was cut', async () => {
     for (const [total, cut] of [
       [60, false],

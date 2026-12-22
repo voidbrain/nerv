@@ -76,6 +76,16 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     assert.deepEqual(unread, []);
   });
 
+  it('B-516-T06: the files are read in the one call for the list, never one call per PR', async () => {
+    const calls: string[][] = [];
+    await new ShippedReader(async (args) => {
+      calls.push(args);
+      return openPrs(30)(args);
+    }).readOpen(['alpha']);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0]!.some((a) => a.split(',').includes('changedFiles')));
+  });
+
   it('keeps a failed read for a while, then reads again', async () => {
     let calls = 0;
     let now = 1_000_000;
