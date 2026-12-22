@@ -64,7 +64,8 @@ export interface StallInput {
   /** Each project's reviews and activities; null when the index cannot be read. */
   health: readonly ProjectHealth[] | null;
   /** B-441-T01: each queue's health from the supervisor (src/queue-idle.ts); an idle one is named with its cause. */
-  queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action' | 'causes'>[];
+  queues?: readonly (Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'> &
+    Partial<Pick<QueueHealth, 'causes'>>)[];
   /** B-441-T10: the last self-update (src/updater-status.ts); an uncertain one is said, never released by NERV (F-005). */
   updater?: Pick<UpdaterStatus, 'state' | 'at' | 'reasons' | 'recovery' | 'dismissed'> | null;
 }
@@ -154,7 +155,7 @@ export function scanStalls(input: StallInput): StallScan {
       kind: 'idle',
       since: q.since!,
       what: [q.wait ?? '', q.action ?? ''],
-      causes: q.causes,
+      ...(q.causes ? { causes: q.causes } : {}),
     }));
   stalls.push(...idleQueues);
 
