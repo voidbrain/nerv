@@ -2,11 +2,13 @@
   "version": 1,
   "id": "B-561-T01",
   "parent": "B-561",
-  "title": "Failing test first: a claude coding job refuses the Agent and Workflow tools",
-  "goal": "Failing test first: a claude coding job refuses the Agent and Workflow tools",
+  "title": "Failing tests first: a claude coding job can start only the Explore helper, and its tokens are counted",
+  "goal": "Failing tests first: a claude coding job can start only the Explore helper, and its tokens are counted",
   "status": "planned",
   "acceptance": [
-    "Either a claude job cannot start a helper, or a test shows that each job limit holds for the helper and that its tokens are counted"
+    "A claude job can start Explore and no other helper type: another built-in one, a project's .claude/agents, a plugin's and Workflow are refused, and so is a type NERV does not know",
+    "Explore cannot edit or write files or start a helper of its own; the job hook, sandbox, stop and budget reach it",
+    "A job's token count includes its helpers' tokens"
   ],
   "dependsOn": [],
   "resources": [
