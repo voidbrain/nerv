@@ -28,6 +28,24 @@ final class NotificationTests: XCTestCase {
         let restored = NotificationEngine(storage: storage)
         XCTAssertEqual(try restored.checkpoint(runtime).sequence, 1)
     }
+    // F-249-T02: what NERV holds below the owner's level, and the Telegram digest that tells it, show no banner.
+    func testHeldNoticesAndTheDigestShowNoBanner() async throws {
+        let storage = MemoryCheckpoint(), sink = FakeNotifications(), ids = (0..<3).map { _ in UUID().uuidString }
+        let engine = NotificationEngine(storage: storage)
+        try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let long = String(repeating: "x", count: 3000)
+        let json = """
+        {"items":[
+          {"sequence":1,"id":"\(ids[0])","message":"info job","created":"2030-01-01T00:00:00Z","kind":"coding_job","held":true},
+          {"sequence":2,"id":"\(ids[1])","message":"\(long)","created":"2030-01-01T00:00:00Z","kind":"brief","digest":true},
+          {"sequence":3,"id":"\(ids[2])","message":"important","created":"2030-01-01T00:00:00Z","kind":"brief"}],
+         "head":{"sequence":3,"id":"\(ids[2])"},"next":{"sequence":3,"id":"\(ids[2])"},"reset":false}
+        """
+        let page = try JSONDecoder().decode(InboxPage.self, from: Data(json.utf8))
+        _ = try await engine.consume(runtime: runtime, page: page, sink: sink)
+        XCTAssertEqual(sink.bodies, ["important"])
+        XCTAssertEqual(storage.checkpoint?.sequence, 3)
+    }
     func testOSFailureDoesNotAdvanceCheckpoint() async throws {
         let storage = MemoryCheckpoint(), sink = FakeNotifications(), id = UUID().uuidString
         let engine = NotificationEngine(storage: storage); try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil)); sink.fail = true
@@ -156,15 +174,15 @@ extension NotificationTests {
             XCTAssertEqual(storage.checkpoint, page.next)
         }
     }
-    func testMalformedApprovalMetadataFailsBeforeAnySubmission() async throws {
-        let storage = MemoryCheckpoint(), sink = FakeNotifications()
-        let consumer = NotificationEngine(storage: storage)
-        try consumer.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
-        let id = UUID().uuidString
-        let page = InboxPage(items: [InboxEntry(sequence: 1, id: id, message: "Invalid", created: "x", kind: "approval")], head: InboxCheckpoint(sequence: 1, id: id), next: InboxCheckpoint(sequence: 1, id: id), reset: false)
-        do { _ = try await consumer.consume(runtime: runtime, page: page, sink: sink); XCTFail("Missing approval identity accepted") } catch { }
-        XCTAssertTrue(sink.delivered.isEmpty)
-        XCTAssertEqual(storage.checkpoint?.sequence, 0)
+    // B-543: one item the app cannot use is skipped; before, it stopped every later notification.
+    func testMalformedApprovalMetadataIsSkippedAndTheRestGoesOn() async throws {
+        let (sink, storage) = try await consumed([
+            InboxEntry(sequence: 1, id: UUID().uuidString, message: "No approval data", created: "x", kind: "approval"),
+            InboxEntry(sequence: 2, id: UUID().uuidString, message: "Bad identity", created: "x", kind: "approval", approval: ApprovalNotice(id: "x", expires: "2030-01-01T01:00:00Z", pending: true)),
+            InboxEntry(sequence: 3, id: UUID().uuidString, message: "Bad date", created: "x", kind: "approval", approval: ApprovalNotice(id: UUID().uuidString, expires: "soon", pending: true)),
+            InboxEntry(sequence: 4, id: UUID().uuidString, message: "after", created: "x", kind: "brief")])
+        XCTAssertEqual(sink.bodies, ["after"])
+        XCTAssertEqual(storage.checkpoint?.sequence, 4)
     }
 }
 
@@ -180,12 +198,185 @@ extension NotificationTests {
 }
 
 extension NotificationTests {
-    func testDuplicateApprovalIdentityFailsBeforeAnySubmission() async throws {
+    func testDuplicateApprovalIdentityIsShownOnce() async throws {
         let storage = MemoryCheckpoint(), sink = FakeNotifications()
         let engine = NotificationEngine(storage: storage), first = approvalPage().items[0], secondID = UUID().uuidString
         try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
         let page = InboxPage(items: [first, InboxEntry(sequence: 2, id: secondID, message: first.message, created: first.created, kind: "approval", approval: first.approval)], head: InboxCheckpoint(sequence: 2, id: secondID), next: InboxCheckpoint(sequence: 2, id: secondID), reset: false)
-        do { _ = try await engine.consume(runtime: runtime, page: page, sink: sink); XCTFail("Duplicate approval accepted") } catch { }
-        XCTAssertTrue(sink.delivered.isEmpty); XCTAssertEqual(storage.checkpoint?.sequence, 0)
+        let now = NativeApproval.date("2030-01-01T00:30:00Z")!
+        _ = try await engine.consume(runtime: runtime, page: page, sink: sink, clock: { now })
+        XCTAssertEqual(sink.delivered.count, 1); XCTAssertEqual(storage.checkpoint?.sequence, 2)
+    }
+}
+
+/// B-543: every kind the inbox feed holds, and what the app shows for it. Invented texts.
+extension NotificationTests {
+    private func consumed(_ items: [InboxEntry]) async throws -> (FakeNotifications, MemoryCheckpoint) {
+        let storage = MemoryCheckpoint(), sink = FakeNotifications(), engine = NotificationEngine(storage: storage)
+        try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let last = InboxCheckpoint(sequence: items.last!.sequence, id: items.last!.id)
+        _ = try await engine.consume(runtime: runtime, page: InboxPage(items: items, head: last, next: last, reset: false), sink: sink)
+        return (sink, storage)
+    }
+    private func shows(_ kind: String, id: String = UUID().uuidString) async throws -> Bool {
+        let (sink, storage) = try await consumed([
+            InboxEntry(sequence: 1, id: id, message: "notice", created: "x", kind: kind),
+            InboxEntry(sequence: 2, id: UUID().uuidString, message: "after", created: "x", kind: "brief")])
+        XCTAssertEqual(sink.bodies.last, "after")
+        XCTAssertEqual(storage.checkpoint?.sequence, 2)
+        return sink.bodies.first == "notice"
+    }
+    func testAlertWithItsOwnIdIsShown() async throws {
+        let shown = try await shows("alert", id: "alert-" + String(repeating: "0a", count: 20)); XCTAssertTrue(shown)
+    }
+    func testCodingJobIsShown() async throws { let shown = try await shows("coding_job"); XCTAssertTrue(shown) }
+    func testBatteryCheckIsShown() async throws { let shown = try await shows("battery_resistance"); XCTAssertTrue(shown) }
+    func testUnknownKindIsShown() async throws { let shown = try await shows("a_later_kind"); XCTAssertTrue(shown) }
+    func testInboxOnlyAlertIsSilent() async throws {
+        let shown = try await shows("alert_inbox", id: "alert-" + String(repeating: "0a", count: 20)); XCTAssertFalse(shown)
+    }
+    func testInboxOnlyBriefIsSilent() async throws { let shown = try await shows("brief_inbox"); XCTAssertFalse(shown) }
+    func testAlertAsTheLastItemKeepsItsPositionInTheFile() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("state.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let value = InboxCheckpoint(sequence: 1, id: "alert-" + String(repeating: "0a", count: 20))
+        try CheckpointFile(file: file).save(runtime, value)
+        XCTAssertEqual(try CheckpointFile(file: file).load(runtime), value)
+    }
+    func testLongTextIsCutForTheBanner() async throws {
+        let (sink, storage) = try await consumed([InboxEntry(sequence: 1, id: UUID().uuidString, message: String(repeating: "é", count: 3000), created: "x", kind: "brief")])
+        XCTAssertEqual(sink.bodies, [String(repeating: "é", count: 499) + "…"])
+        XCTAssertEqual(storage.checkpoint?.sequence, 1)
+    }
+    func testSkippedItemIsLoggedWithoutItsText() async throws {
+        let storage = MemoryCheckpoint(), id = UUID().uuidString
+        var logged: [String] = []
+        let engine = NotificationEngine(storage: storage, log: { logged.append($0) })
+        try engine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let last = InboxCheckpoint(sequence: 1, id: id)
+        let page = InboxPage(items: [InboxEntry(sequence: 1, id: id, message: "private text", created: "x", kind: "approval")], head: last, next: last, reset: false)
+        _ = try await engine.consume(runtime: runtime, page: page, sink: FakeNotifications())
+        XCTAssertEqual(logged, ["Inbox item 1 skipped: its approval data is missing, not valid or repeated."])
+    }
+    func testAnIdThatWouldChangeTheRequestIsRefused() {
+        for id in ["", "a&limit=20", "a/../b", "a b", "a\n", String(repeating: "a", count: 65)] { XCTAssertFalse(InboxCheckpoint(sequence: 1, id: id).valid, id) }
+    }
+}
+
+extension FakeNotifications: NotificationCenterSink {
+    func allowed() async -> Bool { true }
+    func requestPermission() async throws -> Bool { true }
+}
+/// B-543-T04: what the app reads in one refresh; a part it rejects never holds back the banners. Invented data.
+extension NotificationTests {
+    private static let reminders = #"[{"id":"r1","title":"Water the plants","due":"2030-01-01T09:00:00Z"}]"#
+    @MainActor private func refreshed(reminders: String = NotificationTests.reminders, approvals: String) async throws -> (Companion, FakeNotifications) {
+        let model = Companion(), storage = MemoryCheckpoint(), sink = FakeNotifications(), id = UUID().uuidString
+        let before = model.notificationsEnabled
+        defer { model.notificationsEnabled = before }
+        model.notifications = sink; model.notificationEngine = NotificationEngine(storage: storage); model.notificationsEnabled = true
+        try model.notificationEngine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        let inbox = #"{"items":[{"sequence":1,"id":"\#(id)","message":"waiting notice","created":"x","kind":"brief"}],"head":{"sequence":1,"id":"\#(id)"},"next":{"sequence":1,"id":"\#(id)"},"reset":false}"#
+        await model.read(runtime: runtime) { path in
+            Data((path.hasPrefix("/api/reminders") ? reminders : path.hasPrefix("/api/approvals") ? approvals : inbox).utf8)
+        }
+        return (model, sink)
+    }
+    @MainActor func testEverythingReadable() async throws {
+        let (model, sink) = try await refreshed(approvals: "[]")
+        XCTAssertEqual(sink.bodies, ["waiting notice"])
+        XCTAssertTrue(model.approvalsLoaded)
+        XCTAssertEqual(model.reminders.map(\.id), ["r1"])
+        XCTAssertEqual(model.status, "NERV connesso")
+    }
+    @MainActor func testRejectedApprovalCardKeepsTheBannersAndSaysSo() async throws {
+        let (model, sink) = try await refreshed(approvals: #"[{"id":"not a card"}]"#)
+        XCTAssertEqual(sink.bodies, ["waiting notice"])
+        XCTAssertFalse(model.approvalsLoaded, "the panel says the cards are unavailable, not that there are none")
+        XCTAssertNotEqual(model.status, "NERV connesso")
+        XCTAssertEqual(model.reminders.map(\.id), ["r1"])
+    }
+    @MainActor func testRejectedReminderListKeepsTheBannersAndSaysSo() async throws {
+        let (model, sink) = try await refreshed(reminders: #"{"not":"a list"}"#, approvals: "[]")
+        XCTAssertEqual(sink.bodies, ["waiting notice"])
+        XCTAssertTrue(model.reminders.isEmpty)
+        XCTAssertTrue(model.approvalsLoaded)
+        XCTAssertNotEqual(model.status, "NERV connesso")
+    }
+}
+
+/// B-543-T04 review: what the panel says after a failed, a cancelled and a later good read.
+extension NotificationTests {
+    private static let on = "Notifiche attive: nuovi messaggi e richieste di revisione"
+    @MainActor private func companion() throws -> Companion {
+        let model = Companion(), before = model.notificationsEnabled
+        addTeardownBlock { @MainActor in model.notificationsEnabled = before }
+        model.notifications = FakeNotifications(); model.notificationEngine = NotificationEngine(storage: MemoryCheckpoint()); model.notificationsEnabled = true
+        try model.notificationEngine.baseline(runtime, head: InboxCheckpoint(sequence: 0, id: nil))
+        return model
+    }
+    @MainActor private func read(_ model: Companion, approvals: String = "[]", reminders: String = "[]", inbox: String = #"{"items":[],"head":{"sequence":0},"next":{"sequence":0},"reset":false}"#) async {
+        await model.read(runtime: runtime) { path in
+            Data((path.hasPrefix("/api/reminders") ? reminders : path.hasPrefix("/api/approvals") ? approvals : inbox).utf8)
+        }
+    }
+    @MainActor func testAGoodInboxReadClearsTheErrorOfAnEarlierOne() async throws {
+        let model = try companion()
+        await read(model, inbox: "not a page")
+        XCTAssertNotEqual(model.notificationStatus, Self.on)
+        await read(model)
+        XCTAssertEqual(model.notificationStatus, Self.on)
+    }
+    @MainActor func testTheHistoryWarningStaysAfterGoodAndFailedReads() async throws {
+        let model = try companion(), changed = "Cronologia cambiata: controlla la casella"
+        await read(model, inbox: #"{"items":[],"head":{"sequence":0},"next":{"sequence":0},"reset":true}"#)
+        XCTAssertEqual(model.notificationStatus, changed)
+        await read(model)
+        XCTAssertEqual(model.notificationStatus, changed)
+        await read(model, inbox: "not a page")
+        XCTAssertNotEqual(model.notificationStatus, changed)
+        await read(model)
+        XCTAssertEqual(model.notificationStatus, changed)
+    }
+    @MainActor func testACancelledReadChangesNothing() async throws {
+        let model = try companion()
+        await read(model, reminders: Self.reminders)
+        for part in ["/api/approvals", "/api/reminders", "/api/inbox"] {
+            await model.read(runtime: runtime) { path in
+                if path.hasPrefix(part) { throw CancellationError() }
+                return Data((path.hasPrefix("/api/reminders") ? Self.reminders : "[]").utf8)
+            }
+            XCTAssertEqual(model.status, "NERV connesso", part)
+            XCTAssertEqual(model.notificationStatus, Self.on, part)
+            XCTAssertTrue(model.approvalsLoaded, part)
+            XCTAssertEqual(model.reminders.count, 1, part)
+        }
+    }
+    @MainActor func testACancelledRefreshIsNotACertificateChange() async throws {
+        let model = try companion()
+        await read(model)
+        // Port 9: nothing of NERV answers there; the request is cancelled before it is sent.
+        model.credential = Credential(clientId: UUID().uuidString, token: String(repeating: "a", count: 64), expiresAt: Int64(Date().timeIntervalSince1970 * 1000) + 120_000, runtimeId: runtime, port: 9, webPort: 4317, fingerprint: String(repeating: "b", count: 64))
+        let refresh = Task { await model.refresh() }
+        refresh.cancel()
+        await refresh.value
+        XCTAssertEqual(model.status, "NERV connesso")
+        XCTAssertTrue(model.approvalsLoaded)
+    }
+    @MainActor func testRejectedPartsAreNamedInOneTranslatedSentence() async throws {
+        let model = try companion(), bad = #"{"not":"a list"}"#
+        for (approvals, reminders, en, it) in [
+            (bad, "[]", "Approval cards unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare."),
+            (#"[{"id":"x"}]"#, "[]", "Approval cards unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare."),
+            (String(repeating: " ", count: 1_048_577), "[]", "Approval cards unavailable. Refresh to retry.", "Schede di approvazione non disponibili. Aggiorna per riprovare."),
+            ("[]", bad, "Reminders unavailable. Refresh to retry.", "Promemoria non disponibili. Aggiorna per riprovare."),
+            (bad, bad, "Approval cards and reminders unavailable. Refresh to retry.", "Schede di approvazione e promemoria non disponibili. Aggiorna per riprovare."),
+        ] {
+            await read(model, approvals: approvals, reminders: reminders)
+            let language = model.language
+            model.language = "en"; XCTAssertEqual(model.tr(model.status), en)
+            model.language = "it"; XCTAssertEqual(model.tr(model.status), it)
+            model.language = language
+        }
     }
 }

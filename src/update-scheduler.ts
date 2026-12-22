@@ -1,3 +1,4 @@
+import type { NoticeLevel } from './notice-levels.ts';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { FailureTracker } from './failure-tracker.ts';
 import { dateTimeFormat } from './dates.ts';
@@ -42,7 +43,7 @@ export interface UpdateSchedulerDeps {
    * An owner notice: the inbox delivers it to Telegram, web push and the dashboard, once. `beforeStop` marks a notice
    * written just before the update stops NERV (F-133 review): it goes to Telegram at once instead of push first.
    */
-  notify(message: string, options?: { beforeStop?: boolean }): void | Promise<void>;
+  notify(message: string, options: { beforeStop?: boolean; level: NoticeLevel }): void | Promise<void>;
   settings(): UpdateSchedulerSettings;
   /** B-526: the newest revision of main with a green CI, newer than the installed one, or why there is none. */
   newestGreen(installed: string): Promise<NewestGreen>;
@@ -233,6 +234,12 @@ function applyingText(s: ScheduledUpdate, language: 'en' | 'it'): string {
     : `🔄 Applying update ${rev7(s.revision)} (${s.channel}) now: backup, rehearsal, install, verify and restart.`;
 }
 
+/** F-249: an update that failed, is uncertain or left NERV unhealthy is important; `started` is followed by its result. */
+export function resultLevel(evaluation: AutoUpdateEvaluation): NoticeLevel {
+  if (evaluation.outcome === 'uncertain' || evaluation.receipt?.health?.ok === false) return 'important';
+  return evaluation.outcome === 'started' ? 'debug' : 'info';
+}
+
 export function resultText(
   evaluation: AutoUpdateEvaluation,
   s: ScheduledUpdate,
@@ -338,7 +345,12 @@ export class AutoUpdateScheduler {
       this.unsavedTold = false;
     } catch (error) {
       if (!this.unsavedTold) {
-        await this.deps.notify(unsavedText(applying, error instanceof Error ? error.message : String(error), language));
+        await this.deps.notify(
+          unsavedText(applying, error instanceof Error ? error.message : String(error), language),
+          {
+            level: 'important',
+          },
+        );
         this.unsavedTold = true;
       }
       throw error;
@@ -394,7 +406,7 @@ export class AutoUpdateScheduler {
       const cancelled = this.scheduled;
       this.keep(undefined);
       this.notified = cancelled.revision;
-      await this.deps.notify(cancelledText(cancelled, language));
+      await this.deps.notify(cancelledText(cancelled, language), { level: 'important' });
     }
     const late = this.scheduled ? now.getTime() - Date.parse(this.scheduled.applyAt) : undefined;
     // Further ahead than an announcement and the owner's waits can put it: saved while the clock was wrong.
@@ -422,7 +434,7 @@ export class AutoUpdateScheduler {
             : undefined;
         const { waits: _, ...rest } = announced;
         const moved: ScheduledUpdate = { ...rest, ...newer, applyAt };
-        await this.deps.notify((newer ? announceText : movedText)(moved, timeZone, language));
+        await this.deps.notify((newer ? announceText : movedText)(moved, timeZone, language), { level: 'important' });
         if (this.scheduled === announced) this.keep(moved);
         return newer
           ? { action: 'announced', revision: moved.revision, applyAt: this.scheduled.applyAt }
@@ -461,7 +473,7 @@ export class AutoUpdateScheduler {
       else {
         scheduled = { ...announced, revision: newest.revision };
         // Kept until the notice is out: one that fails is tried again on the next minute, not lost.
-        await this.deps.notify(applyingText(scheduled, language), { beforeStop: true });
+        await this.deps.notify(applyingText(scheduled, language), { beforeStop: true, level: 'debug' });
         postponed = waited();
         if (postponed) return postponed;
         this.keep(undefined);
@@ -476,10 +488,10 @@ export class AutoUpdateScheduler {
         nextApplyAt = nextApplyWindow(now, timeZone, schedule.applyHour).toISOString();
         this.keep({ ...scheduled, applyAt: nextApplyAt });
       }
-      await this.deps.notify(
-        resultText(evaluation, scheduled, nextApplyAt, timeZone, language),
-        evaluation.outcome === 'started' ? { beforeStop: true } : undefined,
-      );
+      await this.deps.notify(resultText(evaluation, scheduled, nextApplyAt, timeZone, language), {
+        level: resultLevel(evaluation),
+        ...(evaluation.outcome === 'started' ? { beforeStop: true } : {}),
+      });
       return { action: 'evaluated', evaluation, ...(nextApplyAt ? { nextApplyAt } : {}) };
     }
     if (local.hour >= schedule.checkHour && this.lastCheckDay !== local.day) {
@@ -510,6 +522,7 @@ export class AutoUpdateScheduler {
         this.notified = availability.availableRevision;
         await this.deps.notify(
           notifyOnlyText({ revision: availability.availableRevision, channel: availability.channel }, language),
+          { level: 'important' },
         );
         return { action: 'checked', status: availability.status };
       }
@@ -530,7 +543,7 @@ export class AutoUpdateScheduler {
           installed: availability.installedRevision ?? undefined,
         };
         this.keep(scheduled);
-        await this.deps.notify(announceText(scheduled, timeZone, language));
+        await this.deps.notify(announceText(scheduled, timeZone, language), { level: 'important' });
         return { action: 'announced', revision: scheduled.revision, applyAt: scheduled.applyAt };
       }
       return { action: 'checked', status: availability.status };
