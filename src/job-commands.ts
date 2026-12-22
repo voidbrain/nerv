@@ -1,4 +1,4 @@
-import { jobGitDirs, toolDirs } from './coding-job.ts';
+import { jobGitDirs, jobStartAgentsMd, toolDirs } from './coding-job.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -10,10 +10,14 @@ export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
 
 /** The rules a Claude job gets with its system prompt: who commits, who pushes, which commands run. */
 export const JOB_RULES =
-  'NERV job rules: work only in this worktree, the working directory. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
+  'NERV job rules: work only in this worktree, the working directory. These rules replace what AGENTS.md and the ' +
+  'prompt say about pushing, opening or updating a pull request and landing it: NERV does those. Read the ' +
+  'procedure files the prompt names for your step, not a general list. For a source file over 400 lines run npm run code:map -- <path> and Read only the line ' +
+  'ranges you need (offset and limit); Grep with files-only output first, then narrow. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
-  '--ignore-scripts before the first npm test or npm run. Bash runs one simple command at a time, no &&, ;, |, ' +
+  '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +
+  'check:fast. Bash runs one simple command at a time, no &&, ;, |, ' +
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
@@ -21,6 +25,29 @@ export const JOB_RULES =
   'package the repository does not have, do not edit package.json or the lockfile: stop and end your final reply ' +
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
   '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
+
+/** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
+export const READ_AGENTS_FIRST =
+  'Read AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.';
+
+/** B-523-T01: the most of AGENTS.md a job's system prompt carries. */
+export const AGENTS_MD_MAX = 32_000;
+
+/**
+ * B-523-T01: the job rules, then AGENTS.md as committed at the start of the job running in `worktree`. A Claude job
+ * loads no setting sources (B-385), so neither CLAUDE.md nor AGENTS.md reaches it otherwise; it is never read from the
+ * worktree the job edits. When git names no start commit or no regular AGENTS.md there, the job is told to read it
+ * (READ_AGENTS_FIRST); no job running there adds nothing; a long one is cut with a marker.
+ */
+export function jobSystemRules(worktree: string): string {
+  let text = jobStartAgentsMd(worktree);
+  if (text === undefined) return JOB_RULES;
+  // Re-review of #2344: no start commit or no AGENTS.md there: the job reads it itself, never goes without rules.
+  if (!text) return `${JOB_RULES}\n\n${READ_AGENTS_FIRST}`;
+  if (text.length > AGENTS_MD_MAX)
+    text = `${text.slice(0, AGENTS_MD_MAX)}\n\n[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`;
+  return `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n${text}`;
+}
 
 const WORD = /^[A-Za-z0-9_@%+=:,./^-]+$/;
 
