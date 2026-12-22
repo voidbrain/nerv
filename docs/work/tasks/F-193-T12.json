@@ -33,7 +33,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2371,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]
