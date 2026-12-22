@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-329-T03",
+  "parent": "B-329",
+  "title": "The other one-channel cases hold their ports until their listeners bind them",
+  "goal": "No other test can take a port a one-channel case picked",
+  "status": "planned",
+  "acceptance": [
+    "test/one-channel.test.ts at 30dddf10 (B-329-T02's branch): freePort() at lines 430, 594, 700, 774 and 775 releases the port, and the listener binds it later. They use heldPort instead, released right before their own listener starts.",
+    "The first case releases B's port only after A has started.",
+    "No assertion changes.",
+    "The other files that define freePort() and bind the port only after their setup are listed here for a later choice, not changed: common-settings, coordinator-adopt, coordinator-authority, coordinator-lease, coordinator-replication, coordinator-shipping, kaji-dashboard, kaji-link, kaji-usage, link-load, main-watcher, milestones, misato, offhost-kaji, print-transfer, printer-control, printer-status, red-team-listeners, root-generation-auth. In kaji-dashboard, kaji-link, milestones, printer-control and printer-status a whole Runtime is created in between, so the port stays free longest. Read from the order of the calls; no failure is tied to them."
+  ],
+  "dependsOn": [
+    "B-329-T02"
+  ],
+  "resources": [
+    "test/one-channel.test.ts",
+    "docs/work/tasks/B-329-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2415,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
