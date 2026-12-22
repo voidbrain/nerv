@@ -64,36 +64,36 @@ describe('F-238-T04 the landing board', () => {
     const board = (t: (typeof messages)['en']) => landingBoard(view, [], t);
     const [en] = board(messages.en);
     assert.deepEqual(
-      en!.waiting.map((w) => [w.number, w.why]),
+      en!.waiting.map((w) => [w.number, w.why, w.state]),
       [
-        [11, 'checks passed, waits for the train'],
-        [12, 'checks 1/2'],
-        [13, 'sent back'],
-        [14, 'in conflict'],
-        [15, 'checks failed'],
-        [16, 'waiting for review'],
-        [17, 'changes requested by the review'],
-        [99, 'not read from GitHub'],
+        [11, 'waits for a train', 'waiting'],
+        [12, 'checks 1/2', 'running'],
+        [13, 'sent back', 'failed'],
+        [14, 'in conflict', 'failed'],
+        [15, 'checks failed', 'failed'],
+        [16, 'in review', 'waiting'],
+        [17, 'changes requested', 'failed'],
+        [99, 'not read', 'waiting'],
       ],
     );
     assert.equal(en!.waiting[0]!.title, 'Invented 11');
     assert.deepEqual(en!.trains, []);
-    assert.equal(en!.noTrain, 'no train yet: 1 PR waiting on checks');
+    assert.equal(en!.noTrainReason, '1 PR waits for its checks');
     const [it] = board(messages.it as unknown as (typeof messages)['en']);
     assert.deepEqual(
       it!.waiting.map((w) => w.why),
       [
-        'controlli superati, aspetta il treno',
+        'aspetta un treno',
         'controlli 1/2',
         'da rifare',
         'in conflitto',
         'controlli falliti',
-        'in attesa di revisione',
-        'modifiche chieste dalla revisione',
-        'non letta da GitHub',
+        'in revisione',
+        'modifiche chieste',
+        'non letta',
       ],
     );
-    assert.equal(it!.noTrain, 'ancora nessun treno: 1 PR aspetta i controlli');
+    assert.equal(it!.noTrainReason, '1 PR aspetta i controlli');
   });
 
   it('puts every open train under its lander, a carried PR out of what it waits on', async () => {
@@ -189,5 +189,15 @@ describe('F-238-T04 the landing board', () => {
         [13, []],
       ],
     );
+  });
+
+  it('always says why there is no train: checks still running, a train to come, or no PR ready', async () => {
+    const why = async (prs: object[], held: number[]) =>
+      landingBoard(await read({ alpha: prs }, { alpha: held }), [], messages.en)[0]!.noTrainReason;
+    const checks = { statusCheckRollup: RUNNING };
+    assert.equal(await why([pr(11, checks), pr(12, checks), pr(13)], [11, 12, 13]), '2 PRs wait for their checks');
+    assert.equal(await why([pr(11), pr(12, { isDraft: true })], [11, 12]), 'the lander is making it');
+    assert.equal(await why([pr(11, { isDraft: true })], [11]), 'no PR is ready to land');
+    assert.equal(await why([pr(11, { reviewDecision: 'REVIEW_REQUIRED' })], [11]), 'no PR is ready to land');
   });
 });
