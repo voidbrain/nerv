@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-551-T01",
+  "parent": "B-551",
+  "title": "Failing test first: a job that commits only the failing test is sent back, then the check refuses a branch without a fix",
+  "goal": "No PR opens for a bug step whose fix is missing",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first, across runner and supervisor as in test/queue-standing-grant.test.ts (B-476-T01): such a job whose branch changes a test but nothing outside tests and prose is sent back with the reason, opens no PR and is retried once, and its step is not left done; a branch with the test and then the fix still passes.",
+    "Cause, read on main 6308f2702: testFirstRefusal returns null when no commit changes source (\"A branch with no source change is not refused\", B-476-T01), so a branch with only the test reads as fine. Keep passing a branch that holds the test and a fix outside src/ (tools, templates, workflow files): only a branch with nothing but tests and prose is sent back"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "src/coding-job-runner.ts",
+    "test/queue-standing-grant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-551",
+  "kind": "bug",
+  "title": "A 'Failing test first' queue job that commits only the test counts as completed and opens a PR",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
