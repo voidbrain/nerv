@@ -20,6 +20,27 @@ store.runAction(sortie, {
   stage: 'production',
 });
 if (store.approvals().length !== 1) throw new Error('The fixture has no card for the Swift test to read.');
+// B-543: one of each kind of notice the inbox feed holds, as the senders write them (invented text), then a plain one.
+store.ingestAlerts(
+  'grover',
+  {
+    text: JSON.stringify({
+      contract: 'alerts/1',
+      producer: 'grover',
+      alerts: [{ key: 'probe:a', since: Date.now(), level: 'bad', message: 'soil dry' }],
+    }),
+  },
+  'en',
+);
+store.addCodingJobNotice('Coding job f-001-t01 failed.', undefined, {
+  outcome: 'failed',
+  jobId: 'f-001-t01',
+  repoId: 'alpha',
+});
+store.addBrief(`Long ${'x'.repeat(3000)}`, new Date(), undefined, { level: 'important' });
+store.addBrief('Inbox only', new Date(), undefined, { inboxOnly: true });
+store.addBrief('Held', new Date(), undefined, { level: 'info' });
+store.addBrief('After them all', new Date(), undefined, { level: 'important' });
 const server = makeServer(store, 'fixture-admin-not-a-real-secret-00000', {
   tls,
   native: { auth, fingerprint: tls.fingerprint, port: 4319, webPort: 4317 },
