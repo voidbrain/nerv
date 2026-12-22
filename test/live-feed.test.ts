@@ -381,7 +381,7 @@ test("F-130-T01 review: 403 and 5xx keep the status and the server's message; no
 async function busySession(busy: number, value: unknown = { ok: true }) {
   const asked: string[] = [],
     waits: number[] = [];
-  const session = new Session(
+  const session: Session = new Session(
     deps({
       fetch: async (input, init) => {
         asked.push(`${init?.method ?? 'GET'} ${String(input)}`);

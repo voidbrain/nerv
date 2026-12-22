@@ -40,9 +40,12 @@ export type Ended = '' | 'session' | 'device';
 /** A failed call: `status` 0 when the service was not reached, otherwise the HTTP status with the server's message. */
 export class RequestError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** B-436-T06: the service's queue was full and nothing was started: the same call can be made again. */
+  readonly waits: boolean;
+  constructor(status: number, message: string, waits = false) {
     super(message);
     this.status = status;
+    this.waits = waits;
   }
 }
 
@@ -56,6 +59,8 @@ export class Session {
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
+  /** B-436-T06: the reads waiting for a place, by address: the same read asked again joins the one that waits. */
+  private readonly waitingReads = new Map<string, Promise<unknown>>();
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -131,8 +136,50 @@ export class Session {
     }
   }
 
-  /** An authenticated JSON call. Throws a RequestError with the status and the server's message. */
+  /**
+   * An authenticated JSON call. Throws a RequestError with the status and the server's message. B-436-T06: a read (a
+   * call without a method) that meets the service's full queue waits and is asked again until it is answered; a write
+   * is never repeated here.
+   */
   async request(path: string, init: RequestInit = {}): Promise<unknown> {
+    if (init.method) return this.send(path, init);
+    const same = this.waitingReads.get(path);
+    if (same) return same;
+    try {
+      return await this.send(path, init);
+    } catch (e) {
+      if (!(e instanceof RequestError) || !e.waits) throw e;
+      let read = this.waitingReads.get(path);
+      if (!read) {
+        read = this.readWhenFree(path, init, e).finally(() => {
+          this.waitingReads.delete(path);
+          this.waiting.set(this.waitingReads.size > 0);
+        });
+        this.waitingReads.set(path, read);
+        this.waiting.set(true);
+      }
+      return read;
+    }
+  }
+
+  /** Asks again after 1 s, doubling up to 15 s, for as long as this sign-in lasts. */
+  private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
+    const token = this.token();
+    const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+    for (let ms = 1000; ; ms = Math.min(ms * 2, 15_000)) {
+      // The caller marks this read as waiting before the first pause starts.
+      await Promise.resolve();
+      await pause(ms);
+      if (this.token() !== token) throw refused;
+      try {
+        return await this.send(path, init);
+      } catch (e) {
+        if (!(e instanceof RequestError) || !e.waits) throw e;
+      }
+    }
+  }
+
+  private async send(path: string, init: RequestInit): Promise<unknown> {
     let response: Response;
     try {
       response = await this.deps.fetch('/api/' + path, {
@@ -145,7 +192,11 @@ export class Session {
     const data: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = (data as { error?: unknown }).error;
-      throw new RequestError(response.status, typeof message === 'string' && message ? message : 'Request failed');
+      throw new RequestError(
+        response.status,
+        typeof message === 'string' && message ? message : 'Request failed',
+        response.status === 503 && (data as { waiting?: unknown }).waiting === true,
+      );
     }
     return data;
   }
