@@ -73,6 +73,22 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await evaluate('refresh()');
             await until(`${line} === ''`, 10000);
           }
+          // A search answer has its own line: the two never print on each other, and the second to come moves nothing.
+          await evaluate(
+            `(() => { const i = document.querySelector('[data-testid="rv-search"]'); i.value = 'F-001-T14'; i.dispatchEvent(new Event('input')); i.form.requestSubmit(); })()`,
+          );
+          const said = (/** @type {string} */ id) =>
+            `(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('[data-testid="${id}"]')); const b = r.getBoundingClientRect(); return [b.top, b.bottom]; })()`;
+          await until(`/T14/.test(document.querySelector('[data-testid="rv-found"]').textContent)`, 5000);
+          await settle();
+          const answered = await evaluate(places);
+          answer = failed;
+          await evaluate('refresh()');
+          await until(`${line} !== ''`, 10000);
+          await settle();
+          const [unread, found] = [await evaluate(said('rv-unread')), await evaluate(said('rv-found'))];
+          assert.ok(unread[1] <= found[0] || found[1] <= unread[0], `at ${width}: ${JSON.stringify([unread, found])}`);
+          assert.deepEqual(await evaluate(places), answered, `at ${width}: nothing moves under a search answer`);
           // At opening there is nothing to keep: the River says the landers were not read.
           answer = failed;
           await fixture.open(b);
