@@ -151,6 +151,36 @@ for (const [language, words] of /** @type {const} */ ([
             'focus back on ⋯',
           );
 
+          // B-548: a key pressed in the moment Suggest runner's answer arrives counts, before the menu draws it: Escape
+          // closes the menu for good, and an arrow's move stays where it is.
+          const keyAsAnswerArrives = async (k) => {
+            await evaluate(`(() => {
+              const json = Response.prototype.json;
+              window.answered = 0;
+              Response.prototype.json = async function () {
+                const value = await json.call(this);
+                if (this.url.endsWith('/live-index/runners/suggest')) {
+                  Response.prototype.json = json;
+                  setTimeout(() => { ${key('document.activeElement', k)}; window.answered = performance.now(); });
+                }
+                return value;
+              };
+            })()`);
+            await evaluate(`${more('alpha:F-001-T01')}.click()`);
+            await until(`window.answered && performance.now() - window.answered > 500`, 10000);
+          };
+          await keyAsAnswerArrives('Escape');
+          assert.equal(await evaluate(`!!${menu}`), false, 'Escape closed the menu, and it stays closed');
+          await keyAsAnswerArrives('ArrowDown');
+          assert.equal(await evaluate(settled), true, 'the answer is shown');
+          assert.equal(
+            await evaluate(`document.activeElement === ${item(1)}`),
+            true,
+            'the arrow moved to the second item',
+          );
+          await evaluate(key('document.activeElement', 'Escape'));
+          await until(`!${menu}`, 5000);
+
           // A right click opens it at the pointer; Pin to Now saves the draft.
           await evaluate(
             `${node('alpha:F-001-T02')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))`,
