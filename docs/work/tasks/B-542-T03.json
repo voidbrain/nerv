@@ -6,13 +6,15 @@
   "goal": "An 'Internal error' answer from the gate after the action may have run is never read as malformed",
   "status": "planned",
   "acceptance": [
-    "Safety. An error the nervous process answers as 'Internal error.' (-32603) to actions.act reads as malformed today, and can trigger the cloud fallback (schema-rejected) although the action may have run, so it can run twice. The gate's answer tells a refusal before the action ran from a failure during or after it; the second is recorded as 'may have run' (B-542-T01): no repeat in that request and no cloud fallback. A refused action shape still reads as malformed and still asks the cloud (F-155-T03). Failing test first, with the nervous process failing after the action ran; a security review before it lands."
+    "Safety. An error the nervous process answers as 'Internal error.' (-32603) to actions.act reads as malformed today, and can trigger the cloud fallback (schema-rejected) although the action may have run, so it can run twice. The gate's answer tells a refusal before the action ran from a failure during or after it; the second is recorded as 'may have run' (B-542-T01): no repeat in that request and no cloud fallback. A refused action shape still reads as malformed and still asks the cloud (F-155-T03). Failing test first, with the nervous process failing after the action ran; a security review before it lands.",
+    "Also (security review of B-542-T01, 2026-12-22): a send that fails at actions.preview ('write EPIPE') reads as malformed and can ask the cloud, though nothing ran. process-client.ts throws its own error class for a process that is gone and for a failed send; gateFailure uses the class, not the text ' process unavailable.'. Failing test first."
   ],
   "dependsOn": [
     "B-542-T01"
   ],
   "resources": [
     "src/nervous-process.ts",
+    "src/process-client.ts",
     "src/rpc.ts",
     "src/runtime-approvals.ts",
     "src/runtime-planning.ts",

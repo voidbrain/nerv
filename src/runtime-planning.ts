@@ -241,6 +241,12 @@ export class RuntimePlanning {
             ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
             : `I could not complete this request: ${why || 'reason unknown.'}`
         ).slice(0, MAX_REPLY_CHARS);
+      // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
+      if (reply)
+        for (const s of steps.filter((x) => x.reason === GATE_UNKNOWN)) {
+          const line = unknownReply(lang(), s.tool!, s.args ?? {});
+          if (!reply.includes(line)) reply = `${line}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
+        }
       if (alone && reply) reply = `${aloneLine(lang(), alone)}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
@@ -1091,12 +1097,9 @@ export class RuntimePlanning {
       }
     }
     // At the step limit, what did run is reported as done rather than "could not finish".
+    if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
     const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);
-    const ended = [
-      ...(ranSteps().length ? [doneReply(lang(), ranSteps())] : []),
-      ...(unsure ? [unknownReply(lang(), unsure.tool!, unsure.args ?? {})] : []),
-    ];
-    if (ended.length) return finish('done', ended.join(' '));
+    if (unsure) return finish('done', unknownReply(lang(), unsure.tool!, unsure.args ?? {}));
     return finish('failed', undefined, `Step limit (${MAX_STEPS}) reached.`);
   }
 }
