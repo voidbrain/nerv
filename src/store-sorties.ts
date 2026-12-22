@@ -1,6 +1,6 @@
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
-import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
+import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import {
   commandRefused,
   printerCommand,
@@ -116,6 +116,10 @@ const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(act
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
 const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
+
+/** B-542-T03: the caller is told that the action may have run, never why: the reason can hold private text. */
+const mayHaveRun = (tool: string) =>
+  new RpcFault(MAY_HAVE_RUN, `${tool} was started and its result could not be recorded: it may have run.`);
 
 export class StoreSorties {
   private readonly host: StoreSortiesHost;
@@ -613,34 +617,11 @@ export class StoreSorties {
       ...(p.approvalId ? { approvalId: p.approvalId } : {}),
     };
     if (p.grantId && hasExecutor(proposal.tool)) {
-      const outcome = this.run(sortieId, p.actionId, p.grantId, proposal.tool, proposal.args, {
-        agency,
-        agenda,
-        deferRemote: true,
-      });
-      if (outcome instanceof Promise) {
-        return {
-          ...base,
-          pending: outcome.then((o) => {
-            this.settle(sortieId, 'error' in o ? 'failed' : 'done');
-            return o;
-          }),
-        };
+      try {
+        return this.runGranted(base, p.grantId, proposal, agency, agenda);
+      } catch {
+        throw mayHaveRun(proposal.tool);
       }
-      // F-121-T04: a part sent to the slicing base finishes in the coordinator (actions.finished), like an MCP call.
-      if (
-        proposal.tool === 'fleet.print' &&
-        'result' in outcome &&
-        (isPendingRemotePrint(outcome.result) || isPendingBlueprintPrint(outcome.result))
-      ) {
-        // F-121-T05: the coordinator reads FPVBuddy and Blueprints next: outside data, as any MCP read.
-        if (isPendingBlueprintPrint(outcome.result)) this.host.ledger.intake(sortieId, 'mcp:fleet.print', 'tainted');
-        return { ...base, ...outcome };
-      }
-      // F-087-T11: the coordinator asks the base with the printer, then finishes the action the same way.
-      if ('result' in outcome && isPendingPrinterStatus(outcome.result)) return { ...base, ...outcome };
-      this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
-      return { ...base, ...outcome };
     }
     // F-021: a granted MCP tool: the single-use grant is used here, the call is made by the tools process.
     if (p.grantId && this.host.ledger.isExternal(proposal.tool)) {
@@ -737,6 +718,50 @@ export class StoreSorties {
     if (!config?.prints?.accept?.includes(from)) return false;
     const registry = new Registry(this.host.db, config.kaji?.root);
     return registry.main() === from && registry.bases().some((b) => b.baseId === from && b.status === 'enrolled');
+  }
+
+  /** Runs an action its ballot granted and closes its sortie. An error here is told as "may have run", also the rare one
+   *  before it (the grant is refused): the safe side. */
+  private runGranted(
+    base: ActResult,
+    grantId: string,
+    proposal: Proposal,
+    agency?: AgencySnapshot,
+    agenda?: unknown,
+  ): ActResult {
+    const { sortieId } = base;
+    const outcome = this.run(sortieId, base.actionId, grantId, proposal.tool, proposal.args, {
+      agency,
+      agenda,
+      deferRemote: true,
+    });
+    if (outcome instanceof Promise) {
+      return {
+        ...base,
+        pending: outcome
+          .then((o) => {
+            this.settle(sortieId, 'error' in o ? 'failed' : 'done');
+            return o;
+          })
+          .catch(() => {
+            throw mayHaveRun(proposal.tool);
+          }),
+      };
+    }
+    // F-121-T04: a part sent to the slicing base finishes in the coordinator (actions.finished), like an MCP call.
+    if (
+      proposal.tool === 'fleet.print' &&
+      'result' in outcome &&
+      (isPendingRemotePrint(outcome.result) || isPendingBlueprintPrint(outcome.result))
+    ) {
+      // F-121-T05: the coordinator reads FPVBuddy and Blueprints next: outside data, as any MCP read.
+      if (isPendingBlueprintPrint(outcome.result)) this.host.ledger.intake(sortieId, 'mcp:fleet.print', 'tainted');
+      return { ...base, ...outcome };
+    }
+    // F-087-T11: the coordinator asks the base with the printer, then finishes the action the same way.
+    if ('result' in outcome && isPendingPrinterStatus(outcome.result)) return { ...base, ...outcome };
+    this.settle(sortieId, 'error' in outcome ? 'failed' : 'done');
+    return { ...base, ...outcome };
   }
 
   private run(
