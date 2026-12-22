@@ -24,7 +24,7 @@ export async function handleTerminalRoute(
   }
   const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket)?$/.exec(path);
   try {
-    if (path === '/api/terminals' && req.method === 'GET') reply(200, terminals.list());
+    if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list());
     else if (path === '/api/terminals' && req.method === 'POST')
       reply(201, await terminals.open(await readBody(req), who.device));
     else if (one?.[2] && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));

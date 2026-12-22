@@ -14,6 +14,9 @@ export interface TerminalList {
   /** null when terminals can be opened. */
   off: TerminalsOff | null;
   terminals: TerminalView[];
-  folders: { id: string; label: string }[];
+  /** `readOnly`: a protected folder (F-174-T29); the page never picks one by itself. */
+  folders: { id: string; label: string; readOnly?: true }[];
+  /** Primary checkouts whose `main` moved during a terminal since NERV started. */
+  mainMoved: string[];
   max: number;
 }

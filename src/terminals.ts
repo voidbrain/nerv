@@ -8,6 +8,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
+import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
@@ -26,6 +27,8 @@ export interface TerminalFolder {
   id: string;
   label: string;
   path: string;
+  /** F-174-T29: the guard refuses writes here. */
+  readOnly?: true;
 }
 export type HostRequest =
   | {
@@ -66,6 +69,7 @@ interface Entry extends TerminalView {
   bytesIn: number;
   bytesOut: number;
   viewers: Set<WebSocket>;
+  mains: ReadonlyMap<string, string>;
 }
 
 export class TerminalRefused extends Error {
@@ -81,7 +85,7 @@ const AGENT_CONFIG = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME'];
 export function terminalEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   const out = scrubAgentEnv(env);
   for (const key of AGENT_CONFIG) if (typeof env[key] === 'string') out[key] = env[key];
-  return { ...out, TERM: 'xterm-256color' };
+  return { ...out, ...GUARDED_GIT, TERM: 'xterm-256color' };
 }
 
 const loginShell = (env: Record<string, string>): string =>
@@ -103,8 +107,8 @@ const WORKTREE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /**
  * Where a terminal may open: the home folder and the worktrees beside each repository (`<repo>.worktrees/<name>`, a
- * coding job's `job-<id>` among them). Never a primary checkout or the install folder: the owner has not decided how
- * those open (F-174-T28).
+ * coding job's `job-<id>` among them). Then, last and marked, the primary checkouts and the install folders: the guard
+ * keeps every terminal from writing there (F-174-T29), and the page never picks one by itself.
  */
 export function terminalFolders(options: {
   home: string;
@@ -125,6 +129,13 @@ export function terminalFolders(options: {
       if (!WORKTREE.test(name) || !allowed(path) || !isWorktreeOf(path, primary)) continue;
       out.push({ id: `${repo.id}/${name}`, label: `${repo.id} · ${name}`, path });
     }
+  }
+  const installs = [...new Set(options.installs.flatMap((p) => real(p) ?? []))];
+  for (const path of installs)
+    out.push({ id: `install/${basename(path)}`, label: basename(path), path, readOnly: true });
+  for (const repo of options.repos) {
+    const path = real(repo.localPath);
+    if (path && !installs.includes(path)) out.push({ id: repo.id, label: repo.id, path, readOnly: true });
   }
   return out;
 }
@@ -156,12 +167,15 @@ export class Terminals {
   private host: HostLink | undefined;
   private stopped = false;
   private readonly closing = new Set<Promise<void>>();
+  private readonly mainMoved = new Set<string>();
   private readonly deps: {
     folders: () => TerminalFolder[];
     record: { open(x: TerminalOpening): Promise<string>; close(x: TerminalEnd): Promise<void> };
     startHost: StartHost;
     /** Wraps the shell's command so that nothing in it writes to a protected folder; without one every terminal is refused. */
     guard?: (command: string[]) => string[];
+    /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
+    mains?: Pick<Guard, 'mains' | 'moved'>;
     /** Whether node-pty is there; it is an optional package. */
     installed?: () => boolean;
     clock?: () => number;
@@ -181,13 +195,16 @@ export class Terminals {
     return this.deps.installed?.() === false ? 'no-package' : null;
   }
 
-  list(): TerminalList {
+  /** Waits for the terminals that just ended, so what they moved is in it. */
+  async list(): Promise<TerminalList> {
+    await Promise.all(this.closing);
     return {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
         .map(({ id, folder, label, started }) => ({ id, folder, label, started })),
-      folders: this.deps.folders().map(({ id, label }) => ({ id, label })),
+      folders: this.deps.folders().map(({ id, label, readOnly }) => ({ id, label, ...(readOnly && { readOnly }) })),
+      mainMoved: [...this.mainMoved],
       max: MAX_TERMINALS,
     };
   }
@@ -223,9 +240,11 @@ export class Terminals {
       bytesIn: 0,
       bytesOut: 0,
       viewers: new Set(),
+      mains: new Map(),
     };
     this.entries.set(id, entry);
     try {
+      if (this.deps.mains) entry.mains = await this.deps.mains.mains();
       entry.sortieId = await this.deps.record.open({ folder: place.path, label: place.label, device });
     } catch (e) {
       this.entries.delete(id);
@@ -372,6 +391,13 @@ export class Terminals {
     else taken();
   }
 
+  /** `packed-refs` stays writable for the worktrees, so `main` is compared once the shell is gone. */
+  private async moved(entry: Entry): Promise<string[]> {
+    const moved = (await this.deps.mains?.moved(entry.mains)) ?? [];
+    for (const repo of moved) this.mainMoved.add(repo);
+    return moved;
+  }
+
   private ended(entry: Entry, exitCode: number | null, error?: string): void {
     if (!this.entries.delete(entry.id)) return;
     entry.open = false;
@@ -382,8 +408,9 @@ export class Terminals {
     }
     const { sortieId, path, device, started, bytesIn, bytesOut } = entry;
     const ended = new Date(this.now()).toISOString();
-    const saved = this.deps.record
-      .close({ sortieId, folder: path, device, started, ended, exitCode, bytesIn, bytesOut })
+    const end = { sortieId, folder: path, device, started, ended, exitCode, bytesIn, bytesOut };
+    const saved = this.moved(entry)
+      .then((mainMoved) => this.deps.record.close({ ...end, ...(mainMoved.length && { mainMoved }) }))
       .catch((e: unknown) => console.error(`Terminal end not recorded: ${e instanceof Error ? e.message : String(e)}`));
     this.closing.add(saved);
     void saved.finally(() => this.closing.delete(saved));

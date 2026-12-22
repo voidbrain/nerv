@@ -31,11 +31,15 @@ const FRAME = 32 * 1024;
                 [value]="folder()"
                 (valueChange)="picked.set($event)"
               />
-              <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full()" (click)="open()">{{
+              <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="open()">{{
                 t().tmOpen
               }}</bx-button>
               <span class="meta">{{ t().tmCount }} {{ l.terminals.length }} / {{ l.max }}</span>
             </div>
+            <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
+            @if (l.mainMoved.length) {
+              <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ l.mainMoved.join(', ') }}</p>
+            }
             @if (l.terminals.length) {
               <ul class="rows" data-testid="tm-list">
                 @for (x of l.terminals; track x.id) {
@@ -115,6 +119,9 @@ const FRAME = 32 * 1024;
       font-size: 12px;
       color: var(--muted);
     }
+    .moved {
+      color: var(--warn);
+    }
     p.meta:not(:empty) {
       margin-top: 8px;
     }
@@ -136,9 +143,14 @@ export class TerminalsPanel {
   protected readonly busy = signal(false);
   protected readonly note = signal('');
   protected readonly folders = computed(() =>
-    (this.list()?.folders ?? []).map((f) => ({ value: f.id, label: f.id === 'home' ? this.t().tmHome : f.label })),
+    (this.list()?.folders ?? []).map((f) => ({
+      value: f.id,
+      label: (f.id === 'home' ? this.t().tmHome : f.label) + (f.readOnly ? ` · ${this.t().tmReadOnly}` : ''),
+    })),
   );
-  protected readonly folder = computed(() => this.picked() || (this.folders()[0]?.value ?? ''));
+  protected readonly folder = computed(
+    () => this.picked() || (this.list()?.folders.find((f) => !f.readOnly)?.id ?? ''),
+  );
   protected readonly full = computed(() => (this.list()?.terminals.length ?? 0) >= (this.list()?.max ?? 0));
   protected readonly label = computed(() => this.list()?.terminals.find((x) => x.id === this.shown())?.label ?? '');
   private readonly screen = viewChild(BxTerminal);

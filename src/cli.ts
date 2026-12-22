@@ -116,6 +116,7 @@ import {
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
 import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { terminalGuard } from './terminal-guard.ts';
 import { startTerminalHost, terminalPackageInstalled } from './terminal-host.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir } from 'node:os';
@@ -817,21 +818,20 @@ try {
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
-          // F-174-T02: only on the dashboard's own listener, never the native one. No `guard` yet (F-174-T29), so every
-          // terminal is refused with that reason: a shell could write into this install and the primary checkouts.
+          // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
+          // (no macOS sandbox) every terminal is refused with that reason.
+          const repos = () => readConfig(home).codingRepos ?? [];
+          const installs = [installFolder(homedir()), runningCheckout()];
+          const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
           terminals = new Terminals({
-            folders: () =>
-              terminalFolders({
-                home: homedir(),
-                repos: readConfig(home).codingRepos ?? [],
-                installs: [installFolder(homedir()), runningCheckout()],
-              }),
+            folders: () => terminalFolders({ home: homedir(), repos: repos(), installs }),
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
             },
             startHost: startTerminalHost,
             installed: terminalPackageInstalled,
+            ...(guard && { guard: guard.shell, mains: guard }),
           });
           server = makeServer(runtime, () => readToken(home), {
             terminals,

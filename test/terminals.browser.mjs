@@ -15,12 +15,14 @@ import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: {
-    noGuard: "Terminals are not on yet: the protection of NERV's own folders is missing.",
+    noGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
+    readOnly: 'relay · read-only',
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
   },
   it: {
-    noGuard: 'I terminali non sono ancora attivi: manca la protezione delle cartelle di NERV.',
+    noGuard: 'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
+    readOnly: 'relay · sola lettura',
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     ended: 'Il terminale è finito. Codice di uscita: 0',
   },
@@ -40,10 +42,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     let installed = false;
     const terminals = new Terminals({
       folders: () => [
+        { id: 'relay', label: 'relay', path: home, readOnly: true },
         { id: 'home', label: '~', path: home },
         { id: 'relay/fix-1', label: 'relay · fix-1', path: home },
       ],
       record: { open: async () => 'sortie', close: async () => {} },
+      mains: { mains: async () => new Map(), moved: async () => ['relay'] },
       get guard() {
         return guarded ? (/** @type {string[]} */ command) => command : undefined;
       },
@@ -96,6 +100,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         await signIn();
         await until(`!!document.querySelector('[data-testid="tm-open"]')`, 30000);
+        const options = `[...document.querySelectorAll('[data-testid="tm-folder"] option')]`;
+        await until(`${options}.some((o) => o.textContent.trim() === ${JSON.stringify(words.readOnly)})`, 10000);
+        assert.notEqual(
+          await evaluate(
+            `document.querySelector('[data-testid="tm-folder"] select').selectedOptions[0].textContent.trim()`,
+          ),
+          words.readOnly,
+          'a protected folder is never the default',
+        );
         await press('tm-open');
         await until(`${screen}.includes('ready>')`, 30000);
         await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
@@ -147,6 +160,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-close');
         await until(`${text('tm-note')} === ${JSON.stringify(words.ended)}`, 10000);
         await until(`!document.querySelector('[data-testid="tm-list"]')`, 10000);
+        await until(`(${text('tm-moved')} ?? '').includes('relay')`, 10000);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

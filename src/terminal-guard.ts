@@ -1,0 +1,191 @@
+/**
+ * F-174-T29: the guard around every terminal (docs/decisions/web-terminals.md, section 2; owner 2026-12-22: "3 y"). A
+ * macOS sandbox refuses writes to NERV's install folder and the primary checkouts, whatever folder the shell is in, and
+ * closes NERV's data folder: whoever types here, a lost phone too, does not reach NERV's token through a file. It
+ * stops mistakes, the owner's or an agent's; it is not a wall against a program that asks another app to write.
+ */
+import { execFile } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { promisify } from 'node:util';
+
+const SANDBOX = '/usr/bin/sandbox-exec';
+
+export interface GuardPlaces {
+  /** NERV's install and the checkout it runs from: nothing in them is written. */
+  installs: readonly string[];
+  /** NERV's data folder, with its tokens, keys and conversations: neither read nor written. */
+  data: string;
+  /** The primary checkouts: only what their worktrees need of `.git` is written. */
+  primaries: readonly string[];
+}
+
+/** A path as the profile's string; one that could end the string is refused, so it cannot add a rule. */
+function quoted(path: string): string {
+  if (/["\\\p{Cc}]/u.test(path)) throw new Error('A protected folder has a name the guard cannot hold.');
+  return `"${path}"`;
+}
+const real = (path: string): string => (existsSync(path) ? realpathSync(path) : path);
+
+/**
+ * What a commit, a branch, a worktree and a fetch write in the repository's `.git`. Not the config, the hooks, the index
+ * and HEAD of the primary checkout, nor its `main`. `packed-refs` has to be here, so a program that edits that file by
+ * hand can still move `main`: `mainMoved` looks for it afterwards.
+ */
+const gitWrites = (repo: string): string => {
+  const git = join(repo, '.git');
+  const folders = ['objects', 'refs', 'logs', 'worktrees'].map((x) => `(subpath ${quoted(join(git, x))})`);
+  const files = ['packed-refs', 'packed-refs.lock', 'packed-refs.new'].map((x) => `(literal ${quoted(join(git, x))})`);
+  const main = ['main', 'main.lock'].map((x) => `(literal ${quoted(join(git, 'refs/heads', x))})`);
+  return [
+    `(allow file-write* ${[...folders, ...files].join(' ')})`,
+    `(deny file-write* ${main.join(' ')})`,
+    ...pointers(git),
+  ].join('\n');
+};
+
+/**
+ * What ties each worktree of today to its repository. Pointed at another folder it would bring that folder's config and
+ * hooks along, and they would run in the owner's own shell, or in NERV, at the next git command there. It can be removed
+ * (`git worktree remove`) but not written, nor put back from a folder prepared elsewhere. A worktree made in the
+ * terminal itself is not covered.
+ */
+function pointers(git: string): string[] {
+  const all = join(git, 'worktrees');
+  const names = existsSync(all) ? readdirSync(all) : [];
+  const files: string[] = [];
+  const folders: string[] = [];
+  for (const own of names.map((name) => join(all, name))) {
+    files.push(...['commondir', 'gitdir', 'config.worktree'].map((x) => join(own, x)));
+    folders.push(own);
+    const link = join(own, 'gitdir');
+    if (!existsSync(link)) continue;
+    const dotGit = real(resolve(own, readFileSync(link, 'utf8').trim()));
+    files.push(dotGit);
+    folders.push(dirname(dotGit));
+  }
+  if (!names.length) return [];
+  const literals = (paths: string[]) => paths.map((p) => `(literal ${quoted(p)})`).join(' ');
+  return [
+    `(deny file-write-create ${literals([...files, ...folders])})`,
+    `(deny file-write-data ${literals(files)})`,
+    `(deny file-write-unlink ${literals([...new Set([all, ...folders.filter((p) => dirname(p) !== all).flatMap(above)])])})`,
+  ];
+}
+
+/** The folders above a protected one: renaming one of them would carry it out of the profile. */
+function above(path: string): string[] {
+  const out: string[] = [];
+  for (let at = dirname(path); at !== dirname(at); at = dirname(at)) out.push(at);
+  return out;
+}
+
+const refusals = ({ installs, data, primaries }: GuardPlaces): string[] => {
+  const kept = [...new Set([...installs, data, ...primaries])];
+  const parents = [...new Set(kept.flatMap(above))];
+  return [
+    `(deny file-write* ${kept.map((p) => `(subpath ${quoted(p)})`).join(' ')})`,
+    `(deny file-read-data (subpath ${quoted(data)}))`,
+    `(deny file-write-unlink ${parents.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
+    // An install that is also a primary checkout stays closed as a whole.
+    ...primaries.filter((p) => !installs.includes(p)).map(gitWrites),
+  ];
+};
+
+/** The profile of an ordinary terminal: everything a shell may do, except writing to the protected places. */
+export const guardProfile = (places: GuardPlaces): string =>
+  ['(version 1)', '(allow default)', ...refusals(places)].join('\n');
+
+/**
+ * The profile of the Codex button's window (owner 2026-12-22: "1a"): Codex runs there with its own sandbox off, because
+ * macOS refuses one sandbox inside another, so this one lets it write only in the chosen worktree, that repository's git
+ * data, Codex's own folder and the temporary folders.
+ */
+export function codexProfile(places: GuardPlaces, worktree: string, repo: string, codexHome: string): string {
+  const temporary = [tmpdir(), '/private/tmp', '/private/var/tmp'].map(real);
+  const open = [worktree, codexHome, ...temporary].map((p) => `(subpath ${quoted(real(p))})`);
+  const devices = '(literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$")';
+  return [
+    '(version 1)',
+    '(allow default)',
+    '(deny file-write*)',
+    `(allow file-write* ${open.join(' ')} ${devices})`,
+    ...refusals(places),
+    gitWrites(repo),
+  ].join('\n');
+}
+
+/** Codex with its own sandbox off: written only here, so it cannot start without the profile around it. */
+const CODEX = ['codex', '--sandbox', 'danger-full-access'];
+
+/**
+ * Git's settings for these terminals, through its environment: a branch from `origin/main` would write its upstream in
+ * the repository's config, which is closed, so it gets none and the command does not fail halfway.
+ */
+export const GUARDED_GIT = {
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'branch.autoSetupMerge',
+  GIT_CONFIG_VALUE_0: 'false',
+};
+
+export interface Guard {
+  shell(command: string[]): string[];
+  codex(worktree: string, repo: string, command?: string[]): string[];
+  /** Where `main` of each primary checkout points. */
+  mains(): Promise<Map<string, string>>;
+  /** The names of the primary checkouts whose `main` moved since. */
+  moved(before: ReadonlyMap<string, string>): Promise<string[]>;
+}
+
+/** The guard of this base, or undefined where there is no macOS sandbox: then no terminal opens. */
+export function terminalGuard(places: () => GuardPlaces, codexHome = join(homedir(), '.codex')): Guard | undefined {
+  if (process.platform !== 'darwin' || !existsSync(SANDBOX)) return undefined;
+  const now = (): GuardPlaces => {
+    const { installs, data, primaries } = places();
+    return { installs: installs.map(real), data: real(data), primaries: primaries.map(real) };
+  };
+  return {
+    shell: (command) => [SANDBOX, '-p', guardProfile(now()), ...command],
+    codex: (worktree, repo, command = CODEX) => {
+      const kept = now();
+      const at = real(worktree);
+      const primary = real(repo);
+      if (!kept.primaries.includes(primary)) throw new Error('Codex opens only in a worktree of a listed repository.');
+      if ([...kept.installs, kept.data, ...kept.primaries].some((p) => at === p || at.startsWith(p + sep)))
+        throw new Error('Codex does not open in a protected folder.');
+      return [SANDBOX, '-p', codexProfile(kept, at, primary, codexHome), ...command];
+    },
+    mains: () => mainRefs(now().primaries),
+    moved: async (before) => (await mainMoved(before)).map((p) => basename(p)),
+  };
+}
+
+const run = promisify(execFile);
+const git = (repo: string, ...args: string[]): Promise<string | undefined> =>
+  run('git', ['-C', repo, ...args]).then(
+    (r) => r.stdout.trim(),
+    () => undefined,
+  );
+const mainOf = (repo: string) => git(repo, 'rev-parse', '--verify', '-q', 'refs/heads/main');
+
+/** Where `main` of each primary checkout points, taken when a terminal opens. */
+export async function mainRefs(primaries: readonly string[]): Promise<Map<string, string>> {
+  const found = await Promise.all(primaries.map(async (p) => [p, await mainOf(p)] as const));
+  return new Map(found.flatMap(([p, sha]) => (sha ? [[p, sha] as const] : [])));
+}
+
+/**
+ * The primary checkouts whose `main` moved since then to a commit that is not in `origin/main`. A pull done outside the
+ * terminal meanwhile moves it too, but only to what `origin/main` holds, so it gives no warning.
+ */
+export async function mainMoved(before: ReadonlyMap<string, string>): Promise<string[]> {
+  const moved = await Promise.all(
+    [...before].map(async ([repo, sha]) => {
+      const now = await mainOf(repo);
+      if (now === sha) return false;
+      return !now || (await git(repo, 'merge-base', '--is-ancestor', now, 'refs/remotes/origin/main')) === undefined;
+    }),
+  );
+  return [...before.keys()].filter((_, i) => moved[i]);
+}

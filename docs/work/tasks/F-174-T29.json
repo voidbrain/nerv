@@ -11,6 +11,7 @@
     "A failing test first per refused place: a file of the install folder, a file, a hook, the git config, the index and the branch main of a primary checkout; and what must still work from a worktree: commit, new branch, new worktree, fetch. A base without the macOS sandbox keeps its terminals off with the reason",
     "Owner 2026-12-22 in chat: \"1a\" to the Codex question: the window of the Codex button starts with Codex's own sandbox off, inside a tighter guard that lets it write only in the chosen folder, that repository's git data, Codex's own folder and the temporary folder; he was told that Codex's network block for its commands is lost. Only that window: NERV refuses to start it without the guard, with a test for that and a failing test per refused place",
     "Known gap, tried in a throwaway repository: .git/packed-refs must stay writable, so a program that edits it by hand can move main of a primary checkout. Tried here: after each terminal ends, compare main with what it was and warn the owner when it moved",
+    "Coordinator 2026-12-23, from the security review of F-174-T02: a paired phone may type, so a terminal neither reads nor writes NERV's data folder (~/.nerv: tokens, keys, conversations). nerv commands do not work in these terminals",
     "Said in the page and the design: it stops mistakes, it is not a wall against a program that asks another app to write; git pull in a primary checkout and changes to ~/.nerv-app are refused in these terminals. Security review"
   ],
   "dependsOn": [

@@ -4,10 +4,11 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { WebSocket } from 'ws';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { GUARDED_GIT } from '../src/terminal-guard.ts';
 import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger.ts';
 import {
   KEEP_BYTES,
@@ -29,7 +30,8 @@ interface Answer {
   expiresInMs: number;
   off: string | null;
   max: number;
-  folders: { id: string; label: string }[];
+  folders: { id: string; label: string; readOnly?: true }[];
+  mainMoved: string[];
   terminals: { id: string; folder: string; label: string; started: string }[];
   devices: { id: string }[];
 }
@@ -62,10 +64,7 @@ class FakeHost {
   }
 }
 
-async function base(
-  t: TestContext,
-  options: { clock?: () => number; guard?: ((c: string[]) => string[]) | undefined; installed?: () => boolean } = {},
-) {
+async function base(t: TestContext, options: Partial<ConstructorParameters<typeof Terminals>[0]> = {}) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-terminals-')));
   const store = new Store(':memory:', undefined, { home });
   const host = new FakeHost();
@@ -396,10 +395,11 @@ test("the shell's environment is an allowlist: none of NERV's own values", () =>
     TERM: 'xterm-256color',
     CODEX_HOME: '/home/x/.codex',
     CLAUDE_CONFIG_DIR: '/home/x/.claude',
+    ...GUARDED_GIT,
   });
 });
 
-test('the folders: home and the worktrees, never a primary checkout, the install folder or a link to one', (t) => {
+test('the folders: home and the worktrees, then the protected ones marked read-only; never a link to one', (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-folders-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = join(root, 'relay');
@@ -415,19 +415,49 @@ test('the folders: home and the worktrees, never a primary checkout, the install
     terminalFolders({ home, repos: [{ id: 'relay', localPath: repo }], installs });
   assert.deepEqual(
     read(root).map((f) => f.id),
-    ['home', 'relay/fix-1', 'relay/job-abc'],
+    ['home', 'relay/fix-1', 'relay/job-abc', 'install/.nerv-app', 'relay'],
+  );
+  assert.deepEqual(
+    read(root)
+      .filter((f) => f.readOnly)
+      .map((f) => f.path),
+    [install, repo],
+    'the install folder and the primary checkout come last, marked read-only',
   );
   assert.equal(read(root)[1]!.path, join(trees, 'fix-1'));
   assert.deepEqual(
     read(root, [trees]).map((f) => f.id),
-    ['home'],
-    'a worktree inside a protected folder is not offered',
+    ['home', `install/${basename(trees)}`, 'relay'],
+    'a worktree inside a protected folder is not offered as one to write in',
   );
   assert.deepEqual(
     read(repo).map((f) => f.id),
-    ['relay/fix-1', 'relay/job-abc'],
+    ['relay/fix-1', 'relay/job-abc', 'install/.nerv-app', 'relay'],
     'nor a home that is one',
   );
+});
+
+// F-174-T29
+test('main moved while a terminal was open: the page and the ledger name the checkout', async (t) => {
+  const asked: ReadonlyMap<string, string>[] = [];
+  const mains = new Map([['/invented/relay', 'a'.repeat(40)]]);
+  const b = await base(t, {
+    mains: {
+      mains: async () => mains,
+      moved: async (before) => {
+        asked.push(before);
+        return ['relay'];
+      },
+    },
+  });
+  const opened = await b.call('POST', '/api/terminals', b.session, { folder: 'home' });
+  assert.deepEqual((await b.call('GET', '/api/terminals', b.session)).body.mainMoved, []);
+  await b.call('DELETE', `/api/terminals/${opened.body.id}`, b.session);
+  await until(() => asked.length === 1);
+  assert.equal(asked[0], mains, 'compared with where main was when it opened');
+  assert.deepEqual((await b.call('GET', '/api/terminals', b.session)).body.mainMoved, ['relay']);
+  const [sortie] = b.store.ledger.sorties(1) as { id: string }[];
+  await until(() => JSON.stringify(b.store.ledger.events(sortie!.id)).includes('"mainMoved":["relay"]'));
 });
 
 test('the RPC socket still refuses a browser, and /terminal is unknown without terminals', async (t) => {

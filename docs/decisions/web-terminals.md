@@ -46,7 +46,20 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 - **The guard** (F-174-T29, answer 6). A macOS sandbox around every terminal refuses writes to `~/.nerv-app` and the
   primary checkouts, also after a `cd` from another folder; what a worktree needs of its repository's `.git` stays
   writable. It stops mistakes; it is not a wall against a program that asks another app to write. Without it NERV refuses
-  every terminal and says why.
+  every terminal and says why. Built in `src/terminal-guard.ts`:
+  - From a worktree, commit, branch, new worktree, fetch and push work. Refused: `git pull` in a primary checkout, its
+    files, hooks, git config, index and `main`, and so also what writes that config from a worktree (`git push -u`). A
+    new branch gets no upstream (`branch.autoSetupMerge=false`, set for these terminals only); `git push origin <branch>`
+    works. The files that tie an existing worktree to its repository cannot be pointed elsewhere, because another
+    folder's config and hooks would then run in the owner's own shell. For a refused command: the Mac's Terminal app.
+  - NERV's data folder (`~/.nerv`: tokens, keys, conversations) is closed for reading and writing, so a lost phone that
+    may type does not read NERV's token there. The cost: `nerv` commands do not work in these terminals.
+  - `.git/packed-refs` has to stay writable, so a program that edits it by hand can move `main`. After each terminal NERV
+    compares `main` with where it was; when it moved to a commit `origin/main` does not have, the page and the ledger
+    name the checkout.
+  - Codex's window (F-174-T12) gets a tighter one, because Codex's own sandbox cannot start inside another: writes only
+    in the chosen worktree, that repository's git data, Codex's own folder and the temporary folders. Codex's network
+    block for its commands is lost with its sandbox (owner 2026-12-22: "1a").
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.

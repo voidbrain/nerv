@@ -432,7 +432,12 @@ export const messages = {
     tmExit: 'Il terminale è finito. Codice di uscita:',
     tmOffline: 'NERV non risponde.',
     tmSignIn: 'Per usare i terminali accedi con nerv open.',
-    tmNoGuard: 'I terminali non sono ancora attivi: manca la protezione delle cartelle di NERV.',
+    tmNoGuard:
+      'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
+    tmReadOnly: 'sola lettura',
+    tmGuard:
+      'Da qui non si scrive nelle cartelle di NERV né nei checkout principali, neanche con git pull, e i comandi nerv non funzionano: per questi usa l’app Terminale del Mac. Protegge dagli errori, non da un programma che fa scrivere un’altra app.',
+    tmMoved: 'Durante un terminale il ramo main si è spostato su un commit che origin/main non ha. Controlla:',
     tmNoPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     cjTitle: 'Lavori di codice',
     cjApiCredit: 'credito API',
@@ -2120,7 +2125,11 @@ export const messages = {
     tmExit: 'The terminal ended. Exit code:',
     tmOffline: 'NERV does not answer.',
     tmSignIn: 'To use terminals, sign in with nerv open.',
-    tmNoGuard: "Terminals are not on yet: the protection of NERV's own folders is missing.",
+    tmNoGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
+    tmReadOnly: 'read-only',
+    tmGuard:
+      "Nothing here can write to NERV's own folders or the primary checkouts, not even git pull, and nerv commands do not work: use the Mac's Terminal app for those. It stops mistakes, not a program that asks another app to write.",
+    tmMoved: 'During a terminal, main moved to a commit that origin/main does not have. Check:',
     tmNoPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     cjTitle: 'Coding jobs',
     cjApiCredit: 'API credit',

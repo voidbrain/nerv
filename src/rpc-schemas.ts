@@ -1153,6 +1153,7 @@ export const methodSchemas = {
       exitCode: { type: ['integer', 'null'] },
       bytesIn: { type: 'integer', minimum: 0 },
       bytesOut: { type: 'integer', minimum: 0 },
+      mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
     },
     additionalProperties: false,
   },

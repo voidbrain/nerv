@@ -22,6 +22,8 @@ export interface TerminalEnd {
   exitCode: number | null;
   bytesIn: number;
   bytesOut: number;
+  /** F-174-T29: primary checkouts whose `main` moved while it was open, to a commit `origin/main` does not have. */
+  mainMoved?: string[];
 }
 
 /** Puts the opening through the gate and uses its grant; throws when the owner's rules refuse it. */
