@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { decisionText } from './telegram.ts';
 
 export interface PeerRelayAoba {
@@ -13,7 +14,7 @@ export interface PeerHandlersDeps<TChat extends object, TSortie, TEvent> {
     decision: 'approve' | 'reject',
     source: `peer:${string}`,
   ): Promise<{ decision: string; result?: unknown; error?: string }>;
-  chat(message: string, conversation: string): Promise<TChat>;
+  chat(message: string, conversation: string, about?: string): Promise<TChat>;
   sortie(sortieId: string): Promise<TSortie | null>;
   events(sortieId: string, after: number, limit: number): Promise<TEvent[]>;
 }
@@ -21,8 +22,21 @@ export interface PeerHandlersDeps<TChat extends object, TSortie, TEvent> {
 export interface PeerHandlers<TChat extends object, TSortie, TEvent> {
   onRelay(from: string, relay: unknown): Promise<boolean>;
   onDecide(approvalId: string, decision: 'approve' | 'reject', from: string): Promise<string>;
-  onChat(from: string, message: string, conversation?: string): Promise<TChat & { base: { id: string; name: string } }>;
+  onChat(
+    from: string,
+    message: string,
+    conversation?: string,
+    about?: string,
+  ): Promise<TChat & { base: { id: string; name: string } }>;
   onSortie(from: string, sortieId: string): Promise<{ sortie: TSortie; events: TEvent[] } | null>;
+}
+
+/** The conversation a forwarded request has here: one per base and channel, and one per page conversation there. */
+function forwardedConversation(from: string, conversation: string | undefined): string {
+  const base = `kaji:${from.toLowerCase()}`;
+  if (!conversation) return base;
+  // A page's own id is too long beside the base's for a conversation's name.
+  return `${base}-${conversation.includes(':') ? createHash('sha256').update(conversation).digest('hex').slice(0, 12) : conversation}`;
 }
 
 /** Builds the peer-facing Kaji handlers so `serve` only wires dependencies and policy is unit-testable. */
@@ -39,8 +53,8 @@ export function createPeerHandlers<TChat extends object, TSortie, TEvent>(
     // B-462: the approval's history names the peer base that relayed the decision, not a chat channel.
     onDecide: async (approvalId, decision, from) =>
       decisionText(await deps.decide(approvalId, decision, `peer:${from}`)),
-    onChat: async (from, message, conversation) => ({
-      ...(await deps.chat(message, `kaji:${from.toLowerCase()}${conversation ? '-' + conversation : ''}`)),
+    onChat: async (from, message, conversation, about) => ({
+      ...(await deps.chat(message, forwardedConversation(from, conversation), about)),
       base: { id: deps.base.id, name: deps.base.name },
     }),
     onSortie: async (_from, sortieId) => {

@@ -23,6 +23,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
+import { validPage } from './comms-view.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -1795,7 +1796,7 @@ export function makeServer(
           typeof b.message !== 'string' ||
           !b.message.trim() ||
           b.message.length > 4000 ||
-          (b.about !== undefined && (typeof b.about !== 'string' || !/^[^\p{Cc}]{1,300}$/u.test(b.about))) ||
+          (b.about !== undefined && !validPage(b.about)) ||
           (b.conversation !== undefined && !validChatConversation(b.conversation)) ||
           (b.requestId !== undefined && (typeof b.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(b.requestId)))
         )

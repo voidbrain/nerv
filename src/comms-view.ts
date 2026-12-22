@@ -79,9 +79,22 @@ export function isCommand(text: string): boolean {
   return /^\/|^ask .*\/status[.!?]?$/i.test(text.trim());
 }
 
+/** The longest request the owner may write, and the longest page beside it (F-250-T01). */
+export const MAX_WORDS = 4000;
+export const MAX_PAGE = 300;
 /** F-250-T01: what a model reads: the words, after an About line with the page they were written from, if any. */
 export function withContext(message: string, context: string): string {
   return context ? `About: ${context}\n${message}` : message;
+}
+/** The longest text of withContext: the page's line never counts against the owner's words. */
+export const MAX_WITH_PAGE = withContext('', 'x'.repeat(MAX_PAGE)).length + MAX_WORDS;
+/** A withContext text for a reader that takes MAX_WORDS in all: over that, the owner's words alone. */
+export function wordsIfLong(text: string): string {
+  return text.length > MAX_WORDS ? text.slice(text.indexOf('\n') + 1) : text;
+}
+/** A page as a request may name it: one line of up to MAX_PAGE characters. */
+export function validPage(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_PAGE && /^[^\p{Cc}]+$/u.test(value);
 }
 
 /** What the trace says the moment a message is sent, before the answer. */

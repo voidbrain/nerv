@@ -181,7 +181,7 @@ export class MisatoChat {
       }));
       this.said.update((shown) => [...lines, ...shown]);
     } catch {
-      if (signIn === this.signIn) this.unread.set(true);
+      if (signIn === this.signIn && conversation === this.conversation()) this.unread.set(true);
     }
   }
 

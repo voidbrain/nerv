@@ -1,11 +1,11 @@
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import { helpText, readCommand, statusText, type StatusBase } from './chat-command.ts';
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
-import { withContext } from './comms-view.ts';
+import { withContext, wordsIfLong } from './comms-view.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
-import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
+import { CHAT_PAGE_FEATURE, type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { aloneLine, requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
 import { createHash } from 'node:crypto';
@@ -50,8 +50,10 @@ export interface RuntimeChatHost {
         message: string,
         conversation: string | undefined,
         before: (base: { id: string; name: string }) => Promise<void>,
+        about?: string,
       ) => Promise<(ChatReply & { base?: { id: string; name: string }; refused?: boolean }) | undefined>)
     | undefined;
+  peerHasFeature?(baseId: string, feature: string): boolean;
   bases(): Promise<StatusBase[]>;
   baseHealth(): Promise<BaseHealth>;
   channelState(): ChannelState;
@@ -479,26 +481,34 @@ export class RuntimeChat {
     let forwarded: string | undefined;
     let forwardedAt = 0;
     const dispatch = this.host.getDispatch();
-    // The main base reads one text: the page goes in it, but never into a phrase that base answers word for word.
+    // The page goes to the main base as its own field, with the page's own conversation. A base that does not take them
+    // yet reads one text: the page goes in it, but never into a phrase that base answers word for word.
+    const mainBase = dispatch ? await this.host.kaji.main?.() : undefined;
+    const asField = !!mainBase && !!this.host.peerHasFeature?.(mainBase, CHAT_PAGE_FEATURE);
     const fixed = printerCommand(message) !== undefined || isPrinterStatusAsk(message);
     const far = dispatch
-      ? await dispatch(question || fixed ? message : withContext(message, about ?? ''), conversation, async (base) => {
-          forwardedAt = performance.now();
-          forwarded =
-            question?.sortieId ??
-            ((await this.host.nervous.call('sorties.open', {
-              title: message.slice(0, 500),
-              source: 'misato',
-            })) as string);
-          if (!question)
-            await this.note(forwarded, 'misato.request', {
-              text: message,
-              ...(conversation ? { conversation } : {}),
-              ...(about ? { about } : {}),
-            });
-          await noteContextError(forwarded);
-          await this.note(forwarded, 'kaji.forwarded', { base });
-        }).catch(() => undefined)
+      ? await dispatch(
+          question || fixed || asField ? message : wordsIfLong(withContext(message, about ?? '')),
+          asField || !conversation?.startsWith('dashboard:') ? conversation : undefined,
+          async (base) => {
+            forwardedAt = performance.now();
+            forwarded =
+              question?.sortieId ??
+              ((await this.host.nervous.call('sorties.open', {
+                title: message.slice(0, 500),
+                source: 'misato',
+              })) as string);
+            if (!question)
+              await this.note(forwarded, 'misato.request', {
+                text: message,
+                ...(conversation ? { conversation } : {}),
+                ...(about ? { about } : {}),
+              });
+            await noteContextError(forwarded);
+            await this.note(forwarded, 'kaji.forwarded', { base });
+          },
+          asField && !question ? about : undefined,
+        ).catch(() => undefined)
       : undefined;
     if (far) {
       if (!forwarded) return far;

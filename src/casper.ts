@@ -1,3 +1,4 @@
+import { MAX_WITH_PAGE } from './comms-view.ts';
 import type { Ask } from './model.ts';
 import type { Effect, Verdict } from './policy.ts';
 /**
@@ -15,7 +16,6 @@ export interface CasperInput {
   earlier?: { request: string; reply?: string }[];
   bases?: { id: string; name: string }[];
 }
-const MAX_REQUEST_CHARS = 4000;
 const MAX_REASON_CHARS = 500;
 const SYSTEM = [
   'You are Casper, an intent reviewer for a personal agent.',
@@ -33,7 +33,7 @@ export function casperAsk(input: CasperInput): Ask {
     .map((t) => ({ request: t.request.slice(0, 600), ...(t.reply ? { reply: t.reply.slice(0, 600) } : {}) }));
   const bases = (input.bases ?? []).slice(0, 20).map((b) => ({ id: b.id.slice(0, 16), name: b.name.slice(0, 60) }));
   const prompt = JSON.stringify({
-    request: input.request.slice(0, MAX_REQUEST_CHARS),
+    request: input.request.slice(0, MAX_WITH_PAGE),
     ...(earlier.length ? { earlier } : {}),
     ...(bases.length ? { bases } : {}),
     action: { tool: input.tool, effect: input.effect, args: input.args },

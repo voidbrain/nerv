@@ -303,13 +303,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${comms}.some((l) => l.includes('Answer 3.'))`, 20000);
         assert.equal((await evaluate(comms)).filter((/** @type {string} */ l) => l.includes('Answer 3.')).length, 1);
 
-        // New conversation: the chat empties to Maya's line, and Misato's next turn has nothing earlier.
-        await evaluate(`document.querySelector('[data-testid="wc-new"] button').click()`);
-        await until(`${said}.length === 1`, 5000);
-        assert.equal(await evaluate(`document.querySelector('[data-testid="wc-new"]').innerText.trim()`), w.fresh);
-        await ask(w.asks[0], 4);
-        assert.equal(m.turns[3].earlier, undefined, 'a clean start');
-
         // A read that fails after New conversation was pressed says nothing in the new conversation.
         let fail = () => {};
         runtime.chatHistory = () => new Promise((_, no) => (fail = () => no(new Error('Not now.'))));
@@ -323,6 +316,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 1000));
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="wc-unread"]')`), false);
         runtime.chatHistory = read;
+
+        // New conversation: the chat empties to Maya's line, and Misato's next turn has nothing earlier.
+        await evaluate(`document.querySelector('[data-testid="wc-new"] button').click()`);
+        await until(`${said}.length === 1`, 5000);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="wc-new"]').innerText.trim()`), w.fresh);
+        await ask(w.asks[0], 4);
+        assert.equal(m.turns[3].earlier, undefined, 'a clean start');
 
         // Signed out (401) while she answers, then in again: the chat reads back what she said, once.
         let answer = () => {};

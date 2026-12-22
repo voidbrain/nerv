@@ -684,6 +684,7 @@ export class Runtime implements StoreApi {
     message: string,
     conversation: string | undefined,
     forwarding: (base: { id: string; name: string }) => Promise<void>,
+    about?: string,
   ) => Promise<ChatReply | undefined>;
   /** Forwarding to the main base (F-036); `forwarding(base)` is called just before the request goes, so this base records it (F-051). */
   setDispatch(
@@ -691,6 +692,7 @@ export class Runtime implements StoreApi {
       message: string,
       conversation: string | undefined,
       forwarding: (base: { id: string; name: string }) => Promise<void>,
+      about?: string,
     ) => Promise<ChatReply | undefined>,
   ) {
     this.dispatch = fn;
@@ -730,6 +732,7 @@ export class Runtime implements StoreApi {
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
       getDispatch: () => this.dispatch,
+      peerHasFeature: (id, feature) => this.peerHasFeature(id, feature),
       bases: () => this.bases(),
       baseHealth: () => this.baseHealth(),
       channelState: () => this.channelState(),

@@ -364,7 +364,7 @@ export class RuntimePlanning {
         }));
     const localFiltered = filterConsultantInput(
       {
-        request: fromPage.slice(0, 4000),
+        request: fromPage,
         previousAdvice: followup?.advice,
         context: context.slice(-3),
         tools: rawOffered,
@@ -442,7 +442,7 @@ export class RuntimePlanning {
     if (consult && !advice && remoteConsultant) {
       const remoteIn = filterConsultantInput(
         {
-          request: fromPage.slice(0, 4000),
+          request: fromPage,
           tainted: sortieTainted,
           context: context.slice(-3),
           tools: rawOffered,

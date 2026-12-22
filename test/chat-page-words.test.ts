@@ -29,9 +29,7 @@ async function model() {
         if (!last?.startsWith('{')) return void res.writeHead(404).end('{}');
         asked.push((JSON.parse(last) as { request: string }).request);
         res.setHeader('content-type', 'application/json');
-        res.end(
-          JSON.stringify({ choices: [{ message: { content: '{"reply":"Planned."}' }, finish_reason: 'stop' }] }),
-        );
+        res.end(JSON.stringify({ choices: [{ message: { content: '{"reply":"Planned."}' }, finish_reason: 'stop' }] }));
       });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -88,7 +86,7 @@ test('from a page, a request of the full length is planned, and the fixed phrase
     assert.equal((await say('aspetta')).reply, 'Update postponed.');
     assert.equal((await say('wait')).reply, 'Update postponed.');
     assert.match((await say('la ricetta del ragù non ha foto')).reply!, /^Ho trovato la ricetta «Ragù»/);
-    assert.match((await say('cuciniamo il ragù')).reply!, /Rosola/);
+    assert.match((await say('cuciniamo il ragù')).reply!, /^Ragù — ingredienti/);
     assert.equal(m.asked.length, 1, 'no model reads a fixed phrase');
   } finally {
     await new Promise<void>((done) => {
@@ -209,7 +207,7 @@ test('forwarded from a page: the main base gets the page as its own field', { ti
     const say = (message: string) => second.chat(message, 'dashboard:0a1b2c3d4e5f6a7b', { about: PAGE });
     assert.equal((await say('aspetta')).reply, 'Update postponed.');
     assert.equal((await say('wait')).reply, 'Update postponed.');
-    assert.match((await say('cuciniamo il ragù')).reply!, /Rosola/);
+    assert.match((await say('cuciniamo il ragù')).reply!, /^Ragù — ingredienti/);
     assert.equal(m.asked.length, 0, 'no model reads a fixed phrase');
     const long = await say(LONG);
     assert.equal(long.error, undefined);
