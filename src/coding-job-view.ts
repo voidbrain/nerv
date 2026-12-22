@@ -1,4 +1,5 @@
 import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv } from './coding-job.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -109,6 +110,14 @@ const gitOut = (worktreePath: string, args: string[]) =>
     env: jobWorktreeGitEnv(worktreePath),
   });
 
+/**
+ * B-565: a text as the page may show it: at most `max` characters, cut at the end of a line, which leaves no half of a
+ * secret, then its secrets hidden as in the job's raw output.
+ */
+function shown(text: string, max: number): string {
+  return redactOutput(text.length > max ? text.slice(0, text.lastIndexOf('\n', max - 1) + 1) : text);
+}
+
 const lines = (s: string) => s.split('\n').filter(Boolean);
 
 interface GhPr {
@@ -134,12 +143,15 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   // commit, so the card's diff and the head it approves are the same commit.
   const head = gitOut(worktreePath, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]).trim();
   const range = `${baseBranch}...${head}`;
-  let diff = gitOut(worktreePath, ['diff', range]);
-  if (diff.length > MAX_DIFF) diff = diff.slice(0, MAX_DIFF) + '\n[diff truncated]\n';
+  const whole = gitOut(worktreePath, ['diff', range]);
+  const diff = shown(whole, MAX_DIFF) + (whole.length > MAX_DIFF ? '\n[diff truncated]\n' : '');
   const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));
   const docs = changedFiles
     .filter((p) => p.toLowerCase().endsWith('.md') && insideWorktree(worktreePath, p))
-    .map((p) => ({ path: p, html: renderMarkdown(readFileSync(join(worktreePath, p), 'utf8').slice(0, MAX_DOC)) }));
+    .map((p) => ({
+      path: redactOutput(p),
+      html: renderMarkdown(shown(readFileSync(join(worktreePath, p), 'utf8'), MAX_DOC)),
+    }));
   const files = lines(gitOut(worktreePath, ['ls-files', '--cached', '--others', '--exclude-standard']));
   return {
     jobId: loc.jobId,
@@ -154,13 +166,17 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
       conclusion: c.conclusion ?? '',
     })),
     comments: [
-      ...(pr?.reviews ?? []).map((r) => ({ author: r.author?.login ?? '', state: r.state ?? '', body: r.body ?? '' })),
-      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: c.body ?? '' })),
+      ...(pr?.reviews ?? []).map((r) => ({
+        author: r.author?.login ?? '',
+        state: r.state ?? '',
+        body: redactOutput(r.body ?? ''),
+      })),
+      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactOutput(c.body ?? '') })),
     ],
     diff,
-    changedFiles,
+    changedFiles: changedFiles.map(redactOutput),
     docs,
-    files,
+    files: files.map(redactOutput),
   };
 }
 

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-565-T01",
+  "parent": "B-565",
+  "title": "The job view's diff, docs, comments and file names hide secrets as the raw output does",
+  "goal": "No secret a job wrote reaches the page through the job view",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first with invented secrets: a token, a private key and a password in JSON show no part in the diff, the rendered docs, the comments and the file names; the rest stays",
+    "A diff or document over its limit is cut at the end of a line before secrets are hidden, so no half of a secret is left",
+    "2026-12-22, implemented: two tests, committed failing first, fail before the fix and pass after it; 61 tests pass with the raw output's (B-550) and the job events'; check:fast passes. Not looked at in a browser: the view's data is what changed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-view.ts",
+    "test/coding-job-view.test.ts",
+    "docs/work/records/B-565.md",
+    "docs/work/tasks/B-565-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
