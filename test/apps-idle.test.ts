@@ -168,6 +168,8 @@ test('F-265-T06: nerv apps idle keeps the time in apps.json and says what it mea
   assert.equal(kept(), 45);
   assert.match(lines.at(-1)!, /stops after 45 minutes without use/);
   assert.match(m.log().at(-1)!, /^apps: standin stops after 45 minutes without use, set in a terminal/);
+  await idle('standin', '1');
+  assert.match(lines.at(-1)!, /after 1 minute without use/);
   await idle('standin', 'always');
   assert.equal(kept(), null);
   assert.match(lines.at(-1)!, /stays on/);

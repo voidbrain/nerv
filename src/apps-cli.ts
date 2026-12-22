@@ -161,7 +161,7 @@ function setIdle(io: AppsTerminal, id: string, time: string): void {
   if (time !== 'always' && entry.app.runs === 'always')
     throw new Error(`${entry.app.name} is always on: macOS starts it at every login, so NERV does not stop it.`);
   writeApps(io.place.home, apps.set(id, { ...entry, idleMinutes: time === 'always' ? null : Number(time) }));
-  const what = time === 'always' ? 'stays on until you stop it' : `stops after ${time} minutes without use`;
+  const what = time === 'always' ? 'stays on until you stop it' : `stops after ${time} minute${time === '1' ? '' : 's'} without use`;
   io.print(`${entry.app.name} ${what}${logged(io, id, `${what}, set in a terminal`)}.`);
 }
 
