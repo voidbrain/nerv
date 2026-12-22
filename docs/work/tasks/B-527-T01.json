@@ -4,7 +4,7 @@
   "parent": "B-527",
   "title": "Handle errors on upgrade sockets from the moment they arrive",
   "goal": "Handle errors on upgrade sockets from the moment they arrive",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a client that resets its connection while the worker link is still checking it, or while it is being refused, leaves the server running; the same for the RPC socket's refusals.",
     "Cause: suspected. The missing listener is confirmed; that this socket was the one that stopped the service is not: the stack names no NERV file. If the test shows another path, record it here."
