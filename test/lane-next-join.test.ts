@@ -43,6 +43,7 @@ const node = (repo: string, stepId: string, placement: number) =>
     agentHours: 1,
   }) as unknown as WorkGraphNode;
 
+const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: none';
 const STEPS = ['F-001-T01', 'F-001-T02', 'F-001-T03', 'F-001-T04'];
 /** The Workshop order: T03, T01, T04, T02; a step of a repository outside codingRepos comes first. */
 const NODES = [
@@ -177,6 +178,67 @@ describe('F-223-T08 lane propose --next across its joins', { skip: posix }, () =
       assert.equal(none.status, 400);
       assert.match(none.body.error!, /No code step is ready/);
       assert.equal(t.cards.length, 2);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('a step done in an earlier batch of a queue is held for a week, unless its PR closed unmerged', async () => {
+    const t = await setup();
+    try {
+      const q = t.runtime.queues();
+      const batchOf = (steps: string[], pr: number | null, at: Date) => {
+        q.freeze(1, steps, at);
+        for (const step of steps) q.progress(1, step, { state: 'done', pr }, at);
+        q.sweep(1, 'done', 'nothing to close', at);
+        q.report(1, REPORT, at);
+      };
+      const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+      batchOf(['alpha:F-001-T04'], null, daysAgo(8));
+      batchOf(['alpha:F-001-T03'], null, daysAgo(1));
+      batchOf(['alpha:F-001-T01'], 7, daysAgo(1));
+      batchOf(['alpha:F-001-T02'], null, new Date());
+      t.world.nodes = NODES.map((n) =>
+        n.id === 'alpha:F-001-T01' ? { ...n, prs: [{ number: 7, state: 'closed', ci: null }] } : n,
+      );
+      assert.deepEqual((await t.post(next(4))).body.steps, ['alpha:F-001-T01', 'alpha:F-001-T04']);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('a skipped step is held while nothing changed for it, and free again after a change', async () => {
+    const t = await setup();
+    try {
+      const q = t.runtime.queues();
+      q.freeze(1, ['alpha:F-001-T03']);
+      q.progress(1, 'alpha:F-001-T03', { state: 'skipped', note: 'waits for the owner' }, new Date(), NODES);
+      q.setControl(1, 'stopped');
+      assert.deepEqual((await t.post(next(1))).body.steps, ['alpha:F-001-T01']);
+      t.world.nodes = NODES.map((n) => (n.id === 'alpha:F-001-T03' ? { ...n, title: 'Answered' } : n));
+      assert.deepEqual((await t.post(next(1))).body.steps, ['alpha:F-001-T03']);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('a step drafted for a night is held', async () => {
+    const t = await setup();
+    try {
+      const q = t.runtime.queues();
+      q.setNight(2, { runner: 'claude', model: null, from: '23:00', to: '06:00' });
+      q.addDraft(2, 'alpha:F-001-T03');
+      assert.deepEqual((await t.post(next(1))).body.steps, ['alpha:F-001-T01']);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('two proposals at the same moment never freeze the same step', async () => {
+    const t = await setup();
+    try {
+      const both = await Promise.all([t.post(next(1)), t.post(next(1))]);
+      assert.deepEqual(both.flatMap((r) => r.body.steps ?? []).sort(), ['alpha:F-001-T01', 'alpha:F-001-T03']);
     } finally {
       await t.close();
     }
