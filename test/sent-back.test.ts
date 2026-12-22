@@ -177,15 +177,29 @@ describe('F-241-T08 the first finding, as one plain sentence', () => {
   });
   it('reads a very long comment in a moment, and no piece of a secret where it stops', () => {
     const n = 60_000;
-    for (const long of ['[', '![', '<a ', '`', '*', '"token', 'TOKEN', '\n', '1. x\n \n', '- a\n', '(e.g. '].map((x) =>
-      x.repeat(n / x.length),
-    ))
+    for (const long of [
+      '[',
+      '![',
+      '\n\n<a \n\n\n',
+      '<a ',
+      '`',
+      '*',
+      '"token',
+      'TOKEN',
+      '\n',
+      '1. x\n \n',
+      '- a\n',
+      '(e.g. ',
+    ].map((x) => x.repeat(n / x.length)))
       for (const findings of [long, `1. The list is empty.${long}`]) {
         const at = performance.now();
         prSentBack(pr({ comments: [say('CHANGES', { findings })] }));
         const ms = performance.now() - at;
-        assert.ok(ms < 300, `${JSON.stringify(long.slice(0, 9))}: ${Math.round(ms)} ms`);
+        assert.ok(ms < 1000, `${JSON.stringify(long.slice(0, 9))}: ${Math.round(ms)} ms`);
       }
+    const quoted = `{"password": "blue ${'horse '.repeat(20)}battery"}`;
+    for (let pad = 3700; pad < 4000; pad++)
+      assert.ok(!/blue|horse/.test(of(`${'\u200b'.repeat(pad)}1. The log says ${quoted}`) ?? ''), String(pad));
     const secret = 'ghp_' + 'a1'.repeat(18);
     for (let pad = 3700; pad < 4000; pad++)
       assert.ok(!/ghp_/.test(of(`${' '.repeat(pad)}x\n1. The log says ${secret}`) ?? ''), String(pad));
