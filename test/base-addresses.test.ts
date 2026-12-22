@@ -1,13 +1,14 @@
 // F-163-T01, review of #2247: what a base accepts as another base's dashboard address, what its public answers cost, and
 // which bases the phone's switcher lists. Invented bases; nothing reaches a network.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { sanitizeDashboard } from '../src/kaji-link.ts';
+import { tailnetNames } from '../src/pairing-qr.ts';
 import { RuntimeBases } from '../src/runtime-bases.ts';
 import { makeServer } from '../src/server.ts';
 import { BASES_KEY, BaseSwitch } from '../web/src/base-switch.ts';
@@ -16,37 +17,155 @@ const TAILNET = 'tail1234.ts.net';
 const ONE = `https://nerv-01.${TAILNET}`;
 const TWO = `https://nerv-02.${TAILNET}`;
 
-test('F-163-T01: only an https dashboard origin is kept from a heartbeat', () => {
+test('F-163-T01: only a plain https origin is kept from a heartbeat', () => {
   assert.equal(sanitizeDashboard(TWO), TWO);
-  assert.equal(sanitizeDashboard(`http://nerv-02.${TAILNET}`), undefined);
-  assert.equal(sanitizeDashboard('https://127.0.0.1:4777'), undefined);
+  assert.equal(sanitizeDashboard(TWO + ':8443'), TWO + ':8443');
+  for (const bad of [
+    `http://nerv-02.${TAILNET}`,
+    'https://127.0.0.1:4777',
+    'https://a;sandbox;b.example',
+    'https://a,sandbox',
+    'https://*',
+    `https://*.${TAILNET}`,
+    `https://nerv 02.${TAILNET}`,
+    `https://user:pass@nerv-02.${TAILNET}`,
+    `https://user@nerv-02.${TAILNET}`,
+    `${TWO}/`,
+    `${TWO}/path`,
+    `${TWO}?q`,
+    `${TWO}#f`,
+    `${TWO}:`,
+    `${TWO}:0`,
+    `${TWO}:0443`,
+    `${TWO}:443`,
+    `${TWO}:99999`,
+    `${TWO}:*`,
+    `${TWO}\n`,
+    ` ${TWO}`,
+    "https://nerv'02.example.org",
+    'https://-nerv.example.org',
+    'https://nerv..example.org',
+    'https://[::1]',
+    `HTTPS://nerv-02.${TAILNET}`,
+    { toString: () => TWO },
+  ])
+    assert.equal(sanitizeDashboard(bad), undefined, String(bad));
 });
 
-test('F-163-T01: the public answers read the enrolled bases at most once in 10 s and never a revoked base', async () => {
-  let reads = 0;
+interface Registered {
+  baseId: string;
+  publicKey: string;
+  address: string;
+  status: 'enrolled' | 'revoked';
+}
+const registered = (): Registered[] => [
+  { baseId: 'NERV-01', publicKey: 'k1', address: '100.64.0.1', status: 'enrolled' },
+  { baseId: 'NERV-02', publicKey: 'k2', address: '100.64.0.2:4318', status: 'enrolled' },
+  { baseId: 'NERV-03', publicKey: 'k3', address: '100.64.0.3', status: 'enrolled' },
+];
+const tailnet = async () => ({
+  self: `nerv-01.${TAILNET}`,
+  addresses: new Map([
+    [`nerv-01.${TAILNET}`, ['100.64.0.1']],
+    [`nerv-02.${TAILNET}`, ['100.64.0.2', 'fd7a::2']],
+    [`nerv-03.${TAILNET}`, ['100.64.0.3']],
+    ['shared.other99.ts.net', ['100.64.0.2']],
+  ]),
+});
+function controller(home: string | undefined, list: () => Promise<Registered[]>, log: string[] = []) {
   const bases = new RuntimeBases({
-    kaji: {
-      bases: async () => {
-        reads++;
-        return [
-          { baseId: 'NERV-01', publicKey: 'k1', status: 'enrolled' },
-          { baseId: 'NERV-02', publicKey: 'k2', status: 'enrolled' },
-          { baseId: 'NERV-03', publicKey: 'k3', status: 'revoked' },
-        ];
-      },
-    },
+    home,
+    kaji: { bases: list },
     getSelfKey: () => 'k1',
+    log: (line: string) => void log.push(line),
   } as unknown as ConstructorParameters<typeof RuntimeBases>[0]);
-  bases.setDashboardOrigin(() => ONE);
-  const expected = { self: 'NERV-01', origins: [] as string[] };
-  assert.deepEqual(await bases.dashboards(), expected);
-  bases.notePeerDashboard('NERV-02', TWO);
-  bases.notePeerDashboard('NERV-03', `https://nerv-03.${TAILNET}`);
-  assert.deepEqual(await bases.dashboards(), { self: 'NERV-01', origins: [TWO] }, 'a new address shows at once');
+  bases.setDashboardOrigin(() => ONE, tailnet);
+  return bases;
+}
+const settle = () => new Promise((done) => setTimeout(done, 20));
+
+test('F-163-T01: a base may announce only its own address in this tailnet; the rest is refused and logged once', async () => {
+  const log: string[] = [];
+  const bases = controller(undefined, async () => registered(), log);
+  for (const bad of [`https://nerv-03.${TAILNET}`, ONE, 'https://shared.other99.ts.net', 'https://evil.example.org']) {
+    await bases.notePeerDashboard('NERV-02', bad);
+    await bases.notePeerDashboard('NERV-02', bad);
+  }
+  await bases.notePeerDashboard('NERV-02', null);
+  await bases.notePeerDashboard('NERV-09', `https://nerv-03.${TAILNET}`);
+  assert.deepEqual(bases.dashboards().origins, []);
+  assert.equal(log.filter((l) => l.includes('NERV-02')).length, 5, log.join('\n'));
+  await bases.notePeerDashboard('NERV-02', TWO + ':8443');
+  assert.deepEqual(bases.dashboards(), { self: 'NERV-01', origins: [TWO + ':8443'] });
+});
+
+test('F-163-T01: heard addresses survive a restart, and leave the disk when their base is revoked', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-base-addresses-'));
+  const file = join(home, 'base-dashboards.json');
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ base: { id: 'NERV-01', name: 'One' } }));
+  try {
+    const first = controller(home, async () => registered());
+    await first.notePeerDashboard('NERV-02', TWO);
+    await first.notePeerDashboard('NERV-03', `https://nerv-03.${TAILNET}`);
+
+    // Restarted with a registry that fails: the last list answers, and the base still says who it is.
+    const second = controller(home, async () => {
+      throw new Error('registry down');
+    });
+    assert.deepEqual(second.dashboards(), { self: 'NERV-01', origins: [TWO, `https://nerv-03.${TAILNET}`] });
+    await settle();
+    assert.deepEqual(second.dashboards(), { self: 'NERV-01', origins: [TWO, `https://nerv-03.${TAILNET}`] });
+
+    // NERV-02 is revoked; NERV-03 was enrolled again with another key.
+    const third = controller(home, async () =>
+      registered().map((b) =>
+        b.baseId === 'NERV-02' ? { ...b, status: 'revoked' } : b.baseId === 'NERV-03' ? { ...b, publicKey: 'new' } : b,
+      ),
+    );
+    third.dashboards();
+    await settle();
+    assert.deepEqual(third.dashboards().origins, []);
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /nerv-0[23]/);
+
+    // A file changed by hand is checked again when read.
+    const entry = (origin: string) => ({ origin, publicKey: 'k2' });
+    writeFileSync(file, JSON.stringify({ 'NERV-02': entry('https://a;sandbox;b.example'), 'NERV-03': entry(TWO) }));
+    assert.deepEqual(controller(home, async () => registered()).dashboards().origins, [TWO]);
+    writeFileSync(file, '{');
+    assert.deepEqual(controller(home, async () => registered()).dashboards().origins, []);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-163-T01: the public answers never wait for the registry and read it at most once in 10 s', async () => {
+  let reads = 0;
+  const bases = controller(undefined, () => {
+    reads++;
+    return new Promise(() => {});
+  });
+  for (let i = 0; i < 5; i++) assert.deepEqual(bases.dashboards().origins, []);
   assert.equal(reads, 1);
 });
 
-test('F-163-T01: a page and /api/alive never build the full base list, and the page may ask its own tailnet', async () => {
+test('F-163-T01: the tailnet names and addresses come from tailscale status', async () => {
+  const status = {
+    Self: { DNSName: `nerv-01.${TAILNET}.`, TailscaleIPs: ['100.64.0.1'] },
+    Peer: { a: { DNSName: `NERV-02.${TAILNET}.`, TailscaleIPs: ['100.64.0.2'] }, b: { DNSName: 7 } },
+  };
+  const names = await tailnetNames(async () => JSON.stringify(status));
+  assert.equal(names?.self, `nerv-01.${TAILNET}`);
+  assert.deepEqual(
+    [...names!.addresses],
+    [
+      [`nerv-01.${TAILNET}`, ['100.64.0.1']],
+      [`nerv-02.${TAILNET}`, ['100.64.0.2']],
+    ],
+  );
+  assert.equal(await tailnetNames(async () => 'no tailscale'), undefined);
+});
+
+test('F-163-T01: a page may ask only the known bases, each checked again where the header is written', async () => {
   const web = mkdtempSync(join(tmpdir(), 'nerv-base-addresses-'));
   writeFileSync(join(web, 'index.html'), '<!doctype html><title>NERV</title>');
   let full = 0;
@@ -55,7 +174,10 @@ test('F-163-T01: a page and /api/alive never build the full base list, and the p
       full++;
       return [];
     },
-    dashboards: async () => ({ self: 'NERV-01', origins: ['https://base.example.org'] }),
+    dashboards: () => ({
+      self: 'NERV-01',
+      origins: [TWO, 'https://a;sandbox;b.example', 'https://a,sandbox', 'https://*'],
+    }),
   };
   const server = makeServer(store as never, 't'.repeat(32), {
     webRoot: web,
@@ -63,13 +185,12 @@ test('F-163-T01: a page and /api/alive never build the full base list, and the p
   } as never);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const get = (path: string, headers: Record<string, string>) =>
-    new Promise<{ status?: number; csp: string; cors?: string; body: string }>((done, fail) =>
+    new Promise<{ csp: string; cors?: string; body: string }>((done, fail) =>
       request({ port: (server.address() as AddressInfo).port, host: '127.0.0.1', path, headers }, (res) => {
         let body = '';
         res.on('data', (d) => (body += d));
         res.on('end', () =>
           done({
-            status: res.statusCode,
             csp: String(res.headers['content-security-policy']),
             cors: res.headers['access-control-allow-origin'],
             body,
@@ -80,16 +201,13 @@ test('F-163-T01: a page and /api/alive never build the full base list, and the p
         .end(),
     );
   try {
-    const alive = await get('/api/alive', { origin: 'https://base.example.org' });
+    const alive = await get('/api/alive', { origin: TWO });
     assert.deepEqual(JSON.parse(alive.body), { ok: true, base: 'NERV-01' });
-    assert.equal(alive.cors, 'https://base.example.org');
-    // The shell the phone caches must be able to ask a base this one had not heard from yet (its CSP is cached with it).
+    assert.equal(alive.cors, TWO);
     const page = await get('/', { host: `nerv-01.${TAILNET}` });
-    assert.equal(page.status, 200, page.body);
-    assert.match(page.csp, /connect-src 'self' https:\/\/\*\.tail1234\.ts\.net https:\/\/base\.example\.org;/);
-    const plain = await get('/', {});
-    assert.match(plain.csp, /connect-src 'self' https:\/\/base\.example\.org;/);
-    assert.equal(full, 0);
+    assert.equal(/connect-src ([^;]*);/.exec(page.csp)?.[1], `'self' ${TWO}`, page.csp);
+    assert.equal(page.csp.split(';').length, 8, page.csp);
+    assert.equal(full, 0, 'the full base list is never built for an answer without a credential');
   } finally {
     await new Promise((done) => server.close(done));
     rmSync(web, { recursive: true, force: true });
