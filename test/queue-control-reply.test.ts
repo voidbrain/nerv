@@ -13,7 +13,7 @@ import { toApproval } from '../src/dashboard-view.ts';
 it('B-545: Resume answers once its control is stored, while the supervisor still makes the queue card', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-reply-'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome' }));
-  const store = new Runtime(join(home, 'nerv.db'), undefined, home);
+  const store = new Runtime(join(home, 'nerv.db'), undefined, home, { freeGB: () => 100 });
   // The pass makes the queue's card through the gate; this gate answers only when the test lets it.
   let answer = () => {};
   let asked = false;
@@ -47,7 +47,7 @@ it('B-545: Resume answers once its control is stored, while the supervisor still
 it('B-545: a queue whose queue card waits says so with the card, and at once that it is paused', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-card-'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome' }));
-  const store = new Runtime(join(home, 'nerv.db'), undefined, home);
+  const store = new Runtime(join(home, 'nerv.db'), undefined, home, { freeGB: () => 100 });
   const supervisor = (
     store as unknown as {
       queueSupervisor(): { deps: Record<string, unknown>; control(queue: number, action: 'resume'): Promise<void> };

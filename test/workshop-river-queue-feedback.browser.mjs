@@ -22,6 +22,7 @@ const WORDS = {
     card: 'Open the card',
     failed: /Q-01.*(could not|not paused)/,
     again: 'Try again',
+    silent: /Q-01.*did not answer/,
     unread: /(could not|cannot).*(queue|paused|stopped)/i,
   },
   it: {
@@ -32,6 +33,7 @@ const WORDS = {
     card: 'Apri la carta',
     failed: /Q-01.*non/,
     again: 'Riprova',
+    silent: /Q-01.*non ha risposto/,
     unread: /non.*(cod[ae]|in pausa|ferm)/i,
   },
 };
@@ -39,6 +41,9 @@ const WORDS = {
 // The page's POSTs to the queue controls: held until released, or answered with an error.
 const HOLD = `(() => {
   const real = window.fetch.bind(window);
+  // A request's time limit runs short here; what the page asked for is kept.
+  const limit = AbortSignal.timeout.bind(AbortSignal);
+  AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(ms > 1000 ? 300 : ms); };
   window.__controls = { mode: 'pass', held: [] };
   window.fetch = (url, init) => {
     const c = window.__controls;
@@ -48,6 +53,8 @@ const HOLD = `(() => {
     if (!String(url).includes('queues/controls') || init?.method !== 'POST' || c.mode === 'pass') return real(url, init);
     if (c.mode === 'fail')
       return Promise.resolve(new Response('{"error":"invented"}', { status: 500, headers: { 'content-type': 'application/json' } }));
+    if (c.mode === 'silent')
+      return new Promise((_, no) => init.signal?.addEventListener('abort', () => no(init.signal.reason)));
     return new Promise((done) => c.held.push(() => done(real(url, init))));
   };
 })()`;
@@ -159,6 +166,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok((await menu()).includes(w.resume));
         });
 
+        await t.test(
+          'a request without an answer ends by itself, says so and lets the next press through',
+          async () => {
+            store?.queues().setControl(1, null);
+            await fixture.open(b);
+            await mode('silent');
+            await choose(w.pause);
+            await until(
+              `[...document.querySelectorAll('[role="alert"]')].some((e) => ${w.silent}.test(e.textContent))`,
+              5000,
+            );
+            assert.ok((await evaluate('window.__controls.limit')) <= 10000, 'within 10 s');
+            await mode('pass');
+            await choose(w.pause);
+            await until(`!document.querySelector('[data-testid="rv-control-failed"]')`, 5000);
+            assert.equal(store?.queues().control(1), 'paused');
+          },
+        );
+
         await t.test('a control changed elsewhere is read again', async () => {
           store?.queues().setControl(1, null);
           await fixture.open(b);
@@ -169,6 +195,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const now = await menu();
           assert.ok(now.includes(w.resume), JSON.stringify(now));
         });
+
+        await t.test(
+          "on a phone, with no queue head, the running batch's card says the queue waits for approval",
+          async () => {
+            store?.queues().setControl(1, null);
+            await page('Emulation.setDeviceMetricsOverride', {
+              width: 390,
+              height: 844,
+              deviceScaleFactor: 1,
+              mobile: true,
+            });
+            await fixture.open(b);
+            await until(`!${river}.querySelector('.bx-rv-head')`, 5000);
+            await until(
+              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] *')].some((e) => !e.children.length && ${w.approval}.test(e.textContent) && e.checkVisibility() && e.scrollWidth <= e.clientWidth + 1)`,
+              5000,
+            );
+            await page('Emulation.clearDeviceMetricsOverride');
+          },
+        );
 
         await t.test('controls that cannot be read are said, never drawn as running', async () => {
           store?.queues().setControl(1, 'stopped');
