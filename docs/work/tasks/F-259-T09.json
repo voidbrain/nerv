@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-259-T09",
+  "parent": "F-259",
+  "title": "Effort level for a role: `models set` and the models API",
+  "goal": "The owner sets a cloud role's effort without editing config.json",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22: \"do we also auto effort for each or can change it?\". Today a cloud role uses its own effort, then models.cloud.effort, then DEFAULT_EFFORT (F-154-T05); only config.json sets it: parseRoleSet takes no effort and PUT /api/models refuses the field.",
+    "Failing tests first: `models set misato|consultant cloud MODEL effort LEVEL` and an `effort` field on PUT /api/models for the same two roles; `effort default` removes the role's own level. Only a level the model supports (F-259-T03) is taken, any other is refused with the list; a local role and Casper refuse it as config validation does.",
+    "A model change today rebuilds the role and silently drops an effort set in config.json. It then keeps the level when the new model supports it, else returns to default and says so.",
+    "GET /api/models/catalogue gives each cloud model its supported levels and, per role, the level \"default\" means now (models.cloud.effort when set, else effortFor). `models` prints both the choice and that level."
+  ],
+  "dependsOn": [
+    "F-259-T03"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/model.ts",
+    "src/model-catalogue.ts",
+    "src/server.ts",
+    "src/cli-help.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

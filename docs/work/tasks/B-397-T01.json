@@ -4,10 +4,12 @@
   "parent": "B-397",
   "title": "Failing layout test, then gutter lines set apart from the rows",
   "goal": "Failing layout test, then gutter lines set apart from the rows",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
+    "2026-12-22: closed: real screenshots of the List in Select mode (en, it; Simple, Eva; 1440 and 390 px; invented data, build of 3db74a3c1) show dependency lines with arrows, not card borders: the first lane is 19 px from the rows' edge, the next at 29 and 39 px; axe clean, no sideways scroll. docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png.",
     "B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22 (sweep #2391), kept implemented: landed through #1697 (#1693 closed as superseded); missing: a real screenshot of the List's gutter lines, none is kept in the repository."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,16 +27,26 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-22. No actual: the start was not recorded.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 1693,
       "note": "recorded"
+    },
+    {
+      "pr": 1697,
+      "note": "carried #1693, merged 2026-12-15"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

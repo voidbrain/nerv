@@ -73,6 +73,9 @@ test('B-161-T03: the update check failing two days in a row tells the owner once
     evaluate: async () => {
       throw new Error('not reached');
     },
+    newestGreen: async () => {
+      throw new Error('not reached');
+    },
     notify: (message) => void notices.push(message),
     settings: () => ({ timeZone: 'UTC', language: 'en', target: 'NERV-01' }),
     failures: failureTracker(join(home, FAILURES_FILE), (message) => notices.push(message)),

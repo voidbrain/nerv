@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-265-T09",
+  "parent": "F-265",
+  "title": "Later: Misato opens an app when asked",
+  "goal": "\"Apri Clay\" in chat opens a registered app after the owner's yes",
+  "status": "planned",
+  "acceptance": [
+    "Not started before F-265-T08 has passed and the owner asks for it: until then only the owner's own tap starts an app",
+    "A tool that takes a registered id only and puts an approval card with the app's name before the start; no id, address or command from a message or a page; Italian and English cases in the tests"
+  ],
+  "dependsOn": [
+    "F-265-T08"
+  ],
+  "resources": [
+    "src/apps.ts",
+    "src/runtime-tools.ts",
+    "test/apps-misato.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Reuses the approval cards. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    }
+  ]
+}

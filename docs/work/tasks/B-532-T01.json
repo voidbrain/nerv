@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-532-T01",
+  "parent": "B-532",
+  "title": "Name the missing price, and price the month's calls again once it is added",
+  "goal": "Name the missing price, and price the month's calls again once it is added",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: after an answer from an unpriced fallback model the owner is told which price is missing, and adding it lets the month's spend be estimated again. The spend is still never guessed."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/model-usage.ts",
+    "src/cloud-budget.ts",
+    "test/cloud-budget.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2375,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

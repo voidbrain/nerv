@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-263-T08",
+  "parent": "F-263",
+  "title": "The checklist for a new base",
+  "goal": "NERV-04 and later get the same by one page",
+  "status": "planned",
+  "acceptance": [
+    "docs/guides/kaji-and-nodes.md has the checklist of docs/design/F-263.md, linked from node bootstrap; every line names the machine and the expected result"
+  ],
+  "dependsOn": [
+    "F-263-T05",
+    "F-263-T07"
+  ],
+  "resources": [
+    "docs/guides/**",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

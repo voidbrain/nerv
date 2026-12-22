@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-265-T06",
+  "parent": "F-265",
+  "title": "An app stops after a while without use, or stays always on",
+  "goal": "Apps opened from NERV do not stay running for days",
+  "status": "planned",
+  "acceptance": [
+    "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in config.json and changed from the card",
+    "An app with an open page or use inside the time is never stopped; one whose last use cannot be read is left running and its card says so",
+    "Only an app started from the Apps page is stopped this way, never one the owner started otherwise; a NERV restart keeps the count. Tests with a fake clock"
+  ],
+  "dependsOn": [
+    "F-265-T04",
+    "F-265-T05"
+  ],
+  "resources": [
+    "src/apps.ts",
+    "web/src/apps-page.ts",
+    "test/apps-idle.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. One timer over T03's state. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    }
+  ]
+}

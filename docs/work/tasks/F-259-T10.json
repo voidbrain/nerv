@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-259-T10",
+  "parent": "F-259",
+  "title": "Models page: an effort choice beside the model",
+  "goal": "The Models page sets a cloud role's effort",
+  "status": "planned",
+  "acceptance": [
+    "A 🧱 Bricks bx-select beside the model of Misato and the consultant, shown only on a cloud route; it replaces the read-only effort text (web/src/models-panel.ts). Read the style guide and docs/agents/angular.md first.",
+    "The first choice is \"Default (medium)\", naming the level it means for the chosen model; then only the levels that model supports, lowest first. A level above the default says in words, not by colour alone, that it uses more of the monthly budget; one below says answers may be less thorough.",
+    "Failing tests first, across the panel and the API: choosing a level saves it, choosing default clears it, changing the model refreshes the levels, a refusal is shown. Italian and English, keyboard and axe."
+  ],
+  "dependsOn": [
+    "F-259-T09"
+  ],
+  "resources": [
+    "web/src/models-panel.ts",
+    "web/src/i18n.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

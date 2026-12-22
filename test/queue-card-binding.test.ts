@@ -10,6 +10,7 @@ import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveQueueAllow, approveQueueNight } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
+import { OWNER_SOURCE, Store } from '../src/store.ts';
 
 const A1 = 'alpha:F-001-T01';
 const node = (id: string): WorkGraphNode =>
@@ -173,4 +174,32 @@ describe('B-444-T07 pending queue cards left without a grant are cancelled', () 
     await h.supervisor.tick();
     assert.deepEqual(h.cancelled, [night.id]);
   });
+});
+
+// Review of #2335: a card whose arguments name no grant still bound the queue's newest grant with the same terms. Only
+// an admin-token caller can make one: the supervisor's own cards always name their grant.
+describe('B-444-T09 a queue card without its grant id approves nothing, through the real Store', () => {
+  const until = new Date(Date.now() + 3_600_000).toISOString();
+  const terms = { runner: 'claude' as const, model: 'default', until, steps: null };
+  for (const [tool, args] of [
+    ['queue.allow', { ...card, until }],
+    ['queue.allow_night', { queues: [{ ...card, until }] }],
+  ] as const)
+    it(tool, () => {
+      const store = new Store(':memory:');
+      try {
+        store.forecastSettings().save({ queues: 1 });
+        const grants = store.queues().grants;
+        grants.proposeStanding(1, terms);
+        const sortie = store.ledger.openSortie(OWNER_SOURCE, 'Invented queue card', 'trusted');
+        const { approvalId } = store.runAction(sortie, { tool, args, stage: 'production' });
+        grants.endStanding(1, 'Pause');
+        const fresh = grants.proposeStanding(1, terms)!;
+        const decided = store.decide(approvalId!, 'approve', 'telegram');
+        assert.equal(grants.standingById(fresh.id)!.state, 'proposed', 'the newer grant is not approved');
+        assert.match(decided.error ?? '', /names no queue grant/);
+      } finally {
+        store.close();
+      }
+    });
 });

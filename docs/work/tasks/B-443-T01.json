@@ -8,7 +8,8 @@
   "acceptance": [
     "A tainted recalled memory does not block a read the owner asked for in a trusted request, or the reply names the real cause and a way that works (owner decision on which: this is a safeguard, not removed without the owner); the planner picks fleet.print for an Italian print request (with F-120-T21); failing test first with the 2026-12-17 shape.",
     "Owner decision 2026-12-17: option 1. A tainted recalled memory adds context but does not block tools in a request the owner typed (trusted source); actions still pass the gate (Blue cards for physical effects); requests from untrusted sources (mail, web, documents) stay blocked by taint as today. Design review before merge.",
-    "2026-12-18 (closing sweep #1920): #1915 merged on green CI with its review and is in the live install: marked implemented; left: a print request typed by the owner in chat that recalls the tainted memory reaches fleet.print."
+    "2026-12-18 (closing sweep #1920): #1915 merged on green CI with its review and is in the live install: marked implemented; left: a print request typed by the owner in chat that recalls the tainted memory reaches fleet.print.",
+    "2026-12-22 (sweep #2391), kept implemented: missing: the owner asks for a print in chat with the tainted memory recalled, and it reaches fleet.print."
   ],
   "dependsOn": [],
   "resources": [
@@ -48,6 +49,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

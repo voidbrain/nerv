@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-528-T01",
+  "parent": "B-528",
+  "title": "Say that the trains are being read, or could not be read",
+  "goal": "Say that the trains are being read, or could not be read",
+  "status": "planned",
+  "acceptance": [
+    "A failing browser test first: with the read pending the past says the trains are being read, with the read failed it says they could not be read, and \"Not in a train\" shows only after an answer; en and it.",
+    "Planned after F-238-T03 and F-238-T04: another agent is changing web/src/river-view.ts for them (2026-12-22)."
+  ],
+  "dependsOn": [
+    "F-238-T03",
+    "F-238-T04"
+  ],
+  "resources": [
+    "web/src/river-view.ts",
+    "docs/work/records/B-528.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

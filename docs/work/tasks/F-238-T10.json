@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-238-T10",
+  "parent": "F-238",
+  "title": "A train's panel lists its CI jobs and its reruns again",
+  "goal": "A train's panel lists its CI jobs and its reruns again",
+  "status": "planned",
+  "acceptance": [
+    "The old Landing zone named each CI job of a train with its state in words and its reruns (F-191-T13). The landing board counts the jobs and names only the failed ones, as drawn; the rest belongs in the train's panel, and 🧱 Bricks bx-train-panel draws neither the jobs nor the reruns it is given: a Bricks step first",
+    "Failing browser test first: test/workshop-landing-jobs.browser.mjs reads each job with its state in words, the failed one as a link to its run, and the reruns, in the panel; en and it, axe"
+  ],
+  "dependsOn": [
+    "F-238-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

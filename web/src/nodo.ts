@@ -10,6 +10,7 @@ import { BatteryCards, type BatteryCardItem } from './battery-cards';
 import { RemindersPanel } from './reminders-panel';
 import { InboxPanel } from './inbox-panel';
 import { Modules } from './modules-panel';
+import { BaseSwitcher } from './base-switcher.ts';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
 import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
@@ -30,11 +31,12 @@ import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
     RemindersPanel,
     InboxPanel,
     LanguageControl,
+    BaseSwitcher,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
 <div class="shell"><aside><a class="brand" href="/"><img ngSrc="brand.svg" priority width="48" height="36" alt="NERV Agency">NERV<span>{{t().agent}}</span></a><nav [attr.aria-label]="t().workspace"><button (click)="view.set('home')" [class.active]="view()==='home'">◈ &nbsp; {{t().overview}}</button><button (click)="view.set('reminders')" [class.active]="view()==='reminders'">◷ &nbsp; {{t().reminders}}</button><button (click)="view.set('doctor')" [class.active]="view()==='doctor'">+ &nbsp; {{t().doctor}}</button></nav><div class="sidebar-foot"><i></i> Nodo · v0.1<br><small>{{t().foot}}</small></div></aside>
-<main><nerv-update-prompt [t]="t()" /><header><nerv-language-control /><span>{{t().workspace}}</span><button class="quiet refresh-btn" (click)="refresh()">{{t().refresh}}</button>@if(connected()&&pushSupported()){<button class="quiet push-toggle" [class.active]="pushSubscribed()" [attr.aria-pressed]="pushSubscribed()" [disabled]="pushPending()" (click)="togglePush()">{{pushSubscribed()?t().pushActive:t().pushInactive}}</button>}<a class="full-link" routerLink="/full">{{t().fullDashboard}} →</a></header><section class="intro"><p class="eyebrow">{{t().tagline}}</p><h1>{{t().world}}<br><em>{{t().together}}</em></h1><p>{{t().intro}}</p></section>
+<main><nerv-update-prompt [t]="t()" /><header><nerv-language-control />@defer (on immediate) {<nerv-base-switcher />}<span>{{t().workspace}}</span><button class="quiet refresh-btn" (click)="refresh()">{{t().refresh}}</button>@if(connected()&&pushSupported()){<button class="quiet push-toggle" [class.active]="pushSubscribed()" [attr.aria-pressed]="pushSubscribed()" [disabled]="pushPending()" (click)="togglePush()">{{pushSubscribed()?t().pushActive:t().pushInactive}}</button>}<a class="full-link" routerLink="/full">{{t().fullDashboard}} →</a></header><section class="intro"><p class="eyebrow">{{t().tagline}}</p><h1>{{t().world}}<br><em>{{t().together}}</em></h1><p>{{t().intro}}</p></section>
 @if(!connected()){<section class="connect panel"><h2>{{t().connectTitle}}</h2><p>{{t().connectHint}}</p><form (submit)="$event.preventDefault();signIn(token.value);token.value=''"><label>{{t().token}}<input #token name="signin" type="password" autocomplete="off" placeholder="XXXX-XXXX"></label><button type="submit">{{t().connect}}</button></form></section>}
 @if(error()){<p role="alert" class="error">{{error()}}</p>}
 @if(connected()){<h2 class="sr-only">{{t().surfaceStatus}}</h2>@defer (on immediate) {<bx-surface [surface]="statusSurface()" [labels]="surfaceLabels()" [rejectedText]="t().surfaceRejected" (rejected)="onSurfaceRejected($event)" (checklistToggle)="onChecklistToggle($event)"></bx-surface>}
@@ -153,16 +155,24 @@ export class Nodo {
       };
     };
     if (!res?.draft) return;
+    this.pttRequest = crypto.randomUUID();
     this.pttDraft.set(res.draft);
     // F-083-T08: a spoken cooking-session command runs hands-free, with no confirmation tap.
     if (heard && res.draft.confirmationRequired === false && !res.draft.refused) await this.confirmPttDraft(false);
   }
+  /** Names the draft's request: a second tap on Confirm is the same request, so it acts once. */
+  private pttRequest = '';
   async confirmPttDraft(tapped = true) {
     const d = this.pttDraft();
     if (!d || d.refused) return;
     const res = (await this.request('voice/confirm', {
       method: 'POST',
-      body: JSON.stringify({ transcript: d.transcript, confirmed: tapped, language: d.language }),
+      body: JSON.stringify({
+        transcript: d.transcript,
+        confirmed: tapped,
+        language: d.language,
+        requestId: this.pttRequest,
+      }),
     })) as { result?: { reply?: string; text?: string } };
     this.pttDraft.set(null);
     this.pttTranscript.set('');

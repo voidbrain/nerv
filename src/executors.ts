@@ -4,7 +4,9 @@ import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
-import type { ToolDoc } from './misato.ts';
+import { requestLanguage, type ToolDoc } from './misato.ts';
+import { printerControlResult, promptArgs, type PrinterCommand } from './printer-control.ts';
+import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
@@ -28,7 +30,14 @@ import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
-import { readPrinterAccessCode, startLanPrint, tlsPrinterConnect, type PrinterConnect } from './printer-lan.ts';
+import {
+  controlBasePrinter,
+  readBasePrinter,
+  readPrinterAccessCode,
+  startLanPrint,
+  tlsPrinterConnect,
+  type PrinterConnect,
+} from './printer-lan.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -312,6 +321,12 @@ export const builtinTools: Tool[] = [
   // F-087-T08: starting a print moves a machine: always the owner's card (Blue). The owner's chat or CLI command is not
   // the approval: Misato reads the command, and the card shows the exact file, material and printer to approve.
   { name: 'printer.start', effect: 'physical', owner: true },
+  // F-087-T16 (owner 2026-12-22, "yes, pause without card, resume with card"): both keep the class and the card of
+  // printer.start here. The one pause that runs without a card is StoreSorties.pausePrinter, on the owner's own words.
+  { name: 'printer.pause', effect: 'physical', owner: true },
+  { name: 'printer.resume', effect: 'physical', owner: true },
+  // F-087-T11: reads the printer's own report; it controls nothing.
+  { name: 'printer.status', effect: 'read' },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
   // the owner's approval card, whatever the Sync Ratio.
   { name: 'browser.click', effect: 'write-external', card: true, outside: true },
@@ -427,6 +442,9 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.approve_pr': 'agency',
   'bambu.handoff': 'agency',
   'printer.start': 'agency',
+  'printer.pause': 'agency',
+  'printer.resume': 'agency',
+  'printer.status': 'agency',
   'browser.click': 'browser',
   'github.update_branch': 'agency',
   'github.rerun_failed': 'agency',
@@ -909,6 +927,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'batteries.due': { kind: 'array' },
   'pantry.check': { kind: 'object', required: {} },
   'weather.forecast': { kind: 'object', required: { available: 'boolean', date: 'string', line: 'string' } },
+  'printer.status': { kind: 'object', required: { state: 'string', line: 'string' } },
   'fpv.blackbox_report': { kind: 'object', required: { sampleCount: 'number', axes: 'array' } },
   'fpv.wiring_answer': { kind: 'object', required: { known: 'boolean', connections: 'array', citations: 'array' } },
 };
@@ -965,9 +984,20 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
  * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
- * and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
+ * and the printer.status, printer.pause and printer.resume tools (F-087-T11, F-087-T16), and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  // F-087-T11: NERV answers the owner's question itself (isPrinterStatusAsk); Misato's docs have no room (B-420-T02).
+  'printer.status': {
+    about: "Reads the LAN printer's state now: progress, time left, layer, temperatures and errors. Controls nothing.",
+    args: 'none, {}',
+  },
+  // F-087-T16: only the owner's own words start these (printerCommand); no planner proposes them.
+  'printer.pause': { about: "Pauses the LAN printer's running print, once.", args: 'none, {}' },
+  'printer.resume': {
+    about: "Resumes the LAN printer's paused print, once, after the owner's card.",
+    args: 'none, {}',
+  },
   // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
   'coding.install_package': {
     about:
@@ -1102,6 +1132,11 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'gmail.send': 60_000,
   // F-087-T08: the status read, the upload over the LAN and up to 30 s waiting for the printer to report the start.
   'printer.start': 180_000,
+  // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report.
+  'printer.status': 50_000,
+  // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
+  'printer.pause': 80_000,
+  'printer.resume': 80_000,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1210,7 +1245,7 @@ function executeRaw(
         shortId: 'S-' + a.card.sortieId.slice(0, 4).toUpperCase(),
         title: (backend.sortie ? backend.sortie(a.card.sortieId)?.title : undefined) ?? '',
         tool: a.card.tool,
-        args: a.card.args,
+        args: promptArgs(a.card.tool, a.card.args),
         effect: a.card.effect,
         pattern: a.card.pattern,
         reason: a.card.reason,
@@ -2016,9 +2051,9 @@ function executeRaw(
       );
     }
     case 'printer.start': {
-      // B-497-T01: parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
-      only(args, ['gcode3mfPath', 'material', 'parts', 'drone', 'sha256']);
-      for (const key of ['parts', 'drone', 'sha256'])
+      // B-497-T01: colour, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
+      only(args, ['gcode3mfPath', 'material', 'colour', 'parts', 'drone', 'sha256']);
+      for (const key of ['colour', 'parts', 'drone', 'sha256'])
         if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
           throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
       const home = backend.home;
@@ -2031,6 +2066,34 @@ function executeRaw(
         { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material') },
         { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
       );
+    }
+    case 'printer.pause':
+    case 'printer.resume':
+    case 'printer.status': {
+      only(args, tool === 'printer.pause' ? ['id'] : tool === 'printer.resume' ? ['print', 'id'] : []);
+      const home = backend.home;
+      const config = home ? readConfig(home) : undefined;
+      const slicer = config?.prints?.slicer;
+      // The printer is on the slicing base: the coordinator asks it (RuntimeApprovals.completeRemote, RuntimeChat).
+      if (slicer && slicer !== config.base.id && !config.prints?.printer) {
+        if (tool === 'printer.resume')
+          throw new Error(`The printer is on ${slicer}: ask in chat to resume the print. Nothing was sent.`);
+        return { state: 'ASKING', line: `Asking ${slicer}.`, remote: slicer } satisfies PendingPrinterStatus;
+      }
+      const defaults = backend.reminderDefaults?.() ?? { timeZone: 'Europe/Rome', language: 'en' as const };
+      const title = (context.sortieId && backend.sortie?.(context.sortieId)?.title) || '';
+      const language = requestLanguage(title, [], defaults.language);
+      if (tool === 'printer.status')
+        return (home ? readBasePrinter(home, backend.printerConnect) : Promise.resolve({ state: 'NONE' })).then(
+          (reading) => printerStatusResult(reading, language, defaults.timeZone),
+        );
+      const command: PrinterCommand = tool === 'printer.pause' ? 'pause' : 'resume';
+      if (!home) throw new Error('No printer is configured on this base.');
+      const id = args.id === undefined ? undefined : text(args, 'id');
+      return controlBasePrinter(home, command, {
+        ...(backend.printerConnect ? { connect: backend.printerConnect } : {}),
+        ...(id ? (command === 'pause' ? { request: id } : { print: { name: text(args, 'print'), id } }) : {}),
+      }).then((r) => printerControlResult(command, r, language, defaults.timeZone));
     }
     case 'browser.click': {
       // F-089-T06: the CLI's adapter, allowlist and refusals unchanged; approved only by the owner's card, and only on

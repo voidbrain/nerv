@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-541-T01",
+  "parent": "B-541",
+  "title": "Harness: a PR whose commits contain this PR's head is no ID clash in check:work",
+  "goal": "Harness: a PR whose commits contain this PR's head is no ID clash in check:work",
+  "status": "planned",
+  "acceptance": [
+    "A 🦺 Harness proposal: tools/work-items.mjs is copied from the template, so the change is made there first and reconciled here (AGENTS.md, \"Changing a harness file\"). It extends harness:B-196-T01, which covers only the PRs this one is stacked on.",
+    "Failing test first in the template (tools/test-new.mjs, beside the B-196 cases): a clash is dropped when the other PR's head contains this PR's head (headRefOid from gh, git merge-base --is-ancestor; a head git does not have keeps the clash). An unrelated PR with the same ID still fails.",
+    "The message says what to do when the other PR holds only a part of these commits: set that PR's base to this PR's branch, instead of renumbering.",
+    "Cheaper alternative, used on 2026-12-22: the later PR's owner sets its base to the earlier branch and the check is rerun. It costs a person each time, and the base must go back to main before the earlier branch is deleted."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/work-items.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

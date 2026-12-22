@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -25,7 +25,7 @@ const WORDS = {
     folded: ['Stack', 'Change agent…', 'Change model…', 'Pause', 'Ask Misato'],
     last: ['Unstack', 'Change agent…', 'Change model…', 'Pause', 'Stop', 'Ask Misato'],
     lastPaused: ['Unstack', 'Change agent…', 'Change model…', 'Resume', 'Stop', 'Ask Misato'],
-    stopped: ['Unstack', 'Change agent…', 'Change model…', 'Resume', 'Ask Misato'],
+    stopped: ['Stack', 'Change agent…', 'Change model…', 'Resume', 'Ask Misato'],
     later: ['Change agent…', 'Change model…', 'Remove'],
     laterRow: /^Start 1 agent at /,
     model: 'Model',
@@ -37,7 +37,7 @@ const WORDS = {
     folded: ['Impila', 'Cambia agente…', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
     last: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Metti in pausa', 'Ferma', 'Chiedi a Misato'],
     lastPaused: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
-    stopped: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Riprendi', 'Chiedi a Misato'],
+    stopped: ['Impila', 'Cambia agente…', 'Cambia modello…', 'Riprendi', 'Chiedi a Misato'],
     later: ['Cambia agente…', 'Cambia modello…', 'Rimuovi'],
     laterRow: /^Avvia 1 agente alle /,
     model: 'Modello',
@@ -77,7 +77,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 3);
         assert.equal(await evaluate(`${more(0)}.getAttribute('aria-label').replace(/\\u00a0/g, ' ')`), w.more);
 
-        // A queue running now, stacked as cards: Unstack folds it to its ticks, as a band's Stack does.
+        // A queue running now, stacked as cards: Unstack folds every batch of it to its ticks.
+        await stackAll({ evaluate, until });
         await evaluate(`${more(0)}.click()`);
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
         assert.deepEqual(await evaluate(items), w.running);
@@ -88,7 +89,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await evaluate(choose(w.running[0]));
         await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
-        assert.equal(await evaluate(`!${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle')`), true);
+        assert.equal(
+          await evaluate(
+            `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').getAttribute('aria-pressed')`,
+          ),
+          'false',
+        );
         // Folded, the same menu offers Stack again.
         await evaluate(`${more(0)}.click()`);
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
@@ -215,6 +221,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);
+        // Stopped, the queue has no batch left to be open: its menu offers Stack (F-238-T07, each card its own choice).
         assert.deepEqual(await menuOf(1), w.stopped);
         await evaluate(choose(w.stopped[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);

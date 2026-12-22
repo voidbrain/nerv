@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-087-T16",
+  "parent": "F-087",
+  "title": "Pause and resume the print from chat: 'metti in pausa la stampa', 'riprendi la stampa'",
+  "goal": "The owner pauses the A1's print at once from chat and resumes it with his approval card",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-22, about to print: \"can i say metti in pausa and riprendi la stampa?\". \"metti in pausa la stampa\" / \"pause the print\" pauses and \"riprendi la stampa\" / \"resume the print\" resumes, over F-087-T08's LAN connection. NERV reads the state first, refuses with a plain reason when nothing is printing or the print is not paused, refuses to resume when the printer reports an error and shows it, sends the command once, and says it worked only when the printer reports the new state (otherwise: sent, not confirmed). \"metti in pausa la Q-01\" never reaches the printer; a bare \"metti in pausa\" asks which one.",
+    "Owner decision 2026-12-22 (relayed by the coordinator session): \"yes, pause without card, resume with card\". Pause: at once on the owner's own clear request in NERV's chat or CLI, only this action, only the configured printer, only while it prints; never from text NERV reads, another base on its own, a schedule or a model; still in the action log. Resume: the approval card and physical class of printer.start. The class of physical actions is unchanged; the exception is in one place, StoreSorties.pausePrinter.",
+    "Commands: OpenBambuAPI mqtt.md, print.pause and print.resume (https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md, commit cc383a2c9657, read 2026-12-22), and the same in ha-bambulab pybambu commands.py (commit 596555141453). Community references: no official Bambu Lab payload page was found; its wiki pages on Developer Mode could not be opened (HTTP 402).",
+    "2026-12-22, implemented: printer.pause and printer.resume (physical, owner card) with src/printer-control.ts and controlPrinter in src/printer-lan.ts; POST /kaji/printer/pause carries only the owner's words, from the main base in prints.accept; resume goes through kaji.run and its card, with the peer approval of F-121-T09. The tools are not in Misato's docs, so no Gauntlet pack changes. A forwarded Telegram message and a message typed on another base are refused. Tests: test/printer-control.test.ts and test/telegram.test.ts, fake A1 only. Not run on the real printer: F-087-T17.",
+    "2026-12-22, safety review of #2387 (CHANGES at d7f0a49f8), fixed with tests failing first, fake A1 only. (1) Only a refusal NERV decides before sending says \"not paused\", with its reason in Italian or English; any other failure says it is not known and to look at the printer. (2) The resume card names the print, asks to check that nobody has hands in the machine, lasts 10 minutes and is tied to the job, its file, its start, the layer and percent it stopped at and NERV's last command to the printer; the printer's base reads it again and refuses if anything changed, or if the printer does not name the print. Known limit: a print resumed and paused again at the printer's own screen within the same layer and percent reads as the same pause. (3) A pause phrase while a question is open asks once: now, or the answer? (4) One request acts once: the base with the printer keeps the last 500 request names across restarts (printer-commands.json in its home). (5) \"ferma la stampa\", \"stop the print\" and the like get a fixed answer. (6) Replies name the printer by its base. Also, from the review of #2385: a certificate that cannot be verified names prints.printer.ca to check, and an upload that breaks says the print was not started.",
+    "2026-12-22, security re-review of #2387 (CHANGES at cf97401cc), fixed with tests failing first, fake A1 only. (1) A model could propose a resume card with its own words, using the id it had read in printer.status. Now a proposed printer.resume or printer.pause, also inside kaji.run, is refused before the gate and gets no card; the card is made only in StoreSorties.resumePrinter, from the owner's whole request recorded in NERV's own chat (not forwarded, not from another base), with NERV's fixed words and the print's cleaned name. The base with the printer runs a resume only on that card's approval, never on a card of its own, and compares name and id. The id is in no tool result, history step, Casper or other seat's question. (2) A pause written with a question mark asks first. (3) printer.start also changes what a resume card is tied to. (4) The dashboard's voice confirm names its request. The same path on printer.start: a model can propose it and its parts, drone and sha256 labels are free text on the owner's card (the file and material are checked); not changed here, it is B-497-T03.",
+    "Asked whether NERV should also stop or cancel a print, the owner answered on 2026-12-22: \"yes, cancel the print\". Not built here: F-087-T18."
+  ],
+  "dependsOn": [
+    "F-087-T08",
+    "F-087-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-087-T11",
+      "kind": "distinct",
+      "why": "T11 only reads the printer; T16 controls it"
+    },
+    {
+      "step": "F-087-T13",
+      "kind": "distinct",
+      "why": "T13's AI watch never stops the print; T16 acts only on the owner's own words"
+    },
+    {
+      "step": "F-087-T18",
+      "kind": "distinct",
+      "why": "T16 pauses and resumes; T18 cancels, after T17's real test"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 2387,
+      "note": "recorded"
+    }
+  ]
+}

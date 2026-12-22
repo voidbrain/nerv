@@ -4,7 +4,7 @@
   "id": "B-523-T01",
   "title": "Job rules override AGENTS.md on push, PR and landing; Claude jobs get AGENTS.md in the system prompt; a step job's prompt names the procedure files its step triggers",
   "goal": "A coding job sees one rule on who pushes and opens the PR, does not reopen AGENTS.md, and is told the exact procedure files its step triggers",
-  "status": "implemented",
+  "status": "closed",
   "category": "code",
   "capabilities": [
     "bounded-edit",
@@ -38,19 +38,24 @@
     "A job started for a step (CodingJobs to runCodingJobInWorktree) gets a last prompt line naming the exact procedure files the step's task resources trigger, read from the job's start commit (task file, AGENTS.md table and procedure files): docs/work/ gives docs/BACKLOG-RULES.md; a folder named in a row of AGENTS.md's procedure table gives that row's file (web/ gives docs/agents/angular.md, then docs/STYLE-GUIDE.md); test/ gives docs/agents/coverage-guide.md; only relative regular files under docs/ (no .., no absolute path, no link, no folder), at most six; each invalid kind is tested. No step, no task file or no triggered procedure leaves the prompt unchanged.",
     "JOB_RULES tells a job: for a source file over 400 lines run npm run code:map -- <path> and Read only the line ranges it needs (offset and limit); Grep with files-only output first, then narrow. The job's command check allows npm run code:map -- <path> (tested).",
     "JOB_RULES tells a job to run npm run format before its first npm run check:fast (both already allowed); the format script itself is unchanged (package.json is an adapted harness file).",
-    "AGENTS.md (a harness file) is not changed."
+    "AGENTS.md (a harness file) is not changed.",
+    "2026-12-22 (sweep #2391): closed: #2344 merged on green CI (run 50935125011), review APPROVE at its head 3b0089994; wired on main: jobSystemRules in src/coding-agents.ts and src/claude-sdk-runner.ts; the re-measurement is B-523-T02."
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
-    "basis": "One rules string, the AGENTS.md injection for the Claude runners, one prompt helper with path checks and its pass-through, tests. Estimated 2026-12-21 at agent speed, re-estimated 2026-12-22 after the review, not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "One rules string, the AGENTS.md injection for the Claude runners, one prompt helper with path checks and its pass-through, tests. Estimated 2026-12-21 at agent speed, re-estimated 2026-12-22 after the review, not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-22",
-    "agentHours": 2.5
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 2344,
       "note": "implemented"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ]
 }

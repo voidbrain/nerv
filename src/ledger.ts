@@ -1,3 +1,4 @@
+import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
 import { LedgerApprovals } from './ledger-approvals.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -60,6 +61,8 @@ export interface Proposal {
   approvalTtlMs?: number;
   /** B-447-T01: why this card asks although a standing approval might cover it; set only by NERV's own callers. */
   askReason?: string;
+  /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
+  votesOnly?: true;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -154,6 +157,10 @@ export class Ledger {
   private external = new Map<string, Tool>();
   setExternal(tools: Tool[]): void {
     this.external = new Map(tools.map((t) => [t.name, t]));
+  }
+  /** A built-in tool or a granted MCP tool of this base. */
+  knows(tool: string): boolean {
+    return this.tools.has(tool) || this.external.has(tool);
   }
   isExternal(tool: string): boolean {
     return this.external.has(tool) && !this.tools.has(tool);
@@ -394,7 +401,9 @@ export class Ledger {
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
-          reason: `Reject limit reached (${result.reason}); the owner decides.`,
+          reason: p.votesOnly
+            ? 'Reject limit reached; the owner decides.'
+            : `Reject limit reached (${result.reason}); the owner decides.`,
         });
       const actionId = randomUUID();
       this.db
@@ -417,7 +426,7 @@ export class Ledger {
         effect: result.effect,
         pattern: result.pattern,
         sync: result.sync,
-        verdicts: result.verdicts,
+        verdicts: p.votesOnly ? result.verdicts.map((v) => ({ ...v, reason: '' })) : result.verdicts,
         reason: result.reason,
         expires: new Date(
           Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),
@@ -723,7 +732,7 @@ export class Ledger {
           {
             actionId: row.action_id,
             tool: row.tool,
-            args: JSON.parse(row.args) as Record<string, unknown>,
+            args: promptArgs(row.tool, JSON.parse(row.args) as Record<string, unknown>),
             decision: row.decision,
             ...(done?.kind === 'action.done' ? { result: outcome.result } : {}),
             ...(done?.kind === 'action.failed' ? { error: outcome.error } : {}),
@@ -913,6 +922,9 @@ export class Ledger {
   }
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);
+  }
+  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
+    return this.approvals.withdraw(approvalId, decision, source, now);
   }
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
     return this.approvals.expiredSince(since, limit);

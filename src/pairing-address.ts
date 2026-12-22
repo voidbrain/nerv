@@ -13,6 +13,17 @@ export function pairingBase(value: unknown): string | undefined {
   }
 }
 
+/**
+ * F-163-T01: a dashboard address another base announced, which goes into a page's CSP header: lowercase host names of
+ * letters, digits and inner hyphens, and at most a plain port, or nothing. No wildcard, separator, credential or path.
+ */
+export function plainHttpsOrigin(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 200) return undefined;
+  if (!/^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[1-9][0-9]{0,4})?$/.test(value))
+    return undefined;
+  return pairingBase(value) === value && !isLoopbackBase(value) ? value : undefined;
+}
+
 /** Whether an address is this machine's loopback (127.x, localhost, ::1): a phone cannot open it. */
 export function isLoopbackBase(base: string): boolean {
   try {

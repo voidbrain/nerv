@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-259-T11",
+  "parent": "F-259",
+  "title": "Claude jobs take an effort level",
+  "goal": "A claude or claude-sdk coding job runs at the chosen effort",
+  "status": "planned",
+  "acceptance": [
+    "Checked 2026-12-22 without starting a job: `claude --help` has `--effort <level>` (low, medium, high, xhigh, max), and the Agent SDK's query options have `effort`. Today buildAgentCommand passes `--model` alone and the SDK runner passes no effort.",
+    "Failing tests first: a coding job carries an optional effort, kept with the job and shown on it; claude gets `--effort`, claude-sdk gets the option, and without one neither is passed, as today. A level the model does not support is refused before the job starts: Claude Code would lower it silently.",
+    "\"Default\" for a job is the CLI's own level, not DEFAULT_EFFORT: the Claude Code docs (code.claude.com/docs/en/model-config, read 2026-12-22) give medium for Opus 5.5 and later, Sonnet 5.5 and later and Haiku 5.5, while DEFAULT_EFFORT has Sonnet at high. A small dated list holds the job defaults; a model not on it says \"default\" with no level.",
+    "OpenCode and Antigravity refuse the field by name: local models have no such level here, and Antigravity's level is part of the model's name (owner's choice, 2026-12-13)."
+  ],
+  "dependsOn": [
+    "F-259-T03"
+  ],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/claude-sdk-runner.ts",
+    "src/coding-job-runner.ts",
+    "src/store.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

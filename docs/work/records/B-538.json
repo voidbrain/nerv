@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-538",
+  "kind": "bug",
+  "title": "NERV's lander gives up on a PR that needs a full test run, and asks for it again and again",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

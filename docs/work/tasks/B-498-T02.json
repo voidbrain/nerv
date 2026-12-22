@@ -9,7 +9,8 @@
     "The owner approves the plan of B-498-T01 and runs it with physical access (a reboot of a live base); the outcome is recorded"
   ],
   "dependsOn": [
-    "B-498-T01"
+    "B-498-T01",
+    "B-498-T04"
   ],
   "resources": [
     "docs/acceptance/**",

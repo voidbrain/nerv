@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-238-T06",
+  "parent": "F-238",
+  "title": "Owner: final acceptance of the River's landing area against the approved drawing",
+  "goal": "Owner: final acceptance of the River's landing area against the approved drawing",
+  "status": "planned",
+  "acceptance": [
+    "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the landers and trains with docs/design/river-v2/matrix-1440.png; press Stack all and compare with compact-1440.png; then on the phone with river-phone.png. Expected: every zone matches",
+    "A PR sent back or a failed train has its return line, as return-lines-1440.png",
+    "Answer in chat: \"landing accepted\", or the zones that differ (each becomes a step)"
+  ],
+  "dependsOn": [
+    "F-238-T04",
+    "F-238-T07",
+    "F-238-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

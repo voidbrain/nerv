@@ -7,7 +7,7 @@ import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { servedHostNames } from './host-check.ts';
-import { tailnetBase } from './pairing-qr.ts';
+import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
@@ -25,7 +25,8 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { defaultAutoUpdatePolicy } from './update-policy.ts';
-import { startAutoUpdateScheduler } from './update-scheduler.ts';
+import { startAutoUpdateScheduler, UPDATE_SCHEDULE_FILE, updateScheduleFile } from './update-scheduler.ts';
+import { newestGreenRevision } from './update-green.ts';
 import { buildInfo, checkRevisionSkew, type BuildInfo } from './build.ts';
 import type { UpdateControl } from './server-update.ts';
 import { clickNamedControl } from './browser-control.ts';
@@ -46,6 +47,9 @@ import { placementEvidence, placementReport } from './placement-report.ts';
 import { backupCommand } from './backup-cli.ts';
 import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
+import { readBasePrinter } from './printer-lan.ts';
+import { answerPrinterPause, askRemotePause } from './printer-control.ts';
+import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
 import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
@@ -93,7 +97,7 @@ import {
 import { composeBrief, gatherBrief } from './brief.ts';
 import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { KajiLink, PRINT_LABELS_FEATURE } from './kaji-link.ts';
+import { KajiLink, PRINT_COLOUR_FEATURE, PRINT_LABELS_FEATURE } from './kaji-link.ts';
 import {
   coordinatorChannelAuthority,
   coordinatorLeaseService,
@@ -105,6 +109,7 @@ import {
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
+  serviceNodeWarning,
   type ServiceHost,
   command as runCommand,
 } from './node-lifecycle-execution.ts';
@@ -662,6 +667,12 @@ try {
                 node: process.execPath,
                 pathEnv: process.env.PATH ?? '',
               }),
+              // B-539: only when the installed service runs a Node that is gone or that a Homebrew upgrade removes.
+              serviceNode: serviceNodeWarning(process.platform, {
+                userHome: homedir(),
+                home,
+                source: serviceSource({ userHome: homedir() }),
+              }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
                 protocol: 1,
@@ -857,6 +868,29 @@ try {
         const servers = native ? [server, native] : [server];
         let stopped = false;
         let aoba: TelegramChannel | undefined;
+        // F-163-T01: the dashboard origin this base announces to the others (the Kaji heartbeat reads it synchronously, so
+        // the resolver, cached for a minute, is asked in the background and its last answer is used).
+        const dashboardResolver = phoneBaseFor(home, config.port);
+        let dashboardOrigin: string | undefined;
+        const refreshDashboard = () =>
+          void dashboardResolver()
+            .then((v) => {
+              dashboardOrigin = v;
+            })
+            .catch(() => {});
+        refreshDashboard();
+        // Whose a tailnet name is, asked of Tailscale at most once a minute.
+        let names: { at: number; value: ReturnType<typeof tailnetNames> } | undefined;
+        runtime.setDashboardOrigin(
+          () => {
+            refreshDashboard();
+            return dashboardOrigin;
+          },
+          () => {
+            if (!names || Date.now() - names.at >= 60_000) names = { at: Date.now(), value: tailnetNames() };
+            return names.value;
+          },
+        );
         runtime.setChannelState(() =>
           aoba ? aoba.channelState() : { mode: 'unavailable', checkedAt: new Date().toISOString() },
         );
@@ -868,6 +902,8 @@ try {
               readPolicy: () => control.readPolicy(),
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
+              newestGreen: (installed) => newestGreenRevision(installed),
+              saved: updateScheduleFile(join(home, UPDATE_SCHEDULE_FILE)),
               notify: (message, options) => runtime.notice(message, options),
               failures: failureTracker(
                 join(home, FAILURES_FILE),
@@ -1055,6 +1091,8 @@ try {
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),
             channel: () => runtime.channelState(),
             onChannel: (id, c) => runtime.notePeerChannel(id, c),
+            dashboard: () => runtime.dashboardOrigin(),
+            onDashboard: (id, origin) => runtime.notePeerDashboard(id, origin),
             onBackup: async (from, date, copy) => {
               try {
                 return storeReceived(home, live().backup, from, date, copy);
@@ -1070,6 +1108,11 @@ try {
               receivePartTransfer(home, live().prints?.accept ?? [], from, body, {
                 lanPrinter: Boolean(live().prints?.printer),
               }),
+            // F-087-T11: how this base's printer is, for the bases it slices and prints for.
+            onPrinterAsk: (from) => answerPrinterAsk(live().prints?.accept ?? [], from, () => readBasePrinter(home)),
+            // F-087-T16: the owner's words from the main base; Runtime and the store check the sender and the words.
+            onPrinterPause: (from, body) =>
+              answerPrinterPause(body, (words, id) => runtime.pausePrinterFor(from, words, id)),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,
@@ -1128,7 +1171,12 @@ try {
                 (base, message) => link.sendPartTransfer(base, message),
                 content,
                 runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
+                runtime.peerHasFeature(pending.base, PRINT_COLOUR_FEATURE),
               ),
+            );
+            runtime.useRemotePrinter(
+              (base) => askRemotePrinter(base, () => link.askPrinter(base)),
+              (base, words, id) => askRemotePause(base, () => link.pausePrinter(base, words, id)),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>

@@ -4,11 +4,12 @@
   "parent": "B-444",
   "title": "Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes",
   "goal": "Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Measure the Windows job's duration on main and PRs (last 20 runs); find which tests run longest on Windows (the cancelled ones: dashboard-accounting, dashboard-poll, core B-003 scheduler); fix the slow tests or split the Windows job; the limit stays a real guard; failing evidence is the 2026-12-17 runs.",
     "Owner 2026-12-17: \"split the Windows job anyway\": the Windows test job runs as 2-3 parallel shards (node --test --test-shard=i/n, or a file split), each with its own time limit about 1.5x its measured time; the required status checks keep their names and results (a final 'windows' job needing all shards), so branch protection does not change; the slow tests are still measured and fixed or recorded.",
-    "2026-12-18 (closing sweep #1920): #1910 merged on green CI (the shard split): marked implemented; left: the next full Windows runs show the three shards under their limits; 5 s RPC flakes after the split are B-444-T03."
+    "2026-12-18 (closing sweep #1920): #1910 merged on green CI (the shard split): marked implemented; left: the next full Windows runs show the three shards under their limits; 5 s RPC flakes after the split are B-444-T03.",
+    "2026-12-22 (sweep #2391): closed: #1910 merged on green CI (run 50161187929); measured over 153 full Windows runs since 2026-12-20 18:00Z: the longest shard jobs took 13.9, 12.9 and 12.0 min against the 23 min job limit and 16 min step limit."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

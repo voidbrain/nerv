@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-541",
+  "kind": "bug",
+  "title": "Harness: check:work calls a later PR that contains this PR's commits an ID clash",
+  "priority": "P3",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

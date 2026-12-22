@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-533-T01",
+  "parent": "B-533",
+  "title": "A check refuses a printer serial number or a private LAN address in docs and tests",
+  "goal": "A check refuses a printer serial number or a private LAN address in docs and tests",
+  "status": "planned",
+  "acceptance": [
+    "A test committed failing first: a file under docs/ or test/ with a value shaped like a printer serial number, or a private LAN address (10/8, 172.16/12, 192.168/16), is refused with its file and line; the message never prints the value.",
+    "Invented examples stay possible: addresses from the documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) and serial numbers that are plainly made up (zeros after the model code) pass. The invented private addresses in today's tests and in docs/acceptance/f087-lan-print-setup.md move to those ranges, or are listed with a reason where a test needs a private address (the egress and remote-inference tests).",
+    "It runs in check:fast and in the pull request checks. Assumption: NERV only; if another repository needs it, 🦺 Harness gets the record first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2388,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

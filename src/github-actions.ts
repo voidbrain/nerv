@@ -86,11 +86,18 @@ export function updateBranch(target: PrTarget, defaultBranch: string): { repo: s
 
 /** The failed runs of this PR at this head: its pull_request runs, or push runs on its branch, in its repository (a
  * cancelled run is left: a newer run superseded it). */
-export function failedRunsFor(runs: readonly unknown[], target: PrTarget, headBranch: string): number[] {
+export function failedRunsFor(
+  runs: readonly unknown[],
+  target: PrTarget,
+  headBranch: string,
+  firstAttemptOnly = false,
+): number[] {
   return runs
     .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
     .filter(
       (r) =>
+        // B-441-T13: a run past its first attempt was re-run once already: never again
+        (!firstAttemptOnly || (r.run_attempt ?? 1) === 1) &&
         r.head_sha === target.head &&
         (r.event === 'pull_request' || (r.event === 'push' && r.head_branch === headBranch)) &&
         (r.head_repository as { full_name?: unknown } | null)?.full_name === `voidbrain/${target.repo}` &&

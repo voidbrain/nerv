@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-260-T02",
+  "parent": "F-260",
+  "title": "Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it",
+  "goal": "Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it",
+  "status": "planned",
+  "acceptance": [
+    "Over one working day with the rule live: how long the queues were held, the waiting count when held and released, and the wait of a check, before and after; a proposal to keep 40 or change queueWaitingChecksLimit goes to the owner with these numbers",
+    "Known before: on 2026-12-22 the count was 63 at 07:49 UTC, and 88 to 91 later the same morning, so with the limit of 40 the queues would have been held each time it was read"
+  ],
+  "dependsOn": [
+    "F-260-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

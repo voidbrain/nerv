@@ -17,7 +17,7 @@ import { homedir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath, readConfig, readToken } from './config.ts';
 import { canonical, ROOT_KEY_FILE } from './kaji.ts';
-import { renderService } from './service.ts';
+import { lifecycleNode, renderService } from './service.ts';
 import { NODE_FLAGS } from './process-client.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
@@ -87,9 +87,10 @@ export function macServiceHost(home: string, source?: string): ServiceHost {
     userHome: homedir(),
     home: resolve(home),
     source: realpathSync(source ?? serviceSource({ userHome: homedir() })),
-    node: realpathSync(process.execPath),
+    node: process.execPath,
     uid: process.getuid(),
   };
+  context.node = lifecycleNode(definition(context));
   if (context.home !== join(context.userHome, '.nerv'))
     throw Error('An additional or legacy profile cannot manage this OS service.');
   requireServiceHome(context.home);

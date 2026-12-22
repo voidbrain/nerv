@@ -1,0 +1,1 @@
+- **Base offer** (`web/src/base-offer.ts`, F-163-T01): when the base that served the page is off, one Bricks `bx-alert` (warn, polite) above the page says which base is off and which is up, with one `bx-button` per base that is up. It never switches by itself. NERV keeps it because it holds only the up check and the words; Bricks draws the alert.

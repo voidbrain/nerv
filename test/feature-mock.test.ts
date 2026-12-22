@@ -121,9 +121,31 @@ describe('F-181-T34 the join: a feature mock and its latest side-by-side screens
         assert.equal(ok.data.accepted, null);
         assert.equal(ok.data.matches, false, 'no owner acceptance yet: it does not match the mock yet');
 
-        step('F-001-T04', { status: 'closed', category: 'owner-check', capabilities: ['evidence-review'] });
+        // B-521: the F-181 shape: a closed decision owner-check never compared the build, the final step is still open
+        step('F-001-T04', {
+          status: 'closed',
+          title: 'Owner: keep the icon row?',
+          category: 'owner-check',
+          capabilities: ['evidence-review'],
+        });
+        step('F-001-T05', {
+          status: 'planned',
+          title: 'Owner: final acceptance against the approved mock (mock-1440.png)',
+          category: 'owner-check',
+          effort: { ownerKind: 'procedure' },
+        });
+        const decided = await get('repo=alpha&record=F-001');
+        assert.equal(decided.data.accepted, null, 'a closed decision owner-check is not the final acceptance');
+        assert.equal(decided.data.matches, false, 'it does not match the mock yet');
+
+        step('F-001-T05', {
+          status: 'closed',
+          title: 'Owner: final acceptance against the approved mock (mock-1440.png)',
+          category: 'owner-check',
+          effort: { ownerKind: 'procedure' },
+        });
         const accepted = await get('repo=alpha&record=F-001');
-        assert.deepEqual(accepted.data.accepted, { step: 'F-001-T04' });
+        assert.deepEqual(accepted.data.accepted, { step: 'F-001-T05' });
         assert.equal(accepted.data.matches, true, 'the owner accepted the build beside the mock');
 
         for (const f of ['F-001-T01', 'F-001-T02']) step(f, { status: 'implemented' });

@@ -7,11 +7,15 @@
   "status": "implemented",
   "acceptance": [
     "Builds on F-191-T01 (src/stall-watch.ts) and B-435-T04, not beside them: the 'idle' stall and the stuck card name, per queue that is on with a batch to run and no job for 10 minutes, the supervisor's own wait reason (PR limit, repository held, prerequisite, unreleased dependency, card waiting, update uncertain, disk), since when, and what NERV is doing about it; the same per-queue health is served by GET /api/queues/health. 2026-12-17's notice at 08:02 listed 30 waiting steps with no cause. Failing test first for each 2026-12-17 cause. The River view of it is B-441-T06.",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1897, #1900, #1903 merged on green CI and are in the live install; left: the disk and unreleased-dependency causes are set by nothing yet (B-440 and a supervisor release wait), so not every 2026-12-17 cause is named."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1897, #1900, #1903 merged on green CI and are in the live install; left: the disk and unreleased-dependency causes are set by nothing yet (B-440 and a supervisor release wait), so not every 2026-12-17 cause is named.",
+    "2026-12-22 (sweep #2391), kept implemented: the disk cause is now set (src/queue-supervisor.ts); missing: the release cause, still set by nothing: an unreleased dependency is named only on the stuck card."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/queue-supervisor.ts",
+    "src/queue-store.ts",
+    "test/queue-stuck-card.test.ts",
+    "docs/work/tasks/B-441-T01.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,6 +37,10 @@
   "category": "code",
   "prs": [
     {
+      "pr": 2395,
+      "note": "finished after the sweep of 2026-12-22"
+    },
+    {
       "pr": 1897,
       "note": "record"
     },
@@ -47,6 +55,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

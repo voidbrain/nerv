@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-535",
+  "kind": "bug",
+  "title": "The River's now line jumps when the past, the trains or a refresh arrive",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

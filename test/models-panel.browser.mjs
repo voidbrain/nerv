@@ -40,6 +40,17 @@ async function choose(evaluate, index, value) {
   await new Promise((done) => setTimeout(done, 100));
 }
 
+/** B-525: Off is the first option of the open Consultant picker in every sort (as listed, A-Z, strongest). */
+async function offFirst(evaluate, off) {
+  const picker = 'nerv-models-panel [data-role="consultant"]';
+  for (const sort of [0, 1, 2]) {
+    await evaluate(`document.querySelectorAll('${picker} .bx-combobox-sort-btn')[${sort}].click()`);
+    await new Promise((done) => setTimeout(done, 150));
+    const first = `document.querySelector('${picker} [role="option"] .bx-listbox-label')?.textContent.trim()`;
+    assert.equal(await evaluate(first), off, `${off} first with sort button ${sort}`);
+  }
+}
+
 test(
   'F-161-T02 join: Models panel groups, filters, sorts strongest first, saves roles and pilots, refuses missing models, passes axe and mobile width',
   { timeout: 180000 },
@@ -347,6 +358,7 @@ test(
           `document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]').length === 10`,
           5000,
         );
+        await offFirst(evaluate, 'Off');
         const haikuHint = await evaluate(
           `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].find(n => n.textContent.includes('claude-haiku-5-5'))?.querySelector('.bx-listbox-description')?.textContent`,
         );
@@ -428,6 +440,12 @@ test(
         await choose(evaluate, SELECT.lang, 'it');
         await choose(evaluate, SELECT.theme, 'simple');
         assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Modelli');
+        await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
+        await until(
+          `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Spento')`,
+          5000,
+        );
+        await offFirst(evaluate, 'Spento');
         await evaluate(`document.querySelector('nerv-models-panel [data-pilot="printer"] input').focus()`);
         await until(
           `document.querySelectorAll('nerv-models-panel [data-pilot="printer"] .bx-listbox-group-heading').length >= 1`,

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-497-T06",
+  "parent": "B-497",
+  "title": "Failing test first: the other owner cards show no words a model wrote as if NERV had checked them",
+  "goal": "Failing test first: the other owner cards show no words a model wrote as if NERV had checked them",
+  "status": "planned",
+  "acceptance": [
+    "Each card below is refused, bound or marked as the model's own words, one failing test each: bambu.handoff (printerName, printTimeText, amsMapping, sourceFile and the rest are free text); kaji.run with any other tool (its arguments are read only on the other base, after the card), an action the named base does not offer included (prlnter.start, printer.starl, printer.start-: refused before a card, from that base's own offers); every tool whose argument names are checked only when it runs, so an extra argument such as note reaches the card (memory, docs, pilots, gmail.send, desktop.record, coding, solution, queue and github tools); coding.install_package (why comes from the job's agent); a seat's own words in 'Reject limit reached (casper: ...)' and in the verdicts of every card but printer.start. Text the owner is asked to approve as text (a mail, a memory, a document, a job prompt) stays on its card."
+  ],
+  "dependsOn": [
+    "B-497-T03"
+  ],
+  "resources": [
+    "src/store-sorties.ts",
+    "src/ledger.ts",
+    "src/telegram.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

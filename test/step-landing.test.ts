@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { LandingZoneReader } from '../src/landing-zone.ts';
 import { makeServer } from '../src/server.ts';
-import { batchLanding, landingParts } from '../src/batch-landing.ts';
+import { batchLanding, landingParts, stepPrLine } from '../src/batch-landing.ts';
 import { prLandings, stepLandings, type PrLanding } from '../src/step-landing.ts';
 import { messages } from '../web/src/i18n.ts';
 import { Store } from '../src/store.ts';
@@ -352,5 +352,39 @@ describe('F-238-T02 a batch card: its steps finished apart from its landing', ()
     assert.deepEqual([l.finished, landingParts(l, words('en'))], [true, ['1 merged']]);
     // A step of another repository matches only its own repository's PR.
     assert.equal(batchLanding([{ step: 'beta:F-002-T01', state: 'done', pr: 12 }], prs), null);
+  });
+});
+
+describe("F-238-T03 a tick's hover: the step's PR and its state", () => {
+  const pr = (status: PrLanding['status'], checks = { passed: 9, total: 14 }): PrLanding => ({
+    repo: 'alpha',
+    number: 18,
+    status,
+    checks,
+    failed: [],
+    mergedAt: null,
+    train: null,
+  });
+
+  it('names the PR and its state in English and Italian', () => {
+    const said = (
+      ['pending', 'green', 'draft', 'failed', 'conflict', 'behind', 'closed', 'merged', 'fork'] as const
+    ).map((status) => [stepPrLine(18, pr(status), messages.en), stepPrLine(18, pr(status), messages.it)]);
+    assert.deepEqual(said, [
+      ['PR #18: checks 9/14', 'PR #18: controlli 9/14'],
+      ['PR #18: checks passed', 'PR #18: controlli superati'],
+      ['PR #18: sent back', 'PR #18: da rifare'],
+      ['PR #18: checks failed', 'PR #18: controlli falliti'],
+      ['PR #18: in conflict', 'PR #18: in conflitto'],
+      ['PR #18: behind main', 'PR #18: indietro rispetto a main'],
+      ['PR #18: closed unmerged', 'PR #18: chiusa senza unione'],
+      ['PR #18: merged', 'PR #18: in main'],
+      ['PR #18: from a fork', 'PR #18: da un fork'],
+    ]);
+  });
+
+  it('says checks waiting before a PR has any, and only the PR when it was not read', () => {
+    assert.equal(stepPrLine(18, pr('pending', { passed: 0, total: 0 }), messages.en), 'PR #18: checks waiting');
+    assert.equal(stepPrLine(18, undefined, messages.en), 'PR #18');
   });
 });

@@ -31,7 +31,7 @@ Every command validates before writing and updates the running service without a
 
 - **S² (local):** any loopback OpenAI-compatible endpoint (Ollama `11434/v1`, LM Studio `1234/v1`).
 - **Keep the model warm:** every local call asks Ollama to keep that model loaded for `models.local.keepAlive` afterwards (default `30m`; from `1m` to `24h`, for example `"keepAlive": "2h"` next to `model`), so the next reply after a pause does not wait for the model to load. `"alwaysLoaded": true` keeps it loaded until Ollama stops. Memory warning (the dashboard's Keep loaded note says the same): *Always keeps the model in memory until Ollama stops (about 16 GB for gemma4:26b), taking it from virtual machines and image runs.* Both are in the dashboard Settings. During an image run NERV loads nothing on its own (below). Why and how: [keep the local model warm](../decisions/keep-model-warm.md).
-- **Umbilical (cloud):** Claude (defaults to `claude-opus-5-5`; a role or a queue may also pick `claude-haiku-5-5`, `claude-sonnet-5-5` or `claude-opus-5-6` by full name, F-259). Only Misato may use cloud; Casper always stays local because it inspects action arguments.
+- **Umbilical (cloud):** Claude (defaults to `claude-opus-5-6`, which is also what the short name `opus` means; a role or a queue may also pick `claude-haiku-5-5`, `claude-sonnet-5-5` or `claude-opus-5-5` by full name, F-259; a `config.json` that names a model keeps it). Only Misato may use cloud; Casper always stays local because it inspects action arguments.
 - `npm start -- ask "text"` uses S² only; `npm start -- ask --cloud "text"` uses Claude. NERV never falls back to cloud when S² is down.
 - After manual edits to `config.json` or `anthropic-key`, run `npm start -- reload`.
 

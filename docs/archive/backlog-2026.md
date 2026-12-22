@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 3 | 23 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 3 | 34 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -16944,6 +16944,404 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+## Closed 2026-12-22
+
+### B-397
+
+**The List's dependency lines hug the rows' right edge and read as extra stacked borders**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #1697 merged 2026-12-15 on green CI; test/workshop-list-layout.test.ts; pictures docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png (en, it, Simple, Eva; axe clean).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the right edge of the rows shows 2 or 3 offset outlines. They are the B-238 dependency lines in the gutter: drawn in the border colour, their first lane only 8 px from the row edge with 4 px corners, so they look like stacked card borders cut off. |
+| **Reproduce** | Workshop, Steps, List layout with lines on and every step shown: the lines beside the first rows look like borders |
+| **Check** | B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1697 merged 2026-12-15 on green CI; test/workshop-list-layout.test.ts; pictures docs/acceptance/b397-t01-list-lines-2026-12-22-1440.png and b397-t01-list-lines-2026-12-22-390.png (en, it, Simple, Eva; axe clean). 2026-12-14: opened; first step B-397-T01. 2026-12-14: B-397-T01 implemented (owner screenshots of the Workshop List, Select mode); real screenshots dark and light in the PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-219
+
+**CI flakes: an axe contrast check on the evaluation page, and an empty Node coverage file, fail green code**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #1326 and #1503 merged on green CI; 21 full Linux test runs in a row passed all four coverage shards at the first try on 2026-12-21, and no empty coverage file failed any of 159 runs since 2026-12-20 (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | CI on NERV#1043 (records only) failed twice on main's code, on two different checks: (1) Angular bilingual browser acceptance, test/evaluation.browser.mjs "waiting flow accessibility": axe color-contrast on `div[title="Victory"] > .he[lang="he"][dir="rtl"]` (main passed the same test an hour earlier, so likely measured mid-transition); (2) on the rerun, test:coverage exited 1 with 0 of 2005 tests failing: "Could not report code coverage. ERR_OPERATION_FAILED: coverage file is empty" (a Node coverage-writer race). |
+| **Reproduce** | Run 47409117291 (NERV#1043): first attempt, validate › Angular bilingual browser acceptance; second attempt, validate › Run npm run test:coverage. |
+| **Check** | B-219-T01 (contrast) and B-219-T02 (coverage file): each cause found and fixed with a test that fails without the fix (or the contrast fixed for real if it is not a timing issue); 20 consecutive green CI runs of both steps. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1326 and #1503 merged on green CI; 21 full Linux test runs in a row passed all four coverage shards at the first try on 2026-12-21, and no empty coverage file failed any of 159 runs since 2026-12-20 (sweep #2391). 2026-12-11: B-219-T02 implemented (Queue B, batch 9): the empty coverage file comes from a child killed (SIGKILL) between opening and writing its coverage (run 48776693259: named 11:58:18, still empty at 12:00:25); test/fixtures/coverage-guard.ts, preloaded by test:coverage, removes such a file once its process is gone and names it; a live writer’s file is kept. Next: 20 green CI runs of the coverage step. 2026-12-09: B-219-T01 implemented (Queue B, batch 4), 𖣂 NERV#1326. Cause: both. axe measured mid-transition (`.snode` has `transition:.15s`; the apt node goes from running to waiting, and #27150c lies between the running tint #2b160b and panel2 #09090d), and the running tint itself was below AA: `.snode.on` mixed 14% accent into panel2, so the node's Hebrew name (kanji) read 4.17 to 4.42 in the five Eva and Simple dark palettes, and its labels (muted) 4.19 to 4.48 in light ones. The first commit measures kanji, muted, title and text on that tint in all 20 palettes (test/dashboard.test.ts, the share read from the stylesheet) and fails; the fix lowers the tint to 8%, the largest share that passes everywhere. Both ends of the transition now pass, so any mid-transition frame does too. The running node is visibly less orange: a visual check stays open. The coverage-file half is split to B-219-T02 (likely cause to test: a Runtime's child processes exit after their parent's IPC closes and write their V8 coverage file while the runner reads the folder; Node's readCoverageFile throws on an empty file). Next: B-219-T02; 20 green CI runs. 2026-12-06: the evaluation page's Victory contrast (4.42, #ff0033 on #27150c) failed again on 𖣂 NERV#1179 (job 146093851482), with 7 PRs in CI at once; B-219-T01 covers it. 2026-12-04: recorded from NERV#1043's CI. Next: B-219-T01. Estimates before the JSON migration (F-190-T01): 🟢 Small, 2026-12-04 at agent speed: 2 h agent (T01). Not a measurement. PR / evidence: Run [47409117291](https://github.com/voidbrain/nerv/actions/runs/47409117291); [#1195](https://github.com/voidbrain/nerv/pull/1195); [#1326](https://github.com/voidbrain/nerv/pull/1326) 2026-12-11: again on merge train #1499 (#1497 + #1498, run 48776693259): validate failed with 0 of 2463 tests failing, "coverage file is empty"; the lander split the train and re-ran both, about 20 minutes lost. With trains now the default, each occurrence fails every PR in the train: B-219-T02 matters more.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
+
+</details>
+
+---
+
+### B-262
+
+**The Windows worker-link test still loses its connection**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #1791 merged on green CI (run 49620792151); 25 full Windows runs in a row without the failure on 2026-12-21 (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-08: `test/worker-link-admission.test.ts:182` (F-014 cancellation during planning) fails on the Windows CI job with "Worker connection lost; result may be unknown" in 11 of the 30 most recent failed CI runs, e.g. #1248 on 2026-12-07, which touches no worker code. B-076-T05 and B-118-T02 addressed this file and are closed. |
+| **Reproduce** | Windows CI only; not reproduced locally yet. |
+| **Check** | `B-262-T01`: a measured reproduction or a failing test first; the cause recorded; ten Windows CI runs without it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1791 merged on green CI (run 49620792151); 25 full Windows runs in a row without the failure on 2026-12-21 (sweep #2391). 2026-12-15 (Queue NW, branch `queue/nw-1215`, [#1791](https://github.com/voidbrain/nerv/pull/1791)): B-262-T01 implemented. Measured: in the 60 most recent failed CI runs (2026-12-12 to 12-15, 25 with a failed windows job) "Worker connection lost" (line 182) no longer appears; this file failed once, differently: CI run 49538434262 (2026-12-15), `F-014: source Spear sends signed cancellation while delivery is in flight` (line 235), `Worker condition timed out` waiting for the second `kaji.result` after `release()`, with 1 s nervous-call stalls in its output (`kaji.outboxDone 1058ms`). Cause, in the test: its outbox delivery (`f.main.run(base, i, 5000)`) is held by the gate while the stand-down runs; when the stand-down takes over 5 s the delivery times out, the outbox row is already done, and no terminal observation is ever recorded. Reproduced on macOS: the gate held 5.5 s fails the same way, 4 s passes. Fix: the test's delivery budget is 20 s (serve gives `MODEL_TIMEOUT_MS * 2`); the test now holds the gate 5.5 s on every host. The failing test (3f6a82830) and the fix (15c58b5f2) are separate commits; the fix changes the test's own budget line, since the cause was the test's budget, not product code. The planning-cancellation test (line 182) has the same 5 s budget on its held run; not changed, as it has not failed that way. Windows runs: see the next note. 2026-12-14 (Queue N4, #1725): B-262-T01 not started: the failure shows only on the Windows CI job, which runs only on pull requests and `main`, and no pull request may be opened during the PR freeze; a looped reproduction needs a PR or a manual Windows run. 2026-12-08: recorded; B-262-T01 next. 2026-12-15 (queue/ci-1215): not reproduced. The failed-job logs of the 50 most recent failed CI runs (2026-12-14 14:09 to 2026-12-15 01:19 UTC; 21 of them with a failed windows job) contain no "Worker connection lost" and no B-046 heartbeat verdict from this file; their Windows failures are other tests (B-102 user-text IDs, coding-job tests). B-262-T01 stays planned: its reproduction needs the Windows runner (the test in a loop there), which this queue does not run. Estimates before the JSON migration (F-190-T01): 🟢 Small, 2026-12-08 at agent speed: 2 h agent (T01). Not a measurement. PR / evidence: #1251 (records)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-07 |
+| Verification | Pending |
+| Reviewed | 2026-12-07 |
+
+</details>
+
+---
+
+### B-347
+
+**The Timeline session-cards test depends on the day and hour it runs**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #1558, #1561 and #2326 merged on green CI (run 50908520332); 29 of 29 browser-extended-1 jobs green since. No review: the record changed only browser tests and their clock fixture (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | test/timeline-session-chips.browser.mjs (B-297) reads the real clock: the forecast (web/src/timeline-view.ts, now = Date.now(); src/forecast.ts sessionAt) puts the fourteen owner checks in one 19:00 session a day from the next session on, and the Timeline's week view shows only the current week. After Saturday 19:00 only Sunday's session is left in the week, so the wait for >= 2 session cards times out (en and it) until Monday, blocking every NERV PR (PR #1556, CI run 49022982805; main green before 19:00 UTC Sat 12 Dec). |
+| **Reproduce** | On a Saturday after 19:00 (or a Sunday), npm run build, then node --test test/timeline-session-chips.browser.mjs: both cases time out on the >= 2 session cards wait. |
+| **Check** | The test pins the page's clock to a fixed Monday morning and passes on any day and hour, with the same >= 2 cards and layout assertions. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1558, #1561 and #2326 merged on green CI (run 50908520332); 29 of 29 browser-extended-1 jobs green since. No review: the record changed only browser tests and their clock fixture (sweep #2391). 2026-12-22 (#2391): B-347-T03 closed, so all steps are. No review: the record changed only browser tests and their clock fixture (the src/ files in #1561 are F-185-T24's). 2026-12-21: reopened with B-347-T03. PR #2280 CI run 50828599075, browser-extended-1: 'the plan column's Unplanned zone, drag to a day and Assign to… (en)' failed at test/workshop-river-assign.browser.mjs:161, 'the second owner step is kept too': T02 made the test wait for the first card's save, but after Assign to… it reads the forecast settings as soon as the card leaves Unplanned, before the page's second save reaches the server (the same race). #2280 changes only the queue PR cap and nothing the River or the forecast settings read; no other failed CI run of 19–21 Dec shows it. Treated as a flake there and rerun once; the fix is T03. 2026-12-14 (Workshop bug batch): B-347-T01 implemented: #1558 merged 2026-12-12 21:32 UTC; on main the test starts the page clock on Monday 7 Dec 2026 08:00 UTC (PIN_CLOCK), and passed locally in en and it on Monday 14 Dec 14:51 CET. 2026-12-12: opened; first step B-347-T01; fix in PR #1558. 2026-12-12: other browser tests at risk (recorded, not fixed here): they read the real clock and expect sessions or nights in the current week or relative to today. - test/workshop-river.browser.mjs: waits for a night and a session card in the Timeline's week (lines ~566, ~695-702); with nothing left in the week (Sunday after 23:00) it would time out. - test/workshop-river-assign.browser.mjs: drags onto "a later day the calendar shows (today when the week ends today)", days from new Date(). - test/workshop-turn-sessions.browser.mjs, test/workshop-keep-time.browser.mjs, test/workshop-missed-session.browser.mjs: owner sessions at 19:00 from the real clock. - test/timeline-days-off.browser.mjs: picks the first day of the current calendar view. - test/dashboard-dates.browser.mjs: accepts today or the day before, around midnight. 2026-12-13 (Queue A batch 51): B-347-T02 implemented (PR #1561). test/fixtures/clock.mjs pins one clock (Monday 7 Dec 2026 10:00 UTC, ticking) in the test process, which runs the server, in the page (Page.addScriptToEvaluateOnNewDocument) and in workshop-river's queue CLI child (--import); the seven tests use it, assertions unchanged. Before it, on Saturday 12 Dec 22:50 Rome, workshop-river-assign failed in en and it, and workshop-river failed with the machine clock simulated on Sunday 23:30. workshop-river-assign also read the server before the page's save reached it (the page shows the card placed first): it now waits for the save, then asserts as before. Evidence: each of the seven passed under TZ Europe/Rome, UTC and America/Los_Angeles with the machine clock simulated (node and Chrome) on Saturday 12 Dec 22:00 and Sunday 13 Dec 23:30: 42 of 42 runs.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-419
+
+**Browser tests read the machine's real usage store: header rings make dashboard axe undecided on the Mac**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #1784 merged on green CI (run 49610638611); needs-panel.browser.mjs passed 3 of 3 on the owner's Mac on 2026-12-15 (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | test/needs-panel.browser.mjs (evals/suite.json, browser-workshop-e) fails on the owner's Mac on main 02fa35fc9, en and it: axe lists the header usage rings' bx-ring-meter .text letters as undecided colour contrast. The rings show only because makeServer reads the harness work-usage store from the real home (~/.local/state/project-harness/work-usage) when a test passes no usageStore; CI has no snapshots, so no rings and the test passes there. axe cannot decide a one-letter text (test/usage-rings.browser.mjs already accepts bx-ring-meter and measures the letters with textContrast). Not a Bricks bx-ring-meter defect. Found reviewing #1773, which did not cause it. |
+| **Reproduce** | With allowance snapshots in ~/.local/state/project-harness/work-usage/allowances, npm run build then node --test test/needs-panel.browser.mjs: axe undecided on bx-ring-meter .text in nerv-dashboard |
+| **Check** | Browser tests never read the machine's own usage store; needs-panel.browser.mjs passes on a Mac with snapshots; the axe check is not weakened |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #1784 merged on green CI (run 49610638611); needs-panel.browser.mjs passed 3 of 3 on the owner's Mac on 2026-12-15 (sweep #2391). 2026-12-15: opened; first step B-419-T01. 2026-12-15: cause. Since B-404-T01 (4b41e6518, landed in train #1756 via #1749, 2026-12-15) readAllowances reads the real store's wrapped snapshots, so on the Mac the header rings appear in every dashboard test that passes no usageStore (needs-panel, and likely coming-up, dashboard-shell, sorties-panel, workshop-top). CI's browser-extended job runs only on frontend changes and has an empty store, so it stays green. axe puts a one-letter text in `incomplete` by design; the rings' letters are already measured by textContrast in test/usage-rings.browser.mjs. Fix: the browser fixture (test/fixtures/browser.mjs) sets NERV_WORK_USAGE_STORE to an empty throwaway folder, so no browser test reads this machine's own usage data; the axe check is unchanged. No Bricks record: bx-ring-meter is not at fault. 2026-12-15: B-419-T01 implemented in [#1784](https://github.com/voidbrain/nerv/pull/1784): failing test first (3f3df83b2, test/browser-usage-isolation.test.mjs), fix c4d1cfe21. On the owner's Mac test/needs-panel.browser.mjs failed 2 of 3 with the old fixture (axe undecided on bx-ring-meter) and passes 3 of 3 with the fix; coming-up, dashboard-shell, sorties-panel and usage-rings browser tests pass. Verification: #1784 merged on green CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-459
+
+**Workshop River browser test: axe colour contrast comes back undecided on overlapped River elements in CI**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2273 merged on green CI (run 50776574359); 17 browser-extended-2 jobs in a row without the failure (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-18, #1951's browser-extended-2 job: test/workshop-river-unbatched.browser.mjs failed because axe reported color-contrast as incomplete (undecided) on River elements another element overlaps. The PR changes no web code and the test passes locally after a build (2/2). Different from B-419 (Mac usage store) and B-435. |
+| **Reproduce** | Run browser-extended-2 in CI on a branch with no web changes: workshop-river-unbatched sometimes fails on undecided color-contrast. |
+| **Check** | The overlapping element is named (a sticky header, a tooltip, a band) and the test waits for a settled layout or scrolls the element clear before axe, or the River stops overlapping it; ten CI runs of browser-extended without the failure; no axe rule disabled |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2273 merged on green CI (run 50776574359); 17 browser-extended-2 jobs in a row without the failure (sweep #2391). 2026-12-19: 2026-12-19: another River browser flake: the ⋯ menu test failed on #2011 (en) and on the train of #1994/#1986/#1991/#1993 (it), green on re-run. Listed with the night's other flakes on B-444. 2026-12-18: opened; first step B-459-T01. 2026-12-21: the overlapping element is bx-river's `.bx-rv-lines` SVG (absolute, inset 0, over every River text), undecided locally too and accepted by the test as `bx-river`. In CI the lines reroute while axe runs, axe names a text `:root > …`, and `axeRun` resolved that to the context outside `bx-river`. #2273: `axeRun` matches accepted scopes by the element axe measured (`elementRef`), and the test waits for the lines to hold still. Left: ten CI runs of browser-extended without the failure.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### B-464
+
+**A design-doc queue job ends with no owner-check step for the document it wrote**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: B-464-T01 (#2149) and B-464-T02 (#2341) merged on green CI (run 50914464199) (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | A queue job whose step writes a design document finishes without adding an owner-check step, so the owner's review of the document is tracked nowhere and the step can close unreviewed. |
+| **Reproduce** | Run a queue job on a design-document step; read the record's steps after it ends: no owner-check step. |
+| **Check** | A job that writes a design document leaves an owner-check step naming the document and its PR (category owner-check); failing test first across the job end and the task files. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: B-464-T01 (#2149) and B-464-T02 (#2341) merged on green CI (run 50914464199) (sweep #2391). 2026-12-19: opened; first step B-464-T01. 2026-12-20: B-464-T01 implemented on the job branch (queue 1, batch 138): `src/design-doc-check.ts` and the job end in `src/coding-job-runner.ts`; failing tests first in `test/design-doc-check.test.ts` and `test/design-doc-owner-check.test.ts`. The step names the document and the job branch; the PR does not exist when the job ends, so its number is added to the step's prs with the PR. The git-fixture test could not run in the job sandbox (git init is refused there); CI runs it. 2026-12-20: PR #2149 review fixes. The job-end test failed on Linux and Windows because NERV's commit of the owner-check step had no committer identity there (macOS guesses one); the fixture repository now names one, the tests assert no owner-check failure was notified, and the absence test also shows a positive case. A step NERV could not commit was left as an untracked file that the next run's `git add .` took; it is now removed (new failing test first). The PR part of the Check: the step names the document and the job branch when the job ends, since the PR does not exist yet. Naming the PR is what B-467-T04 (#2155, `namePrInSteps`) does after NERV opens it, but only in the job's own step; extending it to the owner-check step is B-464-T02, after B-467-T04 lands. 2026-12-21: B-464-T02 implemented on the job branch (queue 1, batch 246): `preparePrNaming` in src/coding-job.ts also names the PR in the owner-check steps the pushed branch adds or changes whose `dependsOn` holds the job's step, in the same commit as the job's own step (also when the job's step already names the PR). Failing test first: test/coding-job.test.ts (B-464-T02), committed alone before the fix. Its git fixtures could not run in the job sandbox (`git init` is refused there), so the test was not seen failing or passing here; CI runs it. The PR number goes into this step's prs when NERV opens the PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### B-504
+
+**Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2333 merged on green CI (run 50934652047) (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | src/usage-allowance.ts NO_LIMIT_RUNNERS gives provider 'qwen' reason 'local' (B-439-T04), shown as 'local, no quota' (web/src/i18n.ts usNoQuota). The owner uses the Qwen cloud Essential plan (F-232-T02: Qwen Code with the owner's Qwen cloud plan first), which has limits; the bar says there is none. |
+| **Reproduce** | Open the header usage bar: the Qwen segment reads 'local, no quota'. |
+| **Check** | The Qwen segment names the cloud plan and its limit kind ('unknown' until F-232-T02 reads its usage), never 'local, no quota' while the runner is the cloud plan; a failing test first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2333 merged on green CI (run 50934652047) (sweep #2391). 2026-12-21: opened; first step B-504-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-511
+
+**River past: every queue batch shows under Not in a train: a step done by a job keeps no PR, NERV opens it later**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2294 merged on green CI (run 50808284160); seen on the live River on 2026-12-22 (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | src/batch-river.ts riverPast puts a past batch under the landed train that carried most of its steps' PRs, read from queue_steps.pr. A queue job marks its step done (queue_progress) before its PR exists: NERV opens the PR later, from the owner's coding.push_pr card, on the job's branch `coding/<jobId>`, and nothing writes that PR number back to the step. On the live service (2026-12-21, v1.1686) every past step of Q-01·155…168, Q-02·104…111, Q-03·27…29 and Q-04·6/7 had pr null, so each batch showed under "Not in a train" although trains #2266 (#2253, #2238), #2270 (#2258, #2264) and others carried their job PRs (B-491-T01's job b-491-t01-bbf4687c opened #2238). |
+| **Reproduce** | Let a queue job finish its step, approve its PR card, and let a train land the PR: the River's past still lists the batch under "Not in a train". |
+| **Check** | When coding.push_pr opens a PR on a queue job's branch, that job's step names the PR (a PR the step already names is kept), so riverPast finds its train; a failing test first across the executor and the queue store. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2294 merged on green CI (run 50808284160); seen on the live River on 2026-12-22 (sweep #2391). 2026-12-21: opened while checking F-181-T31 on the live River; first step B-511-T01. Rows written before the fix keep pr null; the River's past covers one day, so they leave it within a day. 2026-12-21: considered finding the PR at read time (queue_jobs branch coding/<jobId> matched to the Landing zone's PRs) so old rows work too; not taken: it keeps two sources for a step's PR and the Landing zone reads only the last 30 PRs per repository. Records PR #2296; fix in #2294 (first opened under the number B-509, which #2282 already uses).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-518
+
+**NERV Bricks pin pointed at a pruned prerelease tarball; npm ci broke repo-wide; reconcile to the npm release**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2325 merged on green CI (run 50901119366). Review: design-reviewer, fresh context, after the merge: code sound, record corrections made in #2342 (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | NERV's `main` pinned `@voidbrain/bricks` in `package.json` to the Bricks next build `https://github.com/voidbrain/bricks/releases/download/next-1d3ba61/voidbrain-bricks-0.38.0.tgz`. That GitHub prerelease was pruned and now returns 404, so `npm ci` fails on every CI runner (the Windows shards fail; local installs break too). This blocked all NERV landing. The pin was a `next-<sha>` prebuild on top of Bricks 0.38.0 (commit 310cf2126, F-181-T50), adopted after the npm release `^0.38.0` had already been in place (commit 943493ec7). Per `tools/check-bricks-pin.mjs` a `next-<sha>` tarball is only a ≤3-day interim; the reconcile is to adopt the published npm release range `^x.y.z`. |
+| **Reproduce** | On `main` before this fix, run `npm ci` (any runner): npm resolves `@voidbrain/bricks` from the pruned GitHub tarball URL in `package-lock.json` and fails with a 404. |
+| **Check** | `package.json` pins `@voidbrain/bricks` to the npm release range `^0.39.0`; `package-lock.json` resolves it from `https://registry.npmjs.org/...` (not the GitHub tarball). `npm ci` succeeds. `npm run build`, `npm run typecheck`, `npm run check:bricks-pin` and `npm run check:fast` pass on the npm 0.39.0 release. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2325 merged on green CI (run 50901119366). Review: design-reviewer, fresh context, after the merge: code sound, record corrections made in #2342 (sweep #2391). 2026-12-21: the first fix pinned `^0.38.0` (the version the dead prebuild carried). CI then failed the River browser test that waits for `bx-meter.bx-rv-train-jobs`: F-181-T50 on `main` uses the segmented `bx-meter` (bricks#538, F-033-T40), which shipped only in Bricks 0.39.0, not in 0.38.0. Bricks 0.39.0 was published to npm the same evening (bricks#574), so the pin is `^0.39.0`, resolved from the npm registry: a durable release, not another prunable next-build. B-518-T01 done by #2325 (category code). 2026-12-21: on `^0.39.0` CI failed the touch variants of `test/workshop-list-controls.browser.mjs` (the `wg-menu` tooltip never showed). Bricks 0.39.0 carries F-033-T39, a deliberate change NERV asked for in B-356-T01: `bx-icon-button` shows its tooltip on hover and keyboard focus, never on focus by script. The test now focuses the button and sends a key-up, as Bricks' own e2e does; what it checks (B-398, B-402) is unchanged. Done by #2325. 2026-12-21: Review: design-reviewer (Opus, fresh context), retroactive after #2325 merged (missed before merge), CHANGES on records only, posted on #2325; code and test sound. B-518-T01's wrong facts (no prebuild-only API, latest 0.38.0, bricks#513) corrected. B-518 may close.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-524
+
+**A job's first npm check fails with a missing package: its worktree starts without node_modules**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2346 merged on green CI (run 50919519978) (sweep #2391).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-21, 508 queue-job transcripts over 14 days: npm run check:fast failed 279 of 625 runs, 95 of them at check:gauntlet-ledger with Cannot find package '@voidbrain/gauntlet-protocol' (ERR_MODULE_NOT_FOUND), still daily (12-19 28, 12-20 10, 12-21 14). Cause: NERV creates a job's worktree with git worktree add and installs nothing, so node_modules does not exist; check:gauntlet-ledger is simply the first check in check:fast that imports a package. In all 96 such errors the job had not yet run npm ci --offline --ignore-scripts; after it, the same check passed. Each costs the job a turn, about 1.6k tokens of error output and a misleading package name. |
+| **Reproduce** | Start a coding job on NERV; in its fresh worktree (no node_modules) run npm run check:fast before npm ci --offline --ignore-scripts: it stops at check:gauntlet-ledger with Cannot find package '@voidbrain/gauntlet-protocol'. |
+| **Check** | A failing test first: in a worktree whose lockfile lists packages and that has no node_modules, the job command guard refuses npm test and npm run with one line that says to run npm ci --offline --ignore-scripts first, and allows them once node_modules exists; the job rules say the worktree starts without node_modules. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2346 merged on green CI (run 50919519978) (sweep #2391). 2026-12-21: opened; first step B-524-T01. 2026-12-21: B-524-T01 implemented (branch fix/b-524-t01-job-install): failing test committed first (test/job-commands.test.ts, "B-524"), then the job command guard refuses npm test and npm run in a worktree whose lockfile lists packages and that has no node_modules, naming npm ci --offline --ignore-scripts, and the job rules say the worktree starts without node_modules. Chosen over NERV installing at job start: that npm ci would run outside the job sandbox, and it would install in jobs that never run a check. Test: test/job-commands.test.ts (B-524).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 

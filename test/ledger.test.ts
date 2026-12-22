@@ -370,13 +370,15 @@ test('REST lists approval cards and applies a decision once without exposing the
         fetch(base + '/api/approvals/' + approvalId, { method: 'POST', headers, body: JSON.stringify({ decision }) });
       assert.equal((await decide('yolo')).status, 400);
       assert.deepEqual(await (await decide('approve')).json(), { decision: 'approve' });
-      assert.deepEqual(await (await decide('reject')).json(), { decision: 'approve' });
+      assert.deepEqual(await (await decide('approve')).json(), { decision: 'approve' });
+      // B-536: nothing ran under that approval yet, so a Reject withdraws it (before, it was answered `approve`).
+      assert.deepEqual(await (await decide('reject')).json(), { decision: 'reject' });
       const events = (await (
         await fetch(base + `/api/sorties/${sortie}/events?after=0&limit=50`, { headers })
       ).json()) as { kind: string }[];
       assert.deepEqual(
         events.map((e) => e.kind),
-        ['sortie.opened', 'ballot', 'approval.requested', 'approval.approve', 'grant.issued'],
+        ['sortie.opened', 'ballot', 'approval.requested', 'approval.approve', 'grant.issued', 'approval.reject'],
       );
       assert.ok(!JSON.stringify(events).includes('grantId'), 'grant IDs never leave the scheduler process');
       assert.equal((await fetch(base + `/api/sorties/${sortie}/events?limit=500`, { headers })).status, 400);

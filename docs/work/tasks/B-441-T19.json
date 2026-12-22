@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-441-T19",
+  "parent": "B-441",
+  "title": "Failing test first, then a queue that stops and starts again within 30 minutes repeats no 'Moving again' notice",
+  "goal": "Failing test first, then a queue that stops and starts again within 30 minutes repeats no 'Moving again' notice",
+  "status": "planned",
+  "acceptance": [
+    "A said idle queue that clears, comes back inside the 30-minute batch window (kept as said, no stall notice, B-454-T02) and clears again sends no second 'Moving again': one only after a stall notice of its own. Failing test first across the ledger and the inbox (test/stall-watch.test.ts). Seen on main in the review of #2395 (2026-12-22), not caused by it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

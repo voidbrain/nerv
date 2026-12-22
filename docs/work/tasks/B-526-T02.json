@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-526-T02",
+  "parent": "B-526",
+  "title": "Decide whether the nightly update also needs a green macOS CI, and build it",
+  "goal": "The base runs on a Mac, and an update that breaks only on macOS is not installed at the apply hour, without a missing runner blocking every update",
+  "status": "planned",
+  "acceptance": [
+    "Choose, with the numbers of the last 30 Native macOS runs: ignore it, refuse a revision whose macOS tests really failed (a job that ran its steps), or require a green run. A job that never got a runner is not a failed test.",
+    "Tests first for the choice: green, failed with steps run, never acquired by a runner, still running."
+  ],
+  "dependsOn": [
+    "B-526-T01"
+  ],
+  "resources": [
+    "src/update-green.ts",
+    "test/update-green.test.ts",
+    ".github/workflows/native.yml"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2372,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-087-T19",
+  "parent": "F-087",
+  "title": "Owner check: cancel a real print of a small part from chat",
+  "goal": "The owner confirms on the real A1 that a cancel needs his card, stops the right print once, and is reported",
+  "status": "planned",
+  "acceptance": [
+    "With a small part that may be lost, standing next to the printer: add printer.cancel to NERV-02's kaji offers; paste \"ferma la stampa\" (it asks pause or cancel, the print goes on), then \"annulla la stampa\" (a card with the print's name, how far it is and that it cannot be undone; the print goes on until it is approved), approve it, and check that the A1 stops and NERV says so. Then \"cancel the print\" with nothing printing says so, with no card. F-087-T18 writes the copy-paste steps on the acceptance page."
+  ],
+  "dependsOn": [
+    "F-087-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2387,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

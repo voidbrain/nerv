@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_OPUS } from './cloud-models.ts';
 import { CLOUD_MODELS, type Models } from './model.ts';
 import type { Price } from './model-usage.ts';
 import {
@@ -354,7 +355,7 @@ export async function buildModelCatalogue(
     roles: effectiveRoles(models),
     cloud: {
       enabled: models.cloud?.enabled ?? false,
-      model: models.cloud?.model ?? 'claude-opus-5-5',
+      model: models.cloud?.model ?? DEFAULT_OPUS,
       hasKey: cloudKey,
     },
     ollama: {

@@ -1339,14 +1339,21 @@ describe(
 
     it('a night card for an opencode-local queue is refused; the Italian text names runner, model and own cards', () => {
       assert.throws(
-        () => parseNightCard({ queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until }] }),
+        () =>
+          parseNightCard({
+            queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until, grant: 'invented' }],
+          }),
         /opencode-local/,
       );
-      const it = nightRequest({ queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until }] }, 'it', {
-        now: new Date(),
-        timeZone: 'Europe/Rome',
-        own: [3],
-      });
+      const it = nightRequest(
+        { queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until, grant: 'invented' }] },
+        'it',
+        {
+          now: new Date(),
+          timeZone: 'Europe/Rome',
+          own: [3],
+        },
+      );
       assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
       assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
       assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
@@ -1382,7 +1389,7 @@ describe(
     // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
     // limited to fewer repositories names only those.
     it('the standing queue card names the repositories it covers, in English and Italian', () => {
-      const card = { queue: 1, runner: 'claude' as const, model: 'default' };
+      const card = { queue: 1, runner: 'claude' as const, model: 'default', grant: 'invented' };
       const now = new Date();
       assert.match(
         allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }),

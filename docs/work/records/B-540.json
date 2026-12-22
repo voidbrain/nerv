@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-540",
+  "kind": "bug",
+  "title": "The lander start for a full repository is given up after 5 s, and its reason is lost",
+  "priority": "P3",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

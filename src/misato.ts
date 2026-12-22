@@ -183,12 +183,12 @@ const system = (
 // B-167: words both languages use as a word ("i", "a", "in") do not vote; the owner's Italian is often a short imperative
 // or question with a name in it ("stampa i piedini di Smoke"), so common verbs and question words vote too.
 const ITALIAN = new Set(
-  'il lo la le gli un una uno di da del della dei delle al alla alle ai dal nel nella sul che non per con tra fra sono mi ti ci si è e ho hai ha devo puoi posso ricorda ricordami domani oggi cosa come quando dove perché quanto quanta quanti quante quale quali chi sì grazie promemoria tutti tutte tutto questo questa accendi spegni aggiungi controlla stampa mostra elenca cancella leggi dimmi apri chiudi cerca imposta segna carica'.split(
+  'il lo la le gli un una uno di da del della dei delle al alla alle ai dal nel nella sul che non per con tra fra sono mi ti ci si è e ho hai ha devo puoi posso ricorda ricordami domani oggi cosa come quando dove perché quanto quanta quanti quante quale quali chi sì grazie promemoria tutti tutte tutto questo questa stampante pausa riprendi accendi spegni aggiungi controlla stampa mostra elenca cancella leggi dimmi apri chiudi cerca imposta segna carica'.split(
     ' ',
   ),
 );
 const ENGLISH = new Set(
-  'the an of to and is are my you your it at on for with what when where why how remind remember tomorrow today please yes thanks all this that have has do does need can many much turn add check print list show'.split(
+  'the an of to and is are my you your it at on for with what when where why how remind remember tomorrow today please yes thanks all this that have has do does need can many much turn add check print printer pause resume list show'.split(
     ' ',
   ),
 );
@@ -231,6 +231,21 @@ export function waitingReply(language: 'it' | 'en', tool: string, args: Record<s
   return language === 'it'
     ? `In attesa della tua approvazione: ${what}. I dettagli sono nella card; proseguo appena decidi.`
     : `Waiting for your approval: ${what}. The card has the details; I will carry on once you decide.`;
+}
+/**
+ * B-537 (F-016-T12): the first line of an answer given by a base that is not the main one. True also when the main base
+ * is back and the owner answers a question this base had asked.
+ */
+export function aloneLine(language: 'it' | 'en', main: string): string {
+  return language === 'it'
+    ? `${main} non ha preso questa richiesta: questa base risponde da sola e non cambia nulla.`
+    : `${main} did not take this request: this base answers on its own and changes nothing.`;
+}
+/** B-537: what such a base says instead of running or proposing an action that is not a read. */
+export function aloneRefusal(language: 'it' | 'en', main: string, tool: string): string {
+  return language === 'it'
+    ? `Qui non posso farlo: ${tool}. Chiedilo di nuovo quando ${main} risponde.`
+    : `I cannot do this here: ${tool}. Ask again when ${main} answers.`;
 }
 /** What the owner reads when the action already ran and the model only repeats itself (owner report 2026-11-05: a small
     model re-proposed an approved action until the step limit, so the owner saw "could not finish" for work that was done). */

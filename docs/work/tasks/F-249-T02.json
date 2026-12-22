@@ -4,9 +4,14 @@
   "parent": "F-249",
   "title": "Send only important Telegram notices at once; the rest go to the digest and the dashboard",
   "goal": "Send only important Telegram notices at once; the rest go to the digest and the dashboard",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
-    "Every proactive notice carries the level chosen in F-249-T01; a setting notices.telegramLevel (important | info | all, default important per the owner 2026-12-19) decides what Telegram gets at once; below the level a notice waits for the daily digest (the B-446 digest) and stays visible on the dashboard; the owner can change the level in chat (/notifiche or settings) in Italian and English; a test per level and a join test from a queue notice through delivery"
+    "Every proactive notice carries the level chosen in F-249-T01; a setting notices.telegramLevel (important | info | all, default important per the owner 2026-12-19) decides what Telegram gets at once; below the level a notice waits for the daily digest (the B-446 digest) and stays visible on the dashboard; the owner can change the level in chat (/notifiche or settings) in Italian and English; a test per level and a join test from a queue notice through delivery",
+    "2026-12-22: ready, levels decided by the owner in F-249-T01; the level of each notice is in docs/design/telegram-notice-levels.md, including 38 by who started the job (by hand important, a queue's job info)",
+    "The level applies before phone push as well as Telegram: with a subscribed phone, reminder, brief and alert items are pushed first and Telegram is the fallback, so a filter in Telegram alone would still make the phone buzz",
+    "Each sender passes its own level: most notices are stored as plain `brief` text, so the level cannot be read back from the inbox item's kind",
+    "Messages that mix two levels are split: 25 with 26 (src/stall-watch.ts) and 27 with 28 (src/queue-supervisor.ts)",
+    "No notice for a failed release exists in src/, so there is none to level; adding one is not part of this step"
   ],
   "dependsOn": [
     "F-249-T01"
@@ -28,7 +33,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
+    "reviewed": "2026-12-22",
     "agentHours": 3
   },
   "category": "code",
@@ -36,6 +41,10 @@
     {
       "pr": 2098,
       "note": "recorded"
+    },
+    {
+      "pr": 2361,
+      "note": "made ready with the owner's levels"
     }
   ],
   "areas": [

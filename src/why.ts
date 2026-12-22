@@ -169,10 +169,13 @@ const WORDS = {
     noActions: 'No action was proposed.',
     status: 'Status',
     timings: 'Timings',
-    source: { telegram: 'Telegram', api: 'the dashboard', cli: 'the terminal', ttl: 'expiry' } as Record<
-      string,
-      string
-    >,
+    source: {
+      'telegram': 'Telegram',
+      'api': 'the dashboard',
+      'cli': 'the terminal',
+      'ttl': 'expiry',
+      'owner-words': 'your own words in chat, without a card',
+    } as Record<string, string>,
   },
   it: {
     none: (r: string) => `Nessuna sortie S-${r} nei registri di questa base.`,
@@ -198,10 +201,13 @@ const WORDS = {
     noActions: 'Nessuna azione proposta.',
     status: 'Stato',
     timings: 'Tempi',
-    source: { telegram: 'Telegram', api: 'la dashboard', cli: 'il terminale', ttl: 'scadenza' } as Record<
-      string,
-      string
-    >,
+    source: {
+      'telegram': 'Telegram',
+      'api': 'la dashboard',
+      'cli': 'il terminale',
+      'ttl': 'scadenza',
+      'owner-words': 'le tue parole in chat, senza card',
+    } as Record<string, string>,
   },
 };
 /** Seat IDs as the owner reads them: melchior → Melchior, tabgha:casper → Tabgha:Casper. */

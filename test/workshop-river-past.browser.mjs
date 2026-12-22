@@ -14,8 +14,8 @@ import { riverMock } from './fixtures/river-mock.mjs';
 const CLOCK = pinClock();
 
 const WORDS = {
-  en: { done: /2\/2 done|2 done/ },
-  it: { done: /2\/2 fatti|2 fatti/ },
+  en: { done: /2\/2/ },
+  it: { done: /2\/2/ },
 };
 
 /** Two finished batches: queue A's 12th carried by train #71 (PRs 66 and 68), queue B's 6th by no train. */
@@ -57,9 +57,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           0,
           "in queue A's column",
         );
-        // Queue B's batch went in no train: it stays in the past, under no train.
+        // Queue B's batch went in no train: drawn once the reader scrolls up to the older past, it stays in the past, under no train.
         const alone = `${river}.querySelector('[data-zone="past"] [data-batch-id="q2-p6"]')`;
-        assert.equal(await evaluate(`!!${alone}`), true);
+        assert.equal(await evaluate(`!!${alone}`), false, 'the past is folded to the last landed train');
+        await fixture.openPast(b);
+        await until(`!!${alone}`, 5000);
         assert.equal(await evaluate(`!!${alone}.closest('[data-train-id]')`), false);
         assert.match(await evaluate(`${alone}.textContent.replace(/\\s+/g, ' ')`), /Q-02·6/);
 
@@ -74,3 +76,64 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+test(
+  "the River's past shows the last landed train of any repository, and the older ones in time order on scrolling up",
+  {
+    timeout: 180000,
+  },
+  async () => {
+    const train = (
+      /** @type {string} */ repo,
+      /** @type {number | null} */ number,
+      /** @type {string} */ at,
+      landed = true,
+    ) => ({
+      repo,
+      number,
+      members: [(number ?? 90) - 1],
+      checks: landed ? 'passed' : 'running',
+      failed: [],
+      landed,
+      mergedAt: landed ? at : null,
+      startedAt: at,
+      prs: [{ number: (number ?? 90) - 1, title: 'Invented', checks: 'passed', merged: landed }],
+    });
+    const fixture = await riverMock({
+      language: 'en',
+      clock: CLOCK,
+      repos: [
+        { id: 'alpha', emoji: '🅰', label: 'Alpha' },
+        { id: 'beta', emoji: '🅱', label: 'Beta' },
+      ],
+      landers: [{ repo: 'beta', prs: [89] }],
+      // One repository after the other, as the reader answers; first in Beta's, the PRs its lander holds with no train.
+      trains: (at) => [
+        train('alpha', 71, at(170)),
+        train('alpha', 75, at(20)),
+        train('beta', null, at(5), false),
+        train('beta', 12, at(300)),
+        train('beta', 14, at(90)),
+      ],
+    });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until } = b;
+        const rows = `[...document.querySelectorAll('[data-testid="wg-river"] .bx-rv-past-row')].map((r) => r.closest('[data-train-id]').dataset.trainId)`;
+        await fixture.open(b);
+        await until(`${rows}.length > 0 && !!document.querySelector('.bx-lb-lander')`, 10000);
+        assert.deepEqual(await evaluate(rows), ['alpha#75']);
+        assert.equal(
+          await evaluate(`!!document.querySelector('[data-zone="landing"]')`),
+          false,
+          'its card is on the board',
+        );
+        await fixture.openPast(b);
+        await until(`${rows}.length === 4`, 5000);
+        assert.deepEqual(await evaluate(rows), ['beta#12', 'alpha#71', 'beta#14', 'alpha#75']);
+      });
+    } finally {
+      fixture.close();
+    }
+  },
+);

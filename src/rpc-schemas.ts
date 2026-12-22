@@ -510,8 +510,8 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
-      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`.
-      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|peer:[A-Za-z0-9._-]{1,64})$' },
+      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`. B-444-T10: the queue supervisor's.
+      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64})$' },
       useSuggestedFix: { type: 'boolean' },
     },
     additionalProperties: false,
@@ -1126,6 +1126,44 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
+  'printer.pause': {
+    type: 'object',
+    required: ['words'],
+    properties: {
+      words: { type: 'string', minLength: 1, maxLength: 80 },
+      conversation: { type: 'string', minLength: 1, maxLength: 100 },
+      from: { type: 'string', pattern: '^[A-Z0-9-]{2,16}$' },
+      id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
+    },
+    additionalProperties: false,
+  },
+  // F-087-T16: the sortie of the owner's request, and the paused print another base read: no words for the card.
+  'printer.resume': {
+    type: 'object',
+    required: ['sortieId'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      remote: {
+        type: 'object',
+        required: ['base', 'print'],
+        properties: {
+          base: { type: 'string', pattern: '^[A-Z0-9-]{2,16}$' },
+          print: {
+            type: 'object',
+            required: ['name', 'id'],
+            properties: {
+              name: { type: 'string', minLength: 1, maxLength: 80 },
+              id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
+            },
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
+      },
     },
     additionalProperties: false,
   },

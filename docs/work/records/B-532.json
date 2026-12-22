@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-532",
+  "kind": "bug",
+  "title": "One cloud answer from a fallback model without a price blocks every cloud call for the rest of the month",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

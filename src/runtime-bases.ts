@@ -1,10 +1,13 @@
 import type { KeyObject } from 'node:crypto';
+import { join } from 'node:path';
+import { announceRefusal, BASE_DASHBOARDS_FILE, BaseDashboards } from './base-dashboards.ts';
 import { channelIsFresh, sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
 import { readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
 import { baseKey, type BaseEntry } from './kaji.ts';
-import { ONLINE_MS, type BaseHealth, type HeardHealth, type RegistryPort } from './kaji-link.ts';
+import { ONLINE_MS, sanitizeDashboard, type BaseHealth, type HeardHealth, type RegistryPort } from './kaji-link.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
+import type { TailnetNames } from './pairing-qr.ts';
 import {
   OperatorDirectory,
   signOperatorEntry,
@@ -30,7 +33,13 @@ export interface RuntimeBasesHost {
   health(): Promise<{ processes: { brainAlive?: boolean }; degraded: string[] }>;
   /** F-110-T04: the Telegram freshness window, from the saved setting. */
   channelFreshMs(): number;
+  log?(line: string): void;
 }
+
+/** How long the answers without a credential reuse the registry's enrolled bases. */
+const DASHBOARDS_MS = 10_000;
+/** A base's refused addresses are logged at most this often for each reason (F-163-T08). */
+const REFUSAL_LOG_MS = 60 * 60_000;
 
 /**
  * Operator directory, base health/channel telemetry, peer base list, and remote sortie loader
@@ -48,9 +57,19 @@ export class RuntimeBases {
   private readonly reachableHeard = new Map<string, { peers: string[]; at: string }>();
   private ownChannel: () => ChannelState = () => ({ mode: 'unknown', checkedAt: new Date().toISOString() });
   private remoteSortieLoader?: RemoteSortieLoader;
+  private readonly dashboardsHeard: BaseDashboards;
+  private readonly refusalLogged = new Map<string, number>();
+  private readonly log: (line: string) => void;
+  private ownDashboard: () => string | undefined = () => undefined;
+  private tailnetNames?: () => Promise<TailnetNames | undefined>;
+  private enrolledRead?: { at: number; done: Promise<boolean> };
+  private enrolled?: BaseEntry[];
+  private configuredId?: string;
 
   constructor(host: RuntimeBasesHost) {
     this.host = host;
+    this.log = host.log ?? ((line) => console.error(line));
+    this.dashboardsHeard = new BaseDashboards(host.home ? join(host.home, BASE_DASHBOARDS_FILE) : undefined);
   }
 
   /** Marks which entry is this base (by its public key) for the dashboard, and optionally holds its signing key. */
@@ -125,6 +144,101 @@ export class RuntimeBases {
     else this.channelsHeard.delete(baseId);
   }
 
+  /**
+   * F-163-T01: how this base reads its own dashboard origin (config phone.url, else its tailnet name), and how it asks
+   * whose a tailnet name is. The service gives both; without `names` a peer's address is only checked for its form.
+   */
+  setDashboardOrigin(read: () => string | undefined, names?: () => Promise<TailnetNames | undefined>): void {
+    this.ownDashboard = read;
+    this.tailnetNames = names;
+  }
+
+  /** This base's own dashboard origin, validated; undefined when none is known. */
+  dashboardOrigin(): string | undefined {
+    try {
+      return sanitizeDashboard(this.ownDashboard());
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** A peer's dashboard origin as it announced it (null: malformed). Refused unless it is its own. */
+  async notePeerDashboard(baseId: string, origin: string | null): Promise<void> {
+    await this.readEnrolled();
+    const base = this.enrolled?.find((b) => b.baseId === baseId);
+    if (!base) return; // enrolled since the last read: its next heartbeat says it again
+    const names = await this.tailnetNames?.();
+    const refusal = (said: string) =>
+      this.tailnetNames ? announceRefusal(said, base, this.dashboardOrigin(), names) : null;
+    // The kept address is checked with every announcement, whatever it says; not when Tailscale cannot be asked.
+    const kept = this.dashboardsHeard.get(baseId);
+    if (names && kept && refusal(kept)) this.dashboardsHeard.drop(baseId);
+    const why = origin ? refusal(origin) : 'it is not a plain https address';
+    if (origin && !why) {
+      if (this.dashboardsHeard.has(base, origin)) return;
+      // Asking Tailscale takes seconds: a base revoked meanwhile, or a registry that fails now, keeps nothing (F-163-T08).
+      const still = (await this.readEnrolled(true)) && this.enrolled?.find((b) => b.baseId === baseId);
+      if (still && still.publicKey === base.publicKey && still.address === base.address)
+        this.dashboardsHeard.keep(still, origin);
+      return;
+    }
+    const now = Date.now();
+    const about = `${baseId} ${why}`;
+    if (now - (this.refusalLogged.get(about) ?? -Infinity) < REFUSAL_LOG_MS) return;
+    this.refusalLogged.set(about, now);
+    this.log(`Dashboard address of ${baseId} refused${origin ? ` (${origin})` : ''}: ${why}.`);
+  }
+
+  /**
+   * Reads the enrolled bases, at most once in DASHBOARDS_MS unless `fresh`; false when the read failed, which leaves the
+   * last list in force.
+   */
+  private readEnrolled(fresh = false): Promise<boolean> {
+    const now = Date.now();
+    if (fresh || !this.enrolledRead || now - this.enrolledRead.at >= DASHBOARDS_MS) {
+      const read: { at: number; done: Promise<boolean> } = {
+        at: now,
+        done: this.host.kaji.bases().then(
+          (all) => {
+            // a later read is under way: its list is the newer one, so wait for that
+            if (this.enrolledRead && this.enrolledRead !== read) return this.enrolledRead.done;
+            this.enrolled = all.filter((b) => b.status === 'enrolled');
+            this.dashboardsHeard.prune(this.enrolled);
+            return true;
+          },
+          () => false,
+        ),
+      };
+      this.enrolledRead = read;
+    }
+    return this.enrolledRead.done;
+  }
+
+  /**
+   * F-163-T01: this base's id and the other bases' dashboard origins, for the answers given without a credential
+   * (/api/alive, the page's CSP): the last list known, at once. The registry is read behind it, so a slow or failing
+   * registry neither holds a page back nor makes a running base look off.
+   */
+  dashboards(): { self?: string; origins: string[] } {
+    void this.readEnrolled();
+    const selfKey = this.host.getSelfKey();
+    return {
+      self: this.enrolled?.find((b) => b.publicKey === selfKey)?.baseId ?? this.configuredBase(),
+      origins: this.dashboardsHeard.origins(),
+    };
+  }
+
+  /** The base id config.json gives, for when the registry has not answered; read once. */
+  private configuredBase(): string | undefined {
+    if (this.configuredId === undefined && this.host.home)
+      try {
+        this.configuredId = readConfig(this.host.home).base.id;
+      } catch {
+        /* an unreadable config is doctor's to report */
+      }
+    return this.configuredId;
+  }
+
   notePeerHealth(baseId: string, health: HeardHealth): void {
     this.heard.set(baseId, health);
   }
@@ -187,8 +301,11 @@ export class RuntimeBases {
             : online && heardReach && now - Date.parse(heardReach.at) < ONLINE_MS
               ? heardReach.peers
               : null;
+      const dashboard =
+        b.status !== 'enrolled' ? undefined : self ? this.dashboardOrigin() : this.dashboardsHeard.get(b.baseId);
       return {
         ...b,
+        ...(dashboard ? { dashboard } : {}),
         channel,
         channelFresh,
         reachable,

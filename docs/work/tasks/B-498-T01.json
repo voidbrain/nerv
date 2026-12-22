@@ -4,7 +4,7 @@
   "parent": "B-498",
   "title": "Plan the upgrade of Calvary to Debian 12 bookworm",
   "goal": "Calvary gets security fixes again",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A short plan in docs/acceptance/ chooses in-place upgrade or reflash (Debian 12 bookworm or Raspberry Pi OS bookworm) and keeps the DevTerm hardware working (the clockworkpi kernel and drivers); lists the NERV state to back up and restore (~/.nerv, keys, the enrolment) and how the base re-joins the Kaji mesh; the Node runtime per docs/decisions/node-upgrades.md; the clockworkpi apt source (keep with a signed key, or drop)",
     "The owner's copy-paste steps (npm run new -- owner-check) for B-498-T02, each with the machine and the expected result, and a rollback"
@@ -44,6 +44,14 @@
   "prs": [
     {
       "pr": 2229,
+      "note": "recorded"
+    },
+    {
+      "pr": 2248,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2394,
       "note": "recorded"
     }
   ]

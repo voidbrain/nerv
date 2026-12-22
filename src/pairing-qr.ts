@@ -120,6 +120,31 @@ export async function tailnetBase(localPort: number, run: TailscaleRun = runTail
   return base;
 }
 
+/** The names of the machines in this tailnet with their addresses, and this machine's own name. */
+export interface TailnetNames {
+  self: string;
+  addresses: Map<string, string[]>;
+}
+
+/** F-163-T01: which tailnet name belongs to which address, from `tailscale status --json`; undefined without Tailscale. */
+export async function tailnetNames(run: TailscaleRun = runTailscale): Promise<TailnetNames | undefined> {
+  type Machine = { DNSName?: unknown; TailscaleIPs?: unknown } | null;
+  const nameOf = (m: Machine | undefined) => tailscaleBase({ Self: m })?.slice('https://'.length);
+  try {
+    const status = JSON.parse(await run(['status', '--json'])) as { Self?: Machine; Peer?: Record<string, Machine> };
+    const self = nameOf(status.Self);
+    if (!self) return undefined;
+    const addresses = new Map<string, string[]>();
+    for (const machine of [status.Self, ...Object.values(status.Peer ?? {})]) {
+      const name = nameOf(machine);
+      if (name && Array.isArray(machine?.TailscaleIPs)) addresses.set(name, machine.TailscaleIPs.map(String));
+    }
+    return { self, addresses };
+  } catch {
+    return undefined;
+  }
+}
+
 /** The address a phone opens, or undefined when none is known. */
 export type PhoneBase = () => Promise<string | undefined>;
 

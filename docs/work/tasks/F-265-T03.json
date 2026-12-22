@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-265-T03",
+  "parent": "F-265",
+  "title": "Registered apps and their state: nerv apps add, list, remove",
+  "goal": "NERV knows the apps the owner registered and says truly whether each one runs",
+  "status": "planned",
+  "acceptance": [
+    "nerv apps add <folder> reads the installed app's file, shows what it will start and stores it in config.json; list and remove work; nothing else can add an app: no page, message, tool or model",
+    "What was registered is pinned: a changed label, address or launchd file suspends the app until the owner registers it again, as a changed tool description does today",
+    "The owner-only list answers running, starting, off, not installed or needs an update (installed version older than the checkout's origin/main as last fetched; unknown is said as unknown), read when the page asks, never in the background. A program on the port that does not answer with the app's id is not 'running'",
+    "Only loopback addresses for an app on this Mac; a website needs https. Tests first, with the stand-in app"
+  ],
+  "dependsOn": [
+    "F-265-T02"
+  ],
+  "resources": [
+    "src/apps.ts",
+    "src/cli-commands.ts",
+    "src/config.ts",
+    "src/server.ts",
+    "test/apps.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. src/mcp.ts, src/config.ts and src/service.ts show the pattern. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "estimateAgentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    }
+  ]
+}

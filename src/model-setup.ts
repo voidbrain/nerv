@@ -1,3 +1,4 @@
+import { DEFAULT_OPUS } from './cloud-models.ts';
 import { localParamsOf, paramsText, validateModels, type CloudModel, type LocalParams, type Models } from './model.ts';
 import type { CloudCategories } from './cloud-privacy.ts';
 import type { RoleParams } from './model-catalogue-types.ts';
@@ -160,7 +161,7 @@ export function planModels(current: Models, change: ModelChange, installed?: str
       ...next.cloud,
       provider: 'anthropic',
       enabled: change.cloud.enabled,
-      model: change.cloud.model ?? next.cloud?.model ?? 'claude-opus-5-5',
+      model: change.cloud.model ?? next.cloud?.model ?? DEFAULT_OPUS,
       ...(change.cloud.monthlyLimitEur !== undefined ? { monthlyLimitEur: change.cloud.monthlyLimitEur } : {}),
       ...(change.cloud.eurPerUsd !== undefined ? { eurPerUsd: change.cloud.eurPerUsd } : {}),
       ...(change.cloud.categories ? { categories: { ...next.cloud?.categories, ...change.cloud.categories } } : {}),
@@ -183,7 +184,7 @@ export function planModels(current: Models, change: ModelChange, installed?: str
 export const CLOUD_MODEL_SHORT: Record<string, CloudModel> = {
   haiku: 'claude-haiku-5-5',
   sonnet: 'claude-sonnet-5-5',
-  opus: 'claude-opus-5-5',
+  opus: DEFAULT_OPUS,
 };
 const ROLE_SET_USAGE =
   'Usage: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off';
@@ -269,7 +270,7 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
     `Casper (intent seat, always local: it sees the action arguments, which may be private): ${r.casper ? r.casper.model : 'not set (no local route): the owner decides every non-Green action'}`,
     `Consultant (advice before Misato plans): ${r.consultant ? `${r.consultant.route} · ${r.consultant.model}${paramsText(m.roles?.consultant ?? {}) ? ` · ${paramsText(m.roles?.consultant ?? {})}` : ''}` : 'off'}`,
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
-    `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? 'claude-opus-5-5'} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
+    `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? DEFAULT_OPUS} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
     ...(spendLine ? [spendLine] : []),
     found.reachable
       ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : `no models yet (ollama pull ${CHOSEN_MODELS.planner})`}`

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-537-T04",
+  "parent": "B-537",
+  "title": "Background work with no role check: brief, watch, alerts, night run, queues, landings",
+  "goal": "Nothing starts by itself on a base under another main",
+  "status": "planned",
+  "acceptance": [
+    "Each timer and start-up job in B-537's list is read once more; one that acts on a base under another main gets a failing test, then its own check, not the store's shared one",
+    "The notice that the main base is off (F-135), snapshots, log rotation and the updater still run on every base, and a NERV never enrolled starts everything as today"
+  ],
+  "dependsOn": [
+    "B-537-T02"
+  ],
+  "resources": [
+    "docs/decisions/coordinator-relocation.md",
+    "docs/work/records/B-537.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

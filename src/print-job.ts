@@ -27,6 +27,7 @@ import {
   type SlicerProfile,
 } from './slicer.ts';
 import { readConfig } from './config.ts';
+import { knownColour } from './print-colour.ts';
 import { checkPrintability } from './printability.ts';
 
 /**
@@ -111,7 +112,14 @@ export interface PrintPartReply {
    * F-087-T08: the `printer.start` arguments, when the slicing base has a LAN printer (Blue too); proposed instead.
    * B-497-T01: they name the parts on the file, the drone and each part file's SHA-256, for Casper and the owner's card.
    */
-  lanPrint?: { gcode3mfPath: string; material: string; parts?: string; drone?: string; sha256?: string };
+  lanPrint?: {
+    gcode3mfPath: string;
+    material: string;
+    colour?: string;
+    parts?: string;
+    drone?: string;
+    sha256?: string;
+  };
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
   handoffBase?: string;
@@ -469,6 +477,8 @@ export interface PreparedPrint {
   plan: string;
   request: PartSliceRequest;
   material: string;
+  /** The drone's colour as Blueprints' owner wrote it: free text, so a card shows only `knownColour` of it. */
+  colour?: string;
   externalSpool: boolean;
   /** F-087-T05: what the printability check found, in the owner's language. */
   check?: string;
@@ -560,6 +570,16 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
   };
 }
 
+/** B-497-T05: the filament types a LAN print may name, as Bambu Studio writes them in the sliced file (ASA Aero: ASA-AERO). */
+const FILAMENTS = new Set(['TPU', 'PLA', 'ASA-AERO', 'ASA', 'ABS', 'PETG']);
+const filamentType = (material: string): string | undefined => {
+  const type = material
+    .trim()
+    .toUpperCase()
+    .replace(/^ASA AERO$/, 'ASA-AERO');
+  return FILAMENTS.has(type) ? type : undefined;
+};
+
 /** The reply for a prepared print once its slicer answered (`slicedOn`: the base that sliced, when not this one). */
 export function finishPrintPart(
   prepared: PreparedPrint,
@@ -567,8 +587,11 @@ export function finishPrintPart(
   slicedOn?: string,
   /** B-497-T01: false when the slicing base's printer.start predates the labels (an older base refuses them). */
   labels = true,
+  /** B-497-T05: false when the slicing base's printer.start predates the colour. */
+  colours = true,
 ): PrintPartReply {
   const { plan, request } = prepared;
+  const filament = `${prepared.material}${prepared.colour ? `, ${prepared.colour}` : ''}`;
   if (outcome instanceof Error) {
     // F-121-T06: Bambu Studio cannot arrange the models on the bed (CLI_OBJECT_ARRANGE_FAILED, -21, or objects left
     // partly outside the plate).
@@ -607,17 +630,20 @@ export function finishPrintPart(
     profileName: outcome.profileName,
     printTimeText: estimate.printTimeText,
     ...(estimate.filamentGrams !== undefined ? { filamentGrams: estimate.filamentGrams } : {}),
-    amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${prepared.material})`,
+    amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${filament})`,
     sourceFile: [request.part.file, ...(request.others ?? []).map((other) => other.file)].join(', '),
     repeats: prints,
   };
   const where = slicedOn ? ` on ${slicedOn}` : '';
   // F-087-T08: the printer starts from the external spool only, one print per approval.
+  const material = filamentType(prepared.material);
+  const colour = colours ? knownColour(prepared.colour) : undefined;
   const lanPrint =
-    outcome.lanPrinter && prepared.externalSpool
+    outcome.lanPrinter && prepared.externalSpool && material
       ? {
           gcode3mfPath: outcome.outputPath,
-          material: prepared.material,
+          material,
+          ...(colour ? { colour } : {}),
           ...(labels
             ? {
                 ...prepared.label,
@@ -627,7 +653,7 @@ export function finishPrintPart(
         }
       : undefined;
   const card = lanPrint
-    ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${prepared.material} on the external spool first.`
+    ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${filament} on the external spool first.`
     : slicedOn
       ? `Opening it in Bambu Connect on ${slicedOn} waits for your approval card (kaji.run on ${slicedOn} with tool bambu.handoff and the handoff arguments); NERV does not start the print.`
       : 'Opening it in Bambu Connect waits for your approval card (bambu.handoff with the handoff arguments); NERV does not start the print.';

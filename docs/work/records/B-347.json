@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-347",
-  "kind": "bug",
-  "title": "The Timeline session-cards test depends on the day and hour it runs",
-  "priority": "P1",
-  "opened": "2026-12-12",
-  "reviewed": "2026-12-12"
-}

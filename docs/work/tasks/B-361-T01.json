@@ -7,8 +7,10 @@
   "status": "implemented",
   "acceptance": [
     "At 390 px the River fills the space below its toolbar to the bottom of the page and shows the chosen queue's past line, landing, now line, running batch and the flow as in mock2-390.png; a browser test at 390x844 and 390x1600 measures the River's height (at least the window minus the header) and finds the running batch visible; the side-by-side picture beside mock2-390.png in the step evidence",
+    "2026-12-22, kept implemented: pictures of the build of 3db74a3c1 beside mock2-390.png (docs/acceptance/b361-t01-river-phone-2026-12-22-390.png; en, it; Simple, Eva; 390 x 844; invented data; axe clean, no sideways scroll). Right: the River's area reaches the window's end (799 of 844 px) with past, Landing and now line. Differs from the mock: the app and Workshop heads take the first 394 px (423 in Italian Eva), so the running batch starts at 754 px (783) and only its first 45 px (16) show; the next batch and the flow are below the first screen. The queue tabs sit above Past, not under the now line. The owner approved a new phone layout on 2026-12-22 (docs/design/river-v2/river-phone.png, #2392, F-261), which replaces this mock: check again against it once #2392 lands.",
     "2026-12-13 (Queue A batch 57): test/workshop-river-phone-height.browser.mjs committed failing first (the River's scroll area 96 px tall at 390 × 844), then fixed: on a phone the area that scrolls the River follows its content up to its max height, and the River measured that height, so a short River kept itself short; it now takes the max height as its room. At 390 × 844 and 390 × 1600 the area reaches the window's bottom and the running batch's head shows. Picture beside mock2-390.png: docs/design/river-v2/built-2026-12-13-390.png.",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-22 (sweep #2391), kept implemented: missing: the phone picture still differs: at 390 x 667 (side by side of 2026-12-21) the running batch is below the first screen (F-181-T56, then the owner's F-181-T58)."
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +42,14 @@
     {
       "pr": 1581,
       "note": "Queue A batch 57"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 2406,
+      "note": "recorded"
     }
   ],
   "areas": [

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-263-T09",
+  "parent": "F-263",
+  "title": "Owner: switch NERV-01 off for ten minutes and use NERV-02 and NERV-03",
+  "goal": "The owner sees the mode on real devices",
+  "status": "planned",
+  "acceptance": [
+    "A copy-paste page; NERV-02 answers as chosen and says so, NERV-03 says what it cannot do, both return to normal when NERV-01 is back; the owner's words are recorded"
+  ],
+  "dependsOn": [
+    "F-263-T05",
+    "F-263-T07"
+  ],
+  "resources": [
+    "docs/design/F-263.md",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "owner-check"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

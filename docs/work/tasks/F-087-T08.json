@@ -21,12 +21,13 @@
   "id": "F-087-T08",
   "title": "Print agent: start a print over the LAN on the owner's command, on Tabgha",
   "goal": "Print agent: start a print over the LAN on the owner's command, on Tabgha",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-16 in chat: \"dev mode yes\", \"should be all automated, so can print on command if printer on and set\", Generic TPU on the external spool. On Tabgha (NERV-02) the sliced .gcode.3mf is uploaded over the A1's LAN file service and started with the local MQTT print command, on the external spool with no AMS mapping; it refuses unless the printer reports idle and the job's material matches the loaded external filament; one print per command, no queueing and no retry that starts a second print; the trigger is the chat or CLI command plus the owner's approval card (Blue: the command is not itself the approval, because Misato reads it and the card shows the exact file, material and printer); tests against a fake printer (an MQTT and file-service double), and the test runner can never reach a real printer",
     "2026-12-16, implemented: printer.start (Blue, effect physical, src/executors.ts) runs startLanPrint (src/printer-lan.ts). Config prints.printer {host: private IPv4, serial, ca: Bambu Studio's printer.cer} on Tabgha; access code via nerv printer code into the private key store (seat-keys/printer-access-code). Before sending: the file must be a .gcode.3mf in Tabgha's prints-out, sliced for the A1 (printer_model_id N2S), one plate and one filament whose type equals the card's material; the full pushall report must show gcode_state IDLE, FINISH or FAILED and vt_tray.tray_type equal to that material. Then FTPS upload (implicit TLS 990, PASV port only, the data connection to the configured address, TLS session resumed) with MQTT pings meanwhile, and one project_file (plate 1, use_ams false, md5), never after 140 s (the executor's bound is 180 s) nor on a dropped MQTT connection; then up to 30 s watching for PREPARE/RUNNING; never resent. TLS to the configured address only, the certificate chained to the configured CA and its CN equal to the serial; MQTT packets capped at 1 MB, FTP replies at 64 KB; printer words clamped before they reach a reply; the default connection refuses under the test runner. The chat print reply carries lanPrint when the slicing base has prints.printer (the Kaji slice answer's lanPrinter) and the part is on the external spool; Misato proposes printer.start (kaji.run on NERV-02) instead of bambu.handoff. CLI: nerv act \"…\" printer.start '{\"gcode3mfPath\":…,\"material\":\"TPU\"}' takes the same card.",
     "2026-12-16, tests and review: Tests: test/printer-lan.test.ts (fake broker and FTPS double over in-memory streams; busy, wrong spool, wrong card material, outside prints-out, two filaments, wrong code, no confirmation sends once, gate join with the Blue card), test/print-transfer.test.ts (lanPrinter over the Kaji line). Review: design-reviewer (fresh context, Opus) 2026-12-16: one blocker (a stalled upload could start the print after the action was recorded failed) and five should-fix (keep-alive during upload, CA pinning instead of CN only, data socket left open, non-A1 or multi-plate slices, partial status reports) fixed in this PR with tests; notes answered (card wording, packet caps, clear-plate in the reply and the setup page). Assumed until F-087-T10 runs on the real A1: the CA file and chain, the certificate CN is the serial, the model id N2S, file:///sdcard/<name> as the project_file URL, and the Bambu Studio preset file names",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1839 merged on green CI; left: the real A1 print on Tabgha (F-087-T10, owner) confirms the assumed CA chain, CN, model id and file path."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1839 merged on green CI; left: the real A1 print on Tabgha (F-087-T10, owner) confirms the assumed CA chain, CN, model id and file path.",
+    "2026-12-22, closed: the one thing left open on 2026-12-18 was the real A1 print of F-087-T10. That step closed on 2026-12-20 on the owner's word (\"Does the feet print count for it, yes\"): sortie S-E1C2 started over this path from chat and finished (\"print job finishied fine\"), so the CA chain, the certificate name, the model id and the file path hold on the real printer. No acceptance is left."
   ],
   "dependsOn": [
     "F-087-T06"
@@ -36,8 +37,8 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-16 at agent speed: a minimal MQTT and FTPS client, the gate wiring and a fake printer. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "relates": [
     {

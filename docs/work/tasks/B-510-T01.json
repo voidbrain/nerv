@@ -4,9 +4,10 @@
   "parent": "B-510",
   "title": "Say merge once in the train panel's expected merge line",
   "goal": "Say merge once in the train panel's expected merge line",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The panel's expected merge line says merge once, in Italian and English, on the River and the Timeline; the River's train head keeps its own wording; a failing browser test first."
+    "The panel's expected merge line says merge once, in Italian and English, on the River and the Timeline; the River's train head keeps its own wording; a failing browser test first.",
+    "2026-12-22: implemented in #2327: the train panel (River and Timeline) gets the expected merge as the time alone; the River's train head keeps 'merge expected' / 'merge previsto'. Tests: test/workshop-landing-jobs.browser.mjs, test/timeline-landings.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 2288,
       "note": "step recorded"
+    },
+    {
+      "pr": 2327,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

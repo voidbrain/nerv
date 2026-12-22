@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "F-261",
+  "kind": "feature",
+  "title": "The Workshop's right column: one narrow column of panels that fold, resize, reorder, float and snap back",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22",
+  "mock": {
+    "picture": [
+      "docs/design/river-v2/panels-default-1440.png",
+      "docs/design/river-v2/panels-open-1440.png",
+      "docs/design/river-v2/river-phone.png"
+    ],
+    "source": "docs/design/river-v2/panels-and-phone.html",
+    "approved": "2026-12-22",
+    "by": "owner"
+  }
+}

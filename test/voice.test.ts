@@ -141,3 +141,11 @@ describe('F-083-T08: hands-free cooking by voice', () => {
     }
   });
 });
+
+it('F-087-T16: the dashboard names its voice request once per draft, so a double tap acts once', () => {
+  const source = readFileSync(new URL('../web/src/nodo.ts', import.meta.url), 'utf8');
+  const confirm = source.slice(source.indexOf('async confirmPttDraft'), source.indexOf('cancelPttDraft() {'));
+  assert.match(confirm, /requestId: this\.pttRequest/);
+  assert.doesNotMatch(confirm, /randomUUID/);
+  assert.match(source, /this\.pttRequest = crypto\.randomUUID\(\)/);
+});

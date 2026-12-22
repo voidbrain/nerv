@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-497-T04",
+  "parent": "B-497",
+  "title": "printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused",
+  "goal": "printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused",
+  "status": "planned",
+  "acceptance": [
+    "The slicing base hashes the .gcode.3mf it wrote, the slice answer and the fleet.print result carry that hash, and printer.start refuses a file whose hash differs before anything is sent; a base that predates the field still works; failing test first."
+  ],
+  "dependsOn": [
+    "B-497-T03"
+  ],
+  "resources": [
+    "src/print-job.ts",
+    "src/print-transfer.ts",
+    "src/printer-lan.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

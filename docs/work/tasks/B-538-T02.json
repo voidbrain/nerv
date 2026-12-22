@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-538-T02",
+  "parent": "B-538",
+  "title": "NERV closes a train it started itself when a restart leaves it behind",
+  "goal": "NERV closes a train it started itself when a restart leaves it behind",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: NERV stops during a train; at the next start it closes that train's PR and deletes its branch before the landing runs again, so the PR lands without the owner; a train branch NERV did not start is never touched and still ends with exit 9 and its notice."
+  ],
+  "dependsOn": [
+    "B-538-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

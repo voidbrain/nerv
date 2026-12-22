@@ -31,13 +31,16 @@ export class ShippedReader {
   private readonly gh: GhRun;
   private readonly now: () => number;
   private readonly deadlineMs: number;
+  private readonly docsToo: boolean;
   private readonly kept = new Map<string, Read & { at: number }>();
   private readonly pending = new Map<string, Promise<Read>>();
 
-  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS } = {}) {
+  /** `docsToo`: B-516-T01, a PR that changes only docs/ counts whoever opened it (the check before a start). */
+  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS, docsToo = false } = {}) {
     this.gh = gh;
     this.now = now;
     this.deadlineMs = deadlineMs;
+    this.docsToo = docsToo;
   }
 
   /**
@@ -50,7 +53,8 @@ export class ShippedReader {
 
   /**
    * B-445-T05: the open PRs of `repos` as `read` gives merged ones, by title and head branch (a branch is lower case:
-   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing.
+   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing,
+   * unless a coding job opened it (B-516-T01: a docs step's work is its docs).
    */
   readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
     return this.readAll('open', repos);
@@ -101,7 +105,12 @@ export class ShippedReader {
           ]),
         ) as MergedPr[];
         const list = prs
-          .filter((pr) => pr.files.some((f) => !f.path.startsWith('docs/')))
+          .filter(
+            (pr) =>
+              this.docsToo ||
+              pr.files.some((f) => !f.path.startsWith('docs/')) ||
+              (state === 'open' && pr.headRefName.startsWith('coding/')),
+          )
           .map((pr) => ({
             repo,
             ref: `PR #${pr.number}`,

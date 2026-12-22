@@ -99,6 +99,52 @@ nerv chat "stampa il gps del modello GPS O4"
 
 Expected: the reply says it was sliced on NERV-02 with time and grams, and that starting it on the printer waits for your approval card. Open the card (dashboard or Telegram): it is Blue and names `printer.start` on NERV-02 with the `.gcode.3mf` file and TPU. Check the plate is clear, then approve it.
 
-Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not printer …" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
+Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not the configured printer" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
 
 Record in F-087-T10: the reply, what the printer did, the first layer, and the printed part (TPU, orientation as F-087-T05 chose it).
+
+## Ask how the print is (F-087-T11)
+
+After both bases run a version with F-087-T11. During a real print, paste each line in NERV chat (dashboard or Telegram) and compare with the printer's screen. No approval card appears.
+
+| Paste | Expected answer (the numbers are the printer's) |
+|---|---|
+| `stato stampante` | "La stampante sta stampando: 42%, strato 120 di 300, mancano circa 1 h 10 min (fine: oggi 18:40). Ugello 220 °C, piatto 60 °C." |
+| `a che punto è la stampa?` | The same, in Italian. |
+| `printer status` | "The printer is printing: 42%, layer 120 of 300, about 1 h 10 min left (done: today 18:40). Nozzle 220 °C, bed 60 °C." |
+
+After the print: `stato stampante` says "L'ultima stampa è finita; ora la stampante non sta stampando." With the printer off: "La stampante non risponde: è spenta o non è in rete." With Tabgha off: "NERV-02, la base della stampante, non risponde: non so come sta la stampante."
+
+Pass if the numbers match the screen (the time within a few minutes). If an error code is shown, note it and what the screen says.
+
+## Pause and resume the print (F-087-T16, F-087-T17)
+
+After both bases run a version with F-087-T16. Once, on Tabgha, add `printer.resume` to its offers: `nerv kaji offer` prints them; run it again with the same names plus `printer.resume`.
+
+Use a print that may be lost, and stand next to the printer the whole time. Paste each line in NERV chat (dashboard or Telegram), in this order. Every answer starts with the printer's name, `A1 (NERV-02): `.
+
+**First the pause and the resume. If either is wrong, stop here.**
+
+| Do | Expected |
+|---|---|
+| Note the layer on the printer's screen, then paste `metti in pausa la stampa` | No card. Within about 30 s: "Fatto, lo conferma la stampante. La stampa è in pausa: 42%, strato 120 di 300, …". The A1 really stops. |
+| `riprendi la stampa` | "La stampa è in pausa: … Per riprendere «name» approva la card entro 10 minuti, dopo aver controllato che nessuno abbia le mani nella macchina." and one card with the print's name. The printer stays paused. |
+| Check that nobody has hands in the machine, then approve the card | "Approvato: …", then "A1 (Tabgha): Fatto, lo conferma la stampante. La stampante sta stampando: …". The A1 goes on with the same job, from the same layer. |
+
+**Then the rest.**
+
+| Paste | Expected |
+|---|---|
+| `metti in pausa` | A question: "Che cosa metto in pausa: la stampa o una coda? …". The printer goes on. |
+| `ferma la stampa` | "NERV non può fermare o annullare una stampa: può metterla in pausa …". The printer goes on. |
+| `pause the print` | "Done, the printer confirms it. The print is paused: …". |
+| `pause the print` (again) | "I did not pause anything. The print is paused: …". |
+| `resume the print`, and leave the card. Resume on the printer's screen, wait one layer, pause there, then approve the card | "I did not resume the print. It is no longer the print on the card, or no longer the same pause: ask again." The A1 stays paused. |
+| `resume the print`, wait 5 minutes with the A1 paused, then approve the new card | The A1 prints again: the printer's line number stayed still during the pause. |
+| `pause the print`, `resume the print`, and leave the card. Resume on the printer's screen, pause there again within a few seconds, before the layer changes, then approve the card | "It is no longer the print on the card, or no longer the same pause: ask again.": the line number moved while it printed. If the A1 resumes instead, it does not report the line number: note it in F-087-T17. |
+| `resume the print` if it is paused, then approve the new card | The A1 prints again. |
+| `pause the print?` | "Do I pause the print now? Write "now"." The printer goes on. |
+
+After the print: `metti in pausa la stampa` says "Non ho messo in pausa niente. L'ultima stampa è finita; …" and `riprendi la stampa` says "Non ho ripreso la stampa. L'ultima stampa è finita; …", with no card.
+
+If an answer says the printer "non ha confermato" or "non so se la stampa è in pausa", look at the printer before asking again. Pass if every answer matches what the printer does and nothing moves before the card. NERV cannot cancel a print yet (F-087-T18): use the printer's screen.
