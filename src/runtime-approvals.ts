@@ -113,6 +113,14 @@ export interface RuntimeApprovalsHost {
 }
 
 /**
+ * B-542: an action was sent to its gate, or already granted, and no answer came back: it may have run, so nothing may
+ * run it again. ActionStillRunning (B-424) is the same for a timeout.
+ */
+export class ActionOutcomeUnknown extends RpcFault {}
+const outcomeUnknown = (e: unknown) =>
+  new ActionOutcomeUnknown(e instanceof RpcFault ? e.code : -32603, e instanceof Error ? e.message : 'No answer.');
+
+/**
  * Approval gating, extra/peer/pool seats, remote consultant, and sortie resume loop
  * extracted from Runtime (F-095-T03).
  */
@@ -541,11 +549,11 @@ export class RuntimeApprovals {
           }))
         : undefined;
     const itemKeys = itemKeysForTool(action.tool, action.args);
-    const acted = (await this.host.itemLocks
-      .withLock(
-        itemKeys,
-        () =>
-          this.host.nervous.call(
+    const acted = (await this.host.itemLocks.withLock(
+      itemKeys,
+      () =>
+        this.host.nervous
+          .call(
             'actions.act',
             {
               ...(worker ? { worker } : {}),
@@ -561,14 +569,19 @@ export class RuntimeApprovals {
               ...(action.lane && !worker ? { lane: action.lane } : {}),
             },
             gateCallTimeoutMs(action.tool),
-          ),
-        { owner: sortieId },
-      )
-      .catch((e: unknown) => {
-        // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
-        throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
-      })) as ActResult;
-    const result = await this.completeRemote(sortieId, action, acted);
+          )
+          .catch((e: unknown) => {
+            // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
+            if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
+            // B-542: an answer too large for the bus, or a process that ended first: the action may have run too.
+            if (!(e instanceof RpcFault) || e.code === -32005) throw outcomeUnknown(e);
+            throw e;
+          }),
+      { owner: sortieId },
+    )) as ActResult;
+    const result = await this.completeRemote(sortieId, action, acted).catch((e: unknown) => {
+      throw outcomeUnknown(e);
+    });
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)

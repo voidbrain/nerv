@@ -39,10 +39,11 @@ test(
     try {
       await runtime.ready();
       const blocked = runtime.brain.call('runtime.ping').catch((e) => e);
-      const due = Date.now() + 1000;
-      const target = await runtime.add('Latency target', new Date(due).toISOString());
       const spans: { start: number; end: number }[] = [];
       const writeMs: number[] = [];
+      // B-542-T02: the writers start before the due time is taken and run until 500 ms past it, so they cross it
+      // however long runtime.add() takes (a stalled Windows runner took 1.6 s and started them after it).
+      let due = Number.POSITIVE_INFINITY;
       const writes = Array.from({ length: 8 }, async (_, i) => {
         let n = 0;
         do {
@@ -63,6 +64,8 @@ test(
           writeMs.push(Date.now() - start);
         } while (Date.now() < due + 500);
       });
+      due = Date.now() + 1000;
+      const target = await runtime.add('Latency target', new Date(due).toISOString());
       let before = 0;
       for (let i = 0; i < 100; i++) {
         const start = performance.now();
