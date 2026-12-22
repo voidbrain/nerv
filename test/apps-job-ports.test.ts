@@ -80,14 +80,20 @@ async function ask(
   return JSON.parse(result.stdout) as Record<string, (number | string)[]>;
 }
 
-test("F-265-T10: the ports a job never reaches: every registered app's and FPVBuddy's tools", posix, (t) => {
-  const h = homes(t);
-  assert.deepEqual(jobDeniedPorts(h.home), [8787]);
-  register(h, 4390);
-  assert.deepEqual(jobDeniedPorts(h.home), [8787, 4390], 'a site has no port here');
-  writeFileSync(join(h.home, APPS_FILE), '{');
-  assert.throws(() => jobDeniedPorts(h.home), /cannot read apps\.json/);
-});
+test(
+  "F-265-T10: the ports a job never reaches: the contract's, every registered app's and FPVBuddy's tools",
+  posix,
+  (t) => {
+    const h = homes(t);
+    // An app that was removed, or never registered, can still run.
+    const fixed = [8787, 4310, 4330, 4340, 4350, 4360, 4390];
+    assert.deepEqual(jobDeniedPorts(h.home), fixed);
+    register(h, 4370);
+    assert.deepEqual(jobDeniedPorts(h.home), [...fixed, 4370], 'a site has no port here');
+    writeFileSync(join(h.home, APPS_FILE), '{');
+    assert.throws(() => jobDeniedPorts(h.home), /cannot read apps\.json/);
+  },
+);
 
 test('F-265-T10: the sandbox rule denies them after every allow, and a grant for one is refused', () => {
   const base = { workspaceDir: '/tmp/w', hostHomeDir: '/tmp/h', deniedLocalPorts: [8787, 4390] };

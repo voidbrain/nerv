@@ -144,10 +144,10 @@ An app has no sign-in: whoever reaches its port can read and change what its pag
 | A program that runs as the owner without a sandbox | Yes; it can also read the files | Yes. Not something a port can prevent |
 | NERV's EVA jobs | EVA-03, the only class NERV starts today: no, it has no network. EVA-01 and EVA-02: yes, when granted the port | No: neither directly nor through the job's proxy |
 | Claude and claude-sdk coding jobs (`src/job-commands.ts`) | Yes, while the app runs, although they cannot read its files | **Yes: a limit**, see below |
-| Codex and Antigravity coding jobs | No, unless the owner's own Codex settings open its network | No |
+| Codex and Antigravity coding jobs | Their commands: no, unless the owner's own Codex settings open its network | Commands they run in their sandbox: no. **Tools from the owner's own saved settings: not tested** |
 | OpenCode coding jobs, which have no sandbox | Yes | **Yes: a limit**, as for any program without a sandbox |
 
-F-265-T10 closes the ports of every registered app, and FPVBuddy's 8787, to NERV's jobs where the job's sandbox can. It comes before the first app with the owner's data is registered. **Hobo is not registered before the owner has answered F-265-T11**, because of the limit for Claude and OpenCode jobs.
+F-265-T10 closes the ports of every registered app, the fixed ports of the table in "Ports" and FPVBuddy's 8787 to NERV's jobs, where the job's sandbox can. The fixed ones count without a registration, because a removed app can still run. It comes before the first app with the owner's data is registered. **Hobo is not registered before the owner has answered F-265-T11**, because of the limit for Claude and OpenCode jobs.
 
 **What each sandbox can block**, measured 2026-12-22 on macOS 27.2 with two servers of the test's own on 127.0.0.1, one on a registered port (4390) and one on a free port, and a third the job itself starts:
 
@@ -158,11 +158,12 @@ F-265-T10 closes the ports of every registered app, and FPVBuddy's 8787, to NERV
 | Codex 0.171, `workspace-write` | refused | refused | cannot start one | No: its network setting opens all or none; NERV keeps it closed |
 | Antigravity 1.6.2, `--sandbox` | refused | refused | starts, but cannot be reached | Not needed |
 
-- **EVA**: the sandbox denies the ports after every allow, the proxy refuses them although Scrolls allows them, and a job that asks for one is not started. `apps.json` is read when the job starts: an app registered later is closed to the next job. When it cannot be read, no job with a network starts.
-- **Claude, the limit**: a job's own tests start servers and must reach them, so NERV cannot close all local ports. NERV cannot put its own sandbox around Claude's either: macOS refuses one inside another. So a Claude job could read and change an app's data through its port while the app runs. What holds it back is only that its commands follow the job command list and that it has no other way out to the network than its model. The app being Off, its usual state, closes the way.
+- **EVA**: the sandbox denies the ports after every allow, the proxy refuses them although Scrolls allows them, and a job that asks for one is not started. `apps.json` is read when the job starts: an app registered later on a port outside the table is closed to the next job. When it cannot be read, no job with a network starts. On Linux a job with raw port grants shares the machine's network, so this list does not hold there; apps run only on a Mac.
+- **Claude, the limit**: a job's own tests start servers and must reach them, so NERV cannot close all local ports. NERV cannot put its own sandbox around Claude's either: macOS refuses one inside another. **So a Claude job can read and change an app's data through its port while the app runs.** The job command list does not prevent it: it allows `node <file>` and `npm test`, so a job can run any code it wrote. What it read can leave the Mac: in what it sends to its model, and in a commit on its branch, which may be pushed. Only an app that is off is out of its reach. For NERV's own services the owner chose a token that no job can hold (B-378-T03, in [coding jobs](coding-jobs.md)); the apps have none.
+- **Codex and Antigravity**: measured for the commands a job runs in its sandbox. Tool servers (MCP) that the owner saved in his own settings of these programs may run outside that sandbox; NERV does not switch them off, and nobody tested them.
 - **Codex**: NERV now passes `sandbox_workspace_write.network_access=false` itself. Without it, an owner's Codex settings that open the network for his own sessions would open every local port to a job too (measured).
 
-**An alternative: a key for the app's data** (not built; the owner chooses in F-265-T11). It leaves the jobs' own servers and tests alone:
+**An alternative: a key for the app's data**, as NERV's own services have (not built; the owner chooses in F-265-T11). It leaves the jobs' own servers and tests alone:
 
 - The app makes a random key at its first start, in a file of its own under `~/.<id>`, mode 0600. A Claude job cannot read the owner's home folder, so it cannot read the key.
 - Every request for data needs the key in a header. The page's own files and `/app/health` stay without one: they hold no data.

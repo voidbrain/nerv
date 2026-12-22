@@ -441,10 +441,12 @@ export function readApps(home: string): Map<string, AppEntry> {
 
 /**
  * F-265-T10: the ports on this machine that a job with a network never reaches, besides NERV's own: whoever reaches an
- * app's port can read and change its data. FPVBuddy's tools service is no registered app, so its port is named here.
+ * app's port can read and change its data. The contract's fixed ports count too: an app that was removed, or never
+ * registered, can still run. FPVBuddy's tools service is no app, so its port is named here.
  */
 export function jobDeniedPorts(home: string): number[] {
-  return [8787, ...[...readApps(home).values()].flatMap((e) => (e.kind === 'mac' ? [appPort(e.app.address)] : []))];
+  const registered = [...readApps(home).values()].flatMap((e) => (e.kind === 'mac' ? [appPort(e.app.address)] : []));
+  return [...new Set([8787, ...Object.keys(APP_PORTS).map(Number), ...registered])];
 }
 
 /**
