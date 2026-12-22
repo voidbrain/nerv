@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-550-T06",
+  "parent": "B-550",
+  "title": "The live output keeps a JSON value over 64,000 characters hidden, and reads a long held line in small chunks fast",
+  "goal": "The live output keeps a JSON value over 64,000 characters hidden, and reads a long held line in small chunks fast",
+  "status": "implemented",
+  "acceptance": [
+    "A failing test first, invented values: JSON values over 64,000 characters that hold many quotes show no part of the value in the live output",
+    "An unclosed value followed by a long run of names, 30,000 characters sent 40 at a time, is in the time test and is read in under two seconds in all",
+    "Every B-550 test stays as it is and passes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-output.ts",
+    "test/coding-job-output.test.ts",
+    "docs/work/records/B-550.md",
+    "docs/work/tasks/B-550-T06.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2451,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

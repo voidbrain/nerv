@@ -141,3 +141,68 @@ setTimeZone(${JSON.stringify(home)}, 'Asia/Tokyo');
     assert.equal(read(home).timeZone, 'Europe/Rome');
   });
 });
+
+// B-557: while another process is deleting config.json.lock, Windows answers an open of it with EPERM, EACCES or EBUSY,
+// not EEXIST. The child reports `platform` and its first `times` opens of the lock fail with `code`.
+describe('B-557 config.json.lock refused while another process deletes it', () => {
+  const save = (platform: string, code: string, times: number) => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-config-denied-'));
+    roots.push(home);
+    initialize(home);
+    const script = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const { setLanguage } = await import(${JSON.stringify(CONFIG)});
+Object.defineProperty(process, 'platform', { value: ${JSON.stringify(platform)} });
+const real = fs.openSync;
+let opens = 0;
+fs.openSync = (path, ...rest) => {
+  if (String(path).endsWith('config.json.lock') && ++opens <= ${times})
+    throw Object.assign(new Error('${code}: injected'), { code: '${code}' });
+  return real(path, ...rest);
+};
+syncBuiltinESMExports();
+const start = Date.now();
+let error = null;
+try {
+  setLanguage(${JSON.stringify(home)}, 'it');
+} catch (e) {
+  error = e.code ?? e.message;
+}
+console.log(JSON.stringify({ error, opens, ms: Date.now() - start }));
+`;
+    const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+    return {
+      ...(JSON.parse(r.stdout) as { error: string | null; opens: number; ms: number }),
+      language: config.language,
+    };
+  };
+
+  for (const code of ['EPERM', 'EACCES', 'EBUSY'])
+    it(`on Windows a save waits for the lock after ${code}`, () => {
+      const r = save('win32', code, 3);
+      assert.equal(r.error, null);
+      assert.equal(r.opens, 4);
+      assert.equal(r.language, 'it');
+    });
+
+  it('on Windows a refusal that lasts ends the wait with the original error, writing nothing', () => {
+    const r = save('win32', 'EPERM', 1e9);
+    assert.equal(r.error, 'EPERM');
+    assert.ok(r.ms >= 2900 && r.ms < 10_000, `gave up after ${r.ms} ms`);
+    assert.equal(r.language, 'en');
+  });
+
+  for (const platform of ['darwin', 'linux'])
+    it(`on ${platform} EPERM stays an error at once`, () => {
+      const r = save(platform, 'EPERM', 1e9);
+      assert.equal(r.error, 'EPERM');
+      assert.equal(r.opens, 1);
+      assert.equal(r.language, 'en');
+    });
+});

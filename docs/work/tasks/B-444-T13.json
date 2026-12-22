@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "B-444-T13",
+  "parent": "B-444",
+  "title": "Failing test first: a worker.run passes its 2-second budget while the worker's own database calls are slow",
+  "goal": "The cause of B-066-T02's failure on a slow Windows disk is known and fixed without a longer budget",
+  "status": "planned",
+  "acceptance": [
+    "Not urgent (coordinator, 2026-12-22). Evidence: #2435, windows-3, job 157947922899: test/worker-link-heartbeat.test.ts 'B-066-T02: worker-link heartbeats survive slow registry IPC without dropping live sessions' failed with 'Worker result unknown after timeout' (src/worker-link.ts:413): worker.run, budget 2,000 ms, elapsed 2,014 ms, last frame 1 ms before. The worker's own calls in that test: worker.claim 191 ms, sorties.open 554 ms, actions.act 1,186 ms, worker.finish 902 ms. The re-run of that shard passed. B-444-T05 (closed) had taken the presence writes out of that queue. Find what makes these calls slow (each commit waits for the disk) in a test that fails first; no budget raised"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ]
+}

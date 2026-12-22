@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-265-T10",
+  "parent": "F-265",
+  "title": "NERV's coding jobs cannot reach the apps' ports",
+  "goal": "A coding job can neither read nor change the owner's data through an app that runs on this Mac",
+  "status": "implemented",
+  "acceptance": [
+    "First, a short test of what each sandbox can block: for EVA, Claude and Codex, a listener on a registered port and one on a free port, both on 127.0.0.1, and whether a job reaches each; the result per agent is written in docs/decisions/app-contract.md before any rule is built",
+    "EVA jobs are refused at the ports of every registered app and at 8787 (FPVBuddy's tools service), next to 4317 and 4319, read from apps.json when the job starts; a test fails first for each way out (the sandbox rule and the egress proxy)",
+    "Claude and Codex jobs: the sandbox blocks those ports where it can, while their own tests still bind and reach their own free ports; an agent whose sandbox cannot do it is named as a limit in docs/decisions/app-contract.md",
+    "Done before the first app with the owner's data is registered; security review in a fresh context"
+  ],
+  "dependsOn": [
+    "F-265-T03"
+  ],
+  "resources": [
+    "src/apps.ts",
+    "src/egress-proxy.ts",
+    "src/eva-runner.ts",
+    "src/coding-agents.ts",
+    "test/apps-job-ports.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. The EVA rule exists for two ports; what the agents' own sandboxes can block is not known yet. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2435,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}
