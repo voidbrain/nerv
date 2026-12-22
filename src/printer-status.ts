@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import { nearWhen, type DateLanguage } from './dates.ts';
 
 /**
  * F-087-T11: what NERV knows of the LAN printer now, and the words it answers with. The reading comes from the
  * printer's own status report (`readPrinter`, src/printer-lan.ts) on the base with `prints.printer`; another base asks
- * that one (`prints.slicer`) over the Kaji line. Only numbers in range and short codes cross over, never free text of
- * the printer (a file name). F-087-T07's watch reads the same report.
+ * that one (`prints.slicer`) over the Kaji line. Only numbers in range and short codes cross over, and for a paused
+ * print its name cut to plain characters (its resume card shows it, F-087-T16). F-087-T07's watch reads the same report.
  */
 export interface PrinterReading {
   /**
@@ -22,13 +23,20 @@ export interface PrinterReading {
   faults?: string[];
   base?: string;
   why?: PrinterProblemCode;
+  /** F-087-T16: the paused print; absent when the printer does not say which print it is. */
+  print?: PausedPrint;
+}
+/** A paused print: its name as the owner reads it, and what ties a resume card to it and to this very pause. */
+export interface PausedPrint {
+  name: string;
+  id: string;
 }
 
 /**
  * Why a printer could not be read, as a fixed word: an error's own text may hold the printer's address or serial, and
  * this crosses the Kaji line, the chat and the model (review of #2385).
  */
-const PROBLEMS = ['CERTIFICATE', 'CONNECTION', 'CODE', 'SILENT', 'BASE_REFUSED', 'BASE_ANSWER'] as const;
+const PROBLEMS = ['CERTIFICATE', 'CA_FILE', 'CONNECTION', 'CODE', 'SILENT', 'BASE_REFUSED', 'BASE_ANSWER'] as const;
 export type PrinterProblemCode = (typeof PROBLEMS)[number];
 
 const STATE = /^[A-Z][A-Z0-9_-]{0,19}$/;
@@ -55,8 +63,37 @@ export function printerFaults(report: Record<string, unknown>): string[] | undef
   return faults.slice(0, 10);
 }
 
-/** The reading of a full status report, whose state is already a clean word. */
-export function printerReading(state: string, report: Record<string, unknown>): PrinterReading {
+const PRINT_ID = /^[0-9a-f]{32}$/;
+/** A print's name as plain characters: it is the printer's text, shown on a card. */
+const printName = (value: unknown): string =>
+  typeof value === 'string'
+    ? value
+        .replace(/^.*[/\\]/, '')
+        .replace(/[^\p{L}\p{N} ._()+-]+/gu, ' ')
+        .trim()
+        .slice(0, 80)
+    : '';
+
+/**
+ * F-087-T16: the paused print of a full report. The id changes with the job, its file, its start, the place it stopped
+ * at, and `turn`, which changes with every command NERV sends to the printer. A print resumed and paused again at the
+ * printer's own screen within the same layer and percent reads the same.
+ */
+function pausedPrint(report: Record<string, unknown>, turn: string): PausedPrint | undefined {
+  const name = printName(report.subtask_name) || printName(report.gcode_file);
+  if (!name) return undefined;
+  const { subtask_name, gcode_file, gcode_start_time, task_id, subtask_id } = report;
+  const { layer_num, mc_percent, mc_print_line_number } = report;
+  const what = [subtask_name, gcode_file, gcode_start_time, task_id, subtask_id];
+  const where = [layer_num, mc_percent, mc_print_line_number, turn];
+  const id = createHash('sha256')
+    .update(JSON.stringify([...what, ...where]))
+    .digest('hex');
+  return { name, id: id.slice(0, 32) };
+}
+
+/** The reading of a full status report, whose state is already a clean word. `turn`: see `pausedPrint`. */
+export function printerReading(state: string, report: Record<string, unknown>, turn = ''): PrinterReading {
   return checkedReading({
     state,
     percent: report.mc_percent,
@@ -66,6 +103,7 @@ export function printerReading(state: string, report: Record<string, unknown>): 
     nozzle: report.nozzle_temper,
     bed: report.bed_temper,
     faults: printerFaults(report),
+    print: state === 'PAUSE' ? pausedPrint(report, turn) : undefined,
   })!;
 }
 
@@ -81,6 +119,7 @@ export function checkedReading(value: unknown): PrinterReading | undefined {
     nozzle: within(v.nozzle, -50, 500),
     bed: within(v.bed, -50, 500),
   };
+  const { name, id } = (v.print ?? {}) as { name?: unknown; id?: unknown };
   return {
     state: v.state,
     ...Object.fromEntries(Object.entries(numbers).filter(([, n]) => n !== undefined)),
@@ -88,6 +127,7 @@ export function checkedReading(value: unknown): PrinterReading | undefined {
       ? { faults: v.faults.filter((f): f is string => typeof f === 'string' && FAULT.test(f)).slice(0, 10) }
       : {}),
     ...(PROBLEMS.includes(v.why as PrinterProblemCode) ? { why: v.why as PrinterProblemCode } : {}),
+    ...(printName(name) && typeof id === 'string' && PRINT_ID.test(id) ? { print: { name: printName(name), id } } : {}),
   };
 }
 
@@ -178,6 +218,8 @@ const WORDS = {
     unreadable: 'Non riesco a leggere la stampante',
     problems: {
       CERTIFICATE: 'il dispositivo che risponde non è la stampante configurata (certificato diverso)',
+      CA_FILE:
+        'il suo certificato non si può verificare: controlla il file indicato da prints.printer.ca sulla base della stampante',
       CONNECTION: 'la connessione sicura con la stampante non è riuscita',
       CODE: 'la stampante rifiuta il codice di accesso: controllalo con nerv printer code sulla sua base',
       SILENT: 'la stampante si è collegata ma non ha mandato il suo stato',
@@ -207,6 +249,7 @@ const WORDS = {
     unreadable: 'I cannot read the printer',
     problems: {
       CERTIFICATE: 'the device that answers is not the configured printer (another certificate)',
+      CA_FILE: "its certificate cannot be verified: check the file named by prints.printer.ca on the printer's base",
       CONNECTION: 'the secure connection to the printer failed',
       CODE: 'the printer refuses the access code: check it with nerv printer code on its base',
       SILENT: 'the printer connected but did not send its state',

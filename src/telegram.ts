@@ -36,6 +36,7 @@ const STALE_SECONDS = 600;
 interface Update {
   update_id: number;
   message?: {
+    message_id?: number;
     date: number;
     text?: string;
     caption?: string;
@@ -973,6 +974,8 @@ export class TelegramChannel {
     try {
       const reply = await this.store.chat(text.slice(0, 4000), `telegram:${this.chatId}`, {
         signal: this.stopping.signal,
+        // F-087-T16: a message Telegram delivers again is the same request.
+        ...(m.message_id !== undefined ? { requestId: `telegram-${m.message_id}` } : {}),
         ...(quoted ? { quoted } : {}),
         onQueued: (ahead) => {
           void this.sendLocal(formatQueuedMessage(ahead, lang));

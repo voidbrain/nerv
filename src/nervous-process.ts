@@ -1,3 +1,4 @@
+import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
 import { recordHealth } from './milestones.ts';
@@ -632,7 +633,7 @@ process.on('message', (value: unknown) => {
         store.ledger.setExternal(external());
         return store.ledger.preview(params.sortieId as string, params.tool as string);
       case 'printer.pause':
-        return store.pausePrinter(params as { words: string; conversation?: string; from?: string });
+        return store.pausePrinter(params as unknown as PauseAsk);
       case 'actions.act':
         store.ledger.setExternal(external());
         return store

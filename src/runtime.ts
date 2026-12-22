@@ -640,15 +640,13 @@ export class Runtime implements StoreApi {
   /** F-087-T11: how this base reads the printer of its slicing base; serve wires the Kaji line. */
   useRemotePrinter(
     read: (base: string) => Promise<PrinterReading>,
-    pause?: (base: string, words: string) => Promise<PrinterControl>,
+    pause?: (base: string, words: string, id: string) => Promise<PrinterControl>,
   ): void {
     this.approvalsController.useRemotePrinter(read, pause);
   }
   /** F-087-T16: the main base's owner asked to pause this base's print; the store checks who asks and the words. */
-  async pausePrinterFor(from: string, words: string): Promise<PrinterControl> {
-    const r = await this.approvalsController.pausePrinter(words, { from });
-    if (!r.control) throw new Error(r.reason);
-    return r.control;
+  async pausePrinterFor(from: string, words: string, id: string): Promise<PrinterControl> {
+    return (await this.approvalsController.pausePrinter(words, { from }, id)).control;
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
   useRemoteConsultant(consultant: RemoteConsultant | undefined): void {
@@ -737,8 +735,8 @@ export class Runtime implements StoreApi {
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
-      pausePrinter: (words, conversation) =>
-        this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}),
+      pausePrinter: (words, conversation, id) =>
+        this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
   }
   language(): 'it' | 'en' {
@@ -1217,6 +1215,7 @@ export class Runtime implements StoreApi {
         act: (action, worker) => this.act(action, worker),
         externalTools: () => this.externalTools(),
         toolsProcess: () => this.toolsProcess(),
+        language: () => this.language(),
       });
     }
     return this._peersController;

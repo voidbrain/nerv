@@ -1236,8 +1236,8 @@ export class KajiLink {
     return this.askPeer(peerId, '/kaji/printer', {}, PRINTER_TIMEOUT_MS);
   }
   /** F-087-T16: passes the owner's words to the base with the printer, once; rejects as sendPartTransfer does. */
-  pausePrinter(peerId: string, words: string): Promise<unknown> {
-    return this.askPeer(peerId, '/kaji/printer/pause', { words }, PAUSE_TIMEOUT_MS);
+  pausePrinter(peerId: string, words: string, id: string): Promise<unknown> {
+    return this.askPeer(peerId, '/kaji/printer/pause', { words, id }, PAUSE_TIMEOUT_MS);
   }
   private async askPeer(peerId: string, path: string, message: unknown, timeoutMs: number): Promise<unknown> {
     const peer = (await this.bases()).find((b) => b.baseId === peerId && b.status === 'enrolled');

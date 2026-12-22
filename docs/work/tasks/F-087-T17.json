@@ -6,7 +6,7 @@
   "goal": "The owner confirms pause without a card and resume with one on a real print",
   "status": "planned",
   "acceptance": [
-    "During a real print, standing at the printer, follow docs/acceptance/f087-lan-print-setup.md, \"Pause and resume the print\": paste \"metti in pausa\", \"metti in pausa la stampa\", \"riprendi la stampa\", then the English pair. Pass if the pause needs no card, the resume sends nothing before the card, and each answer matches what the printer does. This is also the first proof of the community-documented commands on the real A1"
+    "Order from the safety review of #2387: with a print that may be lost, standing next to the printer. First pause: check that the A1 stops and that NERV says so. Then resume: check that the same job goes on from the same layer. Stop there if either is wrong. Then the rest of docs/acceptance/f087-lan-print-setup.md, \"Pause and resume the print\". Pass if the pause needs no card, the resume sends nothing before the card, the card names the print, and each answer matches what the printer does. This is also the first proof of the community-documented commands on the real A1"
   ],
   "dependsOn": [
     "F-087-T16"

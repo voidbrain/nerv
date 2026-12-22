@@ -37,7 +37,8 @@ import {
   prepareBlueprintPrint,
   type PendingBlueprintPrint,
 } from './blueprint-print.ts';
-import type { PrinterControl } from './printer-control.ts';
+import { randomBytes } from 'node:crypto';
+import { unknownControl, type PrinterControl } from './printer-control.ts';
 import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
 import type { PausedPrinter } from './store-sorties.ts';
@@ -119,7 +120,7 @@ export class RuntimeApprovals {
   private remotePrint?: (pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>;
 
   private remotePrinter?: (base: string) => Promise<PrinterReading>;
-  private remotePause?: (base: string, words: string) => Promise<PrinterControl>;
+  private remotePause?: (base: string, words: string, id: string) => Promise<PrinterControl>;
 
   constructor(host: RuntimeApprovalsHost) {
     this.host = host;
@@ -155,7 +156,7 @@ export class RuntimeApprovals {
   /** F-087-T11: reads the printer of another base over the Kaji line (serve wires it once the line is up); F-087-T16: pauses it. */
   useRemotePrinter(
     read: (base: string) => Promise<PrinterReading>,
-    pause?: (base: string, words: string) => Promise<PrinterControl>,
+    pause?: (base: string, words: string, id: string) => Promise<PrinterControl>,
   ): void {
     this.remotePrinter = read;
     this.remotePause = pause;
@@ -168,28 +169,28 @@ export class RuntimeApprovals {
   async pausePrinter(
     words: string,
     from: { conversation?: string } | { from: string },
-  ): Promise<PausedPrinter & { control?: PrinterControl }> {
-    const unknown: PrinterControl = { state: 'UNKNOWN', sent: false, confirmed: false };
+    id?: string,
+  ): Promise<PausedPrinter & { control: PrinterControl }> {
     let acted: PausedPrinter;
     try {
       acted = (await this.host.nervous.call(
         'printer.pause',
-        { words, ...from },
+        { words, ...from, ...(id ? { id } : {}) },
         gateCallTimeoutMs('printer.pause'),
       )) as PausedPrinter;
     } catch (e) {
-      const reason = e instanceof Error ? e.message : 'refused';
-      // The store refuses before it sends anything; a call that got no answer may have sent it.
-      const refused = e instanceof RpcFault && e.code !== -32001 && e.code !== -32005;
-      return { sortieId: '', actionId: '', outcome: 'reject', reason, ...(refused ? {} : { control: unknown }) };
+      // A refusal is an answer with its reason; a call that failed, even afterwards in the ledger, may have sent it.
+      const reason = e instanceof Error ? e.message : 'no answer';
+      return { sortieId: '', actionId: '', outcome: 'reject', reason, control: unknownControl() };
     }
-    if (acted.outcome !== 'grant') return acted;
-    if (acted.error) return { ...acted, control: unknown };
+    const { refused } = acted;
+    if (refused) return { ...acted, control: { state: 'REFUSED', refused, sent: false, confirmed: false } };
+    if (acted.outcome !== 'grant' || acted.error || !acted.result) return { ...acted, control: unknownControl() };
     if (!isPendingPrinterStatus(acted.result)) return { ...acted, control: acted.result as PrinterControl };
     const { remote } = acted.result;
     const t0 = performance.now();
     const control: PrinterControl = this.remotePause
-      ? await this.remotePause(remote, words)
+      ? await this.remotePause(remote, words, id ?? randomBytes(16).toString('hex'))
       : { state: 'BASE_OFFLINE', base: remote, sent: false, confirmed: false };
     await this.host.nervous
       .call('actions.finished', {

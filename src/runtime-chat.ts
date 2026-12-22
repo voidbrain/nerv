@@ -7,7 +7,15 @@ import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMa
 import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
-import { printerCommand, printerControlText, printerControlWords, whichPrinterCommand } from './printer-control.ts';
+import { createHash } from 'node:crypto';
+import {
+  pauseChoice,
+  printerCommand,
+  printerControlText,
+  printerControlWords,
+  printerName,
+  whichPrinterCommand,
+} from './printer-control.ts';
 import type { PausedPrinter } from './store-sorties.ts';
 import type { PrinterControl } from './printer-control.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -63,7 +71,7 @@ export interface RuntimeChatHost {
     opts?: { answering?: boolean; consult: boolean; advice?: string; conversation?: string; skillRequest?: string },
   ): Promise<ChatReply>;
   /** F-087-T16: pauses the print on the owner's own words, without a card. */
-  pausePrinter(words: string, conversation?: string): Promise<PausedPrinter & { control?: PrinterControl }>;
+  pausePrinter(words: string, conversation?: string, id?: string): Promise<PausedPrinter & { control: PrinterControl }>;
 }
 
 /**
@@ -74,6 +82,11 @@ export class RuntimeChat {
   private readonly host: RuntimeChatHost;
   /** F-056-T03: per-conversation trace verbosity set via /log. */
   private readonly logLevels = new Map<string, LogVerbosity>();
+
+  /** F-087-T16: the answers to pause requests by request id: a request sent again gets the same one. */
+  private readonly pauses = new Map<string, Promise<ChatReply>>();
+  /** F-087-T16: a pause phrase written while a question was open; the owner is asked once which he meant. */
+  private readonly pauseAsked = new Map<string, { words: string; until: number }>();
 
   constructor(host: RuntimeChatHost) {
     this.host = host;
@@ -97,9 +110,23 @@ export class RuntimeChat {
   ): Promise<ChatReply> {
     if (readCommand(message)) return this.chatOnce(message, conversation);
     // F-087-T16: only here, where the owner's own message comes in, and before any queue or model.
-    if (printerCommand(message) === 'pause')
-      return this.pausePrinter(message, conversation, options?.quoted === true || !!conversation?.startsWith('kaji:'));
     const key = conversation ?? 'cli';
+    const own = !options?.quoted && !key.startsWith('kaji:');
+    const request = options?.requestId ? `${key} ${options.requestId}` : undefined;
+    const answered = request ? this.pauses.get(request) : undefined;
+    if (answered) return answered;
+    const asked = own ? this.pauseAsked.get(key) : undefined;
+    if (own) this.pauseAsked.delete(key);
+    const choice = asked && asked.until > Date.now() ? pauseChoice(message) : undefined;
+    if (choice === 'answer') message = asked!.words;
+    else if (choice === 'pause' || printerCommand(message) === 'pause' || printerCommand(message) === 'stop') {
+      const reply = this.pausePrinter(choice ? asked!.words : message, conversation, own, !!choice, request);
+      if (request) {
+        this.pauses.set(request, reply);
+        if (this.pauses.size > 200) this.pauses.delete(this.pauses.keys().next().value!);
+      }
+      return reply;
+    }
     return this.host.requestQueue.enqueue({
       ...(options?.requestId ? { id: options.requestId } : {}),
       conversation: key,
@@ -111,25 +138,41 @@ export class RuntimeChat {
     });
   }
 
-  /** F-087-T16: the owner's "metti in pausa la stampa": done at once, answered with what the printer confirmed. */
-  private async pausePrinter(message: string, conversation: string | undefined, untyped: boolean): Promise<ChatReply> {
+  /**
+   * F-087-T16: the owner's "metti in pausa la stampa": done at once, answered with what the printer confirmed. `own`: he
+   * wrote it here himself. `chosen`: he already said he means now, not the answer to the open question.
+   */
+  private async pausePrinter(
+    message: string,
+    conversation: string | undefined,
+    own: boolean,
+    chosen: boolean,
+    request: string | undefined,
+  ): Promise<ChatReply> {
     const language = requestLanguage(message, [], ownerLanguage(this.host.home));
     const words = printerControlWords(language);
+    const config = this.host.home ? readConfig(this.host.home) : undefined;
+    const name = printerName(config);
     const said = (reply: string): ChatReply => ({ command: true, sortieId: '', reply, steps: [], waiting: [] });
-    if (untyped) return said(words.notPaused(words.typed));
-    const { sortieId, actionId, outcome, reason, error, control } = await this.host.pausePrinter(message, conversation);
-    const timeZone = this.host.home ? readConfig(this.host.home).timeZone : undefined;
-    const reply = control
-      ? printerControlText('pause', control, language, {
-          now: new Date(),
-          timeZone: timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-        })
-      : words.notPaused(reason);
+    if (printerCommand(message) === 'stop') return said(`${name}${words.stop}`);
+    if (!own) return said(`${words.not.pause} ${words.typed}`);
+    const key = conversation ?? 'cli';
+    if (!chosen && (await this.host.nervous.call('misato.question', { conversation: key }).catch(() => null))) {
+      this.pauseAsked.set(key, { words: message, until: Date.now() + 5 * 60_000 });
+      return said(words.now);
+    }
+    const id = request ? createHash('sha256').update(request).digest('hex').slice(0, 32) : undefined;
+    const done = await this.host.pausePrinter(message, conversation, id);
+    const { sortieId, actionId, outcome, reason, error, control } = done;
+    const timeZone = config?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const reply = `${name}${printerControlText('pause', control, language, { now: new Date(), timeZone })}`;
     if (!sortieId) return said(reply);
     const steps: Step[] = [];
     const step = { tool: 'printer.pause', args: {}, outcome, reason, ...(error ? { error } : { result: control }) };
-    await this.record(sortieId, steps, step, actionId);
-    await this.host.nervous.call('sorties.finish', { sortieId, status: control ? 'done' : 'failed', reply });
+    const status = control.state === 'UNKNOWN' || control.state === 'REFUSED' ? 'failed' : 'done';
+    // The command is over: a failed note never hides what the printer said.
+    await this.record(sortieId, steps, step, actionId).catch(() => undefined);
+    await this.host.nervous.call('sorties.finish', { sortieId, status, reply }).catch(() => undefined);
     return { sortieId, reply, steps, waiting: [] };
   }
 

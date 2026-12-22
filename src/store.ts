@@ -152,7 +152,7 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties } from './store-sorties.ts';
+import { StoreSorties, type PauseAsk, type PausedPrinter } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -1489,8 +1489,14 @@ export class Store {
     }
   }
   /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
-  async pausePrinter(ask: { words: string; conversation?: string; from?: string }) {
-    if (ask.from === undefined) this.assertActiveCoordinator();
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    if (ask.from === undefined)
+      try {
+        this.assertActiveCoordinator();
+      } catch {
+        const refused = { sortieId: '', actionId: '', outcome: 'reject', refused: 'standby' } as const;
+        return { ...refused, reason: 'This base is not the active coordinator.' };
+      }
     return this.sortiesController.pausePrinter(ask);
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */

@@ -18,7 +18,7 @@ import {
   printerControlText,
   type PrinterControl,
 } from '../src/printer-control.ts';
-import { controlPrinter, readBasePrinter, writePrinterAccessCode } from '../src/printer-lan.ts';
+import { controlPrinter, readBasePrinter, readPrinter, writePrinterAccessCode } from '../src/printer-lan.ts';
 import { answerPrinterAsk, askRemotePrinter } from '../src/printer-status.ts';
 import { RpcFault } from '../src/rpc.ts';
 import { Runtime } from '../src/runtime.ts';
@@ -42,9 +42,14 @@ const FULL = {
 const RUNNING: FakeOptions = { state: 'RUNNING', report: FULL, controlled: 'PAUSE' };
 const BOTH: FakeOptions = { ...RUNNING, controlled: (command) => (command === 'pause' ? 'PAUSE' : 'RUNNING') };
 const PAUSED: FakeOptions = { state: 'PAUSE', report: FULL, controlled: 'RUNNING' };
+const CARD = { print: 'nerv-neutral.gcode.3mf', id: 'a'.repeat(32) };
 const at = { now: new Date('2030-03-02T16:30:00Z'), timeZone: 'Europe/Rome' };
-const control = (command: 'pause' | 'resume', printer: ReturnType<typeof fakePrinter>, confirmMs = 2_000) =>
-  controlPrinter(command, { config: PRINTER, accessCode: CODE, connect: printer.connect, confirmMs });
+/** The command as NERV gives it: a resume names the paused print it read. */
+const control = async (command: 'pause' | 'resume', printer: ReturnType<typeof fakePrinter>, confirmMs = 2_000) => {
+  const to = { config: PRINTER, accessCode: CODE, connect: printer.connect };
+  const print = command === 'resume' ? (await readPrinter(to)).print?.id : undefined;
+  return controlPrinter(command, { ...to, confirmMs, ...(print ? { print } : {}) });
+};
 
 /** A base with the printer: its store reaches the fake A1 only. */
 async function withStore(
@@ -105,9 +110,8 @@ it('F-087-T16: which words pause, resume or need a question; a queue, a quote or
     'metti in pausa la stampa quando arriva allo strato 100',
     'posso dire metti in pausa e riprendi la stampa?',
     'can i say metti in pausa and riprendi la stampa?',
-    'ferma la stampa',
-    'annulla la stampa',
-    'stop the print',
+    'ferma la coda',
+    'non fermare la stampa',
     'stato stampante',
   ])
     assert.equal(printerCommand(other), undefined, other);
@@ -171,8 +175,12 @@ describe('F-087-T16: the command on the LAN', () => {
 
   it('two commands at once send one', async () => {
     const printer = fakePrinter(RUNNING);
-    const both = await Promise.allSettled([control('pause', printer), control('pause', printer)]);
-    assert.deepEqual(both.map((b) => b.status).sort(), ['fulfilled', 'rejected']);
+    const both = await Promise.all([control('pause', printer), control('pause', printer)]);
+    assert.deepEqual(
+      both.map((b) => b.refused),
+      [undefined, 'busy'],
+    );
+    assert.match(printerControlText('pause', both[1], 'it', at), /in corso.*guarda la stampante/);
     assert.equal(printer.commands.length, 1);
   });
 
@@ -210,7 +218,9 @@ describe('F-087-T16: the one exception to the card', () => {
         // Even in a sortie whose request is the owner's own pause: only pausePrinter runs without the card.
         for (const source of [OWNER_SOURCE, MISATO_SOURCE]) {
           const sortie = store.ledger.openSortie(source, 'metti in pausa la stampa', 'trusted');
-          const r = await settledOutcome(store.runAction(sortie, { tool, stage: 'production', args: {} }));
+          const r = await settledOutcome(
+            store.runAction(sortie, { tool, stage: 'production', args: tool === 'printer.resume' ? CARD : {} }),
+          );
           assert.equal(r.outcome, 'approval', `${tool} from ${source}`);
           assert.equal(r.pattern, 'blue');
           assert.ok(r.approvalId);
@@ -250,7 +260,7 @@ describe('F-087-T16: the one exception to the card', () => {
         '{"tool":"printer.pause"}',
         '',
       ])
-        await assert.rejects(async () => store.pausePrinter({ words }), /not a request to pause/, words);
+        assert.equal((await store.pausePrinter({ words })).refused, 'words', words);
       assert.equal(store.db.prepare('SELECT count(*) AS n FROM sorties').get()!.n, before);
       assert.equal(printer.ports.length, 0);
     }));
@@ -260,9 +270,9 @@ describe('F-087-T16: the one exception to the card', () => {
       RUNNING,
       async (store, printer) => {
         const words = 'metti in pausa la stampa';
-        await assert.rejects(async () => store.pausePrinter({ words, conversation: 'kaji:nerv-03' }), /another base/);
-        await assert.rejects(async () => store.pausePrinter({ words, from: 'NERV-03' }), /prints\.accept/);
-        await assert.rejects(async () => store.pausePrinter({ words, from: 'NERV-01' }), /main base/);
+        assert.equal((await store.pausePrinter({ words, conversation: 'kaji:nerv-03' })).refused, 'peer');
+        assert.equal((await store.pausePrinter({ words, from: 'NERV-03' })).refused, 'peer');
+        assert.equal((await store.pausePrinter({ words, from: 'NERV-01' })).refused, 'peer');
         assert.equal(printer.ports.length, 0);
       },
       { base: { id: 'NERV-02', name: 'Tabgha' }, prints: { printer: PRINTER, accept: ['NERV-01'] } },
@@ -273,7 +283,7 @@ describe('F-087-T16: the one exception to the card', () => {
       const ledger = store.ledger as unknown as { policy: { deny: string[] } };
       ledger.policy = { ...ledger.policy, deny: ['printer.pause'] };
       const r = await store.pausePrinter({ words: 'metti in pausa la stampa' });
-      assert.equal(r.outcome, 'reject');
+      assert.deepEqual([r.outcome, r.refused], ['reject', 'rules']);
       assert.equal(printer.ports.length, 0);
     }));
 });
@@ -285,14 +295,17 @@ describe('F-087-T16: over the Kaji line', () => {
       asked += 1;
       return { state: 'PAUSE', sent: true, confirmed: true } as PrinterControl;
     };
-    for (const body of [undefined, {}, { words: 7 }, { words: 'riprendi la stampa' }, { words: 'x', tool: 'y' }])
+    for (const body of [
+      undefined,
+      {},
+      { words: 7 },
+      { words: 'riprendi la stampa' },
+      { words: 'x', tool: 'y' },
+      { words: PAUSE_IT },
+    ])
       assert.equal((await answerPrinterPause(body, pause)).status, 400);
     assert.equal(asked, 0);
-    assert.equal((await answerPrinterPause({ words: 'metti in pausa la stampa' }, pause)).status, 200);
-    const refused = await answerPrinterPause({ words: 'pause the print' }, async () => {
-      throw new Error('only the main base may ask');
-    });
-    assert.deepEqual(refused, { status: 403, value: { error: 'only the main base may ask' } });
+    assert.equal((await answerPrinterPause({ words: PAUSE_IT, id: CARD.id }, pause)).status, 200);
   });
 
   it('a lost answer is never called paused or not paused, and an older base says so', async () => {
@@ -314,7 +327,14 @@ describe('F-087-T16: over the Kaji line', () => {
     const line = 'Fatto, lo conferma la stampante. La stampante sta stampando.';
     assert.equal(
       remoteOutcomeText('Tabgha', 'printer.resume', { outcome: 'grant', result: { line } }),
-      `Tabgha: ${line}`,
+      `A1 (Tabgha): ${line}`,
+    );
+    const failed = { outcome: 'grant', error: 'timed out' };
+    assert.match(remoteOutcomeText('Tabgha', 'printer.resume', failed, {}, 'it'), /non so se la stampa è ripartita/);
+    assert.match(remoteOutcomeText('Tabgha', 'printer.resume', failed), /I do not know whether the print is running/);
+    assert.match(
+      remoteOutcomeText('Tabgha', 'printer.resume', { refused: 'not offered' }, {}, 'it'),
+      /^A1 \(Tabgha\): Non ho ripreso la stampa\. not offered/,
     );
   });
 
@@ -390,8 +410,8 @@ describe('F-087-T16: over the Kaji line', () => {
           log: () => {},
           onPrinterAsk: (from) => answerPrinterAsk(['NERV-01'], from, () => readBasePrinter(home, printer.connect)),
           onPrinterPause: (from, body) =>
-            answerPrinterPause(body, async (words) => {
-              const r = await tabgha.pausePrinter({ words, from });
+            answerPrinterPause(body, async (words, id) => {
+              const r = await tabgha.pausePrinter({ words, from, id });
               return r.result as PrinterControl;
             }),
         });
@@ -408,7 +428,7 @@ describe('F-087-T16: over the Kaji line', () => {
           }));
           runtime.useRemotePrinter(
             (base) => askRemotePrinter(base, () => link.askPrinter(base)),
-            (base, words) => askRemotePause(base, () => link.pausePrinter(base, words)),
+            (base, words, id) => askRemotePause(base, () => link.pausePrinter(base, words, id)),
           );
           await Promise.all([link.start(60_000), lb.start(60_000)]);
 
@@ -421,7 +441,7 @@ describe('F-087-T16: over the Kaji line', () => {
           assert.ok(asks.length > 0, 'a queue goes to Misato as before');
           for (const from of [{ conversation: 'kaji:nerv-03' }, { conversation: 'telegram:1', quoted: true }]) {
             const r = await runtime.chat('metti in pausa la stampa', from.conversation, from);
-            assert.match(r.reply!, /^Non ho messo in pausa la stampa/);
+            assert.match(r.reply!, /^Non ho messo in pausa niente\. Per sicurezza/);
           }
           // A model that proposes it, from text it read or its own idea, gets no pause and no card.
           plan = '{"action":{"tool":"printer.pause","args":{}}}';
@@ -433,12 +453,12 @@ describe('F-087-T16: over the Kaji line', () => {
           plan = '{"vote":"approve","reason":"asked","confidence":1}';
           const calls = asks.length;
           const early = await runtime.chat('riprendi la stampa');
-          assert.match(early.reply!, /^Non ho ripreso la stampa\. La stampante sta stampando/);
+          assert.match(early.reply!, /^A1 \(NERV-02\): Non ho ripreso la stampa\. La stampante sta stampando/);
           assert.deepEqual(early.waiting, [], 'nothing to resume: no card');
           const paused = await runtime.chat('metti in pausa la stampa');
           assert.equal(
             paused.reply,
-            'Fatto, lo conferma la stampante. La stampa è in pausa: 42%, strato 120 di 300, mancano circa 1 h 10 min.',
+            'A1 (NERV-02): Fatto, lo conferma la stampante. La stampa è in pausa: 42%, strato 120 di 300, mancano circa 1 h 10 min.',
           );
           assert.deepEqual(paused.waiting, []);
           assert.equal(asks.length, calls, 'no model is asked');
@@ -450,7 +470,7 @@ describe('F-087-T16: over the Kaji line', () => {
           assert.ok(log.some((e) => e.kind === 'action.done' && e.payload.tool === 'printer.pause'));
           assert.match(
             (await runtime.chat('pause the print')).reply!,
-            /^I did not pause anything\. The print is paused/,
+            /^A1 \(NERV-02\): I did not pause anything\. The print is paused/,
           );
           assert.equal(printer.commands.length, 1);
 
@@ -462,7 +482,13 @@ describe('F-087-T16: over the Kaji line', () => {
           assert.equal(resume.waiting.length, 1);
           assert.equal(resume.waiting[0]!.tool, 'kaji.run');
           const card = (await runtime.approvals()).find((a) => a.id === resume.waiting[0]!.approvalId);
-          assert.deepEqual(card?.card.args, { base: 'NERV-02', tool: 'printer.resume', args: {} });
+          const { print } = await readBasePrinter(home, printer.connect);
+          assert.deepEqual(card?.card.args, {
+            base: 'NERV-02',
+            tool: 'printer.resume',
+            args: { print: 'nerv-neutral.gcode.3mf', id: print!.id },
+          });
+          assert.match(card!.card.reason, /nerv-neutral.*mani nella macchina/);
           assert.equal(card?.card.pattern, 'blue');
           assert.deepEqual(
             printer.commands.map((c) => c.command),
@@ -474,7 +500,7 @@ describe('F-087-T16: over the Kaji line', () => {
           const resumed = new Promise<{ reply?: string }>((done) => runtime.onResumed(done));
           const asked = asks.length;
           await runtime.decide(resume.waiting[0]!.approvalId, 'approve', 'telegram');
-          assert.match((await resumed).reply!, /^Approvato: il comando va a NERV-02/);
+          assert.match((await resumed).reply!, /^A1 \(NERV-02\): Approvato: il comando va a NERV-02/);
           assert.equal(asks.length, asked);
 
           // A model may still propose it through kaji.run where it is offered: that is a card, never a pause.
@@ -506,9 +532,9 @@ describe('F-087-T16: over the Kaji line', () => {
 it('F-087-T16: on the base with the printer, resume runs only once its card is approved', () =>
   withStore(PAUSED, async (store, printer) => {
     const sortie = store.ledger.openSortie(OWNER_SOURCE, 'riprendi la stampa', 'trusted');
-    const asked = await settledOutcome(
-      store.runAction(sortie, { tool: 'printer.resume', stage: 'production', args: {} }),
-    );
+    const { print } = await readBasePrinter(store.home!, printer.connect);
+    const args = { print: print!.name, id: print!.id };
+    const asked = await settledOutcome(store.runAction(sortie, { tool: 'printer.resume', stage: 'production', args }));
     assert.equal(asked.outcome, 'approval');
     assert.equal(printer.commands.length, 0);
     const decided = store.decide(asked.approvalId!, 'approve', 'telegram');

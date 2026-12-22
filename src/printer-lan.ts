@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, sep } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
-import { commandRefused, type PrinterCommand, type PrinterControl } from './printer-control.ts';
+import { commandRefused, type PrinterCommand, type PrinterControl, type RefusedCode } from './printer-control.ts';
 import { printerReading, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
@@ -153,8 +153,12 @@ export function printerConnectError(error: unknown): Error {
   const code = String((error as NodeJS.ErrnoException | undefined)?.code ?? '');
   if (AWAY.has(code))
     return new PrinterOffline('The printer does not answer (it is off or not on the network): nothing was sent.');
-  if (/CERT|SIGNATURE|ISSUER/.test(code))
-    return new PrinterProblem('CERTIFICATE', "The printer's certificate did not pass the check: nothing was sent.");
+  // The authority file cannot be read, is not a certificate, or is not the one the printer's certificate chains to.
+  if (/^(?:ENOENT|EACCES|EPERM|EISDIR|ENOTDIR|ERR_OSSL_.*)$|CERT|SIGNATURE|ISSUER/.test(code))
+    return new PrinterProblem(
+      'CA_FILE',
+      "The printer's certificate cannot be verified: check the file named by prints.printer.ca on the printer's base: nothing was sent.",
+    );
   return new PrinterProblem('CONNECTION', 'The secure connection to the printer failed: nothing was sent.');
 }
 
@@ -452,6 +456,8 @@ interface LanPrinter {
   config: LanPrinterConfig;
   accessCode: string;
   connect: PrinterConnect;
+  /** F-087-T16: names the last command NERV sent (`PrinterLog`); a resume card is tied to it. */
+  turn?: string;
 }
 
 /** Logs in to the printer's local broker and listens to its reports; `close` ends the connection. */
@@ -529,6 +535,9 @@ export async function startLanPrint(
     const ping = setInterval(() => mqtt.write(Buffer.from([0xc0, 0])), 20_000);
     try {
       await upload(printer.connect, printer.accessCode, name, plate.content, t0 + SEND_BY_MS);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : 'The upload failed.';
+      throw new Error(`${why.replace(/[:.] nothing was sent\.$|\.$/i, '')}; the print was not started.`);
     } finally {
       clearInterval(ping);
     }
@@ -592,7 +601,7 @@ export async function readPrinter(printer: LanPrinter): Promise<PrinterReading> 
   const { reader, publish, close } = await openPrinter(printer);
   try {
     const report = await fullReport(reader, publish);
-    return printerReading(word(report.gcode_state), report);
+    return printerReading(word(report.gcode_state), report, printer.turn);
   } finally {
     close();
   }
@@ -605,37 +614,51 @@ const COMMAND_BY_MS = 50_000;
 
 /**
  * F-087-T16: pauses or resumes the print. Reads the state first and sends nothing unless the print runs (pause), or is
- * paused with no error reported (resume). The command goes out once; `confirmed` only when the printer then reports the
- * new state. The commands are the community's record of the local protocol (docs/decisions/bambu-print-handoff.md).
+ * paused with no error reported and is still the print of the card (resume, `print`: PausedPrint.id). The command goes
+ * out once; `confirmed` only when the printer then reports the new state. `onSend` runs just before it goes out. The
+ * commands are the community's record of the local protocol (docs/decisions/bambu-print-handoff.md).
  */
 export async function controlPrinter(
   command: PrinterCommand,
-  printer: LanPrinter & { confirmMs?: number },
+  printer: LanPrinter & { confirmMs?: number; print?: string; onSend?: () => void },
 ): Promise<PrinterControl> {
   const { serial } = printer.config;
-  if (commanding.has(serial)) throw new Error('Another command to the printer is under way: nothing was sent.');
+  const refused = (why: RefusedCode, reading: PrinterReading = { state: 'REFUSED' }): PrinterControl => ({
+    ...reading,
+    refused: why,
+    sent: false,
+    confirmed: false,
+  });
+  if (commanding.has(serial)) return refused('busy');
   commanding.add(serial);
   const sendBy = Date.now() + COMMAND_BY_MS;
   try {
     const { reader, publish, close } = await openPrinter(printer);
     try {
       const report = await fullReport(reader, publish);
-      const reading = printerReading(word(report.gcode_state), report);
+      const reading = printerReading(word(report.gcode_state), report, printer.turn);
       if (commandRefused(command, reading)) return { ...reading, sent: false, confirmed: false };
-      if (!reader.open || Date.now() > sendBy)
-        throw new Error('The printer answered too late or the connection dropped: nothing was sent.');
-      publish({ print: { sequence_id: '2', command, param: '' } });
-      // Sent once. Watching for the new state never sends it again.
-      const wanted = command === 'pause' ? 'PAUSE' : 'RUNNING';
-      const until = Date.now() + (printer.confirmMs ?? 20_000);
+      if (command === 'resume' && !reading.print) return refused('unnamed', reading);
+      if (command === 'resume' && reading.print?.id !== printer.print) return refused('changed', reading);
+      if (!reader.open || Date.now() > sendBy) return refused('late');
       try {
+        printer.onSend?.();
+      } catch {
+        return refused('log');
+      }
+      // Sent once. From here on nothing says "not sent", and watching for the new state never sends it again.
+      const wanted = command === 'pause' ? 'PAUSE' : 'RUNNING';
+      const { print: _before, ...known } = reading;
+      try {
+        publish({ print: { sequence_id: '2', command, param: '' } });
+        const until = Date.now() + (printer.confirmMs ?? 20_000);
         for (;;) {
           const next = await reader.report(until);
           if (typeof next.gcode_state === 'string' && word(next.gcode_state) === wanted)
-            return { ...reading, state: wanted, sent: true, confirmed: true };
+            return { ...known, state: wanted, sent: true, confirmed: true };
         }
       } catch {
-        return { ...reading, sent: true, confirmed: false };
+        return { ...known, sent: true, confirmed: false };
       }
     } finally {
       close();
@@ -643,6 +666,31 @@ export async function controlPrinter(
   } finally {
     commanding.delete(serial);
   }
+}
+
+/**
+ * F-087-T16: what NERV remembers of its commands to this base's printer, across restarts: `turn` changes with every
+ * command sent, `used` are the requests already taken (a request sent twice acts once).
+ */
+interface PrinterLog {
+  turn: string;
+  used: string[];
+}
+const LOG_FILE = 'printer-commands.json';
+const USED_KEPT = 500;
+function readLog(home: string): PrinterLog {
+  try {
+    const { turn, used } = JSON.parse(readFileSync(join(home, LOG_FILE), 'utf8')) as Partial<PrinterLog>;
+    if (typeof turn === 'string' && Array.isArray(used)) return { turn, used };
+  } catch {
+    // None yet, or not readable: the next write starts it again.
+  }
+  return { turn: '', used: [] };
+}
+function writeLog(home: string, change: Partial<PrinterLog>): void {
+  const path = join(home, LOG_FILE);
+  writeFileSync(`${path}.tmp`, JSON.stringify({ ...readLog(home), ...change }), { mode: 0o600 });
+  renameSync(`${path}.tmp`, path);
 }
 
 /** This base's printer (`prints.printer`) for `use`, or the state that says why there is none or it cannot be used. */
@@ -656,7 +704,7 @@ async function withBasePrinter<T>(
   const accessCode = readPrinterAccessCode(home);
   if (!accessCode) return { state: 'NOCODE' };
   try {
-    return await use({ config, accessCode, connect: connect ?? tlsPrinterConnect(config) });
+    return await use({ config, accessCode, connect: connect ?? tlsPrinterConnect(config), turn: readLog(home).turn });
   } catch (error) {
     if (error instanceof PrinterOffline) return { state: 'OFFLINE' };
     return { state: 'UNREADABLE', why: error instanceof PrinterProblem ? error.why : 'SILENT' };
@@ -667,12 +715,29 @@ async function withBasePrinter<T>(
 export const readBasePrinter = (home: string, connect?: PrinterConnect): Promise<PrinterReading> =>
   withBasePrinter(home, connect, readPrinter);
 
-/** F-087-T16: the command to this base's printer. An error here always came before the command was sent. */
+/**
+ * F-087-T16: the command to this base's printer. `request` names the owner's request: a second one with the same name
+ * only reads. `print` is the paused print a resume card names. An error here always came before the command was sent.
+ */
 export async function controlBasePrinter(
   home: string,
   command: PrinterCommand,
-  connect?: PrinterConnect,
+  options: { connect?: PrinterConnect; request?: string; print?: string } = {},
 ): Promise<PrinterControl> {
-  const result = await withBasePrinter(home, connect, (printer) => controlPrinter(command, printer));
-  return 'sent' in result ? result : { ...result, sent: false, confirmed: false };
+  const { connect, request, print } = options;
+  const none = { sent: false, confirmed: false };
+  if (request) {
+    const { used } = readLog(home);
+    if (used.includes(request)) return { ...(await readBasePrinter(home, connect)), refused: 'repeated', ...none };
+    try {
+      writeLog(home, { used: [...used, request].slice(-USED_KEPT) });
+    } catch {
+      return { state: 'REFUSED', refused: 'log', ...none };
+    }
+  }
+  const onSend = () => writeLog(home, { turn: randomUUID() });
+  const result = await withBasePrinter(home, connect, (printer) =>
+    controlPrinter(command, { ...printer, onSend, ...(print ? { print } : {}) }),
+  );
+  return 'sent' in result ? result : { ...result, ...none };
 }

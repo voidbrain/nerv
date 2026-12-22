@@ -1,4 +1,4 @@
-import { printerCommand } from './printer-control.ts';
+import { printerCommand, RESUME_CARD_MS, resumeCardReason, type RefusedCode } from './printer-control.ts';
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
@@ -60,6 +60,14 @@ const outsideReader = (tool: string): boolean => builtinTools.some((t) => t.name
  */
 const ownerTap = (source: string): boolean => source === 'telegram' || /^peer:[A-Za-z0-9._-]{1,64}$/.test(source);
 
+/** F-087-T16: the owner's words, where he wrote them or the base that passes them on, and the name of his request. */
+export interface PauseAsk {
+  words: string;
+  conversation?: string;
+  from?: string;
+  id?: string;
+}
+
 /** F-087-T16: what a pause on the owner's words came to; `result` is a PrinterControl, or names the base to ask. */
 export interface PausedPrinter {
   sortieId: string;
@@ -68,6 +76,21 @@ export interface PausedPrinter {
   reason: string;
   result?: unknown;
   error?: string;
+  /** NERV itself refused, before anything was sent. */
+  refused?: RefusedCode;
+}
+
+/**
+ * F-087-T16: a resume (here, or asked of another base) gets its own card: the print it names, the check to make first,
+ * and ten minutes. One that names no print gets no card.
+ */
+function withResumeCard(proposal: Proposal): Proposal {
+  const remote = proposal.tool === 'kaji.run' && proposal.args.tool === 'printer.resume';
+  if (proposal.tool !== 'printer.resume' && !remote) return proposal;
+  const { print, id } = ((remote ? proposal.args.args : proposal.args) ?? {}) as { print?: unknown; id?: unknown };
+  if (typeof print !== 'string' || !print || print.length > 80 || typeof id !== 'string')
+    throw new Error('A resume that names no print gets no card: ask in chat to resume the print.');
+  return { ...proposal, approvalTtlMs: RESUME_CARD_MS, askReason: resumeCardReason(print) };
 }
 
 /**
@@ -373,6 +396,7 @@ export class StoreSorties {
     peerApproval?: PeerApproval,
   ): ActResult {
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
+    proposal = withResumeCard(proposal);
     if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency, agenda);
     return transaction(this.host.db, () => {
       this.assertWorker(worker);
@@ -543,33 +567,45 @@ export class StoreSorties {
    * (`from`, over the authenticated Kaji line). It opens its own sortie, so nothing NERV read is in it. The gate still
    * votes and may refuse; its card is approved by those words (source owner-words) and is never sent to the owner.
    */
-  async pausePrinter(ask: { words: string; conversation?: string; from?: string }): Promise<PausedPrinter> {
-    const { words, conversation, from } = ask;
-    if (printerCommand(words) !== 'pause') throw new Error('This is not a request to pause the print.');
-    if (from !== undefined) this.assertPausePeer(from);
-    else if (conversation?.startsWith('kaji:')) throw new Error('Asked on another base: nothing was sent.');
+  async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
+    const { words, conversation, from, id } = ask;
+    const refuse = (refused: RefusedCode): PausedPrinter => ({
+      sortieId: '',
+      actionId: '',
+      outcome: 'reject',
+      reason: `Nothing was sent (${refused}).`,
+      refused,
+    });
+    if (printerCommand(words) !== 'pause') return refuse('words');
+    if (from !== undefined ? !this.mayPassOnPause(from) : conversation?.startsWith('kaji:')) return refuse('peer');
     const { ledger } = this.host;
     const title = from ? `From ${from}: ${words}` : words;
     const sortieId = ledger.openSortie(MISATO_SOURCE, title, 'trusted');
     ledger.note(sortieId, 'misato.request', { text: words, ...(conversation ? { conversation } : {}) });
     const tool = 'printer.pause';
-    const { actionId, ballot, approvalId } = ledger.propose(sortieId, { tool, args: {}, stage: 'production' });
+    const args = id ? { id } : {};
+    const { actionId, ballot, approvalId } = ledger.propose(sortieId, { tool, args, stage: 'production' });
     const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', 'owner-words') : { grantId: undefined };
     let ran: RunOutcome | undefined;
     if (ballot.outcome !== 'reject' && grantId)
-      ran = await this.run(sortieId, actionId, grantId, tool, {}, { deferRemote: true, ownerApproved: true });
+      ran = await this.run(sortieId, actionId, grantId, tool, args, { deferRemote: true, ownerApproved: true });
     // Its own chat finishes the sortie with the reply; one asked by the main base ends here.
     if (from) ledger.close(sortieId, ran && 'result' in ran ? 'done' : 'failed');
-    return { sortieId, actionId, outcome: ran ? 'grant' : 'reject', reason: ballot.reason, ...ran };
+    return {
+      sortieId,
+      actionId,
+      outcome: ran ? 'grant' : 'reject',
+      reason: ballot.reason,
+      ...(ran ?? { refused: 'rules' }),
+    };
   }
 
   /** Only the main base, enrolled and named in this base's `prints.accept`, passes on the owner's pause. */
-  private assertPausePeer(from: string): void {
+  private mayPassOnPause(from: string): boolean {
     const config = this.host.home ? readConfig(this.host.home) : undefined;
-    if (!config?.prints?.accept?.includes(from)) throw new Error(`${from} is not in prints.accept: nothing was sent.`);
+    if (!config?.prints?.accept?.includes(from)) return false;
     const registry = new Registry(this.host.db, config.kaji?.root);
-    if (registry.main() !== from || !registry.bases().some((b) => b.baseId === from && b.status === 'enrolled'))
-      throw new Error(`${from} is not the main base: nothing was sent.`);
+    return registry.main() === from && registry.bases().some((b) => b.baseId === from && b.status === 'enrolled');
   }
 
   private run(

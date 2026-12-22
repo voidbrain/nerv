@@ -2070,7 +2070,7 @@ function executeRaw(
     case 'printer.pause':
     case 'printer.resume':
     case 'printer.status': {
-      only(args, []);
+      only(args, tool === 'printer.pause' ? ['id'] : tool === 'printer.resume' ? ['print', 'id'] : []);
       const home = backend.home;
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
@@ -2089,9 +2089,11 @@ function executeRaw(
         );
       const command: PrinterCommand = tool === 'printer.pause' ? 'pause' : 'resume';
       if (!home) throw new Error('No printer is configured on this base.');
-      return controlBasePrinter(home, command, backend.printerConnect).then((r) =>
-        printerControlResult(command, r, language, defaults.timeZone),
-      );
+      const id = args.id === undefined ? undefined : text(args, 'id');
+      return controlBasePrinter(home, command, {
+        ...(backend.printerConnect ? { connect: backend.printerConnect } : {}),
+        ...(id ? (command === 'pause' ? { request: id } : { print: id }) : {}),
+      }).then((r) => printerControlResult(command, r, language, defaults.timeZone));
     }
     case 'browser.click': {
       // F-089-T06: the CLI's adapter, allowlist and refusals unchanged; approved only by the owner's card, and only on

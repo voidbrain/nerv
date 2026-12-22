@@ -1076,7 +1076,8 @@ try {
             // F-087-T11: how this base's printer is, for the bases it slices and prints for.
             onPrinterAsk: (from) => answerPrinterAsk(live().prints?.accept ?? [], from, () => readBasePrinter(home)),
             // F-087-T16: the owner's words from the main base; Runtime and the store check the sender and the words.
-            onPrinterPause: (from, body) => answerPrinterPause(body, (words) => runtime.pausePrinterFor(from, words)),
+            onPrinterPause: (from, body) =>
+              answerPrinterPause(body, (words, id) => runtime.pausePrinterFor(from, words, id)),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,
@@ -1139,7 +1140,7 @@ try {
             );
             runtime.useRemotePrinter(
               (base) => askRemotePrinter(base, () => link.askPrinter(base)),
-              (base, words) => askRemotePause(base, () => link.pausePrinter(base, words)),
+              (base, words, id) => askRemotePause(base, () => link.pausePrinter(base, words, id)),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>

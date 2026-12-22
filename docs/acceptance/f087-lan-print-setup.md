@@ -121,16 +121,26 @@ Pass if the numbers match the screen (the time within a few minutes). If an erro
 
 After both bases run a version with F-087-T16. Once, on Tabgha, add `printer.resume` to its offers: `nerv kaji offer` prints them; run it again with the same names plus `printer.resume`.
 
-Do this during a real print you can afford to lose, standing at the printer. Paste each line in NERV chat (dashboard or Telegram), in this order.
+Use a print that may be lost, and stand next to the printer the whole time. Paste each line in NERV chat (dashboard or Telegram), in this order. Every answer starts with the printer's name, `A1 (NERV-02): `.
+
+**First the pause and the resume. If either is wrong, stop here.**
+
+| Do | Expected |
+|---|---|
+| Note the layer on the printer's screen, then paste `metti in pausa la stampa` | No card. Within about 30 s: "Fatto, lo conferma la stampante. La stampa è in pausa: 42%, strato 120 di 300, …". The A1 really stops. |
+| `riprendi la stampa` | "La stampa è in pausa: … Per riprendere «name» approva la card entro 10 minuti, dopo aver controllato che nessuno abbia le mani nella macchina." and one card with the print's name. The printer stays paused. |
+| Check that nobody has hands in the machine, then approve the card | "Approvato: …", then "A1 (Tabgha): Fatto, lo conferma la stampante. La stampante sta stampando: …". The A1 goes on with the same job, from the same layer. |
+
+**Then the rest.**
 
 | Paste | Expected |
 |---|---|
 | `metti in pausa` | A question: "Che cosa metto in pausa: la stampa o una coda? …". The printer goes on. |
-| `metti in pausa la stampa` | No card. Within about 30 s: "Fatto, lo conferma la stampante. La stampa è in pausa: 42%, strato 120 di 300, …". The A1 stops and parks the nozzle. |
-| `metti in pausa la stampa` (again) | "Non ho messo in pausa niente. La stampa è in pausa: …". |
-| `riprendi la stampa` | "La stampa è in pausa: … Per riprenderla approva la card." and one approval card. The printer stays paused. |
-| Approve the card | "Tabgha: Fatto, lo conferma la stampante. La stampante sta stampando: …" and the A1 prints again. |
-| `pause the print`, then `resume the print` | The same in English: "Done, the printer confirms it. The print is paused: …", then the card. Approve it. |
+| `ferma la stampa` | "NERV non può fermare o annullare una stampa: può metterla in pausa …". The printer goes on. |
+| `pause the print` | "Done, the printer confirms it. The print is paused: …". |
+| `pause the print` (again) | "I did not pause anything. The print is paused: …". |
+| `resume the print`, and leave the card. Resume on the printer's screen, wait one layer, pause there, then approve the card | "I did not resume the print. It is no longer the print on the card, or no longer the same pause: ask again." The A1 stays paused. |
+| `resume the print`, then approve the new card | The A1 prints again. |
 
 After the print: `metti in pausa la stampa` says "Non ho messo in pausa niente. L'ultima stampa è finita; …" and `riprendi la stampa` says "Non ho ripreso la stampa. L'ultima stampa è finita; …", with no card.
 

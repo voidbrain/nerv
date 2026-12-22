@@ -1137,6 +1137,7 @@ export const methodSchemas = {
       words: { type: 'string', minLength: 1, maxLength: 80 },
       conversation: { type: 'string', minLength: 1, maxLength: 100 },
       from: { type: 'string', pattern: '^[A-Z0-9-]{2,16}$' },
+      id: { type: 'string', pattern: '^[0-9a-f]{32}$' },
     },
     additionalProperties: false,
   },
