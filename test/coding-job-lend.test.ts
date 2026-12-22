@@ -154,7 +154,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
       const object = join(t.gitDir, 'objects', 'ab', OBJECT);
       const real = fs.readSync as (...args: unknown[]) => number;
       let grown = 0;
-    const opened = beforeReading(OBJECT, () => undefined);
+      const opened = beforeReading(OBJECT, () => undefined);
       // Fifty times, not for ever: a copy that follows the growth ends too, and is seen by its size.
       mock.method(fs, 'readSync', (...args: unknown[]) => {
         if (opened() && grown < 50) appendFileSync(object, `${grown++}`);

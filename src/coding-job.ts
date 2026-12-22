@@ -493,9 +493,13 @@ function copyIndex(from: string, to: string): void {
   utimesSync(join(to, 'index'), atime, mtime);
 }
 
-/** The most NERV reads of a job's HEAD (a commit ID) and index (some 500,000 files), so neither fills its memory. */
+/**
+ * The most NERV reads of a job's HEAD (a commit ID) and index (some 500,000 files), so neither fills its memory, and
+ * copies of one object, so it does not fill the disk.
+ */
 const MAX_HEAD_BYTES = 1024;
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
+const MAX_OBJECT_BYTES = 1024 * 1024 * 1024;
 
 /** macOS: an open fails when any part of the path is a link (sys/fcntl.h; Node names no constant for it). */
 const O_NOFOLLOW_ANY = 0x20000000;
@@ -528,15 +532,21 @@ function openNoLinks(path: string): number {
   }
 }
 
-/** Copies a plain file the job could have swapped (`openNoLinks`) to a new file, in pieces: an object can be large. */
+/**
+ * Copies a plain file the job could have swapped (`openNoLinks`) to a new file, in pieces: an object can be large. It stops
+ * at the size checked on the open file, so a file that keeps growing cannot hold NERV.
+ */
 function copyJobFile(from: string, to: string): void {
   const source = openNoLinks(from);
   try {
-    if (!fstatSync(source).isFile()) throw new Error(`${from} is not a regular file.`);
+    const stat = fstatSync(source);
+    if (!stat.isFile()) throw new Error(`${from} is not a regular file.`);
+    if (stat.size > MAX_OBJECT_BYTES) throw new Error(`${from} is larger than ${MAX_OBJECT_BYTES} bytes.`);
     const target = openSync(to, 'wx', 0o444);
     try {
       const piece = Buffer.alloc(1024 * 1024);
-      for (let n; (n = readSync(source, piece, 0, piece.length, null)) > 0;)
+      let left = stat.size;
+      for (let n; (n = readSync(source, piece, 0, Math.min(piece.length, left), null)) > 0; left -= n)
         writeFileSync(target, piece.subarray(0, n));
     } finally {
       closeSync(target);
@@ -839,8 +849,8 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
   }
   for (const file of packs) {
     // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
-    // file the job wrote; opened without following a link or blocking on a FIFO, and read only if still a regular file.
-    const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    // file the job wrote; opened with no link followed (`openNoLinks`), and read only if still a regular file.
+    const fd = openNoLinks(file);
     try {
       if (!fstatSync(fd).isFile()) refuse(`"${file}", not a regular file`);
       const index = spawn('git', ['index-pack', '--stdin'], {
@@ -1744,6 +1754,8 @@ export async function runCodingJobInWorktree(
 
   // B-452: refused commits leave the job's work uncommitted, at its start commit; no WIP commit is made of it.
   let commitsRefused = false;
+  // What the run spent, kept when NERV then refuses its commits.
+  let spend: CodingJobResult['spend'] = { tokens: 0, costUsd: 0 };
   try {
     await detachJobHeadAsync(worktreePath);
     // B-392: the job's commits are taken after every run, also a failed or cancelled one; the agent's own error stays
@@ -1778,6 +1790,12 @@ export async function runCodingJobInWorktree(
     } finally {
       startAgentsMd.delete(resolve(worktreePath));
     }
+    spend = {
+      tokens: out.tokens,
+      costUsd: out.costUsd,
+      ...(out.usage ? { usage: out.usage } : {}),
+      ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
+    };
     if (await configChanged())
       return {
         status: 'failed',
@@ -1786,7 +1804,7 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
-        spend: { tokens: out.tokens, costUsd: out.costUsd, ...(out.usage ? { usage: out.usage } : {}) },
+        spend,
       };
     // On a line of its own: the agent's last line may be one NERV reads (`NERV-PACKAGE-REQUEST`).
     const note = await adopt().then((n) => n && `\n${n}`);
@@ -1798,7 +1816,7 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: `Cancelled before completion${note}` },
-        spend: { tokens: out.tokens, costUsd: out.costUsd, ...(out.usage ? { usage: out.usage } : {}) },
+        spend,
       };
     }
     return {
@@ -1808,12 +1826,7 @@ export async function runCodingJobInWorktree(
       branch,
       diffSummary: summarizeWorktreeDiff(worktreePath),
       testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}` },
-      spend: {
-        tokens: out.tokens,
-        costUsd: out.costUsd,
-        ...(out.usage ? { usage: out.usage } : {}),
-        ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
-      },
+      spend,
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
@@ -1825,7 +1838,7 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
-        spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
+        spend: err instanceof CodingAgentError ? err.spend : spend,
       };
     }
     const why = err instanceof Error ? err.message : String(err);
@@ -1842,7 +1855,7 @@ export async function runCodingJobInWorktree(
           ? `${why}.`
           : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
-      spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
+      spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
     };
   } finally {
