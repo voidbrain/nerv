@@ -150,4 +150,44 @@ describe('F-238-T04 the landing board', () => {
     );
     assert.deepEqual(landingBoard(view, [], messages.en)[0]!.queues, []);
   });
+
+  // The approved drawing (docs/design/river-v2/matrix-1440.png, owner 2026-12-22).
+  it('puts the train nearest landing first, whatever the order of the lists', async () => {
+    const view = await read(
+      { alpha: [pr(102, { headRefName: 'train/12' }), pr(101, { headRefName: 'train/11' }), pr(12), pr(11)] },
+      { alpha: [11, 12] },
+    );
+    assert.deepEqual(
+      landingBoard(view, [], messages.en)[0]!.trains.map((x) => x.number),
+      [101, 102],
+    );
+  });
+
+  it('shows a train in flight with no lander reported, and nothing for a repository with neither', async () => {
+    const view = await read({ alpha: [pr(101, { headRefName: 'train/11' }), pr(11)], beta: [pr(21)] }, {});
+    assert.deepEqual(
+      landingBoard(view, [], messages.en).map((l) => [l.repo, l.waiting.length, l.trains.length]),
+      [['alpha', 0, 1]],
+    );
+  });
+
+  it('says which queue each PR came from, waiting or in a train', async () => {
+    const view = await read(
+      { alpha: [pr(101, { headRefName: 'train/11' }), pr(11), pr(12), pr(13)], beta: [pr(12)] },
+      { alpha: [11, 12, 13] },
+    );
+    const queues = [
+      { queue: 2, steps: [row('alpha', 11), row('alpha', 12), row('beta', 13)] },
+      { queue: 1, steps: [row('alpha', 12)] },
+    ];
+    const [alpha] = landingBoard(view, queues, messages.en);
+    assert.deepEqual(
+      [...alpha!.queuesOf],
+      [
+        [11, [2]],
+        [12, [1, 2]],
+        [13, []],
+      ],
+    );
+  });
 });
