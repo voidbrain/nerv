@@ -223,14 +223,49 @@ test('F-265-T03: each registration and removal is one line in the service log', 
   await runApps(['add', 'standin'], terminal(p, 'no').io);
   assert.ok(!existsSync(log), 'a no writes nothing');
   await add(p);
-  await runApps(['add-site', 'maps', '--name', 'Maps', '--url', 'https://example.org/'], terminal(p, 'maps').io);
+  await runApps(['add-site', 'maps', '--name', 'Maps', '--url', 'https://example.org/a?key=x'], terminal(p, 'maps').io);
   await runApps(['remove', 'standin'], terminal(p, '').io);
   const lines = readFileSync(log, 'utf8').trim().split('\n');
   assert.equal(lines.length, 3);
   assert.match(lines[0]!, /^apps: standin registered in a terminal, .*app, version 1\.2\.0, .*2026-12-22T15:00:00/);
-  assert.match(lines[1]!, /^apps: maps registered in a terminal, https:\/\/example\.org\//);
+  assert.match(
+    lines[1]!,
+    /^apps: maps registered in a terminal, https:\/\/example\.org, 2026/,
+    'the address can hold a key',
+  );
   assert.match(lines[2]!, /^apps: standin removed in a terminal/);
   assert.equal(statSync(log).mode & 0o777, 0o600);
+});
+
+test('F-265-T03: a log that cannot be written does not hide the registration', posix, async (t) => {
+  const p = place(t);
+  installStandIn(p.userHome);
+  mkdirSync(join(p.home, 'service.log'));
+  const io = terminal(p, 'standin');
+  await runApps(['add', 'standin'], io.io);
+  assert.equal(readApps(p.home).size, 1);
+  assert.match(io.text(), /standin is registered, but not logged/);
+  const gone = terminal(p, '');
+  await runApps(['remove', 'standin'], gone.io);
+  assert.match(gone.text(), /no longer registered, but not logged/);
+});
+
+test('F-265-T03: a Node link moved while the question waits is not registered', posix, async (t) => {
+  const p = place(t);
+  mkdirSync(join(p.userHome, 'other'));
+  writeFileSync(join(p.userHome, 'other/node'), '', { mode: 0o755 });
+  const link = join(p.userHome, 'node');
+  symlinkSync(process.execPath, link);
+  const program = join(p.userHome, '.standin/app/server.mjs');
+  installStandIn(p.userHome, {
+    keys: { ProgramArguments: `<array><string>${link}</string><string>${program}</string></array>` },
+  });
+  const ask = async () => {
+    rmSync(link);
+    symlinkSync(join(p.userHome, 'other/node'), link);
+    return 'standin';
+  };
+  await assert.rejects(runApps(['add', 'standin'], terminal(p, '', {}, { ask }).io), /changed while/);
 });
 
 test('F-265-T03: each rule on the launchd file refuses', posix, async (t) => {
@@ -377,6 +412,8 @@ test('F-265-T03: another launchd file with its label or folder refuses the id', 
     '<string>.standin/app/x.mjs</string>',
     '<string>/x/&#46;standin/app</string>',
     '<string>/x/&#x2E;standin/app</string>',
+    '<string>/x/&#x0000002e;standin/app</string>',
+    '<string>/x/&#0000046;standin/app</string>',
     '<string>com.voidbrain.&#115;tandin</string>',
     '<string>com.voidbrain.<!-- x -->standin</string>',
     '<string>com.voidbrain.<![CDATA[standin]]></string>',
