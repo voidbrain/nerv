@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-178-T21",
+  "parent": "F-178",
+  "title": "The base switcher and NERV's other menu buttons use bx-menu's own open state and focus",
+  "goal": "A menu whose items are all disabled can be read and closed from the keyboard",
+  "status": "planned",
+  "acceptance": [
+    "Proposal for 🧱 Bricks, found by the review of #2247 on 2026-12-22; its records were searched and have none (B-027, B-029 and B-063 are about place and size). When every item of bx-menu is disabled nothing takes focus (projects/bricks/components/menu.ts focuses the first enabled item only), and Escape is heard only inside the menu, so it does not close; bx-menu also never sets aria-expanded on its anchor.",
+    "Asked of Bricks, failing test first there: with every item disabled the menu itself takes focus and closes on Escape and Tab, giving focus back; bx-menu sets aria-haspopup and aria-expanded on its anchor and takes them away with it.",
+    "Here, after that release: the switcher drops its own aria-expanded, and a browser test with every other base off opens the menu, closes it with Escape and finds focus on the button. Until then that case stays as the review found it. When Bricks has its step, it goes into dependsOn."
+  ],
+  "dependsOn": [
+    "F-163-T01"
+  ],
+  "resources": [
+    "web/src/base-switcher.ts",
+    "test/base-switcher.browser.mjs",
+    "docs/work/records/F-178.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
