@@ -101,7 +101,7 @@ async function withBase(work: (b: Base) => void | Promise<void>) {
 }
 
 describe("B-497-T03: a model's own words never reach the owner's card for a print", () => {
-  for (const label of ['parts', 'drone', 'sha256']) {
+  for (const label of ['colour', 'parts', 'drone', 'sha256']) {
     it(`${label}: refused on this base and through kaji.run, with and without a slice`, () =>
       withBase(({ plate, slice, start, cards }) => {
         const bare = { gcode3mfPath: plate, material: 'TPU', [label]: WORDS };
