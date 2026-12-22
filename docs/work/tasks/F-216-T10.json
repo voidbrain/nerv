@@ -10,7 +10,8 @@
     "Drawn in docs/design/F-216/job-page-1440.png, job-page-failed-1440.png and job-page-390.png: first the result (what it did or why it failed, PR and whether it merged, tests, files changed, time, cost and tokens, who started it), then the job panel of F-216-T03 and F-216-T04, the same part, wide",
     "The page of an old job shows what F-216-T06 and F-216-T08 kept and says what is gone; an unknown id says so",
     "A failing browser test first; Italian and English; axe; 390 px; compared side by side with the approved drawing",
-    "To change from the drawing: on the phone the Cost tile breaks \"Subscription\" over two lines, so it says the tokens large and the subscription small"
+    "To change from the drawing: on the phone the Cost tile breaks \"Subscription\" over two lines, so it says the tokens large and the subscription small",
+    "The PR and what one can do follow the job's state, as F-216-T11 says; a merged job shows only the link to its PR"
   ],
   "dependsOn": [
     "F-216-T04",

@@ -8,7 +8,9 @@
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: what one can do with a job; what a job did is never edited",
     "New job asks for the project, the agent and model, a step or a task in words, and goes through the existing coding.start_job approval card; Try again starts the same job again through the same card; Ask for changes and Stop exist (coding.followup_job, coding.stop_job)",
-    "A failing test first across the page and the approval card: nothing starts before the owner's yes; Italian and English; axe; 390 px"
+    "A failing test first across the page and the approval card: nothing starts before the owner's yes; Italian and English; axe; 390 px",
+    "2026-12-22 about 23:28, owner on the pictures: \"coding jobs list / maybe an icon for state/result, a token col too? / code job page example, try again on a complete job is just for example?\" Buttons by state: running: Stop. Failed or stopped: Try again and Ask for changes. Finished with an open PR: Ask for changes. Finished and merged: neither, only the link to the PR",
+    "What NERV allows today, read in the code 2026-12-22: Stop only while running; Ask for changes on every ended job, also a merged one, and only while the job is among the newest 20 since the service started (CodingJobs.followUp); no Try again exists; a stepped job can go on where it stopped (resume), which is not a new try. So this step hides Ask for changes on a merged job, refuses it in the service too, and finds an older job's folder from F-216-T08's row"
   ],
   "dependsOn": [
     "F-216-T09",
