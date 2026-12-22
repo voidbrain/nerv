@@ -405,7 +405,6 @@ export class Ledger {
       }
       if (p.alwaysAsk && result.outcome === 'grant')
         Object.assign(result, { outcome: 'approval', reason: 'The owner decides.' });
-      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
@@ -413,6 +412,7 @@ export class Ledger {
             ? 'Reject limit reached; the owner decides.'
             : `Reject limit reached (${result.reason}); the owner decides.`,
         });
+      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
       const actionId = randomUUID();
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')

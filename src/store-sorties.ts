@@ -905,14 +905,16 @@ export class StoreSorties {
     if (last?.kind !== 'action.failed') throw new Error('This sortie did not end on a failed action.');
     // The coordinator makes these calls itself: nothing would run after the new card's approval.
     if (!hasExecutor(last.tool)) throw new Error(`${last.tool} runs outside NERV: ask for it again in chat.`);
-    // A retry counts while it waits and once it ran; one that was refused, rejected or expired never did anything.
+    // A retry counts while it waits, once it ran, and while its approval can still run it (NERV stopped in between);
+    // one that was refused, rejected or expired never did anything.
     const newer = db
       .prepare(
         `SELECT 1 FROM events e JOIN sorties s ON s.id=e.sortie_id
          WHERE e.kind='sortie.retried' AND json_extract(e.payload,'$.of')=? AND (s.status='open' OR EXISTS(
-           SELECT 1 FROM grants g JOIN actions x ON x.id=g.action_id WHERE x.sortie_id=s.id AND g.used IS NOT NULL))`,
+           SELECT 1 FROM grants g JOIN actions x ON x.id=g.action_id WHERE x.sortie_id=s.id
+           AND (g.used IS NOT NULL OR (g.revoked IS NULL AND g.expires>?))))`,
       )
-      .get(sortieId);
+      .get(sortieId, new Date().toISOString());
     if (newer) throw new Error('This sortie was already sent again: look at the newer attempt.');
     const link = db.prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='sortie.retried'").get(sortieId) as
       { payload: string } | undefined;
