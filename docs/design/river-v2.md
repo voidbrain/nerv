@@ -25,6 +25,10 @@ Stacked (**APPROVED**, owner 2026-12-22, "nice"; 𖣂 NERV:F-238-T07; source [co
 
 ![The River with batches, landers and trains stacked](river-v2/compact-1440.png)
 
+Return lines (**APPROVED**, owner 2026-12-22, "nice"; 𖣂 NERV:F-238-T08; source [return-lines.html](river-v2/return-lines.html)): a red dashed line with an arrow from work sent back to the batch that fixes it, an amber dotted one for a carried step. With no batch on it the card says who is, or "nobody on it"; when NERV cannot tell, nothing.
+
+![Return lines from a PR sent back and a failed train to the batches fixing them](river-v2/return-lines-1440.png)
+
 On the phone (**APPROVED**, owner 2026-12-22, "approve"), one repository shows at a time, with a tab for each:
 
 ![The River on the phone](river-v2/river-phone.png)
