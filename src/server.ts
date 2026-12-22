@@ -52,6 +52,8 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
+import { readSshConfig } from './ssh-config.ts';
+import { SshHostRefused } from './ssh-hosts.ts';
 import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
@@ -139,6 +141,8 @@ export function makeServer(
     hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
+    /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
+    sshConfig?: string;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -1645,6 +1649,31 @@ export function makeServer(
           if (!(e instanceof CommonSettingsRefused)) throw e;
           reply(e.status, { error: e.message, code: e.code });
         }
+      } else if (!options.native && options.sshConfig && req.method === 'GET' && path === '/api/ssh-config') {
+        // F-174-T24: the hosts of the owner's SSH config, with their addresses: for the signed-in page, never logged.
+        if (url.search) throw new Error('Unknown SSH config query.');
+        reply(200, readSshConfig(options.sshConfig));
+      } else if (!options.native && store.sshHosts && path === '/api/ssh-hosts') {
+        const hosts = store.sshHosts();
+        if (req.method === 'GET') reply(200, { hosts: hosts.list() });
+        else if (req.method === 'POST') {
+          if (!options.sshConfig) {
+            reply(404, { error: 'SSH config unavailable.' });
+            return;
+          }
+          const b = await body(req);
+          const offered = readSshConfig(options.sshConfig).hosts.map((h) => h.alias);
+          try {
+            reply(200, { hosts: hosts.save(b, offered) });
+          } catch (e) {
+            if (!(e instanceof SshHostRefused)) throw e;
+            reply(400, { error: e.message, code: e.code });
+          }
+        } else reply(405, { error: 'Method not allowed.' });
+      } else if (!options.native && store.sshHosts && req.method === 'DELETE' && path.startsWith('/api/ssh-hosts/')) {
+        const hosts = store.sshHosts();
+        const removed = hosts.remove(decodeURIComponent(path.slice('/api/ssh-hosts/'.length)));
+        reply(removed ? 200 : 404, removed ? { hosts: hosts.list() } : { error: 'That host is not saved.' });
       } else if (req.method === 'GET' && path === '/api/settings/language') {
         if (!store.languageSettings) {
           reply(503, { error: 'Language settings unavailable.' });

@@ -309,6 +309,7 @@
         "test/workshop-loading.browser.mjs",
         "test/settings-panel.browser.mjs",
         "test/push-panel.browser.mjs",
+        "test/ssh-hosts-panel.browser.mjs",
         "test/health-panel.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/lilith-panel.browser.mjs",

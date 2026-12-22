@@ -147,7 +147,7 @@ describe('Include', () => {
   });
 
   it('never opens a file that may be a key, nor through a link', () => {
-    // Unreadable on purpose: a try to open one would be a failure, and the text would make a host.
+    // Not keys: text that would make a host if the reader opened one of these names.
     for (const f of ['id_invented', 'deploy', 'server.pem', 'config.d/git', 'config.d/id_x', 'config.d/box_ed25519'])
       put(f, 'Host leaked\n');
     put('config.d/git.pub', 'invented');
