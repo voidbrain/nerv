@@ -46,10 +46,16 @@ jobs:
           node test/native-fixture.ts &
           fixture_pid=$!
           trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
-          for attempt in {1..50}; do
+          # B-554: without the invitation the step stops here, and the fixture's own error is just above.
+          for attempt in {1..300}; do
             test -s "$NERV_NATIVE_FIXTURE" && break
+            kill -0 "$fixture_pid" 2>/dev/null || break
             sleep 0.1
           done
+          if ! test -s "$NERV_NATIVE_FIXTURE"; then
+            echo "::error::The pairing fixture (test/native-fixture.ts) wrote no invitation: see its error above."
+            exit 1
+          fi
           swift test --package-path native/NervMenuBar
       - run: sh native/build-app.sh
       - run: ditto -c -k --sequesterRsrc --keepParent dist/NERV.app dist/NERV-macOS.zip
