@@ -182,8 +182,25 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(skill.permissionDecision, 'deny');
       assert.match(skill.permissionDecisionReason, /^Skills cannot run in a NERV job/);
       assert.equal(decide('Skill', { skill: 'x', subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Explore runs on the model it is given, and the ledger files its cost under the job's own: it may name none.
+      const priced = decide('Agent', { subagent_type: 'Explore', prompt: 'find x', model: 'opus' });
+      assert.equal(priced.permissionDecision, 'deny');
+      assert.match(priced.permissionDecisionReason, /without a model/);
+      // A prompt for later is no use to a job, and would be one more way to start something.
+      for (const tool of ['CronCreate', 'ScheduleWakeup']) {
+        const later = decide(tool, { cron: '* * * * *', delaySeconds: 60, prompt: '/code-review' });
+        assert.equal(later.permissionDecision, 'deny', tool);
+        assert.match(later.permissionDecisionReason, /schedules nothing/);
+      }
     },
   );
+
+  // A prompt such as "/code-review …" started a helper with Edit and Write and no job rules, with no Skill call for the
+  // hook to see (claude 2.1.355, a fake API).
+  it('B-561: a claude job runs no slash command', () => {
+    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
+    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
+  });
 
   it("B-561: a claude job's tokens include its helpers', which only modelUsage counts", () => {
     const out = parseAgentOutput(
@@ -209,6 +226,12 @@ describe('F-090-T06 coding agent adapters', () => {
     assert.deepEqual(part.usage, [
       { inputTokens: null, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
     ]);
+    // A model's entry with no count at all, or none: `usage` says at least what the main agent used.
+    for (const entry of [{}, null, 'x', { costUSD: 1 }]) {
+      const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 };
+      const json = JSON.stringify({ result: 'ok', usage, modelUsage: { 'model-a': entry } });
+      assert.equal(parseAgentOutput('claude', json).tokens, 58, JSON.stringify(entry));
+    }
   });
 
   it('reads result, tokens, cost and session from Claude JSON', () => {
