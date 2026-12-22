@@ -39,14 +39,14 @@ export interface Mac {
   log: () => string[];
 }
 /** A Mac with the stand-in registered; its clock moves only when NERV waits. */
-export function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand'): Mac {
+export function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand', port = 4390): Mac {
   const userHome = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-apps-start-')));
   chmodSync(userHome, 0o755);
   t.after(() => rmSync(userHome, { recursive: true, force: true }));
   const home = join(userHome, '.nerv');
   mkdirSync(home, { mode: 0o700 });
   const place: AppsPlace = { userHome, home, installs: [], uid: process.getuid?.() ?? 0, launchdFolders: [] };
-  const agent = installStandIn(userHome, { runs });
+  const agent = installStandIn(userHome, { runs, app: { address: `http://127.0.0.1:${port}` } });
   const { app, current, fingerprint } = inspectApp(place, 'standin');
   writeApps(home, new Map([['standin', { kind: 'mac', id: 'standin', app, current, fingerprint }]]));
   let clock = Date.parse('2026-12-22T15:00:00Z');
@@ -92,8 +92,8 @@ export function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand'):
         return {
           status: 0,
           out:
-            (listens() ? `p${PID}\ncnode\nf9\nn127.0.0.1:4390\n` : '') +
-            (m.stranger ? 'p5\ncpython\nf9\nn127.0.0.1:4390\n' : ''),
+            (listens() ? `p${PID}\ncnode\nf9\nn127.0.0.1:${port}\n` : '') +
+            (m.stranger ? `p5\ncpython\nf9\nn127.0.0.1:${port}\n` : ''),
         };
       assert.equal(program, '/bin/launchctl');
       const [verb, target, file] = args;

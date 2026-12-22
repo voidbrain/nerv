@@ -40,13 +40,18 @@ async function nerv(t, apps, language = 'en') {
     for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
   });
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-  const open = async (page, at = origin) => {
+  /** The page's address with a sign-in code of its own. */
+  const link = async (at = origin) => {
     const headers = { authorization: 'Bearer ' + token };
     const { code } = await (await fetch(origin + '/api/session/codes', { method: 'POST', headers })).json();
-    await page('Page.navigate', { url: 'about:blank' });
-    await page('Page.navigate', { url: `${at}/apps#code=${code}` });
+    return `${at}/apps#code=${code}`;
   };
-  return { origin, open };
+  const open = async (page, at = origin) => {
+    const url = await link(at);
+    await page('Page.navigate', { url: 'about:blank' });
+    await page('Page.navigate', { url });
+  };
+  return { origin, open, link };
 }
 const size = (page, width) =>
   page('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 641 });
@@ -146,8 +151,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 }
 
 test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, timeout: 180000 }, async (t) => {
-  const m = mac(t);
-  const { origin, open } = await nerv(t, appsApi(m.runner, 'darwin'));
   /** @type {{ url?: string, referer?: string }[]} */
   const asked = [];
   const app = createServer((req, res) => {
@@ -155,35 +158,73 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     res.setHeader('Content-Type', 'text/html');
     res.end('<title>Stand-in</title><p>The app</p>');
   });
-  await new Promise((done, fail) => {
-    app.once('error', fail);
-    app.listen(4390, '127.0.0.1', () => done(undefined));
-  });
+  await new Promise((done) => app.listen(0, '127.0.0.1', () => done(undefined)));
   t.after(() => {
     app.closeAllConnections();
     return new Promise((done) => app.close(() => done(undefined)));
   });
+  const { port } = /** @type {import('node:net').AddressInfo} */ (app.address());
+  const address = `http://127.0.0.1:${port}/`;
+  const m = mac(t, 'on-demand', port);
+  const real = appsApi(m.runner, 'darwin');
+  /** The next request that ends in `path` is held: a read with the answer of its own moment, a start before it begins. */
+  let gate = /** @type {null | { path: string, held: () => void, free: Promise<void> }} */ (null);
+  const hold = (path) => {
+    const held = Promise.withResolvers();
+    const free = Promise.withResolvers();
+    gate = { path, held: () => held.resolve(undefined), free: free.promise };
+    return { held: held.promise, release: () => free.resolve(undefined) };
+  };
+  const { origin, open, link } = await nerv(t, async (req, url) => {
+    const mine = gate && url.pathname.endsWith(gate.path) ? gate : null;
+    if (!mine) return real(req, url);
+    gate = null;
+    const read = req.method === 'GET' ? await real(req, url) : null;
+    mine.held();
+    await mine.free;
+    return read ?? real(req, url);
+  });
   await browser(async ({ page, evaluate, until, errors, call }) => {
     const tabs = async () =>
       (await call('Target.getTargets')).targetInfos.filter((i) => i.type === 'page' && !/^(about|chrome):/.test(i.url));
-    const tab = async (test) => {
+    const tab = async (start) => {
       for (const end = Date.now() + 15000; Date.now() < end; await new Promise((done) => setTimeout(done, 100))) {
-        const found = (await tabs()).find((i) => test(i.url));
+        const found = (await tabs()).find((i) => i.url.startsWith(start));
         if (found) return found;
       }
-      throw Error('no such tab: ' + JSON.stringify((await tabs()).map((i) => i.url)));
+      throw Error(`no tab at ${start}: ` + JSON.stringify((await tabs()).map((i) => i.url)));
     };
     const inTab = async (targetId, expression) => {
       const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
-      return (await call('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value;
+      const { result } = await call(
+        'Runtime.evaluate',
+        { expression, returnByValue: true, userGesture: true },
+        sessionId,
+      );
+      return result.value;
     };
+    const closeTab = (targetId) => call('Target.closeTarget', { targetId });
+    const waiting = origin + '/apps/open?';
+    const [openIt, stopIt] = [button('standin', 'open'), button('standin', 'stop')];
+    const canOpen = `!!${openIt} && !${openIt}.disabled`;
+    const badge = text('[data-app="standin"] bx-badge');
+    const verbs = () => m.changes.map(([verb]) => verb);
+    /** The page begins a read now, as when its tab comes back into view. */
+    const readNow = `document.dispatchEvent(new Event('visibilitychange'))`;
     await open(page);
-    await until(`!!${button('standin', 'open')}`, 30000);
+    await until(canOpen, 30000);
 
     // Off: the waiting tab opens at the tap and goes on to the app. No sign-in, opener or referrer goes with it.
-    await tap(page, button('standin', 'open'));
-    const there = await tab((url) => url.startsWith('http://127.0.0.1:4390'));
-    assert.equal(there.url, 'http://127.0.0.1:4390/');
+    // A read that began before the start still says "off": it must not end the wait.
+    const early = hold('/apps');
+    await evaluate(readNow);
+    await early.held;
+    await tap(page, openIt);
+    for (let i = 0; i < 100 && !m.changes.length; i++) await new Promise((done) => setTimeout(done, 50));
+    await new Promise((done) => setTimeout(done, 500)); // the page has the start's answer
+    early.release();
+    const there = await tab(address);
+    assert.equal(there.url, address);
     assert.equal(
       await inTab(there.targetId, 'window.opener === null && document.referrer === "" && history.length'),
       1,
@@ -192,23 +233,21 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
       asked.filter((a) => a.url === '/'),
       [{ url: '/', referer: undefined }],
     );
-    assert.deepEqual(
-      m.changes.map(([verb]) => verb),
-      ['bootstrap'],
-    );
-    await call('Target.closeTarget', { targetId: there.targetId });
+    assert.deepEqual(verbs(), ['bootstrap']);
+    await closeTab(there.targetId);
 
     // Running: the app's own address at once, with nothing started again.
-    await until(`!!${button('standin', 'open')} && !${button('standin', 'open')}.disabled`);
-    await tap(page, button('standin', 'open'));
-    const again = await tab((url) => url.startsWith('http://127.0.0.1:4390'));
+    await until(canOpen);
+    await tap(page, openIt);
+    const again = await tab(address);
     assert.equal(await inTab(again.targetId, 'window.opener === null && document.referrer'), '');
-    await call('Target.closeTarget', { targetId: again.targetId });
+    await closeTab(again.targetId);
     assert.equal(m.changes.length, 1);
 
-    // Busy: the owner is asked once more; Cancel stops nothing.
+    // Busy: the owner is asked once more; Cancel stops nothing and gives the focus back.
     m.busy = true;
-    await tap(page, button('standin', 'stop'));
+    await evaluate(`${stopIt}.focus()`);
+    await tap(page, stopIt);
     await until(`document.querySelector('nerv-apps-page dialog')?.open === true`);
     assert.match(await evaluate(text('nerv-apps-page dialog')), /Stand-in has something unsaved\. Stop anyway\?/);
     await evaluate(AXE_SOURCE);
@@ -216,34 +255,68 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     await tap(page, `document.querySelector('nerv-apps-page dialog [bx-dialog-actions] button')`);
     await until(`document.querySelector('nerv-apps-page dialog')?.open !== true`);
     assert.equal(m.changes.length, 1);
-    await until(`!${button('standin', 'stop')}.disabled`);
-    await tap(page, button('standin', 'stop'));
+    // Also the sign that the dialog's own close event, a frame later, has passed.
+    await until(`document.activeElement === ${stopIt}`, 5000);
+    await tap(page, stopIt);
     await until(`document.querySelector('nerv-apps-page dialog')?.open === true`);
+    // A read that began before the stop still says "running": the card must not.
+    const late = hold('/apps');
+    await evaluate(readNow);
+    await late.held;
     await tap(page, `document.querySelector('[data-testid="apps-stop-anyway"] button')`);
+    for (let i = 0; i < 100 && m.changes.length < 2; i++) await new Promise((done) => setTimeout(done, 50));
+    await new Promise((done) => setTimeout(done, 500));
+    late.release();
     await until(
       `/is off\\. If its page is still open with something unsaved/.test(${text('[data-testid="apps-notice"]')})`,
     );
+    assert.equal(await evaluate(badge), 'Off');
     assert.equal(await evaluate(`document.activeElement?.dataset.testid`), 'apps-notice', 'the focus is not lost');
-    assert.equal(await evaluate(text('[data-app="standin"] bx-badge')), 'Off');
-    assert.deepEqual(
-      m.changes.map(([verb]) => verb),
-      ['bootstrap', 'bootout'],
-    );
+    assert.deepEqual(verbs(), ['bootstrap', 'bootout']);
+
+    // A second Apps page that opened the app before keeps its old answers to itself.
+    m.busy = false;
+    const second = (await call('Target.createTarget', { url: await link() })).targetId;
+    for (let i = 0; i < 300 && !(await inTab(second, canOpen)); i++) await new Promise((done) => setTimeout(done, 100));
+    await inTab(second, `${openIt}.click()`);
+    await closeTab((await tab(address)).targetId);
+    await page('Page.bringToFront');
+    await evaluate(readNow);
+    await until(`!!${stopIt}`);
+    await tap(page, stopIt);
+    await until(`${badge} === 'Off' && ${canOpen}`);
+    const slow = hold('/start');
+    await tap(page, openIt);
+    await slow.held;
+    const patient = await tab(waiting);
+    await new Promise((done) => setTimeout(done, 2500)); // it has asked at least twice
+    const urls = (await tabs()).map((i) => i.url);
+    assert.ok(!urls.includes(address), 'it does not go on before the app has started');
+    assert.match(await inTab(patient.targetId, 'document.body.innerText'), /Stand-in/);
+    slow.release();
+    await closeTab((await tab(address)).targetId);
+    await closeTab(second);
+    await until(`!!${stopIt}`);
+    await tap(page, stopIt);
+    await until(`${badge} === 'Off' && ${canOpen}`);
 
     // It does not answer: the waiting tab says so, and stays.
     m.mute = true;
-    await tap(page, button('standin', 'open'));
-    const waits = await tab((url) => url.includes('/apps/open?app=standin'));
+    await tap(page, openIt);
+    const waits = await tab(waiting);
     for (let i = 0; i < 100 && !/Did not start/.test(await inTab(waits.targetId, 'document.body.innerText')); i++)
       await new Promise((done) => setTimeout(done, 100));
     assert.match(await inTab(waits.targetId, 'document.body.innerText'), /Did not start · log: .*app\.log/);
     await until(`/did not start/.test(${text('[data-testid="apps-notice"]')})`);
-    await call('Target.closeTarget', { targetId: waits.targetId });
+    const old = new URL(waits.url).search;
+    await closeTab(waits.targetId);
 
-    // The waiting page opened by a link, with no tap on the Apps page, starts nothing.
+    // The waiting page opened by a link, with no tap on an Apps page that is still there, starts nothing.
     const before = m.changes.length;
-    await page('Page.navigate', { url: `${origin}/apps/open?app=standin` });
-    await until(`/started from the Apps page/.test(${text('[data-testid="opening"]')})`, 15000);
+    for (const search of ['?app=standin', old]) {
+      await page('Page.navigate', { url: `${origin}/apps/open${search}` });
+      await until(`/started from the Apps page/.test(${text('[data-testid="opening"]')})`, 15000);
+    }
     await evaluate(AXE_SOURCE);
     assert.deepEqual(await evaluate(axeRun('nerv-app-opening')), NO_FINDINGS);
     assert.equal(m.changes.length, before);
