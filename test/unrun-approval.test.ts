@@ -312,6 +312,31 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     });
   });
 
+  it('one that cannot be written now is tried again and stays open; it does not hold back the others', () => {
+    const h = setup();
+    const [bad, good] = [h.sortie(OWNER_SOURCE), h.sortie(OWNER_SOURCE)];
+    const ids = [h.add(bad), h.add(good, 'Feed the fish')];
+    for (const id of ids) h.store.ledger.decide(id, 'approve', 'telegram');
+    const { ledger } = h.store;
+    const finished = ledger.finished.bind(ledger);
+    ledger.finished = (sortieId, ...rest) => {
+      if (sortieId === bad) throw new Error('database is locked');
+      finished(sortieId, ...rest);
+    };
+    const now = Date.now();
+    h.store.tick(new Date(now));
+    h.store.expire();
+    assert.equal(h.store.sortie(good)?.status, 'failed');
+    assert.equal(h.told().length, 1, 'the other one is told');
+    assert.equal(h.store.sortie(bad)?.status, 'open', 'not closed before the owner is told');
+    ledger.finished = finished;
+    h.store.tick(new Date(now + 60_000));
+    h.store.tick(new Date(now + 120_000));
+    h.store.expire();
+    assert.equal(h.told().length, 2, 'told on the next try, once');
+    assert.equal(h.store.sortie(bad)?.status, 'failed');
+  });
+
   it('a resumed request leaves a card made for another base to its worker job', () => {
     const h = setup();
     const sortie = h.sortie(MISATO_SOURCE);
