@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
+import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 
 /**
@@ -109,7 +109,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       '--settings',
       jobCliSettings(input.worktree),
       '--append-system-prompt',
-      JOB_RULES,
+      jobSystemRules(input.worktree),
     );
     // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
     if (input.queueMcp)
@@ -143,7 +143,14 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
     // MCP server is not passed: agy takes MCP servers only from its saved config.
     const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
-    const args = ['-p', `${JOB_RULES}\n\n${input.prompt}`, '--output-format', 'stream-json', '--sandbox'];
+    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
+    const args = [
+      '-p',
+      `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
+      '--output-format',
+      'stream-json',
+      '--sandbox',
+    ];
     args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
     if (input.gitDir) args.push('--add-dir', input.gitDir);
     if (input.model) args.push('--model', input.model);

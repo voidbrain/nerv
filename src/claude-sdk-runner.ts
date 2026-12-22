@@ -6,7 +6,7 @@ import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.t
 import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import {
-  JOB_RULES,
+  jobSystemRules,
   jobCommandVerdict,
   jobGitEnv,
   jobHookOutput,
@@ -413,7 +413,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
           // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
           settingSources: [],
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: jobSystemRules(worktree) },
           maxBudgetUsd: budget,
           abortController,
         },
