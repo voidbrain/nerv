@@ -1848,13 +1848,22 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
     const t = setup('b452t');
     const packs = join(t.run, 'objects', 'pack');
     const elsewhere = join(t.run, '..', '..', '..', '..', 'elsewhere');
-    let swapped = false;
+    let followed = '';
     const real = fs.openSync as (...args: unknown[]) => number;
+    // The swap comes after every check, right before the pack folder is resolved: macOS opens the pack by its whole path
+    // in one call; Linux opens each folder from the one before it, so there it is the open of `pack` itself. Once that
+    // folder is open a swap changes nothing: the pack is read from the folder NERV holds, the job's own.
     mock.method(fs, 'openSync', (...args: unknown[]) => {
-      if (!swapped && typeof args[0] === 'string' && args[0].endsWith('.pack')) {
-        swapped = true;
+      if (!followed && typeof args[0] === 'string' && /\/pack(\/[^/]+\.pack)?$/.test(args[0])) {
         renameSync(packs, elsewhere);
         symlinkSync(elsewhere, packs);
+        // The trap works: an open that guards only the last name goes through the link to the pack.
+        const pack = readdirSync(elsewhere).find((f) => f.endsWith('.pack'))!;
+        const fd = real(join(packs, pack), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+        const head = Buffer.alloc(4);
+        fs.readSync(fd, head);
+        fs.closeSync(fd);
+        followed = head.toString('latin1');
       }
       return real(...args);
     });
@@ -1865,8 +1874,9 @@ describe('B-452-T03: the run folder of a job', { skip: process.platform === 'win
         t.inJob('repack', '-q', '-d', '-l', '-n');
         return t.ok;
       });
-      assert.ok(swapped, 'the race was staged');
+      assert.equal(followed, 'PACK', 'the race was staged, and an open guarded only at the last name follows the link');
       assert.equal(result.status, 'failed', result.testResult.summary);
+      assert.match(result.testResult.summary, /ELOOP|ENOTDIR/, 'the open itself refused the link');
       assert.equal(t.git('rev-parse', 'coding/b452t'), t.start, 'the branch did not move');
     } finally {
       mock.restoreAll();

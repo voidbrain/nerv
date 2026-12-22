@@ -18,7 +18,7 @@ import fs, {
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, describe, it, mock } from 'node:test';
 import { detachJobHeadAsync, lendJobGitFolder } from '../src/coding-job.ts';
 
@@ -60,13 +60,13 @@ async function lend() {
   return { worktree, run, gitDir, giveBack, other, start: git('rev-parse', 'main') };
 }
 
-/** Runs `swap` once, right before the first call that opens or copies a file named `name`: after every check of it. */
-function beforeReading(name: string, swap: () => void): () => boolean {
+/** Runs `swap` once, right before the first call that opens or copies a path ending in one of `names`: after its check. */
+function beforeReading(names: string[], swap: () => void): () => boolean {
   let swapped = false;
   for (const call of ['openSync', 'readFileSync', 'copyFileSync'] as const) {
     const real = fs[call] as (...args: unknown[]) => unknown;
     mock.method(fs, call, (...args: unknown[]) => {
-      if (!swapped && typeof args[0] === 'string' && args[0].endsWith(`/${name}`)) {
+      if (!swapped && typeof args[0] === 'string' && names.some((name) => (args[0] as string).endsWith(`/${name}`))) {
         swapped = true;
         swap();
       }
@@ -103,7 +103,10 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
         writeFileSync(join(t.gitDir, 'refs', 'heads', 'main'), `${t.start}\n`);
       }
       const target = join(t.gitDir, what);
-      const swapped = beforeReading(read, () => {
+      // macOS opens the whole path at once; Linux opens each folder from the one before it, so a folder is swapped right
+      // before it is opened itself: once NERV holds it, a swap changes nothing. The lent folder is first opened for HEAD.
+      const folder = what ? basename(what) : read === 'HEAD' ? basename(t.gitDir) : read;
+      const swapped = beforeReading([folder, read], () => {
         renameSync(target, `${target}.was`);
         symlinkSync(join(t.other, what), target);
       });
@@ -154,7 +157,7 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
       const object = join(t.gitDir, 'objects', 'ab', OBJECT);
       const real = fs.readSync as (...args: unknown[]) => number;
       let grown = 0;
-      const opened = beforeReading(OBJECT, () => undefined);
+      const opened = beforeReading([OBJECT], () => undefined);
       // Fifty times, not for ever: a copy that follows the growth ends too, and is seen by its size.
       mock.method(fs, 'readSync', (...args: unknown[]) => {
         if (opened() && grown < 50) appendFileSync(object, `${grown++}`);
