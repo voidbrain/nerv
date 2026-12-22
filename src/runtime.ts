@@ -1,5 +1,5 @@
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
-import { provideModelLists, type ModelLists } from './runner-models.ts';
+import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
@@ -249,6 +249,8 @@ export class Runtime implements StoreApi {
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
       freeGB?: () => number;
+      /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
+      modelsApi?: string;
     } = {},
   ) {
     this.database = database;
@@ -269,7 +271,12 @@ export class Runtime implements StoreApi {
         : [database],
       'nervous',
     );
-    this.brain = new ProcessClient(brainEntry, home ? [home] : [], 'brain', 1500);
+    this.brain = new ProcessClient(
+      brainEntry,
+      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
+      'brain',
+      1500,
+    );
     if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
@@ -889,7 +896,7 @@ export class Runtime implements StoreApi {
   }
   private modelTimer?: NodeJS.Timeout;
   /** F-259-T03: the Claude models are read about once a day (looked at every hour); a failure keeps the last list. */
-  startModelDiscovery(everyMs = 3_600_000, fetchFn?: typeof fetch): void {
+  startModelDiscovery(everyMs = 3_600_000): void {
     const home = this.home;
     if (!home || this.modelTimer) return;
     let busy = false;
@@ -902,7 +909,8 @@ export class Runtime implements StoreApi {
           now: new Date(),
           language: readConfig(home).language,
           notice: (message) => this.notice(message),
-          ...(fetchFn ? { fetch: fetchFn } : {}),
+          list: async () =>
+            ((await this.brain.call('models.discover', {}, 40_000)) as { models: ListedModel[] | null }).models,
         });
       } catch (e) {
         console.error(`Claude model list not read, the last one stays: ${e instanceof Error ? e.message : 'unknown'}`);

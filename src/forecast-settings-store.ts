@@ -26,7 +26,7 @@ const inRange = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
 /** Saved forecast settings, checked: each key optional, every value in its range. */
-export function parseForecastSettings(value: unknown): Partial<ForecastSettings> {
+export function parseForecastSettings(value: unknown, keptModels: readonly string[] = []): Partial<ForecastSettings> {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
     throw new Error(
@@ -97,7 +97,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
     out.emptied = e as string[];
   }
   // F-185-T10: the queues added with their runner, model, start and length.
-  if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs);
+  if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs, keptModels);
   return out;
 }
 
@@ -122,7 +122,10 @@ export class ForecastSettingsStore {
 
   /** Replaces the saved settings with checked ones. */
   save(input: unknown): Partial<ForecastSettings> {
-    const next = parseForecastSettings(input);
+    const next = parseForecastSettings(
+      input,
+      (this.get().runs ?? []).map((r) => r.model),
+    );
     this.db
       .prepare(
         'INSERT INTO forecast_settings(id, settings) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings',

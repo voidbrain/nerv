@@ -24,6 +24,8 @@ export interface ModelList {
   /** When the provider was asked. */
   at: string;
   models: ListedModel[];
+  /** Every id a list held so far, so a model that leaves and comes back is told once. */
+  seen: string[];
 }
 /** One list per runner that has one; a runner without one offers the names in the code. */
 export type ModelLists = { claude?: ModelList };
@@ -67,6 +69,15 @@ export function claudeRefusal(id: string): string | undefined {
   return offered.includes(id) ? undefined : `a cloud model is one of ${offered.join(', ')}; got "${id}".`;
 }
 
+/** Why a configured cloud model is not one to call: retired, or a name the Claude list does not have; else undefined. */
+export function cloudModelProblem(id: string): { retired: boolean; text: string } | undefined {
+  const listed = listedModel('claude', id);
+  if (listed?.lifecycle === 'retired') return { retired: true, text: `${id} is retired: it no longer answers.` };
+  // With no list read yet NERV cannot tell a wrong name from an older model.
+  if (listed || !listOf('claude')) return undefined;
+  return { retired: false, text: `${id} is not in the Claude list: check its name (nerv models).` };
+}
+
 /** Why this model cannot take the effort, or undefined (also when the provider does not say). */
 export function effortRefusal(id: string, effort: ListedEffort): string | undefined {
   const levels = listedModel('claude', id)?.effort;
@@ -76,14 +87,19 @@ export function effortRefusal(id: string, effort: ListedEffort): string | undefi
     : `${id} takes no effort setting, so not ${effort}.`;
 }
 
-/** The newest active model of each line when nothing named it before: what the owner is told about. */
-export function newInLine(before: ModelList | undefined, now: readonly ListedModel[]): ListedModel[] {
-  const known = new Set<string>([...CLOUD_MODELS, ...(before?.models.map((m) => m.id) ?? [])]);
+/** The newest active model of each line. */
+export function newestOfLines(models: readonly ListedModel[]): ListedModel[] {
   const newest = new Map<string, ListedModel>();
-  for (const m of now) {
+  for (const m of models) {
     if (m.lifecycle !== 'active' || m.line === null) continue;
     const top = newest.get(m.line);
     if (!top || m.createdAt > top.createdAt) newest.set(m.line, m);
   }
-  return [...newest.values()].filter((m) => !known.has(m.id));
+  return [...newest.values()];
+}
+
+/** The newest active models nothing named before (`seen`: every id a list ever held): what the owner is told about. */
+export function newInLine(seen: readonly string[], now: readonly ListedModel[]): ListedModel[] {
+  const known = new Set<string>([...CLOUD_MODELS, ...seen]);
+  return newestOfLines(now).filter((m) => !known.has(m.id));
 }

@@ -30,10 +30,6 @@ export function runnerModels(runner: Runner): readonly string[] {
   return runner === 'claude' ? ['default', ...claudeModels()] : MODELS[runner];
 }
 
-/** F-259-T03: a saved model still reads when the list no longer has it, so a changed list never drops a saved queue. */
-const savedModel = (runner: Runner, model: string): boolean =>
-  runnerModels(runner).includes(model) || (runner === 'claude' && claudeShaped(model));
-
 /** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
 export function runnerAgent(runner: Runner): 'claude' | 'claude-sdk' | 'codex' | 'opencode' | null {
   return (
@@ -63,7 +59,10 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
     throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
   const runner = v.runner as Runner;
-  if (typeof v.model !== 'string' || !savedModel(runner, v.model))
+  // F-259-T03: config.json is read at every start: a name the list no longer has still reads, so NERV starts without it.
+  const accepted =
+    runnerModels(runner).includes(v.model as string) || (runner === 'claude' && claudeShaped(String(v.model)));
+  if (typeof v.model !== 'string' || !accepted)
     throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
   return { runner, model: v.model };
 }
@@ -167,7 +166,7 @@ const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number)
 
 const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify']);
 
-function parseRun(value: unknown): QueueRun {
+function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
     throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
@@ -179,7 +178,7 @@ function parseRun(value: unknown): QueueRun {
       runner,
       list: runnerModels(runner).join(', '),
     });
-  if (!savedModel(runner, v.model)) modelChoice(runner, [], v.model);
+  if (!(runner === 'claude' && kept.includes(v.model))) modelChoice(runner, [], v.model);
   if (v.start !== 'now' && !isTime(v.start))
     throw new QueueRunError('start', 'start is "now" or a time in epoch milliseconds.');
   const run: QueueRun = { runner, model: v.model, start: v.start };
@@ -234,11 +233,14 @@ function parseRun(value: unknown): QueueRun {
   }
   return run;
 }
-/** The saved runs, checked: at most {@link MAX_QUEUES}. */
-export function parseQueueRuns(value: unknown): QueueRun[] {
+/**
+ * The queue runs, checked: at most {@link MAX_QUEUES}. `kept` (F-259-T03): the Claude models the saved runs already
+ * name, which stay valid when the list no longer has them; any other must be on offer.
+ */
+export function parseQueueRuns(value: unknown, kept: readonly string[] = []): QueueRun[] {
   if (!Array.isArray(value) || value.length > MAX_QUEUES)
     throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
-  return value.map(parseRun);
+  return value.map((run) => parseRun(run, kept));
 }
 
 export interface RunSettings {

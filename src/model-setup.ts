@@ -1,4 +1,4 @@
-import { DEFAULT_OPUS } from './cloud-models.ts';
+import { CLOUD_MODELS, DEFAULT_OPUS } from './cloud-models.ts';
 import {
   localParamsOf,
   paramsText,
@@ -8,7 +8,7 @@ import {
   type Models,
   type ShortNames,
 } from './model.ts';
-import { claudeRefusal, effortRefusal, listedModel } from './runner-models.ts';
+import { claudeRefusal, effortRefusal, listedModel, newestOfLines, offeredModels } from './runner-models.ts';
 import type { CloudCategories } from './cloud-privacy.ts';
 import type { RoleParams } from './model-catalogue-types.ts';
 import { ollamaProvider } from './engine-provider.ts';
@@ -151,6 +151,8 @@ export function planModels(current: Models, change: ModelChange, installed?: str
     if (!line) throw new Error('The Claude model list has not been read yet, so its line is unknown: try again later.');
     if (line !== name) throw new Error(`${model} is a ${line} model, not ${name}.`);
     next.short = { ...next.short, [name]: model };
+    const newest = newestOfLines(offeredModels('claude') ?? []).find((m) => m.line === name);
+    next.shortDecided = { ...next.shortDecided, [name]: newest?.id ?? model };
   }
   const roles = { ...(next.roles ?? {}) };
   if (change.misato) {
@@ -295,6 +297,23 @@ export function effectiveRoles(m: Models): {
         : null,
   };
 }
+/** F-259-T03: the newest model of each line NERV did not name, until the owner decides its short name; then the other lines'. */
+function newModelLines(m: Models): string[] {
+  const names = [...CLOUD_MODELS] as string[];
+  const news = newestOfLines(offeredModels('claude') ?? []).filter((x) => !names.includes(x.id));
+  const open = news.filter((x) => {
+    const line = x.line as keyof ShortNames;
+    return line in CLOUD_MODEL_SHORT && m.short?.[line] !== x.id && m.shortDecided?.[line] !== x.id;
+  });
+  const others = news.filter((x) => !(x.line! in CLOUD_MODEL_SHORT));
+  return [
+    ...open.map((x) => {
+      const now = m.short?.[x.line as keyof ShortNames] ?? CLOUD_MODEL_SHORT[x.line!];
+      return `Not decided yet: ${x.id}. To make "${x.line}" mean it: models short ${x.line} ${x.id}. To keep the present one: models short ${x.line} ${now}`;
+    }),
+    ...(others.length ? [`Also on offer, by full name: ${others.map((x) => x.id).join(', ')}`] : []),
+  ];
+}
 /** The `models` report: each role, each route, what Ollama has, and the commands to change them. */
 export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spendLine?: string): string {
   const r = effectiveRoles(m);
@@ -305,10 +324,11 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
     `Local route (S²): ${m.local ? m.local.baseUrl : 'not configured'}`,
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? DEFAULT_OPUS} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
     ...(spendLine ? [spendLine] : []),
+    ...newModelLines(m),
     found.reachable
       ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : `no models yet (ollama pull ${CHOSEN_MODELS.planner})`}`
       : `Ollama: ${found.error ?? 'not found'}`,
     '',
-    'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
+    'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models short haiku|sonnet|opus MODEL | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
   ].join('\n');
 }

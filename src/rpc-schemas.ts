@@ -1213,6 +1213,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'models.reload': empty,
+  'models.discover': empty,
   'model.warm': empty,
   'inbox.page': {
     type: 'object',

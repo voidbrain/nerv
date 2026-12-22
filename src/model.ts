@@ -126,6 +126,8 @@ export interface Models {
   categories?: Record<string, ModelCategory>;
   /** F-259-T03: what the owner made a short name mean; an unset one means the model named in the code. */
   short?: ShortNames;
+  /** F-259-T03: the newest model of the line when the owner last decided its short name: a newer one is not decided yet. */
+  shortDecided?: ShortNames;
 }
 export type ShortNames = Partial<Record<'haiku' | 'sonnet' | 'opus', string>>;
 export interface Ask {
@@ -361,10 +363,23 @@ export function validateModels(value: unknown, saved = false): Models {
     typeof v !== 'object' ||
     Array.isArray(v) ||
     Object.keys(v).some(
-      (k) => !['local', 'cloud', 'roles', 'engines', 'remote', 'concurrency', 'categories', 'short'].includes(k),
+      (k) =>
+        ![
+          'local',
+          'cloud',
+          'roles',
+          'engines',
+          'remote',
+          'concurrency',
+          'categories',
+          'short',
+          'shortDecided',
+        ].includes(k),
     )
   )
-    throw new Error('Invalid models: use local, cloud, roles, engines, remote, concurrency, categories and short.');
+    throw new Error(
+      'Invalid models: use local, cloud, roles, engines, remote, concurrency, categories, short and shortDecided.',
+    );
   const out: Models = {};
   if (v.local !== undefined) {
     const l = v.local as Record<string, unknown>;
@@ -523,8 +538,9 @@ export function validateModels(value: unknown, saved = false): Models {
     }
     out.roles = roles;
   }
-  if (v.short !== undefined) {
-    const s = v.short as Record<string, unknown>;
+  for (const key of ['short', 'shortDecided'] as const) {
+    if (v[key] === undefined) continue;
+    const s = v[key] as Record<string, unknown>;
     if (
       !s ||
       typeof s !== 'object' ||
@@ -533,8 +549,8 @@ export function validateModels(value: unknown, saved = false): Models {
         ([k, m]) => !['haiku', 'sonnet', 'opus'].includes(k) || typeof m !== 'string' || !claudeShaped(m),
       )
     )
-      throw new Error('Invalid models.short: haiku, sonnet and opus, each a Claude model by its full name.');
-    out.short = { ...s } as ShortNames;
+      throw new Error(`Invalid models.${key}: haiku, sonnet and opus, each a Claude model by its full name.`);
+    out[key] = { ...s } as ShortNames;
   }
   if (v.engines !== undefined) out.engines = validateEngineInstances(v.engines);
   if (v.remote !== undefined) out.remote = validateRemoteInference(v.remote);

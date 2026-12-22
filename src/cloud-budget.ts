@@ -1,5 +1,6 @@
 import type { CloudRoute } from './model.ts';
 import type { Price } from './model-usage.ts';
+import { cloudModelProblem } from './runner-models.ts';
 /**
  * F-156-T01: the monthly euro limit NERV checks before each cloud call. The spend is an estimate: the provider's token
  * reports priced with the owner's snapshots (model-prices.json), USD turned into euros by the owner's rate. Nothing is
@@ -31,6 +32,9 @@ export function cloudBudgetRefusal(
   if (limit === undefined)
     return 'Cloud route refused: no monthly limit is set. Set one with: nerv models cloud limit EUROS';
   const price = prices.find((p) => p.route === 'cloud' && p.model === cloud.model);
+  // F-259-T03: a retired model, or a mistyped one, is said as such. One with a price goes on: it may be an alias.
+  const problem = cloudModelProblem(cloud.model);
+  if (problem && (problem.retired || !price)) return `Cloud route refused: ${problem.text}`;
   if (!price || !(price.currency === 'EUR' || (price.currency === 'USD' && cloud.eurPerUsd)))
     return `Cloud route refused: no price snapshot in euros for ${cloud.model} (model-prices.json, and for USD prices the rate: nerv models cloud rate EUR_PER_USD), so its cost cannot be estimated.`;
   const spent = inEur(spend, cloud.eurPerUsd);
