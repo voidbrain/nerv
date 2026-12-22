@@ -138,7 +138,7 @@ describe('B-445-T05 the freeze reads open PRs', () => {
     }
   });
 
-  it("B-516-T06: a step whose own file an open code PR changes is left out; a cut file list is said in the note", async () => {
+  it('B-516-T06: a step whose own file an open code PR changes is left out; a cut file list is said in the note', async () => {
     const own = { path: 'docs/work/tasks/B-001-T02.json' };
     const docs = Array.from({ length: 100 }, (_, i) => ({ path: `docs/a/${String(i).padStart(3, '0')}.md` }));
     for (const [pr, frozen, note] of [

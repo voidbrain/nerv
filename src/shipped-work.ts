@@ -154,8 +154,7 @@ export class ShippedReader {
             (pr) =>
               this.docsToo ||
               pr.files.some((f) => !f.path.startsWith('docs/')) ||
-              (state === 'open' &&
-                (pr.headRefName.startsWith('coding/') || (pr.changedFiles ?? 0) > pr.files.length)),
+              (state === 'open' && (pr.headRefName.startsWith('coding/') || (pr.changedFiles ?? 0) > pr.files.length)),
           )
           .map((pr) => {
             const ref = `PR #${pr.number}`;

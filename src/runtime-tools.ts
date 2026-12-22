@@ -600,7 +600,8 @@ export async function readQueueNext(
       );
       const said = [
         ...[...cutFiles].map(
-          (pr) => ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
+          (pr) =>
+            ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
         ),
         ...unread.map(
           (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,

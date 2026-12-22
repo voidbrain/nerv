@@ -38,7 +38,7 @@ const node = (id: string): WorkGraphNode =>
   }) as unknown as WorkGraphNode;
 
 interface Github {
-  prs?: { number: number; title: string; headRefName: string; files: { path: string }[] }[];
+  prs?: { number: number; title: string; headRefName: string; files: { path: string }[]; changedFiles?: number }[];
   /** The claims registry's entries; null: the repository has no claims branch; 'down': GitHub does not answer. */
   claims?: { task: string; owner: string; state: string; expires: number }[] | null | 'down';
 }
