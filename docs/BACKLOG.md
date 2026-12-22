@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 12 | 3 | 49 | 34 |
+| **This week** | 12 | 3 | 51 | 34 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 134 | 185 |
+| **Open** | 134 | 187 |
 | **Require Human 🧑** | 26 | 14 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1074.75 h agent + 33.75 h owner across 718 open steps of 130 features and 142 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
+**Remaining effort:** 1075.75 h agent + 33.75 h owner across 724 open steps of 130 features and 144 other records. 179 h of actual effort recorded on 158 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1058,7 +1058,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-550-T01 — Redaction hides a secret that is the whole text (Implemented; verification pending).
 
@@ -1073,7 +1073,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-550-t01"></a>B-550-T01 — Redaction hides a secret that is the whole text | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+| 🟢 Small | <a id="b-550-t02"></a>B-550-T02 — Redaction hides a password in a web address, a private key block and a secret cut in half | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded |
+| 🟢 Small | <a id="b-550-t03"></a>B-550-T03 — A CLI job's last message is redacted before it reaches the inbox and the queue | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded |
+| 🟢 Small | <a id="b-550-t04"></a>B-550-T04 — Redaction reads a value to its end in JSON inside a JSON string, an escaped quote in it included | — | 0 h | 0.5 h | Ready | security | — |
+| 🟢 Small | <a id="b-550-t05"></a>B-550-T05 — The live output hides a value on the line after its name, and a JSON value with a quote in it to its end | — | 0 h | 0.5 h | Implemented; verification pending | security | [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 5 steps recorded) | 1 h | 0 of 5 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1082,7 +1086,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-550-T01: [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded. — |
+| PR / evidence | Steps: B-550-T01: [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded · B-550-T02: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded · B-550-T03: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded · B-550-T05: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -6060,6 +6064,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-539-T01: [PR #2400](https://github.com/voidbrain/nerv/pull/2400) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-548"></a>[🐞 B-548](#top)
+
+**A card's menu loses a key pressed as Suggest runner's answer arrives: Escape leaves it open**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-548-T01 — A card's menu keeps a key pressed as Suggest runner's answer arrives (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | When a card's menu opens, NERV asks which runner to suggest. When the answer came, `settleSuggestion` (web/src/work-graph.ts) closed the menu and opened it again on the next draw, so that the longer item could not run past the screen's edge. A key pressed in that moment was lost: Escape closed the menu and the redraw opened it again, and an arrow's move went back to the first item. Seen as a failed browser job on #2415, a PR that does not touch the menu. |
+| **Reproduce** | Open a card's ⋯ menu and press Escape just as the Suggest runner line changes from loading to its answer: the menu stays open. `test/workshop-card-menu.browser.mjs` presses the key at exactly that moment. |
+| **Check** | The browser test fails without the fix and passes with it, in English and Italian: Escape closes the menu for good, and an arrow's move stays. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-548-t01"></a>B-548-T01 — A card's menu keeps a key pressed as Suggest runner's answer arrives | — | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #2431](https://github.com/voidbrain/nerv/pull/2431) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-548.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-548-T01: [PR #2431](https://github.com/voidbrain/nerv/pull/2431) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-549"></a>[🐞 B-549](#top)
+
+**On a phone the Workshop grows past the screen after a runner choice: the waiting sentence never wraps**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-549-T01 — The Workshop's waiting sentence wraps on a phone (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | After a runner is chosen or suggested from a card's menu, the Workshop's toolbar says it waits on the owner's approval, with the evidence. At 390 px that sentence stayed on one line and made the page 931 px wide in English and 970 px in Italian. 🧱 Bricks' toolbar group keeps its controls on one line (`white-space: nowrap`), and the sentence inside it took that over. Found in the review of B-548; older than it. |
+| **Reproduce** | At 390 px, open a card's ⋯ menu in the Workshop, choose Suggest runner, then post the suggestion: the page scrolls sideways. |
+| **Check** | `test/workshop-runner.browser.mjs` reads the page's width at 390 px after both choices, in English and Italian: it fails without the fix and passes with it. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-549-t01"></a>B-549-T01 — The Workshop's waiting sentence wraps on a phone | — | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #2431](https://github.com/voidbrain/nerv/pull/2431) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-549.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-549-T01: [PR #2431](https://github.com/voidbrain/nerv/pull/2431) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
