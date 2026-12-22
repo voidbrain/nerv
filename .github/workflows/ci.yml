@@ -44,7 +44,8 @@ jobs:
       # F-264-T01 (project-harness:F-165-T01): main selects nothing when its exact tree already passed the full suite in
       # its pull request or train run, so the test, browser and Windows jobs do not repeat; the checks job still runs its
       # record checks. full-suite is then skipped, so this run never counts as a new full run (the 7-day limit). An error,
-      # no answer or any doubt runs everything.
+      # no answer or any doubt leaves the choice to the planner below, as before: everything when its full-run evidence is
+      # old or missing, else a push selects nothing, also after a partial pull request run (F-264-T02).
       - name: Did this tree already pass?
         id: tree
         if: github.event_name == 'push'
