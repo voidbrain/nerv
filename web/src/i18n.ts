@@ -1078,6 +1078,15 @@ export const messages = {
     rvLandBehind: '{n} indietro rispetto a main ⏳',
     rvLandClosed: '{n} chiusa senza unione ✋|{n} chiuse senza unione ✋',
     rvLandMerged: '{n} in main',
+    // F-238-T03: one PR's state, after "PR #18: " in a tick's hover.
+    rvPrChecks: 'controlli {passed}/{total}',
+    rvPrSentBack: 'da rifare',
+    rvPrChecksFailed: 'controlli falliti',
+    rvPrConflict: 'in conflitto',
+    rvPrBehind: 'indietro rispetto a main',
+    rvPrClosed: 'chiusa senza unione',
+    rvPrMerged: 'in main',
+    rvPrFork: 'da un fork',
     rvMergedOf: '{merged} di {total} unite',
     // F-181-T50: the train head's CI jobs meter (🧱 Bricks bx-meter segments).
     rvJobsDone: '{done}/{total} fatti',
@@ -2677,6 +2686,15 @@ export const messages = {
     rvLandBehind: '{n} behind main ⏳',
     rvLandClosed: '{n} closed unmerged ✋',
     rvLandMerged: '{n} merged',
+    // F-238-T03: one PR's state, after "PR #18: " in a tick's hover.
+    rvPrChecks: 'checks {passed}/{total}',
+    rvPrSentBack: 'sent back',
+    rvPrChecksFailed: 'checks failed',
+    rvPrConflict: 'in conflict',
+    rvPrBehind: 'behind main',
+    rvPrClosed: 'closed unmerged',
+    rvPrMerged: 'merged',
+    rvPrFork: 'from a fork',
     rvMergedOf: '{merged} of {total} merged',
     // F-181-T50: the train head's CI jobs meter (🧱 Bricks bx-meter segments).
     rvJobsDone: '{done}/{total} done',
