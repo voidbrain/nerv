@@ -108,13 +108,15 @@ test(
         );
         await until(`document.querySelector('bx-surface bx-recipe-card pre')?.textContent.includes('200 g oats')`);
 
-        // Photos: the uploaded photo on the recipe card, its address served by the API. The page's <img> sends no
-        // bearer token, so this checks the address with one; the image itself does not load in the browser.
+        // Photos: the uploaded photo on the recipe card, its address served by the API. B-468: an <img> sends no bearer
+        // token, so the page fetches the photo with it and shows a blob; the image loads and the token is not in the address.
         await show(photoSurface);
         await until(`!!document.querySelector('bx-surface bx-recipe-card img')`);
+        await until(`document.querySelector('bx-surface bx-recipe-card img').naturalWidth > 0`, 10000);
         const src = await evaluate(`document.querySelector('bx-surface bx-recipe-card img').getAttribute('src')`);
-        assert.equal(src, photo.url);
-        const served = await fetch(origin + src, { headers: { authorization: 'Bearer ' + token } });
+        assert.ok(src.startsWith('blob:'), 'the photo is shown from a blob address');
+        assert.ok(!src.includes(token), 'the token is not in the address');
+        const served = await fetch(origin + photo.url, { headers: { authorization: 'Bearer ' + token } });
         assert.equal(served.headers.get('content-type'), 'image/png');
         assert.deepEqual(Buffer.from(await served.arrayBuffer()), Buffer.from(PNG, 'base64'));
         assert.deepEqual(errors, [], 'no page errors');
