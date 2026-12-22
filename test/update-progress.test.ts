@@ -43,7 +43,13 @@ const git =
 async function update(
   host: ServiceHost,
   out: ReturnType<typeof screen>,
-  options: { language?: 'en' | 'it'; env?: NodeJS.ProcessEnv; installed?: string; next?: string } = {},
+  options: {
+    language?: 'en' | 'it';
+    env?: NodeJS.ProcessEnv;
+    installed?: string;
+    next?: string;
+    freeGB?: () => number;
+  } = {},
 ) {
   const { language = 'en', installed = OLD, next = NEXT } = options;
   const health: string[] = [];
@@ -54,6 +60,7 @@ async function update(
       host,
       git: git(installed, next),
       language,
+      ...(options.freeGB ? { freeGB: options.freeGB } : {}),
       onStart: (run) => markUpdaterRunning(home, run),
       progress: {
         ...progress,
@@ -388,6 +395,56 @@ test(
       assert.equal(readUpdaterStatus(m.c.home)?.state, 'failed', out);
     } finally {
       await m.close();
+    }
+  },
+);
+
+test(
+  'B-555-T02 with F-267: the steps show a refusal for disk space, and NERV starting again after a failed backup',
+  supported,
+  async () => {
+    for (const [language, space, plan, backup, start] of [
+      [
+        'en',
+        'Checking the free disk space: failed, ',
+        'Checking the update plan: done, ',
+        'Backing up the data: failed, ',
+        'Starting the service again: done, ',
+      ],
+      [
+        'it',
+        'Controllo lo spazio libero su disco: non riuscito, ',
+        'Controllo il piano di aggiornamento: fatto, ',
+        'Faccio una copia dei dati: non riuscito, ',
+        'Riavvio il servizio: fatto, ',
+      ],
+    ] as const) {
+      const f = serviceFixture();
+      try {
+        await running(f);
+        f.calls.length = 0;
+        const full = screen(false);
+        const refused = await update(f.host, full, { language, freeGB: () => 0 });
+        assert.equal(refused.report.result?.outcome, 'refused');
+        const ends = full.text().trimEnd().split('\n');
+        assert.ok(ends.at(-1)!.startsWith(space), full.text());
+        assert.ok(ends.at(-3)!.startsWith(plan), full.text());
+        assert.equal(refused.health.at(-1), space.split(':')[0], 'the Health page shows it too');
+        assert.deepEqual(f.calls, [], 'nothing was stopped');
+
+        f.host.backup = async () => {
+          throw Error('Neutral failure');
+        };
+        const again = screen(false);
+        const { report } = await update(f.host, again, { language });
+        const lines = again.text().trimEnd().split('\n');
+        assert.ok(lines.at(-1)!.startsWith(start), again.text());
+        assert.ok(lines.at(-3)!.startsWith(backup), again.text());
+        assert.equal(report.result?.outcome, 'refused');
+        assert.doesNotMatch(report.lines.join('\n'), /Nothing changed|Non è cambiato niente/);
+      } finally {
+        f.close();
+      }
     }
   },
 );
