@@ -17,7 +17,15 @@ export interface PrLanding {
   mergedAt: string | null;
   /** The open or landed train that carries it (the train PR's number), or null. */
   train: number | null;
+  /** F-238-T04: the review GitHub asks for or got; absent when gh names none. */
+  review?: 'required' | 'changes' | 'approved';
 }
+
+const REVIEW: Record<string, PrLanding['review']> = {
+  REVIEW_REQUIRED: 'required',
+  CHANGES_REQUESTED: 'changes',
+  APPROVED: 'approved',
+};
 
 /** A done queue step and its PR; `status` is 'unknown' when the PR is not among its repository's recent PRs. */
 export interface StepLanding {
@@ -60,6 +68,7 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
         failed: pr.failed,
         mergedAt: typeof r.mergedAt === 'string' && r.mergedAt ? r.mergedAt : null,
         train: trainOf.get(pr.pr) ?? null,
+        ...(REVIEW[String(r.reviewDecision)] ? { review: REVIEW[String(r.reviewDecision)]! } : {}),
       },
     ];
   });

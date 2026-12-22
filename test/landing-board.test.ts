@@ -123,10 +123,7 @@ describe('F-238-T04 the landing board', () => {
   });
 
   it('keeps the card of a lander whose PRs all ride a train, and leaves out a repository with no lander', async () => {
-    const view = await read(
-      { alpha: [pr(101, { headRefName: 'train/11' }), pr(11)], beta: [pr(21)] },
-      { alpha: [11] },
-    );
+    const view = await read({ alpha: [pr(101, { headRefName: 'train/11' }), pr(11)], beta: [pr(21)] }, { alpha: [11] });
     const board = landingBoard(view, [], messages.en);
     assert.deepEqual(
       board.map((l) => [l.repo, l.waiting.length, l.trains.length]),

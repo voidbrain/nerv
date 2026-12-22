@@ -1087,6 +1087,14 @@ export const messages = {
     rvPrClosed: 'chiusa senza unione',
     rvPrMerged: 'in main',
     rvPrFork: 'da un fork',
+    // F-238-T04: the landing board (🧱 Bricks bx-landing-board): why a lander waits on a PR, and why no train runs.
+    rvPrWaitsTrain: 'controlli superati, aspetta il treno',
+    rvPrReview: 'in attesa di revisione',
+    rvPrChanges: 'modifiche chieste dalla revisione',
+    rvPrUnread: 'non letta da GitHub',
+    rvLbNoTrain: 'ancora nessun treno',
+    rvLbNoTrainChecks:
+      'ancora nessun treno: {n} PR aspetta i controlli|ancora nessun treno: {n} PR aspettano i controlli',
     rvMergedOf: '{merged} di {total} unite',
     // F-181-T50: the train head's CI jobs meter (🧱 Bricks bx-meter segments).
     rvJobsDone: '{done}/{total} fatti',
@@ -2695,6 +2703,13 @@ export const messages = {
     rvPrClosed: 'closed unmerged',
     rvPrMerged: 'merged',
     rvPrFork: 'from a fork',
+    // F-238-T04: the landing board (🧱 Bricks bx-landing-board): why a lander waits on a PR, and why no train runs.
+    rvPrWaitsTrain: 'checks passed, waits for the train',
+    rvPrReview: 'waiting for review',
+    rvPrChanges: 'changes requested by the review',
+    rvPrUnread: 'not read from GitHub',
+    rvLbNoTrain: 'no train yet',
+    rvLbNoTrainChecks: 'no train yet: {n} PR waiting on checks|no train yet: {n} PRs waiting on checks',
     rvMergedOf: '{merged} of {total} merged',
     // F-181-T50: the train head's CI jobs meter (🧱 Bricks bx-meter segments).
     rvJobsDone: '{done}/{total} done',

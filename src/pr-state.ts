@@ -6,7 +6,7 @@
 import { ghList } from './open-prs.ts';
 
 export const PR_VIEW_FIELDS =
-  'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,baseRefName,headRefName,headRepositoryOwner';
+  'state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup,baseRefName,headRefName,headRepositoryOwner,reviewDecision';
 const CACHE_MS = 30_000;
 
 /** The checks together: a failed one beats a pending one; none yet is its own answer. */
