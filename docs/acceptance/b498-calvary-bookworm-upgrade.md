@@ -17,10 +17,10 @@ Plan for [B-498](../work/records/B-498.md), written 2026-12-21 as B-498-T01. Own
 
 ## What stays and what to check
 
-- **Kernel and drivers.** Hold the kernel and vendor packages during the upgrade (`apt-mark hold` on what step 0 lists), reboot, and confirm display, keyboard and Wi-Fi come up. `uname -r` must still read `5.10.17-v8+`.
+- **Kernel and drivers.** Hold the kernel and vendor packages during the upgrade (`apt-mark hold` on the exact names step 0 lists, if any), reboot, and confirm display, keyboard and Wi-Fi come up. `uname -r` must still read `5.10.17-v8+`.
 - **Node runtime** ([upgrade decision](../decisions/node-upgrades.md)): `package.json` declares `>=24.0.0` and the update path checks the service's own Node against it. Node 24 is the nodejs.org arm64 build in its own prefix, independent of the Debian release, and stays: do not install Debian's `nodejs` package (bookworm ships Node 18). After the upgrade run `node --version` with the service's Node and `ldd` it once to confirm no library is missing. Re-run the checksum verification only if the binary is replaced.
 - **clockworkpi apt source** (`raw.githubusercontent.com/clockworkpi/apt`). Decision: **drop it after the upgrade**, unless step 0 shows an installed package from it that the device needs (then keep it only with a signed key: `signed-by=` pointing at a key file fetched once and checked against the vendor's published fingerprint, never `trusted=yes`, and `bookworm` or the vendor's suite line reviewed). Kernel and firmware already installed stay installed when the source is removed. Record which of the two was done in B-498-T03.
-- **apt sources after the upgrade:** `deb http://deb.debian.org/debian bookworm main contrib non-free non-free-firmware`, `… bookworm-updates …`, `deb http://security.debian.org/debian-security bookworm-security …`. No `archive.debian.org` line may remain (the 2026-12-20 backup is `/etc/apt/sources.list.bak.2026-12-20`). If the card is Raspberry Pi OS, also keep its `archive.raspberrypi` source as step 0 shows it.
+- **apt sources after the upgrade:** `deb http://deb.debian.org/debian bookworm main contrib non-free non-free-firmware`, `… bookworm-updates …`, `deb http://security.debian.org/debian-security bookworm-security …`. No `archive.debian.org` line may remain (the 2026-12-20 backup is `/etc/apt/sources.list.bak.2026-12-20`). If the card is Raspberry Pi OS, its `archive.raspberrypi` source moves to `bookworm` with them (step 3). Every other source is off during the upgrade and comes back on `bookworm` in step 4, so no two Debian releases are ever mixed.
 
 ## NERV state: back up, restore, re-join
 
@@ -46,12 +46,13 @@ Needs physical access: one reboot of a live base. Do not start before NERV-01 is
 cat /etc/os-release
 uname -r
 df -h /
-dpkg -l | grep -i -E 'clockwork|devterm|uconsole|raspberrypi-kernel|linux-image'
-grep -r '^deb' /etc/apt/sources.list /etc/apt/sources.list.d/
+dpkg-query -W -f='${db:Status-Abbrev} ${Package} ${Version}\n' | grep '^.i' | grep -i -E 'clockwork|devterm|uconsole|raspberrypi-kernel|linux-image'
+ls /etc/apt/sources.list.d/
+grep -r -E '^(deb|URIs|Suites)' /etc/apt/sources.list /etc/apt/sources.list.d/
 loginctl show-user "$USER" -p Linger
 ```
 
-Expected: `VERSION_CODENAME=bullseye`; `5.10.17-v8+`; at least 6 GB free on `/`; the package list shows what the vendor source provided; `Linger=yes`. Paste the output of the third and fourth command into chat (no secrets in it). If the kernel or display driver is a package from the clockworkpi source, reply before continuing.
+Expected: `VERSION_CODENAME=bullseye`; `5.10.17-v8+`; at least 6 GB free on `/`; the package list shows the installed kernel and vendor packages (empty when there are none); the file list and the `deb` lines name every apt source and its release; `Linger=yes`. Paste the output of all the commands into chat (no secrets in it, unless a source line holds a user name or password: leave that out) and wait for the reply: it says whether to continue, and gives the exact `apt-mark hold` line for step 3, or says that nothing is held.
 
 **1. On Calvary: stop the service and take the restorable copies.**
 
@@ -62,43 +63,89 @@ tar -C ~ -czf ~/.nerv-private/calvary-nerv-state-2026-12.tgz .nerv .config/syste
 sha256sum ~/.nerv-private/calvary-nerv-state-2026-12.tgz
 ```
 
-Copy the archive to the owner's Mac (`scp`), and keep it outside Git. Expected: the service is stopped, the archive exists, its checksum prints.
+The archive holds the base's private key and credentials. On the owner's Mac, make a private folder that no cloud service syncs (not `~/Documents` or `~/Desktop`, which OneDrive or iCloud may sync) and copy it there:
+
+```bash
+mkdir -p -m 700 ~/calvary-rollback
+scp Calvary:.nerv-private/calvary-nerv-state-2026-12.tgz ~/calvary-rollback/
+shasum -a 256 ~/calvary-rollback/calvary-nerv-state-2026-12.tgz
+```
+
+Expected: the service is stopped, the archive exists, and both checksums are the same.
 
 **2. On the owner's Mac: image the card (the rollback).** Power Calvary off, put the card in a reader, find the disk with `diskutil list`, then (replace `diskN`):
 
 ```bash
 diskutil unmountDisk /dev/diskN
-sudo dd if=/dev/rdiskN of=~/Documents/calvary-bullseye-2026-12.img bs=4m
-shasum -a 256 ~/Documents/calvary-bullseye-2026-12.img
+sudo dd if=/dev/rdiskN of="$HOME/calvary-rollback/calvary-bullseye-2026-12.img" bs=4m
+shasum -a 256 ~/calvary-rollback/calvary-bullseye-2026-12.img
 ```
 
-Expected: `dd` ends with a byte count equal to the card size; keep the image and checksum until B-498-T03 passes. Put the card back and boot Calvary.
+Expected: `dd` ends with a byte count equal to the card size; the image also holds the base's key and credentials, so it stays in `~/calvary-rollback` (or on a USB stick kept by the owner). Keep the image and checksum until B-498-T03 passes, then delete the folder. Put the card back and boot Calvary.
 
 **3. On Calvary: upgrade in place.**
 
+First run the `apt-mark hold` line from the reply to step 0, if there is one. Then bring bullseye up to date and turn off every extra source:
+
 ```bash
-sudo apt-mark hold $(dpkg -l | grep -i -E 'clockwork|devterm|raspberrypi-kernel|linux-image' | awk '{print $2}')
 sudo apt update
 sudo apt full-upgrade
 sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak.bullseye-final
+sudo find /etc/apt/sources.list.d -type f \( -name '*.list' -o -name '*.sources' \) -exec mv {} {}.off \;
 sudo nano /etc/apt/sources.list
+```
+
+In the editor, replace the file's content with these three lines (apt ignores the `.off` files):
+
+```text
+deb http://deb.debian.org/debian bookworm main contrib non-free non-free-firmware
+deb http://deb.debian.org/debian bookworm-updates main contrib non-free non-free-firmware
+deb http://security.debian.org/debian-security bookworm-security main contrib non-free non-free-firmware
+```
+
+Only if step 0 showed an `archive.raspberrypi` source, turn that one back on, on bookworm (use the file name step 0 printed if it is not `raspi.list`):
+
+```bash
+sudo mv /etc/apt/sources.list.d/raspi.list.off /etc/apt/sources.list.d/raspi.list
+sudo sed -i 's/bullseye/bookworm/g' /etc/apt/sources.list.d/raspi.list
+```
+
+Check that no old release is left, before upgrading:
+
+```bash
+grep -r -E 'bullseye|archive\.debian\.org' /etc/apt/sources.list /etc/apt/sources.list.d/ --exclude='*.off'
+```
+
+Expected: it prints nothing. If it prints a line, stop and tell the agent. Then:
+
+```bash
 sudo apt update
 sudo apt upgrade --without-new-pkgs
 sudo apt full-upgrade
 ```
 
-In the editor, replace the file's content with the three bookworm lines from "apt sources after the upgrade" above (main, updates, and `bookworm-security` on `security.debian.org/debian-security`), so no `bullseye` or `archive.debian.org` line is left. Answer "keep the current version" for config files the vendor changed. Expected: both upgrades end without errors; `grep -r '^deb' /etc/apt/sources.list*` shows bookworm lines and no `archive.debian.org`.
+Before confirming `full-upgrade`, read its "will be REMOVED" list: if it names a kernel, a clockworkpi package or `tailscale`, answer no and tell the agent. Answer "keep the current version" for config files the vendor changed. Expected: both upgrades end without errors.
 
-**4. On Calvary: the vendor source, then reboot.**
+**4. On Calvary: the extra sources, then reboot.** Drop the clockworkpi source (use the file name step 0 printed), and only if step 0 listed a `tailscale.list`, turn it back on, on bookworm:
 
 ```bash
-sudo rm -f /etc/apt/sources.list.d/clockworkpi.list
+sudo rm -f /etc/apt/sources.list.d/clockworkpi.list.off
+```
+
+```bash
+sudo mv /etc/apt/sources.list.d/tailscale.list.off /etc/apt/sources.list.d/tailscale.list
+sudo sed -i 's/bullseye/bookworm/g' /etc/apt/sources.list.d/tailscale.list
+```
+
+Any other `.off` file stays off: name it in the reply to step 5. Then:
+
+```bash
 sudo apt update
 sudo apt autoremove --purge
 sudo reboot
 ```
 
-Skip the first line and tell the agent if step 0 showed a needed vendor package; the signed-key variant is then B-498-T03's to set. Expected: Calvary boots to the DevTerm screen with the keyboard working.
+Leave the clockworkpi file as `.off` and tell the agent if step 0 showed a needed vendor package; the signed-key variant is then B-498-T03's to set. Expected: Calvary boots to the DevTerm screen with the keyboard working.
 
 **5. On Calvary: confirm and start.**
 
@@ -112,7 +159,7 @@ nerv doctor
 
 Expected: `bookworm`; `5.10.17-v8+`; `v24.x`; the service starts; `doctor` shows no problem and no revision skew. Then on NERV-01: `nerv kaji list`: NERV-03 enrolled and online within 90 s. Reply `B-498-T02 done` with those outputs; the agent runs B-498-T03.
 
-**Rollback (any step from 3 on).** Power off, write the image back from the Mac (`sudo dd if=~/Documents/calvary-bullseye-2026-12.img of=/dev/rdiskN bs=4m`), boot: Calvary is as before the upgrade, on archive.debian.org. If only NERV fails and the OS is fine, restore the state archive instead: `nerv service stop`, `tar -C ~ -xzf ~/.nerv-private/calvary-nerv-state-2026-12.tgz`, `nerv service start`. Tell the agent which was used; B-498 stays open.
+**Rollback (any step from 3 on).** Power off, write the image back from the Mac (`sudo dd if="$HOME/calvary-rollback/calvary-bullseye-2026-12.img" of=/dev/rdiskN bs=4m`), boot: Calvary is as before the upgrade, on archive.debian.org. If only NERV fails and the OS is fine, restore the state archive instead: `nerv service stop`, `tar -C ~ -xzf ~/.nerv-private/calvary-nerv-state-2026-12.tgz`, `nerv service start`. Tell the agent which was used; B-498 stays open.
 
 ## After the upgrade (B-498-T03)
 
