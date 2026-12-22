@@ -222,15 +222,15 @@ describe('F-090-T11 coding job view data', () => {
     const before = { 'a.yml': 'one\n\nkept: 1\n' };
     const after = { 'a.yml': 'one\n\nkept: 1\npassword:\n  hunter2INVENTED\n', [`b-${token}.txt`]: 'shown\n' };
     const plain = viewOf(before, after).diff;
-    for (const config of [
-      { 'color.ui': 'always' },
-      { 'color.diff': 'always' },
-      { 'diff.suppressBlankEmpty': 'true' },
-      { 'diff.external': 'echo' },
+    for (const [name, value] of [
+      ['color.ui', 'always'],
+      ['color.diff', 'always'],
+      ['diff.suppressBlankEmpty', 'true'],
+      ['diff.external', 'echo'],
     ]) {
-      const { diff, hidden } = viewOf(before, after, undefined, config as Record<string, string>);
-      assert.doesNotMatch(diff, /INVENTED/, JSON.stringify(config));
-      assert.equal(diff.replace(/^$/gm, ' ').trimEnd(), plain.trimEnd(), JSON.stringify(config));
+      const { diff, hidden } = viewOf(before, after, undefined, { [name!]: value! });
+      assert.doesNotMatch(diff, /INVENTED/, name);
+      assert.equal(diff.replace(/^$/gm, ' ').trimEnd(), plain.trimEnd(), name);
       assert.ok(hidden > 0);
     }
   });
