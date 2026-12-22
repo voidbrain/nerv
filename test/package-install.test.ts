@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, describe, it } from 'node:test';
 import { CodingJobs, type CodingJobEnd } from '../src/coding-job-runner.ts';
-import { detachJobHead } from '../src/coding-job.ts';
 import { installApprovedPackage } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import { Store } from '../src/store.ts';
@@ -156,8 +155,9 @@ function otherRepo(root: string, lock: string) {
 function worktree(repo: string, root: string, id = 'f-001-t01-abcd') {
   const wt = join(root, 'sample.worktrees', `job-${id}`);
   git(repo, 'worktree', 'add', '-q', '-b', `coding/${id}`, wt, 'main');
-  // B-392: a job's HEAD is detached at its branch for the run, as runCodingJobInWorktree leaves it.
-  detachJobHead(wt);
+  // B-392: a job's HEAD is detached at its branch, as runCodingJobInWorktree leaves it. B-452-T03: after a run, so in
+  // the registered admin folder, with no run folder.
+  git(wt, 'checkout', '-q', '--detach');
   return { wt, branch: `coding/${id}` };
 }
 
