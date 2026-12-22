@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-530",
+  "kind": "bug",
+  "title": "On Windows a job refused for a link in its object folder can still move its branch",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
