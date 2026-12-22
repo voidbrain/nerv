@@ -73,6 +73,77 @@ describe('F-090-T10 redaction', () => {
     assert.ok(!output.read(0).text.includes(x));
   });
 
+  it('B-550-T02: hides a password in a web address, and only that', () => {
+    for (const [text, hidden] of [
+      [`https://user:${x}@host.invalid/a.git`, 'https://user:[redacted]@host.invalid/a.git'],
+      [
+        `origin\thttps://:${x}@host.invalid/a.git (fetch)\n`,
+        'origin\thttps://:[redacted]@host.invalid/a.git (fetch)\n',
+      ],
+      [`postgres://u:p@${x}@db.invalid:5432/x`, 'postgres://u:[redacted]@db.invalid:5432/x'],
+      [`'https://user:${x}@host.invalid'`, "'https://user:[redacted]@host.invalid'"],
+      ['http://localhost:4200/@vite/client', 'http://localhost:4200/@vite/client'],
+      ['https://host.invalid:8443/a and me@host.invalid', 'https://host.invalid:8443/a and me@host.invalid'],
+      ['https://user@host.invalid/a.git', 'https://user@host.invalid/a.git'],
+    ] as const)
+      assert.equal(redactOutput(text), hidden);
+  });
+
+  const body = ['invented+KEY/line1', 'invented+KEY/line2', 'inv='].join('\n');
+  const block = (kind: string) => `-----BEGIN ${kind}-----\n${body}\n-----END ${kind}-----`;
+  const noKey = (text: string) => assert.doesNotMatch(text, /inv/);
+
+  it('B-550-T02: hides a private key block, whole or unfinished; the text around it stays', () => {
+    for (const kind of [
+      'PRIVATE KEY',
+      'RSA PRIVATE KEY',
+      'OPENSSH PRIVATE KEY',
+      'ENCRYPTED PRIVATE KEY',
+      'PGP PRIVATE KEY BLOCK',
+    ]) {
+      const out = redactOutput(`before\n${block(kind)}\nbetween\n${block(kind)}\nafter\n`);
+      noKey(out);
+      assert.match(out, /^before\n[^]*\nbetween\n[^]*\nafter\n$/);
+      assert.equal(redactOutput(out), out, 'redacted twice, the same');
+      noKey(redactOutput(block(kind).slice(0, -5)));
+    }
+    noKey(redactOutput(block('PRIVATE KEY').replaceAll('\n', '\\n')));
+    noKey(redactOutput(block('PRIVATE KEY').replaceAll('\n', ' ')));
+    // A certificate is public, and code that only names the marker hides nothing after it.
+    assert.equal(redactOutput(block('CERTIFICATE')), block('CERTIFICATE'));
+    const code = "if (t.includes('-----BEGIN PRIVATE KEY-----')) stop();\nnext\n";
+    assert.equal(redactOutput(code), code);
+  });
+
+  it('B-550-T02: the live output hides a private key block however it arrives', () => {
+    const text = `before\n${block('PRIVATE KEY')}\nafter\n`;
+    for (const size of [1, 7, 20, text.length]) {
+      const out = new JobOutput();
+      for (let i = 0; i < text.length; i += size) {
+        out.append(text.slice(i, i + size));
+        noKey(out.read(0).text);
+      }
+      assert.match(out.read(0).text, /^before\n[^]*\nafter\n$/, `chunks of ${size}`);
+    }
+    // One long line: the held-back text is let go in the middle of a marker.
+    for (const at of [4090, 4100, 4120]) {
+      const out = new JobOutput();
+      const line = `${'x '.repeat(2045)}${block('PRIVATE KEY').replaceAll('\n', ' ')} after`;
+      out.append(line.slice(0, at));
+      out.append(line.slice(at, at + 40));
+      out.append(line.slice(at + 40));
+      out.end();
+      noKey(out.read(0).text);
+      assert.match(out.read(0).text, / after$/);
+    }
+    const unfinished = new JobOutput();
+    unfinished.append('-----BEGIN PRIVATE KEY-----\ninvented1\n');
+    unfinished.append('invented2\n');
+    unfinished.append('invented3');
+    unfinished.end();
+    noKey(unfinished.read(0).text);
+  });
+
   it('never leaks a secret split across two chunks', () => {
     const out = new JobOutput();
     out.append('token ghp_ABCDEFGHIJKLM');
