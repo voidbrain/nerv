@@ -37,6 +37,10 @@
   "category": "code",
   "prs": [
     {
+      "pr": 2395,
+      "note": "finished after the sweep of 2026-12-22"
+    },
+    {
       "pr": 1904,
       "note": "queue 1 batch 30 job"
     },
