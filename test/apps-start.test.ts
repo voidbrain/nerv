@@ -44,6 +44,8 @@ interface Mac {
   /** Seconds a bootout takes; Infinity: it never ends. */
   stopTakes: number;
   busy: boolean;
+  /** Its health does not answer. */
+  mute: boolean;
   stranger: boolean;
   /** Start times by process number, as ps tells them. */
   processes: Map<number, string>;
@@ -72,6 +74,7 @@ function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand'): Mac {
     onStart: 'runs',
     stopTakes: 1,
     busy: false,
+    mute: false,
     stranger: false,
     processes: new Map([[process.pid, BORN]]),
     seconds: () => (clock - began) / 1000,
@@ -82,13 +85,15 @@ function mac(t: TestContext, runs: 'on-demand' | 'always' = 'on-demand'): Mac {
   m.probes = {
     now: () => clock,
     connects: async () => listens() || m.stranger,
-    health: async () => ({ app: 'standin', version: '1.2.0', lastUse: '2026-12-22T14:59:00Z', busy: m.busy }),
-    run: async (program, args) => {
+    health: async () =>
+      m.mute ? null : { app: 'standin', version: '1.2.0', lastUse: '2026-12-22T14:59:00Z', busy: m.busy },
+    run: async (program, args, env) => {
       if (clock >= gone) {
         m.loaded = null;
         gone = Infinity;
       }
       if (program === '/bin/ps') {
+        assert.equal(env?.TZ, 'UTC', 'ps prints local time: a journey must not change what it says');
         const born = m.processes.get(Number(args.at(-1)));
         return { status: born ? 0 : 1, out: born ? `${born}\n` : '' };
       }
@@ -268,6 +273,57 @@ test('F-265-T04: a busy app is stopped only after a second yes', posix, async (t
   assert.ok(m.loaded);
   assert.equal((await m.runner.stop('standin', { by: 'tap', anyway: true })).status, 200);
   assert.equal(m.loaded, null);
+});
+
+test('F-265-T04: when NERV cannot ask whether something is unsaved, Stop needs the second yes', posix, async (t) => {
+  const m = mac(t);
+  await m.runner.start('standin');
+  await m.runner.settled();
+  m.mute = true;
+  const silent = await m.runner.stop('standin', { by: 'tap' });
+  assert.equal(silent.status, 409);
+  assert.equal(silent.row?.busy, null);
+  assert.match(silent.error ?? '', /cannot tell/);
+  m.mute = false;
+  // A launchd file that fails its checks: NERV does not know what to ask.
+  installStandIn(m.place.userHome, { keys: { Label: '<string>com.voidbrain.x</string>' } });
+  const changed = await m.runner.stop('standin', { by: 'tap' });
+  assert.deepEqual([changed.status, changed.row?.state, changed.row?.busy], [409, 'changed', null]);
+  assert.ok(m.loaded);
+  assert.equal((await m.runner.stop('standin', { by: 'tap', anyway: true })).status, 200);
+});
+
+test('F-265-T04: Start never ends a process that appeared after the look', posix, async (t) => {
+  const m = mac(t);
+  let looks = 0;
+  const { run } = m.probes;
+  m.probes.run = (program, args, env) => {
+    if (program === '/bin/launchctl' && args[0] === 'print' && ++looks === 2) m.loaded = { path: m.agent, pid: PID };
+    return run(program, args, env);
+  };
+  const answer = await m.runner.start('standin');
+  assert.equal(answer.status, 200);
+  assert.equal(answer.row?.state, 'running');
+  assert.deepEqual(m.changes, []);
+});
+
+test('F-265-T04: a Stop that fails while the app starts does not end the watch', posix, async (t) => {
+  const m = mac(t);
+  m.onStart = 'silent';
+  m.stopTakes = Infinity;
+  await m.runner.start('standin');
+  assert.equal((await m.runner.stop('standin', { by: 'tap' })).status, 502);
+  await m.runner.settled();
+  assert.ok(m.log().some((l) => l.includes('did not start')));
+  assert.ok(!m.log().some((l) => l.includes('stopped before')));
+});
+
+test('F-265-T04: a lock that cannot be read refuses, and never hangs NERV', posix, async (t) => {
+  const m = mac(t);
+  mkdirSync(join(m.place.home, 'app-locks/standin.json'), { recursive: true });
+  await assert.rejects(takeLock(m.place.home, 'standin', 'start', m.probes), /cannot read the lock/);
+  await assert.rejects(m.runner.start('standin'), /cannot read the lock/);
+  assert.deepEqual(m.changes, []);
 });
 
 test('F-265-T04: one lock per app; a left-over one is cleared, a live one never', posix, async (t) => {
