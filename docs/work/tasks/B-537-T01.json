@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-537-T01",
+  "parent": "B-537",
+  "title": "Failing test: a base under another main acts by itself",
+  "goal": "The bug is proved before anything is changed",
+  "status": "planned",
+  "acceptance": [
+    "A committed test fails on today's code: a base enrolled under another main, with no coordinator_state row and a model that answers, adds a list item from a chat request while the main one is off",
+    "Beside it, tests that pass today and must keep passing: a NERV never enrolled; a main base with no coordinator_state row; a worker job for the main one and its approval; a reminder kept on the base itself still rings",
+    "It lands in the same PR as B-537-T02, as its first commit; the fix does not edit it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/coordinator-relocation.md",
+    "docs/work/records/B-537.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2393,
+      "note": "recorded"
+    },
+    {
+      "pr": 2396,
+      "note": "draft: failing test and fix"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

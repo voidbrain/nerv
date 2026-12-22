@@ -1033,7 +1033,11 @@ export class QueueSupervisor {
         this.deps.log?.(line);
         if (!this.deps.quiet?.(now)) this.deps.notify?.(line, 'debug');
       })
-      .catch(() => console.error(`Lander start for ${wait.repo} failed.`));
+      .catch((error: unknown) =>
+        console.error(
+          `Lander start for ${wait.repo} failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
   }
 
   /**

@@ -53,6 +53,7 @@ export function exitWords(code: number | null): string {
     8: 'a PR conflicts with the train',
     9: 'a train branch of another run is on the remote',
     10: 'another lander holds this repository',
+    11: 'its checks ran only a selection of the tests, and it needs one full run in a train before it lands',
     64: 'the lander was started wrongly',
     130: 'the lander was stopped',
     143: 'the lander was stopped',
@@ -77,6 +78,9 @@ export function failedChecks(pr: PrState, raw: unknown): { name: string; url: st
   });
 }
 
+/** B-538: how the reason of a PR that did not land begins when its own checks were green: the landing sent it back. */
+export const NOT_LANDED_GREEN = 'still not landed with its own checks green';
+
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
 export function landingOutcome(
   pr: PrState,
@@ -94,7 +98,8 @@ export function landingOutcome(
       state: 'failed',
       reason: `check failed: ${checks.map((c) => (c.url ? `${c.name} (${c.url})` : c.name)).join(', ')}`,
     };
-  return { state: 'not-ready', reason: `still not landed${lastLine ? `: ${lastLine}` : ''}` };
+  const how = pr.checks === 'passed' ? NOT_LANDED_GREEN : 'still not landed';
+  return { state: 'not-ready', reason: `${how}${lastLine ? `: ${lastLine}` : ''}` };
 }
 
 /** The inbox line for a PR that did not land: the coding job whose PR it is (or none), and why. */
@@ -317,7 +322,9 @@ export class Lander {
     for (const id of ids) mark.run(new Date().toISOString(), id);
     const args = [
       this.deps.tool ?? INSTALLED_TOOL,
-      ...(waiting[0]!.mode === 'one' ? ['--one'] : []),
+      // B-538: 'one' is --no-join, not --one: only this PR lands, and the tool may build a train of it alone when its
+      // run was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead)
+      ...(waiting[0]!.mode === 'one' ? ['--no-join'] : []),
       ...waiting.map((r) => String(r.pr)),
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),
