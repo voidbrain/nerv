@@ -1,0 +1,51 @@
+{
+  "note": "B-441-T13: tests known to fail now and then, each with the open record that tracks it. NERV re-runs a PR's failed run once, by itself (owner 2026-12-19), only when every test that failed in it is listed here for its check; a second failure goes back to its owner. Take a record's entries out when it closes (check:backlog says which); the list may be empty. aggregates: the CI jobs that only report other jobs' results, each with the step that does it.",
+  "repo": "nerv",
+  "aggregates": {
+    "windows": "Every Windows shard passed, or the plan selected no Windows work",
+    "browser-extended": "Both halves passed, or the plan selected no frontend work",
+    "full-suite": "Establish successful complete deterministic evidence"
+  },
+  "flakes": [
+    {
+      "record": "B-444",
+      "checks": [
+        "windows-1",
+        "windows-2",
+        "windows-3"
+      ],
+      "file": "test/worker-link.test.ts",
+      "test": "F-014: restart during unfinished work preserves uncertainty and resource lock until explicit owner reconciliation"
+    },
+    {
+      "record": "B-444",
+      "checks": [
+        "windows-1",
+        "windows-2",
+        "windows-3"
+      ],
+      "file": "test/worker-link.test.ts",
+      "test": "F-014 review: deferred owner approval retains the worker resource"
+    },
+    {
+      "record": "B-444",
+      "checks": [
+        "windows-1",
+        "windows-2",
+        "windows-3"
+      ],
+      "file": "test/worker-link.test.ts",
+      "test": "F-014 review: approval after disconnect cannot execute with an invalidated worker lease"
+    },
+    {
+      "record": "B-444",
+      "checks": [
+        "windows-1",
+        "windows-2",
+        "windows-3"
+      ],
+      "file": "test/worker-link-heartbeat.test.ts",
+      "test": "B-066-T02: worker-link heartbeats survive slow registry IPC without dropping live sessions"
+    }
+  ]
+}

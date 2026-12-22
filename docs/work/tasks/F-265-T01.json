@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-265-T01",
+  "parent": "F-265",
+  "title": "Owner: approve the drawing of the Apps page",
+  "goal": "The owner has approved how the Apps page looks before anything is built",
+  "status": "closed",
+  "acceptance": [
+    "The owner sees the drawing at 1440 px and 390 px (seven cards in Bricks' existing cards, badges and buttons, one of each state) and says yes or what to change",
+    "The answer also settles what the drawing shows: Hobo always on, the others stopping after 30 minutes without use, an Update button on the card, and only OpenBando opening on the phone",
+    "The approved pictures and source stay in docs/design/F-265/; the record's mock field names them with the day of the yes",
+    "Closed 2026-12-22, owner in chat: \"launcher ok. can save some space and equal h tho\". Accepted with it: Hobo always on, the others stopping after 30 minutes without use, the Update button, only OpenBando on the phone. The two changes (about half the height, every card the same height) are in the pictures of the same day"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/F-265.json",
+    "docs/design/F-265"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Owner decision 2026-12-22 in chat. No actual: owner time not measured.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "ownerLink": "docs/design/F-265/README.md"
+}

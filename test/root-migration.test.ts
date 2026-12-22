@@ -17,6 +17,7 @@ import {
   unlockRootKey,
   signRecord,
   ROOT_KEY_FILE,
+  canonical,
   type SignedRecord,
 } from '../src/kaji.ts';
 import {
@@ -278,6 +279,42 @@ test('recovery refuses a still-live handler and changed replacement/config snaps
   }
 });
 
+test('B-531-T02: a migration interrupted on another NERV version is refused with the way out; a changed plan is not', async () => {
+  const f = await fixture();
+  try {
+    await assert.rejects(
+      applyRootMigration(f.plan, {
+        ...options(f.plan.digest),
+        onPhase: (p) => {
+          if (p === 'registry') throw Error('neutral-fault');
+        },
+      }),
+      /neutral-fault/,
+    );
+    // The same plan as another version of the handler writes it: intact, its digest its own.
+    const { digest: _, ...body } = { ...f.plan, handlerHash: '0'.repeat(64) };
+    const other = { ...body, digest: createHash('sha256').update(canonical(body)).digest('hex') };
+    const path = join(f.root, 'other-version.json');
+    writeFileSync(path, JSON.stringify(other), { mode: 0o600 });
+    const resume = (file: string, confirm: string) =>
+      rootMigrationCommand(f.home, [
+        ...['apply', '--plan', file, '--confirm', confirm, '--confirmed-stopped', '--backup-confirmed'],
+        ...['--resume', '--reason', 'Neutral stopped evidence for this test.'],
+      ]);
+    await assert.rejects(
+      resume(path, other.digest),
+      /made by another NERV version.*interrupted.*--resume with the version that made the plan.*not applied yet.*new plan/,
+    );
+    const changed = join(f.root, 'changed.json');
+    writeFileSync(changed, JSON.stringify({ ...other, port: other.port + 1 }), { mode: 0o600 });
+    await assert.rejects(resume(changed, other.digest), /differs from the reviewed digest/);
+    assert.equal(rootMigrationStatus(f.home, f.plan.digest).state, 'uncertain');
+    assert.equal(readConfig(f.home).kaji?.root, f.old.publicKey);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test('CLI wrapper keeps private plan files exclusive, rejects unknown flags and binds selected data home', async () => {
   const f = await fixture();
   try {
@@ -427,6 +464,74 @@ test('concurrent root activation processes cannot acquire two resources or appen
     assert.equal(db.prepare('SELECT count(*) AS n FROM root_migrations').get()!.n, 1);
     db.close();
   } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+// Linux lets two sockets bind one port (libuv sets SO_REUSEADDR) and marks each listening before it checks for the other,
+// so two listen() calls at the same moment are both refused (inet_csk_listen_start, "There is race window here"; 13 of
+// 20000 paired calls on Linux 6.8). The preload stretches that moment: a listen that meets another one still open in
+// its window is refused, and so is the other; one alone goes on to the real listen.
+test('two activations that reserve the port at the same moment are never both refused', async () => {
+  const f = await fixture();
+  try {
+    const { spawn } = await import('node:child_process');
+    const path = join(f.root, 'plan.json'),
+      windows = join(f.root, 'listening'),
+      preload = join(f.root, 'listen-window.mjs');
+    mkdirSync(windows);
+    writeFileSync(path, JSON.stringify(f.plan), { mode: 0o600 });
+    writeFileSync(
+      preload,
+      `import {Server} from 'node:net';import {readdirSync,rmSync,writeFileSync} from 'node:fs';
+const dir=${JSON.stringify(windows)},mine=dir+'/'+process.pid,listen=Server.prototype.listen;
+Server.prototype.listen=function(...args){
+  writeFileSync(mine,'');
+  const end=Date.now()+1500,timer=setInterval(()=>{
+    if(readdirSync(dir).length>1){clearInterval(timer);this.emit('error',Object.assign(Error('listen EADDRINUSE'),{code:'EADDRINUSE'}));}
+    else if(Date.now()>end){clearInterval(timer);const closed=()=>rmSync(mine,{force:true});this.once('listening',closed);this.once('error',closed);listen.apply(this,args);}
+  },10);
+  return this;
+};`,
+    );
+    const script = `import {readFileSync} from 'node:fs';import {applyRootMigration} from ${JSON.stringify(pathToFileURL(resolve('src/root-migration.ts')).href)};const p=JSON.parse(readFileSync(process.argv[1],'utf8'));try{console.log(JSON.stringify(await applyRootMigration(p,{confirm:p.digest,confirmedStopped:true,backupConfirmed:true})));}catch(e){console.error(e.message);process.exitCode=2;}`;
+    const run = () =>
+      new Promise<{ status: number | null; out: string; err: string }>((done, fail) => {
+        const child = spawn(
+          process.execPath,
+          ['--import', pathToFileURL(preload).href, '--input-type=module', '-e', script, path],
+          { stdio: ['ignore', 'pipe', 'pipe'] },
+        );
+        let out = '',
+          err = '';
+        child.stdout.on('data', (chunk) => (out += chunk));
+        child.stderr.on('data', (chunk) => (err += chunk));
+        child.once('error', fail);
+        child.once('close', (status) => done({ status, out, err }));
+      });
+    const results = await Promise.all([run(), run()]);
+    assert.ok(
+      results.some((r) => r.status === 0 && JSON.parse(r.out).state === 'completed'),
+      JSON.stringify(results),
+    );
+    assert.equal(rootMigrationStatus(f.home, f.plan.digest).state, 'completed');
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test('a taken runtime port is refused with the database left unlocked and unchanged', async () => {
+  const f = await fixture();
+  const runtime = createServer();
+  await new Promise<void>((done) => runtime.listen(f.port, '127.0.0.1', done));
+  const db = new DatabaseSync(join(f.home, 'nerv.sqlite'));
+  try {
+    await assert.rejects(applyRootMigration(f.plan, options(f.plan.digest)), /runtime port is in use/);
+    db.exec('PRAGMA busy_timeout=0; BEGIN IMMEDIATE; ROLLBACK');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='root_migrations'").get()!.n, 0);
+  } finally {
+    db.close();
+    await new Promise((done) => runtime.close(done));
     rmSync(f.root, { recursive: true, force: true });
   }
 });

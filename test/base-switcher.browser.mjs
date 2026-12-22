@@ -1,0 +1,116 @@
+// @ts-check
+// F-163-T01: the base switcher in the header of the simple page and the full dashboard, end to end in Chrome (run
+// `npm run build` first). Three invented bases, this one up: the menu lists them all, only the one that is on can be
+// chosen, nothing switches until the choice, and the choice opens that base's own address with no credential.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const port = (server) => /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+const BUTTON = `document.querySelector('[data-testid="base-switcher"]')`;
+const ITEMS = `[...document.querySelectorAll('nerv-base-switcher [role="menuitem"]')]`;
+
+test(
+  'F-163-T01: the switcher lists the known bases and opens another only on the choice',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-base-switcher-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-base-switcher-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    /** @type {string[]} */
+    const seen = [];
+    const other = createServer((req, res) => {
+      seen.push(`${req.url} auth=${req.headers.authorization ?? 'none'} referer=${req.headers.referer ?? 'none'}`);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end('<!doctype html><title>NERV-02</title><p>NERV-02 pairing</p>');
+    });
+    await new Promise((done) => other.listen(0, '127.0.0.1', () => done(undefined)));
+    const otherOrigin = `http://127.0.0.1:${port(other)}`;
+    const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
+    const base = (baseId, name, more) => ({ baseId, name, status: 'enrolled', self: false, online: true, ...more });
+    store.bases = async () => [
+      base('NERV-01', 'Alpha', { self: true }),
+      base('NERV-02', 'Beta', { dashboard: otherOrigin }),
+      base('NERV-03', 'Gamma', { online: false, dashboard: 'http://127.0.0.1:9' }),
+    ];
+    const token = 's'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${port(server)}`;
+    try {
+      await browser(async ({ page, evaluate, until }) => {
+        for (const path of ['/full', '/']) {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: `${origin}${path}#code=${login.code}` });
+          await until(`!!${BUTTON}`, 30000);
+          await evaluate(`${BUTTON}.click()`);
+          await until(`${ITEMS}.length === 3`, 10000);
+          assert.deepEqual(
+            await evaluate(
+              `${ITEMS}.map((i) => [i.textContent.trim(), i.getAttribute('aria-disabled') === 'true' || !!i.disabled])`,
+            ),
+            [
+              ['NERV-01 · Alpha (this base)', true],
+              ['NERV-02 · Beta', false],
+              ['NERV-03 · Gamma (off)', true],
+            ],
+            path,
+          );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(
+            await evaluate(axeRun('nerv-base-switcher')),
+            { violations: [], undecided: [] },
+            `axe on ${path}`,
+          );
+          assert.equal(await evaluate('location.origin'), origin);
+          assert.deepEqual(seen, [], 'nothing reached the other base before the choice');
+        }
+        // On a phone the header with the switcher stays inside the screen, and so does the open menu.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await until('innerWidth === 390', 5000);
+        await evaluate(
+          `document.querySelector('nerv-base-switcher [role="menu"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
+        await until(`${ITEMS}.length === 0`, 5000);
+        await evaluate(`${BUTTON}.click()`);
+        await until(`${ITEMS}.length === 3`, 5000);
+        for (const el of [BUTTON, `${ITEMS}[1]`])
+          await until(`(({ left, right }) => left >= 0 && right <= 390)(${el}.getBoundingClientRect())`, 5000);
+        await evaluate(`${ITEMS}[1].click()`);
+        await until(`location.origin === ${JSON.stringify(otherOrigin)}`, 30000);
+        assert.equal(await evaluate('location.pathname + location.search + location.hash'), '/');
+        assert.ok(
+          seen.every((line) => line.includes('auth=none') && !line.includes('code=')),
+          seen.join(' | '),
+        );
+      });
+    } finally {
+      for (const s of [server, other])
+        await new Promise((done) => {
+          s.close(done);
+          s.closeAllConnections();
+        });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);

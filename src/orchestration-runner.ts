@@ -219,11 +219,18 @@ export class OrchestrationRunner {
       releases.push(() => slot.release());
       if (runSignal.aborted) return;
       store.move(runId, chunkId, 'coding');
-      timer = setTimeout(() => {
-        timedOut = true;
-        turn.stepSignal.abort();
-      }, this.timeoutMs);
-      await this.o.execute(turn);
+      // The step is raced against its timeout: an executor that ignores `turn.signal` is given up on at the timeout, so
+      // its lock lease (timeout + slack) and model slot are released while it still runs, never held past the lease.
+      const expired = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          turn.stepSignal.abort();
+          reject(new Error('timeout'));
+        }, this.timeoutMs);
+      });
+      const executing = this.o.execute(turn);
+      executing.catch(() => undefined); // a late failure of an abandoned step is not an unhandled rejection
+      await Promise.race([executing, expired]);
       if (timedOut) throw new Error('timeout');
       const after = store.run(runId)?.chunks.find((c) => c.chunkId === chunkId);
       if (!runSignal.aborted && after && OPEN.includes(after.status))

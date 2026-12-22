@@ -32,9 +32,10 @@ function setup(
   db.exec(ORCHESTRATION_SCHEMA);
   const store = new OrchestrationStore(db);
   const locks = new ItemLockManager();
+  const budget = new ModelBudget({ default: options.models ?? 4 });
   const runner = new OrchestrationRunner({
     store,
-    budget: new ModelBudget({ default: options.models ?? 4 }),
+    budget,
     locks,
     model: 'local-model',
     execute,
@@ -42,7 +43,7 @@ function setup(
     ...(options.timeout ? { chunkWallTimeoutMs: options.timeout } : {}),
   });
   const run = store.createRun({ sortieId: 's1', plan });
-  return { db, store, locks, runner, run };
+  return { db, store, locks, budget, runner, run };
 }
 const approve: PieceExecutor = async (turn) => {
   turn.move('reviewing', { handoff: coder });
@@ -139,6 +140,27 @@ test('F-193-T03: the wall-clock timeout cancels the step and keeps its partial h
   const a = store.run(run)!.chunks[0]!;
   assert.deepEqual([a.status, a.reason], ['failed', 'step_timeout']);
   assert.match(store.handoffs(run, 'a').at(-1)!.summary, /timed out after 30 ms.*half of the edit/s);
+});
+
+test('F-193-T12: a step whose executor ignores its abort signal is given up on, and its lock and model slot are released within the lease', async () => {
+  const { store, locks, budget, runner, run } = setup(
+    { pieces: [piece('a', [], ['reminder:1'])] },
+    async (turn) => {
+      turn.notePartial('half of the edit');
+      await sleep(400); // ignores turn.signal
+    },
+    { timeout: 30, models: 1 },
+  );
+  const started = Date.now();
+  assert.equal(await runner.run(run), 'failed');
+  assert.ok(Date.now() - started < 300, 'the runner did not wait for the executor');
+  const a = store.run(run)!.chunks[0]!;
+  assert.deepEqual([a.status, a.reason], ['failed', 'step_timeout']);
+  assert.match(store.handoffs(run, 'a').at(-1)!.summary, /timed out after 30 ms.*half of the edit/s);
+  const lock = await locks.acquire('reminder:1', { owner: 'next', signal: AbortSignal.timeout(50), leaseMs: 1_000 });
+  lock.release();
+  const slot = await budget.acquire('local-model', AbortSignal.timeout(50));
+  slot.release();
 });
 
 test('F-193-T03: a timeout keeps the partial handoff even when the partial output is over 65536 bytes', async () => {

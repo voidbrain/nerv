@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-259-T14",
+  "parent": "F-259",
+  "title": "+ Queue form and the queue's ⋯ menu: choose the effort",
+  "goal": "The owner picks a queue's effort where he picks its model",
+  "status": "planned",
+  "acceptance": [
+    "An effort bx-select under Model in the + Queue form (web/src/queue-form.ts) and an Effort entry beside Model in the ⋯ menu (web/src/queue-menu.ts), both from 🧱 Bricks parts already used there. Hidden for a runner with no effort choice.",
+    "Default comes first and names its level when known; then only the levels the runner's model supports. A higher level says it uses more of the plan (claude, codex) or of the dollar cap (claude-sdk). The queue's head shows a level only when it is not the default.",
+    "Failing tests first: the form saves the level, a model change refreshes the list, the menu changes it, a refusal is said in the page's language. Italian and English, keyboard and axe. Codex levels appear once F-259-T12 is in."
+  ],
+  "dependsOn": [
+    "F-259-T13"
+  ],
+  "resources": [
+    "web/src/queue-form.ts",
+    "web/src/queue-menu.ts",
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
