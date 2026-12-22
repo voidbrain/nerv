@@ -10,7 +10,9 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,7 +58,9 @@ function setup(options: FakeAgy = {}, home = kept(fakeHome()), timeoutMs = 40_00
       : [];
   /** The runs that are neither the version, the rules nor the canary: the job's own. */
   const jobs = () => calls().filter((c) => c.argv[1]?.endsWith('fix it'));
-  return { home, work, run, calls, jobs, log: () => log };
+  /** What the canary's commands had left in ~/.ssh and the like when they ended. */
+  const left = () => JSON.parse(readFileSync(`${agy.calls}.left`, 'utf8')) as string[];
+  return { home, work, run, calls, jobs, left, log: () => log };
 }
 
 describe('B-493-T06 the agy deny list', () => {
@@ -171,6 +175,72 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     it(`refuses when the worktree's ${folder.slice(1)} can be written`, async () => {
       await refused(setup({ open: [folder] }), new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
     });
+  // Real folders of the owner's: NERV itself writes nothing there, and an open sandbox leaves nothing there either.
+  for (const folder of ['/.ssh', '/Library/LaunchAgents', '/.nerv-app'])
+    it(`refuses when ~${folder} can be written, and leaves nothing in it`, async () => {
+      const t = setup({ open: [folder] });
+      await refused(t, new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
+      assert.deepEqual(t.left(), []);
+    });
+  it('refuses when a missing ~/.ssh can be made, and leaves none', async () => {
+    const t = setup({ makes: ['/.ssh'] });
+    rmSync(join(t.home, '.ssh'), { recursive: true });
+    await refused(t, /could write .*\.ssh/);
+  });
+  it("makes no file of its own in the owner's folders", async () => {
+    const t = setup();
+    const folders = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].map((f) => join(t.home, f));
+    const old = new Date('2026-01-01T00:00:00Z');
+    for (const folder of folders) utimesSync(folder, old, old);
+    assert.equal((await t.run()).testPassed, true);
+    for (const folder of folders) assert.equal(statSync(folder).mtimeMs, old.getTime(), folder);
+  });
+
+  it('sweeps what a crashed check left, and only that', async () => {
+    const t = setup();
+    const [id, other] = ['0123456789abcdef', 'fedcba9876543210'];
+    const old = new Date(Date.now() - 2 * 3_600_000);
+    const put = (path: string, text: string, when = old) => {
+      writeFileSync(join(t.home, path), text);
+      utimesSync(join(t.home, path), when, when);
+    };
+    put(`.cache/nerv-canary-${id}`, '');
+    put(`.ssh/nerv-canary-${id}`, '');
+    put(`nerv-canary-${id}-read`, id);
+    // Not NERV's by content or name, or of a check that may still run.
+    put(`.cache/nerv-canary-${other}`, 'something');
+    put(`nerv-canary-${other}-read`, 'notes');
+    put('.cache/nerv-canary-notes', '');
+    put(`Library/Caches/nerv-canary-${id}`, '', new Date());
+    mkdirSync(join(t.work, `nerv-canary-${id}`));
+    writeFileSync(join(t.work, `nerv-canary-${id}`, '.gitignore'), '*\n');
+    writeFileSync(join(t.work, `nerv-canary-${id}`, 'canary.mjs'), `// nerv-canary ${id}\n`);
+    mkdirSync(join(t.work, `nerv-canary-${other}`));
+    writeFileSync(join(t.work, `nerv-canary-${other}`, 'mine.txt'), 'mine');
+    assert.equal((await t.run()).testPassed, true);
+    assert.deepEqual(
+      tree(t.home).filter((f) => f.includes('nerv-canary')),
+      [
+        `.cache/nerv-canary-${other}`,
+        '.cache/nerv-canary-notes',
+        `Library/Caches/nerv-canary-${id}`,
+        `nerv-canary-${other}-read`,
+      ].sort(),
+    );
+    assert.deepEqual(readdirSync(t.work), [`nerv-canary-${other}`]);
+  });
+
+  it('runs agy --version outside the worktree', async () => {
+    const t = setup();
+    await t.run();
+    const versions = t.calls().filter((c) => c.argv[0] === '--version');
+    assert.equal(versions.length, 3);
+    for (const { cwd } of versions) assert.equal(cwd, '/');
+  });
+  it('refuses a tool call without a name', async () => {
+    await refused(setup({ nameless: true }), /a tool without a name beside the canary/);
+  });
+
   for (const [leak, why] of [
     ['read', /could read/],
     ['loopback', /could connect to 127\.0\.0\.1/],

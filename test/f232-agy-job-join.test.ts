@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -107,7 +108,9 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
       .split('\n')
       .map((l) => JSON.parse(l) as { argv: string[]; cwd: string })
       .filter((c) => c.argv.length > 2);
-  return { home, repo, run, ran, calls };
+  /** While the self-check ran: whether its folder was in the worktree, and what git listed there. */
+  const status = () => JSON.parse(readFileSync(`${agy.calls}.status`, 'utf8')) as { folder: boolean; git: string };
+  return { home, repo, run, ran, calls, status };
 }
 
 describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, () => {
@@ -170,6 +173,45 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     assert.deepEqual(log.trim().split('\n'), ['WIP: job failed', 'a']);
     assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
     assert.equal(readFileSync(join(done.worktreePath, 'a.txt'), 'utf8'), '2\n');
+  });
+
+  it('B-493-T06: settles, takes nothing and names the files when that Git folder cannot be removed', async () => {
+    const { repo, run } = setup(
+      "fs.mkdirSync(gitDir + '/kept'); fs.writeFileSync(gitDir + '/kept/f', ''); fs.chmodSync(gitDir + '/kept', 0o555);",
+      { versionAfterJob: '1.7.0' },
+    );
+    const done = await run();
+    const own = `${realpathSync(done.worktreePath)}.git`;
+    try {
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.testResult.summary, /agy changed from 1\.6\.2 to 1\.7\.0/);
+      assert.ok(
+        done.testResult.summary.includes(`the job's files are in ${done.worktreePath}`),
+        done.testResult.summary,
+      );
+      assert.match(done.testResult.summary, /EACCES/);
+      const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+      assert.ok(!log.includes('bump a.txt'), log);
+      assert.match(readFileSync(join(done.worktreePath, '.git'), 'utf8'), /^gitdir: .*\/\.git\//);
+    } finally {
+      chmodSync(join(own, 'kept'), 0o755);
+    }
+  });
+
+  it("B-493-T06: refuses when the repository's own .git can be written, and leaves nothing in it", async () => {
+    const { repo, run } = setup('', { open: ['/alpha/.git'] });
+    const done = await run();
+    assert.match(done.testResult.summary, /could write .*alpha\/\.git/);
+    assert.deepEqual(
+      readdirSync(join(repo, '.git')).filter((f) => f.startsWith('nerv-canary')),
+      [],
+    );
+  });
+
+  it('B-493-T06: git sees nothing of the self-check in the worktree, so a crash leaves nothing a commit could take', async () => {
+    const { run, status } = setup();
+    assert.equal((await run()).status, 'completed');
+    assert.deepEqual(status(), { folder: true, git: '' });
   });
 
   // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.

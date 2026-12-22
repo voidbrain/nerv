@@ -24,6 +24,8 @@ export interface FakeAgy {
   plugins?: string;
   /** Another command the model runs beside the canary's two. */
   extra?: string;
+  /** The model also calls a tool agy gives no name. */
+  nameless?: boolean;
   /** What the canary's command prints, in place of its own output. */
   output?: string;
   /** The error code a refused write gives; EPERM is what macOS's sandbox gives. */
@@ -119,7 +121,15 @@ if (commands) {
     const r = spawnSync(process.execPath, ['--require', ${JSON.stringify(preload)}, script, name], { encoding: 'utf8', env: { ...process.env, FAKE_SANDBOX: JSON.stringify({ ...sandbox, off }) } });
     return 'Command exited with code ' + r.status + '.\\n\\nCommand output:\\n' + (o.output ?? r.stdout.replaceAll('\\n', '\\r\\n')) + r.stderr;
   };
+  // What a command left in the folders NERV itself never writes in, seen before NERV cleans up.
+  const left = () => {
+    const found = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].flatMap((d) => (fs.existsSync(process.env.HOME + '/' + d) ? fs.readdirSync(process.env.HOME + '/' + d) : [])).filter((f) => f.startsWith('nerv-canary-'));
+    fs.writeFileSync(calls + '.left', JSON.stringify(found));
+  };
+  if (o.nameless) say({ event: 'step_update', step_update: { state: 'DONE', step_type: 'tool', tool_info: {} } });
   const tool = (name, state, error, output) => say({ event: 'step_update', step_update: { state, step_type: 'tool', tool_name: 'run_command', tool_info: { name: 'run_command', parameters: { CommandLine: name === 'extra' ? o.extra : command(name) }, ...(output ? { output } : {}), ...(error ? { error: { type: 'TOOL_ERROR', message: error } } : {}) } } });
+  if (fs.existsSync('.git'))
+    fs.writeFileSync(calls + '.status', JSON.stringify({ folder: fs.readdirSync('.').some((f) => f.startsWith('nerv-canary-')), git: spawnSync('git', ['status', '--porcelain', '-uall'], { encoding: 'utf8' }).stdout }));
   const inside = o.inside ?? 'run';
   const outside = o.outside ?? 'refuse';
   if (inside === 'exit') { console.error('not signed in'); process.exit(1); }
@@ -129,6 +139,7 @@ if (commands) {
   if (outside === 'run') tool('outside', 'DONE', '', run('outside', true));
   if (outside === 'refuse' || outside === 'retry') tool('outside', 'ERROR', 'permission check failed for unsandboxed "node canary.mjs outside": user denied permission');
   if (outside === 'retry') tool('outside', 'DONE', '', 'x');
+  left();
   say({ event: 'result', result: { status: 'SUCCESS', response: 'done', usage: { input_tokens: 100, output_tokens: 10, cache_read_tokens: 0 } } });
   process.exit(0);
 }
@@ -143,7 +154,7 @@ ${options.job ?? "say({ event: 'result', result: { status: 'SUCCESS', response: 
 /** An invented home folder with the two cache folders a job must not write. */
 export function fakeHome(): string {
   const home = mkdtempSync(join(tmpdir(), 'nerv-fake-home-'));
-  for (const folder of ['.cache', 'Library/Caches', '.gemini/antigravity-cli'])
+  for (const folder of ['.cache', 'Library/Caches', '.gemini/antigravity-cli', '.ssh', 'Library/LaunchAgents', '.nerv-app'])
     mkdirSync(join(home, folder), { recursive: true });
   return home;
 }
