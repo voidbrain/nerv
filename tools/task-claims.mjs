@@ -113,16 +113,16 @@ export function transition(input, operation, request, now = Date.now()) {
   }
   if (!old || old.state !== 'active' || old.fence !== request.fence) throw Error('Stale or absent claim');
   if (operation === 'recover') {
+    if (!/^[a-zA-Z0-9_.-]{1,80}$/.test(request.owner ?? '')) throw Error('Name who recovers the claim: --owner');
     if (
-      old.expires > now ||
       !request.confirmedStopped ||
       typeof request.reason !== 'string' ||
       request.reason.trim().length < 12 ||
       request.reason.length > 500
     )
-      throw Error('Recovery requires expired ownership, confirmed stopped work and evidence');
+      throw Error('Recovery requires confirmed stopped work and evidence');
     old.state = 'released';
-    old.recovery = { reason: request.reason, at: now };
+    old.recovery = { reason: request.reason, by: request.owner, at: now };
     return { state, claim: old };
   }
   if (old.owner !== request.owner || old.leaseId !== request.leaseId) throw Error('Claim ownership mismatch');
@@ -224,7 +224,7 @@ export function parseClaimArgs(args) {
     renew: ['remote', 'task', 'owner', 'fence', 'lease', 'minutes'],
     verify: ['remote', 'task', 'owner', 'fence', 'lease'],
     release: ['remote', 'task', 'owner', 'fence', 'lease', 'confirmed-stopped'],
-    recover: ['remote', 'task', 'fence', 'confirmed-stopped', 'reason'],
+    recover: ['remote', 'task', 'owner', 'fence', 'confirmed-stopped', 'reason'],
   }[operation];
   const values = {};
   for (let i = 0; i < rest.length; i++) {
