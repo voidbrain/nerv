@@ -2,7 +2,7 @@
 // jobs that only report other jobs' results fail with it (ci.yml `needs:`), and they do not stop the one re-run.
 // Invented PRs, runs and logs in the shapes GitHub answers.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { failedTests, FlakeRerunner, readKnownFlakes, type KnownFlakes } from '../src/flaky-rerun.ts';
@@ -196,27 +196,6 @@ describe('B-441-T13 docs/work/known-flakes.json', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const list = readKnownFlakes(`${root}docs/work/known-flakes.json`);
   const ci = readFileSync(`${root}.github/workflows/ci.yml`, 'utf8');
-
-  it('names records that are still open and tests that exist', () => {
-    assert.ok(list.flakes.length);
-    const files = JSON.parse(readFileSync(`${root}docs/work/known-flakes.json`, 'utf8')).flakes as {
-      record: string;
-      file: string;
-      test: string;
-    }[];
-    for (const f of files) {
-      assert.ok(existsSync(`${root}docs/work/records/${f.record}.json`), f.record);
-      const steps = readdirSync(`${root}docs/work/tasks`)
-        .filter((name) => name.startsWith(`${f.record}-T`))
-        .map((name) => JSON.parse(readFileSync(`${root}docs/work/tasks/${name}`, 'utf8')).status as string);
-      assert.ok(
-        steps.some((status) => status !== 'closed' && status !== 'verified'),
-        `${f.record} is closed: take "${f.test}" out of docs/work/known-flakes.json`,
-      );
-      const source = readFileSync(`${root}${f.file}`, 'utf8').replaceAll('${language}', 'en');
-      assert.ok(source.includes(f.test.replace(/\(it\)$/, '(en)')), `${f.file}: ${f.test}`);
-    }
-  });
 
   it('names aggregate jobs and their steps as ci.yml does', () => {
     for (const [job, step] of Object.entries(list.aggregates)) {

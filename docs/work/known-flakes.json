@@ -1,5 +1,5 @@
 {
-  "note": "B-441-T13: tests known to fail now and then, each with the open record that tracks it. NERV re-runs a PR's failed run once, by itself (owner 2026-12-19), only when every test that failed in it is listed here for its check; a second failure goes back to its owner. Take an entry out when its record closes. aggregates: the CI jobs that only report other jobs' results, each with the step that does it.",
+  "note": "B-441-T13: tests known to fail now and then, each with the open record that tracks it. NERV re-runs a PR's failed run once, by itself (owner 2026-12-19), only when every test that failed in it is listed here for its check; a second failure goes back to its owner. Take a record's entries out when it closes (check:backlog says which); the list may be empty. aggregates: the CI jobs that only report other jobs' results, each with the step that does it.",
   "repo": "nerv",
   "aggregates": {
     "windows": "Every Windows shard passed, or the plan selected no Windows work",

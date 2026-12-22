@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test-js.json",
     "build": "ng build && node --no-warnings tools/build-dashboard-dates.mjs dist/web/browser/dashboard/dates.js && node tools/build-stamp.mjs dist/web/build-commit",
     "dev": "ng serve --proxy-config proxy.conf.json",
-    "check:backlog": "node tools/check-backlog.mjs",
+    "check:backlog": "node tools/check-backlog.mjs && node tools/check-known-flakes.mjs",
     "check:pr-record": "node tools/check-pr-record.mjs",
     "check:conflicts": "node tools/check-conflict-markers.mjs",
     "check:freshness": "node tools/check-freshness.mjs",
