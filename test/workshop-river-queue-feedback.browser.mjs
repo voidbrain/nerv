@@ -307,13 +307,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`on a phone the River says the state of a queue with no batch (${language})`, { timeout: 120000 }, async () => {
     const w = WORDS[language];
-    const queues = [1, 2, 3, 4, 5, 6, 7, 8];
-    let waiting = queues;
+    const queues = [1, 2, 3, 4, 5, 6, 7];
+    // An eighth queue's old state is still kept: nothing says it, the queue is not saved.
+    let waiting = [...queues, 8];
+    let landersFail = false;
     const fixture = await riverMock({
       language,
       clock: CLOCK,
       later: false,
       implemented: Array.from({ length: 70 }, (_, i) => i + 31),
+      landingRead: () => {
+        if (landersFail) throw new Error('invented');
+        return null;
+      },
       setup: (s) => {
         // More queues than the few open steps can fill: the last ones have no batch, and every one waits for a card.
         s.forecastSettings().save({
@@ -373,6 +379,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
           { violations: [], undecided: [] },
         );
+        // A queue a what-if adds is new: it waits for nothing yet.
+        await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 1440, mobile: false });
+        await until(`!${line} && !!document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]')`, 5000);
+        await evaluate(`document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]').click()`);
+        await until(`!!${river}.querySelector('.bx-rv-whatif')`, 5000);
+        await page('Emulation.setDeviceMetricsOverride', PHONE);
+        await until(`!!${line}`, 5000);
+        assert.equal(await said(), `${empty.join(', ')}: ${w.many}`, 'the added queue is not said to wait');
+        // Beside the plan column the River is as narrow: "Landers not read" lies over no word of the line.
+        landersFail = true;
+        await page('Emulation.setDeviceMetricsOverride', { ...PHONE, width: 900, mobile: false });
+        await fixture.open(b);
+        const unread = `${river}.querySelector('[data-testid="rv-unread"]')`;
+        await until(`!!${line} && ${unread}.textContent.trim() !== ''`, 10000);
+        assert.ok(
+          await evaluate(`${unread}.getBoundingClientRect().bottom <= ${line}.getBoundingClientRect().top + 1`),
+          'the line starts under the landers’ words',
+        );
+        landersFail = false;
+        await page('Emulation.setDeviceMetricsOverride', PHONE);
         // One queue alone keeps the singular.
         waiting = [Number(empty.at(-1)?.slice(2))];
         await fixture.open(b);
