@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "A terminal window per session on the owner base",
   "goal": "The owner types in a real terminal inside NERV",
-  "status": "ready",
+  "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A failing test first; one terminal per session, only on the base that serves the page and behind the dashboard sign-in; a job's worktree can be opened in a terminal",
@@ -12,7 +12,8 @@
     "Owner 2026-12-09 in chat (\"terminals id say yes\") and 2026-12-15 (\"a\"; the signed-in click is the approval; redaction \"only outside the live terminal\"), which replace this step's first wording (input through the gate, live output redacted): opening is terminal.open in the ledger, approved by the signed-in owner's click, with no card and no gate per key; the live window is not redacted, everything shown elsewhere is",
     "docs/decisions/web-terminals.md sections 2 and 3: node-pty in a separate terminal host process; a one-time ticket of 30 s and this base's own page as the origin; at most 8 terminals; never opened by a model, a pilot or a scheduled job; nothing typed or shown is written down; NERV's own secrets never reach the shell; every terminal ends when NERV stops",
     "Until the owner answers F-174-T28, a paired device is refused by the server, not only in the page",
-    "~/.nerv-app and the primary checkouts are never a default, and no terminal opens in them until the owner answers how they stay read-only (F-174-T28, question 2: a real shell can write there)"
+    "~/.nerv-app and the primary checkouts are never a default, and no terminal opens in them until the owner answers how they stay read-only (F-174-T28, question 2: a real shell can write there)",
+    "2026-12-22: stays planned, so no queue takes it: it is built after the owner has seen the drawing of the page"
   ],
   "dependsOn": [
     "F-174-T01",
