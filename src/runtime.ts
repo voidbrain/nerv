@@ -625,6 +625,7 @@ export class Runtime implements StoreApi {
       githubPr: (repo, pr, opts) => this.githubPr(repo, pr, opts),
       clarificationHistory: (sortieId) => this.clarificationHistory(sortieId),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
+      alone: () => this.chatController.alone(),
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
       agenda: () => this.agenda(),
@@ -823,6 +824,8 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** B-537: the main base's name, when this base answers without it: reads only. */
+      alone?: string;
     },
   ): Promise<ChatReply> {
     return this.planningController.loop(sortieId, message, steps, context, followup);
