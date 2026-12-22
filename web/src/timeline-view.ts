@@ -872,6 +872,7 @@ export class TimelineView {
       hours: this.store.landingRepos()?.[x.repo] ?? this.store.landingHours(),
       now: this.now,
       several: true,
+      panel: true,
     });
     return { train, project: mark === name ? name : `${mark} ${name}` };
   });

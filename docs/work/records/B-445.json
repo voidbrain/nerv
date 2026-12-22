@@ -2,7 +2,7 @@
   "version": 1,
   "id": "B-445",
   "kind": "bug",
-  "title": "x",
+  "title": "A step a queue skipped, or finished with its PR still open, is frozen again in the next batch",
   "priority": "P1",
   "opened": "2026-12-17",
   "reviewed": "2026-12-17"

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-259-T13",
+  "parent": "F-259",
+  "title": "A queue keeps an effort level, and its start card names it",
+  "goal": "The queue's effort reaches the job the owner approved",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: a queue run (QueueRun) has an optional effort beside its model; a level its runner and model do not support is refused with the list. changeQueueEffort changes it; changing the model or runner keeps the level when it is still supported, else returns to default and says so.",
+    "The start card shows the level of each step and the job starts with exactly that level. A queue grant covers the level it was approved with: a higher one needs a new approval, because it spends more; default and older cards and grants without the field behave as today.",
+    "A step that names another runner than its queue's runs at that runner's default (stepRunner), never at the queue's level. A step already running keeps its level; the next start uses the new one.",
+    "One test across the join: queue settings, start card, approval, job command."
+  ],
+  "dependsOn": [
+    "F-259-T11"
+  ],
+  "resources": [
+    "src/queue-runs.ts",
+    "src/queue-start.ts",
+    "src/night-queue.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
