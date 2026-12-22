@@ -126,6 +126,7 @@ describe('F-185-T08 queue MCP server', () => {
     await s.send(call(9, 'queue_batch', {}));
     const brief = s.reply(9).result.content[1].text;
     assert.match(brief, /coding\/<job>/);
+    assert.match(brief, /^Your step: alpha:F-001-T01\.\n/);
     assert.doesNotMatch(brief, /queue\/q1-b1/);
     await s.send(call(2, 'queue_progress', { step: steps[1], state: 'done', pr: 5 }));
     assert.equal(s.reply(2).result.isError, true);

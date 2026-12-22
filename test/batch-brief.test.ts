@@ -96,7 +96,15 @@ describe('F-185-T09 the batch brief', () => {
     const text = jobBrief(b);
     assert.match(text, /^Q-02, batch 1: read this brief before step 1\./);
     assert.match(text, /1\. alpha:F-001-T01\n2\. beta:F-002-T01\n/);
-    assert.match(text, /your job is only the step named above/);
+    assert.match(text, /your job is only the step it was started for/);
+    // Review of part 1: opencode and agy jobs have no queue tools, and a job writes no batch report.
+    assert.match(text, /without queue_progress, say done or skipped, with the reason, in your last message/);
+    assert.match(text, /name the question in the skip note/);
+    assert.doesNotMatch(text, /in the report/);
+    const verify = structuredClone(b);
+    verify.steps[0]!.brief = 'verify and close';
+    assert.match(jobBrief(verify), /name that item in the step and in your note/);
+    assert.match(batchBrief(verify), /name that item in the step and the report/);
     assert.match(text, /coding\/<job>/);
     assert.match(text, /NERV pushes, opens the PR and adds its number/);
     for (const no of [/queue\/q2-b1/, /--pr/, /nerv queue 2/, /one per repository for the batch/, /closing sweep \(/])
