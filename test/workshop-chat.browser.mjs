@@ -15,8 +15,18 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { button: 'Talk to Misato', message: 'Message to Misato', send: 'Send', about: 'About' },
-  it: { button: 'Parla con Misato', message: 'Messaggio a Misato', send: 'Invia', about: 'Riguardo a' },
+  en: {
+    button: 'Talk to Misato',
+    message: 'Message to Misato: ask about a step, a project or what to do next',
+    send: 'Send',
+    about: 'About',
+  },
+  it: {
+    button: 'Parla con Misato',
+    message: 'Messaggio a Misato: chiedi di un passo, di un progetto o di cosa fare dopo',
+    send: 'Invia',
+    about: 'Riguardo a',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
