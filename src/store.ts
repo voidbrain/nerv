@@ -748,6 +748,9 @@ export class Store {
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);
   }
+  codingJobActions(jobId: string, after: number) {
+    return this.codingJobs?.actions(jobId, after);
+  }
   set codingJobs(value: CodingJobs | undefined) {
     this.codingJobsValue = value;
   }

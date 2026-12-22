@@ -103,7 +103,9 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   if (kind === 'claude') {
     // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
     // settings, and the job rules (who commits, which commands run) with the system prompt.
-    const args = ['-p', input.prompt, '--output-format', 'json', '--permission-mode', 'acceptEdits'];
+    // F-216-T02: every message as it comes (stream-json needs --verbose), the end result last.
+    const stream = ['--output-format', 'stream-json', '--verbose'];
+    const args = ['-p', input.prompt, ...stream, '--permission-mode', 'acceptEdits'];
     args.push(
       // As the Agent SDK passes an empty list.
       '--setting-sources=',
@@ -304,12 +306,50 @@ const kept = (s: string, n = 600) => {
   return text.length > n ? '…' + text.slice(-n) : text;
 };
 
+/**
+ * F-216-T02: reads `claude --output-format stream-json`, one message a line. `end` gives the last message, the run's
+ * result, or what came that is no message when there is none.
+ */
+function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: unknown) => void) {
+  let pending = '';
+  let result = '';
+  let other = '';
+  const line = (text: string) => {
+    if (!text.trim()) return;
+    let message: { type?: string; message?: { content?: unknown } } | null;
+    try {
+      message = JSON.parse(text) as typeof message;
+    } catch {
+      other += `${text}\n`;
+      onOutput?.(`${text}\n`);
+      return;
+    }
+    if (message?.type === 'result') result = text;
+    onMessage?.(message);
+    const content = message?.type === 'assistant' ? message.message?.content : undefined;
+    if (Array.isArray(content))
+      for (const block of content as { type?: string; text?: string }[])
+        if (block.type === 'text' && block.text) onOutput?.(`${block.text}\n`);
+  };
+  return {
+    feed(chunk: string): void {
+      const lines = (pending + chunk).split('\n');
+      pending = lines.pop()!;
+      lines.forEach(line);
+    },
+    end(): string {
+      line(pending);
+      return result || other;
+    },
+  };
+}
+
 export function createAgentRunner(
   kind: CodingAgentKind,
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return async (worktree, prompt, signal, onOutput) => {
+  return async (worktree, prompt, signal, onOutput, onMessage) => {
     // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
     if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
@@ -348,9 +388,13 @@ export function createAgentRunner(
       // Hidden as it comes, so a secret longer than what is kept of it is never cut in two.
       const errors = new JobOutput();
       let stopped: string | null = null;
-      child.stdout.on('data', (d: Buffer) => {
-        stdout += d.toString();
-        onOutput?.(d.toString());
+      // F-216-T02: claude's messages go on one by one, its words to the live output; only the end result is kept.
+      const claude = kind === 'claude' ? claudeStream(onOutput, onMessage) : undefined;
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (d: string) => {
+        if (claude) return claude.feed(d);
+        stdout += d;
+        onOutput?.(d);
       });
       child.stderr.on('data', (d: Buffer) => {
         errors.append(d.toString());
@@ -392,6 +436,7 @@ export function createAgentRunner(
       });
       child.on('close', (code) => {
         errors.end();
+        if (claude) stdout = claude.end();
         const back = done();
         if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));

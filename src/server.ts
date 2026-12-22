@@ -34,6 +34,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
 import { validCodingJobId } from './coding-job-view.ts';
+import { actionsParsed } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
@@ -1530,6 +1531,7 @@ export function makeServer(
         });
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
+        // F-216-T02: and its actions, all that are kept on connect, then each new or changed one.
         const jobId = decodeURIComponent(path.split('/')[4]!);
         const after = Number(url.searchParams.get('after') ?? 0);
         if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
@@ -1549,6 +1551,8 @@ export function makeServer(
           res.setTimeout(0);
           res.write(': connected\n\n');
           let offset = after;
+          let seen = 0;
+          let told = false;
           let quiet = Date.now();
           let busy = false;
           const timer = setInterval(async () => {
@@ -1558,6 +1562,16 @@ export function makeServer(
               if (!authorized() || res.writableLength > 262144) return void res.destroy();
               const read = await store.codingJobOutput!(jobId, offset);
               if (!read) return void res.end();
+              let more = false;
+              do {
+                const part = await store.codingJobActions?.(jobId, seen);
+                more = part?.more === true;
+                if (!part || (told && !part.actions.length)) break;
+                told = true;
+                seen = part.cursor;
+                quiet = Date.now();
+                res.write(`event: actions\ndata: ${JSON.stringify(part)}\n\n`);
+              } while (more && res.writableLength < 131072);
               if (read.text || read.offset !== offset) {
                 offset = read.offset;
                 quiet = Date.now();
@@ -1566,7 +1580,7 @@ export function makeServer(
                 quiet = Date.now();
                 res.write(': heartbeat\n\n');
               }
-              if (read.done) {
+              if (read.done && !more) {
                 res.write('event: end\ndata: {}\n\n');
                 res.end();
               }
@@ -1588,8 +1602,10 @@ export function makeServer(
         else if (!store.codingJobView) reply(503, { error: 'Coding jobs unavailable.' });
         else {
           const view = await store.codingJobView(jobId);
-          if (view) reply(200, view);
-          else reply(404, { error: 'No such coding job.' });
+          if (view) {
+            const job = (await store.codingJobList?.())?.find((j) => j.jobId === jobId || j.worktreeJob === jobId);
+            reply(200, { ...view, ...(job ? { actions: actionsParsed(job.agent) } : {}) });
+          } else reply(404, { error: 'No such coding job.' });
         }
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });

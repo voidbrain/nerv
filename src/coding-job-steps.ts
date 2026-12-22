@@ -137,7 +137,13 @@ export async function runCodingJobSteps(
   jobId: string,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void; route?: CodingRoute } = {},
+  options: {
+    signal?: AbortSignal;
+    startRef?: string;
+    onOutput?: (chunk: string) => void;
+    onMessage?: (message: unknown) => void;
+    route?: CodingRoute;
+  } = {},
 ): Promise<CodingJobResult> {
   const plan = store.find(jobId);
   if (!plan) throw new Error(`Coding job ${jobId} has no step plan.`);
