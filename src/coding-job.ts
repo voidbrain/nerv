@@ -77,6 +77,11 @@ export class CodingAgentError extends Error {
   }
 }
 
+/** `error` with another message, keeping what the agent spent. */
+function withMessage(error: unknown, message: string): Error {
+  return error instanceof CodingAgentError ? new CodingAgentError(message, error.spend) : new Error(message);
+}
+
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed' | 'not_started';
   repoId: string;
@@ -474,7 +479,7 @@ function closedJobRun(worktreePath: string): string {
     closeJobRun(worktreePath);
     return '';
   } catch (e) {
-    return `NERV could not clean up the job's run folder (${e instanceof Error ? e.message : String(e)}); its next run does.`;
+    return `NERV could not clean up the job's run folder (${e instanceof Error ? e.message : String(e)}); it tries again before the job's next run.`;
   }
 }
 
@@ -862,12 +867,12 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
   const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
   await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
-  await takeJobIndex(worktreePath, head);
+  const note = await takeJobIndex(worktreePath, head);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
   await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
-  return '';
+  return note;
 }
 
 /**
@@ -875,9 +880,10 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
  * read, so only when the repository has each object it names: `write-tree` checks them, told to ignore the index's own
  * cache of trees, which the job wrote and git otherwise trusts (review of #2365). The registered index is made new from
  * that tree, so nothing else of the job's index reaches it. When the check fails, or git does not know the option, the
- * index is `head`'s, and what was staged stays as files.
+ * index is `head`'s, and the note returned says so. A small index can name far more than it holds (version 4 shortens
+ * names), so the rebuilt one is measured before it is read; `head`'s own over the limit refuses the run's commits.
  */
-async function takeJobIndex(worktreePath: string, head: string): Promise<void> {
+async function takeJobIndex(worktreePath: string, head: string): Promise<string> {
   const { admin, run } = jobGitDirs(worktreePath);
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-index-'));
   try {
@@ -885,16 +891,23 @@ async function takeJobIndex(worktreePath: string, head: string): Promise<void> {
     const env = { ...(await jobWorktreeGitEnvAsync(worktreePath)), GIT_INDEX_FILE: index };
     const git = async (...args: string[]) =>
       (await execFileAsync('git', args, { cwd: worktreePath, env, timeout: ADOPT_TIMEOUT_MS })).stdout.trim();
-    let tree = head;
+    const rebuild = async (tree: string) => {
+      rmSync(index, { force: true });
+      await git('read-tree', tree);
+      if (statSync(index).size > MAX_INDEX_BYTES)
+        throw new Error(`The index of ${tree} is larger than ${MAX_INDEX_BYTES} bytes.`);
+    };
+    let note = '';
     try {
       writeFileSync(index, readJobFile(join(run, 'index'), MAX_INDEX_BYTES).data);
-      tree = await git('write-tree', '--ignore-cache-tree');
-    } catch {
-      // No index, too large, or it names an object the repository lacks.
+      await rebuild(await git('write-tree', '--ignore-cache-tree'));
+    } catch (e) {
+      const { stderr, message } = e as Error & { stderr?: string };
+      note = `NERV did not take what the job staged but did not commit (${(stderr || message).trim().split('\n')[0]}): only what is also a file in ${worktreePath} is kept, the rest is lost.`;
+      await rebuild(head);
     }
-    rmSync(index, { force: true });
-    await git('read-tree', tree);
     replaceAdminFile(admin, 'index', readFileSync(index));
+    return note;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -1759,9 +1772,9 @@ export async function runCodingJobInWorktree(
     try {
       out = await runner(worktreePath, prompt, controller.signal, options.onOutput, options.onMessage);
     } catch (err) {
-      const first = (await configChanged()) ? new Error(CONFIG_CHANGED) : err;
+      const first = (await configChanged()) ? withMessage(err, CONFIG_CHANGED) : err;
       const why = await adopted();
-      throw why ? new Error(`${first instanceof Error ? first.message : String(first)}${why}`) : first;
+      throw why ? withMessage(first, `${first instanceof Error ? first.message : String(first)}${why}`) : first;
     } finally {
       startAgentsMd.delete(resolve(worktreePath));
     }
