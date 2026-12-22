@@ -79,7 +79,8 @@ test('model config: S² must be on this machine, Umbilical is off unless enabled
     'file:///tmp/x',
   ])
     assert.throws(() => validateModels({ local: { baseUrl, model: 'gemma' } }), /loopback|Invalid/);
-  assert.equal(validateModels({ cloud: { provider: 'anthropic', enabled: false } }).cloud?.model, 'claude-opus-5-5');
+  // F-259-T02 (owner, 2026-12-22): the default Opus is 5.6.
+  assert.equal(validateModels({ cloud: { provider: 'anthropic', enabled: false } }).cloud?.model, 'claude-opus-5-6');
   assert.throws(() => validateModels({ cloud: { provider: 'anthropic' } }), /enabled/);
   assert.throws(() => validateModels({ cloud: { provider: 'other', enabled: true } }));
   assert.throws(() => validateModels({ local: { baseUrl: 'http://127.0.0.1:1', model: 'm', apiKey: 'x' } }));
@@ -194,6 +195,33 @@ test('Umbilical calls the Messages API with the key, fallback and model, and map
     assert.ok(error instanceof ModelError);
     assert.match(error.message, /rejected the API key/);
     assert.ok(!error.message.includes(KEY));
+  } finally {
+    await c.close();
+  }
+});
+
+test('F-259-T04: a cloud call on the default model sends Opus 5.6 only settings it accepts', async () => {
+  const c = await fake((s, res) => json(res, 200, claude('Hello')));
+  try {
+    const models = validateModels({ cloud: { provider: 'anthropic', enabled: true } });
+    await complete({ prompt: 'Hi', system: 'Short.', privacy: 'any', route: 'cloud' }, models, KEY, {
+      timeoutMs: 5000,
+      cloudBaseUrl: c.url,
+    });
+    const body = c.seen[0]!.body as Record<string, unknown>;
+    assert.equal(body.model, 'claude-opus-5-6');
+    assert.deepEqual(body.output_config, { effort: 'medium' });
+    // Its migration guide: no sampling parameters, no thinking setting but adaptive, no forced tool, no prefilled
+    // answer. NERV sends one user turn and nothing else that Opus 5.6 rejects.
+    assert.deepEqual(Object.keys(body).sort(), [
+      'fallbacks',
+      'max_tokens',
+      'messages',
+      'model',
+      'output_config',
+      'system',
+    ]);
+    assert.deepEqual(body.messages, [{ role: 'user', content: 'Hi' }]);
   } finally {
     await c.close();
   }
