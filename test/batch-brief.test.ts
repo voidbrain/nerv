@@ -73,6 +73,7 @@ describe('F-185-T09 the batch brief', () => {
       /"Failing test first", makes two commits in this order: first a commit holding only the failing test/,
       /Never one commit with test and source together/,
       /NERV sends back a "Failing test first" job whose commits do not/,
+      /The fix is part of the same step, never a later one/,
       /STYLE-GUIDE\.md/,
       /Bricks first/,
       /npm run check:fast/,
