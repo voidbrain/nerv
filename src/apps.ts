@@ -440,6 +440,14 @@ export function readApps(home: string): Map<string, AppEntry> {
 }
 
 /**
+ * F-265-T10: the ports on this machine that a job with a network never reaches, besides NERV's own: whoever reaches an
+ * app's port can read and change its data. FPVBuddy's tools service is no registered app, so its port is named here.
+ */
+export function jobDeniedPorts(home: string): number[] {
+  return [8787, ...[...readApps(home).values()].flatMap((e) => (e.kind === 'mac' ? [appPort(e.app.address)] : []))];
+}
+
+/**
  * One line in the service's own log (docs/decisions/app-contract.md, "What is written down"). False when it cannot be
  * written: that never undoes what was done.
  */
