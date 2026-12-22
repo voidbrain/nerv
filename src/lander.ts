@@ -7,6 +7,7 @@
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own. B-538-T02: a
  * PR is said once when it starts to wait and once when it lands or fails, held in quiet hours.
  */
+import type { NoticeLevel } from './notice-level.ts';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -45,7 +46,7 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
  */
 const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
-  message TEXT)`;
+  level TEXT NOT NULL, message TEXT)`;
 
 /** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
 export function exitWords(code: number | null): string {
@@ -122,7 +123,7 @@ export interface LanderDeps {
   db: DatabaseSync;
   /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
   checkout(repo: string): string | undefined;
-  notify(message: string): void;
+  notify(message: string, level: NoticeLevel): void;
   /** B-538-T02: NERV's quiet hours now: a message is held, not dropped, and looked at again every `quietEveryMs`. */
   quiet?(): boolean;
   quietEveryMs?: number;
@@ -270,11 +271,11 @@ export class Lander {
   /** How the PRs ended: said always, and their waits are over. */
   private sayEnd(repo: string, prs: number[], message: string): void {
     this.endWaits(repo, (pr) => prs.includes(pr));
-    this.addNotice(repo, prs, 0, null, message);
+    this.addNotice(repo, prs, 0, null, 'info', message);
   }
 
   /** The PRs wait: said once, and again only when what the owner must do about it (`cause`) is new. */
-  private sayWait(repo: string, prs: number[], cause: string | null, message: string): void {
+  private sayWait(repo: string, prs: number[], cause: string | null, message: string, level?: NoticeLevel): void {
     const waits = this.waits(repo);
     const about = prs.filter((pr) => {
       const w = waits.find((x) => x.prs.includes(pr));
@@ -282,13 +283,20 @@ export class Lander {
     });
     if (!about.length) return;
     this.endWaits(repo, (pr) => about.includes(pr));
-    this.addNotice(repo, about, 1, cause, message);
+    this.addNotice(repo, about, 1, cause, level ?? (cause === null ? 'info' : 'important'), message);
   }
 
-  private addNotice(repo: string, prs: number[], wait: 0 | 1, cause: string | null, message: string): void {
+  private addNotice(
+    repo: string,
+    prs: number[],
+    wait: 0 | 1,
+    cause: string | null,
+    level: NoticeLevel,
+    message: string,
+  ): void {
     this.deps.db
-      .prepare('INSERT INTO landing_notices(repo,prs,wait,cause,message) VALUES(?,?,?,?,?)')
-      .run(repo, JSON.stringify(prs), wait, cause, message);
+      .prepare('INSERT INTO landing_notices(repo,prs,wait,cause,level,message) VALUES(?,?,?,?,?,?)')
+      .run(repo, JSON.stringify(prs), wait, cause, level, message);
     this.sendNotices();
   }
 
@@ -297,11 +305,12 @@ export class Lander {
     if (this.stopped) return;
     const db = this.deps.db;
     const due = db
-      .prepare('SELECT id, prs, wait, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
+      .prepare('SELECT id, prs, wait, level, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
       .all() as {
       id: number;
       prs: string;
       wait: number;
+      level: NoticeLevel;
       message: string;
     }[];
     if (!due.length) return;
@@ -315,7 +324,10 @@ export class Lander {
     for (const n of due) {
       const prs = JSON.parse(n.prs) as number[];
       const count = `${prs.length} PR${prs.length === 1 ? '' : 's'}`;
-      this.deps.notify(n.message.replace('{prs}', prs.map((pr) => `#${pr}`).join(', ')).replace('{count}', count));
+      this.deps.notify(
+        n.message.replace('{prs}', prs.map((pr) => `#${pr}`).join(', ')).replace('{count}', count),
+        n.level,
+      );
       const done = n.wait
         ? 'UPDATE landing_notices SET message=NULL WHERE id=?'
         : 'DELETE FROM landing_notices WHERE id=?';
@@ -504,6 +516,7 @@ export class Lander {
         rows.map((r) => r.pr),
         null,
         `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later. Waiting: {prs}.`,
+        'debug',
       );
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;

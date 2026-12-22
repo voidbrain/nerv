@@ -213,6 +213,7 @@ async function queues(
   const notes: string[] = [];
   const log: string[] = [];
   const quiet = { on: false };
+  const levels: string[] = [];
   const nodes = [...(options.first ?? [A]), B].map(node);
   const supervisor = new QueueSupervisor({
     db,
@@ -238,7 +239,10 @@ async function queues(
       store.grants.setJobId(store.grants.claimJob({ ...p, runner: 'claude', model: 'default', round }), jobId);
       return { state: 'running' as const, jobId };
     },
-    notify: (m: string) => notes.push(m),
+    notify: (m: string, level: string) => {
+      notes.push(m);
+      levels.push(level);
+    },
     log: (m: string) => log.push(m),
     quiet: () => quiet.on,
     timeZone: () => 'UTC',
@@ -262,7 +266,7 @@ async function queues(
     await supervisor.tick();
   };
   const health = () => supervisor.health(new Date(at.now));
-  return { supervisor, store, github, started, notes, log, nodes, tick, health, at, quiet };
+  return { supervisor, store, github, started, notes, levels, log, nodes, tick, health, at, quiet };
 }
 
 const words = {
@@ -327,14 +331,18 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     assert.ok(h.health().every((q) => q.state === 'waiting'));
   });
 
-  it('after 60 minutes of one hold one notice goes out, with the count and the oldest wait', async () => {
+  it('after 60 minutes of one hold an info notice is written, after 2 hours one important notice, never more', async () => {
     const h = await queues({ start: 63 });
     await h.tick();
     for (let i = 0; i < 11; i++) await h.tick(5);
     assert.deepEqual(h.notes, [], '55 minutes');
-    for (let i = 0; i < 40; i++) await h.tick(5);
-    assert.equal(h.notes.length, 1, 'one for both queues, never again in this hold');
+    for (let i = 0; i < 12; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info'], '1 h 55 min: one for both queues');
     assert.match(h.notes[0]!, /since .*09:00.*63 checks.*oldest.*08:20/);
+    // F-249-T02: as NERV's own hold of a queue (QUEUE_HOLD_STUCK_MS), work standing still for 2 hours is important.
+    for (let i = 0; i < 100; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info', 'important'], 'one for both queues, never again in this hold');
+    assert.match(h.notes[1]!, /since .*09:00.*GitHub is busy.*63 checks.*start again by themselves/);
   });
 
   it('a new hold is said again, after its own 60 minutes', async () => {
@@ -366,6 +374,17 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     await h.tick(5);
     assert.equal(h.notes.length, 1);
     assert.match(h.notes[0]!, /63 controlli/);
+  });
+
+  it('a hold already over 2 hours when quiet hours end is said once, as important', async () => {
+    const h = await queues({ start: 63, language: 'it' });
+    h.quiet.on = true;
+    await h.tick();
+    for (let i = 0; i < 30; i++) await h.tick(5);
+    h.quiet.on = false;
+    for (let i = 0; i < 5; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['important']);
+    assert.match(h.notes[0]!, /GitHub è occupato.*63 controlli.*ripartono da sole/);
   });
 
   it('silences its own late notices, never those of a queue that is not held', async () => {
