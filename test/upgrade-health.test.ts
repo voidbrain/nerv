@@ -6,6 +6,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
   applyService,
@@ -556,3 +557,26 @@ test('B-589: a doctor that never answers again ends uncertain within the bound',
   assert.equal(receipt.state, 'uncertain');
   assert.ok(looks > 1 && looks < 12, String(looks));
 });
+
+test(
+  'B-589-T02: an uncertain update is confirmed through the macOS adapter, for the same process only',
+  supported,
+  async () => {
+    let nervous = 9999998;
+    const f = await adapterFixture(
+      (revision) => {
+        const answer = healthy(revision);
+        answer.body.processes.nervous = nervous;
+        return answer;
+      },
+      { nervousPid: () => nervous },
+    );
+    try {
+      const plan = await planService(f.host, 'update', NEXT);
+      assert.equal((await applyService(f.host, plan, plan.digest)).state, 'completed');
+      await confirmsOnlyTheSameProcess(f.host, (pid) => (nervous = pid));
+    } finally {
+      await f.close();
+    }
+  },
+);
