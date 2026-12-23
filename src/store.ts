@@ -68,7 +68,7 @@ import {
   type FallbackItem,
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
-import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
   approveQueueAllow,
@@ -393,7 +393,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
-              maxBudgetUsd: 2,
+              maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
               ...(model ? { model } : {}),
               ...(queueMcp ? { queueMcp } : {}),
             });

@@ -452,6 +452,7 @@ export function createClaudeSdkRunner(
           testSummary: `Stopped: the job reached its API-credit cap of ${usd(budget)} (spent ${usd(costUsd)}).`,
           tokens,
           costUsd,
+          reachedLimit: true,
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;

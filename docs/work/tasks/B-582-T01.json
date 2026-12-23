@@ -4,7 +4,7 @@
   "parent": "B-582",
   "title": "Failing tests first, then a job stopped by its limit keeps its work and the queue goes on",
   "goal": "Failing tests first, then a job stopped by its limit keeps its work and the queue goes on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The job says 'Stopped: it reached its limit' in one line, with its real tokens and cost; its work stays on its branch; the step does not start again by itself and the queue goes on with the next one."
   ],

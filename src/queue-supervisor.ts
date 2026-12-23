@@ -8,6 +8,7 @@
  */
 import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseSync } from 'node:sqlite';
+import { isDeepStrictEqual } from 'node:util';
 import { jobBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
@@ -156,6 +157,9 @@ export interface QueueSupervisorDeps {
   agentAlive?(runner: string): boolean;
   now?(): Date;
 }
+
+/** B-490-T01, B-581: a full process queue (nothing sent) or a late answer (outcome unknown): no refusal, asked again. */
+const isBusy = (e: unknown): e is RpcFault => e instanceof RpcFault && (e.code === -32001 || e.code === -32004);
 
 /** B-449-T03: an outside agent's claim with no live process ends once it is this old. */
 export const OUTSIDE_AGENT_TIMEOUT_MS = 2 * 60 * 60_000;
@@ -1345,9 +1349,9 @@ export class QueueSupervisor {
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
-      // B-490-T01: a timeout (outcome unknown) or a full process queue (nothing sent) is no refusal: the next pass
-      // covers the batch again; the nervous side refuses a second cover of a batch it already started.
-      if (e instanceof RpcFault && (e.code === -32001 || e.code === -32004)) {
+      // B-490-T01: the next pass covers the batch again; the nervous side refuses a second cover of a batch it already
+      // started.
+      if (isBusy(e)) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
         return void (st.wait = this.words.coverLate(e.message));
@@ -1455,6 +1459,8 @@ export class QueueSupervisor {
       if (!res.approvalId) throw new Error(res.reason);
       for (const c of claimed) this.store.grants.setStandingApproval(c.id, res.approvalId);
     } catch (e) {
+      // B-581: as proposeAllow; each queue may ask again.
+      if (isBusy(e)) return claimed.forEach((c) => this.store.grants.endStanding(c.queue, e.message, now));
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
     }
@@ -1541,6 +1547,12 @@ export class QueueSupervisor {
       this.store.grants.setStandingApproval(s.id, res.approvalId);
       this.waitCard(st, this.words.queueCard, res.approvalId);
     } catch (e) {
+      // B-581: this grant ends and the next pass asks with a new one; a card made after all names the ended grant, so
+      // cancelOrphans declines it.
+      if (isBusy(e)) {
+        this.store.grants.endStanding(queue, e.message, ctx.now);
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuseStanding(s.id, reason, ctx.now);
       st.wait = reason;
@@ -1621,6 +1633,12 @@ export class QueueSupervisor {
     const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner);
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
+    // B-581: the card of an earlier try whose answer came late is this batch's card.
+    const made = this.lateCard(card, ctx.now);
+    if (made) {
+      this.store.grants.setApproval(queue, b.batch, grant.round, made);
+      return void (st.wait = this.words.card);
+    }
     try {
       const res = await this.deps.act({
         request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
@@ -1631,11 +1649,27 @@ export class QueueSupervisor {
       this.store.grants.setApproval(queue, b.batch, grant.round, res.approvalId);
       st.wait = this.words.card;
     } catch (e) {
+      if (isBusy(e)) {
+        this.store.grants.retry(queue, b.batch, e.message, ctx.now);
+        st.grant = 'interrupted';
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
       st.wait = reason;
     }
+  }
+
+  /** B-581: a waiting queue.start_batch card with exactly this card's arguments; null when none. */
+  private lateCard(card: StartBatchCard, now: Date): string | null {
+    if (!this.keepsApprovals()) return null;
+    const rows = this.deps.db
+      .prepare(
+        "SELECT a.id, x.args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE x.tool = 'queue.start_batch' AND a.decision IS NULL AND a.expires > ?",
+      )
+      .all(now.toISOString()) as { id: string; args: string }[];
+    return rows.find((r) => isDeepStrictEqual(JSON.parse(r.args), JSON.parse(JSON.stringify(card))))?.id ?? null;
   }
 
   /** An approved batch: the next step that can start now, with the card's runner, or why none can. */
@@ -1664,6 +1698,7 @@ export class QueueSupervisor {
     // F-221-T01 (F-164-T92): an open step whose last job failed is retried, waits for a limit's reset, or stops the
     // queue as Stuck with one inbox message.
     const retry = new Set<string>();
+    let left = false;
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
       const last = mine.at(-1);
@@ -1714,6 +1749,19 @@ export class QueueSupervisor {
         tried.delete(s.step);
         continue;
       }
+      if (action.do === 'skip') {
+        // B-582: its job reached its use limit: the step is left out and the batch goes on without it.
+        const why = failure[this.deps.language()].reason;
+        this.store.progress(
+          queue,
+          s.step,
+          { state: 'skipped', note: `${why} (coding/${last.jobId})` },
+          ctx.now,
+          (await ctx.graph()) ?? undefined,
+        );
+        left = true;
+        continue;
+      }
       if (action.do === 'wait') {
         ctx.health.until = action.until;
         // F-221-T02 (owner 2026-12-16, "Any runner"): another runner with room is offered on a card, never switched to
@@ -1746,6 +1794,7 @@ export class QueueSupervisor {
       st.grant = 'refused';
       return;
     }
+    if (left) return this.advance(queue, this.store.current(queue)!, g, ctx);
     const nodes = await ctx.graph();
     if (!nodes) {
       st.causes = ['index'];
@@ -1955,10 +2004,13 @@ export class QueueSupervisor {
     return describeFailure(cause, job.runner, resetAt);
   }
 
+  private keepsApprovals(): boolean {
+    return !!this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").get();
+  }
+
   /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */
   private jobCards(now: Date): Map<string, WaitingJobCard> {
-    const kept = this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").get();
-    return kept ? waitingJobCards(this.deps.db, now) : new Map();
+    return this.keepsApprovals() ? waitingJobCards(this.deps.db, now) : new Map();
   }
 
   /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */
