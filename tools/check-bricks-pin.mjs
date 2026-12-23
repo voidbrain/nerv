@@ -1,4 +1,4 @@
-// F-178-T18: NERV may pin @voidbrain/bricks to a Bricks next build (the next-<shortsha> GitHub prerelease of
+// F-178-T18, B-571 (the pinned file still exists): NERV may pin @voidbrain/bricks to a Bricks next build (the next-<shortsha> GitHub prerelease of
 // bricks:F-087-T01, never on npm) for at most 3 days; the owner-approved npm release is the reconcile step that switches
 // the pin back to ^x.y.z. The pin date is the author date of the commit that last switched package.json to that
 // tarball, so a rebase or amend keeps it. An undated next-build pin fails in CI and once HEAD holds it.
@@ -72,6 +72,16 @@ export function checkBricksPin({ spec, pinnedAt, now, headHasPin = false, ci = f
   };
 }
 
+/** B-571: false when GitHub says the pinned file is gone, true when it is there, undefined when that cannot be told. */
+export async function pinnedFileExists(spec) {
+  try {
+    const { ok, status } = await fetch(spec, { method: 'HEAD', signal: AbortSignal.timeout(10_000) });
+    return ok || (status === 404 || status === 410 ? false : undefined);
+  } catch {
+    return undefined; // offline or too slow
+  }
+}
+
 const direct = (() => {
   try {
     return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
@@ -92,4 +102,12 @@ if (direct) {
   });
   console.log(result.message);
   if (!result.ok) process.exitCode = 1;
+  const exists = next ? await pinnedFileExists(spec) : true;
+  if (exists === undefined) console.log('The check could not ask GitHub whether the pinned Bricks build still exists.');
+  if (exists === false) {
+    console.log(
+      `${spec} (@voidbrain/bricks next-${parseBricksPin(spec).sha}) no longer exists: npm ci fails without a cached copy. Pin a build that exists, or have it published again.`,
+    );
+    process.exitCode = 1;
+  }
 }

@@ -25,6 +25,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
+import { validPage } from './comms-view.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -645,6 +646,16 @@ export function makeServer(
         )
           throw new Error('Spear takes an optional reason up to 500 characters.');
         const result = await store.spear(path.split('/')[3]!, (b.reason as string | undefined)?.trim() ?? 'dashboard');
+        if (result) reply(200, result);
+        else reply(404, { error: 'No sortie with that ID.' });
+      } else if (req.method === 'POST' && /^\/api\/sorties\/[a-f0-9-]+\/retry$/.test(path)) {
+        // Admin only (read-only clients stop above): the retry goes through the gate again, like the first attempt.
+        if (!store.retrySortie) {
+          reply(503, { error: 'Retry unavailable.' });
+          return;
+        }
+        if (Object.keys(await body(req)).length) throw new Error('Retry takes no body.');
+        const result = await store.retrySortie(path.split('/')[3]!);
         if (result) reply(200, result);
         else reply(404, { error: 'No sortie with that ID.' });
       } else if (req.method === 'GET' && /^\/api\/sorties\/[a-f0-9-]+$/.test(path)) {
@@ -1719,6 +1730,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.modelCatalogue());
+      } else if (req.method === 'GET' && path === '/api/models/lists') {
+        if (url.search) throw new Error('The model lists take no query parameters.');
+        if (!store.modelLists) {
+          reply(503, { error: 'Model lists unavailable.' });
+          return;
+        }
+        reply(200, store.modelLists());
       } else if (req.method === 'GET' && path === '/api/models') {
         if (!store.modelSetup) {
           reply(503, { error: 'Model setup unavailable.' });
@@ -1784,6 +1802,12 @@ export function makeServer(
         }
         const result = await store.reloadModels();
         reply(result.error ? 400 : 200, result);
+      } else if (req.method === 'GET' && path === '/api/chat') {
+        // F-250-T01: admin only, as the POST: what Misato still sees of a chat's own conversation.
+        const conversation = url.searchParams.get('conversation');
+        if ([...url.searchParams.keys()].length !== 1 || !validChatConversation(conversation))
+          throw new Error('Conversation is required: a short lowercase name or dashboard:<id>.');
+        reply(200, { exchanges: (await store.chatHistory?.(conversation)) ?? [] });
       } else if (req.method === 'POST' && path === '/api/chat') {
         // Admin only: a request to Misato, who plans and proposes actions through the gate.
         if (!store.chat) {
@@ -1792,15 +1816,16 @@ export function makeServer(
         }
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['message', 'conversation', 'requestId'].includes(k)) ||
+          Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about'].includes(k)) ||
           typeof b.message !== 'string' ||
           !b.message.trim() ||
           b.message.length > 4000 ||
+          (b.about !== undefined && !validPage(b.about)) ||
           (b.conversation !== undefined && !validChatConversation(b.conversation)) ||
           (b.requestId !== undefined && (typeof b.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(b.requestId)))
         )
           throw new Error(
-            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>.',
+            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>; about is one line, up to 300 characters.',
           );
         // Each step may wait for Misato and Casper.
         const budget = MODEL_TIMEOUT_MS * MAX_STEPS * 2 + 5000;
@@ -1816,6 +1841,7 @@ export function makeServer(
             200,
             await store.chat(b.message.trim(), b.conversation as string | undefined, {
               ...(typeof b.requestId === 'string' ? { requestId: b.requestId } : {}),
+              ...(typeof b.about === 'string' ? { about: b.about } : {}),
               signal: ac.signal,
             }),
           );
@@ -2191,9 +2217,10 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      // B-436-T06: the queue was full: the page waits and asks again. Only a read: a write may have done part of its work.
-      if (req.method === 'GET' && e instanceof RpcFault && e.code === -32004)
-        reply(503, { error: e.message, waiting: true });
+      // B-436-T06, B-436-T07: the queue was full, or no answer came in time (`late`): the page waits and asks again.
+      // Only a read: a write may have done part of its work, or its outcome is not known.
+      if (req.method === 'GET' && e instanceof RpcFault && (e.code === -32004 || e.code === -32001))
+        reply(503, { error: e.message, waiting: true, ...(e.code === -32001 ? { late: true } : {}) });
       else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };

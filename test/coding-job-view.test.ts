@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { redactDiff } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
   codingJobWorktree,
@@ -92,6 +93,175 @@ describe('F-090-T11 coding job view data', () => {
       calls.map((c) => c.slice(0, 2)),
       [['pr', 'view']],
     );
+  });
+
+  // B-565: the page shows these as it shows the raw output, so secrets are hidden in them too. All are invented.
+  it('hides secrets in the diff, the rendered docs, the comments and the file names', () => {
+    const { repoPath, worktree, jobId } = makeJob();
+    const secret = 'ghp_inventedINVENTED0123456789ABCD';
+    const key = ['-----BEGIN PRIVATE KEY-----', 'inventedINVENTED', '-----END PRIVATE KEY-----'].join('\n');
+    writeFileSync(
+      join(worktree, 'config.ts'),
+      `export const user = 'shown';\nconst API_KEY = '${secret}';\n/*\n${key}\n*/\n`,
+    );
+    writeFileSync(join(worktree, 'docs', 'notes.md'), `# Shown\n\n{"password": "invented INVENTED"} and ${secret}\n`);
+    writeFileSync(join(worktree, 'docs', `${secret}.md`), '# Named\n');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', 'secrets');
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const gh: GhRunner = () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', comments: [{ body: `see ${secret}` }], reviews: [] });
+    const view = readCodingJobView(loc, gh);
+    assert.doesNotMatch(JSON.stringify(view), /INVENTED/);
+    assert.match(view.diff, /\+export const user = 'shown';/);
+    assert.ok(view.docs.some((d) => d.path === 'docs/notes.md' && d.html.startsWith('<h1>Shown</h1>')));
+    assert.ok(view.docs.some((d) => d.path === 'docs/[redacted].md' && d.html === '<h1>Named</h1>'));
+    assert.ok(view.changedFiles.includes('docs/[redacted].md') && view.files.includes('docs/[redacted].md'));
+  });
+
+  it('hides a secret where a long diff or document is cut', () => {
+    const { repoPath, worktree, jobId } = makeJob();
+    const secret = 'ghp_inventedINVENTED0123456789ABCD';
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    // The cut falls inside the secret, so what is left of it looks like no secret.
+    writeFileSync(join(worktree, 'docs', 'notes.md'), `${'word '.repeat(52_425)}\n\n${secret}\n`);
+    writeFileSync(join(worktree, 'a.txt'), '');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', 'long');
+    const before = readCodingJobView(loc, () => '{}').diff.indexOf('diff --git a/docs');
+    const line = `${'x'.repeat(99)}\n`;
+    for (let extra = 0; extra < 100; extra += 20) {
+      // Past the limit: lines, then the secret around the 512 KB mark.
+      const lines = Math.floor((512 * 1024 - before - 400) / 101);
+      writeFileSync(
+        join(worktree, 'a.txt'),
+        line.repeat(lines) +
+          'y'.repeat(extra) +
+          `\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n${secret}\n` +
+          line.repeat(20),
+      );
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', `long ${extra}`);
+      const view = readCodingJobView(loc, () => '{}');
+      assert.match(view.diff, /\[diff truncated\]/);
+      assert.doesNotMatch(view.diff + view.docs[0]!.html, /ghp_/, `${extra}`);
+    }
+  });
+
+  // B-565, review: the owner approves the diff the page shows, so what is hidden never takes other lines with it.
+  /** A job whose files change from `before` to `after`, as the page sees it. */
+  function viewOf(
+    before: Record<string, string>,
+    after: Record<string, string>,
+    gh: GhRunner = () => '{}',
+    config: Record<string, string> = {},
+  ) {
+    const { repoPath, worktree, jobId } = makeJob();
+    for (const [name, value] of Object.entries(config)) git(repoPath, 'config', name, value);
+    for (const files of [before, after]) {
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(worktree, name), text);
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', 'files');
+      if (files === before) git(repoPath, 'merge', '-q', '--ff-only', `coding/${jobId}`);
+    }
+    return readCodingJobView(findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!, gh);
+  }
+  const KEY_LINES = Array.from({ length: 9 }, (_, i) => `Inv${i}ented`.padEnd(64, 'aB3+/xY9'));
+
+  it('a private key with no last line hides no other file, and no code after it in its own', () => {
+    const view = viewOf(
+      { 'README.txt': 'Start\n' },
+      {
+        'a.txt': 'Text naming the line -----BEGIN PRIVATE KEY----- only\nafter the name\n',
+        'k.txt': `-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\nafter the key\n`,
+        'z.ts': 'export const shown = 1;\n',
+      },
+    );
+    assert.match(view.diff, /\+after the name\n/);
+    assert.match(view.diff, /\+after the key\n/);
+    assert.match(view.diff, /\+\+\+ b\/z\.ts\n@@ .*\n\+export const shown = 1;/);
+    assert.doesNotMatch(view.diff, /Inv\dented/);
+    assert.equal(view.hidden, 2);
+  });
+
+  it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
+    const yml = 'password:\n  hunter1INVENTED\nkept: 1\n';
+    const json = '{\n  "password":\n    "hunter1INVENTED"\n}\n';
+    const view = viewOf(
+      { 'c.yml': yml, 'c.json': json },
+      { 'c.yml': yml.replace('1I', '2I'), 'c.json': json.replace('1I', '2I') },
+    );
+    assert.doesNotMatch(view.diff, /INVENTED/);
+    assert.match(view.diff, / password:\n- {2}\[redacted\]\n\+ {2}\[redacted\]\n kept: 1\n/);
+    assert.match(view.diff, / {3}"password":\n- {4}"\[redacted\]"\n\+ {4}"\[redacted\]"\n \}/);
+    assert.equal(view.hidden, 4);
+    assert.equal(viewOf({ 'a.txt': '1\n' }, { 'a.txt': '[redacted]\n' }).hidden, 0);
+  });
+
+  it('hides a part of a private key whose first line the diff does not show, not a list of hashes', () => {
+    const file = (changed: string) =>
+      ['-----BEGIN PRIVATE KEY-----', ...KEY_LINES.with(4, changed), '-----END PRIVATE KEY-----', ''].join('\n');
+    const hashes = (n: string) => Array.from({ length: 9 }, (_, i) => (i === 4 ? n : String(i)).repeat(64)).join('\n');
+    const view = viewOf(
+      { 'k.pem': file(KEY_LINES[4]!), 'sums.txt': hashes('a') },
+      { 'k.pem': file('Changed'.padEnd(64, 'aB3+/xY9')), 'sums.txt': hashes('b') },
+    );
+    assert.doesNotMatch(view.diff, /Inv\dented|Changed/);
+    assert.match(view.diff, /-\[redacted\]\n\+\[redacted\]\n/);
+    assert.match(view.diff, /-a{64}\n\+b{64}\n/);
+  });
+
+  it('reads a removed line that looks like a file header as a line of its hunk', () => {
+    const view = viewOf({ 'q.sql': '-- password:\n-- x\nselect 1;\n' }, { 'q.sql': 'select 1;\n' });
+    assert.match(view.diff, /\n--- password:\n/);
+    assert.match(view.diff, /\n select 1;\n/);
+  });
+
+  it("hides the same whatever Git's own settings make of a diff", () => {
+    const token = 'ghp_inventedINVENTED0123456789ABCD';
+    const before = { 'a.yml': 'one\n\nkept: 1\n' };
+    const after = { 'a.yml': 'one\n\nkept: 1\npassword:\n  hunter2INVENTED\n', [`b-${token}.txt`]: 'shown\n' };
+    const plain = viewOf(before, after).diff;
+    for (const [name, value] of [
+      ['color.ui', 'always'],
+      ['color.diff', 'always'],
+      ['diff.suppressBlankEmpty', 'true'],
+      ['diff.external', 'echo'],
+    ]) {
+      const { diff, hidden } = viewOf(before, after, undefined, { [name!]: value! });
+      assert.doesNotMatch(diff, /INVENTED/, name);
+      assert.equal(diff.replace(/^$/gm, ' ').trimEnd(), plain.trimEnd(), name);
+      assert.ok(hidden > 0);
+    }
+  });
+
+  it('hides a diff at its limit in a moment, whatever a job wrote in it', () => {
+    const size = 512 * 1024;
+    const key = '-----BEGIN PRIVATE KEY-----\n';
+    const shapes = {
+      spaces: ' '.repeat(size),
+      tabs: '\t'.repeat(size),
+      'first lines of keys': key.repeat(size / key.length),
+      'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
+      'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
+    };
+    for (const [name, text] of Object.entries(shapes)) {
+      const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];
+      const diff = `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${added.length} @@\n${added.map((l) => `+${l}\n`).join('')}`;
+      const start = performance.now();
+      redactDiff(diff);
+      const ms = performance.now() - start;
+      assert.ok(ms < 3000, `${name}: ${Math.round(ms)} ms`);
+    }
+  });
+
+  it('hides a secret in the name of a check, and says when a document was cut', () => {
+    const secret = 'ghp_inventedINVENTED0123456789ABCD';
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'long.md': 'word '.repeat(60_000) }, () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', statusCheckRollup: [{ name: secret, status: 'x' }] }),
+    );
+    assert.equal(view.checks[0]!.name, '[redacted]');
+    assert.match(view.docs.find((d) => d.path === 'long.md')!.html, /\[document truncated\]/);
   });
 
   it('reports no PR when gh finds none', () => {
