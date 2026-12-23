@@ -97,20 +97,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       edges: [],
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
+    const job = {
+      jobId: 'job-0002',
+      worktreeJob: 'b-001-t02',
+      repoId: 'alpha',
+      agent: 'claude',
+      model: null,
+      stepId: 'B-001-T02',
+      started: '2026-12-06T10:00:00.000Z',
+      state: 'completed',
+    };
+    const jobs = [job];
     Object.assign(runtime, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-      codingJobList: async () => [
-        {
-          jobId: 'job-0002',
-          worktreeJob: 'b-001-t02',
-          repoId: 'alpha',
-          agent: 'claude',
-          model: null,
-          stepId: 'B-001-T02',
-          started: '2026-12-06T10:00:00.000Z',
-          state: 'completed',
-        },
-      ],
+      codingJobList: async () => [...jobs],
+      codingRuns: async () => ({ runs: [{ ...job, ended: null, result: 'finished' }] }),
     });
     const token = 'f'.repeat(32);
     const server = makeServer(runtime, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -248,11 +249,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(focused), true, 'opened by hand, it takes the focus');
         await size(1440);
 
-        // The Coding page: the open job goes as the About line.
+        // The Coding page: the open job goes as the About line. A lone job opens by itself (F-216-T03).
         await evaluate(`document.querySelector('[data-testid="nav-coding"]').click()`);
         await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
-        await evaluate(`document.querySelector('nerv-coding-jobs-card button[aria-expanded]').click()`);
+        await until(
+          `document.querySelector('nerv-coding-jobs-card button[aria-expanded]').ariaExpanded === 'true'`,
+          10000,
+        );
         await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        // Another job starts and opens by itself: the chat stays about the first. Once: it waits for the list's next read.
+        if (language === 'en') {
+          const second = 'nerv-coding-jobs-card li[data-job="job-0003"] button[aria-expanded]';
+          jobs.push({ ...job, jobId: 'job-0003', worktreeJob: 'b-001-t03', stepId: 'B-001-T03', state: 'running' });
+          await until(`document.querySelector('${second}')?.ariaExpanded === 'true'`, 20000);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.ok(await evaluate(`${about}.endsWith('Coding · alpha:B-001-T02')`), 'about the first job still');
+          // The owner opens it: now it is about that one, until they close it.
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`document.querySelector('${second}').ariaExpanded === 'false'`, 5000);
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`${about}.endsWith('Coding · alpha:B-001-T03')`, 10000);
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        }
         await ask(w.asks[2], 3);
         assert.deepEqual(
           m.turns[2].earlier?.map((e) => e.reply),
@@ -261,6 +280,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await shots('coding');
         await axe('on the Coding page');
+        // So does the job on its own page (F-216-T10).
+        await evaluate(`document.querySelector('nerv-coding-jobs-card .title a').click()`);
+        await until(`!!document.querySelector('nerv-job-page nerv-job-panel')`, 20000);
+        await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        await evaluate('history.back()');
+        await until(`!!document.querySelector('nerv-coding-jobs-card button[aria-expanded]')`, 20000);
         for (const width of [390, 1440]) {
           await size(width);
           // The hint in the message box is read whole; its label says the full sentence.

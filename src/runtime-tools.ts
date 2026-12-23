@@ -1,3 +1,4 @@
+import { ownServers } from './own-servers.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
@@ -48,7 +49,7 @@ import { parsePrices, type Price, type UsageObservation } from './model-usage.ts
 import type { ProcessClient } from './process-client.ts';
 import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
-import { RpcFault, type Method } from './rpc.ts';
+import { RpcFault, type Method, type ModelCall } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
@@ -61,6 +62,8 @@ export async function callModelWithUsage(options: {
   method: Method;
   params: Record<string, unknown>;
   timeoutMs: number;
+  /** F-216-T13: for a caller that follows its call. */
+  model?: ModelCall;
   onPromptMetrics?: (metrics: PromptMetrics) => void;
   /** F-211-T03: what the route reported for this call (tokens among it), for the step that logs it. */
   onUsage?: (observation: UsageObservation | null) => void;
@@ -77,6 +80,7 @@ export async function callModelWithUsage(options: {
     options.method,
     { ...options.params, cloudSpend, codingLeases },
     options.timeoutMs,
+    options.model,
   )) as {
     value?: unknown;
     failure?: string;
@@ -129,7 +133,9 @@ export async function loadExternalTools(options: {
   const switchedOff = (tools?.grants ?? [])
     .filter((g) => off.includes(g.server))
     .map((g) => ({ name: toolName(g.server, g.tool), why: `its module is off: nerv modules on ${g.server}` }));
-  const key = off.join(',');
+  // B-585: a server marked as the owner's says so on the Tools panel at once.
+  const mine = options.home && tools ? ownServers(options.home, tools.mcp) : new Set<string>();
+  const key = `${off.join(',')}|${[...mine].join(',')}`;
   if (!grants.length) return { value: { docs: [], byName: new Map(), suspended: switchedOff }, cache: options.cache };
   if (!options.force && options.cache && options.cache.off === key && Date.now() - options.cache.at < 60_000) {
     return { value: options.cache.value, cache: options.cache };
@@ -157,6 +163,7 @@ export async function loadExternalTools(options: {
       fingerprint: g.fingerprint,
       eva: g.eva,
       ...(g.allowTainted ? { allowTainted: true as const } : {}),
+      ...(mine.has(g.server) ? { mine: true as const } : {}),
     });
     value.docs.push({
       name,

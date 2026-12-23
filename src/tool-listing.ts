@@ -15,6 +15,8 @@ export interface ListedTool {
   readonly eva?: string;
   /** B-175-T06: a read grant the owner opted in to run in a conversation that saw a tool result. */
   readonly allowTainted?: true;
+  /** B-585: the owner marked its server as theirs. */
+  readonly mine?: true;
 }
 
 export interface ToolListing {
@@ -42,6 +44,7 @@ export function toolListing(external?: ExternalTools): ToolListing {
       grant: 'granted',
       ...(g?.eva ? { eva: g.eva } : {}),
       ...(g?.allowTainted ? { allowTainted: true as const } : {}),
+      ...(g?.mine ? { mine: true as const } : {}),
     };
   });
   return {

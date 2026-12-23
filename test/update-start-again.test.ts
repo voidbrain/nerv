@@ -565,7 +565,7 @@ esac`,
               base: { id: 'BASE-01' },
               build: { commit: INSTALLED },
               database: { quick_check: 'ok' },
-              processes: { nervous: 1, brain: 1, brainAlive: true },
+              processes: { nervous: 7000001, brain: 1, brainAlive: true },
               models: {},
             }),
           );
