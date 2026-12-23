@@ -20,7 +20,7 @@ const WORDS = {
     route: 'route',
     routeOff: 'route, base offline',
     mesh: { ok: 'heartbeats both ways', warn: 'heartbeats not both ways', neutral: 'heartbeats not reported' },
-    midori: 'Midori · Telegram',
+    midori: 'Midori',
     api: { responding: 'responding', failed: 'failed', unknown: 'state unknown' },
     telegram: 'Telegram route',
     linkTo: 'to',
@@ -39,7 +39,7 @@ const WORDS = {
       warn: 'battiti non nei due sensi',
       neutral: 'battiti non comunicati',
     },
-    midori: 'Midori · Telegram',
+    midori: 'Midori',
     api: { responding: 'risponde', failed: 'non funziona', unknown: 'stato sconosciuto' },
     telegram: 'rotta Telegram',
     linkTo: 'verso',
@@ -159,7 +159,7 @@ export function basesMap(body: unknown, now: number, language: BasesLanguage): B
   });
   const api = states.includes('responding') ? 'responding' : states.includes('failed') ? 'failed' : 'unknown';
   const tone = ({ responding: 'ok', failed: 'danger', unknown: 'neutral' } as const)[api];
-  nodes.push({ id: MIDORI, label: w.midori, x: 90, y: 50, state: w.api[api], tone });
+  nodes.push({ id: MIDORI, label: w.midori, x: 86, y: 50, state: w.api[api], tone });
   for (const from of origins) links.push({ from, to: MIDORI, state: `${w.telegram}, ${w.api[api]}`, tone });
   return {
     label: w.label(enrolled.length, routes.length),

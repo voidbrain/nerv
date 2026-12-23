@@ -91,17 +91,10 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       // F-130-T32: the map says every base and link, a new heartbeat sends a packet, and a still page stops the motion.
       const map = `${panel}.querySelector('bx-topology-map')`;
       const words = await evaluate(`${map}.textContent.replace(/\\s+/g, ' ')`);
-      for (const said of [
-        'Alpha',
-        'online · main base · this machine',
-        'Beta',
-        'degraded',
-        'Midori · Telegram',
-        'responding',
-      ])
+      for (const said of ['Alpha', 'online · main base · this machine', 'Beta', 'degraded', 'Midori', 'responding'])
         assert.ok(words.includes(said), `${said} in: ${words}`);
       assert.match(words, /Beta to Alpha: route/);
-      assert.match(words, /Alpha to Midori · Telegram: Telegram route, responding/);
+      assert.match(words, /Alpha to Midori: Telegram route, responding/);
       await evaluate(`{
         window.sent = 0;
         new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => (window.sent += n.classList?.contains('bx-tm-packet') ? 1 : 0)))).observe(${map}, { childList: true, subtree: true });
@@ -126,6 +119,19 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       assert.ok(
         await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
         'no sideways scroll at 390 px',
+      );
+      // The map also fits a narrow column (300 px): no base's words leave it.
+      await evaluate(`${panel}.style.cssText = 'display:block;width:300px'`);
+      await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][0].click()`);
+      await until(`!!${map}`, 5000);
+      assert.deepEqual(
+        JSON.parse(
+          await evaluate(
+            `(() => { const m = ${panel}.getBoundingClientRect(); return JSON.stringify([...${map}.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.left < m.left - 1 || r.right > m.right + 1; }).map((b) => b.textContent.trim())); })()`,
+          ),
+        ),
+        [],
+        'the map fits 300 px',
       );
       assert.deepEqual(errors, [], 'no page errors');
     });
