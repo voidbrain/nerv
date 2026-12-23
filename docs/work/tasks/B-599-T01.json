@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-599-T01",
+  "parent": "B-599",
+  "title": "Lock a decision until the refreshed list is drawn, and let a card that has just moved take no press",
+  "goal": "Lock a decision until the refreshed list is drawn, and let a card that has just moved take no press",
+  "status": "implemented",
+  "acceptance": [
+    "test/double-press.browser.mjs: one card is decided by two presses 162, 200, 301 and 451 ms apart, by quick taps, by Reject and a second press, by the keys pressed quickly or held, and with a slow refresh; after a failed refresh the buttons come back.",
+    "2026-12-23, implemented on /full and the old dashboard: the test fails on the old build (two presses 162 ms apart decide two cards) and passes on the new one. test/needs-panel.browser.mjs now waits a second before its keys, because a key right after a decision no longer counts. Not checked: a real phone, Telegram's own cards"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/needs-panel.ts",
+    "web/src/steady-cards.ts",
+    "web/src/live-feed.ts",
+    "src/needs-view.ts",
+    "web/public/dashboard/**",
+    "test/double-press.browser.mjs",
+    "evals/suite.json",
+    "test/needs-panel.browser.mjs",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2545,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

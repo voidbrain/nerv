@@ -1,0 +1,192 @@
+// @ts-check
+// B-599: a decision takes one card. After the first press the next card moves into the place of the one that is gone, so
+// a second press meant for the first must not decide it. In Chrome against the real service (run `npm run build`
+// first), on /full and on the old dashboard: mouse, touch, the keys a and r, a slow refresh and a failed one. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { browser } from './fixtures/browser.mjs';
+
+const GAPS = [162, 200, 301, 451];
+const pause = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
+
+for (const { name, path, cards, approve, reject } of [
+  {
+    name: '/full',
+    path: '/full',
+    cards: 'nerv-needs-panel [data-card]',
+    approve: '[aria-keyshortcuts=a]',
+    reject: '[aria-keyshortcuts=r]',
+  },
+  {
+    name: 'Home',
+    path: '/',
+    cards: 'nerv-home-needs [data-card]',
+    approve: '.approve button',
+    reject: '.reject button',
+  },
+  {
+    name: 'the old dashboard',
+    path: '/dashboard/',
+    cards: '#needs-list [data-card]',
+    approve: '[data-d=approve]',
+    reject: '[data-d=reject]',
+  },
+])
+  test(`B-599: a double press decides one card on ${name}`, { timeout: 180000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-double-press-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const store = new Store(':memory:');
+    // The old page reads the memory too.
+    Object.assign(store, {
+      lilith: { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() },
+    });
+    const token = 'd'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const waiting = async () => (await store.approvals(20)).length;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        // A refresh can be held back or fail: `late` milliseconds, `broken`.
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `{ const send = window.fetch; window.late = 0; window.broken = false;
+            window.fetch = async (...a) => { const r = await send(...a);
+              if (String(a[0]?.url ?? a[0]).includes('approvals?')) { if (window.late) await new Promise((d) => setTimeout(d, window.late)); if (window.broken) throw new TypeError('invented'); }
+              return r; }; }`,
+        });
+        await page('Page.navigate', { url: origin + path + '#code=' + login.code });
+        await until(`!!document.querySelector('nerv-needs-panel, nerv-home-needs, #needs-list')`, 30000);
+
+        /** Three cards on the page, whatever is left of the ones before. */
+        const three = async () => {
+          for (const a of await store.approvals(20))
+            store.decide(/** @type {{ id: string }} */ (a).id, 'reject', 'owner');
+          for (const title of ['one', 'two', 'three'])
+            store.runAction(store.ledger.openSortie('owner', 'Neutral errand ' + title, 'trusted'), {
+              tool: 'reminders.add',
+              args: { title: 'Neutral ' + title, due: '2099-01-01T08:00:00Z' },
+              stage: 'prototype',
+            });
+          await until(
+            `(() => { const c = [...document.querySelectorAll('${cards}')]; return c.length === 3 && c[0].textContent.includes('Neutral one'); })()`,
+            20000,
+          );
+          await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);
+          await pause(1000);
+        };
+        const spot = (/** @type {string} */ button) =>
+          evaluate(
+            `(() => { const r = document.querySelector('${cards} ${button}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+          );
+        const click = async (/** @type {{ x: number, y: number }} */ at) => {
+          for (const type of ['mousePressed', 'mouseReleased'])
+            await page('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+        };
+        const tap = async (/** @type {{ x: number, y: number }} */ at) => {
+          await page('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+          await page('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
+        const key = async (/** @type {string} */ k, autoRepeat = false) => {
+          const code = 'Key' + k.toUpperCase();
+          const windowsVirtualKeyCode = k.toUpperCase().charCodeAt(0);
+          await page('Input.dispatchKeyEvent', {
+            type: 'keyDown',
+            key: k,
+            code,
+            text: k,
+            windowsVirtualKeyCode,
+            autoRepeat,
+          });
+          if (!autoRepeat) await page('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode });
+        };
+        /** At each of these moments presses the button that is first on the page then; says how many cards are left. */
+        const presses = async (/** @type {number[]} */ moments, press = click, button = approve) => {
+          await three();
+          const start = performance.now();
+          for (const moment of moments) {
+            await pause(Math.max(0, start + moment - performance.now()));
+            await press(await spot(button));
+          }
+          await pause(1500);
+          return waiting();
+        };
+
+        for (const gap of GAPS) assert.equal(await presses([0, gap]), 2, `two presses ${gap} ms apart`);
+        assert.equal(await presses([0, 150, 300, 450, 600]), 2, 'five quick presses');
+        assert.equal(await presses([0, 301], click, reject), 2, 'Reject, then a second press');
+        await page('Emulation.setTouchEmulationEnabled', { enabled: true });
+        assert.equal(await presses([0, 301], tap), 2, 'two taps');
+        await page('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+        // A press after the pause decides the next card: the guard ends.
+        assert.equal(await presses([0, 2500]), 1, 'two presses with a pause');
+
+        // Slow: the list is drawn 1.2 s after the decision, and the presses go on until just after it.
+        await three();
+        await evaluate(`window.late = 1200`);
+        await click(await spot(approve));
+        await pause(700);
+        await click(await spot(approve));
+        await until(`document.querySelectorAll('${cards}').length === 2`, 15000);
+        await click(await spot(approve));
+        await pause(300);
+        await click(await spot(approve));
+        await pause(1500);
+        assert.equal(await waiting(), 2, 'a slow refresh');
+        await evaluate(`window.late = 0`);
+
+        // The keys: a card takes two presses; quick ones, or a held key, never reach the next card.
+        // Home has no keys: none decides there.
+        const keys = path !== '/';
+        for (const k of ['a', 'r']) {
+          await three();
+          await evaluate(`document.activeElement?.blur()`);
+          for (let n = 0; n < 4; n++) {
+            await key(k);
+            await pause(200);
+          }
+          await pause(1500);
+          assert.equal(await waiting(), keys ? 2 : 3, `${k} four times`);
+        }
+        await three();
+        await key('a');
+        for (let n = 0; n < 20; n++) {
+          await key('a', true);
+          await pause(40);
+        }
+        assert.equal(await waiting(), 3, 'a held key only arms the card');
+
+        // Failed: the list stays as it was, and its buttons come back.
+        await three();
+        await evaluate(`window.broken = true`);
+        await click(await spot(reject));
+        await pause(300);
+        assert.equal(await waiting(), 2);
+        await evaluate(`window.broken = false`);
+        await until(`!document.querySelector('${cards} ${approve}').disabled`, 10000);
+        await pause(6000);
+        const left = await waiting();
+        await until(`document.querySelectorAll('${cards}').length === ${left}`, 60000);
+        await pause(1000);
+        await click(await spot(reject));
+        for (let n = 0; n < 40 && (await waiting()) === left; n++) await pause(50);
+        assert.equal(await waiting(), left - 1, 'a card can be decided after a failed refresh');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });

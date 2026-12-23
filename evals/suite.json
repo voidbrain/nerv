@@ -473,6 +473,7 @@
         "test/workshop-keep-time.browser.mjs",
         "test/area-edit.browser.mjs",
         "test/needs-panel.browser.mjs",
+        "test/double-press.browser.mjs",
         "test/workshop-runner.browser.mjs",
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",

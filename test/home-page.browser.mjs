@@ -204,6 +204,7 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       );
       await until(`${INBOX}.includes('Add a reminder: asked for your yes')`);
       await until(READY);
+      await new Promise((done) => setTimeout(done, 1000)); // B-599: a card that has just moved takes no press
       await evaluate(press('[data-card] .reject'));
       await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 0`);
       assert.equal((await store.approvals(20)).length, 0);
@@ -233,7 +234,8 @@ test('F-130-T33: a second press never decides the card that moved up', { timeout
       );
       await until(`${count} === 2 && ${READY}`, 10000);
       assert.equal(store.list().length, 1, 'one card approved, not the one that took its place');
-      // After a moment the next card can be decided.
+      // After a moment the next card can be decided (B-599: SteadyCards).
+      await new Promise((done) => setTimeout(done, 1000));
       await evaluate(top);
       await until(`${count} === 1`);
       assert.equal(store.list().length, 2);

@@ -5,6 +5,7 @@ import { needCards, type NeedCard, type SingleCard } from '../../src/needs-view.
 import { Approvals } from './approvals.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { SteadyCards } from './steady-cards.ts';
 
 /**
  * F-130-T33: Needs you on Home: the cards of Misato's apartment (needs-panel.ts) in plain words, decided the same way
@@ -13,6 +14,7 @@ import { LiveFeed } from './live-feed.ts';
  */
 @Component({
   selector: 'nerv-home-needs',
+  host: { '(pointerdown)': 'steady.began($event)' },
   imports: [BxBadge, BxButton, BxCard, BxSwipeConfirm],
   template: `
     <bx-card [heading]="t().needsYou" [headingLevel]="2">
@@ -205,6 +207,8 @@ export class HomeNeeds {
     needCards(this.feed.approvals(), this.feed.sorties(), this.lang.lang()),
   );
 
+  protected readonly steady = new SteadyCards(this.cards);
+
   constructor() {
     this.approvals.note.set(null);
   }
@@ -221,6 +225,7 @@ export class HomeNeeds {
     return expires <= this.now().getTime();
   }
   protected decide(...[ids, decision]: Parameters<Approvals['decide']>): void {
-    void this.approvals.decide(ids, decision);
+    const card = this.cards().find((c) => (c.kind === 'memory' ? c.ids : [c.id]).includes(ids[0]!));
+    if (!this.busy() && this.steady.takes(card?.id)) void this.approvals.decide(ids, decision);
   }
 }

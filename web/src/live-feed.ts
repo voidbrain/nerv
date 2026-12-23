@@ -189,8 +189,8 @@ export class LiveFeed {
     return this.reading;
   }
 
-  /** Reads these pages from now: a read already under way may be older than what the caller changed. */
-  async fresh(parts: readonly DashboardPart[]): Promise<void> {
+  /** B-599: reads these pages (every page by default) and ends once a read that began after this call has ended. */
+  async fresh(parts: readonly DashboardPart[] = DASHBOARD_PARTS): Promise<void> {
     const older = this.reading;
     await this.refresh(parts);
     if (older) await this.reading;

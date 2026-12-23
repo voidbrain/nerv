@@ -8,12 +8,15 @@ import { Store } from '../src/store.ts';
 import { toApproval, type ApprovalRow, type SortieRow } from '../src/dashboard-view.ts';
 import {
   askedAgo,
+  cardOrder,
   expiresIn,
   glanceTiles,
   needCards,
   seatLabel,
   syncFormula,
   type GlanceInput,
+  type MemoryCard,
+  type SingleCard,
 } from '../src/needs-view.ts';
 import { LiveFeed } from '../web/src/live-feed.ts';
 import { Session } from '../web/src/session.ts';
@@ -301,4 +304,11 @@ describe('F-191-T10 the Land card', () => {
       assert.equal(other.land, null, tool);
     }
   });
+});
+
+test('B-599: what stands where changes when a card or a fact goes, and when a lone fact becomes a memory card', () => {
+  const single = { kind: 'single', id: 's' } as SingleCard;
+  const memory = (...ids: string[]) => ({ kind: 'memory', id: ids[0], ids }) as MemoryCard;
+  assert.deepEqual(cardOrder([memory('a', 'b'), single]), ['memory:a', 'a', 'b', 'single:s']);
+  assert.notEqual(cardOrder([memory('a', 'b')])[0], cardOrder([{ ...single, id: 'a' }])[0]);
 });
