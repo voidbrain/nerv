@@ -91,6 +91,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: false,
           });
           await fixture.open(b);
+          // F-181-T56: as it opens, compact, the first screen shows each queue's next waiting band with its time and the
+          // rail's day line.
+          await until(`!!${river}.querySelector('[data-batch-id="q2-b2"] .bx-bb-head')`, 10000);
+          const first = await evaluate(`(() => {
+            const bottom = Math.min(innerHeight, ${river}.querySelector('.bx-rv-scroll').getBoundingClientRect().bottom);
+            const row = (id) => ${river}.querySelector('[data-batch-id="' + id + '"]').closest('[data-row], .bx-rv-cols');
+            return { bands: ['q1-b2', 'q2-b2'].map((id) => ${river}.querySelector('[data-batch-id="' + id + '"]').getBoundingClientRect().bottom <= bottom
+                && /\\d\\d:\\d\\d/.test(row(id).textContent)),
+              day: ${river}.querySelector('.bx-rv-axisday')?.getBoundingClientRect().bottom <= bottom };
+          })()`);
+          assert.deepEqual(first, { bands: [true, true], day: true }, 'the first screen');
           await stackAll({ evaluate, until });
           await until(`${river}.querySelectorAll('.bx-lb-train li').length === 3`, 10000);
 
@@ -212,6 +223,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), time: /\\d\\d:\\d\\d/.test(next.textContent) };
           })()`);
           assert.deepEqual(screen, { fold: true, cards: true, time: true }, 'inside the first screen');
+          // F-181-T45 (the mock): the owner's step has the owner's face before its project's icon, the others none.
+          assert.deepEqual(
+            await evaluate(
+              `[...${stack}.querySelectorAll('bx-step-card')].filter((c) => c.querySelector('.bx-sc-owner')).map((c) => c.querySelector('.bx-sc-id').textContent.trim())`,
+            ),
+            ['F-001-T06'],
+          );
 
           // Zone 5: the running batch's head on one line (label, status, count, hours left; F-238-T04), the step now
           // and the next under its ticks; a folded queue shows one tick per step: done, running now, to do, the owner's.

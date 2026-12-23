@@ -12,6 +12,10 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+import { pinClock } from './fixtures/clock.mjs';
+import { riverMock } from './fixtures/river-mock.mjs';
+
+const CLOCK = pinClock();
 
 const NO_FINDINGS = { violations: [], undecided: [] };
 /** What each queue's bands say, with the words of their labels. */
@@ -216,6 +220,90 @@ for (const [language, words] of /** @type {const} */ ([
       store.close();
       rmSync(root, { recursive: true, force: true });
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+}
+
+// B-505-T03, B-505-T04: with Q-01 Stuck and Q-02 above the count (its last job runs one step), what waits on either says
+// no day and names the queue; a what-if says no "earlier" or "later" for Q-01; Q-02's steps are in no batch of Q-01.
+for (const [language, words] of /** @type {const} */ ([
+  ['en', { waits: 'no day: waits on Q-01', held: 'no day: in Q-02', runs: 'runs in Q-02', later: 'later' }],
+  [
+    'it',
+    {
+      waits: 'senza giorno: aspetta Q-01',
+      held: 'senza giorno: in Q-02',
+      runs: 'in corso in Q-02',
+      later: 'più avanti',
+    },
+  ],
+])) {
+  test(`what depends on a queue with no known end says no day (${language})`, { timeout: 180000 }, async () => {
+    const health = (/** @type {number} */ queue, /** @type {string | null} */ noEnd) => ({
+      queue,
+      state: noEnd === 'stuck' ? 'idle' : 'working',
+      batch: 1,
+      wait: null,
+      causes: [],
+      since: null,
+      action: null,
+      noEnd,
+    });
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      dependsOn: { 'alpha:F-001-T100': ['alpha:F-001-T05'] },
+      setup: (store) => {
+        store.forecastSettings().save({ ...store.forecastSettings().get(), queues: 1, runs: [] });
+        Object.assign(store, { queueHealth: () => [health(1, 'stuck'), health(2, 'drain')] });
+      },
+    });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, errors } = b;
+        await fixture.open(b);
+        const river = `document.querySelector('[data-testid="wg-river"] bx-river')`;
+        // The pool as a list, a click away from its flow.
+        const views = `${river}.querySelectorAll('.bx-rv-views button')`;
+        await until(`${views}.length === 2`, 10000);
+        await evaluate(`${views}[1].click()`);
+        await until(`!!${river}.querySelector('.bx-rv-pool')`, 10000);
+        const ticks = `[...${river}.querySelectorAll('bx-batch-band[data-batch-id^="q1-"] .bx-bb-tick')].map((x) => x.getAttribute('aria-label')).join()`;
+        const planned = await evaluate(ticks);
+        assert.match(planned, /F-001-T21/, 'Q-01 goes on with the next free steps');
+        for (const n of [11, 14, 20]) assert.doesNotMatch(planned, new RegExp(`F-001-T${n}`), `Q-02's step ${n}`);
+        // Every pool group open, as text.
+        await evaluate(
+          `[...${river}.querySelectorAll('.bx-rv-pool [aria-expanded="false"]')].forEach((x) => x.click())`,
+        );
+        const pool = async () =>
+          await evaluate(`${river}.querySelector('.bx-rv-pool').textContent.replace(/\\s+/g, ' ')`);
+        await until(
+          `${river}.querySelector('.bx-rv-pool').textContent.includes(${JSON.stringify(words.waits)})`,
+          10000,
+        );
+        const text = await pool();
+        assert.ok(text.includes(words.later), text);
+        assert.ok(text.includes(words.held), text);
+        assert.ok(text.includes(words.runs), text);
+        assert.ok(text.includes(`${words.waits} · area core`), `the area with those steps has no day: ${text}`);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(
+          await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+          NO_FINDINGS,
+        );
+        await evaluate(`document.querySelector('[data-testid="rv-what-if"]').click()`);
+        await until(`!!${river}.querySelector('.bx-rv-change')`, 10000);
+        assert.deepEqual(
+          await evaluate(`[...${river}.querySelectorAll('bx-batch-band[data-batch-id^="q1-"]')].flatMap((x) =>
+            [...x.parentElement.querySelectorAll('.bx-rv-change')].map((c) => c.textContent.trim()))`),
+          [],
+          'a what-if moves no batch of the Stuck queue',
+        );
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      fixture.close();
     }
   });
 }
