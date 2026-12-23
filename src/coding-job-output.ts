@@ -34,6 +34,8 @@ export interface CodingJobSummary {
   /** B-368-T04: what an outside agent says it is doing, and its PR, when it named one. */
   what?: string;
   pr?: number;
+  /** F-216-T06: known from the history only, so it cannot be asked for changes (F-216-T11 brings that). */
+  past?: true;
 }
 
 /**
@@ -413,6 +415,23 @@ export interface OutputRead {
   truncated: boolean;
   /** The job has ended: nothing more will come. */
   done: boolean;
+}
+
+/** B-577: the most one answer carries, in bytes of JSON: an answer between NERV's processes holds 64 KB. */
+export const OUTPUT_PART = 32 * 1024;
+
+/** B-577: what fits in one answer of `read`, from its start; its offset leads to the rest, and only the last is done. */
+export function outputPart(read: OutputRead): OutputRead {
+  const bytes = (length: number) => Buffer.byteLength(JSON.stringify(read.text.slice(0, length)));
+  if (bytes(read.text.length) <= OUTPUT_PART) return read;
+  let fits = 0;
+  let over = read.text.length;
+  while (over - fits > 1) {
+    const middle = (fits + over) >> 1;
+    if (bytes(middle) <= OUTPUT_PART) fits = middle;
+    else over = middle;
+  }
+  return { ...read, text: read.text.slice(0, fits), offset: read.offset - (read.text.length - fits), done: false };
 }
 
 export class JobOutput {

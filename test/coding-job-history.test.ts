@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
-import type { CodingJobAgentOutput, CodingJobAgentRunner } from '../src/coding-job.ts';
+import { jobBranchWork, type CodingJobAgentOutput, type CodingJobAgentRunner } from '../src/coding-job.ts';
 import { CodingJobHistory, type CodingRunsPage } from '../src/coding-job-history.ts';
 import { readOutputEvents, type CodingJobSummary } from '../src/coding-job-output.ts';
 import { CodingJobs, type CodingJobStart } from '../src/coding-job-runner.ts';
@@ -155,7 +155,7 @@ describe('F-216-T06: a finished job keeps its actions after a restart', () => {
 
     const again = open(path);
     try {
-      assert.deepEqual(await jobsOf(again.store), [entry]);
+      assert.deepEqual(await jobsOf(again.store), [{ ...entry, past: true }]);
       assert.deepEqual(await streamOf(again.store, jobId), seen);
       assert.match(seen.words, /running with \[redacted\]\nperché/);
       assert.ok(seen.ended);
@@ -318,7 +318,10 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     const again = open(path);
     try {
       const { runs } = await runsOf(again.store);
-      assert.deepEqual(runs, before.runs);
+      assert.deepEqual(
+        runs,
+        before.runs.map((r) => ({ ...r, past: true })),
+      );
       assert.deepEqual(
         runs.map((r) => [r.jobId, r.result]),
         [
@@ -341,7 +344,11 @@ describe('F-216-T08: one row a run, with what it came to', () => {
       assert.deepEqual(runs[2]!.spend, { tokens: 125, costUsd: 0 });
       assert.equal(runs[2]!.tests, undefined);
       assert.equal(runs[0]!.spend, undefined);
-      assert.match(runs[0]!.detail!, /broken/);
+      // Why it failed stands apart from what NERV did with the work it left.
+      assert.equal(runs[0]!.detail, 'claude exit 1: broken.');
+      assert.match(runs[0]!.leftover!, /^No uncommitted work was left \(branch coding\/.*, worktree .*\)\.$/);
+      assert.equal(runs[0]!.pushed, false);
+      assert.equal(run.leftover, undefined);
     } finally {
       again.store.close();
     }
@@ -395,6 +402,67 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
+  it('a Git that hangs does not keep a job from ending', { skip: process.platform === 'win32' }, async () => {
+    const bin = mkdtempSync(join(root, 'bin-'));
+    writeFileSync(join(bin, 'git'), '#!/bin/sh\nexec sleep 60\n', { mode: 0o755 });
+    const path = process.env.PATH;
+    const start = Date.now();
+    try {
+      process.env.PATH = `${bin}:${path}`;
+      const work = jobBranchWork(
+        { id: 'sample', localPath: repo, defaultBranch: 'main' },
+        'coding/x',
+        AbortSignal.timeout(300),
+      );
+      await assert.rejects(work, { name: 'AbortError' });
+    } finally {
+      process.env.PATH = path;
+    }
+    assert.ok(Date.now() - start < 30_000);
+  });
+
+  it('a second PR of a job is on the runs from then on; the runs before keep theirs', async () => {
+    const s = open(newDb());
+    const again = async (jobId: string) => {
+      const sortie = s.store.ledger.openSortie('owner', 'x', 'trusted');
+      const { runId } = s.store.codingJobs!.followUp({ jobId, prompt: 'again' }, sortie);
+      await s.store.codingJobs!.settled(runId);
+    };
+    try {
+      const jobId = await s.ran();
+      s.store.jobPrOpened(`coding/${jobId}`, 'https://github.com/example/sample/pull/9');
+      await again(jobId);
+      s.store.jobPrOpened(`coding/${jobId}`, 'https://github.com/example/sample/pull/10');
+      await again(jobId);
+      assert.deepEqual(
+        (await runsOf(s.store)).runs.map((r) => [r.pr, r.prUrl?.split('/').at(-1)]),
+        [
+          [10, '10'],
+          [10, '10'],
+          [9, '9'],
+        ],
+      );
+    } finally {
+      s.store.close();
+    }
+  });
+
+  it('a job from before this start says so, for what NERV cannot do with it now', async () => {
+    const path = newDb();
+    const first = open(path);
+    await first.ran();
+    assert.equal((await jobsOf(first.store))[0]!.past, undefined);
+    assert.equal((await runsOf(first.store)).runs[0]!.past, undefined);
+    first.store.close();
+    const again = open(path);
+    try {
+      assert.equal((await jobsOf(again.store))[0]!.past, true);
+      assert.equal((await runsOf(again.store)).runs[0]!.past, true);
+    } finally {
+      again.store.close();
+    }
+  });
+
   it('a follow-up is a run of the first job, with its PR; one that adds nothing has no changes', async () => {
     const work: string[][] = [['f1.txt'], []];
     const s = open(newDb(), async (w) => {
@@ -441,6 +509,20 @@ describe('F-216-T08: jobs from before the history', () => {
     eva('coding-job-89abcdef', 'cancelled', '2026-12-01T12:00:00.000Z', 'Stopped', 'codex:');
     eva('coding-job-00000001', 'uncertain', '2026-12-01T13:00:00.000Z', 'Interrupted');
     eva('coding-job-00000002', 'running', '2026-12-01T14:00:00.000Z', '');
+    // The end of a long one was cut before anything was hidden: a token cut there does not look like one.
+    eva(
+      'coding-job-00000004',
+      'failed',
+      '2026-12-01T08:00:00.000Z',
+      'It broke. The work in progress is committed as "WIP: job failed" (branch coding/x, worktree /x); nothing was pushed.',
+    );
+    const cut = ' ghp_INVENTEDinvent';
+    eva(
+      'coding-job-00000003',
+      'failed',
+      '2026-12-01T09:00:00.000Z',
+      'word '.repeat(200).slice(0, 600 - cut.length) + cut,
+    );
     eva('other-1', 'completed', '2026-12-01T15:00:00.000Z', 'not a coding job');
     old.db.exec(
       "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, started) VALUES(3, 1, 'sample:F-100-T02', 'f-100-t02-0123abcd', 'claude', 'sonnet', 'ended', 0, 't')",
@@ -470,6 +552,8 @@ describe('F-216-T08: jobs from before the history', () => {
               undefined,
             ],
             ['f-100-t02-0123abcd', 'f-100-t02-0123abcd', 'F-100-T02', 'claude', 'sonnet', 'finished', 3, undefined],
+            ['job-00000003', 'job-00000003', null, 'claude', 'sonnet', 'failed', undefined, undefined],
+            ['job-00000004', 'job-00000004', null, 'claude', 'sonnet', 'failed', undefined, undefined],
           ],
         );
         for (const r of runs) {
@@ -478,6 +562,11 @@ describe('F-216-T08: jobs from before the history', () => {
         }
         assert.equal(runs[4]!.batch, 1);
         assert.equal(runs[4]!.detail, 'Good [redacted]');
+        assert.match(runs[5]!.detail!, /^word word .*wo/);
+        assert.doesNotMatch(runs[5]!.detail!, /ghp_/);
+        assert.equal(runs[6]!.detail, 'It broke.');
+        assert.match(runs[6]!.leftover!, /^The work in progress is committed .* nothing was pushed\.$/);
+        assert.deepEqual((await runsOf(s.store, '?q=INVENTEDinv')).runs, []);
         assert.equal(s.store.db.prepare('SELECT count(*) AS n FROM eva_jobs').get()!.n, evaRows.length);
         // A new job on the upgraded database is a full row above them.
         if (time) {

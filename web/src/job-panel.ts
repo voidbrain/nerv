@@ -194,18 +194,20 @@ const AGAIN_MS = 3000;
               </div>
             }
             @if (offersJobActions(j.state)) {
-              <div class="changes">
-                <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
-                <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
-                <bx-button
-                  variant="secondary"
-                  size="sm"
-                  data-testid="cj-ask-changes"
-                  (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
-                >
-                  {{ t().cjAskChanges }}
-                </bx-button>
-              </div>
+              @if (!j.past) {
+                <div class="changes">
+                  <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
+                  <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
+                  <bx-button
+                    variant="secondary"
+                    size="sm"
+                    data-testid="cj-ask-changes"
+                    (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
+                  >
+                    {{ t().cjAskChanges }}
+                  </bx-button>
+                </div>
+              }
             } @else if (!view()) {
               <p class="meta">{{ t().cjNoPr }}</p>
             }

@@ -1,6 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from './actor.ts';
-import { NOT_KEPT_REASON, redactOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import {
+  NOT_KEPT_REASON,
+  outputPart,
+  redactOutput,
+  type CodingJobSummary,
+  type OutputRead,
+} from './coding-job-output.ts';
 import { ACTIONS_PART, parseRunnerEvents, type JobAction, type JobActionsRead, type JobEvents } from './job-events.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -17,7 +23,7 @@ CREATE TABLE IF NOT EXISTS coding_runs(
   state TEXT NOT NULL, result TEXT NOT NULL, interrupted INTEGER NOT NULL DEFAULT 0, older INTEGER NOT NULL DEFAULT 0,
   detail TEXT, tokens INTEGER, cost_usd REAL, tests_passed INTEGER, tests_failed INTEGER, files_changed INTEGER,
   lines_added INTEGER, lines_removed INTEGER,
-  head TEXT, pr INTEGER, pr_url TEXT);
+  leftover TEXT, pushed INTEGER, head TEXT, pr INTEGER, pr_url TEXT);
 CREATE INDEX IF NOT EXISTS coding_runs_started ON coding_runs(started, run_id);
 CREATE INDEX IF NOT EXISTS coding_runs_job ON coding_runs(job_id);
 CREATE TABLE IF NOT EXISTS coding_run_logs(
@@ -43,6 +49,10 @@ export interface CodingRun extends CodingJobSummary {
   lines?: { added: number; removed: number };
   /** What the run came to: the agent's last words, or why it failed. */
   detail?: string;
+  /** What NERV did with the work a failed run left uncommitted, with its branch and folder (B-383). */
+  leftover?: string;
+  /** Whether the repository knew the job's branch at its origin when the run ended. */
+  pushed?: boolean;
   /** The service stopped while it ran. */
   interrupted?: true;
   /** From before NERV kept a history: its tests, files, tokens and cost were not kept. */
@@ -88,6 +98,7 @@ export interface CodingRunEnd {
   tests?: { testsPassed?: number; testsFailed?: number };
   filesChanged?: number;
   lines?: { added: number; removed: number };
+  pushed?: boolean;
   head?: string;
 }
 
@@ -123,6 +134,8 @@ interface Row {
   interrupted: number;
   older: number;
   detail: string | null;
+  leftover: string | null;
+  pushed: number | null;
   tokens: number | null;
   cost_usd: number | null;
   tests_passed: number | null;
@@ -135,7 +148,19 @@ interface Row {
 }
 
 const text = (s: string, max: number) => redactOutput(s).slice(0, max);
+/** What `keepWork` (coding-job.ts) says after the reason of a failure, to its end. */
+const LEFTOVER = /\s*(?:No uncommitted work was left \(|The work in progress (?:is|could not be) committed )[^]*$/;
+/** A run's last words and what was done with its leftover work, as two texts. */
+function parted(words: string | null | undefined): [detail: string | null, leftover: string | null] {
+  const left = LEFTOVER.exec(words ?? '');
+  const kept = (s: string | undefined) => (s && text(s, DETAIL)) || null;
+  return [kept(left ? words!.slice(0, left.index) : (words ?? undefined)), kept(left?.[0].trim())];
+}
+/** A receipt's detail, cut at 600 characters before NERV hid anything in it: a token cut there does not look like one. */
+const receiptText = (s: string | null) => (s && s.length >= DETAIL ? s.replace(/\s*\S+$/, '') : s);
 const cursorOf = (r: { started: string; jobId: string }) => `${r.started}~${r.jobId}`;
+/** The newest run of a job. */
+const NEWEST = 'FROM coding_runs WHERE job_id = ? ORDER BY started DESC, run_id DESC LIMIT 1';
 const CURSOR = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)~([a-z0-9][a-z0-9-]{0,80})$/;
 
 export class CodingJobHistory {
@@ -153,8 +178,8 @@ export class CodingJobHistory {
     this.db
       .prepare(
         'INSERT OR REPLACE INTO coding_runs(run_id, job_id, repo_id, agent, model, billing, step_id, title, queue, lane, ' +
-          'actor, started, state, result, pr, pr_url) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, max(pr), max(pr_url) ' +
-          'FROM coding_runs WHERE job_id = ?',
+          'actor, started, state, result, pr, pr_url) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ' +
+          `(SELECT pr ${NEWEST}), (SELECT pr_url ${NEWEST}))`,
       )
       .run(
         run.jobId,
@@ -172,20 +197,21 @@ export class CodingJobHistory {
         'running',
         'running',
         run.worktreeJob,
+        run.worktreeJob,
       );
   }
 
   end(runId: string, end: CodingRunEnd, now = new Date()): void {
     this.db
       .prepare(
-        'UPDATE coding_runs SET state = ?, result = ?, ended = ?, detail = ?, tokens = ?, cost_usd = ?, tests_passed = ?, ' +
-          'tests_failed = ?, files_changed = ?, lines_added = ?, lines_removed = ?, head = ? WHERE run_id = ?',
+        'UPDATE coding_runs SET state = ?, result = ?, ended = ?, detail = ?, leftover = ?, tokens = ?, cost_usd = ?, tests_passed = ?, ' +
+          'tests_failed = ?, files_changed = ?, lines_added = ?, lines_removed = ?, pushed = ?, head = ? WHERE run_id = ?',
       )
       .run(
         end.state,
         end.result,
         now.toISOString(),
-        end.detail ? text(end.detail, DETAIL) : null,
+        ...parted(end.detail),
         // A runner that reports no tokens or cost says 0.
         end.tokens || null,
         end.costUsd || null,
@@ -194,6 +220,7 @@ export class CodingJobHistory {
         end.filesChanged ?? null,
         end.lines?.added ?? null,
         end.lines?.removed ?? null,
+        end.pushed === undefined ? null : Number(end.pushed),
         end.head ?? null,
         runId,
       );
@@ -208,9 +235,13 @@ export class CodingJobHistory {
     return row?.head;
   }
 
-  /** The PR NERV opened on a job's branch: every run so far worked on it. */
+  /** The PR NERV opened on a job's branch: the newest run's, and that of the runs before that had none. */
   prOpened(jobId: string, pr: number, prUrl: string): void {
-    this.db.prepare('UPDATE coding_runs SET pr = ?, pr_url = ? WHERE job_id = ?').run(pr, prUrl, jobId);
+    this.db
+      .prepare(
+        `UPDATE coding_runs SET pr = ?, pr_url = ? WHERE job_id = ? AND (pr IS NULL OR run_id = (SELECT run_id ${NEWEST}))`,
+      )
+      .run(pr, prUrl, jobId, jobId);
   }
 
   /** Writes a run's actions and output as they grow: `flush` writes what changed since the last one. */
@@ -270,12 +301,12 @@ export class CodingJobHistory {
     const log = (this.db.prepare('SELECT output, offset FROM coding_run_logs WHERE run_id = ?').get(runId) as
       { output: string; offset: number } | undefined) ?? { output: '', offset: 0 };
     const start = log.offset - log.output.length;
-    return {
+    return outputPart({
       text: log.output.slice(Math.max(0, after - start)),
       offset: log.offset,
       truncated: after < start,
       done: true,
-    };
+    });
   }
 
   /** The newest runs, for the list of jobs: without what they came to, so that twenty fit in one answer. */
@@ -283,7 +314,7 @@ export class CodingJobHistory {
     const rows = this.db
       .prepare('SELECT * FROM coding_runs ORDER BY started DESC, run_id DESC LIMIT ?')
       .all(limit) as unknown as Row[];
-    return rows.map((r) => this.toRun({ ...r, detail: null }));
+    return rows.map((r) => this.toRun({ ...r, detail: null, leftover: null }));
   }
 
   /** F-216-T08: a page of runs, newest first. */
@@ -340,9 +371,9 @@ export class CodingJobHistory {
       const came = fromReceipt(r.state);
       this.db
         .prepare(
-          'UPDATE coding_runs SET state = ?, result = ?, interrupted = ?, ended = ?, detail = ? WHERE run_id = ?',
+          'UPDATE coding_runs SET state = ?, result = ?, interrupted = ?, ended = ?, detail = ?, leftover = ? WHERE run_id = ?',
         )
-        .run(came.state, came.result, came.interrupted, r.ended, r.detail ? text(r.detail, DETAIL) : null, r.run_id);
+        .run(came.state, came.result, came.interrupted, r.ended, ...parted(receiptText(r.detail)), r.run_id);
     }
   }
 
@@ -374,6 +405,8 @@ export class CodingJobHistory {
       ...(r.queue === null ? {} : { queue: r.queue, ...this.batchOf(r.run_id) }),
       ...(r.lane ? { lane: r.lane } : {}),
       ...(r.detail ? { detail: r.detail } : {}),
+      ...(r.leftover ? { leftover: r.leftover } : {}),
+      ...(r.pushed === null ? {} : { pushed: !!r.pushed }),
       ...(r.tokens === null && r.cost_usd === null
         ? {}
         : { spend: { tokens: r.tokens ?? 0, costUsd: r.cost_usd ?? 0 } }),
@@ -447,7 +480,7 @@ export class CodingJobHistory {
     transaction(this.db, () => {
       const put = this.db.prepare(
         'INSERT OR IGNORE INTO coding_runs(run_id, job_id, repo_id, agent, model, step_id, queue, started, ended, state, ' +
-          'result, interrupted, older, detail, pr) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
+          'result, interrupted, older, detail, leftover, pr) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)',
       );
       for (const r of rows) {
         // A job's id is its step's (or `job`) and eight characters; a later run of it adds a suffix.
@@ -468,7 +501,7 @@ export class CodingJobHistory {
           came.state,
           came.result,
           came.interrupted,
-          r.detail ? text(r.detail, DETAIL) : null,
+          ...parted(receiptText(r.detail)),
           queue?.pr ?? null,
         );
       }
