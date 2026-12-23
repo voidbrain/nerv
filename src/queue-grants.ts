@@ -449,6 +449,14 @@ export class QueueGrants {
 
   /** A running job ends (the nervous process's job-end callback, or a start that threw). */
   endJob(jobId: string, state: 'ended' | 'failed', reason: string | null, now = new Date(), end: JobEnd = {}): void {
+    // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it.
+    if (end.cause === 'test-first' || end.cause === 'fix-missing')
+      this.db
+        .prepare(
+          "UPDATE queue_steps SET state = 'open', pr = NULL, note = NULL, updated = ? WHERE state = 'done' AND (queue, batch, step) IN " +
+            "(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ? AND state = 'running')",
+        )
+        .run(now.toISOString(), jobId);
     this.db
       .prepare(
         "UPDATE queue_jobs SET state = ?, reason = ?, ended = ?, cause = ?, reset_at = ? WHERE job_id = ? AND state = 'running'",

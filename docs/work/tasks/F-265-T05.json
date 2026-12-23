@@ -9,8 +9,10 @@
     "/apps, linked from the other pages, matches the approved drawing (docs/design/F-265) at 1440 px and 390 px with existing Bricks parts (bx-card, bx-badge, bx-button). No icon or name is written in the page: they come from the registration",
     "Compact as drawn: name and state on one line, what it is, one short muted line, buttons in one row at the bottom; about 118 px high at 1440 px and 90 px at 390 px, every card in a row the same height, 44 px touch targets on the phone. The compact, stretching card and the touch button come from Bricks (bricks:F-006-T27), never from styles of this page",
     "Open on an app that is off opens a NERV waiting page at the tap, so the browser does not block it, and that page goes on to the app once it answers or says why it did not; links carry no NERV token",
-    "A page note says that apps open on the Mac only; a card says it when its app also opens on the phone. Away from the Mac an app on a loopback address shows no Open; a website does. No address is served on Tailscale by this step",
-    "Italian and English, Plain and Eva, axe clean, no horizontal overflow at 320 px; browser tests first, and the side-by-side pictures with the drawing"
+    "A page note says that apps open on the Mac only; a card says it when its app also opens on the phone. Away from the Mac an app on a loopback address shows no Open; a website does. No address is served on Tailscale by this step. Known limit: on the Mac, Open shows for an app only when NERV is open at its loopback address (http://127.0.0.1:4317), not by its tailnet name; the page note says so, with the address, and a browser test covers both",
+    "Italian and English, Plain and Eva, axe clean, no horizontal overflow at 320 px; browser tests first, and the side-by-side pictures with the drawing",
+    "A website's card has what the approved drawing shows: F-265-T03's add-site keeps only a name and an address, so its icon and its line of text are settled here, with the command if they need the owner's words",
+    "After a Stop, and before the tap on Update, the page says the contract's line about a tab that still holds something unsaved (Update's words come with F-265-T07)"
   ],
   "dependsOn": [
     "F-265-T01",
@@ -20,7 +22,9 @@
   "resources": [
     "web/src/apps-page.ts",
     "web/src/app.ts",
+    "web/src/dashboard/shell.ts",
     "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
     "test/apps-page.browser.mjs"
   ],
   "capabilities": [

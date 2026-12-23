@@ -6,9 +6,12 @@
   "goal": "Recipe-card photos never load in the browser",
   "status": "planned",
   "acceptance": [
-    "A browser test opens a recipe card with a photo and the image loads (naturalWidth > 0) without putting the long-lived token in the address"
+    "A browser test opens a recipe card with a photo and the image loads (naturalWidth > 0) without putting the long-lived token in the address",
+    "2026-12-22 (review of #2416, whose code swapped the photo's address for a blob: one, so bx-surface refused the whole card): first 🧱 Bricks:F-091-T01 (bx-surface takes the image from the page, its address check unchanged). Then NERV fetches only addresses of the form /api/photos/<id> with the owner's token, supplies each image through that input, adds blob: to img-src only (src/server.ts), releases blob addresses it no longer shows, and never lets a slow card replace a newer one (as B-477). A test puts the result through the real bx-surface."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-091-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-555-T03",
+  "parent": "B-555",
+  "title": "Tell the owner too when one of NERV's own processes is still alive after an unfinished stop",
+  "goal": "NERV that is off after an update never stays unsaid",
+  "status": "planned",
+  "acceptance": [
+    "The stop of an update ends uncertain, the service manager has let NERV go, but one of NERV's own processes is still alive: the host then reports the runtime as unknown, not stopped, so today neither the result nor the Telegram notice says that NERV may be off. The owner gets an important notice that says exactly this, without calling NERV stopped",
+    "Test committed failing first, on the stand-in service"
+  ],
+  "dependsOn": [
+    "B-555-T02"
+  ],
+  "resources": [
+    "src/manual-update.ts",
+    "src/updater-notice.ts",
+    "test/update-start-again.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

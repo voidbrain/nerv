@@ -957,12 +957,24 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     );
   const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
   await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
-  await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+  // tools/worktree-sweep.mjs reads two logs: a `commit:` entry in the branch's tells that the job made commits, so its
+  // worktree goes once they are on main; the last HEAD move tells how long the worktree is idle. That one comes last: a
+  // stop before it leaves a worktree the sweep counts as active and keeps.
+  const message = made.stdout.trim() ? "commit: taken from the job's run" : 'reset: the run made no commit';
+  await run(['update-ref', '-m', message, `refs/heads/${branch}`, head], repoEnv);
+  mkdirSync(join(admin, 'logs'));
+  const now = Math.floor(Date.now() / 1000);
+  writeFileSync(
+    join(admin, 'logs', 'HEAD'),
+    `${head} ${head} NERV <nerv@localhost> ${now} +0000\treset: the run ended\n`,
+    { flag: 'wx' },
+  );
   return note;
 }
 
@@ -2107,13 +2119,32 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
 const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /** B-476-T01: records and prose, which may go in either commit. */
 const NOT_SOURCE = /^docs\/|\.md$/;
+/** B-551-T01: the backlog's own files and the changelog, never a fix; a guide or another document can be one. */
+const RECORD_FILE = /^docs\/(work|archive)\/|^docs\/BACKLOG\.md$|^changelog\/|(^|\/)CHANGELOG\.md$/;
+
+/**
+ * B-551-T01: whether a step's `resources` say its task is only a test (a flaky test made steady, a missing test
+ * added): they name a test, and nothing but tests, records and generated files.
+ */
+export function isTestOnlyStep(resources: readonly string[]): boolean {
+  return (
+    resources.some((r) => TEST_FILE.test(r)) &&
+    resources.every((r) => TEST_FILE.test(r) || RECORD_FILE.test(r) || r.startsWith('generated:'))
+  );
+}
 
 /**
  * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
- * before the first one that changes source must change a test (that commit changes no source, being before it). A
- * branch with no source change is not refused. Git runs in the repository's own checkout, as jobBranchCommits does.
+ * before the first one that changes source must change a test (that commit changes no source, being before it).
+ * B-551-T01: a branch that changes a test and otherwise only records holds no fix, so it is refused too, unless the
+ * step is only a test (`testOnly`). A branch with no test and no source is not refused. Git runs in the repository's
+ * own checkout, as jobBranchCommits does.
  */
-export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): string | null {
+export function testFirstRefusal(
+  repo: AllowedCodingRepo,
+  branch: string,
+  testOnly = false,
+): { cause: 'test-first' | 'fix-missing'; reason: string } | null {
   const { base, head } = jobBranchCommits(repo, branch);
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const run = (args: string[]) =>
@@ -2126,12 +2157,23 @@ export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): strin
     .split('\n')
     .filter(Boolean);
   let testSeen = false;
+  let fixSeen = false;
   for (const sha of commits) {
     const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
     const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
     if (source && !testSeen)
-      return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
+      return {
+        cause: 'test-first',
+        reason: `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`,
+      };
     if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
+    if (files.some((f) => !TEST_FILE.test(f) && !RECORD_FILE.test(f))) fixSeen = true;
   }
+  if (testSeen && !fixSeen && !testOnly)
+    return {
+      cause: 'fix-missing',
+      reason:
+        'its branch holds only the failing test, the fix is missing. The fix is part of this step: commit the failing test alone first, then the fix.',
+    };
   return null;
 }

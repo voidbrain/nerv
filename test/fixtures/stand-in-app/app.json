@@ -1,0 +1,12 @@
+{
+  "contract": 1,
+  "id": "standin",
+  "name": "Stand-in",
+  "icon": "🧪",
+  "what": { "en": "An invented app for tests", "it": "Un'app inventata per le prove" },
+  "version": "1.2.0",
+  "source": { "checkout": "/invented/stand-in", "commit": "0123456789abcdef0123456789abcdef01234567" },
+  "address": "http://127.0.0.1:4390",
+  "runs": "on-demand",
+  "data": "own"
+}
