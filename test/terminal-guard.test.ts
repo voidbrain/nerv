@@ -264,13 +264,21 @@ test("Codex's window writes in no other repository's git data", mac, (t) => {
   const p = place(t);
   const other = p.at('code/other');
   execFileSync('git', ['init', '-q', '-b', 'main', other]);
+  p.git(other, 'commit', '-q', '--allow-empty', '-m', 'one');
+  // In the temporary folder, where Codex writes, a worktree of that repository still cannot be pointed elsewhere.
+  const temporary = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-guard-tree-')));
+  t.after(() => rmSync(temporary, { recursive: true, force: true }));
+  const loose = join(temporary, 'loose');
+  p.git(other, 'worktree', 'add', '-q', '--no-track', '-b', 'loose', loose);
   const guard = terminalGuard(() => ({ ...p.places, primaries: [...p.places.primaries, other] }), p.at('codex'))!;
   const tree = p.at('code/relay.worktrees/fix');
-  for (const [repo, ok] of [
-    [p.at('code/relay'), true],
-    [other, false],
+  for (const [file, ok] of [
+    [join(p.at('code/relay'), '.git/objects/made'), true],
+    [join(other, '.git/objects/made'), false],
+    [join(loose, 'made'), true],
+    [join(loose, '.git'), false],
   ] as const) {
-    const line = `echo x > ${repo}/.git/objects/made`;
+    const line = `echo x > ${file}`;
     const [command, ...args] = guard.codex(tree, p.at('code/relay'), ['/bin/sh', '-c', line]);
     assert.equal(spawnSync(command!, args, { cwd: tree }).status === 0, ok, line);
   }
