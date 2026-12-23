@@ -275,6 +275,21 @@ test('no terminal opens without the guard of the protected folders, or without n
   assert.equal((await b.call('GET', '/api/terminals', b.session)).body.off, null);
 });
 
+test('a guard that fails takes no place and writes no opening', async (t) => {
+  let fails = true;
+  const b = await base(t, {
+    guard: (command) => {
+      if (fails) throw new Error('No profile.');
+      return command;
+    },
+  });
+  for (let i = 0; i < MAX_TERMINALS; i++)
+    assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 503);
+  assert.equal(b.store.ledger.sorties(10).length, 0);
+  fails = false;
+  assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 201);
+});
+
 test('at most eight terminals, counted while they open too', async (t) => {
   const b = await base(t);
   const all = await Promise.all(

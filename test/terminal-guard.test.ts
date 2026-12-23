@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GUARDED_GIT, guardProfile, mainMoved, mainRefs, terminalGuard } from '../src/terminal-guard.ts';
+import { GUARDED_GIT, mainMoved, mainRefs, terminalGuard } from '../src/terminal-guard.ts';
 
 const mac = { skip: process.platform === 'darwin' ? false : 'the guard is a macOS sandbox' };
 const env = {
@@ -68,6 +68,11 @@ const PROTECTED: [string, string][] = [
     'its main',
     'git -C PRIMARY update-ref refs/heads/main refs/heads/fix~0 && git -C PRIMARY commit -q --allow-empty -m x',
   ],
+  [
+    'its main, by a prepared folder of branches',
+    'mkdir n && printf %040d 1 > n/main && mv PRIMARY/.git/refs/heads PRIMARY/.git/refs/h2 && mv n PRIMARY/.git/refs/heads',
+  ],
+  ['its refs, moved away', 'mv PRIMARY/.git/refs PRIMARY/.git/objects/refs'],
   ['the folder above it, moved away', 'mv CODE CODE-2'],
   ['a file reached through a link', 'ln -s PRIMARY/a.txt link-to-it && echo x > link-to-it'],
   ['a file reached through a hard link', 'ln PRIMARY/a.txt hard && echo x > hard'],
@@ -234,10 +239,68 @@ test('without the macOS sandbox there is no guard, so no terminal and no Codex c
   );
 });
 
-test('a folder name cannot add a rule to the profile', () => {
-  for (const bad of ['/a")(allow file-write* (subpath "/', '/a\\', '/a\nb'])
-    assert.throws(() => guardProfile({ installs: [bad], data: '/invented', primaries: [] }), /cannot hold/);
+// Requirement changed 2026-12-23: such a name was refused, and one worktree with a quote in its name closed every terminal.
+for (const name of ['a"b', 'a\\', 'a\nb', 'a")(allow file-write* (subpath "'])
+  test(`a folder's name neither adds a rule nor closes the terminals: ${JSON.stringify(name)}`, mac, (t) => {
+    const p = place(t);
+    const tree = p.at('code/relay.worktrees', name);
+    p.git(p.at('code/relay'), 'worktree', 'add', '-q', '--no-track', '-b', 'odd', tree);
+    const install = p.at('home', name);
+    mkdirSync(install);
+    const guard = terminalGuard(() => ({ ...p.places, installs: [install] }), p.at('codex'))!;
+    const write = (path: string) => {
+      const [command, ...args] = guard.shell(['/bin/sh', '-c', 'echo x > "$1"', 'sh', path]);
+      return spawnSync(command!, args, { encoding: 'utf8' }).status;
+    };
+    const before = readFileSync(join(tree, '.git'), 'utf8');
+    assert.equal(write(p.at('home/free')), 0, 'the terminal works');
+    assert.equal(write(join(tree, 'free')), 0, 'and in that worktree too');
+    assert.notEqual(write(join(install, 'new')), 0, 'the folder with that name is protected');
+    assert.notEqual(write(join(tree, '.git')), 0, 'and so is what ties that worktree to its repository');
+    assert.equal(readFileSync(join(tree, '.git'), 'utf8'), before);
+  });
+
+test("Codex's window writes in no other repository's git data", mac, (t) => {
+  const p = place(t);
+  const other = p.at('code/other');
+  execFileSync('git', ['init', '-q', '-b', 'main', other]);
+  const guard = terminalGuard(() => ({ ...p.places, primaries: [...p.places.primaries, other] }), p.at('codex'))!;
+  const tree = p.at('code/relay.worktrees/fix');
+  for (const [repo, ok] of [
+    [p.at('code/relay'), true],
+    [other, false],
+  ] as const) {
+    const line = `echo x > ${repo}/.git/objects/made`;
+    const [command, ...args] = guard.codex(tree, p.at('code/relay'), ['/bin/sh', '-c', line]);
+    assert.equal(spawnSync(command!, args, { cwd: tree }).status === 0, ok, line);
+  }
 });
+
+for (const who of ['sh', 'codex'] as const)
+  test(
+    `no signal leaves ${who === 'sh' ? 'a terminal' : "Codex's window"}; its own jobs can be ended`,
+    mac,
+    async (t) => {
+      const p = place(t);
+      // It stands for NERV's service: at SIGUSR1 Node opens its debugger, and whoever connects runs code there.
+      const service = spawn(process.execPath, [
+        '--inspect-port=0',
+        '-e',
+        "setInterval(() => {}, 1e3); console.log('up')",
+      ]);
+      let said = '';
+      service.stderr.on('data', (d) => (said += d));
+      t.after(() => service.kill('SIGKILL'));
+      await once(service.stdout, 'data');
+      for (const signal of ['0', 'USR1', 'TERM', 'KILL'])
+        assert.notEqual(p[who](`/bin/kill -${signal} ${service.pid}`).status, 0, signal);
+      await new Promise((done) => setTimeout(done, 500));
+      assert.equal(service.exitCode ?? service.signalCode, null, 'it runs on');
+      assert.equal(said, '', 'and opened no debugger');
+      const own = p[who]('sleep 60 & /bin/kill $!; wait $!');
+      assert.equal(own.status, 128 + 15, own.stderr);
+    },
+  );
 
 test('main moved by hand in packed-refs is noticed; a pull done elsewhere is not a warning', mac, async (t) => {
   const p = place(t);
