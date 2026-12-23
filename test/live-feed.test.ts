@@ -465,6 +465,63 @@ test('B-436-T06: a write is never repeated by itself, and a sign-out ends the wa
   assert.equal(read.session.waiting(), false);
 });
 
+test('B-436-T07: a read the service gave up on after 5 s is asked again by the page; a write is not', async () => {
+  const store = new Store(':memory:');
+  let late = 0;
+  const giveUp = async () => {
+    if (late-- > 0) throw new RpcFault(-32001, 'nervous modules timed out after 5000 ms; outcome may be unknown.');
+    return [];
+  };
+  const token = 'f'.repeat(32);
+  const server = makeServer(Object.assign(store, { modules: giveUp, setModule: giveUp }), token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  let asked = 0;
+  const session = new Session(
+    deps({ fetch: (input, init) => (asked++, fetch(origin + String(input), init)), pause: async () => {} }),
+  );
+  try {
+    await session.signIn(token);
+    late = 2;
+    assert.deepEqual(await session.request('modules'), { modules: [] });
+    assert.equal(asked, 3);
+    late = 1;
+    await assert.rejects(
+      session.request('modules/x', { method: 'PUT', body: '{"on":true}' }),
+      (e) => e instanceof RequestError && e.status === 400 && /outcome may be unknown/.test(e.message),
+    );
+    assert.equal(asked, 4);
+    late = 99;
+    await assert.rejects(
+      session.request('modules'),
+      (e) => e instanceof RequestError && e.status === 503 && e.message === 'NERV did not answer in time.',
+    );
+    assert.equal(asked, 10, 'the first read and five more');
+    assert.equal(session.waiting(), false);
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  }
+});
+
+test('B-436-T07 review: once a read was late, a full queue counts too, so the read ends', async () => {
+  let asked = 0;
+  const session = new Session(
+    deps({
+      fetch: async () =>
+        new Response(JSON.stringify({ error: 'x', waiting: true, ...(++asked === 1 ? { late: true } : {}) }), {
+          status: 503,
+        }),
+      pause: async () => {
+        if (asked > 50) throw new Error('it never ends');
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  await assert.rejects(session.request('modules'), /NERV did not answer in time\./);
+  assert.equal(asked, 6);
+});
+
 test('B-436-T06 review: a new sign-in never joins a read that waits for the old one', async () => {
   let full = true;
   const session: Session = new Session(

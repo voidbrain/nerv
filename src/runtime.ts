@@ -1,3 +1,5 @@
+import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
+import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
@@ -22,6 +24,7 @@ import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
 import { ProcessClient } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
@@ -254,6 +257,8 @@ export class Runtime implements StoreApi {
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
       freeGB?: () => number;
+      /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
+      modelsApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
     } = {},
@@ -277,7 +282,13 @@ export class Runtime implements StoreApi {
       'nervous',
       test.rpcTimeoutMs,
     );
-    this.brain = new ProcessClient(brainEntry, home ? [home] : [], 'brain', 1500);
+    this.brain = new ProcessClient(
+      brainEntry,
+      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
+      'brain',
+      1500,
+    );
+    if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
@@ -458,6 +469,9 @@ export class Runtime implements StoreApi {
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
   }
+  async unreadDeliveries(ids: string[]) {
+    return (await this.nervous.call('deliveries.unread', { ids })) as string[];
+  }
   async pushStatus() {
     return (await this.nervous.call('push.status')) as { subscribed: boolean; count: number };
   }
@@ -475,8 +489,12 @@ export class Runtime implements StoreApi {
   async pendingApprovalIds(ids: string[]) {
     return (await this.nervous.call('approvals.pendingIds', { ids })) as string[];
   }
-  async approvals(limit = 5) {
-    return (await this.nervous.call('approvals.pending', { limit })) as Approval[];
+  /** F-249-T03: these cards wait for the morning, and their time counts from then. */
+  async holdApprovals(ids: string[]) {
+    await this.nervous.call('approvals.hold', { ids });
+  }
+  async approvals(limit = 5, offset = 0) {
+    return (await this.nervous.call('approvals.pending', { limit, offset })) as Approval[];
   }
   async batteryCards() {
     return (await this.nervous.call('batteries.cards', {})) as ReturnType<import('./store.ts').Store['batteryCards']>;
@@ -517,6 +535,15 @@ export class Runtime implements StoreApi {
       // Resume the sorties waiting on this card even when the call timed out or failed.
       this.approvalsController.sweepIfResuming();
     }
+  }
+  /** F-257-T01: sends a failed sortie's action again on a new card; null for an unknown ID. */
+  async retrySortie(id: string) {
+    // A browser click is bound to the open tab first: as long as any action may take.
+    return (await this.nervous.call(
+      'sorties.retry',
+      { id },
+      gateCallTimeoutMs('browser.click'),
+    )) as RetriedSortie | null;
   }
   /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
   async spear(id: string, reason: string) {
@@ -730,6 +757,7 @@ export class Runtime implements StoreApi {
     message: string,
     conversation: string | undefined,
     forwarding: (base: { id: string; name: string }) => Promise<void>,
+    about?: string,
   ) => Promise<ChatReply | undefined>;
   /** Forwarding to the main base (F-036); `forwarding(base)` is called just before the request goes, so this base records it (F-051). */
   setDispatch(
@@ -737,6 +765,7 @@ export class Runtime implements StoreApi {
       message: string,
       conversation: string | undefined,
       forwarding: (base: { id: string; name: string }) => Promise<void>,
+      about?: string,
     ) => Promise<ChatReply | undefined>,
   ) {
     this.dispatch = fn;
@@ -776,12 +805,14 @@ export class Runtime implements StoreApi {
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
       getDispatch: () => this.dispatch,
+      peerHasFeature: (id, feature) => this.peerHasFeature(id, feature),
       bases: () => this.bases(),
       baseHealth: () => this.baseHealth(),
       channelState: () => this.channelState(),
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
-      notice: (message) => this.notice(message, { level: 'important' }),
+      // A cooking timer the owner set.
+      notice: (message) => this.notice(message, { level: 'urgent' }),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -801,9 +832,18 @@ export class Runtime implements StoreApi {
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
       quoted?: boolean;
+      about?: string;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
+  }
+  /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
+  async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
+    const turns = (await this.nervous.call('misato.context', { conversation })) as {
+      request: string;
+      reply?: string;
+    }[];
+    return turns.map(({ request, reply }) => ({ request, ...(reply ? { reply } : {}) }));
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
@@ -871,6 +911,7 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
     },
@@ -955,6 +996,43 @@ export class Runtime implements StoreApi {
         this.nervous.call('alerts.ingest', { instance: server, ...read, language: readConfig(home).language }),
     });
     this.alertPoller.start(everyMs);
+  }
+  private modelTimer?: NodeJS.Timeout;
+  /** F-259-T03: the Claude models are read about once a day (looked at every hour); a failure keeps the last list. */
+  startModelDiscovery(everyMs = 3_600_000): void {
+    const home = this.home;
+    if (!home || this.modelTimer) return;
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await refreshClaudeModels({
+          home,
+          now: new Date(),
+          language: readConfig(home).language,
+          notice: (message) =>
+            this.notice(message).catch((e: unknown) =>
+              console.error(
+                `Claude model list saved, but its notice of a new model failed (nerv models shows it): ${e instanceof Error ? e.message : 'unknown'}`,
+              ),
+            ),
+          list: async () =>
+            ((await this.brain.call('models.discover', {}, 40_000)) as { models: ListedModel[] | null }).models,
+        });
+      } catch (e) {
+        console.error(
+          `Claude model list not updated, the last one stays: ${e instanceof Error ? e.message : 'unknown'}`,
+        );
+      } finally {
+        busy = false;
+      }
+    };
+    this.modelTimer = setInterval(() => void tick(), everyMs);
+    void tick();
+  }
+  modelLists(): ModelLists {
+    return this.home ? readModelLists(this.home) : {};
   }
   /** F-147: the coordinator's live index for the dashboard card, through the read grants and the tools process. */
   modules(): Promise<ModuleRow[]> {
@@ -1559,7 +1637,7 @@ export class Runtime implements StoreApi {
     timeZone: 'Europe/Rome',
     channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
   };
-  /** B-446-T01: NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
+  /** NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
   quietHours(now = new Date()): boolean {
     return watchQuiet(
       now,
@@ -2296,6 +2374,7 @@ export class Runtime implements StoreApi {
       this.workshopViewStore = undefined;
       this.requestQueue.close();
       this.alertPoller?.stop();
+      if (this.modelTimer) clearInterval(this.modelTimer);
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();
       this.approvalsController.stopTimers();

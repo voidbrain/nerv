@@ -3,7 +3,8 @@
  * with the forecast settings (F-170-T10); it stays a plan until 𖣂 NERV:F-185-T04 starts and stops agents. Plain
  * TypeScript.
  */
-import { CLOUD_MODELS, SDK_MODELS } from './cloud-models.ts';
+import { SDK_MODELS } from './cloud-models.ts';
+import { claudeModels, claudeShaped } from './runner-models.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
@@ -13,10 +14,9 @@ export type Runner = (typeof RUNNERS)[number];
 /**
  * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Codex lists the
  * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity lists its Gemini 4
- * tiers (owner 2026-12-13, F-185-T24). opencode-local lists its default alone until the owner names its models.
+ * tiers (owner 2026-12-13, F-185-T24). Claude's come from the Models API (F-259-T03). opencode-local lists its default alone until the owner names its models.
  */
-const MODELS: Record<Runner, readonly string[]> = {
-  claude: ['default', ...CLOUD_MODELS],
+const MODELS: Record<Exclude<Runner, 'claude'>, readonly string[]> = {
   // F-213-T04: "default" is Sonnet (the job's own default); Haiku for mechanical work.
   'claude-sdk': ['default', ...SDK_MODELS],
   // Hydrogen (fast), Neon (middle), Carbon (deep reasoning), each with the effort level the owner set (2026-12-13):
@@ -27,7 +27,7 @@ const MODELS: Record<Runner, readonly string[]> = {
 };
 
 export function runnerModels(runner: Runner): readonly string[] {
-  return MODELS[runner];
+  return runner === 'claude' ? ['default', ...claudeModels()] : MODELS[runner];
 }
 
 /** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
@@ -59,7 +59,10 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
     throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
   const runner = v.runner as Runner;
-  if (typeof v.model !== 'string' || !runnerModels(runner).includes(v.model))
+  // F-259-T03: config.json is read at every start: a name the list no longer has still reads, so NERV starts without it.
+  const accepted =
+    runnerModels(runner).includes(v.model as string) || (runner === 'claude' && claudeShaped(String(v.model)));
+  if (typeof v.model !== 'string' || !accepted)
     throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
   return { runner, model: v.model };
 }
@@ -163,7 +166,7 @@ const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number)
 
 const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify']);
 
-function parseRun(value: unknown): QueueRun {
+function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
     throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
@@ -175,7 +178,7 @@ function parseRun(value: unknown): QueueRun {
       runner,
       list: runnerModels(runner).join(', '),
     });
-  modelChoice(runner, [], v.model);
+  if (!(runner === 'claude' && kept.includes(v.model))) modelChoice(runner, [], v.model);
   if (v.start !== 'now' && !isTime(v.start))
     throw new QueueRunError('start', 'start is "now" or a time in epoch milliseconds.');
   const run: QueueRun = { runner, model: v.model, start: v.start };
@@ -230,11 +233,14 @@ function parseRun(value: unknown): QueueRun {
   }
   return run;
 }
-/** The saved runs, checked: at most {@link MAX_QUEUES}. */
-export function parseQueueRuns(value: unknown): QueueRun[] {
+/**
+ * The queue runs, checked: at most {@link MAX_QUEUES}. `kept` (F-259-T03): the Claude models the saved runs already
+ * name, which stay valid when the list no longer has them; any other must be on offer.
+ */
+export function parseQueueRuns(value: unknown, kept: readonly string[] = []): QueueRun[] {
   if (!Array.isArray(value) || value.length > MAX_QUEUES)
     throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
-  return value.map(parseRun);
+  return value.map((run) => parseRun(run, kept));
 }
 
 export interface RunSettings {
