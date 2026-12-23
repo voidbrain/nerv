@@ -3,6 +3,7 @@ import { queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import { CodingJobHistory, type CodingRunsQuery } from './coding-job-history.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
@@ -351,6 +352,8 @@ export class Store {
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
   codingAgentRunner?: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
   private codingJobsValue?: CodingJobs;
+  /** F-216-T08: one row a coding job's run, with what it came to. */
+  private codingHistory!: CodingJobHistory;
   /** F-090-T07: headless coding jobs over config.json codingRepos; results land in the inbox. Tests may assign one. */
   get codingJobs(): CodingJobs | undefined {
     if (this.codingJobsValue || !this.home) return this.codingJobsValue;
@@ -444,7 +447,9 @@ export class Store {
   jobPrOpened(branch: string, prUrl: string): void {
     const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
     const jobId = /^coding\/(.+)$/.exec(branch.trim())?.[1];
-    if (jobId && Number.isSafeInteger(pr) && pr > 0) this.queues().jobPr(jobId, pr);
+    if (!jobId || !Number.isSafeInteger(pr) || pr <= 0) return;
+    this.queues().jobPr(jobId, pr);
+    this.codingHistory.prOpened(jobId, pr, prUrl.trim());
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(
@@ -828,6 +833,11 @@ export class Store {
   codingJobList() {
     return this.codingJobs?.list() ?? [];
   }
+  /** F-216-T08: a page of the coding jobs NERV ever ran, newest first. */
+  codingRuns(query: CodingRunsQuery) {
+    const page = this.codingHistory.page(query);
+    return { ...page, runs: page.runs.map((r) => this.codingJobs?.marked(r) ?? r) };
+  }
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);
   }
@@ -1123,6 +1133,8 @@ export class Store {
       transaction(this.db, () => {
         new EvaJobs(this.db);
         this.queues();
+        // F-216-T06: after the receipts and queues it reads the older runs from.
+        this.codingHistory = new CodingJobHistory(this.db);
         void this.prThreads;
         void this.lander;
         void this.fpv.batteryStorageReminders;
@@ -2159,6 +2171,7 @@ export class Store {
   recoverQueues(now = new Date()): void {
     transaction(this.db, () => {
       new EvaJobs(this.db).recover(this.ledger, now);
+      this.codingHistory.settle();
       this.queues().grants.recover(now);
     });
   }

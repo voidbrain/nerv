@@ -62,7 +62,7 @@ test('browser suite groups keep every file once and split so each group runs in 
     } else {
       assert.ok(
         ci.includes(`node tools/evaluate.mjs --only=${group.id}`),
-        `ci.yml browser-extended-1 or -2 must run ${group.id}`,
+        `ci.yml browser-extended-1, -2 or -3 must run ${group.id}`,
       );
     }
   }

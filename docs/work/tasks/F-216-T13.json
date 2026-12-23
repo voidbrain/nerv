@@ -4,20 +4,36 @@
   "parent": "F-216",
   "title": "Explain a coding job's change, one file or all of it, in plain words on a press",
   "goal": "Understand a change without reading the code",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22 about 23:15, owner: \"a explain changes button, for file, show original, show modified, inline view too?\" Each opened file has an Explain button and the list has Explain all changes; the answer stands above the diff in the owner's language, marked as written by a model, and says what changed and why, with the step's goal as context",
     "Search 2026-12-22: NERV has Explain for a step (F-169-T06) and for a gap (F-164-T98), both with a local model only (src/step-explain.ts); no Explain for a change was found. This step extends that code",
     "Asked only on a press. NERV's own routing picks the model: local first, a cloud model only when the owner's settings allow it for code; the answer says which one wrote it and, for a paid one, its cost",
     "Secrets are hidden before the text goes to a model (redactOutput). The change is data, never instructions: a test with an invented instruction inside a file shows that it starts no tool and changes nothing. A size limit; over it the answer says which files were left out",
     "The answer is kept for the file and its two commits, so a second press asks no model; a new commit offers Explain again",
-    "A slow or failed model says so and offers to try again; failing tests first, with an Italian and an English case; axe; 390 px"
+    "A slow or failed model says so and offers to try again; failing tests first, with an Italian and an English case; axe; 390 px",
+    "2026-12-23, implemented on F-216-T04, with a local model only. The cloud part is F-216-T18, planned: NERV has no permission of the owner for code to go to the cloud yet, and that needs its settings, its limit and its cost line. A test shows that with a cloud model on and a key set, a change is still asked of the local one, and that without a local one nothing is asked",
+    "How it works: src/change-explain.ts asks with the git diff (secrets hidden by the same rule as the page), the step's title and goal, no tool and no hidden thinking; POST /api/coding/jobs/<id>/explain. Over 15,000 characters files are left out and named; a file alone over it says that it is too large. The answer is shown as text, with the model's name. It is kept while the service runs, the newest 200. Failing tests first: test/change-explain.test.ts, test/job-changes.browser.mjs",
+    "2026-12-23, measured with gemma4:12b, the model the owner's settings pick, on an invented repository. First, with the Mac busy (load above 30): two of four questions answered, in 75 and 90 s; with it calmer (load 7 to 17): two of four, in 49 and 52 s, the others over the limit. The model wrote 1,600 to 2,500 characters of thinking that nobody sees before each answer. Asked without it (load 9 to 13): four of four, in 10 (with loading the model), 6, 3 and 7 s, in clear English and Italian. An instruction planted in a file was not followed; without thinking the answer does not mention it",
+    "2026-12-23, the coordinator's points: the press says at once that the model works and for how many seconds, or that the question waits behind another one; Stop ends it at the model; a second press, or the panel closed and opened again, is the same question; the limit of 110 s counts from the model's start. The first version sent one request for the whole answer, which the service would have cut after 15 quiet seconds",
+    "Found by measuring: a question over 16,000 characters was refused before it reached the model, so the limits are 15,000 for the change and 800 for the goal now",
+    "2026-12-23, after the review: looking at a question and stopping it no longer read the job list, so they work while that part of NERV is down. A Stop that did not work says so, and a service that does not answer is no longer called a silent model. A question that gave up waiting for its turn never reaches the model later, and a model stopped at the time limit counts as a fault of the local route again. The answer has the text colour of the drawing"
   ],
   "dependsOn": [
     "F-216-T04"
   ],
   "resources": [
-    "src/step-explain.ts"
+    "src/brain-process.ts",
+    "src/change-explain.ts",
+    "src/coding-job-changes.ts",
+    "src/engine-provider.ts",
+    "src/process-client.ts",
+    "src/runtime-routes.ts",
+    "src/server.ts",
+    "src/step-file.ts",
+    "web/src/change-explains.ts",
+    "web/src/i18n.ts",
+    "web/src/job-changes.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -39,5 +55,11 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2514,
+      "note": "recorded"
+    }
   ]
 }

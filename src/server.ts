@@ -36,6 +36,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { codingRunsQuery } from './coding-job-history.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { validCodingJobId } from './coding-job-view.ts';
 import { parseRunnerEvents } from './job-events.ts';
@@ -309,6 +310,7 @@ export function makeServer(
           '.html': 'text/html; charset=utf-8',
           '.js': 'text/javascript; charset=utf-8',
           '.css': 'text/css; charset=utf-8',
+          '.ttf': 'font/ttf',
           '.svg': 'image/svg+xml',
           '.png': 'image/png',
           '.ico': 'image/x-icon',
@@ -1552,6 +1554,18 @@ export function makeServer(
             ...(store.outsideAgentJobs?.() ?? []),
           ],
         });
+      } else if (req.method === 'GET' && path === '/api/coding/runs') {
+        // F-216-T08: every run NERV keeps, a page at a time, newest first, with search and filters.
+        let query: ReturnType<typeof codingRunsQuery> | undefined;
+        try {
+          query = codingRunsQuery(url.searchParams);
+        } catch (e) {
+          reply(400, { error: (e as Error).message });
+        }
+        if (query) {
+          if (store.codingRuns) reply(200, await store.codingRuns(query));
+          else reply(503, { error: 'Coding jobs unavailable.' });
+        }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
         // F-216-T02: and its actions, all that are kept on connect, then each new or changed one.
@@ -1626,6 +1640,32 @@ export function makeServer(
             clearInterval(timer);
             outputStreams--;
           });
+        }
+      } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/changes(\/\d{1,6})?$/.test(path)) {
+        // F-216-T04: a job's changed files, then one of them, by its place in that list, as its two texts.
+        const [, , , , id, , n] = path.split('/');
+        const jobId = decodeURIComponent(id!);
+        const head = url.searchParams.get('head') ?? '';
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.codingJobChanges || !store.codingJobFile) reply(503, { error: 'Coding jobs unavailable.' });
+        else if (n === undefined) {
+          const changes = await store.codingJobChanges(jobId);
+          reply(changes ? 200 : 404, changes ?? { error: 'No such coding job.' });
+        } else if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head)) reply(400, { error: 'head must be a full commit.' });
+        else {
+          const file = await store.codingJobFile(jobId, head, Number(n));
+          if (file === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
+          else reply(file ? 200 : 404, file ?? { error: 'No such changed file.' });
+        }
+      } else if (req.method === 'POST' && /^\/api\/coding\/jobs\/[^/]+\/explain$/.test(path)) {
+        // F-216-T13: what a job's change does, in plain words from a local model; it reads only.
+        const jobId = decodeURIComponent(path.split('/')[4]!);
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.explainCodingJob) reply(503, { error: 'Coding jobs unavailable.' });
+        else {
+          const answer = await store.explainCodingJob(jobId, await body(req, 2000));
+          if (answer === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
+          else reply(answer ? 200 : 404, answer ?? { error: 'No such coding job.' });
         }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+$/.test(path)) {
         // F-090-T11: read-only job view data (PR, checks, comments, diff, rendered docs, file tree).

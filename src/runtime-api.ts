@@ -534,6 +534,10 @@ export interface StoreApi {
   /** F-090-T10: the newest coding jobs this service ran. */
   codingJobList?():
     import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;
+  /** F-216-T08: a page of every coding job's runs, newest first. */
+  codingRuns?(
+    query: import('./coding-job-history.ts').CodingRunsQuery,
+  ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,
@@ -551,6 +555,18 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
+  codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
+  codingJobFile?(
+    jobId: string,
+    head: string,
+    n: number,
+  ): ReturnType<typeof import('./coding-job-changes.ts').readCodingJobFile>;
+  /** F-216-T13: what a job's change, or one file of it, does, in plain words from a local model. */
+  explainCodingJob?(
+    jobId: string,
+    input: unknown,
+  ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */

@@ -1901,9 +1901,9 @@ function executeRaw(
       return out;
     }
     case 'coding.stop_job': {
-      only(args, ['jobId']);
+      only(args, ['jobId', 'runId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.stop(text(args, 'jobId'));
+      return backend.codingJobs.stop(text(args, 'jobId'), args.runId === undefined ? undefined : text(args, 'runId'));
     }
     case 'coding.followup_job': {
       only(args, ['jobId', 'prompt']);

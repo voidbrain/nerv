@@ -48,7 +48,7 @@ import { parsePrices, type Price, type UsageObservation } from './model-usage.ts
 import type { ProcessClient } from './process-client.ts';
 import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
-import { RpcFault, type Method } from './rpc.ts';
+import { RpcFault, type Method, type ModelCall } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
@@ -61,6 +61,8 @@ export async function callModelWithUsage(options: {
   method: Method;
   params: Record<string, unknown>;
   timeoutMs: number;
+  /** F-216-T13: for a caller that follows its call. */
+  model?: ModelCall;
   onPromptMetrics?: (metrics: PromptMetrics) => void;
   /** F-211-T03: what the route reported for this call (tokens among it), for the step that logs it. */
   onUsage?: (observation: UsageObservation | null) => void;
@@ -77,6 +79,7 @@ export async function callModelWithUsage(options: {
     options.method,
     { ...options.params, cloudSpend, codingLeases },
     options.timeoutMs,
+    options.model,
   )) as {
     value?: unknown;
     failure?: string;
