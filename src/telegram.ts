@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
-import { refusalLog } from './refusal-log.ts';
+import { isQueueRefusal, refusalLog } from './refusal-log.ts';
 import type { StoreApi } from './runtime.ts';
 import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -1145,11 +1145,15 @@ export class TelegramChannel {
     });
     return this.delivery;
   }
+  /** B-436-T04: outcomes the full or late process queue did not take, by inbox item: written on a later pass. */
+  private readonly unwritten = new Map<string, { outcome: 'sent' | 'failed'; reason?: string }>();
   /** F-124-T01: Telegram's part of the shared delivery state; never blocks or repeats a delivery when it cannot be written. */
   private async recordDelivery(id: string, outcome: 'sent' | 'failed', reason?: string): Promise<void> {
     try {
       await this.store.recordDelivery?.(id, 'telegram', outcome, reason);
+      this.unwritten.delete(id);
     } catch (e) {
+      if (isQueueRefusal(e)) this.unwritten.set(id, { outcome, ...(reason === undefined ? {} : { reason }) });
       this.refused('Telegram delivery state', e, 'not recorded');
     }
   }
@@ -1187,9 +1191,7 @@ export class TelegramChannel {
   private async deliverOnce(): Promise<void> {
     try {
       // F-249-T03: cards that cannot be read or sent never hold back a reminder or an alarm.
-      await this.deliverCards().catch((e: unknown) =>
-        this.log(`Telegram cards: ${e instanceof Error ? e.message : 'failed'}.`),
-      );
+      await this.deliverCards().catch((e: unknown) => this.refused('Telegram cards', e, 'failed'));
       for (;;) {
         const at = this.state.inbox ?? { sequence: 0 };
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
@@ -1250,6 +1252,11 @@ export class TelegramChannel {
         if (!page.items.length) break;
         this.state.inbox = page.next;
         this.save();
+      }
+      for (const [id, { outcome, reason }] of [...this.unwritten]) {
+        await this.recordDelivery(id, outcome, reason);
+        // The fallback hands out again what has no outcome, so it waits until each one is written.
+        if (this.unwritten.has(id)) return;
       }
       await this.pushFallback();
     } catch (e) {

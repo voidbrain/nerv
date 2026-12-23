@@ -1,3 +1,5 @@
+import { RpcFault } from './rpc.ts';
+
 /**
  * B-436-T04: a call the nervous process refused ("Process queue is full.", -32004) or answered late (-32001) is retried
  * on the caller's next pass; its log line is written at most once a minute per call kind, saying how many more came
@@ -6,10 +8,7 @@
 const EVERY_MS = 60_000;
 
 export function isQueueRefusal(e: unknown): boolean {
-  const code = (e as { code?: unknown } | null)?.code;
-  if (code === -32004 || code === -32001) return true;
-  const message = e instanceof Error ? e.message : '';
-  return /Process queue is full|timed out after \d+ ms; outcome may be unknown/.test(message);
+  return e instanceof RpcFault && (e.code === -32004 || e.code === -32001);
 }
 
 export function refusalLog(
@@ -18,7 +17,7 @@ export function refusalLog(
 ): (kind: string, e: unknown, fallback: string) => void {
   const last = new Map<string, { atMs: number; quiet: number }>();
   return (kind, e, fallback) => {
-    const reason = e instanceof Error ? e.message : fallback;
+    const reason = e instanceof Error ? e.message.replace(/\.$/, '') : fallback;
     if (!isQueueRefusal(e)) return log(`${kind}: ${reason}.`);
     const at = now();
     const seen = last.get(kind);

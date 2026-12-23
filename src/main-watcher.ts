@@ -52,12 +52,18 @@ export class MainWatcher {
     if (this.told && this.told.main !== main.id) this.told = undefined;
     if (heard) {
       if (!this.told) return;
-      const since = this.told.since;
+      const told = this.told;
       this.told = undefined;
-      await this.options.notify(
-        WORDS[language].back(main.label, minutes(now.getTime() - Date.parse(since), language)),
-        'info',
-      );
+      try {
+        await this.options.notify(
+          WORDS[language].back(main.label, minutes(now.getTime() - Date.parse(told.since), language)),
+          'info',
+        );
+      } catch (e) {
+        // B-436-T04: not delivered: told again on the next round.
+        this.told = told;
+        throw e;
+      }
       return;
     }
     if (this.told || !lastHeard || now.getTime() - Date.parse(lastHeard) < this.options.limitMs) return;

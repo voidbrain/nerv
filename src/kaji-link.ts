@@ -1322,7 +1322,7 @@ export class KajiLink {
     try {
       return ((await this.call(peer, 'POST', '/kaji/relay', relay)) as { delivered?: boolean }).delivered === true;
     } catch (e) {
-      this.refused(`Kaji: relay to ${main} failed`, e, 'error');
+      this.log(`Kaji: relay to ${main} failed (${e instanceof Error ? e.message : 'error'}).`);
       return false;
     }
   }
