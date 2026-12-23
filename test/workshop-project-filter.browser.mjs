@@ -58,10 +58,16 @@ for (const [language, words] of /** @type {const} */ ([
         nodes: [
           ...Array.from({ length: 6 }, (_, i) => alpha(i + 1)),
           ...Array.from({ length: 6 }, (_, i) => beta(i + 1)),
-          // An alpha step waits on a beta step: a dependency line across the two projects.
-          alpha(7, { state: 'locked', dependsOn: ['beta:F-010-T01'] }),
+          // Alpha steps wait on a beta step: a dependency line across the two projects.
+          // More than one batch holds, so the other queue has some: the order of a queue says its own (🧱 Bricks
+          // B-106-T01), and only a batch of another queue has the line.
+          ...Array.from({ length: 24 }, (_, i) => alpha(i + 7, { state: 'locked', dependsOn: ['beta:F-010-T01'] })),
         ],
-        edges: [{ from: 'beta:F-010-T01', to: 'alpha:F-001-T07', kind: 'dependency' }],
+        edges: Array.from({ length: 24 }, (_, i) => ({
+          from: 'beta:F-010-T01',
+          to: `alpha:F-001-T${String(i + 7).padStart(2, '0')}`,
+          kind: 'dependency',
+        })),
         repos: [
           { id: 'alpha', emoji: '🪴', label: 'Alpha' },
           { id: 'beta', emoji: '🔔', label: 'Beta' },
@@ -86,7 +92,7 @@ for (const [language, words] of /** @type {const} */ ([
       );
       assert.equal(r.status, 0, r.stderr);
       const store = new Store(databasePath(home), undefined, { home });
-      store.forecastSettings().save({ queues: 1, hoursPerDay: 4 });
+      store.forecastSettings().save({ queues: 2, hoursPerDay: 4 });
       Object.assign(store, {
         liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         // No open PR wait: the real one asks gh about the invented repos, which only slows the kept batch's answer.
@@ -131,7 +137,7 @@ for (const [language, words] of /** @type {const} */ ([
           const on = await shown();
           assert.match(on.bands, /🔔 F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
           assert.match(on.bands, /🔔 F-010-T03 Shed lights/, 'a planned batch holds a Beta step');
-          assert.ok(on.needs > 0, 'Garden step 7 waits on Beta: a dependency line');
+          assert.ok(on.needs > 0, 'Garden steps wait on Beta: a dependency line');
           // Beta off in the chip: none of its steps, in a kept or a planned batch, nor its line.
           await evaluate(`${chipButton}.click()`);
           await until(`${chipButton}.getAttribute('aria-expanded') === 'true'`, 5000);

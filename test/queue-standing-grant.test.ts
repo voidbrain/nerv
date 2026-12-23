@@ -977,6 +977,18 @@ describe(
       assert.equal(told(), 0, 'nothing more to tell the owner');
     });
 
+    it('B-576: after that the old card never says that nothing ran', async () => {
+      const h = setup();
+      const { restarted, opened, push } = await crashBeforePush(h);
+      restarted.resumeGrantPushes();
+      assert.equal(opened.length, 1);
+      assert.throws(() => restarted.decide(push.approvalId!, 'approve', 'dashboard'), {
+        message:
+          /^NERV did nothing with this answer: your approval of coding\.push_pr had been withdrawn\. .* newer ones for the same work\.$/,
+      });
+      assert.equal(opened.length, 1);
+    });
+
     it('review 3: a Stop from another connection between the resume check and its approval pushes nothing', async () => {
       const h = setup();
       const { restarted, opened, told } = await crashBeforePush(h);
