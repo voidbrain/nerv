@@ -34,10 +34,21 @@ export interface CodingJobSummary {
   /** B-368-T04: what an outside agent says it is doing, and its PR, when it named one. */
   what?: string;
   pr?: number;
-  /** F-216-T06: known from the history only, so it cannot be asked for changes (F-216-T11 brings that). */
-  past?: true;
+  /** F-216-T11: its folder is gone, so it cannot be asked for changes. */
+  noFolder?: true;
+  /** F-216-T11: what a failed or stopped job was started with (`coding.start_job`); only the job's page has it. */
+  retry?: CodingJobRetry;
   /** F-216-T08: what NERV did with the work a failed run left; only the job's page has it. */
   leftover?: string;
+}
+
+export interface CodingJobRetry {
+  repoId: string;
+  agent: string;
+  model?: string;
+  stepId?: string;
+  prompt: string;
+  steps?: string[];
 }
 
 /**

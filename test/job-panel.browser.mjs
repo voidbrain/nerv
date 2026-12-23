@@ -337,12 +337,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
 
             // What an action answered goes when the panel is hidden.
+            // The answer is held until the panel was hidden and opened again: a late one says nothing there.
+            await evaluate(`{
+              const ask = window.fetch;
+              window.fetch = async (...a) => {
+                const answer = await ask(...a);
+                if (String(a[0]?.url ?? a[0]).endsWith('/api/actions')) {
+                  window.fetch = ask;
+                  await new Promise((done) => (window.letAnswer = done));
+                }
+                return answer;
+              };
+            }`);
             await evaluate(`document.querySelector('${li(running)} [data-testid="cj-stop"] button').click()`);
             await until(`!!document.querySelector('${li(running)} [data-testid="cj-act-note"]')`, 10000);
             for (const open of ['false', 'true']) {
               await evaluate(`document.querySelector('${li(running)} .toggle button').click()`);
               await until(`document.querySelector('${li(running)} .toggle button').ariaExpanded === '${open}'`, 5000);
             }
+            await until(`!!window.letAnswer`, 10000);
+            await evaluate(`window.letAnswer()`);
+            // Stop can be pressed again once the answer is in.
+            await until(`!document.querySelector('${li(running)} [data-testid="cj-stop"] button').disabled`, 10000);
+            await new Promise((done) => setTimeout(done, 300));
             assert.equal(
               await evaluate(`!!document.querySelector('${li(running)} [data-testid="cj-act-note"]')`),
               false,

@@ -173,6 +173,7 @@ export const communicationGraph = [
       'actions.preview',
       'actions.act',
       'printer.pause',
+      'coding.press',
       'printer.resume',
       'misato.note',
       'misato.resumable',
