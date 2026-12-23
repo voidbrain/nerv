@@ -4,22 +4,34 @@
   "parent": "B-520",
   "title": "Compare the what-if with the River's drawn times and keep each queue head on its own runner",
   "goal": "Compare the what-if with the River's drawn times and keep each queue head on its own runner",
-  "status": "ready",
+  "status": "closed",
   "acceptance": [
-    "With a what-if drawn, a band carries a change label only when its drawn start moved by at least half an hour, and its words match the times drawn in the plan and the what-if; each queue head keeps the runner of the queue whose batches it draws, the added queue reads as new; test/workshop-river-what-if.browser.mjs asserts both on the mock fixture, failing first, en and it.",
-    "Bug fix starts with the failing browser test (BACKLOG-RULES, \"A bug fix starts with a failing test\"); F-181-T21 closes after this step"
+    "With a what-if drawn, a band carries a change label only when its drawn start moved by at least half an hour, and its words match the times drawn in the plan and the what-if; each queue head keeps the runner of the queue whose batches it draws, the added queue reads as new; test/workshop-river-what-if.browser.mjs asserts both on the mock fixture, failing first, en and it. (How a band is compared: by the plan's batch that held its steps; see the note \"2026-12-22, built\" below.)",
+    "Bug fix starts with the failing browser test (BACKLOG-RULES, \"A bug fix starts with a failing test\"); F-181-T21 closes after this step",
+    "2026-12-22, built: the change labels compare the starts the bands show (riverTimes), not the forecast's; a running batch has none. A band is compared with the plan's batch that held its steps, as F-181-T21 decided, so Q-01·2 at 18:00 says \"steps 3 h earlier\" (\"passi 3 h prima\"; it was \"starts … earlier\") because its steps are at 21:00 in the plan, in Q-02·2. The words read whole at 1440 and 390 px; \"steps start 3 h earlier\" was tried and ran under the line between two batches at 390 px. Queue heads keep their runner; the added queue's head says new. The browser test on the mock failed first and passes, en and it, axe clean; the F-181-T21 tests pass unchanged.",
+    "2026-12-23, closed (closing sweep): #2343 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
     "web/src/river-view.ts",
     "src/river-what-if.ts",
     "test/workshop-river-what-if.browser.mjs",
-    "test/river-what-if.test.ts"
+    "test/river-what-if.test.ts",
+    "web/src/i18n.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,16 +40,28 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
     "reviewed": "2026-12-21",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2343,
       "note": "recorded in the F-181 closing sweep 2026-12-21"
+    },
+    {
+      "pr": 2444,
+      "note": "recorded"
+    },
+    {
+      "pr": 2421,
+      "note": "carried the closed PR"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

@@ -13,7 +13,8 @@
   "dependsOn": [
     "F-265-T05",
     "F-265-T06",
-    "F-265-T07"
+    "F-265-T07",
+    "F-265-T10"
   ],
   "resources": [
     "docs/acceptance/f-265-t08-apps.md"

@@ -6,6 +6,7 @@ import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agen
 import {
   jobBranchCommits,
   runCodingJobInWorktree,
+  isTestOnlyStep,
   testFirstRefusal,
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
@@ -18,9 +19,9 @@ import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-jo
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
-import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import { JobOutput, outputPart, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
-import { JobEventParser, JobEvents, parseRunnerEvents, type JobEventsView } from './job-events.ts';
+import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
@@ -164,19 +165,26 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
-/** B-450: a backlog step's title, from the repository's own checkout; undefined when it cannot be read. */
-function stepTitle(repoPath: string, stepId: string): string | undefined {
+/** A backlog step's file, from the repository's own checkout; undefined when it cannot be read. */
+function stepFile(repoPath: string, stepId: string): { title?: unknown; resources?: unknown } | undefined {
   if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return undefined;
   try {
-    const title = (
-      JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as {
-        title?: unknown;
-      }
-    ).title;
-    return typeof title === 'string' ? title : undefined;
+    return JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as object;
   } catch {
     return undefined;
   }
+}
+
+/** B-450: a backlog step's title; undefined when it cannot be read. */
+function stepTitle(repoPath: string, stepId: string): string | undefined {
+  const title = stepFile(repoPath, stepId)?.title;
+  return typeof title === 'string' ? title : undefined;
+}
+
+/** B-551-T01: the files a backlog step names; none when it cannot be read. */
+function stepResources(repoPath: string, stepId: string): string[] {
+  const resources = stepFile(repoPath, stepId)?.resources;
+  return Array.isArray(resources) ? resources.filter((r) => typeof r === 'string') : [];
 }
 
 /** The newest jobs whose output the service keeps for the dashboard. */
@@ -195,6 +203,7 @@ function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined
     return { cause: limited && !limited.startsWith(NEEDS_ATTENTION) ? 'session-resume' : 'quota', resetAt };
   }
   if (res.status === 'cancelled') return { cause: 'cancelled' };
+  if (res.reachedLimit) return { cause: 'use-limit' };
   if (res.status === 'failed') return { cause: classifyRunFailure(agent, res.error ?? '').cause };
   return {};
 }
@@ -230,14 +239,14 @@ export class CodingJobs {
   }
 
   /**
-   * F-216-T01: a run's typed actions, bounded and redacted; a runner whose stream is not parsed has none, with the
-   * reason, and its raw output stays.
+   * F-216-T01, F-216-T02: a run's typed actions that are new or changed after a cursor, bounded and redacted; a runner
+   * whose stream is not parsed has none, with the reason, and its raw output stays. Undefined for an unknown job.
    */
-  jobEvents(runId: string): (JobEventsView & { reason?: string }) | undefined {
+  actions(runId: string, after: number): JobActionsRead | undefined {
     const job = this.recent.get(runId);
     if (!job) return undefined;
     const { reason } = parseRunnerEvents(job.summary.agent, []);
-    return { ...job.events.read(), ...(reason ? { reason } : {}) };
+    return { ...job.events.since(after), ...(reason ? { reason } : {}) };
   }
 
   /** F-090-T14: local model slots held by running coding jobs, per model. */
@@ -433,7 +442,7 @@ export class CodingJobs {
     };
     const output = new JobOutput();
     const events = new JobEvents();
-    const parser = new JobEventParser();
+    const parser = new JobEventParser(undefined, (event, id) => events.add(event, id));
     const actor = codingJobActor({
       agent: input.agent,
       model: input.model ?? null,
@@ -461,7 +470,7 @@ export class CodingJobs {
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
-      for (const e of parser.finish()) events.add(e);
+      parser.finish();
       this.controllers.delete(runId);
     };
     let reported = false;
@@ -526,9 +535,7 @@ export class CodingJobs {
     }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
-      onMessage: (message: unknown) => {
-        for (const e of parser.feedMessage(message)) events.add(e);
-      },
+      onMessage: (message: unknown) => void parser.feedMessage(message),
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };
@@ -568,17 +575,18 @@ export class CodingJobs {
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
-          // B-476-T01: a finished job on a 'Failing test first' step whose commits do not hold the test first is sent
-          // back: no PR, and a failed end the queue retries once in a fresh session.
-          const sentBack =
+          // B-476-T01, B-551-T01: a finished job on a 'Failing test first' step whose commits do not hold the test
+          // first, or hold no fix, is sent back: no PR, and a failed end the queue retries once in a fresh session.
+          const refusal =
             res.status === 'completed' && !res.limit && !asked && res.testResult.passed && input.stepId
               ? this.testFirst(repo, input.stepId, res.branch)
               : null;
+          const sentBack = refusal?.reason ?? null;
           this.jobEnded(
             runId,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
             sentBack ?? limited ?? `${res.status}: ${res.testResult.summary}`,
-            sentBack ? { cause: 'test-first' } : jobEnd(input.agent, res, limited),
+            refusal ? { cause: refusal.cause } : jobEnd(input.agent, res, limited),
           );
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
@@ -831,11 +839,11 @@ export class CodingJobs {
     this.deps.notify(line, undefined, waiting?.tell('stopped', line));
   }
 
-  /** B-476-T01: why the job's branch breaks a 'Failing test first' step's commit order; null for any other step. */
-  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): string | null {
+  /** B-476-T01, B-551-T01: why the job's branch is no 'Failing test first' step's work; null for any other step. */
+  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): ReturnType<typeof testFirstRefusal> {
     if (!/^Failing test first\b/i.test(stepTitle(repo.localPath, stepId) ?? '')) return null;
     try {
-      return testFirstRefusal(repo, branch);
+      return testFirstRefusal(repo, branch, isTestOnlyStep(stepResources(repo.localPath, stepId)));
     } catch {
       // The branch cannot be read: proposePr says so on its own line, as before.
       return null;
@@ -916,9 +924,10 @@ export class CodingJobs {
     return [...this.recent.values()].map((r) => ({ ...r.summary })).reverse();
   }
 
-  /** F-090-T10: a job's redacted output after an offset, or undefined for a job this service does not know. */
+  /** F-090-T10: a job's redacted output after an offset, a part at a time; undefined for a job this service does not know. */
   output(jobId: string, after: number): OutputRead | undefined {
-    return this.recent.get(jobId)?.output.read(after);
+    const read = this.recent.get(jobId)?.output.read(after);
+    return read && outputPart(read);
   }
 
   /** Resolves when the job has ended (tests and the CLI wait on it). */

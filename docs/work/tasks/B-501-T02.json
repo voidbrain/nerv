@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-501-T02",
+  "parent": "B-501",
+  "title": "A landed job with a follow-up still waiting keeps its folder",
+  "goal": "A follow-up approved after the merge can still run",
+  "status": "planned",
+  "acceptance": [
+    "Candidate, read in the review of #2452, not reproduced: a landed job that waits on a follow-up or an approval card counts as finished in the job database, so the sweep may remove its clean folder; a later run then fails because the branch exists. No data is lost",
+    "Reproduced or refuted with a test in test/job-worktree-sweep.test.ts; if real, the sweep keeps the folder while the follow-up waits, or the later run makes a new one"
+  ],
+  "dependsOn": [
+    "B-501-T01"
+  ],
+  "resources": [
+    "test/job-worktree-sweep.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2452,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

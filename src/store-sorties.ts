@@ -1,6 +1,6 @@
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
-import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
+import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import {
   commandRefused,
   printerCommand,
@@ -10,9 +10,11 @@ import {
 } from './printer-control.ts';
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
+import { sortieRef } from './brief.ts';
+import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
-import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
+import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
 import {
   OutcomeUnknown,
   builtinTools,
@@ -167,6 +169,10 @@ function asProposed(tool: string, args: Record<string, unknown>): Record<string,
  */
 /** F-226: the tools whose approval starts a coding job, held pending while NERV drains. */
 const STARTS_CODING_JOB = new Set(['coding.start_job', 'coding.followup_job', 'coding.install_package']);
+
+/** B-542-T03: the caller is told that the action may have run, never why: the reason can hold private text. */
+const mayHaveRun = (tool: string) =>
+  new RpcFault(MAY_HAVE_RUN, `${tool} was started and its result could not be recorded: it may have run.`);
 
 export class StoreSorties {
   private readonly host: StoreSortiesHost;
@@ -406,6 +412,65 @@ export class StoreSorties {
     }
   }
 
+  /** B-576: a refusal in the owner's language; only an `RpcFault`'s words reach him through the processes. */
+  private refused(en: string, it: string): RpcFault {
+    return new RpcFault(REFUSED_BEFORE_GATE, this.language() === 'it' ? it : en);
+  }
+
+  /**
+   * B-576: the owner said yes, but the approval cannot be used. Never "nothing ran": a queue's push resumed under a new
+   * approval, or a database copy taken before the approval was used, says otherwise.
+   */
+  private notUsed(tool: string, sortieId: string, reason: string): RpcFault {
+    const ref = sortieRef(sortieId);
+    if (reason === 'already used')
+      return this.refused(
+        `NERV did nothing with this answer: it had already used your approval of ${tool}, and the action may still be running. Its request ${ref}shows it.`,
+        `NERV non ha fatto nulla con questa risposta: aveva già usato la tua approvazione di ${tool}, e l’azione può essere ancora in corso. La sua richiesta ${ref}la mostra.`,
+      );
+    const [en, it] =
+      reason === 'expired'
+        ? ['had expired', 'era scaduta']
+        : reason === 'revoked'
+          ? ['had been withdrawn', 'era stata ritirata']
+          : ['is not for the action as it is now', 'non vale per l’azione com’è adesso'];
+    // A restored copy shows no run either, so only the result tells; a queue's push that went on is a newer request.
+    const [doneEn, doneIt] =
+      tool === 'coding.push_pr'
+        ? ['', '']
+        : [', and check whether it is already done', ', e controlla se è già stato fatto'];
+    return this.refused(
+      `NERV did nothing with this answer: your approval of ${tool} ${en}. Before you ask for it again, look at its request ${ref}and at newer ones for the same work${doneEn}.`,
+      `NERV non ha fatto nulla con questa risposta: la tua approvazione di ${tool} ${it}. Prima di chiederlo di nuovo, guarda la sua richiesta ${ref}e quelle più nuove per lo stesso lavoro${doneIt}.`,
+    );
+  }
+
+  /** B-576: an answer on a base that is not the active main base; the card may have closed before that. */
+  refusedHere(id: string): RpcFault {
+    const card = this.host.db
+      .prepare(
+        'SELECT a.decision, a.expires, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+      )
+      .get(id) as { decision: string | null; expires: string; sortieId: string } | undefined;
+    if (!card) return this.unknownCard();
+    if (card.decision || card.expires <= new Date().toISOString())
+      return this.refused(
+        `NERV did nothing with this answer: the card is already closed. Its request ${sortieRef(card.sortieId)}shows what happened.`,
+        `NERV non ha fatto nulla con questa risposta: la card è già chiusa. La sua richiesta ${sortieRef(card.sortieId)}mostra che cosa è successo.`,
+      );
+    return this.refused(
+      'NERV did nothing with this answer: this base is not the active main base now, and the card still waits. Decide on the main base; if this is the main base, try again in a minute.',
+      'NERV non ha fatto nulla con questa risposta: questa base ora non è la base principale attiva, e la card aspetta ancora. Decidi sulla base principale; se è questa, riprova tra un minuto.',
+    );
+  }
+
+  private unknownCard(): RpcFault {
+    return this.refused(
+      'NERV did nothing with this answer: it has no card with that ID here. Before you ask for it again, look at the cards that wait now and check whether it is already done.',
+      'NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID. Prima di chiederlo di nuovo, guarda le card che aspettano ora e controlla se è già stato fatto.',
+    );
+  }
+
   /**
    * F-226: approving a card that starts a coding job while NERV drains for an update decides nothing: the card stays
    * pending (never refused) and can be approved once the update is done.
@@ -416,9 +481,10 @@ export class StoreSorties {
         'SELECT x.tool AS tool FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND a.expires>?',
       )
       .get(id, new Date().toISOString()) as { tool: string } | undefined;
-    if (!row || !STARTS_CODING_JOB.has(row.tool)) return;
+    // Right before the stop no action starts at all, and the gate says so itself (F-249-T05).
+    if (!row || !STARTS_CODING_JOB.has(row.tool) || stoppingForUpdate(this.host.db)) return;
     const drain = activeDrain(this.host.db);
-    if (drain) throw new EvaDrainingError(drain, ' The card stays pending: approve it once the update is done.');
+    if (drain) throw new EvaDrainingError(drain, this.language());
   }
 
   /**
@@ -442,31 +508,13 @@ export class StoreSorties {
 
   /** Decides the card and uses the grant of an approval; `run` then runs its action, once. */
   private decideCard(id: string, decision: Decision, source: string, options?: { useSuggestedFix?: boolean }): Decided {
+    if (!this.host.db.prepare('SELECT 1 FROM approvals WHERE id=?').get(id)) throw this.unknownCard();
     const proactive = this.host.db
       .prepare(
         'SELECT x.sortie_id AS id FROM approvals a JOIN actions x ON x.id=a.action_id JOIN watch_runs w ON w.sortie_id=x.sortie_id WHERE a.id=?',
       )
       .get(id) as { id: string } | undefined;
     if (proactive) this.host.syncWatch();
-    if (decision === 'approve' && options?.useSuggestedFix) {
-      const row = this.host.db
-        .prepare(
-          'SELECT a.decision, x.id AS action_id, x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
-        )
-        .get(id) as { decision: string | null; action_id: string; tool: string; args: string } | undefined;
-      if (row && !row.decision && row.tool === 'memory.remember') {
-        const parsed = JSON.parse(row.args) as { text?: unknown; suggestedText?: unknown };
-        if (
-          typeof parsed.suggestedText === 'string' &&
-          parsed.suggestedText.trim() &&
-          parsed.suggestedText !== parsed.text
-        ) {
-          this.host.db
-            .prepare('UPDATE actions SET args=? WHERE id=?')
-            .run(JSON.stringify({ text: parsed.suggestedText.trim(), originalText: parsed.text }), row.action_id);
-        }
-      }
-    }
     // F-223-T09 (owner, 2026-12-14, "a for now, Telegram"): a lane turns on only by a tap in Telegram. A shell with the
     // admin token can mint a dashboard session, so the dashboard, the CLI and the admin API may reject, never approve.
     const laneCard = this.host.db
@@ -475,7 +523,10 @@ export class StoreSorties {
       )
       .get(id) as { args: string } | undefined;
     if (laneCard && decision !== 'reject' && !ownerTap(source))
-      throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
+      throw this.refused(
+        'A lane turns on only by a tap in Telegram; here it can only be rejected.',
+        'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
+      );
     // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
     // turns on only by a tap in Telegram.
     const queueCard = this.host.db
@@ -484,8 +535,33 @@ export class StoreSorties {
       )
       .get(id);
     if (queueCard && decision !== 'reject' && !ownerTap(source))
-      throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
-    let applied = this.host.ledger.decide(id, decision, source);
+      throw this.refused(
+        'A queue card is approved only by a tap in Telegram; here it can only be rejected.',
+        'Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare.',
+      );
+    // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
+    let applied = transaction(this.host.db, () => {
+      if (decision === 'approve' && options?.useSuggestedFix) {
+        const row = this.host.db
+          .prepare(
+            'SELECT a.decision, x.id AS action_id, x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+          )
+          .get(id) as { decision: string | null; action_id: string; tool: string; args: string } | undefined;
+        if (row && !row.decision && row.tool === 'memory.remember') {
+          const parsed = JSON.parse(row.args) as { text?: unknown; suggestedText?: unknown };
+          if (
+            typeof parsed.suggestedText === 'string' &&
+            parsed.suggestedText.trim() &&
+            parsed.suggestedText !== parsed.text
+          ) {
+            this.host.db
+              .prepare('UPDATE actions SET args=? WHERE id=?')
+              .run(JSON.stringify({ text: parsed.suggestedText.trim(), originalText: parsed.text }), row.action_id);
+          }
+        }
+      }
+      return this.host.ledger.decide(id, decision, source);
+    });
     const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
     // B-536: an approval can be recorded and its action not run yet: NERV stopped in between, or the resumed request has
     // not made an outside tool's call. Any answer but Approve then withdraws it, so nothing runs now or later.
@@ -497,7 +573,11 @@ export class StoreSorties {
     if (decision === 'approve' && applied.decision === 'approve' && applied.grantId && unrun) {
       const { sortieId, actionId, tool, args } = unrun;
       const { decision } = applied;
-      this.host.ledger.authorize(applied.grantId, tool, args);
+      try {
+        this.host.ledger.authorize(applied.grantId, tool, args);
+      } catch (e) {
+        throw e instanceof GrantDenied ? this.notUsed(tool, sortieId, e.reason) : e;
+      }
       return {
         result: { decision },
         run: {
@@ -697,8 +777,15 @@ export class StoreSorties {
   ): ActResult {
     const { result, grantId } = this.gate(sortieId, proposal, approvalUntil);
     if (!grantId) return result;
-    this.host.ledger.authorize(grantId, proposal.tool, proposal.args);
-    return this.runGranted(result, proposal, agency, agenda);
+    // F-193-T13: outside the try: a throw here comes before the action, so nothing ran.
+    proposal.beforeRun?.();
+    // B-542-T03: an error here is told as "may have run", also the rare one before it (the grant is refused): the safe side.
+    try {
+      this.host.ledger.authorize(grantId, proposal.tool, proposal.args);
+      return this.runGranted(result, proposal, agency, agenda);
+    } catch {
+      throw mayHaveRun(proposal.tool);
+    }
   }
 
   /** The gate's answer to an action; with `grantId`, it is granted and an executor here still has to run it. */
@@ -809,7 +896,15 @@ export class StoreSorties {
       return outcome instanceof Promise ? { ...base, pending: outcome } : { ...base, ...outcome };
     }
     const outcome = this.run(sortieId, actionId, tool, args, options);
-    if (outcome instanceof Promise) return { ...base, pending: outcome.then((o) => this.settleRun(sortieId, tool, o)) };
+    if (outcome instanceof Promise)
+      return {
+        ...base,
+        pending: outcome
+          .then((o) => this.settleRun(sortieId, tool, o))
+          .catch(() => {
+            throw mayHaveRun(tool);
+          }),
+      };
     return { ...base, ...this.settleRun(sortieId, tool, outcome) };
   }
 
@@ -967,15 +1062,13 @@ export class StoreSorties {
       const bound = this.host.store.executorTimeoutMs ?? lateExecutorMs(tool);
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<never>((_, fail) => {
-        timer = setTimeout(
-          () =>
-            fail(
-              new OutcomeUnknown(
-                `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
-              ),
+        timer = setTimeout(() => {
+          fail(
+            new OutcomeUnknown(
+              `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
             ),
-          bound,
-        );
+          );
+        }, bound);
       });
       return Promise.race([raw, late])
         .then(
@@ -1180,9 +1273,12 @@ export class StoreSorties {
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
      AND EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id)
-     AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)`,
+     AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)
+     AND (? OR NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id JOIN grants g ON g.action_id=x.id
+       WHERE x.sortie_id=s.id AND a.decision='approve' AND g.used IS NULL AND g.revoked IS NULL))`,
         )
-        .all(OWNER_SOURCE) as { id: string; source: string }[];
+        // B-536-T02: a request whose approved action has not run stays open until the owner is told, by the main base.
+        .all(OWNER_SOURCE, this.host.store.unrunSettled() ? 1 : 0) as { id: string; source: string }[];
       for (const s of stuck) {
         if (busy.has(s.id)) continue;
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
@@ -1240,14 +1336,14 @@ export class StoreSorties {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { text: string } | { error: string },
+    outcome: { text: string } | { error: string; unknown?: true },
     durationMs?: number,
   ) {
     this.host.ledger.finished(
       sortieId,
       actionId,
       tool,
-      'error' in outcome ? { error: outcome.error } : { result: { text: outcome.text } },
+      'error' in outcome ? outcome : { result: { text: outcome.text } },
       new Date(),
       durationMs,
     );

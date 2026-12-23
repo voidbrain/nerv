@@ -4,13 +4,14 @@
   "parent": "F-173",
   "title": "Design: threads, waits, PR events and agent identity, local only",
   "goal": "One design for the four ideas on NERV's SQLite and inbox",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/decisions/threads.md: a thread model (on a step, a record or a PR), messages with author (person, or agent + model + on whose behalf, from the job), waits (an answer before the wait counts; timeouts; what a night run does), PR events (source: GitHub webhook through a tunnel or a gh poll inside NERV only, decided with the owner), privacy (nothing leaves the machine)",
     "Owner 2026-12-03 (\"all 4 ideas\", from vercel/board)",
     "Owner 2026-12-09 in chat (\"answers already had default? pr events ... poll in this case\"): the three questions take the recommended answers: (1) PR events by a gh poll inside NERV (B), (2) an agent waits 4 hours by day before it parks, and parks at once at night, (3) an answer may go to the cloud agent that asked, only in its own question's thread",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: night run; manual: needs a live or visual check, or is a sweep/record step with open work",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, closed (closing sweep #2390): docs/decisions/threads.md is accepted by the owner (2026-12-09, all three questions answered; #1332, #1377). A design step: nothing in it needs a live check."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -59,6 +60,10 @@
     {
       "pr": 1377,
       "note": "owner answers"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

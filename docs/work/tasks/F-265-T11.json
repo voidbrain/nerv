@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-265-T11",
+  "parent": "F-265",
+  "title": "Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it",
+  "goal": "The owner decides with the facts whether Hobo joins the Apps page as it is, or only with a key that jobs do not get",
+  "status": "planned",
+  "acceptance": [
+    "The question: may Hobo be registered as an app although a Claude or OpenCode coding job can read and change Hobo's data through its port while Hobo runs, and can commit what it read on a branch that may be pushed? That is so today too, registered or not; Hobo is always on, so it holds all the time. What was measured: docs/decisions/app-contract.md, \"What each sandbox can block\"",
+    "The answers: (a) yes, as it is; (b) only with a key: Claude jobs are held out, OpenCode jobs only once they have a sandbox (B-491-T02); the design and its cost are in the same page, \"An alternative: a key for the app's data\", 1.5 h agent in NERV, and Hobo's part in its own backlog; (c) no: Hobo stays a bookmark",
+    "Copy-paste to answer in chat: 'F-265-T11: a', 'F-265-T11: b' or 'F-265-T11: c'. An answer b becomes an agent step here, before F-265-T12",
+    "Until the answer is recorded, Hobo is not registered"
+  ],
+  "dependsOn": [
+    "F-265-T10"
+  ],
+  "resources": [
+    "docs/decisions/app-contract.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Asked 2026-12-22. One answer. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "docs",
+  "areas": [
+    "security"
+  ],
+  "prs": [],
+  "ownerLink": "docs/decisions/app-contract.md#who-can-read-or-change-an-apps-data-on-this-mac"
+}

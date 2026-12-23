@@ -1,3 +1,4 @@
+import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
@@ -228,7 +229,7 @@ export interface OwnerAction {
 export type ActReply = ActResult & { casperError?: string };
 
 export interface StoreApi {
-  /** B-446-T01: NERV's quiet hours (the watch's `quietHours`) now; Telegram holds coding-job notices for one digest. */
+  /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
@@ -441,6 +442,8 @@ export interface StoreApi {
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;
+  /** F-249-T03: which of these inbox items the owner has not read or opened yet. */
+  unreadDeliveries?(ids: string[]): string[] | Promise<string[]>;
   savePushSubscription?(sub: {
     endpoint: string;
     p256dh: string;
@@ -457,7 +460,9 @@ export interface StoreApi {
   doctor(): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
-  approvals(limit?: number): Approval[] | Promise<Approval[]>;
+  approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
+  /** F-249-T03: cards held in quiet hours: their time counts from when these end. */
+  holdApprovals?(ids: string[]): void | Promise<void>;
   expiredApprovals?(
     since: string,
   ):
@@ -474,7 +479,8 @@ export interface StoreApi {
   act?(action: OwnerAction): Promise<ActReply>;
   /** F-223-T05: a pending lane and its approval card. */
   proposeLane?(input: {
-    refs: string[];
+    refs?: string[];
+    next?: import('./lane-next.ts').LaneNext;
     runner?: string;
     model: string;
     capUsd?: number;
@@ -491,8 +497,12 @@ export interface StoreApi {
       onPositionChange?: (ahead: number) => void;
       /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
       quoted?: boolean;
+      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
+      about?: string;
     },
   ): Promise<ChatReply>;
+  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
+  chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];
@@ -508,6 +518,8 @@ export interface StoreApi {
   onResumed?(listener: (reply: ChatReply) => void): void;
   reloadModels?(): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   modelSetup?(): Promise<ModelSetup>;
+  /** F-259-T03: the models each runner's provider lists, for the web forms. */
+  modelLists?(): ModelLists;
   /** F-161-T01: local and cloud models with category, parameter size, capabilities and gauntlet strength. */
   modelCatalogue?(): Promise<ModelCatalogue>;
   /** F-021-T05: the MCP tools granted on this base now, and the suspended ones, for the dashboard's tool list. */
@@ -530,6 +542,14 @@ export interface StoreApi {
     | import('./coding-job-output.ts').OutputRead
     | undefined
     | Promise<import('./coding-job-output.ts').OutputRead | undefined>;
+  /** F-216-T02: a job's redacted actions that are new or changed after a cursor; undefined for an unknown job. */
+  codingJobActions?(
+    jobId: string,
+    after: number,
+  ):
+    | import('./job-events.ts').JobActionsRead
+    | undefined
+    | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;

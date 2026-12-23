@@ -99,9 +99,14 @@ export class UsageStore {
   }
   begin(operation: string): string {
     if (
-      !['model.complete', 'misato.step', 'casper.verdict', 'consultant.advise', 'instrumentality.digest'].includes(
-        operation,
-      )
+      ![
+        'model.complete',
+        'misato.step',
+        'casper.verdict',
+        'consultant.advise',
+        'instrumentality.digest',
+        'orchestration.turn',
+      ].includes(operation)
     )
       throw new Error('Invalid model operation.');
     const id = randomUUID();

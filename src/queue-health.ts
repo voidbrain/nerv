@@ -8,7 +8,16 @@ import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
-  'runner-missing' | 'signed-out' | 'bad-config' | 'quota' | 'rate-limit' | 'crash' | 'timeout' | 'test-first';
+  | 'runner-missing'
+  | 'signed-out'
+  | 'bad-config'
+  | 'quota'
+  | 'rate-limit'
+  | 'crash'
+  | 'timeout'
+  | 'test-first'
+  | 'fix-missing'
+  | 'use-limit';
 export interface Words {
   en: string;
   it: string;
@@ -27,7 +36,9 @@ export interface RunFailure {
 export type FailureAction =
   | { do: 'stuck'; stepBack: boolean; notify: true; logTail: string | null }
   | { do: 'wait'; until: string }
-  | { do: 'retry'; freshSession: true };
+  | { do: 'retry'; freshSession: true }
+  /** B-582: the step is left out with the reason, and the queue goes on. */
+  | { do: 'skip' };
 
 /** The lines of a failed run's log kept on a Stuck queue. */
 const LOG_TAIL_LINES = 10;
@@ -133,6 +144,28 @@ function texts(
           fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
+    case 'fix-missing':
+      return {
+        en: {
+          reason: `${runner} committed only the failing test, the fix is missing.`,
+          fix: 'Redo the step on a new branch: the failing test, then the fix (a step that is only a test names only test files in its resources); then save the queue count to ask for a new start card.',
+        },
+        it: {
+          reason: `${runner} ha fatto il commit di solo il test che fallisce, manca la correzione.`,
+          fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi salva il numero di code per chiedere una nuova carta di avvio.',
+        },
+      };
+    case 'use-limit':
+      return {
+        en: {
+          reason: 'Stopped: it reached its limit.',
+          fix: 'Its work is on its branch; the queue goes on with the next step.',
+        },
+        it: {
+          reason: 'Fermato: ha raggiunto il suo limite.',
+          fix: 'Il suo lavoro è sul suo branch; la coda continua con il passo successivo.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -181,10 +214,14 @@ export function afterRunFailure(
         ? { do: 'wait', until: failure.resetAt }
         : { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'test-first':
-      // B-476-T01: sent back once in a fresh session, whose brief says to commit the test first; then Stuck.
+    case 'fix-missing':
+      // B-476-T01, B-551-T01: sent back once in a fresh session, whose brief says to commit the test, then the fix; then
+      // Stuck.
       return attempt < 2
         ? { do: 'retry', freshSession: true }
         : { do: 'stuck', stepBack: false, notify: true, logTail: null };
+    case 'use-limit':
+      return { do: 'skip' };
     case 'crash':
     case 'timeout':
       return attempt < 2

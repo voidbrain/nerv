@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { drainUpdating, requestDrain } from '../src/eva-jobs.ts';
 import { builtinTools, execute, toolDocs } from '../src/executors.ts';
 import { KajiLink } from '../src/kaji-link.ts';
 import { createRootKey, Registry, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
@@ -22,12 +23,14 @@ import { controlPrinter, readBasePrinter, readPrinter, writePrinterAccessCode } 
 import { answerPrinterAsk, askRemotePrinter } from '../src/printer-status.ts';
 import { RpcFault } from '../src/rpc.ts';
 import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
 import { RuntimeApprovals } from '../src/runtime-approvals.ts';
 import { RuntimeChat } from '../src/runtime-chat.ts';
 import { remoteOutcomeText } from '../src/runtime-api.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { CODE, fakePrinter, PRINTER, type FakeOptions } from './fixtures/fake-printer.ts';
 import { slicedPlate } from './fixtures/print-meshes.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const FULL = {
   mc_percent: 42,
@@ -245,6 +248,15 @@ describe('F-087-T16: the one exception to the card', () => {
       assert.ok(PEER_APPROVED_TOOLS.has('printer.resume'), 'resume takes the approval of its card, as printer.start');
     }));
 
+  it('F-249-T05: a pause goes through although NERV is about to stop for an update', () =>
+    withStore(RUNNING, async (store, printer) => {
+      requestDrain(store.db, 'update');
+      drainUpdating(store.db);
+      const r = await store.pausePrinter({ words: 'metti in pausa la stampa', conversation: 'cli' });
+      assert.equal((r.result as PrinterControl).confirmed, true);
+      assert.equal(printer.commands.length, 1);
+    }));
+
   it('the owner words pause at once and leave a whole action in the log', () =>
     withStore(RUNNING, async (store, printer) => {
       const r = await store.pausePrinter({ words: 'metti in pausa la stampa', conversation: 'cli' });
@@ -431,7 +443,7 @@ describe('F-087-T16: over the Kaji line', () => {
         });
         try {
           await runtime.ready();
-          await runtime.kaji.add(records);
+          await enrolBases(runtime, records);
           runtime.setBaseKey(A.publicKey);
           const link = (la = new KajiLink({
             baseId: 'NERV-01',
@@ -727,6 +739,39 @@ describe('F-087-T16, review of #2387', () => {
       assert.equal(await say('now'), 'ordinary');
       // Another conversation has no open question: it is answered at once.
       assert.match((await chat.chat(PAUSE_IT, 'cli')).reply!, /La stampa è in pausa/);
+    }));
+
+  it('F-250-T01: from a page of the chat the fixed phrases still work: its page is no part of the words', () =>
+    withStore(BOTH, async (store, printer) => {
+      const ordinary: string[] = [];
+      const chat = ownerChat(store, ordinary);
+      const token = 'p'.repeat(32);
+      const server = makeServer(
+        Object.assign(store, { chat: (...a: Parameters<RuntimeChat['chat']>) => chat.chat(...a) }),
+        token,
+      );
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      const say = async (message: string) => {
+        const answer = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/chat`, {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+          body: JSON.stringify({ message, conversation: 'dashboard:a1', about: 'Dashboard' }),
+        });
+        return ((await answer.json()) as { reply?: string }).reply ?? '';
+      };
+      try {
+        assert.match(await say(PAUSE_IT), /La stampa è in pausa/);
+        assert.equal(printer.commands.length, 1);
+        assert.match(await say('ferma la stampa'), /stampa/);
+        assert.equal(printer.commands.length, 1, 'a stop has its fixed answer and sends nothing');
+        assert.equal(await say('what is this?'), 'ordinary');
+        assert.deepEqual(ordinary, ['what is this?'], 'the title is the words');
+      } finally {
+        await new Promise<void>((done) => {
+          server.close(() => done());
+          server.closeAllConnections();
+        });
+      }
     }));
 
   it('a request sent twice acts once, also after a resume and a restart', () =>

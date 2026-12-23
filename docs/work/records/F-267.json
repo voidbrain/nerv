@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-267",
+  "kind": "feature",
+  "title": "nerv update shows what it does while it works",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

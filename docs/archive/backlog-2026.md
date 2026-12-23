@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 3 | 34 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 10 | 101 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -3778,6 +3778,25 @@ Owner extension 2026-11-07: show pilot description, proposal rationale and reque
 | **Issue** | 2026-11-13: `sourceInputs` hashed Git-ignored files. One `web/.DS_Store` changed the Gauntlet system source key although a clean checkout of the same commit had none pending. |
 | **Reproduce** | On main `a4081d5`, add a `.DS_Store` under `web/`; the seven cases incorrectly become source-changed. |
 | **Check** | OS metadata and Git-ignored files do not change `sourceInputs`; other untracked files still do; a committed regression fails without the fix. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Closure evidence:** B-058-T01 closed. `sourceInputs` skips OS metadata and Git-ignored source files; regression `dfa4861` failed before the fix. PR #376 merged as `07c627c`; CI 43479688340 passed all five jobs.
+
+**Estimates:** Small, estimated 2026-11-13. No actual recorded: the closing reconciliation cannot establish the original task's elapsed effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #376](https://github.com/voidbrain/nerv/pull/376) |
+| Opened | 2026-11-13 |
+| Verification | Closed 2026-11-13: regression and pending checks passed; PR #376 CI passed all five jobs. |
+| Reviewed | 2026-11-13 |
+
+</details>
+
+---
+
 ### F-015
 
 **Pair native clients without sharing the root credential**
@@ -3797,16 +3816,22 @@ Owner extension 2026-11-07: show pilot description, proposal rationale and reque
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Closure evidence:** B-058-T01 closed. `sourceInputs` skips OS metadata and Git-ignored source files; regression `dfa4861` failed before the fix. PR #376 merged as `07c627c`; CI 43479688340 passed all five jobs.
+**Closed 2026-11-13 by the owner:** every Check item passed live in T02 and T03 (2026-11-12). Statements below that call live Keychain, OS or recovery acceptance pending are dated history written before those trials; what stayed open moved to F-081.
 
-**Estimates:** Small, estimated 2026-11-13. No actual recorded: the closing reconciliation cannot establish the original task's elapsed effort.
+**F-015-T03 completed 2026-11-12 ([PR #325](https://github.com/voidbrain/nerv/pull/325)):** owner-approved split into four live cases (T03a revocation 0.25 h, T03b lost renewal reply 0.5 h, T03c Keychain failure 0.25 h, T03d offline TLS/auth rotation 0.5 h, evidence 0.5 h; about 20 min owner), replacing the 0.5 h + 0.5 h estimate. All four ran on an isolated profile and recovered with the native README procedure: a revoked credential is refused and its data cleared; a renewal completed on a throttled server while the companion stopped waiting left the old token dead and an orphan replacement, recovered by `clients`, `revoke` and fresh pairing; a cancelled keychain prompt made the save fail after the server renewed, recovered the same way; the stopped-profile rotation gave a new identity and pin, kept the profile's data, and the companion refused the new certificate with its old pin. [Evidence](../../acceptance/f015-live-failures-2026-11-12.md). Every Check item has now passed live (T02 and T03); service-host stopped-profile recovery stays deferred. Found: B-057, and B-056 extended.
+
+**F-015-T02 completed 2026-11-12 ([PR #322](https://github.com/voidbrain/nerv/pull/322)):** the companion (main `214b7cb`, now in `~/Applications/NERV.app`) paired live to an isolated profile `NERV-T1` on ports 4417/4419; the owner saw that profile's reminder and the service-mismatch guard; a used and an expired invitation were refused (400); no token in the profile log, the companion's log and preferences, process arguments or URLs; the owner then re-paired to the live service. A pasted invitation for another runtime during renewal was refused on the Mac with a misleading message (B-056). [Evidence](../../acceptance/f015-keychain-trial-2026-11-12.md). Left open: F-015-T03, and the unrevoked 2026-11-07 client on the live service.
+
+**Next action / closure evidence:** Owner selected this Mac for companion UI only (shared with F-011); icon/menu visibility is owner-confirmed; next prepare the exact isolated pairing/Keychain trial. No real credential or TLS/auth set has been replaced. Service-host stopped-profile recovery remains deferred until the owner chooses that host. Explicit renewal now requires a fresh owner ticket plus the current valid credential, atomically replaces it and retains read-only scope. Swift validates the existing runtime/pin/ports before sending the old token; lost replies or Keychain failure require inspection/new invitation. The documented offline TLS/auth replacement rotates native identity and invalidates old clients without changing unrelated data. No automatic live certificate rotation is claimed. PR #213 CI 42489975323 passed all five jobs including full-suite; actual OS/Keychain acceptance stays pending. See [renewal and recovery guide](../../../native/README.md#renew-an-unexpired-native-credential).
+
+**Estimates:** Re-estimated 2026-11-12 at 0.6x from `work-items calibrate` (harness 6.1.0; median 0.55x over 6 closed steps, bug steps 0.6x over 5): the 2 open steps total 1 h agent + 1 h owner (steps table; each task basis gives old → new). Figures after this sentence are dated history. Re-estimated 2026-11-11 in agent hours (harness 5.6.0): the 2 open steps in hours total 1.75 h agent + 1 h owner (steps table; method in each task basis). Day figures below are dated history. Medium remaining effort (two to three focused days), reassessed 2026-11-08: implementation/isolated joins are delivered; live Keychain, failure/recovery and target-host acceptance remain uncertain and require owner access.
 
 | Field | Value |
 |---|---|
-| PR / evidence | [PR #376](https://github.com/voidbrain/nerv/pull/376) |
-| Opened | 2026-11-13 |
-| Verification | Closed 2026-11-13: regression and pending checks passed; PR #376 CI passed all five jobs. |
-| Reviewed | 2026-11-13 |
+| PR / evidence | [PR #380](https://github.com/voidbrain/nerv/pull/380) closure; [PR #325](https://github.com/voidbrain/nerv/pull/325) F-015-T03 live failure, recovery and rotation ([evidence](../../acceptance/f015-live-failures-2026-11-12.md)); [PR #322](https://github.com/voidbrain/nerv/pull/322) F-015-T02 isolated pairing and Keychain trial ([evidence](../../acceptance/f015-keychain-trial-2026-11-12.md)); [PR #215](https://github.com/voidbrain/nerv/pull/215) native CI and scoped owner acceptance; [PR #213](https://github.com/voidbrain/nerv/pull/213) credential renewal and offline recovery contracts; [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #4](https://github.com/voidbrain/nerv/pull/4) merged; Linux and macOS checks green; live Keychain/rotation acceptance remains pending |
+| Opened | 2026-11-01 |
+| Verification | 2026-11-12 live on the owner's Mac: pairing, replay/expiry refusal and secret checks (T02); revocation, lost renewal reply, Keychain failure and offline rotation with recovery (T03); owner-observed. 2026-11-08 Unit/integration: five Node authentication/renewal contracts and one stopped-profile recovery contract pass; actual HTTPS admission, single-use tickets, old-token invalidation, independent clients, full roster, expired/revoked refusal and retained unrelated data covered. Swift: three pairing tests pass, including real pinned Swift-to-Node HTTPS renewal and identity/pin/port refusal. Typecheck/conventions pass. PR #213 CI 42489975323 passed plan, validate, windows, native-macos and full-suite. Live Keychain/OS/certificate-recovery acceptance pending; fixtures never change real credentials, services or login state. |
+| Reviewed | 2026-11-13. Review: [fresh-context closure review](https://github.com/voidbrain/nerv/pull/380#issuecomment-6862313031), no blockers. |
 
 </details>
 
@@ -3841,22 +3866,6 @@ Owner extension 2026-11-07: show pilot description, proposal rationale and reque
 | Opened | 2026-11-13 |
 | Verification | Closed 2026-11-13: 7/7 deterministic system cases passed; pending exits 0; no model call. |
 | Reviewed | 2026-11-13 |
-**Closed 2026-11-13 by the owner:** every Check item passed live in T02 and T03 (2026-11-12). Statements below that call live Keychain, OS or recovery acceptance pending are dated history written before those trials; what stayed open moved to F-081.
-
-**F-015-T03 completed 2026-11-12 ([PR #325](https://github.com/voidbrain/nerv/pull/325)):** owner-approved split into four live cases (T03a revocation 0.25 h, T03b lost renewal reply 0.5 h, T03c Keychain failure 0.25 h, T03d offline TLS/auth rotation 0.5 h, evidence 0.5 h; about 20 min owner), replacing the 0.5 h + 0.5 h estimate. All four ran on an isolated profile and recovered with the native README procedure: a revoked credential is refused and its data cleared; a renewal completed on a throttled server while the companion stopped waiting left the old token dead and an orphan replacement, recovered by `clients`, `revoke` and fresh pairing; a cancelled keychain prompt made the save fail after the server renewed, recovered the same way; the stopped-profile rotation gave a new identity and pin, kept the profile's data, and the companion refused the new certificate with its old pin. [Evidence](../../acceptance/f015-live-failures-2026-11-12.md). Every Check item has now passed live (T02 and T03); service-host stopped-profile recovery stays deferred. Found: B-057, and B-056 extended.
-
-**F-015-T02 completed 2026-11-12 ([PR #322](https://github.com/voidbrain/nerv/pull/322)):** the companion (main `214b7cb`, now in `~/Applications/NERV.app`) paired live to an isolated profile `NERV-T1` on ports 4417/4419; the owner saw that profile's reminder and the service-mismatch guard; a used and an expired invitation were refused (400); no token in the profile log, the companion's log and preferences, process arguments or URLs; the owner then re-paired to the live service. A pasted invitation for another runtime during renewal was refused on the Mac with a misleading message (B-056). [Evidence](../../acceptance/f015-keychain-trial-2026-11-12.md). Left open: F-015-T03, and the unrevoked 2026-11-07 client on the live service.
-
-**Next action / closure evidence:** Owner selected this Mac for companion UI only (shared with F-011); icon/menu visibility is owner-confirmed; next prepare the exact isolated pairing/Keychain trial. No real credential or TLS/auth set has been replaced. Service-host stopped-profile recovery remains deferred until the owner chooses that host. Explicit renewal now requires a fresh owner ticket plus the current valid credential, atomically replaces it and retains read-only scope. Swift validates the existing runtime/pin/ports before sending the old token; lost replies or Keychain failure require inspection/new invitation. The documented offline TLS/auth replacement rotates native identity and invalidates old clients without changing unrelated data. No automatic live certificate rotation is claimed. PR #213 CI 42489975323 passed all five jobs including full-suite; actual OS/Keychain acceptance stays pending. See [renewal and recovery guide](../../../native/README.md#renew-an-unexpired-native-credential).
-
-**Estimates:** Re-estimated 2026-11-12 at 0.6x from `work-items calibrate` (harness 6.1.0; median 0.55x over 6 closed steps, bug steps 0.6x over 5): the 2 open steps total 1 h agent + 1 h owner (steps table; each task basis gives old → new). Figures after this sentence are dated history. Re-estimated 2026-11-11 in agent hours (harness 5.6.0): the 2 open steps in hours total 1.75 h agent + 1 h owner (steps table; method in each task basis). Day figures below are dated history. Medium remaining effort (two to three focused days), reassessed 2026-11-08: implementation/isolated joins are delivered; live Keychain, failure/recovery and target-host acceptance remain uncertain and require owner access.
-
-| Field | Value |
-|---|---|
-| PR / evidence | [PR #380](https://github.com/voidbrain/nerv/pull/380) closure; [PR #325](https://github.com/voidbrain/nerv/pull/325) F-015-T03 live failure, recovery and rotation ([evidence](../../acceptance/f015-live-failures-2026-11-12.md)); [PR #322](https://github.com/voidbrain/nerv/pull/322) F-015-T02 isolated pairing and Keychain trial ([evidence](../../acceptance/f015-keychain-trial-2026-11-12.md)); [PR #215](https://github.com/voidbrain/nerv/pull/215) native CI and scoped owner acceptance; [PR #213](https://github.com/voidbrain/nerv/pull/213) credential renewal and offline recovery contracts; [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #4](https://github.com/voidbrain/nerv/pull/4) merged; Linux and macOS checks green; live Keychain/rotation acceptance remains pending |
-| Opened | 2026-11-01 |
-| Verification | 2026-11-12 live on the owner's Mac: pairing, replay/expiry refusal and secret checks (T02); revocation, lost renewal reply, Keychain failure and offline rotation with recovery (T03); owner-observed. 2026-11-08 Unit/integration: five Node authentication/renewal contracts and one stopped-profile recovery contract pass; actual HTTPS admission, single-use tickets, old-token invalidation, independent clients, full roster, expired/revoked refusal and retained unrelated data covered. Swift: three pairing tests pass, including real pinned Swift-to-Node HTTPS renewal and identity/pin/port refusal. Typecheck/conventions pass. PR #213 CI 42489975323 passed plan, validate, windows, native-macos and full-suite. Live Keychain/OS/certificate-recovery acceptance pending; fixtures never change real credentials, services or login state. |
-| Reviewed | 2026-11-13. Review: [fresh-context closure review](https://github.com/voidbrain/nerv/pull/380#issuecomment-6862313031), no blockers. |
 
 </details>
 
@@ -4624,6 +4633,25 @@ Telegram delivery in [PR #32](https://github.com/voidbrain/nerv/pull/32): each p
 | **Issue** | Found 2026-11-18 by the owner, the third or fourth time: F-005 said "💻 Next: F-005-T15 … (Implemented; verification pending)" while only the owner's trial remained, and its 🧑‍🔧 had no link. Causes: the harness `work-items.mjs` kept the authored 💻 whatever the next step's actor; its missing-`ownerLink` report skipped implemented steps and was only a warning (F-007-T05 and F-060-T01 had been warned about, unlinked); and 33 open records carried hand-written Next sentences that drifted as steps changed (F-060 and F-078 said 💻 for an owner step; F-078's source said 💻 with "Procedure"). |
 | **Reproduce** | On `main` before the fix: `npm run work:build` and read F-005, F-060 and F-078; `npm run check:work` exits 0. |
 | **Check** | Harness 10.0.0 (B-047 in the template, test committed failing first): the Next line is 🧑 with the step's linked page when the next step is the owner's and no agent step can start; `check:work` fails on an owner-turn step without `ownerLink`. Every open record here uses `Next: from tasks.`; the four owner steps link a copy-paste page. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-11-18: every acceptance check is automated and passed in the CI of [PR #504](https://github.com/voidbrain/nerv/pull/504) (run green: plan, validate, windows, native-macos). Review: fresh-context review of the template change in project-harness PR #217, cited in #504; the project side was records and owner pages. Test: template `tools/test-work-items.mjs` "Next line: when the next step is the owner's…", committed failing first in project-harness PR #217 (commit 619fe5a). Opened 2026-11-18. New owner pages: [F-005-T15](../../acceptance/f005-t15-forward-upgrade-trial.md) (runs only once a revision raises `readerSchema` above the live schema; both are 6 on 2026-11-18), [F-007-T05](../../acceptance/f007-t05-voice-corpus-procedure.md), [F-060-T01](../../acceptance/f060-t01-herdr-trial.md). Steps still waiting on agent work and without a page get it in the PR that finishes their last prerequisite; `check:work` now fails otherwise.
+
+**Estimates:** Small, estimated 2026-11-18: 1.5 h agent. Not a measurement.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #504](https://github.com/voidbrain/nerv/pull/504); [project-harness PR #217](https://github.com/voidbrain/project-harness/pull/217) |
+| Opened | 2026-11-18 |
+| Verification | 2026-11-18: CI on #504 green (`check:work`, `check:backlog`, `check:harness`). Closed 2026-11-18. |
+| Reviewed | 2026-11-18 |
+
+</details>
+
+---
+
 ### B-049
 
 **Misato invents a reminder title instead of asking, when an Italian request gives none**
@@ -4643,15 +4671,6 @@ Telegram delivery in [PR #32](https://github.com/voidbrain/nerv/pull/32): each p
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-11-18: every acceptance check is automated and passed in the CI of [PR #504](https://github.com/voidbrain/nerv/pull/504) (run green: plan, validate, windows, native-macos). Review: fresh-context review of the template change in project-harness PR #217, cited in #504; the project side was records and owner pages. Test: template `tools/test-work-items.mjs` "Next line: when the next step is the owner's…", committed failing first in project-harness PR #217 (commit 619fe5a). Opened 2026-11-18. New owner pages: [F-005-T15](../../acceptance/f005-t15-forward-upgrade-trial.md) (runs only once a revision raises `readerSchema` above the live schema; both are 6 on 2026-11-18), [F-007-T05](../../acceptance/f007-t05-voice-corpus-procedure.md), [F-060-T01](../../acceptance/f060-t01-herdr-trial.md). Steps still waiting on agent work and without a page get it in the PR that finishes their last prerequisite; `check:work` now fails otherwise.
-
-**Estimates:** Small, estimated 2026-11-18: 1.5 h agent. Not a measurement.
-
-| Field | Value |
-|---|---|
-| PR / evidence | [PR #504](https://github.com/voidbrain/nerv/pull/504); [project-harness PR #217](https://github.com/voidbrain/project-harness/pull/217) |
-| Opened | 2026-11-18 |
-| Verification | 2026-11-18: CI on #504 green (`check:work`, `check:backlog`, `check:harness`). Closed 2026-11-18. |
 **Owner approval 2026-11-12:** real-model reruns for B-049, at most 12 invocations and 60 minutes of model time, gemma4:12b on loopback Ollama, no cloud route and no paid usage (the same limits as B-021). State the exact cases before running. Not started (owner: finish current work first).
 
 **Next action / closure evidence:** Classify the failure: model competence on gemma4:12b (a prompt or model change), or a deterministic guard (for example, a reminder title that occurs nowhere in the request or earlier exchanges goes back to Misato as invalid). Plan a fix with a failing case first. Real-model reruns need the owner's approval and budget.
@@ -6746,6 +6765,25 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 | **Issue** | Found 2026-11-18 on Tabgha (F-005-T24): the fenced install over SSH ended `uncertain` at the register step; `schtasks /Create` with NERV's task XML answered "ERROR: No mapping between account names and security IDs" because the XML named `WORKGROUP\\<user>`: `renderService` used `USERDOMAIN\\USERNAME`, and an SSH session on a workgroup machine reports `USERDOMAIN=WORKGROUP`, which names no account (the account is `KITCHEN\\<user>`). |
 | **Reproduce** | On a workgroup Windows machine, over SSH: `nodes lifecycle-inspect --action install`, then `lifecycle-apply`. |
 | **Check** | Test committed failing first: `windowsServiceUser` gives `COMPUTERNAME\\user` for a local account (also when USERDOMAIN is WORKGROUP) and `USERDOMAIN\\user` when USERDNSDOMAIN is set; on Tabgha an SSH install registers the task. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-11-25: PR #517 and PR #601 merged on green CI; live read-only SSH probe on Tabgha 2026-11-25: the rule's account maps to the registered task's SID. 2026-11-25: B-082-T01 closed and the record closes. Its last clause ("on Tabgha an SSH install registers the task") was deliberately superseded by B-087 (PR #612, closed by #613): Windows now refuses install, start and update applied from an SSH session before any Task Scheduler change, so no SSH install can register a task by design. Live read-only probe on Tabgha over SSH (`SSH_CONNECTION` set, `USERDOMAIN=WORKGROUP`, `COMPUTERNAME=KITCHEN`), from a temporary clone of main fa9ab0b under `%TEMP%` (deleted afterwards; the NERV service, task and data untouched): `windowsServiceUser(process.env)` gives `KITCHEN\\<user>`, which maps to a SID; the old `USERDOMAIN\\USERNAME` form (`WORKGROUP\\<user>`) still fails to translate ("Some or all identity references could not be translated", the original error); the registered `NERV Agency` task's principal is that same SID, `KITCHEN\\<user>`. No owner action remains: the task installed from Tabgha's desktop already runs as the account the rule names. No review: records-only closure; the code merged in #517 and #601 (T02 had a fresh-context review). 2026-11-21: B-082-T02 closed by [PR #601](https://github.com/voidbrain/nerv/pull/601), CI run 44815656209 (plan, validate, Windows and native-macos passed; full-suite correctly skipped by scoped selection; CodeQL analyses passed). `windowsServiceUser` keeps every non-empty `USERDOMAIN` except `WORKGROUP`, so Entra ID (`AzureAD\\user`) and domain accounts survive SSH sessions without `USERDNSDOMAIN`; empty and workgroup domains still use `COMPUTERNAME\\user`. B-087 now makes the SSH limitation an up-front refusal; the remaining live install check runs from Tabgha's desktop after B-087 merges.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | [PR #744](https://github.com/voidbrain/nerv/pull/744) closure; [PR #601](https://github.com/voidbrain/nerv/pull/601) (B-082-T02); Test: `test/node-inspection.test.ts` "B-082: the Windows task user keeps Entra and domain accounts but repairs workgroup users" (committed failing first in B-082-T02); Review: fresh-context P1 review found no blocking code, security, privacy or compliance issue and confirmed the later test edit is formatting-only; prior T01 test committed failing first |
+| Opened | 2026-11-18 |
+| Verification | 2026-11-21: B-082-T02 CI run 44815656209 and required fresh-context review passed. Local: targeted regression 2/2, full tests 1,041 pass / 2 platform skips, build, `check:fast`, headless 5 pass / 1 Windows skip. 2026-11-25: live read-only SSH probe on Tabgha: the rule's account maps to the SID of the registered task; the legacy form does not. |
+| Reviewed | 2026-11-25 |
+
+</details>
+
+---
+
 ### F-021
 
 **MCP and standardized tool/expert protocol**
@@ -6765,16 +6803,12 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-11-25: PR #517 and PR #601 merged on green CI; live read-only SSH probe on Tabgha 2026-11-25: the rule's account maps to the registered task's SID. 2026-11-25: B-082-T01 closed and the record closes. Its last clause ("on Tabgha an SSH install registers the task") was deliberately superseded by B-087 (PR #612, closed by #613): Windows now refuses install, start and update applied from an SSH session before any Task Scheduler change, so no SSH install can register a task by design. Live read-only probe on Tabgha over SSH (`SSH_CONNECTION` set, `USERDOMAIN=WORKGROUP`, `COMPUTERNAME=KITCHEN`), from a temporary clone of main fa9ab0b under `%TEMP%` (deleted afterwards; the NERV service, task and data untouched): `windowsServiceUser(process.env)` gives `KITCHEN\\<user>`, which maps to a SID; the old `USERDOMAIN\\USERNAME` form (`WORKGROUP\\<user>`) still fails to translate ("Some or all identity references could not be translated", the original error); the registered `NERV Agency` task's principal is that same SID, `KITCHEN\\<user>`. No owner action remains: the task installed from Tabgha's desktop already runs as the account the rule names. No review: records-only closure; the code merged in #517 and #601 (T02 had a fresh-context review). 2026-11-21: B-082-T02 closed by [PR #601](https://github.com/voidbrain/nerv/pull/601), CI run 44815656209 (plan, validate, Windows and native-macos passed; full-suite correctly skipped by scoped selection; CodeQL analyses passed). `windowsServiceUser` keeps every non-empty `USERDOMAIN` except `WORKGROUP`, so Entra ID (`AzureAD\\user`) and domain accounts survive SSH sessions without `USERDNSDOMAIN`; empty and workgroup domains still use `COMPUTERNAME\\user`. B-087 now makes the SSH limitation an up-front refusal; the remaining live install check runs from Tabgha's desktop after B-087 merges.
 **Next action / closure evidence:** Closed 2026-11-25: PR #563 merged on green CI run 44618006632; every step closed (T02 #381, T03 #547, T04 #556, T05 #563). 2026-11-25: F-021-T05 closed and the record closes: PR #563 merged 2026-11-19 on CI run 44618006632 (plan, validate, windows, native-macos, full-suite and CodeQL passed on the first attempt; an earlier head's failed run 44609450749 was superseded by fixes in the PR). Live wiring checked on main: the dashboard's Tools panel (`web/public/dashboard/index.html` `#tools-list`) is filled by `loadTools` in `live.js` from `GET /api/tools` in `src/server.ts`; `test/tool-listing.test.ts` passes 3/3 on main. Every Check item has its step closed: versioned descriptors (T02, #381), deny-by-default per-pilot binding with no escalation without a grant (T03, #547), remote endpoints over Kaji with the same grant checks (T04, #556), dashboard listing with axe (T05, #563). No review: records-only closure; the code it cites merged through its own PRs (T04's had a fresh-context design review). 2026-11-19: F-021-T05 implemented: `GET /api/tools` (`src/tool-listing.ts`) lists NERV's own tools and the MCP tools granted now, with descriptor versions, grant and EVA class, and the suspended grants with why; the static dashboard has its own Tools panel (owner's choice, separate from the Marduk Institute pilots and Kaji's watermelons skills): granted MCP tools and suspended grants first, NERV's own in a collapsed list. Tests: `test/tool-listing.test.ts` (listing, the route through the server with and without a runtime, the panel's HTML and escaping) and axe on the panel in `test/evaluation.browser.mjs`. Awaiting CI on [PR #563](https://github.com/voidbrain/nerv/pull/563). 2026-11-19: F-021-T04 closed: PR #556, CI run 44573406969 green on attempt 2 (no macOS runner on attempt 1). 2026-11-19: Review of PR #556 (design-reviewer, fresh context): two blockers, fixed in the PR: (1) the approval refusal never rejected the card (its source failed the RPC schema, silently) and left the worker job open: now one store transaction rejects the card (source `kaji-mcp`) and finishes the job with the refusal the main base hears; (2) the MCP output reached the main base's sortie as trusted: it is now marked tainted when the result arrives, even after the sortie closed (`Ledger.taintLate`). Should-fix done: the job's sortie on the other base closes with the call's outcome and records its duration; `kaji offer` lists only MCP names the name rule accepts; the guide says what the refusal does. Tests added for the refusal path, a stale fingerprint, an EVA-03 grant, and the taint and closing on both bases. 2026-11-19: F-021-T04 implemented (owner approved the scope, 0.75 h → 2.5 h): a base can offer its granted MCP tools over Kaji (`nerv kaji offer notes.read_note`); the base that runs one re-checks that it is granted now (a changed or removed tool is suspended), refuses EVA-03 grants, and makes the call through its tools process after its own gate. One that its gate sends to the owner there is refused and its card rejected, since nothing would make the call after an approval. Tool names everywhere offers and jobs pass (offers, config, worker link and jobs, RPC schema, verdict request, kaji.run) share one rule, `OFFER_NAME` in `src/mcp.ts`. Join test across two bases (`test/kaji-run.test.ts`): the MCP fixture answers on Tabgha through kaji.run, an offered but ungranted tool is refused there; plus the `kaji offer` CLI and the name rule. Awaiting CI on [PR #556](https://github.com/voidbrain/nerv/pull/556). Earlier evidence: [moved 2026-11-22](evidence-2026.md#f-021-moved-2026-11-22).
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
-| PR / evidence | [PR #744](https://github.com/voidbrain/nerv/pull/744) closure; [PR #601](https://github.com/voidbrain/nerv/pull/601) (B-082-T02); Test: `test/node-inspection.test.ts` "B-082: the Windows task user keeps Entra and domain accounts but repairs workgroup users" (committed failing first in B-082-T02); Review: fresh-context P1 review found no blocking code, security, privacy or compliance issue and confirmed the later test edit is formatting-only; prior T01 test committed failing first |
-| Opened | 2026-11-18 |
-| Verification | 2026-11-21: B-082-T02 CI run 44815656209 and required fresh-context review passed. Local: targeted regression 2/2, full tests 1,041 pass / 2 platform skips, build, `check:fast`, headless 5 pass / 1 Windows skip. 2026-11-25: live read-only SSH probe on Tabgha: the rule's account maps to the SID of the registered task; the legacy form does not. |
 | PR / evidence | [PR #743](https://github.com/voidbrain/nerv/pull/743) closure; [PR #563](https://github.com/voidbrain/nerv/pull/563) dashboard Tools panel; [PR #556](https://github.com/voidbrain/nerv/pull/556) MCP over Kaji; [PR #547](https://github.com/voidbrain/nerv/pull/547) per-pilot binding; [PR #381](https://github.com/voidbrain/nerv/pull/381) versioned NERV and MCP tool descriptors; [PR #194](https://github.com/voidbrain/nerv/pull/194) format migration and operator assessment; [PR #187](https://github.com/voidbrain/nerv/pull/187) reviewed prerequisite links. |
 | Opened | 2026-11-02 |
 | Verification | 2026-11-25: every Check item closed by its step (T02 #381, T03 #547, T04 #556, T05 #563, each on green CI); `test/tool-listing.test.ts` 3/3 on main. Earlier: unit/integration and CI 2026-11-13: every built-in registration has a stable versioned descriptor; MCP fingerprints remain compatible; PR #381 CI 43496658350 passed validate, native-macos, windows, plan and full-suite. |
@@ -7277,6 +7311,25 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 | **Issue** | `test/dashboard.test.ts` "every theme, mode and colour reaches WCAG AA …" (F-047) computes luminance by reading six hex digits, but `palette()` gives black and white as `#000` and `#fff`: the luminance is NaN, `NaN < 4.5` is false, so every pair with `hdr-fg`, `brand-fg` or `on-danger` in black or white passed unchecked. With the colours read correctly, Eva · Light fails `brand-fg` on `accent` (black on the deep accent, the `.btn.primary` text) in all five colours: orange #000 on #b34700 3.82, blue on #1d5fd1 3.61, green on #166534 2.95, violet on #7e3fc4 3.40, ochre on #7a5d00 3.39 (need 4.5). No other pair fails in the 20 combinations. |
 | **Reproduce** | In `test/dashboard.test.ts`, `lum('#000')` returns NaN (`parseInt('', 16)`); on main the test passes although Eva · Light · Orange's primary button is black on #b34700 (3.82:1). |
 | **Check** | The test reads three-digit hex and fails any ratio that is not a number (B-151-T01, committed failing first and not edited); every pair passes AA in all 20 combinations; Eva · Dark · Orange (the `:root` default) is unchanged; `src/dashboard-theme.ts` stays equal to `dashboard.js`. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-11-26: #801 merged 2026-11-26 on green CI (validate, windows, native-macos, full-suite); test/dashboard.test.ts AA check committed failing first and unedited. 2026-11-26: found while building the 🧱 bricks themes. The first report blamed a wrong-arity call (`palette(theme, mode, accent)` against `palette({ theme, mode, accent })` in `src/dashboard-theme.ts`); that is not the cause: `test/dashboard.test.ts` loads the positional `palette()` from `web/public/dashboard/dashboard.js`, and `tsconfig.json` already includes `test/**/*.ts`, so `npm run typecheck` covers the tests and no typecheck step is needed. The cause is the NaN luminance of short hex. B-151-T01 fixes the test; B-151-T02 makes Eva · Light's brand colour the deep accent with white text, as Simple · Light already does and as 🧱 bricks#20 chose for light modes. 2026-11-26: B-151-T01 and B-151-T02 implemented: the test fails on main with the five Eva · Light pairs and passes unedited after the fix; Eva · Light's brand block and primary buttons are now white on the deep accent (`.hdr` panel headers keep black on the bright accent, 4.5:1 or more); Eva · Dark · Orange and `:root` unchanged. Remaining: CI.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | Code reading at main `bce6cd76`: `test/dashboard.test.ts` (lum, need), `web/public/dashboard/dashboard.js` `palette()`, `.btn.primary` and `.brand-block` in `web/public/dashboard/index.html`, `.brand` in `web/src/sign-in.ts`. Test: `test/dashboard.test.ts` "every theme, mode and colour reaches WCAG AA …"; [#801](https://github.com/voidbrain/nerv/pull/801) |
+| Opened | 2026-11-26 |
+| Verification | Unit: 2026-11-26, CI of #801: dashboard AA check passes all 20 combinations. Browser: 2026-11-26, headless screenshots of Eva · Light and Eva · Dark · Orange (not in the repository). |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
 ### B-137
 
 **Fleet chat reads a new drone's model and version as part categories**
@@ -7296,16 +7349,12 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-11-26: #801 merged 2026-11-26 on green CI (validate, windows, native-macos, full-suite); test/dashboard.test.ts AA check committed failing first and unedited. 2026-11-26: found while building the 🧱 bricks themes. The first report blamed a wrong-arity call (`palette(theme, mode, accent)` against `palette({ theme, mode, accent })` in `src/dashboard-theme.ts`); that is not the cause: `test/dashboard.test.ts` loads the positional `palette()` from `web/public/dashboard/dashboard.js`, and `tsconfig.json` already includes `test/**/*.ts`, so `npm run typecheck` covers the tests and no typecheck step is needed. The cause is the NaN luminance of short hex. B-151-T01 fixes the test; B-151-T02 makes Eva · Light's brand colour the deep accent with white text, as Simple · Light already does and as 🧱 bricks#20 chose for light modes. 2026-11-26: B-151-T01 and B-151-T02 implemented: the test fails on main with the five Eva · Light pairs and passes unedited after the fix; Eva · Light's brand block and primary buttons are now white on the deep accent (`.hdr` panel headers keep black on the bright accent, 4.5:1 or more); Eva · Dark · Orange and `:root` unchanged. Remaining: CI.
 **Next action / closure evidence:** Closed 2026-11-26: #764 merged on green CI (run 45681378218); owner decision in chat 2026-11-26 ("close B-137 and B-138 on their CI evidence? yes i guess"): the live F-098-T04 rerun was cancelled (#802), no live check planned. 2026-11-26 ([#802](https://github.com/voidbrain/nerv/pull/802)): the live check named below, the F-098-T04 rerun, was cancelled by owner decision ("accept all 17 proposals" of the cross-project audit; the FPV code moves to FPVBuddy, F-101). The fix stays verified on CI; no live check of it is planned. 2026-11-26 reconciliation ([PR #779](https://github.com/voidbrain/nerv/pull/779)): B-137-T01 verified: [#764](https://github.com/voidbrain/nerv/pull/764) merged on green CI (run 45681378218). Remaining: the live check on NERV-01, done by the F-098-T04 rerun once NERV-01 runs a main with #764. 2026-11-25: B-137-T01 implemented in `src/fleet-chat.ts` with failing-first tests committed in `test/fleet-chat.test.ts` (`2fc02d29`). `parseAddDrone` merges comma/semicolon version segments (`v. 5.1`, `v5.1`, `version 2.0`, `versione ...`) onto the preceding model or part segment before category checking, accepts `modello <model>` / `model <model>`, records the drone's `frame` and `drone_models` link (creating the model in `drone_models` when not yet present or inheriting printed parts when already registered), and asks once without category looping when a model name is omitted or a part keyword is clarified. Review fix (Claude, same PR): the owner's second phrase `aggiungi il drone Smoke con frame AOS 5 v5.1` (no comma) did not parse; `con` / `with` after the name now separates it (test committed failing first). The `frame` spares row at 0 new, 0 used that adding a drone creates is intended: the fleet import records a spares row for every named part model so counts can be set later, and the reply names it; since [B-138](../work/records/B-137.md#b-138) a spares question filters by category, so that row no longer answers a question about motors. Next: CI and merge, then verify on live NERV-01 during F-098-T04. Related: [F-098](../work/records/B-137.md#f-098), [F-121](../work/records/B-137.md#f-121) (drone models).
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
-| PR / evidence | Code reading at main `bce6cd76`: `test/dashboard.test.ts` (lum, need), `web/public/dashboard/dashboard.js` `palette()`, `.btn.primary` and `.brand-block` in `web/public/dashboard/index.html`, `.brand` in `web/src/sign-in.ts`. Test: `test/dashboard.test.ts` "every theme, mode and colour reaches WCAG AA …"; [#801](https://github.com/voidbrain/nerv/pull/801) |
-| Opened | 2026-11-26 |
-| Verification | Unit: 2026-11-26, CI of #801: dashboard AA check passes all 20 combinations. Browser: 2026-11-26, headless screenshots of Eva · Light and Eva · Dark · Orange (not in the repository). |
 | PR / evidence | Test: `test/fleet-chat.test.ts` (committed failing first in `2fc02d29`); owner report 2026-11-25, NERV-01 at `2627d483`; [#750](https://github.com/voidbrain/nerv/pull/750); [#764](https://github.com/voidbrain/nerv/pull/764) |
 | Opened | 2026-11-25 |
 | Verification | Unit/integration: 2026-11-25 passed locally (`test/fleet-chat.test.ts`, `test/fleet-prints.test.ts`, `test/fleet.test.ts`); live NERV-01 check pending. |
@@ -7638,6 +7687,26 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 | **Issue** | The owner uses NERV in Italian (owner instruction 2026-11-26: "nerv and all modules will need to work with Italian"). `requestLanguage` (`src/misato.ts`) falls back to its `fallback` argument when neither the request ("ok", "sì" alone is Italian, but "ok", a number, an emoji or a bare command such as "/cards" are not) nor an earlier exchange tells the language. Chat, PWA, voice and Telegram callers (`src/runtime-planning.ts`, `src/runtime-chat.ts`, `src/runtime-approvals.ts`, `src/telegram.ts`) passed no fallback, so it was always English, whatever `config.language` says. Found by the nerv#831 review (B-167). |
 | **Reproduce** | With `{"language":"it"}` in the data home's `config.json` and no earlier exchange, send "ok" in chat: Misato's system prompt says "Write the reply in English"; send `/cards` on Telegram with nothing waiting: the reply is "No pending approval cards." |
 | **Check** | Both reply in Italian with `config.language` "it" and stay English with "en" or no setting (`defaults.language` is "en"); tests committed failing first (B-168-T01) pass unchanged after B-168-T02. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-11-26: PR #834 merged on green CI (run 45881568262, all five jobs); Review: fresh-context research reviewer (Gemini 4 Carbon Medium, 2026-11-26), zero blocking or should-fix findings. 2026-11-26: `B-168-T01` (failing first): `test/misato.test.ts` "B-168" (chat "ok" through the runtime and planner to Misato's prompt, for `config.language` "it" and "en") and `test/telegram.test.ts` "B-168" (Telegram `/cards` through the Runtime to `config.json`). `B-168-T02`: `ownerLanguage(home)` in `src/config.ts` reads `config.language` (default "en"); every `requestLanguage` caller in the planner, chat commands, pack prompts, `/why`, interrupted-sortie notices and Telegram passes it as the fallback; Telegram reads it through the Runtime (`language()`). Voice push-to-talk confirms into the same chat path; its own command matcher (`detectVoiceLanguage`) is separate and unchanged. No real model ran.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | `src/misato.ts` (`requestLanguage`), its callers; found by the [#831](https://github.com/voidbrain/nerv/pull/831) review (B-167); fix [#834](https://github.com/voidbrain/nerv/pull/834). Test: `test/misato.test.ts` and `test/telegram.test.ts` "B-168". Review: fresh-context research reviewer (Gemini 4 Carbon Medium, 2026-11-26), zero blocking or should-fix findings across all Check clauses and failing-first test invariance |
+| Opened | 2026-11-26 |
+| Verification | Unit/integration 2026-11-26: test/misato.test.ts and test/telegram.test.ts B-168 (51/51), CI run 45881568262. |
+| Reviewed | 2026-11-26 |
+| Impact | The owner, who writes in Italian, gets English replies to "ok", numbers, emojis and bare commands at the start of a conversation. |
+
+</details>
+
+---
+
 ### F-123
 
 **Connect NERV to Grover's hub over MCP**
@@ -7657,18 +7726,16 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-11-26: PR #834 merged on green CI (run 45881568262, all five jobs); Review: fresh-context research reviewer (Gemini 4 Carbon Medium, 2026-11-26), zero blocking or should-fix findings. 2026-11-26: `B-168-T01` (failing first): `test/misato.test.ts` "B-168" (chat "ok" through the runtime and planner to Misato's prompt, for `config.language` "it" and "en") and `test/telegram.test.ts` "B-168" (Telegram `/cards` through the Runtime to `config.json`). `B-168-T02`: `ownerLanguage(home)` in `src/config.ts` reads `config.language` (default "en"); every `requestLanguage` caller in the planner, chat commands, pack prompts, `/why`, interrupted-sortie notices and Telegram passes it as the fallback; Telegram reads it through the Runtime (`language()`). Voice push-to-talk confirms into the same chat path; its own command matcher (`detectVoiceLanguage`) is separate and unchanged. No real model ran.
 **Next action / closure evidence:** Closed 2026-11-26: F-123-T01 merged in #746 on green CI; F-123-T02 owner check passed 2026-11-26 on NERV-01 against the hub on Calvary (19 tools listed, read grant answered in chat, unreachable hub reported); evidence on the record. 2026-11-26 (about 20:37-20:45Z), F-123-T02 passed on NERV-01 (grover:F-005-T01 done, hub on Calvary behind Tailscale): step 3, `nerv tools add grover https://<calvary>.ts.net/mcp` then `nerv tools` listed `grover · https://<calvary>.ts.net/mcp · 19 tool(s)`, each read-only or not, `grover_run_pump` marked destructive, none granted. Step 4, `nerv tools grant grover/grover_alerts` then `nerv chat "ci sono allarmi Grover?"`: the Consultant (gemma4:26b) advised calling grover.grover_alerts, MAGI "Pattern GREEN · grant", EVA-02 "grover.grover_alerts done", Misato "Al momento non ci sono allarmi attivi per Grover.", no approval card. Step 5 (agent, owner's OK), hub stopped on Calvary: `nerv tools` showed `could not list its tools: MCP server <calvary>.ts.net answered initialize with HTTP 502.`; hub started: 19 tools again. Actions through the gate and approval are covered by the F-123-T01 join test. The slow first answer (79 s) is baseline evidence on F-144. Owner decision 2026-11-26 (chat): "accept all 17 proposals" of the cross-project audit (coordinator `docs/audits/2026-11-26-cross-project.md`), proposal 12 ([#802](https://github.com/voidbrain/nerv/pull/802)): F-123-T02 waits on grover:F-005-T01, since its check registers the hub running on the Pi. 2026-11-25 reconciliation ([#758](https://github.com/voidbrain/nerv/pull/758)): F-123-T01 closed, [#746](https://github.com/voidbrain/nerv/pull/746) merged on green CI (run 45602256057; Windows attempt 1 failed on B-126 and B-076 flakes, attempt 2 green). Next: F-123-T02, the owner registers the hub URL. 2026-11-25: F-123-T01 implemented: `nerv tools add ID https://…/mcp` registers an MCP server at a URL (streamable HTTP; HTTPS, plain HTTP on loopback only, no credentials in the URL, redirects refused). Grants now name any effect class: a read is Green; `write-external` Orange; `irreversible`/`physical` Blue, and an MCP call the owner approves on its card now runs once under the approval's grant (before, nothing ran after an approval); a tool the server marks destructive must be `irreversible` or `physical`; `write-local` is refused for a remote server. An unreachable server is reported in `nerv tools` and as suspended grants with why. Join test `test/mcp-remote.test.ts` (fake HTTP MCP server: CLI registration, listing, a Green read, a physical action through the card, the server gone); guide [remote MCP](../guides/remote-mcp.md). Review of #746 (fresh context, no blockers) fixed in the PR: an HTTP answer is read as it streams and cut off past 4 MiB; tests for a replayed approval (no second call) and an expired grant (no call); the guide names the `read` default, the 60 s grant and `localhost`. CI was pending on [PR #746](https://github.com/voidbrain/nerv/pull/746) at that time. Opened 2026-11-24 at the owner's request from the coordinator's gap review.
 
 **Estimates:** No remaining effort.
 
 | Field | Value |
 |---|---|
-| PR / evidence | `src/misato.ts` (`requestLanguage`), its callers; found by the [#831](https://github.com/voidbrain/nerv/pull/831) review (B-167); fix [#834](https://github.com/voidbrain/nerv/pull/834). Test: `test/misato.test.ts` and `test/telegram.test.ts` "B-168". Review: fresh-context research reviewer (Gemini 4 Carbon Medium, 2026-11-26), zero blocking or should-fix findings across all Check clauses and failing-first test invariance |
-| Opened | 2026-11-26 |
-| Verification | Unit/integration 2026-11-26: test/misato.test.ts and test/telegram.test.ts B-168 (51/51), CI run 45881568262. |
+| PR / evidence | [#837](https://github.com/voidbrain/nerv/pull/837) (F-123-T02 owner check passed); [#802](https://github.com/voidbrain/nerv/pull/802) (prerequisite grover:F-005-T01); Opened in [PR #730](https://github.com/voidbrain/nerv/pull/730); F-123-T01 in [PR #746](https://github.com/voidbrain/nerv/pull/746).; [#758](https://github.com/voidbrain/nerv/pull/758) |
+| Opened | 2026-11-24 |
+| Verification | CI 2026-11-25: F-123-T01, Test: `test/mcp-remote.test.ts` green in run 45602256057 (#746). Owner check F-123-T02 pending. |
 | Reviewed | 2026-11-26 |
-| Impact | The owner, who writes in Italian, gets English replies to "ok", numbers, emojis and bare commands at the start of a conversation. |
 
 </details>
 
@@ -7718,9 +7785,6 @@ T02 implemented 2026-11-20: Scrolls `egressAllow` (`src/policy.ts`, default-deny
 | PR / evidence | Opened in [PR #748](https://github.com/voidbrain/nerv/pull/748); F-125-T01 in [PR #753](https://github.com/voidbrain/nerv/pull/753); F-125-T02 in [PR #763](https://github.com/voidbrain/nerv/pull/763); [#758](https://github.com/voidbrain/nerv/pull/758); [#779](https://github.com/voidbrain/nerv/pull/779); [#815](https://github.com/voidbrain/nerv/pull/815); [#820](https://github.com/voidbrain/nerv/pull/820) |
 | Opened | 2026-11-25 |
 | Verification | Unit 2026-11-26: check-harness --strict (v10.24.3), test/agents-tools.test.mjs, CI green on #820–#828. |
-| PR / evidence | [#837](https://github.com/voidbrain/nerv/pull/837) (F-123-T02 owner check passed); [#802](https://github.com/voidbrain/nerv/pull/802) (prerequisite grover:F-005-T01); Opened in [PR #730](https://github.com/voidbrain/nerv/pull/730); F-123-T01 in [PR #746](https://github.com/voidbrain/nerv/pull/746).; [#758](https://github.com/voidbrain/nerv/pull/758) |
-| Opened | 2026-11-24 |
-| Verification | CI 2026-11-25: F-123-T01, Test: `test/mcp-remote.test.ts` green in run 45602256057 (#746). Owner check F-123-T02 pending. |
 | Reviewed | 2026-11-26 |
 
 </details>
@@ -13048,6 +13112,27 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | **Issue** | Owner request 2026-11-26: GitHub runs scheduled workflows up to about 10 hours late (seen 2026-11-25 across all voidbrain repositories), so the coordinator's hourly dashboard refresh (voidbrain/coordinator, `refresh-views.yml`) is not on time. NERV should refresh it on demand and on its own schedule, as a competence of a GitHub pilot (pilots roster, F-045) rather than a one-off job. Owner decision 2026-11-26 (chat): "Promote the GitHub pilot early", so the hourly coordinator refresh (F-132-T04) can run unattended. |
 | **Reproduce** | Ask NERV to refresh the coordinator overview: no tool can start or watch a GitHub workflow, and the only refresh is GitHub's own late schedule. |
 | **Check** | A governed `github.workflow.dispatch` tool (write-external, needs a grant, allow-list of repository + workflow pairs, first voidbrain/coordinator `refresh-views.yml`) and a read-only Green `github.runs.status` tool, tested against a fake GitHub API; a GitHub pilot entering at the prototype trust stage (watermelon stages, F-025); "Refresh the overview" from chat and a quick-command button (F-131); an hourly job on the main base, on by default with the off switch `github.coordinatorRefresh.enabled`, dispatching only voidbrain/coordinator workflow 429602416 on main unattended under the early promotion; the token in NERV's secret store only; GitHub's own schedule kept as the backup; the owner's check on NERV-01. Gauntlet (F-120-T10): the pilot-routing system case (F-120-T02) and a nerv-planner-v1 pair `coordinator-refresh-it`/`coordinator-refresh-en` ("aggiorna la panoramica" / "refresh the overview": the dispatch tool, a write that reaches the owner's card), added when the tool lands. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: Closed as superseded by the live index: owner decision 2026-12-09 in chat ("superseed"); coordinator#258 retired refresh-views.yml; nothing was built. Branch queue/as-1215. 2026-12-15 (queue AS, branch `queue/as-1215`): closed as superseded by the live index, the owner's answer of 2026-12-09 in chat ("superseed") to the question below; every step F-132-T01 to F-132-T08 closed with nothing built. A GitHub pilot for another workflow, if ever wanted, is a new record. 2026-12-09 (Queue B, batch 5): F-132-T01 not started, its premise is gone: 🚦 coordinator#258 (F-033-T06) retired `refresh-views.yml` (workflow 429602416 no longer exists; `gh api repos/voidbrain/coordinator/actions/workflows` lists only ci, maintenance, Dependabot and CodeQL) and the file dashboard it refreshed; the live index replaced them. Owner question: (a) close F-132 as superseded by the live index (recommended), or (b) keep a GitHub pilot for another workflow, and which one. Recorded in 𖣂 NERV#1340. 2026-11-26 owner decision (chat): "Promote the GitHub pilot early" ([#802](https://github.com/voidbrain/nerv/pull/802)). F-132-T01's design states it: the GitHub pilot enters at the test stage (eva-01, which admits write-external); unattended it may only dispatch voidbrain/coordinator workflow 429602416 on main from the hourly job and read runs; a chat or quick-command dispatch, any other dispatch, an allow-list change, a wider token scope and promotion to production still need an owner approval card. F-132-T04 rewritten: main/coordinator base only, on by default with the config off switch `github.coordinatorRefresh.enabled`, `POST /repos/voidbrain/coordinator/actions/workflows/429602416/dispatches` with ref main, skip when the latest run is under 50 minutes old or queued or in progress, one inbox entry per failure streak, tests with a fake clock and fake API committed failing first, the token from F-132-T02's private file placed in F-132-T06; 2.5 h (was 2 h). Order: F-132-T01, F-132-T02, F-132-T04, F-132-T06 (T04 waits on T02, no longer on T03; T06 waits on T04). This replaces the constraint below that kept the schedule off until a later promotion. 2026-11-26: planned at the owner's request (planning approved 2026-11-26). Steps: F-132-T01 design (can start now); F-132-T02 the two tools with a fake GitHub API; F-132-T03 the pilot, its grant and the chat request; F-132-T04 the optional hourly job on the main base (NERV-01 until F-016 is done); F-132-T05 the quick-command button, after F-131-T02; F-132-T06 🧑‍🔧 the owner creates the fine-grained token (Actions read and write on voidbrain/coordinator only) and places it; F-132-T07 🧑‍🔧 the owner's check; F-132-T08 the job and token follow the main base on relocation, after F-016-T09. Constraint for the design: a prototype pilot runs at eva-00 and a write-external call needs eva-01 (`src/eva-classes.ts`, `src/pilots.ts`), so until the pilot is promoted each dispatch is owner-approved and the unattended schedule stays off. The token is a private file in the data home like the other credentials (`src/config.ts`), never in git, config.json, logs or the relocation snapshot, and moves with the main base rather than being copied to every base upfront. Related: [F-045](../work/records/archive/backlog-2026.md#f-045), [F-025](../work/records/archive/backlog-2026.md#f-025), [F-021](../work/records/archive/backlog-2026.md#f-021), [F-123](../work/records/F-132.md#f-123), [F-084](../work/records/archive/backlog-2026.md#f-084), [F-091](../work/records/archive/backlog-2026.md#f-091), [F-016](../work/records/F-132.md#f-016), [F-131](../work/records/F-132.md#f-131). Estimates before the JSON migration (F-190-T01): Medium, estimated 2026-11-26: F-132-T01 1 h, F-132-T02 3 h, F-132-T03 2.5 h, F-132-T04 2.5 h (re-estimated 2026-11-26 after the early promotion, was 2 h), F-132-T05 0.5 h, F-132-T08 1.5 h agent; F-132-T06 0.25 h and F-132-T07 0.5 h owner. Not a measurement. Verification: Documentation, 2026-12-15: superseded, nothing to verify (owner decision 2026-12-09). PR / evidence: [#802](https://github.com/voidbrain/nerv/pull/802) (early promotion, F-132-T04 rewrite); Owner request 2026-11-26; opened in [#781](https://github.com/voidbrain/nerv/pull/781)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
 ### B-372
 
 **Timeline what-if browser test fails on Monday just after midnight**
@@ -13067,7 +13152,6 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-15: Closed as superseded by the live index: owner decision 2026-12-09 in chat ("superseed"); coordinator#258 retired refresh-views.yml; nothing was built. Branch queue/as-1215. 2026-12-15 (queue AS, branch `queue/as-1215`): closed as superseded by the live index, the owner's answer of 2026-12-09 in chat ("superseed") to the question below; every step F-132-T01 to F-132-T08 closed with nothing built. A GitHub pilot for another workflow, if ever wanted, is a new record. 2026-12-09 (Queue B, batch 5): F-132-T01 not started, its premise is gone: 🚦 coordinator#258 (F-033-T06) retired `refresh-views.yml` (workflow 429602416 no longer exists; `gh api repos/voidbrain/coordinator/actions/workflows` lists only ci, maintenance, Dependabot and CodeQL) and the file dashboard it refreshed; the live index replaced them. Owner question: (a) close F-132 as superseded by the live index (recommended), or (b) keep a GitHub pilot for another workflow, and which one. Recorded in 𖣂 NERV#1340. 2026-11-26 owner decision (chat): "Promote the GitHub pilot early" ([#802](https://github.com/voidbrain/nerv/pull/802)). F-132-T01's design states it: the GitHub pilot enters at the test stage (eva-01, which admits write-external); unattended it may only dispatch voidbrain/coordinator workflow 429602416 on main from the hourly job and read runs; a chat or quick-command dispatch, any other dispatch, an allow-list change, a wider token scope and promotion to production still need an owner approval card. F-132-T04 rewritten: main/coordinator base only, on by default with the config off switch `github.coordinatorRefresh.enabled`, `POST /repos/voidbrain/coordinator/actions/workflows/429602416/dispatches` with ref main, skip when the latest run is under 50 minutes old or queued or in progress, one inbox entry per failure streak, tests with a fake clock and fake API committed failing first, the token from F-132-T02's private file placed in F-132-T06; 2.5 h (was 2 h). Order: F-132-T01, F-132-T02, F-132-T04, F-132-T06 (T04 waits on T02, no longer on T03; T06 waits on T04). This replaces the constraint below that kept the schedule off until a later promotion. 2026-11-26: planned at the owner's request (planning approved 2026-11-26). Steps: F-132-T01 design (can start now); F-132-T02 the two tools with a fake GitHub API; F-132-T03 the pilot, its grant and the chat request; F-132-T04 the optional hourly job on the main base (NERV-01 until F-016 is done); F-132-T05 the quick-command button, after F-131-T02; F-132-T06 🧑‍🔧 the owner creates the fine-grained token (Actions read and write on voidbrain/coordinator only) and places it; F-132-T07 🧑‍🔧 the owner's check; F-132-T08 the job and token follow the main base on relocation, after F-016-T09. Constraint for the design: a prototype pilot runs at eva-00 and a write-external call needs eva-01 (`src/eva-classes.ts`, `src/pilots.ts`), so until the pilot is promoted each dispatch is owner-approved and the unattended schedule stays off. The token is a private file in the data home like the other credentials (`src/config.ts`), never in git, config.json, logs or the relocation snapshot, and moves with the main base rather than being copied to every base upfront. Related: [F-045](../work/records/archive/backlog-2026.md#f-045), [F-025](../work/records/archive/backlog-2026.md#f-025), [F-021](../work/records/archive/backlog-2026.md#f-021), [F-123](../work/records/F-132.md#f-123), [F-084](../work/records/archive/backlog-2026.md#f-084), [F-091](../work/records/archive/backlog-2026.md#f-091), [F-016](../work/records/F-132.md#f-016), [F-131](../work/records/F-132.md#f-131). Estimates before the JSON migration (F-190-T01): Medium, estimated 2026-11-26: F-132-T01 1 h, F-132-T02 3 h, F-132-T03 2.5 h, F-132-T04 2.5 h (re-estimated 2026-11-26 after the early promotion, was 2 h), F-132-T05 0.5 h, F-132-T08 1.5 h agent; F-132-T06 0.25 h and F-132-T07 0.5 h owner. Not a measurement. Verification: Documentation, 2026-12-15: superseded, nothing to verify (owner decision 2026-12-09). PR / evidence: [#802](https://github.com/voidbrain/nerv/pull/802) (early promotion, F-132-T04 rewrite); Owner request 2026-11-26; opened in [#781](https://github.com/voidbrain/nerv/pull/781)
 **Next action / closure evidence:** Closed 2026-12-15: fix #1612 merged on green CI; B-372-T01 closed in the 2026-12-14 closing sweep (#1679); the pinned-clock test runs in CI. 2026-12-14: opened; first step B-372-T01; fix in PR #1612. 2026-12-14: B-372-T01 implemented. Committed failing first: the test pinned to 2026-12-14T00:26Z timed out on the 'local' wait in en and it (TZ UTC and Europe/Rome). The test now pins the shared clock (test/fixtures/clock.mjs, as B-347-T02), assertions unchanged; passes with the machine clock simulated (node and Chrome) at Mon 14 Dec 00:26Z, Sun 13 Dec 23:30Z, Sat 12 Dec 22:00Z and Wed 16 Dec 03:00Z under TZ UTC, Europe/Rome and America/Los_Angeles (24 of 24). Cause confirmed with src/forecast.ts: with 6 h nights, at Monday 00:26 UTC every night hour goes to the night of 2026-12-13 (Sunday); at Monday 10:00 to the night of 2026-12-14. Not changed here, a design note for the owner: the night running now is drawn on the day it began, so on a Monday from 00:00 to 05:00 the current week view does not show it (it is in last week's Sunday column).
 
 **Estimates:** No remaining effort.
@@ -13077,9 +13161,6 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | PR / evidence | — |
 | Components | — |
 | Decisions | — |
-| Opened | 2026-11-26 |
-| Verification | Pending |
-| Reviewed | 2026-11-26 |
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
@@ -17342,6 +17423,2672 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### F-195
+
+**Closing sweep: Open records whose every step is implemented**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2390 closing sweep: all five parts merged (#1412, #1441) on green CI; every record they closed is in the archive and every one they kept has its follow-up step.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "what to do with all is Open with no open step?". The Gap review's 'No next step' rows are Open records whose steps are all implemented (merged, not yet verified and closed): 2026-12-09 on main, 53 in NERV (B-076 … F-182), 2 in Coordinator (B-018, B-020) and 7 in Bricks (B-010, B-011, F-011, F-030, F-032, F-034, F-035). The rule (coordinator src/gap-review.mjs) counts implemented as done, so these rows mean 'verify and close', not 'add a step'. |
+| **Reproduce** | Summary, Gap review, filter No next step: the rows above. |
+| **Check** | F-195-T01: each NERV record above is checked: its steps' PRs merged with every check green, no flake record open against them, and the live wiring there (a route answers, a page shows it) where it applies; then its steps close with that evidence and the record closes, or a missing piece becomes a step on it; an owner check stays the owner's; Coordinator and Bricks records are listed for their own sweeps in their repositories |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2390 closing sweep: all five parts merged (#1412, #1441) on green CI; every record they closed is in the archive and every one they kept has its follow-up step. 2026-12-10: F-195-T02 to T05 implemented (Queue A): 41 records closed, 20 kept with their missing piece as a step (live looks, CI verify steps after B-256, two owner decisions, one owner phone check). 2026-12-10: split into five steps of about 15 records (76 on main now): F-195-T01 to F-195-T05; F-195-T01 implemented in Queue B batch 3 (4 records closed, 11 wait on a live check step). 2026-12-09: opened; first step F-195-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### F-169
+
+**Search across all records and steps, and owner notes on an item**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2390 closing sweep: all 15 steps closed; the last two (F-169-T05 #1064, F-169-T10 #1135) pass in CI run 50951403943, full suite and all browser groups green.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03 in chat, comparing NERV with Linear, Jira, GitHub Projects and Gantt planners: search across all records and steps is "interesting"; comments on an item, asked whether worth it: planned as owner notes that reach the agent, not threaded discussion. |
+| **Reproduce** | The Workshop has filters only; there is no text search and no way to leave a remark on a step. |
+| **Check** | A search box finds records and steps across every repository by id, title and text (results in queue order, opening the task panel); an owner note on a step is saved and shown on the card, and becomes evidence in the record through the batched order/decision PR and an input for the next agent working on it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2390 closing sweep: all 15 steps closed; the last two (F-169-T05 #1064, F-169-T10 #1135) pass in CI run 50951403943, full suite and all browser groups green. 2026-12-09: F-169-T14 implemented: the search is a bx-search-popover (rows by kind, each opening its page, field and project toggles shared with the views); see the step. 2026-12-07: the owner's search popover (results by kind, best page, field toggles, project icon toggles) is F-169-T14. 2026-12-06: F-169-T13 closed: #1167 merged on green CI (run 47630268657); its acceptance is automated (test/step-recap.test.ts, test/live-index-record.test.ts, test/workshop-recap.browser.mjs: Italian and English, axe, 390 px) and none of those failed in the last 100 CI runs. 2026-12-06: F-169-T13 implemented: every step's task panel opens with a status recap (`src/step-recap.ts`): its state in words, each prerequisite not done with where it stands (a click opens it) or the block its chain reaches, and the record's latest next action with its day (read with the record, GET /api/live-index/record `nextAction`); the same line is the card's hover title and follows a List row's title where it fits. "Waiting until <date>" is not shown: the work graph serves no date yet (coordinator:F-033-T15, F-164-T71). Unit, join and browser tests (test/workshop-recap.browser.mjs, Italian and English, axe, phone) committed failing first. 2026-12-06: F-169-T13 added from the owner's chat: every step's panel opens with a status recap (state, what it waits on, next action). 2026-12-06: F-169-T08 implemented: the search box, its scope chips and the filters show on Steps and Your turn only; on Order and Summary they are hidden, not removed, so a query is kept for the way back (the acceptance's first option; Summary does not filter by the query; cheap to change). test/workshop-search-tabs.browser.mjs committed failing first. 2026-12-06: F-169-T12 implemented: `searchMarks` (src/live-index.ts) marks a query word only where a word of the text starts and a "quoted phrase" only where its words stand together in order, as the index matches since coordinator:B-015-T01; `isIdQuery` unchanged. Unit tests committed failing first; the Workshop browser search test still passes. 2026-12-06 F-169-T11 implemented: an Ideas chip; idea hits list the records they name and open the idea; tests committed failing first. 2026-12-06 F-169-T10 implemented: the Workshop top in fewer lines (one header line with the snapshot and Refresh, tabs on the title line, search and filters on one line) and the longest chain as one sentence on Summary; tests committed failing first. 2026-12-05: F-169-T09's style comments named the step inside style strings, which the B-102 test (no backlog ID in a shown string) refuses on main; the comments no longer name it. 2026-12-05: F-169-T09 implemented: search box, scope chips, status and the main tabs on one line at 1440 px, no label line (the box keeps its accessible name), tighter gaps from the Bricks spacing scale; the steps view starts 40 px or more higher (test/workshop-header.browser.mjs). 2026-12-05: F-169-T09 also holds the three main tabs (workshop-v2, "Page layout", owner 2026-12-05). 2026-12-05: F-169-T07 implemented: a search that finds nothing offers New record, one PR to the picked project behind the Orange card. 2026-12-05: F-169-T06 implemented: Explain on owner steps, local model only, kept until the sources change. F-169-T03 done by the agent on a development NERV reading the real live index (search and a note). 2026-12-05: F-169-T04 implemented: notes go into their steps' records as dated owner evidence, one PR per repository behind the Orange card; a committed note leaves NERV. 2026-12-05: F-169-T05 implemented: the search filters the Workshop views and areas in place, marks the query words, lists what the graph has no card for, scope chips and ID lists; New record split to F-169-T07. 2026-12-05: F-169-T05 changed by the owner: search filters the Workshop views and areas in place, no popover. 2026-12-05: F-169-T06 added from the owner (Explain on owner steps and procedures). 2026-12-05: F-169-T05 added from the owner's search feedback (icon, area, hours, state, marked words, hover, scopes, New record when nothing is found). 2026-12-05: F-169-T02 implemented: notes saved in NERV, shown on the card and in the panel, and passed to a coding job's prompt; committing them into the record split to F-169-T04. 2026-12-04: F-169-T01 implemented (search box over every repository through coordinator:F-036's `search`; queue order; opens the task panel; join and browser tests); the owner grants `coordinator/search` once; next F-169-T02 (owner notes). 2026-12-03: planned at the owner's request. 2026-12-05: F-169-T08 added: the search box only on the tabs it acts on; F-169-T09 added: a compact header, search and chips on one line. 2026-12-05: F-169-T04 implemented: notes go into their steps' records as dated owner evidence, one PR per repository behind the Orange card; a committed note leaves NERV. 2026-12-05: F-169-T05 implemented: the search filters the Workshop views and areas in place, marks the query words, lists what the graph has no card for, scope chips and ID lists; New record split to F-169-T07. 2026-12-05: F-169-T05 changed by the owner: search filters the Workshop views and areas in place, no popover. 2026-12-05: F-169-T06 added from the owner (Explain on owner steps and procedures). 2026-12-05: F-169-T05 added from the owner's search feedback (icon, area, hours, state, marked words, hover, scopes, New record when nothing is found). 2026-12-05: F-169-T02 implemented: notes saved in NERV, shown on the card and in the panel, and passed to a coding job's prompt; committing them into the record split to F-169-T04. 2026-12-04: F-169-T01 implemented (search box over every repository through coordinator:F-036's `search`; queue order; opens the task panel; join and browser tests); the owner grants `coordinator/search` once; next F-169-T02 (owner notes). 2026-12-03: planned at the owner's request. Estimates before the JSON migration (F-190-T01): 🟡 Medium, estimated 2026-12-03: 4.0 h agent (T01 2.0, T02 2.0) + 0.25 h owner (T03). Not a measurement. PR / evidence: Plan: [#940](https://github.com/voidbrain/nerv/pull/940); [#1066](https://github.com/voidbrain/nerv/pull/1066); [#1068](https://github.com/voidbrain/nerv/pull/1068); [#1075](https://github.com/voidbrain/nerv/pull/1075); [#1069](https://github.com/voidbrain/nerv/pull/1069); [#1079](https://github.com/voidbrain/nerv/pull/1079); [#1086](https://github.com/voidbrain/nerv/pull/1086); [#1116](https://github.com/voidbrain/nerv/pull/1116); [#1119](https://github.com/voidbrain/nerv/pull/1119); [#1123](https://github.com/voidbrain/nerv/pull/1123); [#1124](https://github.com/voidbrain/nerv/pull/1124); [#1135](https://github.com/voidbrain/nerv/pull/1135); [#1137](https://github.com/voidbrain/nerv/pull/1137); [#1145](https://github.com/voidbrain/nerv/pull/1145); [#1151](https://github.com/voidbrain/nerv/pull/1151); [#1166](https://github.com/voidbrain/nerv/pull/1166); [#1167](https://github.com/voidbrain/nerv/pull/1167); [#1184](https://github.com/voidbrain/nerv/pull/1184); [#1282](https://github.com/voidbrain/nerv/pull/1282)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### F-208
+
+**Step details say what the owner must do or decide first; Needs and Waits on go, Acceptance folds; the placement is the owner choice**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-22: #2390 closing sweep: F-208-T01 (#1741) passes in CI run 50951403943 and F-208-T02 is the owner's choice A; the side sheet it chose is built in F-178-T04, which keeps its own owner look.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 (~18:40): "the dialog details still not convince me at 100%. not really clear. probably we can dump Needs and waits no it since already Depends on and Unlocks. Acceptance if this is useful for you, not really for me. anyway the to do and decide cards details dont clearly tell what the problem is and what to do / decide. even the bottom 40% probably not the best." The details are the bottom sheet of F-164-T90 (full width, 40% high); Needs and Waits on it are the branch tree of F-164-T78; Depends on and Unlocks come from B-237 |
+| **Reproduce** | Workshop, Graph: open an owner to-do or decide step: the sheet shows Depends on, Unlocks, Needs, Waits on it and the full Acceptance list; what to do or decide is not the first thing |
+| **Check** | F-208-T01: Needs and Waits on it removed with their state, helpers and tests; Acceptance folded (closed by default) for the owner; an owner step opens with what the problem is and what to do or decide (and the options for a decision) on top; F-208-T02: the owner picks the placement from two options |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-22: #2390 closing sweep: F-208-T01 (#1741) passes in CI run 50951403943 and F-208-T02 is the owner's choice A; the side sheet it chose is built in F-178-T04, which keeps its own owner look. 2026-12-15: F-208-T01 implemented on queue/nb-1215 (#1741); the side-sheet placement (F-208-T02, A) is built in F-178-T04. 2026-12-11: opened; first step F-208-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+## Closed 2026-12-23
+
+### B-510
+
+**The train panel says 'Merge merge expected': the label and the value both say merge**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | bx-train-panel's Merge fact (label rvTpMerge 'Merge' / 'Merge') is followed by the River's expectedMerge value, which is worded rvTrainExpected 'merge expected {time}' / 'merge previsto {time}', so the panel reads 'Merge merge expected today 13:30' on the River and, since F-191-T04 (#2288), on the Timeline calendar too (review of #2288). |
+| **Reproduce** | Open a landing train's panel on the River or the Timeline calendar: the expected merge line reads 'Merge merge expected today 13:30'. |
+| **Check** | The panel's expected merge line says merge once, in Italian and English, on the River and the Timeline; the River's train head keeps its own wording; a failing browser test first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-21: opened; first step B-510-T01. 2026-12-22: B-510-T01 reworked in #2327. Its first version removed the words everywhere, so the River's train head read "started 21:59 · today 22:29" (browser-extended-1 failed on it), against the Check. Now only the panel drops them (`riverTrain`'s `panel`), and the head's expectation is main's again.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-513
+
+**River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | web/src/i18n.ts rvBandFrom is "skipped in" (en) / "saltato in" (it) where the band means carried from; rvBandTo (it) is "portato in" where it means "portato a". Found by the F-238-T03 agent, 2026-12-21. |
+| **Reproduce** | Open the River with a batch carried from an earlier batch: its band says skipped in. |
+| **Check** | The carried words read carried from / portato da and carried to / portato a. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-21: opened; first step B-513-T01. Records PR #2303. 2026-12-22: B-513-T01 implemented in #2329 (failing test first, then the words). Two River browser tests still expected the old tick words and failed in CI; their tick expectations follow the new requirement, their card expectations stay.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-521
+
+**The task panel says a feature matches its approved mock once any owner-check step is closed, even a decision that never compared the build**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-21 by the F-181 closing sweep: src/feature-mock.ts readFeatureMock sets accepted to any closed or verified owner-check step of the feature, so for F-181 it answers matches: true through F-181-T36 (the owner's pick of which milestones show, 2026-12-14) and F-181-T04 (layout choice), while no owner step has compared the built River with mock2-1440.png. The rule (docs/backlog/feature-plans.md, Approved mocks, Final owner acceptance) wants the last owner step after the UI steps; F-181-T58 is that step and is planned. |
+| **Reproduce** | node -e on this checkout: readFeatureMock([{id:'nerv',localPath:'.'}],'nerv','F-181') returns accepted F-181-T36 and matches true; the task panel of a River step shows the mock as matched. |
+| **Check** | Only the feature's final acceptance step (an owner-check with ownerKind procedure that names the mock picture, or a field the rule defines) makes the panel say it matches; a closed decision owner-check does not; test/feature-mock.test.ts has the F-181 shape (a closed decision step, an open final step) failing first; the panel still reads 'Does not match the mock yet' for F-181 until F-181-T58 closes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-21: opened; first step B-521-T01. Recorded in [#2343](https://github.com/voidbrain/nerv/pull/2343) (F-181 closing sweep).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-525
+
+**The Consultant picker lists its Off option last, after every model**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Since #2331 (F-130-T25, 2026-12-22) the Models panel's Consultant picker shows Off after every model group. NERV passes Off first (consultantOptions, web/src/models-panel.ts), but 🧱 Bricks' bx-combobox puts options without a group after the grouped ones; NERV's former combobox put them first. A current model missing from the catalogue has no group either, so it drops to the end in all four pickers. |
+| **Reproduce** | Open the Models panel and focus the Consultant picker: Off is the last option, below the cloud models. |
+| **Check** | Off is the first option of the Consultant picker in every sort (as listed, A to Z, strongest), in English and Italian. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-525-T01. 2026-12-22: B-525-T01 implemented on job branch (queue/q2-b173): failing browser test first, then Off in a first group of its own (groups keep the order given). Browser test runs in CI only; not run locally. 2026-12-22, review of #2370 (CHANGES at ab304266): the browser test left the shared sort on A-Z, so the next list opened scrolled and its contrast check could not decide; that last click is gone. The test now checks every sort in Italian too (first option Spento). On macOS the whole browser test passes, and without the change in web/src/models-panel.ts both checks fail, each on its own.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-531
+
+**Two root activations started together can both be refused: port in use**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | On Linux two root-migration applies that reserve the runtime port at the same moment can both fail with 'The configured runtime port is in use' while nothing holds it: neither runs. Nothing is changed; a new apply works. In CI it fails test/root-migration.test.ts 'concurrent root activation processes…' now and then on unrelated PRs. |
+| **Reproduce** | test/root-migration.test.ts, 'two activations that reserve the port at the same moment are never both refused': a preload stretches the listen window; without the fix both processes exit 2. |
+| **Check** | Of two activations started together one completes, on every OS; the CI test no longer fails for this. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-531-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-536
+
+**A Reject after NERV stops between an approval and its run runs the action**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Review of #2335 (2026-12-22). An approval is recorded first and its action runs right after. If NERV stops in between, the grant stays unused for 60 seconds. In that time any later answer to the same card runs the action, a Reject too: decideCore (src/store-sorties.ts) looks at the recorded approval and the unused grant, not at the new answer. It holds for every tool with an executor, not only the queue cards. |
+| **Reproduce** | On a throwaway database: make a card, record its approval through the ledger alone (the stop), open the store again, then reject the card within 60 seconds. The action runs. |
+| **Check** | Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-536-T01. 2026-12-22, what a restart does with an approval that was recorded and not run (decided from the code): - NERV runs nothing by itself. It cannot tell how old the owner's intent is, and the grant's 60 seconds are there to end it. A push a queue grant approved is an exception and keeps its own path (Store.resumeGrantPushes, re-checked first). - The owner's repeated Approve within the 60 seconds runs it, once: the grant is single-use. After that it is refused as expired. - An outside (MCP) tool's call is made by the resumed chat request, within the same 60 seconds (F-123); it is the other exception. - A Reject withdraws it, for an outside tool too: the grant is revoked and the card reads reject, so no later answer runs it. - The owner is not told yet that it did not run: B-536-T02. 2026-12-22 (B-536-T02, the plan, written with the failing tests in test/unrun-approval.test.ts): - Correction: only a proposal's request (Instrumentality, Marduk) closes as done after such a stop; the owner's own request already closes as failed. Nobody is told in either case. - Texts, English: "You approved “<request>”, but NERV stopped before running it: nothing happened. Ask again if you still want it." For a queue card the last sentence is "The queue asks again with a new card."; for a batch's start card, "Save the number of queues to ask again." - Texts, Italian: "Hai approvato “<richiesta>”, ma NERV si è fermato prima di eseguirlo: non è successo nulla. Chiedilo di nuovo se serve ancora." For a queue card: "La coda chiede di nuovo con una nuova carta."; for a batch's start card: "Salva il numero di code per chiedere di nuovo." - Left: a start-up step in the nervous process, after Store.resumeGrantPushes and before the first tick (Store.closeUnrunApprovals). For each open request with an approved action that never ran, it revokes the grant, records action.failed with the text, ends the request as failed (a chat request gets the text as its reply; one with another card still waiting stays open, and the action reads as not run when it resumes), ends the queue's grant and sends one inbox message. Later taps read the same text (Store.decide, decisionText). - It changes the decision above: once a start has withdrawn the approval, no late Approve runs the action, not even within the 60 seconds, since the owner is told it did not run. - A base that starts many times in a row says it once: the grant's revocation and the message are written together, and a revoked grant is not read again. - Not covered: a card made for another base stays with its worker job. 2026-12-22 (B-536-T02, review of 2867e9ba, CHANGES; failing tests first): - Only the main base takes an approval back. A base that lost the role while it was stopped cannot know whether the new main ran the action, so it says and changes nothing, and its requests stay open. It is done on the first tick with the role (Store.tick), at start or whenever the role is gained; after a takeover the new main tells it, once. - Without the role a chat request with such an action waits instead of resuming (Store.claimResume). - A resumed request leaves a card made for another base to its worker job, as the start does. - A Reject of a taken back package card still ends the package request, once, and the card then reads reject. - A lane whose card was taken back may ask for its card again (Lanes.releaseCard). - Known limit: a main base that tells it and stops before its state is copied to the standby is followed by a new main that tells it again. 2026-12-22 (B-536-T02, second review, approved at cb2ebfe3 with this change asked): a take-back that fails, for example on a busy database, is tried again after 30 seconds and holds back no other. Until it succeeds its request stays open, so the owner is always told before it closes. Known limit (review of a396c834): after a late take-back (a retry, or the main role gained later) a proposal with other decided cards can stay open until the next card expires or NERV restarts. The owner is still told. 2026-12-23 (#2446, after its CI run): the B-026 test in test/ledger.test.ts expected a proposal whose approved action never ran to close as done. This step changes that on purpose: it stays open until the owner is told, then ends as failed. The test now says so, and a refused proposal left open still closes as done. 2026-12-23 (#2446, after CI on 41b27820): the first tick created the `lanes` table on every new base, because the look for approvals that did not run opened the lanes although it had no lane's card. It opens them now only for such a card (test/startup-tables.test.ts, B-444-T11, failed before and passes).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-542
+
+**A gate call that times out is told to the planner as malformed, though the action may have run**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | src/runtime-planning.ts turns every error of the gate call except REFUSED_BEFORE_GATE into 'The gate refused this action as malformed', a 5000 ms RPC timeout ('outcome may be unknown') included. The action can have run: the planner, told it was refused, may do it a second time (a duplicate reminder), and the owner reads a wrong reason. Found 2026-12-22 reading a failed Windows check of #2400. |
+| **Reproduce** | In the F-026 reserved-action budget test (test/watch-runtime.test.ts), stop the nervous process (SIGSTOP) for 5.3 s at its first actions.act: step 1 is 'invalid … malformed' and 'Budget fixture 0' is in the reminders. Stopped at actions.preview instead, step 1 is 'invalid' and nothing ran: that is the CI failure. |
+| **Check** | A gate call with an unknown outcome is recorded as such (or its recorded action is read back), never as malformed, and the planner does not repeat it; an error before the action was sent says so; failing test first with a stalled nervous process, en and it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-542-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-548
+
+**A card's menu loses a key pressed as Suggest runner's answer arrives: Escape leaves it open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | When a card's menu opens, NERV asks which runner to suggest. When the answer came, `settleSuggestion` (web/src/work-graph.ts) closed the menu and opened it again on the next draw, so that the longer item could not run past the screen's edge. A key pressed in that moment was lost: Escape closed the menu and the redraw opened it again, and an arrow's move went back to the first item. Seen as a failed browser job on #2415, a PR that does not touch the menu. |
+| **Reproduce** | Open a card's ⋯ menu and press Escape just as the Suggest runner line changes from loading to its answer: the menu stays open. `test/workshop-card-menu.browser.mjs` presses the key at exactly that moment. |
+| **Check** | The browser test fails without the fix and passes with it, in English and Italian: Escape closes the menu for good, and an arrow's move stays. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; B-548-T01 implemented: the menu stays open and only its item changes. 🧱 Bricks places an open menu again when its items change since bricks:B-063-T01, in the version NERV uses, so the redraw was no longer needed. Not a fault of the test alone: a person pressing Escape at that moment hits it too. Searched first: B-313 and F-185-T28 do not cover it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-552
+
+**An approved action for another base can run a second time when its result cannot be recorded**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | decide() (src/store-sorties.ts) runs a worker-bound card's action inside the same transaction as the approval. When recording the result fails, the approval and its used grant roll back, but an effect outside the database (a sent mail, a started print) stays: the card reads as open again and a second Approve runs the action again. The path without a card (a worker's action its ballot grants, runAction with a worker) has the same shape. The owner is told only 'Internal error.', on this base and through kaji.run, and may ask again for something that already happened. Found by reading in the review of B-542-T03, 2026-12-22; older than that change. Reproduced the same day by test/worker-approval-once.test.ts. |
+| **Reproduce** | On a real Store: a worker-bound approval whose executor has an outside effect and whose result the ledger refuses; approve it, then approve it again. |
+| **Check** | The outside effect happens once, and the owner reads that it may have happened and to check before asking again. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-552-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-553
+
+**A coding job's git logs are lost with its run, so its merged worktree is never freed**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Since B-452-T03 a run's commits are taken into the repository without the worktree's HEAD log and without a commit entry in the branch's log. The worktree sweep reads both: a landed job looks active and without commits of its own, so its folder stays for good. |
+| **Reproduce** | Run test/job-worktree-sweep.test.ts on main before the fix: the landed job's worktree is kept. |
+| **Check** | A landed, clean and idle job worktree goes with the sweep; a dirty, used, interrupted, never committed or still open one stays. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-553-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-556
+
+**config.json refuses every coding repository on a Windows base**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | readConfig in src/config.ts accepts a codingRepos localPath only when it starts with "/", so a Windows path such as C:\\repos\\alpha is refused with "Invalid codingRepos", though it is absolute. A Windows base can have no coding repository, and so no landing or queue work on one either. Coding jobs run on macOS and Linux only today (B-390-T01), so nothing in use is broken; it matters when a Windows base should code. The tests that write codingRepos skip on Windows (test/feature-mock.test.ts names the reason; test/lander-notices.test.ts does with B-538-T02), so CI does not show it. |
+| **Reproduce** | On Windows, write codingRepos with an absolute localPath to config.json and start NERV, or run test/lander-notices.test.ts there without its skip (windows-1 of run 51151687269). |
+| **Check** | On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: found in the CI of #2443. Low priority until a Windows base should code; coding jobs themselves do not run on Windows yet. 2026-12-22: B-556-T01 built: `isRepoPath` in src/config.ts takes an absolute path of the base's own platform. A claude-sdk job had no Windows refusal of its own, as the other agents have (a path such as `/repos/alpha` passed before and could reach it), so it says "coding jobs run on macOS and Linux bases, not Windows" now, before a worktree is made. Four tests skipped only for the path run on Windows again; test/lanes.test.ts stays skipped, since a lane starts coding jobs. Not run on Windows here: its CI is the check. 2026-12-22, review (APPROVE at 5c1df807, two should-fix): a lane whose job is refused on Windows stops with that reason instead of "its cap is reached", in English and Italian; the other agents have the same `refusal`, so a refused job leaves no worktree or branch there. Failing tests first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-558
+
+**A store in memory leaves an empty photo folder in the temporary folder**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | `PhotoStore` (src/photos.ts) made a `nerv-photos-*` folder in the temporary folder each time a store opened in memory, with or without a photo, and nothing removed it. On 2026-12-22 the owner's Mac held about 126,000 of them: almost no space, but every scan of that folder is slow. Only tests open a store in memory; the service keeps its photos in NERV's home. |
+| **Reproduce** | Run a test that opens `new Store(':memory:')` and count `nerv-photos-*` in the temporary folder before and after. |
+| **Check** | `test/photos.test.ts`, "B-558": a store in memory makes no folder until its first photo, then one for all of them; reading and removing a photo still work. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-558-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-569
+
+**A lane made between 23:59 and midnight is refused: it would end before it starts**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | `createLane` (src/store.ts) ends a lane without `--until` at 23:59 of the day. From 23:59 to midnight that is already past, so every new lane is refused with "The lane would end before it starts". CI hits it too: test/lanes.test.ts makes its lanes on the real clock, and failed around 00:00 UTC in the tests-4 job of #2462 and in a local run. |
+| **Reproduce** | `nerv lane propose` without `--until` at 23:59:30, or test/lanes.test.ts, "B-569", with a fixed clock. |
+| **Check** | The same test: made at 23:59:30, the lane ends at 23:59 the next day; made earlier, the same day. The other lane tests give their lanes an end an hour away. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; B-569-T01 implemented. An end the owner gives with `--until` that is already past is still refused.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-571
+
+**NERV does not notice that its pinned Bricks build is gone**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23, 01:35: main pinned the 🧱 Bricks next build next-054ae9a, and Bricks deleted it when its eleventh newer build came (bricks:B-114). From then on npm ci failed with a 404 on every machine without the file in its cache: the Windows jobs of three PRs within two minutes. check:bricks-pin kept passing: it reads only the age of the pin. |
+| **Reproduce** | Pin a next build whose release does not exist and run npm run check:bricks-pin: it passes. |
+| **Check** | npm run check:bricks-pin fails and names the build when GitHub says that the pinned file is gone; without a network it says that it could not look, and passes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-571-T01. 2026-12-23: the coordinator session put the release back at about 01:50 from a cached file whose sha512 equals the lock file's. Tried on the way: the newest build then, next-74555fb, passes typecheck and build, but the River's lines changed with bricks#632, so workshop-river-default-lines and workshop-river-lines fail without the page's part, which is on feat/river-lines-pin (F-238-T11). So the pin moves with that branch, not in a PR of its own. The published 0.40.0 is older than what F-238-T04 uses.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-572
+
+**A consultant test fails when another test's client calls the port its fake model was given**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | test/consultant.test.ts, "Misato is told the reply language outright", failed once on GitHub (#2473, tests-4, job 158192485476) with "Cannot read properties of undefined (reading '0')": its fake model got a JSON request without `messages`. The log does not say which request it was. The most likely one is a heartbeat of another test: files that run beside this one take bases down on purpose and keep sending `POST /kaji/heartbeat` to a port that is closed by then, and the system can give that port to the fake. |
+| **Reproduce** | Not reproduced by itself: 6 of 6 runs passed. `test/consultant.test.ts`, "B-572", sends such a request to the fake; before the fix the fake crashed on it. |
+| **Check** | The same test: a stranger's request gets 404 and one line that names it, and the test goes on; a request of the test's own that is no chat fails it by name. If a consultant test fails again this way, the log says what was asked. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; B-572-T01 implemented. What was checked: - NERV sends its model nothing else in this test. The other calls with a JSON body and no `messages` are `/api/show`, for a coding job or the page with the model list, and `/api/generate`, the warm-up, which reads `/api/ps` first; the fake would have failed on that with another error. There is no embedding call in src/. - #2473 is not the cause: its change to src/config.ts is about removing the lock of a config.json save, and changes no model call. - With every failed local request of 129 other test files listed (names in b, c and d, kaji and model), 85 were `POST /kaji/heartbeat` to a closed port, most from common-settings and the coordinator tests. On GitHub the coordinator test that partitions bases was running in the same shard when this one failed. Other tests have a fake model of the same kind and can fail the same way; they are left as they are until one does.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-574
+
+**When another NERV process holds the database, NERV does not say what to do, and a failed open keeps the file open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23, review of #2467 (both older than it): when the switch to WAL fails, the Store throws without closing its file, although the comment for B-126 a few lines above says that it must (Windows then cannot remove or reopen the file). And the owner reads only 'database is locked', in the terminal and when the service does not start: not what holds it, nor what to do |
+| **Reproduce** | In a scratch home, hold a write lock on nerv.sqlite from one process for more than 5 seconds and run nerv list: it prints only 'database is locked' |
+| **Check** | The file is closed when the switch to WAL fails; nerv and the service's start error say that another NERV process is using the database and what to do, in the owner's language |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-574-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-577
+
+**A coding job that printed a lot cannot be opened: its output does not fit in one answer**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Opening a coding job whose kept output is near its limit fails with 'Response exceeds IPC bound; pagination required': the dashboard gets a 400 and shows no output, as long as the service knows the job. NERV keeps up to 65,536 characters of a job, and one answer between its processes holds 65,536 bytes. Accents, line breaks, colour codes and quotes take more bytes than characters, so it starts well below the limit. Found on 2026-12-23 in the review of F-216-T06; on main since F-090-T10 |
+| **Reproduce** | Run a coding job that prints more than 64 KB, then open it on /coding; test/job-output-parts.test.ts does so through the real processes |
+| **Check** | test/job-output-parts.test.ts: all that is kept arrives, in order, in parts, and then the end |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-577-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-578
+
+**Dependabot alerts 8, 11 and 12: domutils in the tests' packages**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23: three open Dependabot alerts (one high, two medium) for domutils up to 4.0.2, fixed in 4.1.0. Only development packages use it: linkedom (the tests' page) and beasties in Angular's build. Dependabot cannot lift it, because htmlparser2 10.1.0, which linkedom 0.18.15 (the latest) needs, asks for ^3.2.2 |
+| **Reproduce** | npm ls domutils on main: 4.0.2 at the top and 3.2.2 under linkedom's htmlparser2 |
+| **Check** | npm ls domutils shows no version under 4.1.0, npm audit names no domutils, and the tests that use linkedom pass |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-578-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-579
+
+**Tests: after 08:00 UTC the daily digest can add a third message to the F-026 worker outbox test**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | test/worker-outbox.test.ts (F-026: proactive remote progress/results) counts two messages and can find three. Seen on 2026-12-22 at 21:20 UTC on windows-2 of #2367, which changes nothing near it. The test ends its quiet hours, and with them the daily digest is due at 08:00 UTC: after that hour the next tick of the scheduler (every 250 ms) sends a digest of the two notices. A slow machine leaves time for that tick between the two notices and the count. It can fail on any PR |
+| **Reproduce** | Run the test at a clock after 08:00 UTC and wait for one tick of the scheduler before the count: 3 instead of 2, every time |
+| **Check** | The test runs at a fixed 21:11 UTC, always waits for a tick, and finds two messages. No expected number changes |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-579-T01. 2026-12-23, B-579-T01: test committed failing first (3 instead of 2, every run). The file and the processes its bases start run at 21:11 UTC, and the test waits for one scheduler tick before it counts. - The product is right: a digest missed earlier in the day is sent at the next tick (F-249-T02), and it is a message in the inbox. Only the set-up changes: info notices are sent at once there, so no digest is due. - Not proven for the run on #2367: its log does not show the third message. - Sister tests: 13 test files that count messages or use quiet hours ran at 21:11 and 06:11 UTC with a forced tick before each read of the inbox. Only this test failed, and only at 21:11, so no other test changes. - Not the cause of the failure in train #2254: that was a time limit in test/watch-runtime.test.ts (B-503).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-580
+
+**The checks chosen for a change never name the start-up tables test**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | test/startup-tables.test.ts is in no test group of .harness.json, so a change limited to src/model-usage.ts, whose tables the Store opens at start, does not run it, and the plan names no group for the start of the nervous process |
+| **Reproduce** | Plan the checks for src/model-usage.ts: the selected tests leave out test/startup-tables.test.ts |
+| **Check** | test/verification-policy.test.mjs: a change of src/model-usage.ts, src/store.ts or src/nervous-process.ts selects test/startup-tables.test.ts, and src/lanes.ts and src/store-sorties.ts still ask for the full suite |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-580-T01. 2026-12-23: found on #2446 (B-536-T02), whose first version made the nervous process create the `lanes` table after start; CI caught it because the plan was full. The `startup` group is this project's only, not the template's: the groups in `.harness.json` name NERV's files. Every module that `src/nervous-process.ts` reaches and that creates tables is unmapped or a risk path, so it asks for the full suite, except `src/model-usage.ts`, which asked only for the usage tests. `src/lanes.ts` and `src/store-sorties.ts` fit no existing group, and mapping them would shrink their checks from the full suite to a few tests, so they stay unmapped.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-155
+
+**The JavaScript tests were never type-checked**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | `npm run typecheck` read `tsconfig.json`, which includes `src/**/*.ts` and `test/**/*.ts` only, and Node strips types without checking them, so the 45 JavaScript test files (46 with B-157) (`test/*.test.mjs`, `test/*.browser.mjs`, `test/fixtures/*.mjs`) ran unchecked: a wrong call in one of them would pass until it ran. Coordinator dormant-checks sweep of 2026-11-26, finding T6, proposal 10 (it counted 42; the three fixtures make 45). |
+| **Reproduce** | On main, add a call with a wrong argument type to any `test/*.test.mjs`: `npm run typecheck` passes. |
+| **Check** | `test/typecheck-scope.test.ts` (B-155-T01, committed failing first and not edited): every JavaScript test starts with `// @ts-check` unless `tsconfig.test-js.json` lists it in `deferred`, a deferred file that is already checked fails, and `npm run typecheck` runs `tsc -p tsconfig.test-js.json`. B-155-T03: the `deferred` list is empty. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15, B-155-T03 implemented (Queue UR2, branch `queue/ur2-1215`): `test/gauntlet.test.mjs`, the last deferred file (#1331 did the other 15), has `// @ts-check`; JSDoc on `recordSelected` and `main` in `tools/gauntlet.mjs`, casts and a `CommonPack` typedef in the test; `deferred` in `tsconfig.test-js.json` is empty. No assertion weakened (one `report.diagnostics.failureCaptures` became `report.diagnostics?.failureCaptures`, still `=== true`). `npm run typecheck` passes; `test/gauntlet.test.mjs` and `test/typecheck-scope.test.ts` pass. 2026-12-09: B-155-T03, first part (Queue B, batch 4), 𖣂 NERV#1331: 15 of the 16 deferred files start with `// @ts-check` and left the list; JSDoc on the tool signatures they call (`tools/evaluate.mjs` runProcess, `tools/install-deps.mjs`, `native/release-app.mjs`, `tools/verification.mjs` plan, `tools/selected-tests.mjs`); partial fixtures are cast to the type they stand in for, with a line saying which fields the test reads; `?.` and `assert.ok` where a lookup could miss (the assertions still fail on a miss); no assertion weakened. Left: `test/gauntlet.test.mjs` (127 diagnostics), which 𖣂 NERV#1324 also edits: typed after it lands, then the list is empty. 2026-11-26: owner in chat accepted the sweep's fixes ("Accept all fixes"). B-155-T01 and B-155-T02 implemented: `tsconfig.test-js.json` (JavaScript allowed, checked only where a file opts in with `// @ts-check`, so the untyped `tools/*.mjs` it imports are read but not reported; `noImplicitAny` and unknown catch variables off, strict null checks on) runs in `npm run typecheck`; 31 of the 46 files are checked (with `test/macos-node-tests.test.mjs` from B-157). The first strict run reported 1,707 diagnostics, 301 with these options; none was a wrong call or a wrong property in a test: they were nullable DOM and regex results, `server.address()` as a union, and parameter types TypeScript infers from the tools' untyped defaults (`never[]`, `null`). Fixed with JSDoc casts in the 30 files (no assertion changed). Deferred by name, B-155-T03: 15 files whose diagnostics come from untyped tool signatures or test doubles (`test/gauntlet.test.mjs` 100, `test/surface-dom.test.mjs` 41, `test/pilot-controls.test.mjs` 34, `test/evaluation.browser.mjs` 24, `test/map-tabs.test.mjs` 15, `test/angular.browser.mjs` 15, `test/verification-policy.test.mjs` 11, `test/evaluation-model.test.mjs` 8, `test/updater-status.browser.mjs` 6, `test/doctor-run.browser.mjs` 5, `test/native-release.test.mjs` 3, `test/fixtures/live-view.mjs` 3, `test/install-deps.test.mjs` 2, `test/evaluation-runner.test.mjs` 2, `test/backlog-recap.test.mjs` 2): the fix is JSDoc on the tools they call (`tools/gauntlet.mjs`, `tools/verification.mjs`, `tools/evaluate.mjs`, …), not casts in the tests. Remaining: CI, then B-155-T03. Estimates before the JSON migration (F-190-T01): Medium, estimated 2026-11-26: B-155-T01 0.25 h, B-155-T02 1.5 h, B-155-T03 4 h agent. Not a measurement. Verification: Unit: 2026-11-26, local: `test/typecheck-scope.test.ts` fails on main and passes here; `npm run typecheck` clean (11 s); the changed Node tests pass unchanged (28/28). Browser & CI: 2026-11-26, PR #812 run 45806056526 passed all five jobs (B-155-T01 and B-155-T02 closed; B-155-T03 open). PR / evidence: Coordinator report `docs/audits/2026-11-26-dormant-checks.md` (T6); `tsconfig.test-js.json`; `test/typecheck-scope.test.ts`; `package.json` `typecheck`; [#812](https://github.com/voidbrain/nerv/pull/812)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-163
+
+**Threat map cites closed records as open gaps; no test that every outside-data tool marks its result untrusted**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Rows of `docs/security/agentic-threats.md` still cite closed records as gaps: ASI08 `F-064` (`:18`), LLM06 and LLM10 `F-063` (`:31`, `:35`), LLM08 `F-065` (`:33`); last changed 2026-11-15. `tools/check-threat-map.mjs` validates only the citation shape, so it passes. Taint is tested per source (`test/gmail.test.ts:8`, `test/provenance.test.ts`) but no test asserts that every tool reading outside data (mail, MCP results, browser, files, Telegram media) returns a tainted result, so a new reader can skip it. |
+| **Reproduce** | `npm run check:threat-map` passes while F-063, F-064 and F-065 are closed in `docs/archive/backlog-2026.md`; add a tool that returns fetched text without taint: no test fails. |
+| **Check** | The checker fails on a gap row that cites a closed or archived record (failing test first, B-163-T01); every row cites current evidence or an open record; the tool registry marks each external reader and one test iterates them and fails on an untainted result (failing first, B-163-T03). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: B-163-T04 implemented on branch queue/nc-1215 (Queue NC, [#1740](https://github.com/voidbrain/nerv/pull/1740)): `Tool` (`src/policy.ts`) gains `outside?: true`; `builtinTools` marks browser.click, desktop.replay, gmail.search, gmail.read and gmail.send (desktop.record added in review); `src/store-sorties.ts` taints the sortie for every marked tool's result (the three per-tool branches it replaces had the same five tools). `tools/check-threat-map.mjs` (`npm run check:threats`, in check:fast) now also fails when an executor in `src/executors.ts` reaches mail (`backend.gmail`), the screen (`desktopOf(backend)`) or the browser (`browserDriverFor(backend`) without the mark; gmail.draft is listed exempt with its reason. Review of #1740: the scan also catches optional chaining, bracket access, whitespace and destructuring of `gmail`, `desktop` or `browserDriver` from `backend` (one fixture per spelling); it is a text scan and cannot follow calls, so a helper of another name that reaches those sources (say `readMail(backend)`) is not seen, and review has to catch it. desktop.record is now marked too: its result names the front window, whose title can be a page title or a mail subject (`test/external-readers.test.ts` list changed deliberately for it). Other reads that may carry outside text (kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results) are recorded as B-413. `test/external-readers.test.ts` loses its `todo` and otherwise keeps its assertions (Prettier reindented it); `test/threat-map.test.mjs` adds the unmarked-reader case. The LLM08 row cites `test/external-readers.test.ts` instead of the B-163 gap. Limits: the check knows only those three outside handles; MCP results are tainted on their own path (`mcp:` intake), and Telegram media and file readers have no built-in tool today. Next: closing review of B-163. 2026-12-14: B-163-T03 implemented (Queue N4, #1725): `test/external-readers.test.ts` lists the outside readers (browser.click, desktop.replay, gmail.read, gmail.search, gmail.send), expects the registry to mark exactly them and each marked result to taint its sortie; it fails on main (no mark), committed with `todo` naming B-163-T04 so CI stays green. B-163-T04 adds the mark and removes the `todo`, the test otherwise unchanged. Next: B-163-T04. Next: the closing review of B-163 once B-163-T04 lands. 2026-12-09: B-163-T01 and T02 implemented (Queue B, batch 3): the new case in `test/threat-map.test.mjs` failed on main (a gap citing an archived or Closed record passed); `tools/check-threat-map.mjs` now requires each cited gap record (B- or F-) to be open in `docs/work/records`. Rows refreshed: ASI08 cites `test/incident-circuits.test.ts` (F-064's circuits) and the outside watcher gap F-135; LLM06 and LLM10 cite the spend limit gap F-140 (F-063 measured usage, it did not build a cap); LLM08 cites B-163 itself for external-reader taint (F-065 was the threat map, not the taint). Next: B-163-T03/T04. 2026-11-26: Owner decision 2026-11-26 in chat: "NERV practices inventory accept all" (all 22 proposals of the coordinator's [practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md)). Opened from the report's N6 and S7 (proposal 9). Planned: B-163-T01 (failing checker test), B-163-T02 (checker fix and refreshed rows), B-163-T03 (failing catalogue-wide taint test), B-163-T04 (registry marks external readers). The LLM10 cost row is finished by [F-140](../work/records/B-163.md#f-141). Estimates before the JSON migration (F-190-T01): Large (4.5 h agent), estimated 2026-11-26: B-163-T01 0.5 h, B-163-T02 1 h, B-163-T03 1 h, B-163-T04 2 h. Basis: the report estimates 1.5 h for the map and checker and 3 h for the catalogue test. Not a measurement. PR / evidence: Coordinator report ([practices transfer report](https://github.com/voidbrain/coordinator/blob/main/docs/reviews/2026-11-26-nerv-practices-transfer.md), N6, S7, proposal 9); `docs/security/agentic-threats.md:18,31,33,35`; `tools/check-threat-map.mjs`; [#815](https://github.com/voidbrain/nerv/pull/815); [#1316](https://github.com/voidbrain/nerv/pull/1316) Impact: Report risk rank S7 of 12 with N6 (proposal 9).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### B-275
+
+**NERV's harness manifest misses six template tools it keeps diverged copies of**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Found by coordinator:F-013-T02 (domain map review, 2026-12-08). The harness ported six tools from NERV into its core (check-conflict-markers, check-pr-record, check-source-sizes, install-deps, lcov-summary, test-timing-reporter; core/.harness.json lists them as copied since v12.2.2). NERV is at 12.2.2 but its .harness.json does not list them, and its copies differ from the template's, so check:freshness never reports their drift and template fixes do not reach NERV. |
+| **Reproduce** | On main: grep for check-source-sizes in .harness.json finds nothing; diff tools/check-source-sizes.mjs against project-harness core/tools/check-source-sizes.mjs at v12.2.2 shows differences (the same for the other five). |
+| **Check** | Each of the six tools is listed in .harness.json as copied (the template's copy) or forked (with the reason NERV keeps its own); check:freshness reports their drift; npm test and CI pass. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: B-275-T02 implemented (Queue N4, #1725): the JSDoc went into the template (🦺 Harness B-174-T01, #527, released in v14.2.1); `tools/verification.mjs` is byte-identical to the template's v14.3.0 copy and `node tools/check-harness.mjs` no longer reports it. No file change needed. 2026-12-14: B-275-T01 implemented (Queue N4, #1725). Each of the six tools was swapped for 🦺 Harness v14.0.0's copy and its NERV tests run: check-conflict-markers (passes; the template adds Markdown `conflict-example` fences) and lcov-summary (`test/coverage.test.ts` passes; it reads the `.harness.json` coverage settings) are now the template copies, listed as copied; check-pr-record (3 fail: no JSON-and-prose records), check-source-sizes (1 fail), install-deps (3 fail: no `installDependencies` export) and test-timing-reporter (2 of 2 fail: another output format, used by ci.yml) stay NERV's, listed as forked from v14.0.0 with each reason. `node tools/check-harness.mjs` reports none of the six as drifting (the template has not changed them since v14.0.0) and will report a later template change. 2026-12-08: opened; first step B-275-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-286
+
+**A stop is refused when the service starts or ends a child process between the preview and the stop**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08: nerv update first printed "Service evidence changed; make a fresh plan". Design review of #1373 (B-270-T01) found the cause: apply compares the whole observation with the plan, including the live process list (src/node-lifecycle-apply.ts:219-225), so any child process the service starts or ends between preview and apply (a tools process, a model call) refuses the stop. Separate from B-270 (a stop that started and then could not finish). |
+| **Reproduce** | Preview a stop, let the service start or end one child process, then apply: the stop is refused with 'Service evidence changed; make a fresh plan'. |
+| **Check** | B-286-T01: a test committed failing first where a child process appears or ends between preview and apply; the stop still refuses a changed handler, service registration or plan, but no longer refuses for the service's own changing children; the decision (docs/decisions/node-lifecycle.md) states what the evidence must match; design review before landing |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14 review fix (same branch): a child started between preview and apply joins the stop only when it is in the service's process group; a detached child (an agent job's sandbox) is left alone and no longer fails the stop (test 'B-286-T01 review: a detached child…', committed failing first). 2026-12-14: B-286-T01 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing test committed first (test/lifecycle-stop-descendants.test.ts, 'B-286-T01: a child the service starts or ends…', refused with 'Service evidence changed' before the fix); apply now compares the observation without its process list (src/node-lifecycle-apply.ts serviceEvidence) and the stop also signals children started since the plan; a restarted service (another pid) still refuses (second test). docs/decisions/node-lifecycle.md states what the evidence must match. Left: the design review the step asks for before landing (lifecycle code). 2026-12-09: opened; first step B-286-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-289
+
+**A stop is not refused while a foreground NERV server runs beside the registered service, so it waits and ends uncertain**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, second design review of B-270-T01 (NERV#1373), confirmed on origin/main: FOREGROUND_ENTRY (src/node-lifecycle-execution.ts) matches any 'node src/cli.ts serve', including a test server in another worktree; its pids stay in the stop's observation, so the wait for no pids times out after 20 s with 'Service outcome is unconfirmed'. The service is then unregistered and down, the receipt is uncertain, and --release-stop is refused until that root exits. |
+| **Reproduce** | Run 'node src/cli.ts serve' in a worktree, then 'nerv update' on the same Mac: the stop waits 20 s and ends uncertain. |
+| **Check** | B-289-T01: a stop, update or uninstall plan refuses at plan time while a foreground root outside the service manager's tree runs, naming its pid and folder and saying to stop it first; nothing is stopped; a test committed failing first |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14 review note (left as is): nerv update is refused while any folder runs `node src/cli.ts serve` outside the service (a worktree test server included) until it is stopped. 2026-12-14: B-289-T01 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing test committed first (test/lifecycle-foreground-root.test.ts). serviceProcesses now returns the manager's tree as the service's pids and, while the manager reports a pid, lists NERV roots outside it apart with their folder (lsof cwd, /proc on Linux); the macOS and Linux observations carry them as foreground, and a stop, update or uninstall plan refuses at plan time naming each pid and folder ('Stop it first … nothing was stopped'). With no manager pid the B-122 foreground message stays as it was. 2026-12-09: opened; first step B-289-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-290
+
+**Releasing an unresolved stop compares pids by number only, so a reused pid blocks the release**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, second design review of B-270-T01 (NERV#1373): --release-stop checks the planned pids and the handler pid by number alone (src/lifecycle-unresolved-stop.ts:46-47). If the system reuses one for an unrelated process, the release is refused until that process exits. Safe, but it can block recovery for a long time; the receipt already records each pid's identity. |
+| **Reproduce** | An unresolved stop whose planned pid is later reused by another program: nerv update --release-stop FENCE refuses while that program runs. |
+| **Check** | B-290-T01: release compares each planned pid's identity (start time and arguments, as the receipt records) and treats a pid with another identity as gone; a test committed failing first; the decision doc's release paragraph says so |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14 review note (left as is): the stop's own wait (settleDescendants' left()) still compares pid numbers; only the release compares identities. 2026-12-14: B-290-T01 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing test committed first (test/lifecycle-stop-descendants.test.ts, 'B-290-T01: release compares each planned pid by the identity…', refused 'still has planned process pid' before the fix). The stop saves each planned pid with its identity in the receipt (planned); nerv update --release-stop counts a planned pid alive only while its identity is the recorded one, a pid without a recorded identity by number as before. The decision doc's release paragraph says so. 2026-12-09: opened; first step B-290-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-303
+
+**The old dashboard's simulation banner sits outside every landmark**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | F-190-T01's axe pass per route reports it on 2026-12-10 (moderate, so reported, not failing): on /dashboard/ the SHADOW UI · SIMULATION banner (div.banner role=note, before the header) and its buttons are outside every landmark (axe region), so a screen reader user moving by landmarks skips it. |
+| **Reproduce** | npm run build, then node --test test/axe-routes.browser.mjs: the line /dashboard/: reported region (moderate): div[role="note"] > div:nth-child(1). |
+| **Check** | test/axe-routes.browser.mjs prints no reported region line for /dashboard/; the banner's note and buttons are still read and reachable by keyboard. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-19 (closing sweep of stale PRs; [#2068](https://github.com/voidbrain/nerv/pull/2068)): B-303-T01 closed, main already does it: B-154-T03 put the banner in an aside landmark, and test/axe-routes.browser.mjs on origin/main ad4b6a05c printed no reported line for /dashboard/. The first attempt on branch queue/nod ([#1777](https://github.com/voidbrain/nerv/pull/1777), closed unmerged, branch kept on GitHub) is superseded. 2026-12-10: opened; first step B-303-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### B-311
+
+**The forecast schedules a step before its not-before date**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-10 by the owner reading the areas forecast: 🚦 Coordinator:F-024-T08 waits until 2026-12-15 (notBefore), yet src/forecast.ts schedules it on 2026-12-11, so the area 'Live index replaces the files' reads as ending on 13 Dec instead of no earlier than 15 Dec. forecast() never reads a node's notBefore, which the live index serves (src/live-index.ts reads it since F-164-T71); the Summary, Timeline, Calendar and area ends all inherit the early date. |
+| **Reproduce** | Run forecast() from src/forecast.ts on the live work_graph (or a fixture with one step whose notBefore is four days ahead): the step's start is today or tomorrow, not its notBefore day. |
+| **Check** | B-311-T01: a failing test first in test/forecast.test.ts: a step with notBefore ahead starts no earlier than that day (at the session hour the forecast uses), the steps after it in its queue are not held back by it, and the areas forecast ends no earlier than that day; then the fix in src/forecast.ts. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-10: opened; first step B-311-T01. 2026-12-14: B-311-T01 implemented in [#1666](https://github.com/voidbrain/nerv/pull/1666) (a NERV API job started it): a waiting step does not occupy its queue, so later steps on that queue are not held back; known limit: its hours are not charged to the queue, so that queue's forecast after the wait day is slightly optimistic. `forecast()` trusts `dayOrNull` (src/live-index.ts) for a valid `notBefore`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### B-312
+
+**A job that pushed its branch but could not open the PR leaves the branch on the remote**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Found in 🚦 Coordinator's scoped audit of 2026-12-10 (🚦 Coordinator:B-024): three reorder/<n> branches on the coordinator (2026-12-03 twice, 2026-12-06) hold commits of NERV's solution order job and no PR names them. pushBranchAndOpenPr in src/coding-job.ts pushes first and opens the PR second; when the opener throws or returns no URL the job removes its local worktree and branch but not the pushed remote branch. Clue: the cause of those three failures is not known (the service logs of that night were not read). |
+| **Reproduce** | In a test, call pushBranchAndOpenPr with an opener that throws, against a local bare remote: the branch is still on the remote afterwards |
+| **Check** | B-312-T01: a failing test first (opener throws, the remote branch is gone afterwards, the error still reaches the caller); the fix deletes the remote branch it pushed when the PR is not opened |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: B-312-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): pushBranchAndOpenPr deletes the branch it pushed from the remote when the opener throws or returns no URL, and still throws the opener's error. Test committed failing first: test/coding-job.test.ts, "B-312". 2026-12-10: opened; first step B-312-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### B-319
+
+**Summary Areas settings row: the two field labels sit at different heights**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-11: in the Summary's Areas section, the label Queues in parallel sits about 17 px lower than Agent hours per day per queue, though the fields' boxes line up; the template's comment says labels on top, both fields one height; the basis sentence and Show done float at the row's bottom right |
+| **Reproduce** | Summary panel, Areas section open, wide window |
+| **Check** | A browser test committed failing first: both labels' tops and both fields' tops equal within 1 px at 320 px, 1024 px and 1600 px; the basis sentence wraps below the fields when narrow; the cause named (bx-select and bx-input in bx-form-field: a 🧱 Bricks step if the field differs) |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-11: B-319-T01 implemented (Queue B, batch 9): the longer label wrapped in its 12rem field and the row aligned the fields’ bottoms; the fields now sit in their own two-column grid with labels on top and controls at the bottom. 2026-12-11: opened; first step B-319-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### B-367
+
+**A start plan made with another Node than the service's is refused without saying which Node**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-13 ~19:00, recovering the update of B-364 after owner 'ok release': nodes lifecycle-inspect --action start, run with the shell's node (/opt/homebrew/bin/node v26.13.1), was blocked: 'Service or runtime ownership is unknown or belongs elsewhere.' and 'The definition must exactly match this profile, source and Node.' The service definition runs ~/.nvm/versions/node/v26.12.0/bin/node. The plan never named the two Node paths, so the service stayed stopped until it was started by hand from its definition (launchctl bootstrap). |
+| **Reproduce** | With the service stopped, run nodes lifecycle-inspect --action start with a Node whose path differs from the definition's first ProgramArguments item: the plan is blocked and names neither path |
+| **Check** | The blocked plan names the definition's Node path and the running CLI's Node path, and says to run the CLI with the definition's Node (the exact command); a unit test with a different execPath gets both paths in the blocker; the recovery list of an uncertain update says the same |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14 review note (left as is): the suggested command quotes each path in single quotes but is not a full shell escape of the arguments, it uses the CLI's install source path for cli.ts, and Linux never sets nodeMismatch (its generic lines stay). 2026-12-14: B-367-T01 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing tests committed first (test/node-lifecycle-execution.test.ts, the production adapter test plans a start with another Node; test/upgrade-lifecycle.test.ts, the uncertain update's recovery). The macOS inspect reads the definition's first ProgramArguments item; when it is not the CLI's Node the plan's blocker names both paths and the exact command ('<definition node>' --use-system-ca '<install>/src/cli.ts' <the same arguments>), in place of the generic ownership lines; an uncertain update's recovery names the fresh start plan the same way. Linux keeps the generic lines (its unit is not parsed for the Node). 2026-12-13: opened; first step B-367-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-370
+
+**Implemented steps whose evidence a sweep cannot check**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | The closing sweep of 2026-12-14 (#1606) found 41 implemented steps that name no PR in their `prs` (B-183-T01, F-153-T04, F-155-T02, F-155-T04, F-159-T02, F-159-T03, F-164-T14, F-164-T16, F-164-T20, F-164-T21, F-164-T40, F-164-T42, F-164-T43, F-164-T66 to F-164-T69, F-164-T72 to F-164-T77, F-164-T83, F-164-T84, F-166-T07 to F-166-T13, F-166-T15, F-166-T17, F-166-T19, F-169-T04, F-169-T07 to F-169-T11). Neither a sweep nor the live index's freshness check (🚦 Coordinator:B-028-T01) can match them to a merge and its CI, so they stay implemented for ever. F-191-T06 also reads "built" (Queue A batch 39) followed by an older "skipped, not started" line (batch 38), so its record contradicts itself. |
+| **Reproduce** | List `docs/work/tasks/*.json` with status `implemented` and an empty `prs` list; read F-191-T06's acceptance in order. |
+| **Check** | Each listed step names the PR that implemented it (found from `git log` or the PR search) or goes back to planned with the reason; F-191-T06's acceptance says in order what was built and what is left; a check fails on an implemented step with no PR, with a test committed failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: opened by the closing sweep (#1606); first step B-370-T01. 2026-12-15: B-370-T01 implemented on branch `queue/nci-flaky-tests` (PR opened later by the coordinator): each of the 41 steps now names the PR whose test, feat or fix commits carry its ID (found from git log on origin/main: the first merge that brought each commit; all 41 found, none set back to planned), with the note 'found from git log by B-370-T01'; F-191-T06's batch 38 line (skipped) now comes before its batch 39 line (built). The check: tools/check-pr-record.mjs (npm run check:pr-record, CI on every PR) fails an implemented step with an empty or missing prs list, on every run; test/check-pr-record.test.mjs committed failing first, and one test asserts this repository has none. Assumption, cheap to undo: the check lives in NERV's check-pr-record, which .harness.json does not list (B-275 tracks its template copy), not in the harness's check:work or check:backlog, because changing those is a harness change for every project; docs/agents/pull-requests.md (a harness file) is unchanged. CI evidence pending.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-375
+
+**A claude-sdk coding job cannot run tests, git or the step's own commands**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | src/claude-sdk-runner.ts:195 allows only edits inside the worktree; every Bash call outside the owner's user allow rules is denied ('Bash is not allowed in a NERV job'). Job f-213-t03-e2da13a6 (2026-12-14, $0.07) stopped at once: it could not fetch, run npm test or commit, and a step like F-213-T03 (run a Gauntlet pack) cannot be done at all. The prompt does not say that NERV, not the agent, commits and pushes the result. |
+| **Reproduce** | nerv job start nerv F-213-T03 --agent claude-sdk --model claude-sonnet-5-5, approve: the job ends in 15 s asking for Bash |
+| **Check** | A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: opened; first step B-375-T01. 2026-12-14: B-375-T01 implemented in #1620: job command list plus Claude Code sandbox in both Claude runners, design reviewed before code; follow-ups B-376 (push runs the worktree hook with NERV env) and B-377 (reads outside the worktree). 2026-12-14: the real-CLI sandbox tests (test/api-credit-proxy.test.ts) run on macOS only: on GitHub's Ubuntu runner the sandbox's seccomp layer needs nested user namespaces and every job command fails closed. PR CI has no macOS job; the existing native-macos job (native.yml, after merge to main and nightly: B-157, B-272) runs them, since #1620 adds the file to tools/macos-node-tests.mjs, where a skip counts as a failure.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-389
+
+**A Codex or OpenCode job can write the repository's shared Git config that NERV's own git commands read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Claude and claude-sdk jobs cannot write the repository's shared Git config (jobSandbox, src/job-commands.ts). Codex runs with only workspace-write, and OpenCode runs with no sandbox. A job on either can set keys such as log.showSignature with gpg.program, and git commands NERV later runs on the job's branch in the repository checkout then run that program in NERV's process. F-224 reads the branch tip with for-each-ref to avoid this, but other NERV git calls on job branches are still exposed. Found by the F-224 design review, 2026-12-14. |
+| **Reproduce** | From a Codex or OpenCode job worktree, run git config log.showSignature true and git config gpg.program <script>, then point the job branch at a signed commit; NERV's git log on that branch runs the script |
+| **Check** | A Codex or OpenCode job cannot change the shared Git config, or NERV's git commands on job branches ignore it; a test proves a planted program does not run |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: B-389-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): runCodingJobInWorktree keeps the repository's shared Git config (<common git dir>/config) as it was before the agent ran; when the agent (any runner: Codex and OpenCode are not sandboxed) changed it, NERV writes it back before its own git commands and fails the job with the reason. Test committed failing first: test/coding-job.test.ts, "B-389" (a planted core.fsmonitor program ran in NERV's git diff; now it does not and the config is back). Not covered: hooks planted in <common>/hooks (B-376). 2026-12-14: opened from the F-224 design review (#1660); first step B-389-T01. Related: B-376 (push path hook), B-383 (.git file pointer), B-388 (#1661: the Claude sandbox and the common Git folder).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-390
+
+**A job can still make NERV run its code through git: the job view and approve card run in its worktree, and a planted commondir redirects the checkout**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Found while fixing B-376, 2026-12-14. Three ways a coding job still makes NERV run code it chose, with NERV's environment, after the job ends: 1. The job view (`readCodingJobView`, src/coding-job-view.ts) runs `git diff` and `git ls-files --others` and `gh pr view` in the job's worktree: a job-written `.git` file names a Git folder whose config sets `core.fsmonitor` or `diff.external`, which run when the owner opens the job. 2. The approve card (`CodingJobs.approvePr`, src/coding-job-runner.ts) runs `gh pr review` in the job's worktree, so gh's git calls follow the same `.git` file. 3. The Claude job sandbox (`jobSandbox`, src/job-commands.ts) lets the job write the common Git folder except `config` and `hooks`. Git reads `<common>/commondir` for the main checkout too (checked 2026-12-14, git 2.54): a planted one points NERV's later git commands in the checkout (the next job's fetch and `worktree add`, the lander) at a Git folder the job made, whose config and hooks then run. The job can also write `<common>/worktrees/*/commondir` and `config.worktree` of every other linked worktree (other jobs', agents' and the owner's `.claude/worktrees/*`): any git command there then runs the job's config (the B-376 review ran a job fsmonitor with `git -C <worktree> status`). |
+| **Reproduce** | 1. In a job worktree, point `.git` at a copy of the Git folder whose config sets `core.fsmonitor` to a marker command; open the job view: the marker appears. 2. Same worktree; approve the job's PR from the job view: gh's git calls read that config. 3. In a job, write `<common>/commondir` (or `<common>/worktrees/<other>/commondir`) naming such a copy; start the next job on that repository (or run `git status` in the other worktree): its hooks or fsmonitor run. |
+| **Check** | Opening the job view, approving its PR and starting the next job run no git config, hook or fsmonitor the job wrote; a test per path proves it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: opened from the B-376 fix (#1661); first step B-390-T01. B-376's push path names the Git folder outright (`repositoryGitEnv` in src/coding-job.ts), and B-383 (#1654) does the same for the diff summary and WIP commit; those can be reused here. For 3, the likely fix is a `jobSandbox` that denies `<common>/commondir`, `<common>/config.worktree` and `<common>/worktrees/` except the job's own entry, if the sandbox denies creating a missing file. P1: it reaches the owner's own worktrees. 2026-12-14, B-390-T01 (#1667): the diff summary, the job view's git and the approve card's gh no longer follow what a job wrote (`jobWorktreeGitEnv`, `repositoryGitEnv`), and the sandbox lets a job write only its objects, its own index, HEAD and logs and its branch (`jobSandbox`). Found with the real CLI: Claude Code already refused `commondir`, `gitdir` and `config.worktree` and other worktrees' files, but let the job write the rest of the common Git folder (`refs/heads/main`, `packed-refs`, `HEAD`, `info/`), which NERV now denies, with the loose file of every packed ref. The design review's other findings: the view now diffs the pushed branch, not the worktree's HEAD; a linked worktree outside the job layout is refused; shared objects and refs made during a run are B-392. #1654's `worktreeGit` (B-383) should use `jobWorktreeGitEnv` instead of `rev-parse --git-common-dir`: one helper.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-394
+
+**Generate queue's note says "1 steps" / "1 passi"**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | F-164-T63's note after Generate queue N reads 'generated from the order: 1 steps' (it: '1 passi'): no singular (seen in #1633's screenshots) |
+| **Reproduce** | Workshop side column, Queues, Generate queue N when one step is taken: the note says '1 steps' / '1 passi' |
+| **Check** | One step reads '1 step' / '1 passo', more read 'N steps' / 'N passi', en and it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-14: opened; first step B-394-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-404
+
+**Usage rings and provider allowances never read the work-usage store's allowance snapshots**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | The harness work-usage store writes each allowance snapshot wrapped as {job, snapshot} (project-harness tools/work-usage.mjs recordAllowance), but src/usage-allowance.ts readSnapshot reads version, provider and buckets at the top level, so readAllowances skips every real file: the header's usage rings say unavailable and the Timeline's provider allowance (F-170-T25) is always unknown. Found 2026-12-14 while doing F-170-T25: every file in the local store has the keys job and snapshot. |
+| **Reproduce** | Run readAllowances on a store folder holding one file written by work-usage.mjs ({job: null, snapshot: {version: 1, provider: 'claude', ...}}): it returns an empty list. |
+| **Check** | A committed test reads a wrapped snapshot (and still a bare one) and fails before the fix; GET /api/usage then lists the provider. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: B-404-T01 implemented on branch queue/nf2-1215 (Queue NF2, [#1749](https://github.com/voidbrain/nerv/pull/1749)): `readSnapshot` (`src/usage-allowance.ts`) unwraps `{job, snapshot}` as the store writes it and still reads a bare snapshot. Test: `test/usage-allowance.test.ts` "reads a snapshot wrapped as {job, snapshot}, as the store writes it, and still a bare one" (committed first; failed before the fix); it also checks GET /api/usage lists the provider. Next: the closing review of B-404. 2026-12-14: opened; first step B-404-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-407
+
+**NERV's install-deps fork skips the Harness free-disk guard**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | NERV's forked tools/install-deps.mjs (B-098, fork recorded by B-275) does not apply Harness F-147's free-disk guard (disk.minFreeGB in .harness.json), so a NERV lane can still run npm ci and fill the disk, as twenty idle lanes did on 2026-12-15. |
+| **Reproduce** | Set disk.minFreeGB in .harness.json above the free space, run npm run deps:install in a NERV worktree: npm ci starts instead of refusing. |
+| **Check** | test/install-deps.test.mjs: installDependencies() refuses below disk.minFreeGB naming npm run worktree:sweep, runs at 0, names a bad value; the B-098 tests pass unchanged. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: B-407-T01 implemented in #1733 (branch harness-14.4.0): installDependencies() calls the template's diskCheck (tools/worktree-sweep.mjs, Harness 14.5.0) before npm ci and refuses below disk.minFreeGB, naming npm run worktree:sweep; the failing tests were committed first, the B-098 tests are unchanged. The fork's "why" for tools/install-deps.mjs (from NERV#1725, B-275) names the disk guard in #1733, with base 14.5.1. Review of #1733 (coordinator, 2026-12-15): the CLI now reads .harness.json from the project root (the folder above tools/), as the template does, tested from a subfolder (failing first); the B-098 forward test gets disk.minFreeGB 0 and the B-098 CLI test runs a copy of the tool in its temporary folder (setup only, assertions unchanged); one test covers the default guard (10 GB, no .harness.json) with stubbed free space. Remaining: CI. 2026-12-15: opened; first step B-407-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-408
+
+**A job that ends with a result settles to the short count of a reply cut earlier in it**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | src/claude-sdk-runner.ts result path: the proxy marks a reply cut mid-stream (cut, src/api-credit-proxy.ts), but the runner reads cut only when a job ends without a result. A stream cut (a dropped connection) and then retried by the SDK within a job that ends with a result settles to the proxy's count, which holds only the input of the cut reply, not the output it streamed: the day cap undercounts that job (found by the #1662 re-review, 2026-12-15; rare). |
+| **Reproduce** | Fake API: the first reply streams output and drops before message_stop, the retry ends whole; a claude-sdk job on the fake SDK that retries and then yields a result: api_credit_spend settles to the input-only count of the cut reply plus the retry |
+| **Check** | A job with a result whose proxy marked a reply cut does not settle to the short count (it keeps the reservation unsettled with the count beside it, or settles to a stated safe upper estimate); a failing test first |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: opened; first step B-408-T01. 2026-12-19: B-408-T01 implemented (#2078): a result after a cut reply now leaves the reservation unsettled (the job budget, or the count if more) with the count in `counted_usd`; failing test committed first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-410
+
+**A coding job's end can go unreported: a lane misses it, or an EVA row stays running**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Two paths in src/coding-job-runner.ts end a job without its end being recorded. (a) A throw inside the success handler (handOff, notify or proposePr) skips the lane's end() report (F-223-T03), so the lane never counts the job. (b) When a package restart's launch throws after jobs.begin (F-228), the EVA row coding-<restartId> stays running. |
+| **Reproduce** | (a) A lane job whose notify or proposePr throws: the lane keeps the step started and never counts it. (b) A pre-approved package request whose restart launch throws after jobs.begin: nerv eva jobs lists coding-<restartId> as running. |
+| **Check** | Tests with a throwing notify or proposePr and a throwing restart launch: the lane gets one end and the EVA row ends failed. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: opened; first step B-410-T01. 2026-12-19 (B-410-T01, implemented, #2084): the fix in src/coding-job-runner.ts catches a throw in a coding job's success handler and reports the lane end once with the reason (a flag keeps a handler that already reported from reporting twice; after a package restart the restarted job owns the lane end, so a throw in the restart notice reports none). The first test commit (778af17ad) was wrong: it started a lane job on agent claude with no step or start commit, which start() refuses before the job runs; fd5eb8b10 replaced it with an opencode lane job that fails on origin/main (no lane end) and passes with the fix, plus a test for one lane end after a package restart (failed at eba708c33 with two).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-413
+
+**Reads that may carry outside text are not tainted: kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Found in the review of #1740 (B-163-T04): the registry marks only mail, browser and screen readers as outside. kaji.run returns another base's result, fpv.import_build and fpv.add_doc store text from a sourceRef, and coding.* and github.* return agent output and GitHub data (PR titles, check names, comments); none taints the sortie, so outside text can reach the planner as trusted. |
+| **Reproduce** | In src/executors.ts builtinTools, kaji.run, fpv.import_build, fpv.add_doc and the coding.* and github.* tools carry no outside: true; run one in a trusted sortie with a result holding outside text: ledger trust stays trusted (store-sorties.ts taints by the mark only). |
+| **Check** | Each listed tool is decided: marked outside: true with a test that its result taints the sortie, or recorded as not carrying outside text with the reason (in tools/check-threat-map.mjs NOT_OUTSIDE_READERS or the record); test/external-readers.test.ts lists the outcome. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: B-413-T02 implemented on branch queue/nq-1215 (Queue NQ, [#1763](https://github.com/voidbrain/nerv/pull/1763)). Decided for every outside reader (gmail.read, gmail.search, gmail.send, browser.click, desktop.record, desktop.replay): its error taints the sortie, because each can carry outside text (Google's API message; the page's control names and origin; the front window's title). `src/store-sorties.ts` now taints for an outside reader's error as for its result; another base's answer already tainted for any outside reader, error or not (B-413-T01). Test: `test/external-readers.test.ts` "an outside reader's error taints the sortie, here and from another base" (committed first; failed before the fix on browser.click). The LLM08 row of `docs/security/agentic-threats.md` names it. Review of #1763: a browser.click refused before its gate (binding to the active tab, `prepareProposal` in `src/store.ts`) says why with the page's origin or raw URL, which reaches the planner as the step's reason without passing through the result path, so it left the sortie trusted; the nervous process now passes the sortie, and that refusal taints it. Test: `test/browser-click-chat.test.ts` "a click refused when proposed, on a page that redirected the tab to an instructing hostname, taints the sortie" (committed failing first). Checked: owner notices still show in the inbox list (`inboxPage`) after B-401-T02; only the dashboard's latest brief skips them. Next: the closing review of B-413. 2026-12-15: B-413-T01 implemented on branch queue/nf2-1215 (Queue NF2, [#1749](https://github.com/voidbrain/nerv/pull/1749)). Decisions, each listed with its reason in `test/external-readers.test.ts` (`NOT_OUTSIDE`): none of the named tools is marked `outside`, because none returns outside text in its result: each returns a receipt (ids NERV made, the arguments it was given, enums). kaji.run returns queued, base, tool, pilot, outbox id and a fixed note. fpv.import_build and fpv.add_doc return the new id, the name or model and sourceRef they were given and counts; sourceRef is stored as given, never fetched, and the arguments come from the sortie itself (a tainted sortie runs no local write: EVA-03). coding.start_job, followup_job, stop_job and approve_pr return job and run ids, repository, agent, state and the job's own branch `coding/<id>`; the agent's output goes to the owner's inbox (deliveries, kind coding_job) and the job view, never into a tool result. coding.push_pr returns its branch, remote and the PR URL gh made. github.update_branch, rerun_failed, land_pr and train_add return the repository, PR and head they were given, numeric run ids or the lander's state enum (no PR titles, check names or comments). Bug found and fixed: another base's answer to kaji.run (the text the planner's reply carries, B-094) tainted the sortie only for a remote MCP tool (F-021-T04), so a remote gmail.read, browser.click, desktop.*, reminders.list or memory.recall answer stayed trusted; `src/store-kaji-outbox.ts` now also taints for a remote built-in marked `outside` and for those this base taints by content (reminders.list, memory.recall, sorties.explain, approvals.list). Test: `test/external-readers.test.ts` "another base answering kaji.run with an outside reader taints the sortie; a plain built-in does not" (committed first; failed before the fix). Tests for each decision: every kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* tool must be decided (a new coding.* or github.* tool fails until listed); kaji.run's receipt (`execute` with a fake outbox); fpv.import_build and fpv.add_doc results through `store.runAction`, the sortie staying trusted; the coding.* and github.* result types pinned so a new field fails typecheck. Review of #1749: an error reaches the planner too (its step history, and another base's answer text, `remoteOutcomeText`), and github.* errors can carry the first line of gh's stderr and a base branch name, coding.push_pr and coding.approve_pr errors git's or gh's: an error from those six (`ERROR_FROM_GITHUB`, `src/executors.ts`) now taints the sortie, here (`src/store-sorties.ts`) and when another base sends it (`src/store-kaji-outbox.ts`); test committed failing first. `TAINTED_BY_CONTENT` moved to `src/executors.ts`, and a test compares it with the tools `src/store-sorties.ts` judges by content. github.land_pr and github.train_add are pinned through the four lander-row fields they return. Re-review of #1749: the six solution.*_pr tools (they push and open PRs through gh and pass its error on) join `ERROR_FROM_GITHUB` (test committed failing first); `src/store-sorties.ts` now takes its content rules from `CONTENT_TRUST` (`src/executors.ts`), the one source `TAINTED_BY_CONTENT` is derived from, so the regex comparison test is gone; github.land_pr's and github.train_add's result literal `satisfies` the lander row's four fields. Opened B-413-T02 (agent, in [#1749](https://github.com/voidbrain/nerv/pull/1749), records only): errors from the outside readers (gmail.*, browser.*, desktop.*) can carry outside text (a server or page message) and never taint, because only results do. Not done: validating coding.push_pr's PR URL against voidbrain (the test fixtures use other owners; the URL is gh's own output). The LLM08 row of `docs/security/agentic-threats.md` names the outcome. `tools/check-threat-map.mjs` NOT_OUTSIDE_READERS is unchanged: it lists executors that reach mail, the screen or the browser, and none of these does. Next: B-413-T02, then the closing review of B-413. 2026-12-15: opened; first step B-413-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-417
+
+**Flaky browser acceptance: #budget-sub never shows '5 calls' (angular.browser.mjs:1117)**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | validate > Angular bilingual browser acceptance, test/angular.browser.mjs:1117, wait for #budget-sub to show '5 calls' timed out on #1662 (CI run 49564598123, 2026-12-15); #1662 does not touch usage, budget or Battery; passes locally under the lock after a fresh build. Not covered by B-219 or B-154. It can fail any PR or merge train's validate. |
+| **Reproduce** | Run the Angular browser acceptance under CPU load until the wait for #budget-sub to show '5 calls' times out |
+| **Check** | The acceptance passes repeatedly under load; what fills #budget-sub and when is known, and the test waits on that event |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-15: opened; first step B-417-T01. 2026-12-15: opened; first step B-417-T01. Relates to B-219 and B-154 (other browser-acceptance flakes). Recorded in [#1750](https://github.com/voidbrain/nerv/pull/1750). 2026-12-15: B-417-T01 implemented on branch queue/nt-1215 (Queue NT). The failing wait was test/angular.browser.mjs:1131 at #1662's head (the stack in CI run 49564598123, attempt 1), the second '5 calls' wait, after the test clicks "Newer calls"; line 1117 is the first. What fills #budget-sub: `renderBudget` in web/public/dashboard/live.js, from the usage page `loadUsage` loaded, after each 3-second `poll` (renderAll) and after an owner's page click. Cause: `poll` reloads the shown page with `loadUsage` every 3 seconds; a page click while that load was in flight was dropped (the click listener and `moveUsage` both returned on `usageBusy`), and the poll's own redraw is skipped while the pager has focus, so #budget-sub kept '2 calls'. Under load the refresh's load takes longer, so the click lands inside it more often. Fix: `loadUsage` keeps its in-flight promise; `moveUsage` waits for a refresh's load and then moves; only a second click during the owner's own move is ignored (`usageMoving`), as before. `test/usage-paging.test.mjs` (committed failing first) runs the pager code from live.js with a controllable API: a click during an unfinished refresh now loads the older page once the refresh is done, and back. The browser test's waits already wait on that event (the text set by `renderBudget`) and are unchanged. Local runs of the F-002/F-010 browser test on this machine under its own load (load average 25 to 73 on 12 cores): 3 passes with main's live.js (the race did not show in 3 runs; the unit test reproduces it every time) and 5 of 5 passes with the fix. Not yet seen: CI's validate on this PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-268
+
+**kaji-link two-base test times out at 6 s under CI load**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the CI the last note waited for is the merged PR's green run.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-08 on NERV#1264's validate (CI run 48126179506): test/kaji-link.test.ts 'two bases over the link: heartbeats mark each other online…' failed with 'timed out' at line 286 (its until() allows 6 s outside Windows). #1264 changes only the Workshop's matrix folding, so the failure is not its own; no earlier record of this test failing. |
+| **Reproduce** | Run test/kaji-link.test.ts while the machine runs other test files in parallel (npm test in CI): the step at line 286 can take over 6 s |
+| **Check** | B-268-T01: find which wait at line 286 is slow under load (heartbeat interval, registry catch-up); a committed test that reproduces it with a slowed clock or interval fails first; the fix bounds the wait on the event, not on wall time; it passes in CI |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the CI the last note waited for is the merged PR's green run. 2026-12-15 (Queue NH, B-414-T01): a candidate cause to check first: test/kaji-link.test.ts reserves ports by listening on port 0 and releasing them, and `KajiLink.start` resolves even when it cannot listen; B-414 reproduced that race (another listener on the released port) in test/offhost-kaji.test.ts and fixed its helper there. A link that never listens would leave this wait timing out. 2026-12-14 (Queue N4, #1725): B-268-T01 not done, not reproduced. Six copies of the two-base test (`node --test --test-name-pattern="two bases over the link" test/kaji-link.test.ts`) run in parallel on the Mac each passed in 1.3 to 1.4 s, far inside the 6 s wait. Reading `src/kaji-link.ts`: the wait at line 286 needs one heartbeat from NERV-02 to NERV-01 after both listen; a tick that is still running skips the next one (`ticking`), and one heartbeat call may take up to its 8 s timeout, which is longer than the test's 6 s wait: the likely way a loaded runner misses it. Still needed: a reproduction (a heartbeat call held open past 6 s) before the fix. 2026-12-08: opened; first step B-268-T01. 2026-12-12 (Queue A batch 44): seen again on NERV#1549 (CI run 48966535028, Linux, an unrelated UI change): F-107-T02's 'heartbeats report validated reachable peers across two KajiLinks' in test/kaji-link.test.ts failed; recorded here rather than as a new record, as the same two-link heartbeat wait. B-268-T01 covers both tests. 2026-12-15 (queue/ci-1215): B-268-T01 implemented: the two waits follow heartbeat rounds, not 6 s of wall time; failing test first. CI on the PR still to show it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-278
+
+**Windows CI: the thinking feed test misses a begin or end announcement on a slow runner**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the CI the last note waited for is the merged PR's green run.
+
+| | |
+|---|---|
+| **Issue** | NERV#1281's windows job on 2026-12-08 (about 23:48): test/thinking.test.ts:311 "F-148-T03: a begin and an end are each announced over the dashboard feed and read from GET /api/thinking" failed (2103 pass, 1 fail) while the PR changed only the queue store and its CLI; the rerun passed |
+| **Reproduce** | A loaded Windows runner; the test passes on the rerun and locally |
+| **Check** | B-278-T01: a failing test first that delays the feed or the HTTP read and shows the miss; the test waits for each announcement (an event or a bounded poll) instead of reading once |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the CI the last note waited for is the merged PR's green run. 2026-12-09: opened; first step B-278-T01. 2026-12-15: B-278-T01 implemented on branch `queue/nci-flaky-tests` (PR opened later by the coordinator): cause named from the Windows job log (run 48187533787, job 147906582438): 'TypeError: terminated, other side closed': the server closed the feed stream, which DashboardFeed does to every stream when one revision read fails (a nervous call past its 5 s limit under load), and the test read one stream once per change. test/thinking.test.ts now fails one revision read on purpose (committed failing first with the CI text); the test watches the feed as the page does (every refresh counted, a closed stream reopened) and waits for each announced change with a bounded read. Local: the file passes 5 runs of 8/8. CI evidence pending.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-329
+
+**one-channel dispatch test sometimes gets 404 instead of 409 for a slow forwarded request**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; 20 runs under load recorded on the step.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-11: on #1513 (run 48829130111, job 150138589880, validate) test/one-channel.test.ts:520 ('a request asked on another base is answered by the main base's Misato; … sent but slow, it is reported and never run twice') expected 409 and got 404; unrelated change (CI workflow); the rerun passed. First recorded occurrence; B-021 and B-042 (closed) touched the same path |
+| **Reproduce** | npm test under load (validate job), test/one-channel.test.ts dispatch case |
+| **Check** | Name the race between the forwarded request's record and the second ask (what answers 404 before the record exists), fix it with a test that fails first under a held response (as B-320's hold-requests helper), 20 runs under load |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; 20 runs under load recorded on the step. 2026-12-11: opened; first step B-329-T01. 2026-12-15: B-329-T01 implemented on branch `queue/nci-flaky-tests` (PR opened later by the coordinator): race named: not in the dispatch code: Tabgha's port was picked free by freePort() at the start of the test and bound only at its end, by lb2, seconds later; on a busy runner another test's server took it meanwhile, KajiLink.start logged the failed listen silently (the test's log is a no-op) and the signed request met that other server, which answered 404. Shown by a server that takes the port mid-test (committed failing first: actual 404, expected 409); fixed by keeping the port bound (every connection dropped) until lb2 needs it. Evidence: 20 runs under load (load average 41 to 57) without a failure. Not changed: KajiLink.start still only logs a failed listen. CI evidence pending. 2026-12-22: B-329-T02 implemented on the job branch (commit and push by NERV; PR number recorded when opened): the first one-channel case still picked `pa` and `pb` with freePort() and bound them later in the links' start(). Shown by a server that takes `pa` in between (committed failing first: time-out after 15 s waiting for the relayed card); fixed with heldPort for both, released just before the links start. The time-out now prints the links' log lines. Evidence: the file's 7 tests pass. Likely cause, not proven by CI. CI evidence pending.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### B-272
+
+**CI: the native-macos job is cancelled after 15 to 23 minutes without ever getting a runner**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; native-macos runs from native.yml after merge (B-272-T03, T04).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-08 evening: native-macos on PRs #1263, #1264, #1265, #1268, #1271, #1272 and #1276 ended cancelled with no runner and no steps after 15 to 23 minutes (job 147750783527: created and started 19:33:11, done 19:52:51, runner empty), with no newer run in the PR's concurrency group; each rerun queues again, and merge-when-green stops on it, so ready PRs wait hours |
+| **Reproduce** | gh api repos/voidbrain/nerv/actions/jobs/147750783527: runner_name empty, steps 0, conclusion cancelled; several PRs and two agent queues in CI at once |
+| **Check** | B-272-T01: find what cancels the queued job (runner availability, an account limit, a timeout) with evidence from the job API; then fix the cause, or record why native-macos stays required and how a lander retries it, so a ready PR is not blocked by a job that never ran |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; native-macos runs from native.yml after merge (B-272-T03, T04). 2026-12-15 (Queue NO, branch `queue/no-1215`, [#1762](https://github.com/voidbrain/nerv/pull/1762)): B-272-T04 implemented on the NERV side. 🦺 Harness F-146 (v14.4.0) added `mainWorkflows` to the copied `tools/ci-status.mjs` and `tools/check-freshness.mjs`, with fake-gh tests failing first in the template; NERV (harness 14.5.3) now names `native.yml` there in `.harness.json`. `npm run ci:status` prints `main native.yml: <state>, <time> · <url>`; `check:freshness` warns on a red last main run or none in a day. Test committed failing first: `test/ci-pins.test.mjs`, "CI status and freshness watch native.yml on main (B-272-T04)". `docs/verification.md` drops its interim sentence. `tools/verification.mjs` is unchanged (it plans PR-workflow runs, as in F-146). 2026-12-15, owner answer to B-272-T04 (template feature first, or NERV forks ci-status, verification and check-freshness?): "harness". 🦺 Harness:F-146 (#544) adds extra main workflows to the template; B-272-T04 waits for that release, then NERV names native.yml in .harness.json at reconcile. 2026-12-14 (Queue N4, #1725): B-272-T04 not started. `tools/ci-status.mjs`, `tools/verification.mjs` and `tools/check-freshness.mjs` are all copied from 🦺 Harness (`.harness.json` "copied"), so reading `native.yml` is a harness file change. It needs the choice AGENTS.md ("Changing a harness file") asks for: a template feature first (extra main-branch workflows set in `.harness.json`, a 🦺 Harness record and release, then NERV copies it), or NERV forks the three tools. Owner question, in plain words: "Should every project's CI status and freshness check be able to watch extra workflows on main (a template change), or should NERV keep its own copies of those tools?" 2026-12-14 (closing sweep): native.yml run [49345488018](https://github.com/voidbrain/nerv/actions/runs/49345488018) on main (2f188efbe) was cancelled after 29 minutes with no step run: "The job was not acquired by Runner of type hosted even after multiple attempts" (macOS arm64 capacity), not a code failure; per [verification](../verification.md#macos-after-merge) it is retried, not counted as a pass: rerun started 2026-12-14 (#1699). Earlier native.yml runs on main that day (51f86be, 19cd68a, fa5ada2, d16bb49, df330b1, 2f67388, 0ae43c4) all passed. 2026-12-13 (named from [#1596](https://github.com/voidbrain/nerv/pull/1596)): the coordinator's scheduled-workflows entry read ci.yml overdue from the scheduled run of 2026-12-07 ([47911026336](https://github.com/voidbrain/nerv/actions/runs/47911026336)); its only failed job was native-macos, never acquired by a hosted macOS runner ("not acquired by Runner of type hosted even after multiple attempts"). B-272-T03 moved native-macos out of ci.yml on 2026-12-11, so the next weekly run (2026-12-14 07:00 UTC) has no macOS job; native.yml's scheduled runs pass daily. 2026-12-11: the owner chose option B in chat ("approve b"); B-272-T02 closed as decided. B-272-T03 (PR #1513) moves native-macos to `.github/workflows/native.yml` (push to main, nightly, workflow_dispatch); it is no longer a pull request check or part of full-suite, and a red run on main is a bug ([verification](../verification.md#macos-after-merge)). Test: test/ci-pins.test.mjs, "native-macos does not run on pull requests". On 2026-12-11 the job had been cancelled without a runner in 9 of the last 30 CI runs. B-272-T02: yes or no to option B (native-macos after merge and nightly, a branch-protection change); option A did not stop the cancellations on 2026-12-10. 2026-12-10 (𖣂 NERV:F-195-T05 closing sweep): the macos-26 move (option A) did not stop the runner cancellations (main runs 48516376212 and 48520842948 on 2026-12-10); B-272-T02 asks the owner for option B. 2026-12-08: opened; first step B-272-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### B-288
+
+**On a slow Windows runner the nervous process takes over 30 s on its first database reads, and every later test fails**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the first-reads stall was fixed by creating the tables after the switch to WAL (src/store.ts, B-288 comment).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, NERV#1369 CI, windows job 148446485166 (run 48344057532): 'nervous process not ready; nothing was sent. It sent no READY after 30000 ms; last start-up step: database: first reads'; then resume, root-migration, runtime-exit, runtime-load and runtime tests failed in a row. #1369 changes only a new pure file (src/batch-river.ts) and web UI; main's CI passed four times that afternoon. Not covered by B-280 (Mac load) or B-262 (worker link). |
+| **Reproduce** | Not reproduced locally; seen once on a GitHub Windows runner. The failed jobs were rerun once. |
+| **Check** | B-288-T01: from the windows job logs, say which first reads take the time on a slow runner (timings the start-up already reports), and either make those reads cheaper or give the Windows suite a start-up limit measured from its runs; a test committed failing first if a code cause is found |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the first-reads stall was fixed by creating the tables after the switch to WAL (src/store.ts, B-288 comment). 2026-12-15 (Queue NW, branch `queue/nw-1215`, [#1791](https://github.com/voidbrain/nerv/pull/1791)): B-288-T01 implemented. From the windows job logs: the start-up watch reports steps, not statements, and in the 60 most recent failed CI runs (25 failed windows jobs, 2026-12-12 to 12-15) no "last start-up step" verdict appears; B-415's run 49550680633 shows `"database: first reads" after 10232 ms` once. What that step runs on a new database (src/store.ts): `user_version`, a `sqlite_master` read, `readConfig`, then two commits (`model_usage` by `UsageStore`, `instrumentality_runs` by `InstrumentalityRuns`) before the switch to WAL, so each went through a rollback journal at synchronous=FULL (journal file created, flushed and deleted per commit), then the WAL switch itself. Code cause found: those two table creations now run after the switch to WAL and the lowered durability (B-126-T03), in "journal mode and core schema"; "first reads" now commits nothing. `test/startup-first-reads.test.ts`, committed failing first (2 tables before the switch, expected 0). The WAL switch stays in "first reads" (it must run before durability can be lowered); no Windows start-up limit is raised. Not redone: B-415-T01 (#1787) made `recoverQueues` one commit. Windows runs: see the next note. 2026-12-09: opened; first step B-288-T01. 2026-12-15 (queue/ci-1215), from the windows job of run 48344057532 attempt 1 (the job log is still readable): three nervous processes were still in "database: first reads" after 10 and 20 s and never sent READY in 30 s; one reached "first scheduler tick" only at 18.9 s and another at 21.7 s; "opening the database" took 376 ms. In src/store.ts that step covers PRAGMA user_version, the root-migration check, PRAGMA synchronous and the switch to WAL (which creates the -wal and -shm files), so the log cannot say which of them took the time. Not seen again in the 50 most recent failed CI runs (2026-12-14 14:09 to 2026-12-15 01:19 UTC, 21 with a failed windows job). Next for B-288-T01: report the WAL switch as its own start-up step so the next slow Windows run names it, then a limit measured from those runs; it needs the Windows runner, so it stays planned.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-402
+
+**A Workshop card's button tooltip is cut off at the page's right edge**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: closed without a fix, owner 2026-12-19: dont see it, maybe close.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-14 in the owner's comparison of the Workshop List (NERV#1693): the "Actions for F-185-T04" tooltip of a row's ··· button starts at the button's left edge and is cut off at the right edge of the scroll area. Bricks 0.33.0's `bx-icon-button` already places its tooltip inside its nearest clipping container and the screen (Bricks B-038), and NERV's test with invented data at 1100, 1280, 1440, 1584, 1600 and 1920 px (4, 80, 300 and 811 rows) finds the tooltip placed at the button's end, inside the page. So the cause is not yet known: the live list differs in some way the invented data does not. |
+| **Reproduce** | The live Workshop at about 1600 px, List, Select: hover the first row's ··· button. The tooltip's left edge sits on the button's left edge (the placement Bricks gives a button in the start half of its container, or before it has placed it) and its right end is clipped. |
+| **Check** | B-402-T01: reproduce it (the live graph's rows, or the one detail that differs), commit a failing browser test, then fix it; if the fault is in Bricks' `place()`, record it in Bricks and fix it there first |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: closed without a fix, owner 2026-12-19: dont see it, maybe close. 2026-12-19: owner "dont see it, maybe close": B-402-T01 closed without a fix (not reproduced); the record closes with it. 2026-12-14: opened from the #1693 comparison; the browser test of this change already asserts the tooltip is inside the page (B-402) and passes on invented data. Owner: the exact window width and whether the page was scrolled would narrow it down. 2026-12-15 (Queue NP, branch queue/np-1215, #1775): B-402-T01 skipped, not reproduced on invented data (1584 and 1600 px, up to 811 rows, eight projects, long titles: the tooltip stays inside the page); it needs the live list's rows. The step's acceptance names what the probe measured and the one gap seen in Bricks' `place()` (only the nearest clipping container).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-415
+
+**Flaky Windows test: kaji.run to a revoked base times out at its own 30 s limit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; Windows run 49614040921 failed only on the B-370 record check, not on this test.
+
+| | |
+|---|---|
+| **Issue** | test/kaji-run.test.ts 'B-094: kaji.run to a revoked base says it is revoked, not offline' (line 364, timeout 30000) timed out in the windows job of CI run 49550680633 on #1626 (2026-12-15); #1626 does not touch Kaji. NERV took about 10 s per start-up step on the Windows runner. Seen once in the last 25 failed CI runs; the file's other start-up tests use 60 s. It can fail any PR or merge train's windows job. |
+| **Reproduce** | Run the test on a loaded Windows runner (or macOS/Linux with parallel CPU load) and time each start-up step (Runtime import, keys, model, two bases) until it passes 30 s |
+| **Check** | The test passes repeatedly under load; each start-up step is measured, and the limit is raised only with the measured reason |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; Windows run 49614040921 failed only on the B-370 record check, not on this test. 2026-12-15: opened; first step B-415-T01. 2026-12-15: opened; first step B-415-T01. Relates to B-414-T01 and B-268 (other Kaji tests slow under load); a shared wait-on-event fix may settle them. The windows job failed in CI run 49550680633 on #1626. Recorded in [#1750](https://github.com/voidbrain/nerv/pull/1750). 2026-12-15: B-415-T01 implemented on branch queue/ns-1215 (Queue NS, [#1787](https://github.com/voidbrain/nerv/pull/1787)). Measured: the failing run's output names the steps, not the test: the nervous child's start-up watch wrote `still in start-up step "recovering interrupted jobs" after 10099 ms` three times and `"database: first reads" after 10232 ms` once, so "10 s per step" was the watch's 10 s report interval, and the slow step was `store.recoverQueues()`. It runs after the Store has put the connection's durability back to FULL (B-126-T03 lowers it only inside the constructor), and on a new database it made 17 separate commits (counted from the WAL's commit frames: the EVA, drain, queue and grant tables, one `CREATE TABLE IF NOT EXISTS` each, then the two recoveries); each waits for the disk, which a loaded Windows runner flushes slowly. The first scheduler tick after it makes 1 commit, a second 0. Fix: `recoverQueues` runs in one transaction, so the step commits once at the same durability. The test's 30 s limit is not raised. `test/startup-commits.test.ts` (committed failing first: 17, expected 1). Not changed: "first reads" includes the switch to WAL, which runs before durability can be lowered (B-126-T03); one stall there in the run. Windows evidence: CI run 49614040921, dispatched on the branch; its result goes in the next note.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-416
+
+**CI validate hit its 20-minute limit: test:coverage alone took about 16 minutes**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: tests run in four jobs; run 51286993179: each at most 7 min, longest job 14 min, limits 20 min.
+
+| | |
+|---|---|
+| **Issue** | The validate job (.github/workflows/ci.yml:70, timeout-minutes: 20) was killed at check:maintenance on #1746, CI run 49563314860 (2026-12-15), after test:coverage alone took about 16 minutes; every step before passed. It fails a merge train with no test failure. |
+| **Reproduce** | gh run view 49563314860 -R voidbrain/nerv --json jobs and compare validate's step times with the last 20 green runs |
+| **Check** | validate finishes well inside its limit on a green run, with the step times recorded; the limit is raised only with those measurements as the reason |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: tests run in four jobs; run 51286993179: each at most 7 min, longest job 14 min, limits 20 min. 2026-12-15: opened; first step B-416-T01. 2026-12-15: opened; first step B-416-T01. Relates to B-219 (a different, closed flake). Recorded in [#1750](https://github.com/voidbrain/nerv/pull/1750). 2026-12-15: B-416-T01 implemented on branch queue/nt-1215 (Queue NT). Measured: the 20 latest green CI runs on main and PRs (2026-12-15 14:26 to 17:20 UTC) took 13.8 to 19.8 minutes in validate, of which test:coverage 10.4 to 15.4 minutes; everything else about 3.5 to 4.5 minutes (browser acceptance about 1 minute, npm ci and build under 15 s each). The suite times are two clusters, about 10.5 and about 15.3 minutes, on the same image (ubuntu-26.04, 20261129.15.1): comparing a fast run (49569260326: wall 626 s, file times summed 1845 s) with a slow one (49579334084: wall 924 s, summed 2719 s), every file is about 1.5 times slower and the order of the slowest files is unchanged (test/gauntlet-ledger.test.mjs 133 s against 212 s, test/gauntlet.test.mjs 115 s against 191 s), so nothing grew in test:coverage: a slow runner plus the four other minutes put validate at the limit. Fix, limit not raised: `.github/workflows/ci.yml` splits validate into `tests` (npm ci, sandboxes, test:coverage, test file timings, affected regressions, coverage table; 20-minute limit) and `checks` (every other step, unchanged; 20-minute limit), which run side by side; `validate`, still the one required check, needs both and passes only when plan and checks succeeded and tests succeeded, or was skipped because the plan selected no Node work. Expected: validate's wall time is the suite's (about 11 to 16 minutes plus about 30 s of setup), each half with several minutes to spare. `test/verification-policy.test.mjs` B-416 test (committed failing first) checks the split and runs validate's script against passing and failing result combinations. docs/verification.md and docs/security/bill-of-materials.md name the new jobs. Not yet seen: a green run of the split workflow (this PR's own CI).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-439
+
+**The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-17 (screenshot vs herdr): the bar showed Claude S and W with '27338 min' and Codex with four rings and '52450 min'; herdr showed Claude weekly 18%, resets in 5d 14h. /api/usage: Claude observedAt 2026-11-28 (ageMinutes 27342), Codex 2026-11-10, Codex buckets default:* and codex:* both shown. Cause of the stop: Claude Code's statusLine still ran ~/Projects/project-harness/tools/work-usage.mjs, gone since the 2026-11-28 move to ~/Projects/NERV (fixed by hand in ~/.claude/settings.json on 2026-12-17). The bar never says a reading is stale, never shows when a window resets or how long is left, and has no Antigravity, Qwen or Claude API credit. |
+| **Reproduce** | Stop the readings (or wait past a window): GET /api/usage still returns the old usedPercent with tone ok; the header shows it with an age in minutes. |
+| **Check** | A reading older than its window shows as unknown with its age in words ('no reading since 28 Nov'), never as a current percentage; failing test first across usageView and the header. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-17: opened; first step B-439-T01. 2026-12-18: B-439-T06 implemented in #1996 (test first fd6efd7a8; the served /api/usage through the Runtime's `runnerLastStarts()`, test first ccd583d3a): `nerv doctor` lists `usageSources` and the bar shows "source stopped" for a provider whose newest reading is over a day old while its runner started a queue job in the last day, naming the command (the statusLine's `claude-status`, `collect-codex`). Job starts come from `queue_jobs`; a provider run outside the queue is not seen. 2026-12-18: B-439-T04 implemented in #1995: /api/usage lists Antigravity ('no limit known': no source reports its limit) and local Qwen ('local, no quota') until a real allowance snapshot exists for them; the header shows both (browser test: test/usage-rings.browser.mjs, both languages, no sideways scroll at 390 px). 2026-12-19: B-439-T05 verified against main: #2072 had only recorded the owner's Ultra grant; the bar's per-grant entry did not exist, so it is built in #2089 (test first 32ad25ec3): config.json `apiCredit.grants` [{name, usd, expires, usedUsd?, asOf?}], /api/usage `apiCredit` (spent and left per grant, earliest expiry first, expired left out; recorded claude-sdk spend after `asOf` fills the earliest grant; a grant without `asOf` starts at the newest reading of any grant, since spend before it is inside that figure, test first 0adbb10f1), the header line "Claude API  API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". NERV cannot read the Console, so the owner sets the two grants in config.json (Max: usd 100, expires 2026-12-25, usedUsd 98.49, asOf 2026-12-19T12:45:00Z; Ultra: usd 167.65, expires 2027-01-13). The grant type lives in usage-allowance.ts, so the web bundle never imports config.ts (that chain pulled in the Agent SDK and broke `npm run build`). Unit tests pass; the browser case for the new line is not written (browsers run in CI only). 2026-12-19: the screenshot beside herdr's moved from B-439-T02 (#1994) into its own step, B-439-T08, so a sweep cannot close it on CI alone. 2026-12-19: B-439-T07 implemented in #2088 (failing tests first, b45cf9fda, kept unchanged): usage-allowance.ts exports isStaleBucket, the one rule usageView and the consumers share. providerAllowances (forecast-plan.ts, forecast cap) ignores a week the view marks stale, or whose reset passed since the read: hours null, 'allowance unknown', no cap; it no longer rolls a past-reset week forward on its old share (a deliberate change to F-170-T25's test, which now expects unknown). queue-health runnersWithRoom no longer treats a stale full window as full. quotaResetAt already ignored a past reset. 2026-12-21: B-439-T08 closed: the header's W ring beside Claude Code's /usage (herdr was not running and has no usage reading of its own; its pane showed Claude Code's): 65% used, resets 23 Dec 01:00, '↻ 1d 8h' and 81% expected all agree (#2311, docs/design/B-439-T08/side-by-side.png). No S ring because the reading has no five_hour window, which /usage also lists none of. The ring looks almost full though its arc is 65%: B-515. All B-439 steps are closed.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### B-448
+
+**A queue is named A/B/C in the Workshop and River but Queue 1/2/3 in notices, inbox, CLI and health: one name, Q-01**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-12-18: one standard queue name, Q-01, Q-02, Q-03 (two digits, up to the 8 queues allowed), wherever a person reads a queue's name, Italian too. Today the Workshop, River and Timeline show A, B, C (`queueLetter`, F-181-T33), while Telegram notices, the inbox, the CLI and health say "Queue 1, 2, 3" (Italian "coda 1"). Related: B-317 (queue 1 naming in lifecycle text), F-181-T03 and F-181-T06 (the River's queue heads). CLI arguments and API fields keep the plain number; the CLI also accepts `Q-01` / `q-1` and refuses anything else. |
+| **Reproduce** | Open the River (head reads "Queue A"), then read a stuck-queue notice ("Queue 1 is stuck on ..."). |
+| **Check** | `queueName(n)` in src/queue-runs.ts is the one formatter; the notice text and the River head both show "Q-01"; `nerv queue Q-01 next` equals `nerv queue 1 next`; an invalid queue is refused with a message. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-19: 2026-12-19: B-448-T01: src/coding-job-notice.ts:40 keeps its own copy of the Q-0N queue name instead of using the one formatter; it should call the shared formatter so the names cannot drift. 2026-12-18: opened; first step B-448-T01. 2026-12-18: after #1977 (moving-again lines name the queue), movedLine names it through queueName too: "Q-01 runs again" / "Q-01 è di nuovo al lavoro", as stallLine; #1977's "Queue 1" / "La coda 1" expectations changed deliberately to the Q-NN wording. 2026-12-22 (B-448-T01, found by the sweep #2391): src/coding-job-notice.ts kept its own Q-0N copy; it now uses queueName (src/queue-runs.ts). No failing test: the two gave the same text, so the existing notice tests, unchanged, prove it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### B-461
+
+**Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | src/runtime.ts decide() calls this.approvals(50); the approvals.pending schema (src/rpc-schemas.ts) allows a limit of 1 to 20, so the call is refused by validation and .catch(() => []) turns it into no match: the item keys for the card's tool are never found and the item lock is never taken. Found 2026-12-19 while fixing B-436-T01 (PR #2025). |
+| **Reproduce** | Call Runtime.approvals(50): it rejects with an invalid-params error; decide() swallows it. |
+| **Check** | A failing test first: decide() finds the pending card and locks its item keys; the lookup asks at most 20 or looks the card up by id. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-19: opened; first step B-461-T01. - B-461-T01: 2026-12-20, implemented on branch queue/q2-b90 (PR #2124): decide() in src/runtime.ts now asks approvals.pending for 20, the schema maximum. Failing test committed first: test/decide-pending-limit.test.ts (the lookup params pass the RPC schema). Review fix (#2124): a second test creates a real pending reminders.cancel card through Runtime.act and shows decide() finds it and locks its item key (fails with the old limit of 50). A card beyond the 20 newest pending is still not found by the lookup; looking it up by id would need a new RPC and is not done here.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### B-462
+
+**A paired peer's approval decision is recorded as made through Telegram**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | src/peer-handlers.ts:39 (onDecide) passes 'telegram' as the channel for a decision relayed by a paired peer base, so the approval's history names the wrong channel. |
+| **Reproduce** | Pair two bases; decide an approval from the peer; read the approval's decision channel: 'telegram'. |
+| **Check** | A decision relayed by a peer is recorded with its own channel (the peer base); failing test first across the peer handler and the approval store. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-19: opened; first step B-462-T01. 2026-12-19: B-462-T01 implemented on queue/q3-b24 (failing test commit first, then the fix): a relayed decision is recorded as `peer:<base id>` (peer handler, Kaji link, runtime type, `approvals.decide` schema). PR [#2058](https://github.com/voidbrain/nerv/pull/2058). 2026-12-19: review fixes on [#2058](https://github.com/voidbrain/nerv/pull/2058). The lane and queue card gates (src/store-sorties.ts) refused the new `peer:<main>` source, so a Telegram tap relayed by the main base could no longer approve a lane or queue card on a second base; they now take `telegram` or `peer:<base id>` as the owner's tap (the Kaji line takes /kaji/decide only from the main base, whose only caller is Aoba's remote.decide), and the dashboard, CLI and admin API still only reject. Join tests across the peer handler and the real approval store (test/lanes.test.ts, test/queue-standing-grant.test.ts) were committed failing first. The fix commit changed the F-080-T01 test's expected source from `telegram` to `peer:NERV-02` on purpose: that is the requirement B-462 changes.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### B-463
+
+**The night allow card is proposed once per supervisor pass, not once per night**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | F-185-T35 (implemented) proposes the global night allow card at the start of quiet hours, but a new card is made on each supervisor pass during quiet hours instead of one per night. |
+| **Reproduce** | Enter quiet hours with a queue running; let the supervisor run several passes; count the night allow cards: one per pass. |
+| **Check** | One night allow card per night: a pass that finds tonight's card, answered or not, makes none; failing test first with two passes in the same quiet hours. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-19: opened; first step B-463-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### B-471
+
+**A queue you paused shows 'waiting' on its head, not 'paused'**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Since B-441-T08 (live 2026-12-19), queue health has three states (working, waiting, idle) and an owner-paused or stopped queue falls into 'waiting'. Owner 2026-12-19, after pausing queues 3 and 4: 'Queues 3 and 4 says waiting instead of paused'. The reason line says 'paused: Resume takes its next ready step', but the state on the queue head reads waiting, like a queue held by the PR limit. |
+| **Reproduce** | Pause a queue (POST /api/queues/controls with queue 3 and action pause), then GET /api/queues/health: state is 'waiting'. |
+| **Check** | A failing test first: a queue with control 'paused' reports state 'paused' (and 'stopped' for Stop) in queue health and on the River's queue head, in Italian and English; a queue held by NERV or the PR limit still reports 'waiting'. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-19: opened; first step B-471-T01. 2026-12-19: B-471-T01 implemented on branch queue/q1-b120 (failing test 941ce5eec first, then the fix): queue health and the River head say paused or stopped for the owner's control; a NERV hold or the PR limit still waits. B-441-T08's test case for a paused queue changed deliberately (requirement changed). PR number follows when NERV opens it. 2026-12-19: owner decision (chat, asked whether "fermata" for a stopped queue could be confused with "ferma dalle…" for a stuck one): "fermata". The Italian word stays.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-19 |
+| Verification | Pending |
+| Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### B-473
+
+**An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Found in the #2129 follow-up review (2026-12-20): the F-228 install outside the sandbox runs npm with --ignore-scripts (src/package-install.ts ~212), but the job command list allows plain 'npm ci --offline' (src/job-commands.ts ~111), so after an approved install the job's own npm ci runs that package's install scripts inside the job sandbox. The design note #2129 claimed scripts are off there too. |
+| **Reproduce** | Approve a package with a postinstall script for a coding job, then let the job run npm ci --offline: the postinstall runs in the sandbox. |
+| **Check** | A failing test first: the job command list accepts npm ci only with --offline and --ignore-scripts (or NERV adds --ignore-scripts itself); a job's npm ci never runs a package's install scripts; the F-228 design note says so. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-20: opened; first step B-473-T01. 2026-12-20: B-473-T01 implemented (branch coding/b-473-t01-980429f6, PR [#2140](https://github.com/voidbrain/nerv/pull/2140)): failing test committed first, then the job command list accepts `npm ci` only as `--offline --ignore-scripts` (bare `npm ci --offline` refused); job rules, restart prompt, docs/decisions/coding-jobs.md and docs/decisions/package-requests.md updated.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### B-476
+
+**Queue jobs commit a bug fix and its failing test in one commit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Night of 2026-12-20: #2146 (B-449-T04) and #2148 (B-463-T01) each put the new failing test and the fix in one commit, so the test-first rule could not be shown; history cannot be rewritten, so both were redone on new branches (#2147, #2150) and closed. The job prompt or the runner does not make the agent commit the failing test on its own first. |
+| **Reproduce** | Run a queue job on a step whose title starts 'Failing test first'; inspect its commits: one commit holds test and src changes. |
+| **Check** | A failing test first: a queue job on a 'Failing test first' step that commits test and src together is refused or sent back before its PR opens (or the runner commits the test first itself); the job prompt says so. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-20: opened; first step B-476-T01. 2026-12-20: B-476-T01 implemented on fix/b-476-t01-test-first (redo of #2164, whose one commit held test and fix; closed for this branch). At job end the runner reads the job branch's commits in the repository checkout (src/coding-job.ts testFirstRefusal): on a step titled 'Failing test first', a first source change with no earlier test-only commit opens no PR and ends the job failed with cause test-first (src/coding-job-runner.ts); the queue supervisor retries it once in a fresh session, then the queue is Stuck with plain words in English and Italian (src/queue-health.ts). The batch brief asks for the two commits and says NERV sends such a job back (src/batch-brief.ts). Test across runner and supervisor: test/queue-standing-grant.test.ts, "B-476-T01".
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### B-477
+
+**The F-130-T19 surface join browser test fails on CI under load (validate group G)**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Night of 2026-12-20: 'F-130-T19 join: lists, cooking and photos surfaces reach bx-surface through the API' failed browser-extended-2 on unrelated PRs #2132, #2139 and #2150 (group G); reruns pass. Not covered by B-369 (closed, group budgets) or B-444 (unit-test timeouts). |
+| **Reproduce** | Look at browser-extended-2 on the PRs named; the same test fails while the PR touches nothing near it. |
+| **Check** | The test passes 20 CI runs in a row under the usual load, or waits on the surface's own ready signal instead of a fixed time; its failure names what it waited for. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-20: opened; first step B-477-T01. 2026-12-20: B-477-T01 implemented in PR #2187. Cause: the simple page applied the POST /api/lists/toggle answer's surface whatever was shown by then, so on a loaded runner the late answer put the list back over the cooking surface the test had just shown (the timeout on `bx-recipe-card pre`). The page now applies it only while that list is still shown; the test holds the answer until the next surface is shown, so the race no longer depends on load. A product race, so a failing test came first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### B-509
+
+**Merge trains run as pull_request on train/* branches, so NERV_FULL_CHECKS stays false and the full suite never runs on a train**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | F-239-T03 (implemented) moved job PRs to quick CI and put the full suite on the lander's train, gated on merge_group; NERV's trains are pull_request runs on train/* branches, so the gate is never true: train run 50773830081 had NERV_FULL_CHECKS false (closing sweep 2026-12-21). Main gets code that only passed quick CI and affected tests. |
+| **Reproduce** | Open a train with merge-when-green and read its CI run's env: NERV_FULL_CHECKS is false and the full-suite jobs are skipped. |
+| **Check** | A failing workflow test first (or a check over .github/workflows): a pull_request run on a train/* branch sets NERV_FULL_CHECKS true and runs the full suite; job PRs still run quick CI. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-21: opened; first step B-509-T01. 2026-12-21: B-509-T01 implemented on job branch (not pushed; NERV pushes): ci.yml sets NERV_FULL_CHECKS true when `github.head_ref` starts with `train/`; failing test commit first (test/ci-pins.test.mjs), then the fix. Job PRs still run quick CI. PR number recorded when NERV opens it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-527
+
+**A dropped connection on a socket without an error handler stops the whole service**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | ~/.nerv/service-error.log, night of 2026-12-21 to 22: the service process ended on an unhandled 'error' event (read ECONNRESET on a net Socket) and launchd started it again (process start 00:07:08 CET). The running coding job coding-f-056-t01-69db1778 lost its runner and ended uncertain. The nervous queue was full around that time ("Process queue is full", calls timing out after 5 s). |
+| **Reproduce** | The mechanism, confirmed with a scratch server on Node 26.15: on 'upgrade' Node leaves the socket with no error listener, and a client reset 300 ms later raises an uncaught ECONNRESET. src/worker-link.ts upgrade() awaits refreshAuthority() before ws takes the socket, and refuse() writes to it without a listener; src/socket.ts refuses the same way. |
+| **Check** | A failing test first: a client that resets its connection while the worker link is still checking it, or while it is being refused, leaves the server running; the same for the RPC socket's refusals. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-22: opened; first step B-527-T01. 2026-12-22: B-527-T01 implemented on branch queue/q2-b177 (PR #2364 names the record). The failing test (test/worker-link-sockets.test.ts) reproduced the uncaught ECONNRESET for the worker link's checking window; src/worker-link.ts and src/socket.ts now attach an error listener to the upgrade socket on arrival. The refusal tests passed even before the fix (the reset races the refusal write), so they guard but do not prove that path. Cause stays suspected: the stack names no NERV file.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-530
+
+**The test of a link in a job's object folder fails when a commit's hash starts with ab**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | test/coding-job.test.ts, 'refuses a symbolic link in its object folder', plants its link at `objects/ab`. When the hash of the job's commit starts with `ab`, git has already made that folder: the plant throws EEXIST, the job fails as an agent error, and NERV rightly adopts its valid commit, so 'the branch did not move' fails. About 1 run in 256, on any OS. NERV is not at fault: a refused job still moves nothing. The test checked only that the job failed, not why, so another failure could pass for the refusal. |
+| **Reproduce** | Make the folder `ab` in the job's object folder before the link is planted: the test fails with 'Change' !== 'init'. |
+| **Check** | The link is planted under a prefix no object uses, and each refusal test checks NERV's own reason; with `ab` made first, the test passes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-22: opened from job windows-3 of #2363's first CI run, first read as a fault of NERV on Windows; the review of #2363 found the cause. That the CI run met this collision is inferred from its same failure, not read from its log.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-539
+
+**A service installed with Homebrew's Node cannot start after a Node upgrade**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-22, found by reading the code after the same fault in FPVBuddy (B-014 there), not seen on a NERV base: on macOS process.execPath is the real path, under Homebrew /opt/homebrew/Cellar/node/<version>/bin/node, and brew upgrade removes that folder. nerv service install and the nerv launcher write that path (src/service.ts), and the lifecycle builds its definition from realpathSync(process.execPath) (src/node-lifecycle-mac.ts, src/node-lifecycle-linux.ts). After an upgrade the running service goes on, but the next restart, login or reboot finds no Node. This Mac's service is not affected today: its LaunchAgent names an nvm Node that exists. |
+| **Reproduce** | In a folder laid out as Homebrew does (Cellar/node/<version>/bin/node, with opt/node linked to Cellar/node/<version>), ask for the Node a new service definition names: it is the Cellar path, which the upgrade removes |
+| **Check** | A new definition and launcher name Homebrew's opt link when it exists; an existing definition that names the Cellar path is still recognised as NERV's own; fnm, nvm and other Node paths stay as they were (failing test first) |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-22, review of #2400 at a743f5b4 (security, CHANGES), both answered on the same branch, failing tests first: (1) the prerequisite check refused the opt link, so start and update of a new Homebrew install were blocked; it now checks the link's real target, and requires the link to belong to this user or root and to lead into the same Homebrew's Cellar. (2) When the definition's Node is gone, the macOS plan gives the uninstall and install commands with the present Node instead of the removed one, and `nerv doctor` shows `serviceNode` before that happens (macOS and Linux). Not tested: a link owned by another user, real launchd or systemd with the link, a live upgrade. 2026-12-22: B-539-T01 implemented on branch `fix/b-538-homebrew-node` ([#2400](https://github.com/voidbrain/nerv/pull/2400)). Test: test/service-homebrew-node.test.ts (committed first, failing), with a fake home, a fake Homebrew folder and stub launchctl/systemctl. Links were already followed for a reason, kept as it was: fnm's per-shell links vanish with the shell (B-055). A definition that already names a Cellar path is recognised but not rewritten, so such a base needs one uninstall and install. No live Homebrew upgrade was tried. 2026-12-22: opened; first step B-539-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-557
+
+**On Windows a config.json save fails when another process is just releasing the lock**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | `withConfigLock` (src/config.ts) creates config.json.lock and waits only when the file exists (EEXIST). While another process is deleting that lock, Windows can answer the open with EPERM, EACCES or EBUSY. The save then failed at once instead of waiting. Reported once from GitHub's Windows runner (job 157978343239, in #2421, which did not change this code): the test "two overlapping saves of different keys both survive" ended with EPERM on the open. |
+| **Reproduce** | `test/config-write-race.test.ts`, "B-557": a child process reports Windows and its first opens of the lock fail with one of these codes. The real race needs Windows and two saves at the same moment. |
+| **Check** | The same tests: on Windows the save waits and succeeds; a refusal that lasts ends after the 3 s wait with the original error; on macOS and Linux EPERM stays an error at once. On GitHub, the Windows jobs pass. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-22: opened; B-557-T01 implemented: on Windows `withConfigLock` waits for these refusals within the same 3 s as for a live holder, then throws the refusal itself. It does not look for a stale lock then: a file being deleted cannot be read. No other lock in src/ or tools/ waits on EEXIST: the lander's (tools/merge-when-green.mjs) refuses at once and links its file into place, and tools/work-usage.mjs uses EEXIST to find an event already recorded. B-422-T02 (power loss, three savers, a check on a real Windows machine) stays open. Not checked: the real race on Windows; the tests inject the error. Reviewed before the push (APPROVE at 5ddceaacb90d64697a984a4ba4324b59a996298c); its two notes on the older code are B-557-T02. 2026-12-22: B-557-T02 implemented, failing tests first with injected errors: the delete of the lock, and of a stale lock moved aside, is tried 5 times, 20 ms apart, and never throws, on any system. A save whose config.json is written is reported as saved, and a save that failed keeps its own error. Decision for a refusal that lasts: the lock stays, other saves are refused after their 3 s wait, and it is taken over once it is 30 s old. A stale lock that cannot be moved is tried every 10 ms and given up at 3 s. `rmSync`'s `maxRetries` is not used: on a plain file refused with EPERM it returned at once (measured on macOS with Node 26.15.1, with and without `recursive`). Not checked: a real refusal on Windows. Known limit (review, 2026-12-22): when Windows also refuses to move a stale lock, the save gives up with "config.json is being saved by another NERV process", although none is saving.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### F-128
+
+**Coding jobs measure their instruction load and hand off between steps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Owner approved 2026-11-25, from the F-120-T01 [Gauntlet coverage review](../reviews/gauntlet-coverage/2026-11-25.md) (section 3, finding). [F-084](#f-084)'s closure check promised that "the instruction load is measured in tokens and a model route that cannot hold it is refused; long work is split into steps, each in a fresh session with a persisted handoff". The [coding job contract](../decisions/coding-job-contract.md) (section 4) specifies both, but no code under `src/` measures the instruction load at admission or persists step handoffs for coding jobs (`src/coding-job.ts`), and no test or F-084 evidence covers them. F-084 stays closed; this record owns the gap. |
+| **Reproduce** | `grep -rn "instructionTokens" src/` finds nothing; `test/coding-job.test.ts` has no admission or handoff test. |
+| **Check** | Before each step a coding job measures `AGENTS.md`, `CLAUDE.md`, the triggered procedure files and the task prompt with the route's token counter (or characters ÷ 4) and refuses, with the reason, a route whose context cannot hold the load plus 16,384 tokens (32,768 minimum); a job longer than one step runs each step in a fresh session from a persisted handoff that survives a restart; tests across the join (coding job → runner → handoff store) and an agent run on a scratch repository recorded in `docs/acceptance/`. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-20: F-128-T03 implemented (Queue 1, batch 155), branch queue/q1-b155: docs/acceptance/f128-t03-scratch-run.md records an agent run on a scratch repository (script f128-t03-scratch-run.ts): a route of 16,000 tokens is refused with its numbers and 0 sessions start; a two-step job on a 200,000-token route completes in two fresh sessions, step 2 starts from step 1's handoff, both handoffs read back from SQLite after a reopen. A stub runner, not a real model run. Next: closing sweep. 2026-12-15: F-128-T04 implemented (sprint lane S1), 𖣂 NERV#1808, on the owner's choice "c" recorded in [#1803](https://github.com/voidbrain/nerv/pull/1803): `codingContextWindow` in `src/coding-route-window.ts` takes config.json `codingContextWindows.<agent>.<model>` first, else Ollama `/api/show` for an opencode local model (its `num_ctx` first, else its maximum `context_length`, which a server-wide `OLLAMA_CONTEXT_LENGTH` can undercut: known limit, set the config value there; config windows capped at 10,000,000; a stop cancels the lookup, review of #1808) and a fixed window for claude, claude-sdk (200,000) and codex (272,000); `CodingJobs` passes it as the route of every job, and a window no source knows refuses the job naming the setting (assumption, cheap to undo). Tests first: `test/coding-route-window.test.ts` and the join test in `test/coding-job-runner.test.ts` (a refused job reaches the inbox with the measured numbers, no worktree, the agent never runs). Next: F-128-T02. 2026-12-09: F-128-T01 implemented (Queue B, batch 4), 𖣂 NERV#1329: `admitCodingRoute` in `src/coding-job.ts` counts AGENTS.md, CLAUDE.md, the four startup procedures (session start, pull requests, verification, claims) and the task prompt with the route's counter, or characters ÷ 4, and refuses a window below the load + 16,384 (or below 32,768) before the worktree or the agent starts, naming the numbers; a route that holds the load runs unchanged. Tests first in `test/coding-job.test.ts`; the contract's section 4 names the code. No coding job passes a route yet: nothing on a base knows a coding route's context window. That is the new F-128-T04, with an owner question on where the window comes from (recommendation: the model's reported context length, with fixed known windows for claude and codex). Next: F-128-T04, then F-128-T02. 2026-11-25: opened at the owner's approval from the F-120-T01 finding. Next: F-128-T01 (admission), then F-128-T02 (step handoffs), then F-128-T03 (scratch-repository run, agent, as F-084-T04 was). Related: [F-084](#f-084), [F-120](../work/records/F-128.md#f-120). 2026-12-15: F-128-T02 implemented (Queue CA), branch `queue/ca-1215` (PR opened later by the coordinator: NERV PR freeze): `src/coding-job-steps.ts` runs a stepped coding job (`coding.start_job` `steps`) one fresh session per step from handoffs persisted in SQLite; a restart between steps keeps them (`CodingJobs.resume`), a step still claimed after a restart is marked interrupted and never runs twice, and each step passes F-128-T01 admission with its own prompt when a route is given. Tests first in `test/coding-job-steps.test.ts` (CodingJobs → runner → step store). Nothing resumes a stepped job at service start by itself yet: the owner's answer to a parked step (F-173-T02) or a later action calls `resume`. Next: F-128-T04 (route windows), F-128-T03. 2026-12-09: F-128-T01 implemented (Queue B, batch 4), 𖣂 NERV#1329: `admitCodingRoute` in `src/coding-job.ts` counts AGENTS.md, CLAUDE.md, the four startup procedures (session start, pull requests, verification, claims) and the task prompt with the route's counter, or characters ÷ 4, and refuses a window below the load + 16,384 (or below 32,768) before the worktree or the agent starts, naming the numbers; a route that holds the load runs unchanged. Tests first in `test/coding-job.test.ts`; the contract's section 4 names the code. No coding job passes a route yet: nothing on a base knows a coding route's context window. That is the new F-128-T04, with an owner question on where the window comes from (recommendation: the model's reported context length, with fixed known windows for claude and codex). Next: F-128-T04, then F-128-T02. 2026-11-25: opened at the owner's approval from the F-120-T01 finding. Next: F-128-T01 (admission), then F-128-T02 (step handoffs), then F-128-T03 (scratch-repository run, agent, as F-084-T04 was). Related: [F-084](#f-084), [F-120](../work/records/F-128.md#f-120). Estimates before the JSON migration (F-190-T01): Medium, estimated 2026-11-25: T01 2.5 h, T02 3 h, T03 1 h agent. Not a measurement. Verification: — PR / evidence: [F-120-T01 review](../reviews/gauntlet-coverage/2026-11-25.md) ([PR #752](https://github.com/voidbrain/nerv/pull/752)); opened in [#758](https://github.com/voidbrain/nerv/pull/758); [#1329](https://github.com/voidbrain/nerv/pull/1329); [#1808](https://github.com/voidbrain/nerv/pull/1808)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-25 |
+| Verification | Pending |
+| Reviewed | 2026-11-25 |
+
+</details>
+
+---
+
+### F-214
+
+**The Workshop loads open work first, done work in the background**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~23:25, after the live index stopped answering (🚦 Coordinator:B-030): "split index in batches: open and closed, each split again to max 1000 items. default load open, async load closed anyway but this way can arrive a bit later." The live work_graph answer was 1734 nodes and 2.3 MB, 531 of them closed; 🚦 Coordinator:B-030-T02 makes work_graph answer open steps by default and done ones on request, in pages of at most 1000 with a cursor. |
+| **Reproduce** | src/runtime-tools.ts reads work_graph in one call; every Workshop view waits on the whole answer, done steps included |
+| **Check** | F-214-T01 lists every work_graph reader (River past zone, Graph, Done filters, Show done, agenda, forecast, charts) with the part it needs; F-214-T02 loads the open pages first and the done pages in the background, so views fill in as they arrive and no view loses data it shows |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left. 2026-12-13: F-214-T01 can start now; F-214-T02 waits on 🚦 Coordinator:B-030-T02 2026-12-14, F-214-T01, the work_graph readers and the part each needs: - The Workshop card (`web/src/live-index-card.ts` readGraph, `?part=open` then `?part=done`): open only for Your turn, Now, the Graph, Kanban, List and Tree cards, the runway, the positions arranger, the search counts and the Goal filter; done too for the Done list (last 7 days), Show done and the Done column, the River past zone, the forecast and timeline (implemented and closed days) and the Summary charts (records and steps by state). They draw from the open part and fill in when the done part is merged; a status line says it loads. - The order job's dependency check (depsForOrder) and NERV's own readers, queue preview and next batch, the agenda, the landing zone and PR buttons (repositories only): every node, read as both parts (`readLiveIndexGraph` without a part), so 🚦 Coordinator:B-030-T04 can make the open part the default without losing them. The cost until the index reuses one build across pages: 3 index calls instead of 1 (about 3.3 s instead of 1.1 s on 2026-12-14), and both parts again when the index rebuilt between them. - An index from before B-030-T02 refuses `part`: every reader gets its whole answer, and the card reads no done part. 2026-12-14, F-214-T02 time to first draw, against the live index (read-only, 5 runs each, median; 1745 nodes, 1184 open in 2 pages, 561 done): before, the whole answer 1137 ms; after, the open part drawn 2266 ms, the done part 1094 ms later. Each page costs the index about 1.1 s whatever its size (it builds the whole graph per call and serves calls one at a time), so two open pages take longer than one whole answer; first draw gets faster once the index reuses one built graph across pages (🚦 Coordinator's to record). The merged parts equal the whole answer on the live data: same 1745 nodes in the same order, same 1203 edges, same 474 records. PR / evidence: [#1597](https://github.com/voidbrain/nerv/pull/1597) recorded; [#1610](https://github.com/voidbrain/nerv/pull/1610) F-214-T01 and F-214-T02
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-458
+
+**River: a carried step's skip reason hides its card's hours and expected finish**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the River override it added was replaced by F-238-T04's row.
+
+| | |
+|---|---|
+| **Issue** | On the live River (2026-12-18 20:20, v1.1592) a stacked card of a step skipped in an earlier batch writes the skip reason (B-435-T02) inside the state words, so the second line is cut with an ellipsis before the hours and ETA: NERV:F-185-T35 reads 'code · skipped in B·25: Waits on F-185-…' and NERV:F-238-T04 shows no hours at all; the approved mock (docs/design/river-v2/mock2-1440.png, B·7) keeps the hours and ~HH:MM at the end of every card's second line |
+| **Reproduce** | Open the Workshop River at 1440 px with a queue whose next batch carries a skipped step (Queue B B·26 or Queue C C·5 on 2026-12-18); read that card's second line |
+| **Check** | Every stacked card's second line ends with its hours and ~HH:MM, visible at 1440 px and 390 px; the skip reason stays readable (hover title or its own line), en and it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; the River override it added was replaced by F-238-T04's row. 2026-12-18: opened; first step B-458-T01. 2026-12-19, B-458-T01 on branch queue/q1-b78, PR [#2062](https://github.com/voidbrain/nerv/pull/2062): test/workshop-river-carried-card.browser.mjs (en, it; 1440 and 390 px) committed first. Review fix: the test now waits for the store's batches (it read the card before the carry arrived, and failed on a day-named finish instead of the cut line); then the fix: the River lets a stacked card's second line wrap (web/src/river-view.ts, over Bricks' ellipsis), so it always ends with its hours and ~HH:MM and the carried reason stays readable in it; a running card's brief goes before the hours. Run locally: the 4 cases fail without the fix ("second line clipped") and pass with it; workshop-river-carried and workshop-river-mock still pass. The override of Bricks' internal classes is recorded in docs/design/ui-families.md; 🧱 Bricks:B-077-T02 ([bricks#539](https://github.com/voidbrain/bricks/pull/539)) adds a wrap option to the two-line step card, and this override goes when NERV adopts it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### B-503
+
+**Windows CI: F-026 quiet-hours watch test times out on watch.poll (5000 ms RPC) on a slow shard**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; watch.poll is bounded by the test's own timeout (ecf44683f).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-21 06:48 UTC, merge train #2254, windows-1 (shard 1 of 3): 'F-026: quiet hours defer new watch briefs…' (test/watch-runtime.test.ts:48) failed with 'nervous watch.poll timed out after 5000 ms; outcome may be unknown' (src/process-client.ts:209); the rebuilt trains #2256/#2257 passed with the same code. Not time-of-day: the poll runs after quiet hours are removed from the config; the 5000 ms RPC bound is too tight for that runner (gauntlet-ledger 304 s in the same shard). |
+| **Reproduce** | Run test/watch-runtime.test.ts on a loaded Windows runner (windows-1 shard); the watch.poll call that releases deferred briefs can exceed 5000 ms. |
+| **Check** | The test passes on 20 consecutive Windows CI runs, or the poll's wait is bounded by the test's own timeout, not the 5000 ms RPC default; no production timeout is raised for a test's sake. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; watch.poll is bounded by the test's own timeout (ecf44683f). 2026-12-21: opened; first step B-503-T01. 2026-12-21: 2026-12-21: a second test in test/watch-runtime.test.ts failed the same way on a loaded Windows shard: PR #2280 CI run 50828599075, windows-2, 'F-026: nonproduction writes remain denied through the planner/gate join…' (line 302, not every step's outcome was reject). #2280 changes only the queue PR cap (src/queues.ts, queue-store, queue-supervisor, open-prs), nothing on the watch runtime or planner; no other failed CI run of 19–21 Dec shows it. Treated as the same slow-shard flake; rerun once.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-554
+
+**The native macOS run on main fails: its pairing fixture proposes a tool NERV does not have, and the run goes on without it**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; native-macos on main passed 2026-12-23 07:18 and 08:15 UTC.
+
+| | |
+|---|---|
+| **Issue** | Every native macOS run on main has failed since 2026-12-22 14:43 UTC. `PairingTests.testPinnedTLSAndReadOnlySession` cannot open its invitation file, because `test/native-fixture.ts` stops before it writes one: it proposes an action of an invented tool, `fixture.review`, and since B-497-T07 NERV refuses a tool name it does not have. The workflow step waited five seconds and then ran the Swift tests without the fixture, so the failure named a missing file and not its cause. The Mac app's pairing is not affected: only the test's fixture used an unknown tool. |
+| **Reproduce** | `NERV_NATIVE_FIXTURE=<a new file> node test/native-fixture.ts` ends with "NERV has no tool by that name: nothing was proposed." |
+| **Check** | `test/native-fixture.test.ts`: the fixture starts and writes its invitations; and native.yml's own step, with a fixture that stops, fails by itself before any Swift test. After the merge, the native macOS run on main is green. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; native-macos on main passed 2026-12-23 07:18 and 08:15 UTC. 2026-12-22: opened; B-554-T01 implemented. The fixture grants its invented tool as an external one, as other tests do, so NERV's rule stays as it is, and it stops with an error when it has no card. The step waits up to 30 seconds, stops as soon as the fixture does, and fails with an error that names it. On a Mac, with main bb5d7ceb and only the fixture changed: the workflow's own step passed with all 25 Swift tests, pairing over the pinned certificate and its renewal included, and the app was built and signed locally. Not checked: the owner's installed app against the live service. It was not seen on the pull request because the macOS run is not a pull request check (B-272); the fixture itself needs no Mac, so its test now runs with the Node tests.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### F-227
+
+**Reconcile Harness 14.2.0 -> 14.2.1**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; this repository is on a later Harness.
+
+| | |
+|---|---|
+| **Issue** | Harness v14.2.1 (2026-12-14) is a patch: the copied tools/work-items.mjs makes work:pr refuse a record ID of a JSON record unless --all-steps (B-175; a wrong call named 56 steps in one PR), tools/verification.mjs gains the JSDoc block NERV already carried, docs/agents/pull-requests.md names the step form. This repository is on 14.2.0 (#1642, folded into #1677 with #1640) |
+| **Reproduce** | node tools/check-harness.mjs lists the copied files to update |
+| **Check** | check-harness --strict matches v14.2.1; checks and CI green |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; this repository is on a later Harness. 2026-12-14: opened; first step F-227-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### F-237
+
+**Reconcile Harness 14.5.1 -> 14.5.3**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; this repository is on a later Harness.
+
+| | |
+|---|---|
+| **Issue** | Harness v14.5.2 (B-186: copied tools compare real paths in their main-module check) and v14.5.3 (B-188: git and gh reads up to 256 MiB) are released (2026-12-15). This repository is on 14.5.1 |
+| **Reproduce** | node tools/check-harness.mjs lists the copied files to update |
+| **Check** | check-harness --strict matches v14.5.3; checks and CI green |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: steps closed on green CI; issue, check and notes read, nothing left; this repository is on a later Harness. 2026-12-15: opened; first step F-237-T01, implemented in #1748.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
 
 </details>
 

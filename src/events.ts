@@ -35,6 +35,18 @@ export interface EventPayloads {
   'sortie.opened': { source: string; title: string; trust: Trust };
   'sortie.proactive': { trigger: string; slot: string; stage: string; maxActions: number };
   'context.intake': { source: string; trust: Trust };
+  /** F-193-T13: a plan's piece in its own sortie: what it was given, each handoff and verdict, each call refused before the gate. */
+  'piece.opened': {
+    runId: string;
+    chunkId: string;
+    plan: string;
+    goal: string;
+    itemKeys: string[];
+    pilot: string;
+    stage: string;
+  };
+  'piece.handoff': { from: 'coder' | 'reviewer'; verdict?: string; summary: string };
+  'piece.refused': { tool: string; reason: string };
   'ballot': Ballot;
   'grant.issued': { expires: string };
   'grant.used': Record<string, never>;
@@ -56,7 +68,8 @@ export interface EventPayloads {
   } & StepTokens;
   'misato.answered': { text: string; questionSequence: number };
   'misato.unanswered': { questionSequence: number };
-  'misato.request': { text: string; conversation?: string };
+  /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text. */
+  'misato.request': { text: string; conversation?: string; about?: string };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;
@@ -118,7 +131,7 @@ export interface EventPayloads {
   'action.failed': {
     tool: string;
     error: string;
-    /** Nobody knows whether it took effect: no answer in time, or NERV stopped meanwhile (B-436-T03). */
+    /** F-249-T04: nobody knows how it ended: it may still run, or have taken effect. */
     unknown?: true;
     durationMs?: number;
     evaInstance?: EvaInstanceRef;
@@ -134,6 +147,9 @@ export type EventKind = keyof EventPayloads;
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',
+  'piece.opened',
+  'piece.handoff',
+  'piece.refused',
   'sortie.opened',
   'ballot',
   'grant.issued',

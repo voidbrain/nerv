@@ -24,13 +24,15 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    # F-264-T01: a skipped selection (a push whose tree already passed) selects nothing; a selection without an answer
+    # stays empty, which the gates below refuse.
     outputs:
-      full: ${{ steps.select.outputs.full }}
+      full: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.full }}
       groups: ${{ steps.select.outputs.groups }}
       paths: ${{ steps.select.outputs.paths }}
-      unit: ${{ steps.select.outputs.unit }}
-      frontend: ${{ steps.select.outputs.frontend }}
-      service: ${{ steps.select.outputs.service }}
+      unit: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.unit }}
+      frontend: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.frontend }}
+      service: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.service }}
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,8 +41,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # F-264-T01 (project-harness:F-165-T01): main selects nothing when its exact tree already passed the full suite in
+      # its pull request or train run, so the test, browser and Windows jobs do not repeat; the checks job still runs its
+      # record checks. full-suite is then skipped, so this run never counts as a new full run (the 7-day limit). An error,
+      # no answer or any doubt leaves the choice to the planner below, as before: everything when its full-run evidence is
+      # old or missing, else a push selects nothing, also after a partial pull request run (F-264-T02).
+      - name: Did this tree already pass?
+        id: tree
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # the copy main had before this merge, so a change to the tool never decides to skip its own tests
+        run: git show HEAD^1:tools/passed-tree.mjs > "$RUNNER_TEMP/passed-tree.mjs" && node "$RUNNER_TEMP/passed-tree.mjs"
       - id: select
         name: Select affected checks and verify full-run freshness
+        if: steps.tree.outputs.tree_passed != 'true'
         run: node tools/plan-verification.mjs --github-output
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,7 +104,7 @@ jobs:
           test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
   # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
   # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: gauntlet-ledger alone, the
-  # other slowest files dealt one per shard, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
+  # other files dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
   # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
   tests-shard:
     needs: plan
@@ -277,7 +293,7 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H, J, K and N); the browser-extended job only
+  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H, J, K, N and O); the browser-extended job only
   # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
   browser-extended-1:
     needs: plan
@@ -370,6 +386,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-n
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-n
+      - name: Extended Workshop browser acceptance (group O)
+        run: node tools/evaluate.mjs --only=browser-workshop-o
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-o
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -399,7 +419,7 @@ jobs:
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
-  # B-444-T01: the full suite runs as three parallel shards (node --test-shard; one shard when the plan is not full);
+  # B-444-T01: the full suite runs as three parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
   # the windows job below only checks their result, so full-suite still sees one Windows result.
   windows-shard:
     needs: plan
@@ -433,9 +453,9 @@ jobs:
       # test that hung is the one after the last line of the report.
       # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
       # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
-      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with a stable third of its files; the slowest
-      # files are dealt one per shard (with node --test-shard both Gauntlet files shared shard 3 and B-165's child run
-      # overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
+      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with its files dealt by measured time
+      # (B-568-T02), the slowest three on different shards (with node --test-shard both Gauntlet files shared shard 3
+      # and B-165's child run overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
       # Limit: about 1.5x the slowest shard's measured time.
       - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
         if: needs.plan.outputs.full == 'true'

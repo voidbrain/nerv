@@ -42,6 +42,8 @@ describe('F-185-T20 the queue MCP server in the job configuration', () => {
       '--sandbox',
       'workspace-write',
       '-c',
+      'sandbox_workspace_write.network_access=false',
+      '-c',
       'mcp_servers.nerv-queue.command="/opt/node"',
       '-c',
       `mcp_servers.nerv-queue.args=${JSON.stringify(server.args)}`,

@@ -26,20 +26,28 @@ nerv update
 On a base that is behind, NERV:
 
 1. fetches origin/main into the install folder and previews the update;
-2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched);
+2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched). Too little free disk space is one of them: it says how much is needed and how much is missing;
 3. stops the service, backs up the data, rehearses the update, builds, starts and verifies the new revision;
-4. starts the previous revision again when a step after the stop refuses.
+4. starts the previous revision again when the update is refused after the stop and nothing was changed. That includes a backup, a download, a trial or a checkout that fails and leaves code and data as they were; NERV reads them again to know it.
 
-It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:` and `Next:` lines that say what to do. The result also reaches the inbox once.
+While it works, `nerv update` shows each step with its time: checking for a new version, waiting for coding jobs, fetching, checking the plan, stopping, copying the data, trying the new version on that copy, dependencies, build, start, health check. In a terminal the running step moves; in a log, with `--background` and in the updater's own log each step is a plain line when it starts and when it ends. `NO_COLOR` leaves out the colours. The Health page shows the same steps in the same words, in the language NERV is set to.
+
+Every open page of the workspace (`/`, `/full`, the Workshop, Gauntlet and Coding) says it too, whoever started the update: one line at the top with the running step and its time. While NERV is off the page keeps what it shows, says that NERV restarts and comes back by itself, and waits. After 3 minutes without an answer the line says so and gives the command that shows where the update is. When the new version answers the page reloads once by itself; if you have typed something that is still on the page, it offers **Reload** instead. An update that did not complete says why, until you close the line. The old dashboard (`/dashboard/`) shows the steps only beside its Update now button.
+
+It ends with `NERV is updated: <old> → <new>.`, or with the outcome, `Why:` and `Next:` lines that say what to do. When NERV was only slow to answer its health check, the first line says that nothing changed and to try again in a minute. The result also reaches the inbox once.
+
+When the outcome is `uncertain`, NERV may be stopped: `Why:` names what did not match, for example another commit or a process that changed; follow the `Next:` lines. If the update stopped NERV and it stays stopped, the updater writes that to the linked Telegram chat, because the inbox and push need NERV running. On a base whose right to use the bot ended while NERV was off, the message says so: which base sends it, and that it may no longer be the one in charge. Without a linked chat, or on a base known not to be in charge, nothing is sent: `~/.nerv/updater.log` and the output of `nerv update` say it. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
 
 ### A stop that did not finish
 
-While coding-agent jobs run, `nerv update` drains NERV (F-226): no new coding job starts (a job card approved meanwhile stays pending), the running ones finish, then the update runs and NERV starts jobs again. It prints the jobs it waits for and the latest time it waits (each job's 30-minute limit plus 5 minutes); past that it gives up and changes nothing. An update never ends running agent work. The Health page shows the drain as the update's step. A job started without a card while NERV drains is refused with the reason; an approval card still expires after its hour, so approve it again if the drain outlasted it. `--cancel-drain` works only while the update waits: once it has begun to stop NERV, the update ends the drain itself.
+While coding-agent jobs run, `nerv update` drains NERV (F-226): no new coding job starts (a job card approved meanwhile stays pending), the running ones finish, then the update runs and NERV starts jobs again. It shows the jobs it waits for and the latest time it waits (each job's 30-minute limit plus 5 minutes); past that it gives up and changes nothing. An update never ends running agent work. The Health page shows the drain as the update's step. A job started without a card while NERV drains is refused with the reason; an approval card still expires after its hour, so approve it again if the drain outlasted it. `--cancel-drain` works only while the update waits: once it has begun to stop NERV, the update ends the drain itself.
 
 ```bash
 nerv update --background    # the same update in its own session; output in ~/.nerv/updater.log
 nerv update --cancel-drain  # NERV starts jobs again; the waiting update stops without changing anything
 ```
+
+Right before the stop, NERV starts no action any more (F-249-T05): an approval that comes then decides nothing, the card keeps waiting, and the answer says to try again in a few minutes. The update waits up to 5 minutes for the approved actions that still run, such as a mail or a print start. It gives up and changes nothing when one does not end, or when NERV does not know whether one has ended, and names the action and the time until which it can hold the update back: one hour after it started, or after its time was up. After that the update goes ahead even if the action still runs. An update does not wait for an action when NERV is already stopped. If the update gives up or its process dies, NERV starts actions again by itself, after 15 minutes in any case. A print can always be paused with your own words. `nerv service stop` does not wait for actions.
 
 When a drain has jobs to wait for, NERV writes one notice in the inbox: the jobs, the latest time and how to cancel. It is a debug notice, so Telegram gets it only with `/notices all` ([notice levels](channels-and-watches.md)). NERV writes one more when the drain ends; after `nerv service stop` that comes when the service next starts, and after an uninstall never. During the watch's quiet hours (`watch.quietHours`) both notices wait until the quiet hours end.
 

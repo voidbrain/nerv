@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-238-T14",
+  "parent": "F-238",
+  "title": "A River card's whole waiting reason on hover, also when its two lines show a count",
+  "goal": "No batch a card waits on is known only to the count",
+  "status": "planned",
+  "acceptance": [
+    "From the review of #2506: when a card's two lines count some batches ('Q-05·1 + 4 others through Q-02·2'), hovering or pressing the text shows the same short words, because Bricks takes both from one text. The missing names are then only in a line's reason, and nowhere if that line has no room",
+    "The card keeps its two lines; hover, keyboard and a tap show every batch by name, in Italian and English, by a second text on the batch that Bricks shows there (bricks:B-106-T07, not on Bricks' main yet, so no formal dependency until it is). A failing test first, with a line that has no room"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2506,
+      "train": 2512,
+      "commit": "cf7724980451e94d9352c3448892fc116929818d"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2506,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

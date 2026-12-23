@@ -155,6 +155,8 @@ export interface ShippedWork {
   repo: string;
   ref: string;
   text: string;
+  /** B-516-T06: an open PR whose file list GitHub cut: the last path in it. */
+  readTo?: string;
 }
 
 const COMMIT_TYPES = new Set('build chore ci docs feat fix perf records refactor revert style test'.split(' '));
@@ -223,7 +225,7 @@ export function skipMarkHolds(
   return skipMark(n, look) === mark;
 }
 
-const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
+export const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
 /**
