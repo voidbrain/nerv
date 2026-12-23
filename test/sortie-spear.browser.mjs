@@ -35,11 +35,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const store = new Store(':memory:');
     Object.assign(store, { setLanguage: async (/** @type {string} */ l) => ({ language: l }) });
     const reminder = { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' };
-    const id = store.ledger.openSortie('owner', 'Neutral errand', 'trusted');
+    const id = store.ledger.openSortie('misato', 'Neutral errand', 'trusted');
     store.runAction(id, { tool: 'reminders.list', args: {}, stage: 'production' });
     store.runAction(id, { tool: 'reminders.add', args: reminder, stage: 'production' });
     store.runAction(id, { tool: 'memory.remember', args: { text: 'Ada likes tea' }, stage: 'prototype' });
-    const ended = store.ledger.openSortie('owner', 'Neutral ended', 'trusted');
+    const ended = store.ledger.openSortie('misato', 'Neutral ended', 'trusted');
     store.runAction(ended, { tool: 'reminders.list', args: {}, stage: 'production' });
     store.ledger.close(ended, 'done');
     const token = 's'.repeat(32);
@@ -51,7 +51,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const at = (/** @type {string} */ name) => `${plan}.querySelector('[data-testid=${name}]')`;
     const text = (/** @type {string} */ name) => `${at(name)}?.textContent.replace(/\\s+/g, ' ').trim()`;
     const status = () =>
-      /** @type {{ status: string }} */ (store.ledger.db.prepare('SELECT status FROM sorties WHERE id=?').get(id)).status;
+      /** @type {{ status: string }} */ (store.ledger.db.prepare('SELECT status FROM sorties WHERE id=?').get(id))
+        .status;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const { code } = await (
@@ -110,7 +111,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`!!${at('sd-spear')}`), true);
         Object.assign(store, { spear });
 
-        await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
         await evaluate(`${at('sd-spear')}.click()`);
         await until(`!!${at('sd-spear-yes')}`, 5000);
         assert.ok(await evaluate('document.documentElement.scrollWidth <= 390'), 'no sideways scroll at 390 px');

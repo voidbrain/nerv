@@ -4,12 +4,13 @@
   "parent": "F-130",
   "title": "Stop one sortie (the Spear) from its plan on /full",
   "goal": "The owner can stop a running or waiting sortie from the full dashboard",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan of a sortie that is active or waits has Spear this sortie; it asks once, in words that say what stays done, then POST /api/sorties/:id/spear; no button once the sortie has ended",
     "After it the plan says how many grants were revoked and cards stood down, and what had already happened with what undoes it (or that nothing does); a refusal is said with its reason",
-    "Failing first: a browser test across the real service and the panel stops a waiting sortie, keeps it on Cancel, and shows a refusal; Italian and English, axe clean, 390 px"
+    "Failing first: a browser test across the real service and the panel stops a waiting sortie, keeps it on Cancel, and shows a refusal; Italian and English, axe clean, 390 px",
+    "2026-12-23, implemented on branch feat/f-130-t37-spear: test/sortie-spear.browser.mjs (English and Italian, axe in Simple and Eva, dark and light, 390 px), test/sorties-view.test.ts"
   ],
   "dependsOn": [
     "F-130-T06"

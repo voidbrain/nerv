@@ -26,6 +26,19 @@ const WORDS = {
       `No sortie matches “${q}” in all history${f ? ` among the ${f} ones` : ''}. Try another word, or press Esc in the box to clear it.`,
     noneOf: (f: string) => `No ${f} sorties right now.`,
     action: (n: number) => `${n} ${n === 1 ? 'action' : 'actions'}`,
+    spear: {
+      button: 'Spear this sortie',
+      yes: 'Spear it',
+      no: 'Cancel',
+      ask: (id: string) =>
+        `Stop ${id}? Unused grants are revoked and waiting cards stood down. What already ran is not undone.`,
+      done: (grants: number, cards: number) =>
+        `Stopped: ${grants} ${grants === 1 ? 'grant' : 'grants'} revoked, ${cards} ${cards === 1 ? 'card' : 'cards'} stood down.`,
+      already: 'Already done:',
+      undo: (tool: string | null) => (tool ? `undo: ${tool}` : 'no undo'),
+      nothing: 'Nothing had been changed yet.',
+      failed: 'Not stopped:',
+    },
   },
   it: {
     filters: { all: 'Tutte', active: 'Attive', waiting: 'In attesa', done: 'Fatte', problem: 'Problemi' },
@@ -39,6 +52,19 @@ const WORDS = {
       `Nessuna sortita corrisponde a “${q}” in tutta la storia${f ? ` tra quelle ${f}` : ''}. Prova un’altra parola, o premi Esc nella casella per svuotarla.`,
     noneOf: (f: string) => `Nessuna sortita tra quelle ${f} adesso.`,
     action: (n: number) => `${n} ${n === 1 ? 'azione' : 'azioni'}`,
+    spear: {
+      button: 'Ferma questa sortita',
+      yes: 'Fermala',
+      no: 'Annulla',
+      ask: (id: string) =>
+        `Fermare ${id}? I permessi non usati sono revocati e le schede in attesa ritirate. Ciò che è già stato fatto non si annulla.`,
+      done: (grants: number, cards: number) =>
+        `Fermata: ${grants} ${grants === 1 ? 'permesso revocato' : 'permessi revocati'}, ${cards} ${cards === 1 ? 'scheda ritirata' : 'schede ritirate'}.`,
+      already: 'Già fatto:',
+      undo: (tool: string | null) => (tool ? `si annulla con: ${tool}` : 'non si può annullare'),
+      nothing: 'Niente era ancora cambiato.',
+      failed: 'Non fermata:',
+    },
   },
 } satisfies Record<DateLanguage, unknown>;
 
@@ -96,6 +122,7 @@ export interface FeedSortieDetail {
   id: string;
   title: string;
   source: string;
+  status: string;
   detail: {
     id: string;
     tool: string;
@@ -163,4 +190,25 @@ export function planView(d: FeedSortieDetail, language: DateLanguage): PlanView 
       })),
     },
   };
+}
+
+/** F-130-T37: the words of stopping one sortie (live.js liveSpear). */
+export function spearWords(language: DateLanguage) {
+  return WORDS[language].spear;
+}
+
+/** What POST /api/sorties/:id/spear did, and what the sortie had already changed; an action that only read is left out. */
+export function spearText(
+  d: FeedSortieDetail,
+  result: {
+    revoked: number;
+    stoodDown: number;
+    happened: { actionId: string; tool: string; inverse: string | null }[];
+  },
+  language: DateLanguage,
+): string {
+  const w = WORDS[language].spear;
+  const read = new Set(d.detail.filter((a) => a.ballot.effect === 'read').map((a) => a.id));
+  const changed = result.happened.filter((h) => !read.has(h.actionId)).map((h) => `${h.tool} (${w.undo(h.inverse)})`);
+  return `${w.done(result.revoked, result.stoodDown)} ${changed.length ? `${w.already} ${changed.join(', ')}.` : w.nothing}`;
 }
