@@ -302,6 +302,101 @@
   }
 }
 
+/* B-405-T02: the old page's columns: two up to 1200 px with the middle one on top, one up to 720 px. */
+.dash.eva-old {
+  & > :is(.dash-head, main) {
+    width: 100%;
+    max-width: 1720px;
+    margin-inline: auto;
+  }
+  & .glance {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  & .board {
+    display: grid;
+    grid-template-columns: minmax(0, 3.2fr) minmax(0, 6fr) minmax(0, 3.6fr);
+    gap: 8px;
+    align-items: start;
+  }
+  & :is(.col, .cols, .later) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  & .col > *,
+  & .cols > *,
+  & .later > * {
+    flex: none;
+    min-width: 0;
+  }
+}
+@media (min-width: 1201px) {
+  /* The page stands still and each column scrolls. */
+  .dash.eva-old {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    & > main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    & .board {
+      flex: 1;
+      align-items: stretch;
+      min-height: 0;
+    }
+    & .col {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-gutter: stable;
+    }
+    & .col:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    /* The round chat button stands over this column's end. */
+    & .col-right {
+      padding-bottom: 80px;
+    }
+  }
+}
+@media (max-width: 1200px) {
+  .dash.eva-old {
+    & .board {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      reading-flow: grid-order;
+    }
+    & .col-middle {
+      grid-column: 1 / -1;
+      order: -1;
+    }
+    & .glance {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    & > main {
+      padding-bottom: 80px;
+    }
+  }
+}
+@media (max-width: 720px) {
+  .dash.eva-old {
+    & .board {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .glance {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
 @media (max-width: 850px), (pointer: coarse) {
   .dash.eva-old .nerv-panel :is(.so-search, select, input:not([type='checkbox'], [type='radio'])),
   .dash.eva-old .dash-head select {

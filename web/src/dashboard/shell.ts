@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LanguageControl } from '../language-control.ts';
@@ -44,6 +44,7 @@ import { LilithPanel } from '../lilith-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
 import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
+import { EvaColumns } from './eva-columns.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
 /**
@@ -68,6 +69,16 @@ const ACCENT_KEY = {
   ochre: 'accentOchre',
   mono: 'accentMono',
 } as const;
+
+/** Whether the window has room for the old page's three columns (its own width for them), kept current. */
+function wideScreen() {
+  const query = matchMedia('(min-width: 1201px)');
+  const wide = signal(query.matches);
+  const change = () => wide.set(query.matches);
+  query.addEventListener('change', change);
+  inject(DestroyRef).onDestroy(() => query.removeEventListener('change', change));
+  return wide.asReadonly();
+}
 
 /**
  * F-130-T01: the full dashboard's shell in the workspace, the second layout beside the simple page (Nodo, route `/`).
@@ -104,6 +115,7 @@ const ACCENT_KEY = {
     PilotsPanel,
     ToolsPanel,
     CrtOverlay,
+    EvaColumns,
     ModelsPanel,
     ModulesPanel,
     LilithPanel,
@@ -279,7 +291,7 @@ const ACCENT_KEY = {
         <section class="glance" [attr.aria-label]="t().glance">
           @for (tile of tiles(); track tile.key) {
             @if (tile.target) {
-              <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
+              <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key" (click)="reach(tile.target)">
                 <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
               </a>
             } @else {
@@ -289,41 +301,56 @@ const ACCENT_KEY = {
             }
           }
         </section>
-        <div class="cols">
-          <nerv-sorties-panel [(selected)]="picked" />
-          <nerv-needs-panel />
-        </div>
-        <nerv-sortie-detail [sortie]="picked()" />
-        <nerv-coming-up />
-        <!-- The card exists only while its module is on, so off also stops its polling. -->
-        @if (modules.shown('coordinator')) {
-          <nerv-agenda-card />
-          <nerv-live-index-card />
-        }
-        <nerv-running-agents lines />
-        <nerv-comms-panel [sortie]="picked()" />
-        <nerv-away-panel [(selected)]="picked" />
-        <nerv-health-panel />
-        <nerv-settings-panel />
-        <nerv-push-panel />
-        <nerv-models-panel />
-        <nerv-usage-panel />
-        <nerv-modules-panel />
-        <nerv-pilots-panel />
-        <nerv-tools-panel />
-        <nerv-skills-panel />
-        <nerv-lilith-panel />
-        <nerv-bases-panel />
-        <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
-          <p class="meta">
-            {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
-          </p>
-          <ul class="moving">
-            @for (m of moving; track m) {
-              <li>{{ t()[m] }}</li>
+        <!-- Simple's order; under Eva the old page's three columns (B-405-T02, eva-columns.ts). -->
+        <div [nervEvaColumns]="evaOld()">
+          <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
+            <div class="cols">
+              <nerv-sorties-panel [(selected)]="picked" />
+              <nerv-needs-panel />
+            </div>
+          </div>
+          <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
+            <nerv-sortie-detail [sortie]="picked()" />
+            <div class="later">
+              <nerv-coming-up />
+              <!-- The card exists only while its module is on, so off also stops its polling. -->
+              @if (modules.shown('coordinator')) {
+                <nerv-agenda-card />
+              }
+            </div>
+            @if (modules.shown('coordinator')) {
+              <nerv-live-index-card />
             }
-          </ul>
-        </nerv-panel>
+            <nerv-running-agents lines />
+            <nerv-comms-panel [sortie]="picked()" />
+          </div>
+          <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
+            <nerv-away-panel [(selected)]="picked" />
+            <nerv-health-panel />
+            <nerv-settings-panel />
+            <nerv-push-panel />
+            <nerv-models-panel />
+            <nerv-usage-panel />
+            <nerv-modules-panel />
+            <nerv-pilots-panel />
+            <nerv-tools-panel />
+            <nerv-skills-panel />
+            <nerv-lilith-panel />
+            <div class="bases">
+              <nerv-bases-panel />
+            </div>
+            <nerv-panel class="moving-here" [heading]="t().movingHere" headingId="dash-moving">
+              <p class="meta">
+                {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
+              </p>
+              <ul class="moving">
+                @for (m of moving; track m) {
+                  <li>{{ t()[m] }}</li>
+                }
+              </ul>
+            </nerv-panel>
+          </div>
+        </div>
       }
     </main>
     <!-- After the page: a side panel shares the chat's layer, and the later one is on top. -->
@@ -535,6 +562,12 @@ const ACCENT_KEY = {
     .glance-tile[data-tone='attn'] bx-stat {
       --bx-stat-border: var(--warn);
     }
+    .board,
+    .col,
+    .later,
+    .bases {
+      display: contents;
+    }
     .cols {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -581,6 +614,9 @@ export class DashboardShell {
   protected readonly evaOld = computed(
     () => this.theme.choice().theme === 'eva' && !this.workshop && !this.gauntlet && !this.coding,
   );
+  /** B-405-T02: on a wide screen each of Eva's columns scrolls by itself, so it is a named area the keyboard reaches. */
+  private readonly wide = wideScreen();
+  protected readonly columns = computed(() => (this.evaOld() && this.wide() ? 'region' : null));
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */
@@ -669,6 +705,15 @@ export class DashboardShell {
       const language = this.feed.language();
       if (language) untracked(() => this.lang.set(language));
     });
+    // A link to a panel (/full#needs) opened from elsewhere: once the panels stand in their columns.
+    const target = this.route.snapshot.fragment;
+    if (target && this.columns()) {
+      const first = afterRenderEffect(() => {
+        if (!this.session.token()) return;
+        this.reach(target);
+        first.destroy();
+      });
+    }
     // A hidden page reads nothing; it reads and reconnects when it is visible again.
     const visibility = () => (document.hidden ? this.feed.pause() : this.feed.resume());
     document.addEventListener('visibilitychange', visibility);
@@ -680,6 +725,11 @@ export class DashboardShell {
       this.feed.stop();
       this.feed.resume();
     });
+  }
+
+  /** The router scrolls the page to a link's panel, not the column it stands in. */
+  protected reach(id: string): void {
+    if (this.columns()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
   }
 
   protected async copyBuild(commit: string): Promise<void> {
