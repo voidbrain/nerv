@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CodingRun } from '../src/coding-job-history.ts';
-import { jobFacts, resultOf } from '../src/job-page.ts';
+import { jobFacts, jobOffers, resultOf } from '../src/job-page.ts';
 
 const rome = { timeZone: 'Europe/Rome', now: new Date('2026-12-23T10:00:00.000Z') };
 const run = (over: Partial<CodingRun> = {}): CodingRun => ({
@@ -104,4 +104,19 @@ test('one word a result, with its icon', () => {
     (['finished', 'no-changes', 'failed', 'stopped', 'running'] as const).map((result) => said({ result }, 'it').word),
     ['Finito', 'Nessuna modifica', 'Fallito', 'Fermato', 'In corso'],
   );
+});
+
+test('F-216-T11: an ended job offers what NERV can still do with it', () => {
+  const retry = { repoId: 'nerv', agent: 'claude', prompt: 'p' };
+  const offered = (over: Partial<CodingRun>) => {
+    const o = jobOffers(run(over));
+    return [!!o.retry, o.ask];
+  };
+  const failed = { state: 'failed', result: 'failed', ...without('pr', 'prUrl', 'prState', 'prEnded') } as const;
+  assert.deepEqual(offered({}), [false, false], 'finished and merged');
+  assert.deepEqual(offered({ prState: 'open' }), [false, true]);
+  assert.deepEqual(offered({ ...failed, retry }), [true, true]);
+  assert.deepEqual(offered({ ...failed, retry, noFolder: true }), [true, false]);
+  assert.deepEqual(offered({ ...failed }), [false, true], 'NERV does not know what it was started with');
+  assert.deepEqual(offered({ ...failed, state: 'running', result: 'running' }), [false, false], 'it has Stop');
 });
