@@ -4,14 +4,15 @@
   "parent": "F-273",
   "title": "Decision page: the four levels, the consent a level gives, and the two rules it changes",
   "goal": "What each level may use, and what saving it approves, is agreed before any code",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions/usage-levels.md has the owner's table of the four levels, and his maximum for Ridiculous (2026-12-24: \"ridiculous max 20$ a day only token api?\")",
     "The first security review's points are in the page: every paid request reserved at its most before it is sent; paid use only through NERV's proxy and at a known price; one window of any 24 hours for the 5 and the 20 dollars; clock, restored database, one paying base; the check before 90% is passed; the sandbox and the allowed list; the tier at every move; cards never read the level",
     "The rules it changes, each with what stays: \"never a silent switch\" (F-221-T02), \"a count change approves only the added queue\" (B-479, F-268, #2530), and the step down from mid to small (docs/design/F-248.md)",
     "A level moves only new jobs, or a queue between two jobs, never a running job or a session (F-272-T10 is not designed)",
     "A smaller first part with its hours: Low, Normal, the most queues at once and the switch, with no paid use beyond today's",
-    "The questions for F-273-T03, each with a recommendation"
+    "The questions for F-273-T03, each with a recommendation",
+    "2026-12-24, written: docs/decisions/usage-levels.md, the first part ready to build"
   ],
   "dependsOn": [
     "F-272-T01"
@@ -38,7 +39,12 @@
     "agentHours": 2
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2592,
+      "note": "decision page and steps"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
