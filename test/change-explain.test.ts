@@ -316,8 +316,8 @@ test('over HTTP: the answer, an unknown job, a newer commit and a wrong question
 
 test('the question asks for no hidden thinking, and the longest one is taken by the model process', async () => {
   const { asked, ask } = model();
-  const at = commit(folder, { 'long.ts': '"ab\\c";\n'.repeat(1650) });
-  const input = { head: at, file: 1, language: 'it' };
+  const at = commit(folder, { 'long.ts': '"ab\\c";\n'.repeat(1600) });
+  const input = { head: at, file: 2, language: 'it' };
   const goal = 'A long goal. '.repeat(1000);
   const said = await explainChange({ job: job(), goal, ask }, input, new ChangeExplanations());
   assert.equal(said !== 'moved' && said.state, 'ready');

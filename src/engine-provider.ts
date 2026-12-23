@@ -224,7 +224,7 @@ export async function completeOpenAICompatible(
   try {
     let response: Response;
     try {
-      const post = (structured: boolean) =>
+      const post = (extras: boolean) =>
         (options.fetch ?? fetch)(endpoint.baseUrl.replace(/\/$/, '') + '/chat/completions', {
           method: 'POST',
           headers,
@@ -237,16 +237,17 @@ export async function completeOpenAICompatible(
             // F-144: how long Ollama keeps the model loaded after this call (its /v1 endpoint honours it).
             ...(endpoint.keepAlive !== undefined ? { keep_alive: endpoint.keepAlive } : {}),
             // B-136: structured outputs, so a local model cannot answer in prose or wrap two objects.
-            ...(structured && ask.schema
+            ...(extras && ask.schema
               ? { response_format: { type: 'json_schema', json_schema: { ...ask.schema, strict: true } } }
               : {}),
+            ...(extras && ask.think === false ? { reasoning_effort: 'none' } : {}),
           }),
           signal: limit.signal,
           redirect: 'error',
         });
       response = await post(true);
-      // A server without structured outputs refuses the field: ask once more without it (the reply is parsed strictly).
-      if (ask.schema && (response.status === 400 || response.status === 422)) {
+      // A server that does not know these fields refuses them: ask once more without (a plan is parsed strictly).
+      if ((ask.schema || ask.think === false) && (response.status === 400 || response.status === 422)) {
         await response.body?.cancel().catch(() => undefined);
         response = await post(false);
       }

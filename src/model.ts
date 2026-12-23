@@ -136,6 +136,8 @@ export interface Ask {
    * the model decodes only JSON of that shape; other routes ignore it, and the reply is still parsed strictly.
    */
   schema?: { name: string; schema: Record<string, unknown> };
+  /** F-216-T13: false asks a local model to answer without thinking first, which takes it several times as long. */
+  think?: false;
 }
 export interface Reply {
   text: string;
@@ -1073,7 +1075,11 @@ export async function complete(
       // F-154-T05: a parameterized local role calls Ollama's own /api/chat (think and options); without parameters
       // the OpenAI-compatible endpoint keeps the engine defaults.
       if (Object.keys(localParamsOf(local)).length)
-        return await completeOllamaNative(ask, local, { ...observed, route: 'local', routeLabel: 'Local route (S²)' });
+        return await completeOllamaNative(ask, ask.think === false ? { ...local, think: false } : local, {
+          ...observed,
+          route: 'local',
+          routeLabel: 'Local route (S²)',
+        });
       return await completeOpenAICompatible(ask, local, {
         ...observed,
         route: 'local',
