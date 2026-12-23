@@ -4,17 +4,40 @@
   "parent": "B-436",
   "title": "Failing test, then fix: coding.push_pr's git push and gh pr create still run synchronously on the nervous event loop (bounded at 120 s and 60 s since B-436-T02)",
   "goal": "pushBranchAndOpenPr and the solution PR openers run git push and gh pr create as asynchronous child processes, so an RPC answers while a push runs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: while a slow fake git push runs for coding.push_pr, a concurrent nervous approvals.pending call answers in under 1 s; a hung push still ends at its limit with a clear job error",
     "Same env, args and hook rules as the synchronous calls (B-376, B-390, B-392, B-409 unchanged, compared line by line); pushBranchAndOpenPr and the solution-order-job openers (openReorderPr, openPositionsPr, openAreaEditPrs, openNotesPrs, openRunnerPrs, openNewRecordPr) become async and their callers await",
-    "Design point: an executor that returns a Promise takes the late-executor path (src/store-sorties.ts, 60 s default bound, 'outcome unknown' after it), so coding.push_pr and the solution.*_pr tools need LATE_EXECUTOR_MS entries that cover push + gh + branch delete, and gateCallTimeoutMs changes for them; review that change on the approval path before adopting it"
+    "Design point: an executor that returns a Promise takes the late-executor path (src/store-sorties.ts, 60 s default bound, 'outcome unknown' after it), so coding.push_pr and the solution.*_pr tools need LATE_EXECUTOR_MS entries that cover push + gh + branch delete, and gateCallTimeoutMs changes for them; review that change on the approval path before adopting it",
+    "Implemented 2026-12-22, tests failing first, with a worker thread instead of asynchronous functions (src/pr-worker.ts): the functions of coding-job.ts and solution-order-job.ts are unchanged, so their environment, arguments and hook rules are too. One PR is opened at a time, as before. With a test's injected opener they still run at once. A PR waits at most 5 minutes for those approved before it, else it answers 'Not started' and never starts; its own 6 minutes begin when it starts, and after them the answer says that the outcome is unknown and to look at the open PRs on GitHub. LATE_EXECUTOR_MS covers both for the seven tools. POST /api/approvals/<id> waits as long as the longest action instead of the service's 15 s idle limit (src/server.ts, F-250-T01's claim: acbbce92074314d78 said yes on 2026-12-22 to exactly these lines).",
+    "Review by accaffddbb3f406e2, 2026-12-22, at c630e1b7: CHANGES. NERV handles other events while a push runs or waits. Fixed on top of B-552-T01, tests failing first: (1) Misato resumes, and expiry closes a sortie, only when no approved action still runs (its grant used, no result yet); the first pass after a start settles what an earlier run left open as unknown; (2) a PR stopped while it waits (Spear, or its queue's grant ended) never starts and is not listed as happened; (3) once the service stops or loses its parent, no waiting PR starts; (4) what a PR comes to after its time was over is still recorded, followed and never run again. An error with GitHub's text is also recorded when its sortie has closed.",
+    "Second review by accaffddbb3f406e2, 2026-12-22, at edddd10f: CHANGES. Fixed, tests failing first: the check for a running action uses the events' index by sortie; an error in the last check before a PR starts stops that PR only; an outside (MCP) call whose result was never recorded does not hold its request; asking again for a PR that opened late finds that PR, where before the branch was deleted (B-312) and the PR would have closed.",
+    "With B-516 (accaffddbb3f406e2's review of B-516-T03, 2026-12-22): an approved Open PR card has no PR on GitHub until its push answers, so its step stays held (waitingJobCards, tests failing first) until the push has succeeded or failed, and the queue says that the approved PR is not open yet. After a restart in between, or when the push ran out of time, nobody knows the outcome: the step stays held for as long as a push may take (about 11 min), then GitHub shows the PR if there is one. A push a queue grant approved stays held until it runs after the restart. B-516-T02's search on GitHub is part of the push, so it runs in the worker too, and its error text comes back unchanged (test).",
+    "2026-12-23, with main of that day: aac96182005163d5c approved 31854b14 and suggested ending a queue grant's approval when its push cannot begin (8b410e6a). That broke the restart, which runs such a push once: five tests of test/queue-standing-grant.test.ts failed (three \"review 3\", B-576 and a corrected test of this step). The change is out and they pass. Limit: when a covered push cannot begin, the owner reads that its PR did not open, its step stays held, and the restart then opens the PR once if the queue's grant still holds. Main meanwhile marks an unknown outcome too (F-249-T04): the two are one now, set by the error itself (OutcomeUnknown), so another base and the event read the same.",
+    "Security review of #2551 at d793ed9b, 2026-12-23: CHANGES. Fixed, tests failing first: (1) a stop lost the pushes a queue grant approved that waited in line. The grant of an approved PR now counts as used only when its push starts (Ledger.leaveLine), so the next start runs a covered one once and tells the owner that one of their own approvals did not run (B-536-T02), never that it is unknown; a covered push that was running at the stop is told once as maybe open, and its job's line is written; (2) the process that stops writes nothing more after its database is closed, and throws nothing; (3) a worker that crashes leaves the outcome unknown, never a known failure; (4) a push that waited too long, or whose queue ended meanwhile, has its unused grant revoked: it is told once, never runs after a restart, and its branch can get a new card.",
+    "Limits: a PR whose time was over and that then opened still counts as unknown for the automatic update for up to an hour. Landing with #2530 (F-268-T04): Store.queueGrantHolds, which checks a waiting push before it starts, must then ask what Store.resumeGrantPushes asks there (coversPr, and the queue not stopped), and its queueCount() test must go. The reason, from the security review of d793ed9b with both heads merged: a paused queue's push already starts; but a stopped queue's waiting push starts too, and a push whose grant was ended by a new Save is refused although #2530 lets it open. Git merges the two without a conflict, so whichever lands second makes this change and tests both cases."
   ],
   "dependsOn": [
-    "B-436-T02"
+    "B-436-T02",
+    "B-552-T01",
+    "B-516-T02",
+    "B-516-T03"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/pr-worker.ts",
+    "src/executors.ts",
+    "src/server.ts",
+    "src/step-taken.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-waiting-card.test.ts",
+    "test/coding-job-other-pr.test.ts",
+    "src/coding-job.ts",
+    "src/ledger.ts",
+    "src/ledger-approvals.ts",
+    "src/store.ts",
+    "src/store-sorties.ts",
+    "test/pr-worker.test.ts",
+    "docs/work/tasks/B-436-T03.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,5 +59,11 @@
   "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 2551,
+      "note": "recorded"
+    }
   ]
 }

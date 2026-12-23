@@ -201,6 +201,7 @@ export class LedgerApprovals {
   /** B-536-T02: revokes the grant of an approved action that never ran; false when it ran or was already revoked. */
   revokeUnrun(actionId: string, now = new Date()): boolean {
     return (
+      !this.waits(actionId) &&
       Number(
         this.host.db
           .prepare('UPDATE grants SET revoked=? WHERE action_id=? AND used IS NULL AND revoked IS NULL')
@@ -279,7 +280,7 @@ export class LedgerApprovals {
       if (!g) return 'unknown grant';
       const denied = g.revoked
         ? 'revoked'
-        : g.used
+        : g.used || this.waits(g.action_id)
           ? 'already used'
           : g.expires <= iso(now)
             ? 'expired'
@@ -295,6 +296,43 @@ export class LedgerApprovals {
       return undefined;
     });
     if (reason) throw new GrantDenied(reason);
+  }
+  /**
+   * B-436-T03: approved actions that wait for others before they start. Their grant is unused until then, so the start
+   * after a stop knows that they never ran; in this process nothing else uses it or takes it back (`waits`).
+   */
+  private readonly inLine = new Set<string>();
+  waitInLine(actionId: string, ms: number, now = new Date()): void {
+    this.host.db
+      .prepare('UPDATE grants SET used=NULL,expires=? WHERE action_id=? AND revoked IS NULL')
+      .run(iso(now, ms), actionId);
+    this.inLine.add(actionId);
+  }
+  waits(actionId: string): boolean {
+    return this.inLine.has(actionId);
+  }
+  sortiesInLine(): string[] {
+    const sortie = this.host.db.prepare('SELECT sortie_id AS id FROM actions WHERE id=?');
+    return [...this.inLine].map((id) => (sortie.get(id) as { id: string }).id);
+  }
+  /** It starts: its grant is used now. False when it or its sortie was stopped meanwhile. */
+  leaveLine(actionId: string, now = new Date()): boolean {
+    const starts =
+      Number(
+        this.host.db
+          .prepare(
+            `UPDATE grants SET used=? WHERE action_id=? AND used IS NULL AND revoked IS NULL
+             AND EXISTS (SELECT 1 FROM actions x JOIN sorties s ON s.id=x.sortie_id WHERE x.id=grants.action_id AND s.status<>'revoked')`,
+          )
+          .run(iso(now), actionId).changes,
+      ) > 0;
+    if (starts) this.inLine.delete(actionId);
+    return starts;
+  }
+  /** It will not start: its unused grant is revoked, so no later start of NERV runs it. */
+  dropFromLine(actionId: string, now = new Date()): void {
+    this.inLine.delete(actionId);
+    this.revokeUnrun(actionId, now);
   }
   /** Spear of Longinus: revoke grants, stand down approvals, close the sortie. Effects already executed are reported, never assumed undone. */
   spear(
