@@ -4,8 +4,29 @@
  * gets a spot from its ID, the same on every reload; routes run to the main base and a mesh line joins each pair of
  * peers; Midori (Telegram) stands at the right edge, joined to the bases it routes through. Plain TypeScript.
  */
-import type { TopologyLink, TopologyNode, TopologyPacket } from '@voidbrain/bricks/components';
 import { telegramApiState, type BasesLanguage } from './bases-view.ts';
+
+type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral';
+/** What bx-topology-map draws (its TopologyNode, TopologyLink and TopologyPacket): places in percent of the map. */
+export interface MapNode {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  state: string;
+  tone: Tone;
+}
+export interface MapLink {
+  from: string;
+  to: string;
+  state: string;
+  tone: Tone;
+}
+export interface MapPacket {
+  id: string;
+  from: string;
+  to: string;
+}
 
 /** Midori's node: no base has this ID. */
 export const MIDORI = 'midori';
@@ -50,8 +71,8 @@ const WORDS = {
 export interface BasesMap {
   label: string;
   labels: { linkTo: string; links: string };
-  nodes: TopologyNode[];
-  links: TopologyLink[];
+  nodes: MapNode[];
+  links: MapLink[];
 }
 
 type Entry = Record<string, unknown>;
@@ -94,7 +115,7 @@ export function basesMap(body: unknown, now: number, language: BasesLanguage): B
   const self = enrolled.find((b) => b.self) ?? enrolled[0]!;
   const others = enrolled.filter((b) => b !== self);
   // This base in the middle; the others around it, each at its ID's angle and distance, spread by their order.
-  const node = (b: Entry, x: number, y: number): TopologyNode => {
+  const node = (b: Entry, x: number, y: number): MapNode => {
     const health = b.health as { state?: string } | null | undefined;
     const tone = !b.online ? 'neutral' : health?.state === 'degraded' ? 'warn' : 'ok';
     const marks = [w.states[tone], b.main ? w.main : '', b === self ? w.self : ''];
@@ -116,7 +137,7 @@ export function basesMap(body: unknown, now: number, language: BasesLanguage): B
       return node(b, 42 + 32 * reach * Math.cos(angle), 50 - 36 * reach * Math.sin(angle));
     }),
   ];
-  const links: TopologyLink[] = [];
+  const links: MapLink[] = [];
   const route = (from: Entry, to: Entry) => {
     const up = !!from.online && !!to.online;
     links.push({
@@ -173,10 +194,10 @@ export function basesMap(body: unknown, now: number, language: BasesLanguage): B
  * The heartbeats heard since the last read: a peer whose last-seen time moved sends a packet to this base. `heard`
  * keeps each base's last-seen time between reads.
  */
-export function heartbeats(body: unknown, heard: Map<string, string>): TopologyPacket[] {
+export function heartbeats(body: unknown, heard: Map<string, string>): MapPacket[] {
   const bases = enrolledOf(body);
   const self = bases.find((b) => b.self);
-  const out: TopologyPacket[] = [];
+  const out: MapPacket[] = [];
   for (const b of bases) {
     const id = str(b.baseId),
       seen = str(b.lastSeen);
