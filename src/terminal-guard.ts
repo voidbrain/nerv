@@ -116,8 +116,11 @@ export function codexProfile(places: GuardPlaces, worktree: string, repo: string
   ].join('\n');
 }
 
-/** Codex with its own sandbox off: written only here, so it cannot start without the profile around it. */
-const CODEX = ['codex', '--sandbox', 'danger-full-access'];
+/**
+ * Codex with its own sandbox off: written only here, so it cannot start without the profile around it. `--no-daemon`:
+ * else it uses the Codex server that may already run outside the guard, and its commands would have no sandbox at all.
+ */
+const CODEX = ['codex', '--no-daemon', '--sandbox', 'danger-full-access'];
 
 /**
  * Git's settings for these terminals, through its environment: a branch from `origin/main` would write its upstream in

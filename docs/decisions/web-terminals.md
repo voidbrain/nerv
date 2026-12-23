@@ -64,6 +64,11 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   - `.git/packed-refs` has to stay writable, so a program that edits it by hand can move `main`. After each terminal NERV
     compares `main` with where it was; when it moved to a commit `origin/main` does not have, the page and the ledger
     name the checkout.
+  - macOS starts no sandbox with other rules inside this one (tried 2026-12-23: "sandbox_apply: Operation not
+    permitted", exit 71). An agent that puts its own sandbox around each command starts, but its commands fail there.
+  - Codex and agy hand their work to a shared server on the Mac when one runs. One started outside the guard works
+    outside it, so the launch buttons start them without it (`--no-daemon`, `--no-server`). Typed by hand without that
+    switch they are a program that asks another app to write: the known limit.
   - Codex's window (F-174-T12) gets a tighter one, because Codex's own sandbox cannot start inside another: writes only
     in the chosen worktree, that repository's git data, Codex's own folder and the temporary folders. Codex's network
     block for its commands is lost with its sandbox (owner 2026-12-22: "1a").
