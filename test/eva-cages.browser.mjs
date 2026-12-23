@@ -5,7 +5,7 @@
 // reach the service, a refused one says why. Axe clean, 390 px. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { updatePilot } from '../src/pilots.ts';
@@ -80,6 +80,16 @@ test('F-130-T31 join: the EVA cages beat on, and a pilot is renamed on its card'
       const text = (/** @type {string} */ id) => evaluate(`${cage(id)}.innerText.replace(/\\s+/g, ' ')`);
       assert.match(await text('eva-01'), /EVA-01 Bounded.*1 active.*ada job-1 · S-1 RUNNING/i);
       assert.match(await text('eva-00'), /EVA-00 Shadow.*idle.*Empty · no active instances/i);
+
+      if (process.env.SHOTS) {
+        const clip = JSON.parse(
+          await evaluate(
+            `JSON.stringify((({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(document.querySelector('nerv-eva-cages-panel').getBoundingClientRect()))`,
+          ),
+        );
+        const { data } = await page('Page.captureScreenshot', { clip, captureBeyondViewport: true });
+        writeFileSync(join(process.env.SHOTS, 'cages.png'), Buffer.from(data, 'base64'));
+      }
 
       // B-144: polls with the same answer touch nothing in the cages.
       await until(`!!${cage('eva-01')}.querySelector('bx-heartbeat-trace svg')`);
