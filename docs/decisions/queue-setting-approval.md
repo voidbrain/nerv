@@ -1,7 +1,8 @@
 # A queue the owner has set needs no card (F-268)
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
-Built in F-268-T03, F-268-T04 and F-268-T05 (the use limits); the 90% rule (F-268-T07) is not yet.
+Built in F-268-T03, F-268-T04, F-268-T05 (the use limits) and F-268-T07 (the 90% rule); its button on the River
+(F-268-T08) is not yet.
 
 ## The owner's words
 

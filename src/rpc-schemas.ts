@@ -191,6 +191,20 @@ export const methodSchemas = {
     properties: { setting: { type: 'object' }, by: { enum: ['page', 'phone'] } },
     additionalProperties: false,
   },
+  'queue.goOn': {
+    type: 'object',
+    required: ['go', 'by'],
+    properties: {
+      go: {
+        type: 'object',
+        required: ['provider', 'on'],
+        properties: { provider: { enum: ['claude', 'codex'] }, on: { type: 'boolean' } },
+        additionalProperties: false,
+      },
+      by: { enum: ['page', 'phone'] },
+    },
+    additionalProperties: false,
+  },
   'queue.landGreen': {
     type: 'object',
     required: ['repo'],

@@ -42,7 +42,7 @@
   "evidence": [
     {
       "date": "2026-12-23",
-      "text": "src/window-hold.ts holds the one number and the one reading; the queue supervisor asks it just before a job starts, so a running job finishes and an ended one still opens its PR. Go on anyway is the owner-only tool queue.go_on, as queue.set. The keeper jobs are not built yet (F-192); they read the same function when they are. Failing tests first."
+      "text": "src/window-hold.ts holds the one number and the one reading; the queue supervisor asks it just before a job starts, so a running job finishes and an ended one still opens its PR. Go on anyway is the owner-only tool queue.go_on, as queue.set. The keeper jobs are not built yet (F-192); they read the same function when they are. Failing tests first, one across the processes. The press has no button yet: it comes with F-268-T08, so this should not go live before that."
     }
   ]
 }

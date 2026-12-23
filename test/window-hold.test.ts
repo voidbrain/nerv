@@ -143,6 +143,11 @@ describe('F-268-T07 Go on anyway', () => {
     }
   });
 
+  it('with no usage store on this base there is nothing to lift', () => {
+    rmSync(join(dir, 'allowances'), { recursive: true });
+    assert.throws(() => store.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), /nothing holds its queues/);
+  });
+
   it('a window under 90% has nothing to lift', () => {
     read(50);
     assert.throws(() => store.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), /not at 90%/);

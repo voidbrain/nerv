@@ -2142,7 +2142,13 @@ export class Store {
   saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
     const { provider, on } = parseGoOn(input);
     const now = this.queueNow();
-    const use = on ? windowUse(provider, readAllowances(workUsageStore()), now.getTime()) : null;
+    let read: ReturnType<typeof readAllowances> = [];
+    try {
+      read = readAllowances(workUsageStore());
+    } catch {
+      // No usage store on this base: nothing holds its queues, said below.
+    }
+    const use = on ? windowUse(provider, read, now.getTime()) : null;
     const name = SUBSCRIPTION_NAME[provider];
     if (use && use.state !== 'held')
       throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its window now: nothing holds its queues.`);
