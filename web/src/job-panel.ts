@@ -482,6 +482,8 @@ export class JobPanel {
   protected readonly refused = signal(false);
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
+  /** How often the panel was hidden: an answer to a press from before that says nothing any more. */
+  private hides = 0;
   private readonly presser = new JobPresser();
   private readonly router = inject(Router);
   /** A request is on its way. */
@@ -505,10 +507,17 @@ export class JobPanel {
       untracked(() => {
         this.stream?.abort();
         if (on) void this.follow(jobId);
-        else this.actNote.set('');
+        else {
+          this.hides++;
+          this.actNote.set('');
+        }
       });
     });
     inject(DestroyRef).onDestroy(() => this.stream?.abort());
+  }
+
+  private answer(hides: number, note: string): void {
+    if (hides === this.hides) this.actNote.set(note);
   }
 
   protected stateWord(): string {
@@ -543,11 +552,12 @@ export class JobPanel {
   protected async press(ask: JobAsk): Promise<void> {
     if (this.busy()) return;
     const t = this.t();
+    const hides = this.hides;
     this.busy.set(true);
     this.actNote.set(t.jgStarting);
     const done = await this.presser.send(this.session, ask, this.language.lang());
     this.busy.set(false);
-    this.actNote.set('started' in done ? t.jgStarted : `${t.jgNotStarted} ${done.why}`);
+    this.answer(hides, 'started' in done ? t.jgStarted : `${t.jgNotStarted} ${done.why}`);
     if ('started' in done && this.offers()) void this.router.navigate(['/coding/jobs', done.started]);
   }
 
@@ -555,6 +565,7 @@ export class JobPanel {
   protected async act(tool: string, args: Record<string, unknown>): Promise<void> {
     const t = this.t();
     const job = this.job();
+    const hides = this.hides;
     this.busy.set(true);
     this.actNote.set(t.cjActSending);
     try {
@@ -562,7 +573,8 @@ export class JobPanel {
         method: 'POST',
         body: JSON.stringify({ request: `${tool} ${job.stepId ?? job.worktreeJob}`, tool, args, stage: 'production' }),
       })) as { outcome: string; reason?: string };
-      this.actNote.set(
+      this.answer(
+        hides,
         r.outcome === 'approval'
           ? t.cjActWaiting
           : r.outcome === 'grant'
@@ -570,7 +582,7 @@ export class JobPanel {
             : `${t.cjActRefused} ${r.reason ?? ''}`,
       );
     } catch (e) {
-      this.actNote.set(`${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
+      this.answer(hides, `${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
     } finally {
       this.busy.set(false);
     }
