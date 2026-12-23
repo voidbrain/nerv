@@ -354,6 +354,19 @@
       ],
       "allowModels": false
     },
+    "browser-workshop-u": {
+      "command": "node",
+      "args": [
+        "tools/gauntlet-adapter.mjs",
+        "--group=browser-workshop-u",
+        "--out={report}"
+      ],
+      "cwd": "../..",
+      "layers": [
+        "system"
+      ],
+      "allowModels": false
+    },
     "script-plans": {
       "command": "node",
       "args": [

@@ -3,7 +3,7 @@ import { queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
-import { CodingJobHistory, type CodingRunsQuery } from './coding-job-history.ts';
+import { CodingJobHistory, type CodingRun, type CodingRunsQuery } from './coding-job-history.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
@@ -173,6 +173,7 @@ import {
   type ResumeAsked,
   type RetriedSortie,
 } from './store-sorties.ts';
+import { pressAction, type JobPress, type JobPressed } from './job-press.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -874,8 +875,20 @@ export class Store {
   }
   /** F-216-T08: a page of the coding jobs NERV ever ran, newest first. */
   codingRuns(query: CodingRunsQuery) {
+    this.codingJobs?.nameOlder();
     const page = this.codingHistory.page(query);
-    return { ...page, runs: page.runs.map((r) => this.codingJobs?.marked(r) ?? r) };
+    const jobs = this.codingJobs;
+    if (!jobs) return page;
+    // What it takes to start a job again goes to that job's page only, word for word as a press would send it.
+    const again = (run: CodingRun) => {
+      const { retry } = jobs.withRetry(run);
+      return retry ? { ...run, retry: this.withStepNote(retry) } : run;
+    };
+    return {
+      ...page,
+      ...(page.of ? { startIn: jobs.projects() } : {}),
+      runs: page.runs.map((r) => (query.run ? again(jobs.marked(r)) : jobs.marked(r))),
+    };
   }
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);
@@ -1753,20 +1766,7 @@ export class Store {
         );
     }
     // F-169-T02: the owner's note on the step goes into the job's prompt, so the card shows it before the approval.
-    if (proposal.tool === 'coding.start_job' && typeof proposal.args.stepId === 'string') {
-      const ref = `${String(proposal.args.repoId ?? '')}:${proposal.args.stepId}`;
-      const note = this.stepNotes()
-        .list()
-        .find((n) => n.ref === ref);
-      if (note && typeof proposal.args.prompt === 'string')
-        return {
-          ...proposal,
-          args: {
-            ...proposal.args,
-            prompt: `${proposal.args.prompt}${STEP_NOTE}${note.updated.slice(0, 10)}): ${note.text}`,
-          },
-        };
-    }
+    if (proposal.tool === 'coding.start_job') return { ...proposal, args: this.withStepNote(proposal.args) };
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
     try {
@@ -1775,6 +1775,25 @@ export class Store {
       if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
       throw e;
     }
+  }
+  /** What a coding job starts with: its prompt, with the owner's note on its step as it is now. */
+  private withStepNote<T extends { repoId?: unknown; stepId?: unknown; prompt?: unknown }>(args: T): T {
+    if (typeof args.stepId !== 'string' || typeof args.prompt !== 'string') return args;
+    const ref = `${String(args.repoId ?? '')}:${args.stepId}`;
+    const note = this.stepNotes()
+      .list()
+      .find((n) => n.ref === ref);
+    if (!note) return args;
+    // F-216-T11: a job tried again brings the note it was started with.
+    const [prompt] = args.prompt.split(STEP_NOTE);
+    return { ...args, prompt: `${prompt}${STEP_NOTE}${note.updated.slice(0, 10)}): ${note.text}` };
+  }
+  /** F-216-T11: the owner's own press on a coding job, without a card (StoreSorties.pressJob). */
+  async pressJob({ press, from, ...ask }: JobPress): Promise<JobPressed> {
+    this.assertActiveCoordinator();
+    const action = pressAction(ask, (run) => this.codingJobs?.startedWith(run));
+    const proposal = await this.prepareProposal({ ...action, stage: 'production' });
+    return this.sortiesController.pressJob(proposal, press, from);
   }
   /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
   async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
