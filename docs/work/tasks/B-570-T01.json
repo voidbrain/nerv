@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "With the read of the controls 400 ms late, the first test passes; only a request the test keeps silent has the short limit. The second waits for the page's language, as the other browser tests do",
-    "2026-12-23: with the read of the controls 400 ms late, the test failed with the same menu as on the busy Mac; with the short limit only for the silent requests it passes, in Italian and English"
+    "2026-12-23: with the read of the controls 400 ms late, the test failed with the same menu as on the busy Mac; with the short limit only for the silent requests it passes, in Italian and English",
+    "2026-12-23, a third with the same cause as the second: test/workshop-chat.browser.mjs failed in Italian in 2 of 4 runs, looking for its button before the page's words had loaded; it waits for the language now"
   ],
   "dependsOn": [],
   "resources": [
