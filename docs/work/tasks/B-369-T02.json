@@ -19,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2499,
+      "train": 2512,
+      "commit": "d7275e41961105b551a65aebb61d00fd04f3f9eb"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI",
     "2026-12-17: from #1879's CI evidence every browser-workshop group ran 133-158 s (tests 110-139 s, ~20 s start-up); about 967 s of tests over 8 groups cannot fit under 120 s, so three groups were added (I in browser-extended-1, J and K in browser-extended-2): 27 files moved largest-first from groups over 85 s of tests; each group now has at most ~94 s of tests (~112 s on CI). Budget unchanged; both jobs stay near 14 min, under their 20 min limit; the required check names are unchanged. Pinned counts in test/gauntlet.test.mjs and test/evaluation-runner.test.mjs rise by 3 (deliberate); docs/test-capability-index.md regenerated."
