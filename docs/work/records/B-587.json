@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-583",
+  "id": "B-587",
   "kind": "bug",
   "title": "Your turn counts an owner step before its start date",
   "priority": "P3",

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-583-T01",
-  "parent": "B-583",
+  "id": "B-587-T01",
+  "parent": "B-587",
   "title": "Failing test first, then Your turn leaves out an owner step until its date",
   "goal": "Failing test first, then Your turn leaves out an owner step until its date",
   "status": "planned",
