@@ -43,7 +43,7 @@ const WORDS = {
     took: (time: string) => `took ${time}`,
     subscription: 'Claude subscription',
     credit: 'API credit',
-    tokens: 'tokens',
+    tokens: (n: number) => (n === 1 ? 'token' : 'tokens'),
   },
   it: {
     passed: (n: number) => (n === 1 ? '1 superato' : `${n} superati`),
@@ -55,7 +55,7 @@ const WORDS = {
     took: (time: string) => `durato ${time}`,
     subscription: 'abbonamento Claude',
     credit: 'credito API',
-    tokens: 'token',
+    tokens: () => 'token',
   },
 } as const;
 
@@ -175,7 +175,7 @@ export function jobLines(
         ? words.took(span(Date.parse(job.ended) - Date.parse(job.started)))
         : '';
   const used = job.spend?.tokens || job.tokensSoFar;
-  const count = used ? `${used < 1000 ? used : `${Math.round(used / 1000)}k`} ${words.tokens}` : '';
+  const count = used ? `${used < 1000 ? used : `${Math.round(used / 1000)}k`} ${words.tokens(used)}` : '';
   const tokens = count && job.state === 'running' ? words.soFar(count) : count;
   const api = job.billing === 'api-credit';
   return {
