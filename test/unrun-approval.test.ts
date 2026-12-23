@@ -23,9 +23,9 @@ const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((f) => f()));
 
 const EN =
-  'You approved “Water the plants”, but NERV stopped and has no record that it ran, so it took your approval back. Before you ask for it again, look at its request S-#### and at newer ones for the same work.';
+  'You approved “Water the plants”, but NERV stopped and has no record that it ran, so it took your approval back. Before you ask for it again, look at its request S-#### and at newer ones for the same work, and check whether it is already done.';
 const IT =
-  'Hai approvato “Water the plants”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. Prima di chiederlo di nuovo, guarda la sua richiesta S-#### e quelle più nuove per lo stesso lavoro.';
+  'Hai approvato “Water the plants”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. Prima di chiederlo di nuovo, guarda la sua richiesta S-#### e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.';
 
 /** The request's reference changes with each run. */
 const plain = (text: string) => text.replace(/S-[0-9A-F]{4}/, 'S-####');
@@ -228,7 +228,7 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     assert.deepEqual(
       steps.map((s) => plain(s.reason!)),
       [
-        'The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request S-#### and newer ones for the same work with sorties.explain, and tell the owner what they show.',
+        'The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request S-#### and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.',
       ],
     );
   });

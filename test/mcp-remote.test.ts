@@ -476,7 +476,7 @@ test(
       const ref = `S-${ask2.sortieId.slice(0, 4).toUpperCase()}`;
       assert.equal(
         notRun.reason,
-        `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${ref} and newer ones for the same work with sorties.explain, and tell the owner what they show.`,
+        `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${ref} and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.`,
       );
       assert.match(
         notRun.error ?? '',

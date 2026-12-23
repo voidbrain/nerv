@@ -35,9 +35,9 @@ function service(language: 'en' | 'it') {
 const WORDS = {
   en: {
     expired:
-      /^NERV did nothing with this answer: your approval of gmail\.send had expired\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work\.$/,
+      /^NERV did nothing with this answer: your approval of gmail\.send had expired\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work, and check whether it is already done\.$/,
     withdrawn:
-      /^NERV did nothing with this answer: your approval of gmail\.send had been withdrawn\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work\.$/,
+      /^NERV did nothing with this answer: your approval of gmail\.send had been withdrawn\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work, and check whether it is already done\.$/,
     used: /^NERV did nothing with this answer: it had already used your approval of gmail\.send, and the action may still be running\. Its request S-[0-9A-F]{4} shows it\.$/,
     lane: /^A lane turns on only by a tap in Telegram; here it can only be rejected\.$/,
     queue: /^A queue card is approved only by a tap in Telegram; here it can only be rejected\.$/,
@@ -50,9 +50,9 @@ const WORDS = {
   },
   it: {
     expired:
-      /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era scaduta\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro\.$/,
+      /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era scaduta\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto\.$/,
     withdrawn:
-      /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era stata ritirata\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro\.$/,
+      /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era stata ritirata\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto\.$/,
     used: /^NERV non ha fatto nulla con questa risposta: aveva già usato la tua approvazione di gmail\.send, e l’azione può essere ancora in corso\. La sua richiesta S-[0-9A-F]{4} la mostra\.$/,
     lane: /^Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
     queue: /^Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
