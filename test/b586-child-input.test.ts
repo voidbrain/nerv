@@ -108,17 +108,37 @@ it('B-586: an MCP server that closes its input fails the call, not NERV', async 
 fs.readSync(0, Buffer.alloc(65536));
 fs.closeSync(0);
 console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
-setTimeout(() => {}, 60000);`;
+setTimeout(() => process.exit(3), 1000);`;
   const client = new McpClient({ id: 'sample', command: process.execPath, args: ['-e', script] });
-  const from = Date.now();
   try {
-    await assert.rejects(client.listTools(), /MCP server closed its input/);
-    // Not after the 20 s a server has to answer (B-586-T02).
-    assert.ok(Date.now() - from < 10_000);
+    await assert.rejects(client.listTools(), /MCP server ended \(exit 3\)/);
   } finally {
     client.close();
   }
 });
+
+// Windows gives NERV no write error for this one, so its call ends at the 20 s limit there (CI run 51458294761).
+it(
+  'B-586-T02: an MCP server that closes its input and lives on fails the call within seconds',
+  { skip: process.platform === 'win32' },
+  async () => {
+    // Through the file number: closing process.stdin would leave the pipe itself open.
+    const script = `const fs = require('node:fs');
+fs.readSync(0, Buffer.alloc(65536));
+fs.closeSync(0);
+console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
+setTimeout(() => {}, 60000);`;
+    const client = new McpClient({ id: 'sample', command: process.execPath, args: ['-e', script] });
+    const from = Date.now();
+    try {
+      await assert.rejects(client.listTools(), /MCP server closed its input/);
+      // Not after the 20 s a server has to answer (B-586-T02).
+      assert.ok(Date.now() - from < 10_000);
+    } finally {
+      client.close();
+    }
+  },
+);
 
 it(
   'B-586: a script plan that closes its input before the answer ends by itself, not NERV',

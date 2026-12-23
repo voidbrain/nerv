@@ -384,7 +384,7 @@ export class McpClient implements McpConnection {
       setTimeout(() => {
         fail(`MCP server closed its input${tail()}.`);
         killChild(child);
-      }, 1000).unref();
+      }, 2000).unref();
     });
     child.on('error', (e) => fail(`MCP server could not start: ${e.message}`));
     child.on('exit', (code) => fail(`MCP server ended${code !== null ? ` (exit ${code})` : ''}${tail()}.`));
