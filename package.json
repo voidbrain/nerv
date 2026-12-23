@@ -104,6 +104,7 @@
     "@voidbrain/bricks": "https://github.com/voidbrain/bricks/releases/download/next-054ae9a/voidbrain-bricks-0.40.0.tgz",
     "@voidbrain/web-push": "0.1.0",
     "ajv": "8.20.0",
+    "monaco-editor": "0.58.0",
     "rxjs": "7.8.2",
     "tslib": "2.9.1",
     "ws": "8.23.0"
