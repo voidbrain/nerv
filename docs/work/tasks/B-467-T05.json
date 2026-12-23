@@ -4,9 +4,10 @@
   "parent": "B-467",
   "title": "Freeze screening follow-ups from the #2059 review: narrower browser-check match, a test for the git-failure path, 'not answered' read as open",
   "goal": "Freeze screening follow-ups from the #2059 review: narrower browser-check match, a test for the git-failure path, 'not answered' read as open",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Steps like F-242-T02 and F-223-T04 (a plain code step with a committed browser check) still freeze; a test proves a failing git cat-file leaves the freeze as before; an owner question line marked 'not answered' still leaves the step out; failing tests first"
+    "Steps like F-242-T02 and F-223-T04 (a plain code step with a committed browser check) still freeze; a test proves a failing git cat-file leaves the freeze as before; an owner question line marked 'not answered' still leaves the step out; failing tests first",
+    "2026-12-23, closed (closing sweep): #2080, #2419 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-467-T01"
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

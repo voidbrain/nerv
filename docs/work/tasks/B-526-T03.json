@@ -4,10 +4,11 @@
   "parent": "B-526",
   "title": "No \"was not applied\" notice when a manual update already installed the announced revision",
   "goal": "No \"was not applied\" notice when a manual update already installed the announced revision",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests first, with a restart: a manual update spans the apply hour and NERV is back after the 10-minute grace. Main is read before the notice. With nothing newer on main the announced update is dropped without a notice; if main moved on after that update, the newer revision is announced for the next apply hour. If main cannot be read, the update still moves and the owner is told.",
-    "Implemented 2026-12-22, tests first. The announcement saves the installed revision, so a later manual update is recognised even when main has moved on since. A main that cannot be read does not hold the move: the owner gets the earlier notice."
+    "Implemented 2026-12-22, tests first. The announcement saves the installed revision, so a later manual update is recognised even when main has moved on since. A main that cannot be read does not hold the move: the owner gets the earlier notice.",
+    "2026-12-23, closed (closing sweep): #2380 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-526-T01"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

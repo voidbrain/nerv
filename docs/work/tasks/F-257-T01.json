@@ -27,11 +27,12 @@
   "id": "F-257-T01",
   "title": "Backend: re-send a failed sortie by id, guarded against a double effect",
   "goal": "Backend: re-send a failed sortie by id, guarded against a double effect",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-21 in chat (looking at sortie S-61FB): \"add a 'retry request' button?\". Today a failed sortie shows its error (web/src/sortie-detail.ts:179) with no way to re-send it.",
     "A failing test first: an endpoint re-sends a sortie that ended action.failed, reusing its original message and executor, and records the retry as a new attempt linked to the first; a sortie that is not in a failed end state is refused (not re-sent); if the first attempt may have taken effect before failing, the retry is marked so the executor/owner can tell it is a repeat",
-    "Owner decision, recorded in the step: whether a retry is allowed when the first attempt's side effect is unknown (default: allowed but clearly marked a repeat), or must be blocked. State the assumption and go on"
+    "Owner decision, recorded in the step: whether a retry is allowed when the first attempt's side effect is unknown (default: allowed but clearly marked a repeat), or must be blocked. State the assumption and go on",
+    "2026-12-23, closed (closing sweep): #2318, #2421 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -56,9 +57,9 @@
   "category": "code",
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
+    "estimate": "0 remaining",
     "basis": "Remaining 2026-12-22: land PR #2421 after its second review. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.25
+    "agentHours": 0
   }
 }

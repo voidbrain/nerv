@@ -4,7 +4,7 @@
   "parent": "F-267",
   "title": "Every open page says that NERV is updating, waits while it is off and comes back by itself",
   "goal": "The owner sees an update on the dashboard as in the terminal, whoever started it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-22 in chat: \"nerv update progress is cl but will be also on dashboard?\". Today only the Health page shows the steps (B-123), and the reload prompt is for a new web build (web/src/update-prompt.ts)",
     "Every open page says in one existing banner that NERV is updating, with the current step and its time, also when the update was started from the terminal or at 04:00. The words are UPDATE_STEPS of F-267-T01, no second list",
@@ -12,7 +12,8 @@
     "When the new revision answers, the page reloads once, never while the owner is typing: then it keeps the text or offers Reload",
     "After about 3 minutes without an answer it says so plainly and gives the command to look at",
     "English and Italian, on the phone too; it polls no faster than today",
-    "Tests committed failing first, one across the join: the status file, the API, the banner, NERV off and back"
+    "Tests committed failing first, one across the join: the status file, the API, the banner, NERV off and back",
+    "2026-12-23, closed (closing sweep): #2485 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-267-T01",
@@ -42,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

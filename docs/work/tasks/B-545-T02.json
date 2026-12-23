@@ -4,10 +4,11 @@
   "parent": "B-545",
   "title": "On a phone, say the state of a queue that has no batch drawn",
   "goal": "On a phone, say the state of a queue that has no batch drawn",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "At 390 px a queue with no batch drawn says resuming, pausing, stopping or waits for your approval in one plain line of the River; a queue whose card says it already is not repeated, and the wide window is unchanged; a browser test fails first, Italian and English, axe clean",
-    "Queues with the same state are named once together, plural in both languages (\"Q-04, Q-05: aspettano la tua approvazione\"); one queue keeps the singular"
+    "Queues with the same state are named once together, plural in both languages (\"Q-04, Q-05: aspettano la tua approvazione\"); one queue keeps the singular",
+    "2026-12-23, closed (closing sweep): landed whole through #2421 (#2444 closed for it), merged on green CI; the browser test failed first"
   ],
   "dependsOn": [
     "B-545-T01"
@@ -30,7 +31,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0

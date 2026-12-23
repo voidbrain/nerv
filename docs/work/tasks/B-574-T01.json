@@ -4,11 +4,12 @@
   "parent": "B-574",
   "title": "The Store closes its file, and the message says what to do in English and Italian (failing tests first)",
   "goal": "The owner reads what holds the database and what to do, and a failed open leaves no open file",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The file is closed when the switch to WAL fails; nerv and the service's start error say that another NERV process is using the database and what to do, in the owner's language",
     "2026-12-23: on an existing database the lock does not fail at the switch to WAL but at the first write after it, so any failure while the Store opens closes the file. The message is said by the nerv command and in the service's start error, in the owner's language, and keeps '(database is locked)' at its end. Failing tests first: test/store-open-busy.test.ts",
-    "2026-12-23, after the review of 5e43bf777: a close that fails does not hide why the opening failed (failing test first), and the message says 'a database that NERV needs', because every busy database of a nerv command gets it"
+    "2026-12-23, after the review of 5e43bf777: a close that fails does not hide why the opening failed (failing test first), and the message says 'a database that NERV needs', because every busy database of a nerv command gets it",
+    "2026-12-23, closed (closing sweep): #2489 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,7 +4,7 @@
   "parent": "B-545",
   "title": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
   "goal": "Pause, Stop and Resume show at once, follow the service and say a failure or a waiting card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first, committed 2026-12-22: test/queue-control-reply.test.ts (fails: the answer waits for the supervisor's pass) and test/workshop-river-queue-feedback.browser.mjs (on #2392's River: all five cases fail in English and in Italian, each for its own reason)",
     "Pause, Stop and Resume answer once the control is stored; the supervisor's pass goes on by itself",
@@ -14,7 +14,8 @@
     "A queue whose queue.allow card waits carries the cause 'card' and the card's id in GET /api/queues/health; its head says it waits for the owner's approval and its menu opens the card. A link in the head itself needs a 🧱 Bricks part (bx-river draws a head's words as text): search Bricks first, a step there if none",
     "The opened card says a queue card is approved in Telegram: src/needs-view.ts sets approveOnlyIn for lane.approve only, while src/store-sorties.ts refuses queue.allow and queue.allow_night outside Telegram, so the dashboard's Approve is offered and then refused",
     "Italian and English, axe clean",
-    "2026-12-22: built locally on #2392's River; the review and the PR are open"
+    "2026-12-22: built locally on #2392's River; the review and the PR are open",
+    "2026-12-23, closed (closing sweep): #2436 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -45,7 +46,7 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed from the code read. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0

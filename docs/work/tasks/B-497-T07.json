@@ -4,9 +4,10 @@
   "parent": "B-497",
   "title": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
   "goal": "Failing test first: a tool name NERV does not have, look-alikes included, is refused before a card exists",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A proposed tool that is neither built in nor a granted MCP tool of this base is refused before the owner sees a card: printer.<U+200B>start, a Cyrillic letter, printer_start, kaji.run<U+200B>, another case or a space; inside kaji.run the action must have the shape of an offered name. Granted MCP tools, kaji.run of another base's own MCP tool and built-in tools keep their cards. Failing test first. Not covered: inside kaji.run a name with the shape of an offered one that no base offers (prlnter.start, printer.starl, printer.start-) still gets a card that looks real, with free text in its arguments; the other base refuses it. That fix is B-497-T06."
+    "A proposed tool that is neither built in nor a granted MCP tool of this base is refused before the owner sees a card: printer.<U+200B>start, a Cyrillic letter, printer_start, kaji.run<U+200B>, another case or a space; inside kaji.run the action must have the shape of an offered name. Granted MCP tools, kaji.run of another base's own MCP tool and built-in tools keep their cards. Failing test first. Not covered: inside kaji.run a name with the shape of an offered one that no base offers (prlnter.start, printer.starl, printer.start-) still gets a card that looks real, with free text in its arguments; the other base refuses it. That fix is B-497-T06.",
+    "2026-12-23, closed (closing sweep): #2408 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-497-T01"
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,10 +4,11 @@
   "parent": "B-578",
   "title": "domutils is 4.1.0 or later everywhere in the lock file",
   "goal": "domutils is 4.1.0 or later everywhere in the lock file",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "npm ls domutils shows no version under 4.1.0, npm audit names no domutils, and the tests that use linkedom pass",
-    "2026-12-23: no newer linkedom is out, so package.json overrides domutils under linkedom (^4.1.0) and the lock file has 4.1.2 only. Remove the override when linkedom takes an htmlparser2 that asks for domutils 4. The alerts close by themselves once this is on main; none is dismissed"
+    "2026-12-23: no newer linkedom is out, so package.json overrides domutils under linkedom (^4.1.0) and the lock file has 4.1.2 only. Remove the override when linkedom takes an htmlparser2 that asks for domutils 4. The alerts close by themselves once this is on main; none is dismissed",
+    "2026-12-23, closed (closing sweep): #2500 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

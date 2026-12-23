@@ -4,9 +4,10 @@
   "parent": "B-579",
   "title": "The outbox test has a fixed clock after the digest hour and sends no digest (failing test first)",
   "goal": "The outbox test has a fixed clock after the digest hour and sends no digest (failing test first)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The test runs at a fixed 21:11 UTC, always waits for a tick, and finds two messages. No expected number changes"
+    "The test runs at a fixed 21:11 UTC, always waits for a tick, and finds two messages. No expected number changes",
+    "2026-12-23, closed (closing sweep): #2502 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

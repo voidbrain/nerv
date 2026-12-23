@@ -4,12 +4,13 @@
   "parent": "F-265",
   "title": "Registered apps and their state: nerv apps add, list, remove",
   "goal": "NERV knows the apps the owner registered and says truly whether each one runs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "nerv apps add <id> reads the app's launchd file and the app.json of the version it names, checks them by the contract's rules (docs/decisions/app-contract.md, \"Safety rules\"), prints what will run and asks for a yes; add-site, list and remove work; nothing else can add an app: no page, message, tool or model",
     "What was registered is pinned: a changed launchd file or app.json (other than its version and commit) suspends the app until the owner registers it again, as a changed tool description does today; each rule on the launchd file has a test that refuses it",
     "The owner-only list answers the contract's states in their order, each by its proof (\"The states and what proves them\"), read when the page asks, never in the background; Running needs launchd's own process alone on the port, on 127.0.0.1, and the right health answer; a copy started elsewhere is Port in use. The update mark comes with the installed commit and the newest one known on this Mac",
-    "Only a loopback address for an app on this Mac; a website needs https. The row the page shows (src/app-row.ts) holds every field F-265-T04 to F-265-T07 need. The stand-in app is in test/fixtures/stand-in-app; tests first"
+    "Only a loopback address for an app on this Mac; a website needs https. The row the page shows (src/app-row.ts) holds every field F-265-T04 to F-265-T07 need. The stand-in app is in test/fixtures/stand-in-app; tests first",
+    "2026-12-23, closed (closing sweep): #2410, #2435 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-265-T02"
@@ -40,7 +41,7 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.25 h agent",
+    "estimate": "0 remaining",
     "basis": "Re-estimated 2026-12-22 at agent speed, 1.5 h before: the stand-in app moved here from F-265-T02, and the contract added the launchd file checks and the port owner question. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0,

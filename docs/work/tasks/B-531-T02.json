@@ -4,11 +4,12 @@
   "parent": "B-531",
   "title": "A root migration interrupted on another NERV version says to resume with the version that made the plan",
   "goal": "A root migration interrupted on another NERV version says to resume with the version that made the plan",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: apply --resume of an intact plan made by another version is refused, and the message says to resume with the version that made the plan, or to make a new plan when it was not applied yet; a changed plan keeps 'differs from the reviewed digest'; what is accepted does not change",
     "docs/guides/kaji-and-nodes.md says the same",
-    "From the security review of #2377 (2026-12-22): the way out was tested there and works; nerv update refuses while a migration is held, so this needs a source changed by hand"
+    "From the security review of #2377 (2026-12-22): the way out was tested there and works; nerv update refuses while a migration is held, so this needs a source changed by hand",
+    "2026-12-23, closed (closing sweep): #2384 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-531-T01"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

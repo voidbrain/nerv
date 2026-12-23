@@ -4,13 +4,14 @@
   "parent": "B-444",
   "title": "Failing test first: two processes opening the same new database at once can fail (duplicate column, database is locked)",
   "goal": "Two processes can open one new database at once, and both succeed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Measured on main's Store on 2026-12-22 (macOS): two processes opening the same new database at once, 12 rounds: 1 of 24 openings failed with 'duplicate column name: receipt' (src/delivery-state.ts); on the B-444-T11 branch before its transaction, 1 of 24 failed with 'duplicate column name: tainted' (src/memory.ts). Each reads table_info, then runs ALTER TABLE outside a transaction; src/store.ts does the same for events.v and push_subscriptions.device_id. The process that loses cannot open its database and a new start works. A failing test first, as B-444-T11's in test/startup-tables.test.ts, for each such column; then one write transaction around the look and the ALTER",
     "The review of B-444-T11 (2026-12-22, macOS): two processes opening a new database failed 4 of 168 openings on main and 4 of 168 on the branch. The same race also gives 'database is locked' at the switch to WAL (src/store.ts, on both) and once 'vtable constructor failed: episodes_fts' (src/memory.ts, on main), so a transaction around each ALTER may not cure all of it: cover the whole first opening",
     "2026-12-23, the columns (queue job, #2467): a failing test first per column in test/startup-tables.test.ts (delivery_channels.receipt and attempt_at, episodes.tainted and forgotten, events.v, push_subscriptions.device_id): a second connection adds the column between the look and the ALTER. Fix: the look and the ALTER are one write transaction (src/store.ts, src/memory.ts, src/delivery-state.ts)",
     "2026-12-23, the lock, measured (macOS, two processes): with the columns fixed, 36 of 120 openings still failed, every one at PRAGMA journal_mode=WAL (src/store.ts) and at once: SQLite does not use the busy timeout there. Plain SQLite: 27 of 200 fail with the timeout set, 0 of 200 when the switch is tried again. Fix: the switch is tried again for up to 5 s, the connection's own limit. Failing tests first, with real processes: one holds the new database's write lock, and two open 20 new databases together",
-    "2026-12-23, 'vtable constructor failed: episodes_fts': 1 of 400 openings after that fix. The look at the summaries index and its filling (src/memory.ts) are now one write transaction, failing test first. After all three: 0 of 1000 openings failed (before: main 47 of 200, the columns alone 39 of 200, both by the review of #2467)"
+    "2026-12-23, 'vtable constructor failed: episodes_fts': 1 of 400 openings after that fix. The look at the summaries index and its filling (src/memory.ts) are now one write transaction, failing test first. After all three: 0 of 1000 openings failed (before: main 47 of 200, the columns alone 39 of 200, both by the review of #2467)",
+    "2026-12-23, closed (closing sweep): #2467 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

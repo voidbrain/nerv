@@ -4,11 +4,12 @@
   "parent": "B-554",
   "title": "The native pairing fixture starts again, and native.yml stops with its error when it does not",
   "goal": "The native pairing fixture starts again, and native.yml stops with its error when it does not",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test on every platform's normal run, committed failing first: the fixture starts, has its card and writes both invitations of a listening port",
     "native.yml's own step, run with a fixture that stops, fails with an error that names it, before any Swift test",
-    "The Swift tests pass against the repaired fixture with no change in src or native"
+    "The Swift tests pass against the repaired fixture with no change in src or native",
+    "2026-12-23, closed (closing sweep): #2441 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,7 +33,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0

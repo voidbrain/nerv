@@ -4,10 +4,11 @@
   "parent": "B-441",
   "title": "Re-run a known flaky check once",
   "goal": "Re-run a known flaky check once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a PR check that failed on a test listed as a known flake (B-444, B-459 and the like, read from the records) is re-run once, never twice; one line in the queue log and the message",
-    "Owner 2026-12-19 in chat: \"ok\": NERV re-runs a known flaky check once by itself, with no approval card; never twice"
+    "Owner 2026-12-19 in chat: \"ok\": NERV re-runs a known flaky check once by itself, with no approval card; never twice",
+    "2026-12-23, closed (closing sweep): #2242 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

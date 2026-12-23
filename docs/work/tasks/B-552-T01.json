@@ -4,7 +4,7 @@
   "parent": "B-552",
   "title": "Failing test first: a worker's approved action never runs twice when its result is not recorded",
   "goal": "Failing test first: a worker's approved action never runs twice when its result is not recorded",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing test first through the real Store with an invented outside effect: a worker-bound card is approved, the effect happens, its result is refused by the ledger; a second Approve runs nothing. The same for a worker's action its ballot grants (no card), on a resend of the same request.",
     "The approval and the used grant are committed before the action runs; the fence stays (a lease or authority that changed before the approval still rejects and runs nothing); a stop of NERV during the action never leaves a card that can run it again.",
@@ -12,7 +12,8 @@
     "A security review of the approval path before it lands.",
     "2026-12-22, implemented on fix/b-552-approved-once, on top of F-257-T01 (#2421, head ef170283); reproduced there first: a second Approve of a coding.push_pr card opened a second PR, both when the ledger refused the result and when the other base's receipt could not be written. No new state: the action is recorded as action.failed, which F-257-T01's retry already reads as a possible repeat, and the other base gets the existing outcome 'uncertain'. The fence, the approval and its used grant are one transaction, and the action runs after it; the same for another base's action without a card and for one the sending base approved (F-121-T09). A resend of a request without a card never ran twice before either: its claim was already committed, so it answered 'uncertain'. When NERV stops during the action, the card stays approved and used, so nothing runs it again.",
     "Review: aac96182005163d5c, 2026-12-22: APPROVE at dd7d6c702b0c53d83464826c9d27eb046ee4b1e1. Added after it (test failing first): when NERV stopped while an approved action ran, a resend answers 'uncertain', not that a card waits; while the action still runs here it goes on answering 'waiting', so the other base does not miss the result. The job keeps the base's one resource until the owner releases it, as every uncertain job does (WorkerJobs.claim). Also a test of the approval another base sends along (F-121-T09): stored before the printer is reached, and used once.",
-    "The message for an uncertain result says how to free the base: nerv workers pending, then nerv workers release ID --confirmed-stopped --reason, in English and Italian (test failing first)."
+    "The message for an uncertain result says how to free the base: nerv workers pending, then nerv workers release ID --confirmed-stopped --reason, in English and Italian (test failing first).",
+    "2026-12-23, closed (closing sweep): #2421 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-257-T01"
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

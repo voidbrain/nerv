@@ -4,13 +4,14 @@
   "parent": "B-516",
   "title": "A queue whose repository another queue took in the same moment waits, instead of recording a failed job",
   "goal": "Two queues that start at the same moment in one repository: one runs, the other waits for it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first, across two queues and one repository: both read the repository as free, both start; one job runs, and the other queue waits with the cause repo-held. It gets no failed job row, spends no retry and is not Stuck, and it starts the step once the first job ends.",
     "In startQueueStep (src/queue-start.ts) a held repository is refused inside the transaction, before the claim, as a drain is since B-502-T01. A start that still loses the lock after its claim (EvaLockedError) takes the claim back.",
     "An uncertain job that holds the repository still waits for the owner, as today.",
     "F-239-T02 (up to three jobs in a repository) keeps this rule for a repository at its limit.",
-    "2026-12-22, implemented: test/queue-same-repo.test.ts and test/queue-start-step.test.ts, failing first. A held repository is refused before the claim, and a start that loses the lock after its claim takes the claim back; the queue then waits with the cause repo-held and starts the step when the job ends. The supervisor asks again before a start whether the repository is free."
+    "2026-12-22, implemented: test/queue-same-repo.test.ts and test/queue-start-step.test.ts, failing first. A held repository is refused before the claim, and a start that loses the lock after its claim takes the claim back; the queue then waits with the cause repo-held and starts the step when the job ends. The supervisor asks again before a start whether the repository is free.",
+    "2026-12-23, closed (closing sweep): #2422, #2459 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,7 +36,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0
