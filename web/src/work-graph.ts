@@ -2087,6 +2087,10 @@ function readRiverLines(): boolean {
       z-index: 0;
       pointer-events: none;
     }
+    /* The tip of a head's fold button is above the cards and the folded column's dashed card. */
+    .wg-head:is(:hover, :focus-within) {
+      z-index: 5;
+    }
     .wg-head-text {
       display: block;
       padding: 2px 4px;
