@@ -4,16 +4,20 @@
   "parent": "B-436",
   "title": "A page whose read times out after 5 seconds shows the raw error instead of waiting and trying again",
   "goal": "A page whose read times out after 5 seconds shows the raw error instead of waiting and trying again",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Found with B-436-T06, 2026-12-22: a read the service gives up on after 5000 ms (-32001) still reaches the page as 'The service answered (400): nervous … timed out after 5000 ms; outcome may be unknown.' A failing test first: a GET that times out is answered so that the page waits and tries again by itself, as B-436-T06 does for the full queue, with the same plain words in English and Italian. A write that times out is never repeated and still says that its outcome is not known. A read that keeps timing out says so after a while instead of waiting without an end."
+    "Found with B-436-T06, 2026-12-22: a read the service gives up on after 5000 ms (-32001) still reaches the page as 'The service answered (400): nervous … timed out after 5000 ms; outcome may be unknown.' A failing test first: a GET that times out is answered so that the page waits and tries again by itself, as B-436-T06 does for the full queue, with the same plain words in English and Italian. A write that times out is never repeated and still says that its outcome is not known. A read that keeps timing out says so after a while instead of waiting without an end.",
+    "2026-12-22, implemented on fix/b-436-t07-timed-out-read on top of B-436-T06, test failing first, the service and the page together: a GET that times out answers 503 with waiting and late; the page asks again up to five times (about a minute; about 90 s for the approvals, which the service itself asks for twice), then says 'NERV did not answer in time.' in place of the raw error; a write keeps its 400 and its 'outcome may be unknown'. That last line is in English only, as the other request errors of web/src/session.ts. src/server.ts is F-250-T01's claim: its agent (acbbce92074314d78) said yes on 2026-12-22 to exactly this change of makeServer's last catch.",
+    "Review by accaffddbb3f406e2, 2026-12-22, at e08e2ff04: CHANGES. A timed-out read keeps its place in the process, so asking again filled the queue by itself. Fixed, tests failing first: while a read is unanswered in the process, also after its caller timed out, the same read joins it (src/process-client.ts, a named list of reads), so a stalled process holds at most one place for each read; its place is not freed at the timeout. Writes never join and are sent once. The nervous process answers in order, so a joined answer is never older than a write already answered. Once a read was late, a full queue counts as a try too, so the read ends. The B-436-T01 retry follows the same rule, so its test's fake process now answers late instead of never; its assertions are unchanged."
   ],
   "dependsOn": [
     "B-436-T06"
   ],
   "resources": [
+    "src/process-client.ts",
     "src/server.ts",
     "web/src/session.ts",
+    "test/process-queue-full.test.ts",
     "test/live-feed.test.ts",
     "docs/work/tasks/B-436-T07.json"
   ],
@@ -35,7 +39,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2421,
+      "note": "joined with F-257-T01"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

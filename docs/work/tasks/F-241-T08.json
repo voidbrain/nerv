@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "F-241-T08",
+  "parent": "F-241",
+  "title": "A PR sent back draws its line on the River, with the review's first finding and who fixes it",
+  "goal": "A PR sent back draws its line on the River, with the review's first finding and who fixes it",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, one across the Landing zone's reader and the River: a PR is sent back when the newest \"Review verdict:\" comment by the repository's own account says CHANGES on its current head, or GitHub's reviewDecision asks for changes; an APPROVE on the head or a newer head ends it. Its reason is the verdict's first finding: one plain sentence, secrets hidden, cut at 200 characters, null when there is none. The red dashed line goes from the PR's lander card to the batch that has the PR's step now (docs/design/river-v2/return-lines-1440.png); \"nobody on it\" only as F-238-T08 says, never for something unread. The comments come with the PR list the Landing zone already reads: no further GitHub call."
+  ],
+  "dependsOn": [
+    "F-241-T01",
+    "F-241-T02"
+  ],
+  "resources": [
+    "src/queue-land.ts",
+    "src/step-landing.ts",
+    "src/landing-zone.ts",
+    "src/river-returns.ts",
+    "test/river-returns.test.ts",
+    "test/sent-back.test.ts",
+    "test/landing-zone.test.ts",
+    "docs/work/records/F-241.md",
+    "docs/work/tasks/F-241-T08.json",
+    "docs/work/tasks/F-238-T08.json",
+    "src/landing-board.ts",
+    "test/landing-board.test.ts",
+    "web/src/river-view.ts",
+    "web/src/forecast-store.ts",
+    "web/src/live-index-card.ts",
+    "test/workshop-river-returns.browser.mjs",
+    "test/fixtures/river-mock.mjs",
+    "docs/work/tasks/F-241-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2462
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

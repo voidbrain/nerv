@@ -44,15 +44,21 @@ export class RequestError extends Error {
   readonly status: number;
   /** B-436-T06: the service's queue was full and nothing was started: the same call can be made again. */
   readonly waits: boolean;
-  constructor(status: number, message: string, waits = false) {
+  /** B-436-T07: it waits because the service did not answer in time, not because its queue was full. */
+  readonly late: boolean;
+  constructor(status: number, message: string, waits = false, late = false) {
     super(message);
     this.status = status;
     this.waits = waits;
+    this.late = late;
   }
 }
 
 /** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
 export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
+
+/** B-436-T07: tries once a read was late: about a minute (5 s each and the pauses), 90 s where the service asks twice. */
+const MAX_LATE_READS = 5;
 
 export class Session {
   readonly token = signal('');
@@ -181,10 +187,14 @@ export class Session {
     this.waiting.set([...this.waitingReads.values()].some((w) => w.said));
   }
 
-  /** Asks again after 1 s, doubling up to 15 s, while the page is shown and for as long as this sign-in lasts. */
+  /**
+   * Asks again after 1 s, doubling up to 15 s, while the page is shown and for as long as this sign-in lasts. B-436-T07:
+   * a service that still does not answer in time after MAX_LATE_READS more reads is said to the page instead.
+   */
   private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
     const reads = this.waitingReads;
     const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, spread(ms))));
+    let late = 0;
     for (let ms = 1000; ; ms = Math.min(ms * 2, 15_000)) {
       // The caller marks this read as waiting before the first pause starts.
       await Promise.resolve();
@@ -195,6 +205,9 @@ export class Session {
         return await this.send(path, init);
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
+        // Once one was late the process may be stuck, and its queue full because of it: a full queue counts too.
+        if ((e.late || refused.late || late) && ++late === MAX_LATE_READS)
+          throw new RequestError(503, 'NERV did not answer in time.');
       }
     }
   }
@@ -216,6 +229,7 @@ export class Session {
         response.status,
         typeof message === 'string' && message ? message : 'Request failed',
         response.status === 503 && (data as { waiting?: unknown }).waiting === true,
+        (data as { late?: unknown }).late === true,
       );
     }
     return data;

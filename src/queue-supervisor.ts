@@ -8,7 +8,7 @@
  */
 import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import { batchBrief } from './batch-brief.ts';
+import { jobBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
 import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
@@ -1559,7 +1559,7 @@ export class QueueSupervisor {
       batch: b.batch,
       frozen: b.frozen,
       template: QUEUE_PROMPT,
-      brief: batchBrief(b),
+      brief: jobBrief(b),
       steps: b.steps
         .filter((s) => s.state === 'open')
         .map((s) => {
@@ -1828,6 +1828,10 @@ export class QueueSupervisor {
       if (reply.state === 'running') {
         st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
         st.wait = null;
+      } else if (reply.state === 'held') {
+        // B-516-T05: another queue took the repository in the same moment.
+        st.wait = this.words.busy(entry.repo);
+        st.causes = ['repo-held'];
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
