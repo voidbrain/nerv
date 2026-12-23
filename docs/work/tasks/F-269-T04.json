@@ -6,10 +6,10 @@
   "goal": "A hostile page can neither choose an address nor start an action",
   "status": "planned",
   "acceptance": [
-    "docs/decisions/web-page-reading.md: the address stands letter by letter in the message the owner has just sent; one from a page, mail, picture, saved fact or earlier answer, or one changed by a letter, is refused",
-    "A failing test first: after web.read the gate refuses every other tool in that request, a card too; the request is untrusted (tainted), its text goes to no cloud model and into no saved fact",
+    "docs/decisions/web-page-reading.md: the whole address equals one in the message the owner has just typed; a part, a longer one, one in a forwarded message, one from a page, mail, picture, saved fact or earlier answer, or one changed by a letter, is refused",
+    "A failing test first: after web.read the gate refuses every other tool in that request, a card too; the request is untrusted (tainted), its text goes to no cloud model, whatever tool-results-tainted says, and into no saved fact; in the next message a change inside NERV waits for the card (B-585-T03, not on main yet, so no formal dependency until it is)",
     "Links in the answer are plain text and nothing in it loads by itself, on the dashboard and on Telegram",
-    "The ledger has site and path without what follows ? or #, size, time and result, never the text; replies in Italian and English"
+    "The ledger has site and path without what follows ? or #, size, time and outcome, never the text, which action.done keeps for every tool today; a test searches ledger, logs and summaries for a sentence of the page; replies in Italian and English"
   ],
   "dependsOn": [
     "F-269-T03"
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed, after the security review. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2.5
+    "agentHours": 3
   },
   "category": "code",
   "prs": [],

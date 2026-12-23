@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"we talked about browser in nerv, useful for printscreen i think\"",
-    "Section 10 of docs/decisions/coding-preview-window.md: the browser captures NERV's own tab after its own question, cropped to the frame before the image is drawn; another tab, a window or the screen gives no picture and says so; no button where the browser cannot crop",
+    "Section 10 of docs/decisions/coding-preview-window.md: the browser captures NERV's own tab after its own question, restricted to the frame (restrictTo) before the image is drawn, so nothing that lies over the frame is in it; another tab, a window or the screen gives no picture and says so; no button where the browser cannot do that",
     "Nothing is saved before Keep. Then one PNG of at most 5 MB in NERV's data folder, deleted after 7 days or with its job, or at once with Delete; the ledger has job, size and checksum, never the image",
     "A failing test first: the kept image is the one the owner saw, byte for byte; a wrong type or size is refused; the 7 days; no tool, job, message or other base can ask for a picture",
     "Compared with docs/design/F-174-T36/buttons-1440.png side by side; English and Italian, axe",

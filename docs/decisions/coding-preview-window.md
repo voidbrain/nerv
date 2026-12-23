@@ -14,8 +14,10 @@ Pictures: [a job beside its page](../design/F-174-T36/README.md), approved;
 - A Preview window shows the page a coding job is working on, next to its code. You change nothing: it is there when the
   job, or a terminal in NERV, runs a page on this Mac.
 - You pick from a list. There is no address to type, and it is not a browser: for the web you use your own.
-- The page in it is code nobody has read yet, so NERV keeps it in a box. It cannot see NERV, your sign-in, your other
-  apps or the internet. A page that needs the internet shows with holes, and the window says so.
+- The page in it is code nobody has read yet, so NERV keeps it in a box. It cannot see NERV, your sign-in or your other
+  apps, and it loads nothing from the internet: a page that needs it shows with holes, and the window says so.
+- **One way out stays open.** A hostile page can still send what it knows, such as the project's text, out through the
+  browser's video-call channel (WebRTC). Chrome gives NERV no way to close it for one page (section 4).
 - It works on the Mac only. On the phone the window says so.
 - When the job or the terminal ends, the preview closes with it.
 - Your own apps (Clay, Hobo and the others) keep opening in their own tab, as on the Apps page. They can come into this
@@ -46,8 +48,9 @@ terminal.
 - Never offered: NERV's own ports as configured, the fixed ports of the app contract, the port of a registered app, and a
   port below 1024.
 - With several ports the owner picks: "Port 5173, node, in the job F-900-T02".
-- The check is made again for each new connection. If another process has the port, the connection is refused and the
-  preview closes.
+- NERV makes this check, not the door: when the window opens, and again for each new connection the door asks about. If
+  another process has the port, the connection is refused and the preview closes.
+- The check covers address and port. A process of the job on 127.0.0.1:5173 says nothing about another one on [::1]:5173.
 
 ## 3. The box
 
@@ -58,15 +61,25 @@ would gain what the job's sandbox denies: the owner's browser, with the internet
 
 **The door** is a small process of its own, started by NERV when the first preview opens and ended with the last.
 
-- It listens on one fixed port of 127.0.0.1 and connects only to the ports NERV gave it. It has its own sandbox: no files,
-  no outside network. It holds no NERV token and never asks NERV anything.
-- Each opening gets a random name, 128 bits, under `nerv-preview.localhost`. The name is the page's origin, so it shares
-  no storage with NERV (another host and another port), with an app or with an earlier preview. It ends with the window.
+- It listens on one fixed port, on 127.0.0.1 **and** on [::1]: with only one of them, another program could take the
+  other and be shown in the frame without any policy. If either is taken, there is no preview, and the window says which
+  program has the port. NERV opens a frame only after its own child process has reported both, and closes it when that
+  process ends.
+- It connects only to the address and port NERV gave it. It has its own sandbox: no files, no outside network. It holds no
+  NERV token. Names, ports and the one question "does this port still belong to the job?" go through a private pipe
+  between NERV and its child, never through a local port.
+- Each opening gets a random name, 128 bits, directly under `localhost`: `nerv-preview-<random>.localhost`. The name is
+  the page's origin, so it shares no storage with NERV (another host and another port), with an app or with another
+  preview. A shared parent such as `nerv-preview.localhost` would let two previews share cookies. It ends with the window.
 - It answers only a request with a living name as `Host`, and only for a frame: a request for a whole tab
   (`Sec-Fetch-Dest: document`) is refused, so that the page never runs outside the frame.
-- It adds this policy to every answer, beside the server's own, so both apply: everything from `'self'` only (scripts,
-  styles and pictures also inline, `data:` or `blob:`), `connect-src 'self'`, `form-action 'self'`, `frame-src 'self'`,
-  `object-src 'none'`, `webrtc 'block'`, and `frame-ancestors` with NERV's local address alone.
+- Of the server's answer it passes only a short list of headers: type, length, encoding, caching, language, `Location`
+  (rewritten or refused) and `Set-Cookie` without `Domain`. Everything else is dropped, above all the server's own
+  `Content-Security-Policy`, `Report-To`, `Reporting-Endpoints`, `NEL` and `Link`: with `report-uri` the browser posted
+  text of the page's choice to another local port.
+- It adds its own policy, the only one, to every answer: everything from `'self'` only (scripts, styles and pictures also
+  inline, `data:` or `blob:`), `connect-src 'self'`, `form-action 'self'`, `frame-src 'self'`, `object-src 'none'`,
+  `webrtc 'block'`, `frame-ancestors` with NERV's local address alone, and no address for reports.
 - It passes web sockets to the same port (the page reloads itself after a change), follows no redirect itself, and
   rewrites one only when it points to that same server. It refuses service workers and turns DNS prefetch off.
 
@@ -75,7 +88,8 @@ camera, microphone, position, clipboard, full screen and the rest, and no referr
 dialogs, no change of the NERV page around it. `allow-same-origin` is safe only because the origin is never NERV's own; dev
 servers need it for their script modules and storage. A test fails if the two are ever equal.
 
-**NERV's page** gets one new line in its policy: `frame-src` with the door's names and nothing else. The browser applies it
+**NERV's page** gets one new line in its policy: `frame-src http://*.localhost:<the door's port>` and nothing else. That is
+why the door must hold the port on both addresses. The browser applies it
 also when the page in the frame tries to go elsewhere, or is redirected. `frame-ancestors 'none'` stays, so NERV itself is
 never in a frame. NERV sends the frame no message and listens to none.
 
@@ -89,9 +103,23 @@ outside the frame. Sign-in, approvals and questions never show in a window like 
 | NERV's API | `connect-src 'self'`. Without it: NERV's token travels in a header the page does not have, NERV gives other origins no right to read, and refuses form posts to its sign-in |
 | NERV's sign-in and storage | Another origin. NERV uses no cookie, which matters: browsers send cookies to every port of a host |
 | The owner's apps and other local ports | The door's policy for the page, `frame-src` for the frame, and the door's own list |
-| The internet | The same policy. This is also what keeps the job from sending out, through the owner's browser, what its sandbox keeps in |
+| The internet, to load or send | The same policy, **but for WebRTC**, below |
 | Files, camera, clipboard, notifications | The frame's rights |
 | The owner's other devices | Local only; the door is never served on Tailscale |
+
+**What stays open: WebRTC.** The review tried it in Chrome 159: with `webrtc 'block'` a packet still reached a listener
+outside the page. So a hostile page can send out what it holds: the project's files that its server serves, and what the
+owner types into it. It gains nothing of NERV, the sign-in or the other apps.
+
+| Other way to close it | Why it does not |
+|---|---|
+| The door adds a script that removes the function | The page gets a fresh one from an empty frame it makes itself |
+| No scripts in the frame | Then no modern page works |
+| A setting of the owner's Chrome | It would change video calls on every site he uses |
+| A second Chrome of NERV's own, started without that channel | Works by its documentation, not tried; no longer a window on the Coding page, and a design of its own |
+
+So the choice is the owner's (F-174-T62): accept it and say so on the window, or wait for the second Chrome. The policy line
+stays, for browsers that learn it. Until his answer the door is not built.
 
 The dev server itself is not in this table. It is a process of the job or terminal and reaches what that already can; the
 app contract names those limits (a Claude job can reach local ports). The preview adds nothing to them.
@@ -120,8 +148,10 @@ Each is a test with an invented hostile dev server, in a real browser. It has to
 
 1. The page asks NERV's API, reads its answer, or posts a form to it.
 2. The page reads NERV's storage, or `window.parent`.
-3. The page asks a second local server, by fetch, picture, form, web socket and frame.
-4. The page sends data to an outside address: fetch, picture, beacon, form, style, prefetch, DNS prefetch, WebRTC.
+3. The page asks a second local server, by fetch, picture, form, web socket and frame, and by its server's `report-uri`,
+   `Report-To` and `Link` headers.
+4. The page sends data to an outside address: fetch, picture, beacon, form, style, prefetch, DNS prefetch, preconnect. The
+   WebRTC case is kept as a test of what is known: it passes today, and turning red means a browser closed it.
 5. The page moves its own frame to NERV, to an app or to a website, by script, link, `<meta>` and a server redirect.
 6. The page moves or closes the NERV page around it, opens a window, or starts a download.
 7. The page takes the keyboard while the owner types in a terminal next to it. The browser may allow that, so NERV's page
@@ -130,10 +160,13 @@ Each is a test with an invented hostile dev server, in a real browser. It has to
 9. The page's address is opened as a whole tab, during the preview and after it.
 10. The job's server ends and another process takes its port, also between the check and the connection.
 11. The job prints or writes "preview at 127.0.0.1:4317", or listens as a process that is not the job's.
-12. The server sends its own weaker policy, removes the door's, or sets a cookie for `localhost`.
+12. The server sends its own weaker policy, removes the door's, or sets a cookie for `localhost`; one preview reads the
+    cookies of another.
 13. The page registers a service worker, and a new preview opens after it.
 14. The page draws a NERV sign-in or approval. No test proves this one; the title bar and the rule in section 3 answer it.
 15. A server that answers without end, or opens thousands of connections: the door has limits, and NERV stays quick.
+16. The door's port is taken on 127.0.0.1, on [::1] or on both, before the start and after the door has ended: no frame.
+17. Another process listens on the job's port at the other address, 127.0.0.1 or [::1].
 
 ## 8. What is not known yet
 
@@ -141,8 +174,8 @@ To try first, with a throwaway page, before the rest is built:
 
 - Safari with names under `localhost`, and with `connect-src 'self'` for web sockets. If the names do not work there, the
   preview is for Chrome only, and says so.
-- `webrtc 'block'`: known in Chrome's engine only. Where it is missing, WebRTC is a way out, and the review decides whether
-  that browser gets a preview.
+- Whether `<link rel="preconnect">` reaches an address the policy refuses. If it does, it belongs to the owner's choice
+  about WebRTC.
 - Whether taking the focus back is quick enough that no key reaches the frame.
 - Angular's and Vite's dev servers behind the door: `Host` check, reload after a change, addresses written out in full.
 
@@ -152,7 +185,8 @@ To try first, with a throwaway page, before the rest is built:
 |---|---|---|
 | Security review of this page, and its changes (F-174-T36) | 0.75 | |
 | The trial of section 8, answers written here (F-174-T52) | 1 | F-174-T36 |
-| The door, how it learns the port, its sandbox, attacks 3 to 5 and 8 to 15 (F-174-T53) | 4.5 | F-174-T52 |
+| The owner's choice about WebRTC (F-174-T62) | 0.25 owner | F-174-T36 |
+| The door, how it learns the port, its sandbox, attacks 3 to 5 and 8 to 17 (F-174-T53) | 5 | F-174-T52, F-174-T62 |
 | The window: list, title bar, words, phone, the end; attacks 1, 2, 6, 7 (F-174-T54) | 2.5 | F-174-T53, windows (F-174-T03) |
 | A NERV terminal as a source (F-174-T55) | 0.5 | F-174-T54, terminals (F-174-T02) and their guard (F-174-T29) |
 | Security review of the code, and its fixes (F-174-T56) | 1 | F-174-T54 |
@@ -167,16 +201,18 @@ F-234-T01 (MCP App pages in chat) meets the same questions: one frame part and o
 The owner, 2026-12-23: "we talked about browser in nerv, useful for printscreen i think."
 
 **In plain words.** A button on the Preview window, "Take a picture". Chrome asks each time whether NERV may capture this
-tab; you say yes. You see the picture first. Then you give it to the agent, or throw it away. Nothing leaves before that.
+tab; you say yes. You see the picture first. Then you give it to the agent, or throw it away. NERV sends nothing before
+that.
 
-**How it is taken.** NERV's page asks the browser to capture its own tab (`getDisplayMedia` with `preferCurrentTab`), crops
-the capture to the frame's box (`CropTarget`, `cropTo`), draws one image, and stops the capture at once.
+**How it is taken.** NERV's page asks the browser to capture its own tab (`getDisplayMedia` with `preferCurrentTab`),
+restricts the capture to the frame's box (`RestrictionTarget`, `restrictTo`), draws one image, and stops the capture at
+once. A plain crop (`CropTarget`) would also show what lies over the frame, such as a NERV notice or a card.
 
-- The crop works only on the page's own tab. If the owner picks another tab, a window or the screen, it fails, and NERV
-  takes no picture and says so. The image is drawn only after the crop, never cut out of a full picture afterwards.
+- The restriction works only on the page's own tab. If the owner picks another tab, a window or the screen, it fails, and NERV
+  takes no picture and says so. The image is drawn only after it holds, never cut out of a full picture afterwards.
 - It shows what the owner sees, after his clicks in the page.
 - The page in the frame takes no part. NERV still sends the frame no message and listens to none.
-- Chrome only. In a browser without `CropTarget` there is no button. On the phone there is no preview, so no button.
+- Chrome only. In a browser without `RestrictionTarget` there is no button. On the phone there is no preview, so no button.
 
 Tried on 2026-12-23 in Chrome for Testing 159 with two throwaway pages: a frame with section 3's sandbox under a
 `nerv-preview.localhost` name, inside a page of another colour. The image held the frame and no pixel of that colour.
@@ -230,5 +266,7 @@ picture says "push now" leads to no action.
 ## Questions for the owner
 
 1. After the picture: build it as described? **Answered** 2026-12-23: "ok", for the window as drawn and the two buttons.
-2. A page that loads fonts, maps or data from the internet shows with holes in the first version. Is that good enough to be
+2. WebRTC stays open for a hostile page (section 4): accept that, with the words on the window, or wait for a second Chrome?
+   Recommended: accept. You open a preview by your own press, for your own projects, and it reaches nothing of NERV.
+3. A page that loads fonts, maps or data from the internet shows with holes in the first version. Is that good enough to be
    useful? The other choice is a list of allowed addresses per project, which you would keep. Recommended: start without.

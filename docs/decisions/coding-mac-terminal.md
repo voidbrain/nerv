@@ -22,6 +22,10 @@ review in a fresh context comes first.
 - No command is passed, prepared or copied. A file is refused: Terminal would run one that ends in `.command`.
 - In `~/.nerv-app` and the main checkouts NERV's terminals are read-only, and the Mac's Terminal is not. There the button
   asks once: "This window can change files here."
+- **Git settings of the folder.** Many prompts run `git status`, and Git then starts programs that the folder's own
+  settings name (`core.fsmonitor`, `filter.*`). An agent in the guard may have written them, and the Mac's Terminal would run
+  them without a guard. So NERV first reads the folder's own settings, without running them (`git config --list
+  --show-scope`). When they name a program, or include another file, it does not open and shows which setting it is.
 - A route of its own, outside the terminals' guard and their process.
 
 ## Who may press it
@@ -35,21 +39,24 @@ review in a fresh context comes first.
 | Misato, a pilot, a job, a queue, a message, another base | There is no tool for it |
 | An agent in a NERV terminal | It has no session: the guard closes NERV's data folder |
 | A page in the Preview window | Its policy lets it ask only its own server |
+| `browser.click`, which presses buttons on a page the owner allowed | It refuses NERV's own pages, under every name they have, also when they are on the allowed list |
 
 The caller's network address proves nothing: behind Tailscale's proxy every request comes from this Mac
 (`src/server.ts`). The name the page was opened with is therefore checked together with the kind of sign-in. A name can be
 forged by a program, so the sign-in is the real lock.
 
 **What is left.** Someone with the owner's open dashboard on the Mac can open an empty Terminal window. He sits at the Mac
-and could do that anyway. Agents he later starts in that window have no guard; NERV cannot prevent that.
+and could do that anyway. Agents he later starts in that window have no guard; NERV cannot prevent that. Settings an agent writes after the check, and
+other files a shell set up by the owner reads in a folder (`.envrc` and the like), are not covered by it.
 
 **Ledger.** Opened, with folder and time. Nothing after that.
 
 ## Tests
 
 A paired phone, the Tailscale name, the admin token and a foreign `Origin` are refused; an unknown or ended terminal, a
-folder that has gone, a link that points elsewhere and a file are refused; a folder with spaces, quotes and a leading dash
-opens as one folder; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
+folder that has gone, a link that points elsewhere and a file are refused; a folder with spaces, quotes, a line break, a
+leading dash or a name ending in `.command` opens as one folder or is refused, and nothing in it runs; a folder whose Git
+settings name a program is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
 
 ## Other ways
 

@@ -6,7 +6,7 @@
   "goal": "The box holds in the code, not only in the design",
   "status": "planned",
   "acceptance": [
-    "A reviewer who built none of it tries the 15 attacks of section 7 on the merged state and posts the verdict with the commit; each finding is fixed or recorded",
+    "A reviewer who built none of it tries the 17 attacks of section 7 on the merged state and posts the verdict with the commit; each finding is fixed or recorded",
     "The preview is switched on only after an approval"
   ],
   "dependsOn": [
