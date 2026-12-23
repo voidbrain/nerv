@@ -7,7 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "In all four classes a signal to a process outside is refused, a job still ends its own children, and the time limit still ends a job with all its children.",
-    "2026-12-23, implemented: the macOS profile refuses signals to anything outside the job's sandbox. The four signal tests failed before the fix; the four time-limit tests passed before it. To run after the fix on macOS before this lands, since Linux skips them."
+    "2026-12-23, implemented: the macOS profile refuses signals to anything outside the job's sandbox. The four signal tests failed before the fix; the four time-limit tests passed before it. With the fix, on a Mac at 2dd9dc642: all 38 tests of the EVA classes, the EVA-03 gate, the job user (with stand-in programs) and the runner pass, none skipped."
   ],
   "dependsOn": [],
   "resources": [
