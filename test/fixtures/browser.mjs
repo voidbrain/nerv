@@ -13,7 +13,8 @@ process.once('exit',()=>rmSync(usageStore,{recursive:true,force:true}));
 export async function browser(work){
  const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
  if(!chrome)throw Error('Chrome/Chromium required');
- const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-features=MacAppCodeSignClone',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ // F-265-T05: Chrome gives a hidden page's process a low priority; on a busy machine it then took 13 s for each step.
+ const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-features=MacAppCodeSignClone','--disable-renderer-backgrounding',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
  let ws,serial=0;const pending=new Map(),errors=[],network=[],handlers=[];
  try{
   const endpoint=await new Promise((done,fail)=>{let log='';const timer=setTimeout(()=>fail(Error('Chrome startup timeout: '+log)),45000);child.once('error',e=>{clearTimeout(timer);fail(e);});child.once('exit',code=>{clearTimeout(timer);fail(Error('Chrome exited: '+code));});child.stderr.on('data',part=>{log=(log+part).slice(-2000);const match=/DevTools listening on (ws:\/\/\S+)/.exec(log);if(match){clearTimeout(timer);done(match[1]);}});});
