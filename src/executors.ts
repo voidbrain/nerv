@@ -1,4 +1,5 @@
 import type { Tool, Trust } from './policy.ts';
+import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
@@ -164,27 +165,43 @@ export interface ReminderBackend {
   ): { id: string };
 }
 /** A sortie's trust, for a rule that judges a result by the sorties it names. */
-type TrustOf = (sortieId: string) => Trust;
+type TrustOf = (id: string) => Trust;
+/** What a result's trust depends on: the requests it names and the saved documents it holds (B-585). */
+interface Trusts {
+  sortie: TrustOf;
+  document: TrustOf;
+}
 const anyTainted = (ids: (string | undefined)[], trustOf: TrustOf): Trust =>
   ids.some((id) => !!id && trustOf(id) === 'tainted') ? 'tainted' : 'trusted';
 /**
  * The built-in tools whose result src/store-sorties.ts judges by what it holds, and how. B-413-T01: another base's
  * answer for one cannot be judged here (its facts and sorties are there), so it taints the sortie (TAINTED_BY_CONTENT).
  */
-export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trustOf: TrustOf) => Trust>> = {
+export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trusts: Trusts) => Trust>> = {
   'memory.recall': (result) => ((result as { tainted: boolean }[]).some((f) => f.tainted) ? 'tainted' : 'trusted'),
   // Reminder text predates per-item provenance; treat recalled stored text conservatively.
   'reminders.list': () => 'tainted',
-  'sorties.explain': (result, trustOf) => {
+  'sorties.explain': (result, { sortie }) => {
     const res = result as { id?: string } | { id: string }[];
-    return anyTainted(Array.isArray(res) ? res.map((s) => s.id) : [res.id], trustOf);
+    return anyTainted(Array.isArray(res) ? res.map((s) => s.id) : [res.id], sortie);
   },
-  'approvals.list': (result, trustOf) => {
+  'approvals.list': (result, { sortie }) => {
     const res = result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
-    return anyTainted([...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)], trustOf);
+    return anyTainted([...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)], sortie);
   },
+  // B-585: saved FPV notes cite a page or a manual, and one is read without a card: an answer that cites one is outside text.
+  'fpv.wiring_answer': (result) => ((result as { citations: string[] }).citations.length ? 'tainted' : 'trusted'),
+  // B-585: a document saved from a mail or a page brings its text back in any later conversation.
+  ...Object.fromEntries(
+    Object.entries(DOCUMENTS_IN).map(([tool, ids]) => [
+      tool,
+      (result: unknown, { document }: Trusts) => anyTainted(ids(result), document),
+    ]),
+  ),
 };
-export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set(Object.keys(CONTENT_TRUST));
+/** B-585: tools that return text the owner stored: his own here, but another base's answer does not say who wrote it. */
+const STORED_TEXT = ['lists.show', 'batteries.list', 'batteries.due', 'batteries.chat', 'fleet.chat'];
+export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set([...Object.keys(CONTENT_TRUST), ...STORED_TEXT]);
 /** Review of #1749: the tools whose error can carry GitHub's text (gh's or git's stderr, a branch name); it taints. */
 export const ERROR_FROM_GITHUB: ReadonlySet<string> = new Set([
   'coding.push_pr',
@@ -1636,6 +1653,7 @@ function executeRaw(
           ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         },
         'misato',
+        context.tainted ? context.sortieId : undefined,
       );
       if (!edited) throw new Error(`No active saved document with id ${id}.`);
       return { id: edited.id, title: edited.title, category: edited.category, body: edited.body };
@@ -1901,9 +1919,9 @@ function executeRaw(
       return out;
     }
     case 'coding.stop_job': {
-      only(args, ['jobId']);
+      only(args, ['jobId', 'runId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.stop(text(args, 'jobId'));
+      return backend.codingJobs.stop(text(args, 'jobId'), args.runId === undefined ? undefined : text(args, 'runId'));
     }
     case 'coding.followup_job': {
       only(args, ['jobId', 'prompt']);

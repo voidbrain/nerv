@@ -30,6 +30,7 @@ import {
 import { renderService } from '../src/service.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import { nervUpdate } from '../src/nerv-update.ts';
+import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
 
 const supported = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
 
@@ -89,7 +90,7 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
         base: { id: 'LINUX-01' },
         build: { commit: execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() },
         database: { quick_check: 'ok' },
-        processes: { nervous: nervousPid ?? process.pid, brain: process.pid, brainAlive: true },
+        processes: { nervous: nervousPid ?? serviceProc?.pid, brain: process.pid, brainAlive: true },
         models: {},
       }),
     );
@@ -659,3 +660,19 @@ for (const changed of [false, true])
       }
     },
   );
+
+test(
+  'B-589-T02: an uncertain update is confirmed through the Linux adapter, for the same process only',
+  supported,
+  async () => {
+    const env = await makeLinuxEnv();
+    try {
+      env.setNervousPid(9999998);
+      const plan = await planService(env.host, 'install');
+      assert.equal((await applyService(env.host, plan, plan.digest)).state, 'completed');
+      await confirmsOnlyTheSameProcess(env.host, env.setNervousPid);
+    } finally {
+      await env.close();
+    }
+  },
+);

@@ -1,3 +1,4 @@
+import { oneLine } from './outside-text.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
 import type { StoreApi } from './runtime.ts';
@@ -270,23 +271,49 @@ function peerLine(verdicts: { seat: string; vote: string; shadow?: boolean }[] |
     `Other bases: ${peers.map((v) => `${v.seat.slice(6)} ${v.vote === 'approve' ? '✓' : v.vote === 'reject' ? '✗' : '·'}${v.shadow ? ' (shadow)' : ''}`).join(', ')}`,
   ];
 }
+/**
+ * A card's arguments. After outside text (`whole`) all of them, since what the owner approves counts as his own
+ * afterwards (B-585); only a saved document's body is cut then, for a document keeps where its text came from. Any
+ * other card stays one message. A cut says how much is not shown.
+ */
+function shownArgs(tool: string, args: Record<string, unknown>, whole: boolean): string {
+  const cut = (text: string, max: number) =>
+    text.length > max ? `${text.slice(0, max)}… (+${text.length - max} characters)` : text;
+  const document = /^docs\.(save|edit)$/.test(tool) && typeof args.body === 'string';
+  const text = JSON.stringify(document ? { ...args, body: cut(args.body as string, 200) } : args);
+  return (whole ? text : cut(text, 2400)).replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, ' ');
+}
+/** The most Telegram and the main base take in one message, with room for what they put in front. */
+const PAGE = 3300;
+/** A card's text as the messages to send, each but a lone one headed by its number. */
+export function pages(text: string): string[] {
+  if (text.length <= PAGE) return [text];
+  const parts: string[] = [];
+  for (let at = 0; at < text.length;) {
+    let end = Math.min(at + PAGE, text.length);
+    if (end < text.length && /[\ud800-\udbff]/.test(text[end - 1]!)) end--;
+    parts.push(text.slice(at, end));
+    at = end;
+  }
+  return parts.map((part, i) => `${i + 1}/${parts.length}\n${part}`);
+}
 export function card(a: Approval): { text: string; buttons: Button[][] } {
   const c = a.card;
-  const args = JSON.stringify(c.args);
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
-      ? `${c.tool}: “${c.args.oldText}” → “${c.args.text}”`
+      ? `${c.tool}: “${oneLine(c.args.oldText, Infinity)}” → “${oneLine(c.args.text, Infinity)}”`
       : c.tool === 'coding.install_package'
-        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${String(c.args.why)}`
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
         : githubCardText(c.tool, c.args, 'en') !== null
           ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
-          : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
+          : `${c.tool} ${shownArgs(c.tool, c.args, c.outside !== undefined)}`;
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
+    // First, so that no long change can push it off the message.
+    `Why it stopped: ${c.reason}`,
     detail,
     ...[startColourText(c.tool, c.args, 'en') ?? []].flat(),
     `Effect: ${c.effect}. Sync ${c.sync.value}%.`,
-    `Why it stopped: ${c.reason}`,
     ...peerLine(c.verdicts),
     `Expires: ${new Date(c.expires).toUTCString()} (expiry never approves)`,
   ].join('\n');
@@ -314,8 +341,9 @@ export function bundle(cards: Approval[]): { text: string; buttons: Button[][] }
   };
   const text = [
     `Needs you · ${cards.length} facts to remember (memory.remember, Pattern ${cards[0]!.card.pattern.toUpperCase()})`,
+    ...(cards[0]!.card.outside ? [cards[0]!.card.outside] : []),
     'Each one is stored only if you approve it:',
-    ...cards.map((a, i) => `${i + 1}. ${fact(a).slice(0, 300)}`),
+    ...cards.map((a, i) => `${i + 1}. ${oneLine(fact(a), Infinity)}`),
     `Expires: ${new Date(Math.min(...cards.map((a) => Date.parse(a.card.expires)))).toUTCString()} (expiry never approves)`,
   ].join('\n');
   return {
@@ -496,7 +524,14 @@ export class TelegramChannel {
         const a = row.find((b) => /^a:[a-f0-9-]{36}$/.test(b.callback_data));
         return a ? [{ id: a.callback_data.slice(2), label: all.length > 1 ? String(i + 1) : '' }] : [];
       });
-      if (await this.one!.relay(text, cards, o.urgent === true).catch(() => false)) {
+      // A card longer than one message: the last carries the buttons. One that fails sends the whole card from here.
+      const parts = cards.length ? pages(text) : [text];
+      let relayed = true;
+      for (const [i, part] of parts.entries())
+        relayed &&= await this.one!.relay(part, i === parts.length - 1 ? cards : [], o.urgent === true).catch(
+          () => false,
+        );
+      if (relayed) {
         this.delivered('main', 'accepted');
         return true;
       }
@@ -638,18 +673,27 @@ export class TelegramChannel {
         throw new Error('Telegram card cleanup backlog is full; delivery deferred.');
     }
     try {
-      const message = await this.api.send(this.chatId, text, buttons, html, silent);
+      const parts = buttons ? pages(text) : [text];
+      let id = 0;
+      for (const [i, part] of parts.entries())
+        ({ message_id: id } = await this.api.send(
+          this.chatId,
+          part,
+          i === parts.length - 1 ? buttons : undefined,
+          html,
+          silent,
+        ));
       this.delivered('local', 'accepted', fallback);
       if (buttons?.length) {
         this.state.messages = [
           ...(this.state.messages ?? []),
-          { messageId: message.message_id, rows: buttons, ...(baseId ? { baseId } : {}) },
+          { messageId: id, rows: buttons, ...(baseId ? { baseId } : {}) },
         ];
         this.save();
         // Close this send's race without delaying a relay acknowledgement for unrelated offline bases.
         try {
           const rows = await this.pendingRows(buttons, baseId);
-          if (JSON.stringify(rows) !== JSON.stringify(buttons)) await this.markup(message.message_id, rows, true);
+          if (JSON.stringify(rows) !== JSON.stringify(buttons)) await this.markup(id, rows, true);
         } catch (e) {
           this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
         }
