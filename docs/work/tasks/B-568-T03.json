@@ -4,16 +4,22 @@
   "parent": "B-568",
   "title": "The shared-build test no longer runs the Gauntlet tests a second time",
   "goal": "test/shared-build.test.mjs stays far below its limit on a slow Windows machine",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: the three Gauntlet tests that need the browser build missing, present or ignored run under the watch on the shared build, where they run anyway",
     "The watch fails a test that moves, creates or removes the build, also when it puts it back; each has a test",
     "No limit is raised, nothing is skipped on Windows and no test becomes a known flake",
-    "The Windows job of the PR shows the file's time; before: 57.9, 80.2, 116.6, 118.9, 122.4 (stopped) and 124.1 s (stopped) in six jobs of 2026-12-23"
+    "The Windows job of the PR shows the file's time; before: 57.9, 80.2, 116.6, 118.9, 122.4 (stopped), 124.1 (stopped) and 129 s (stopped, #2514) in seven jobs of 2026-12-23",
+    "2026-12-23, implemented: the three tests carry watchSharedBuild (test/fixtures/shared-build.mjs) in test/gauntlet.test.mjs and run once; shared-build.test.mjs took 5 s on the Mac. The old behaviour put back by hand fails the B-059 test. Still to show: the file's time in the PR's Windows job"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "test/fixtures/shared-build.mjs",
+    "test/shared-build.test.mjs",
+    "test/gauntlet.test.mjs",
+    "test/windows-ci-script.test.ts",
+    "tools/test-shard.mjs",
+    "docs/work/tasks/B-568-T03.json"
   ],
   "capabilities": [
     "bounded-edit"

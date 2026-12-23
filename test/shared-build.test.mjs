@@ -11,7 +11,7 @@ import { watchSharedBuild } from './fixtures/shared-build.mjs';
 // build missing, present or ignored used to rename or create that folder in place, so a browser test running in the
 // same `node --test` got the server's 404 {"error":"Not found."} page and timed out. They must leave it untouched.
 // B-568-T03: each is watched where it runs, in test/gauntlet.test.mjs. This file used to run them a second time in a
-// child process, which took 58 to 124 s on Windows against a limit of 120 s.
+// child process, which took 58 to 129 s on Windows against a limit of 120 s.
 test('B-127: the gauntlet build-requirement tests run under the watch on the shared browser build', () => {
   const source = readFileSync('test/gauntlet.test.mjs', 'utf8');
   for (const name of [
@@ -20,7 +20,11 @@ test('B-127: the gauntlet build-requirement tests run under the watch on the sha
     'F-074-T10: identity-bound ledger coverage detects source, model, runtime and scenario changes',
   ]) {
     const [, after = ''] = source.split(`'${name}'`);
-    assert.match(after.slice(0, 120), /^,\s*(SLOW_HOST,\s*)?async \(t\) => \{\s*t\.after\(watchSharedBuild\(\)\);/, name);
+    assert.match(
+      after.slice(0, 120),
+      /^,\s*(SLOW_HOST,\s*)?async \(t\) => \{\s*t\.after\(watchSharedBuild\(\)\);/,
+      name,
+    );
   }
 });
 
