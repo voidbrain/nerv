@@ -230,9 +230,16 @@ export function timelineWords(language: DateLanguage) {
     collapseAll: 'Comprimi tutto',
     running: 'in corso',
     latest: (n: number) => (n ? `Vai all’ultima (${n} ${n === 1 ? 'nuova' : 'nuove'})` : 'Vai all’ultima'),
-    added: (n: number, last: string) => (n === 1 ? last : `${n} nuove azioni, ultima: ${last}`),
-    summary: (n: number, failed: number) =>
-      `${n} azioni${failed ? `, ${failed} ${failed === 1 ? 'non riuscita' : 'non riuscite'}` : ''}`,
+    added: (n: number, what: string) => (n === 1 ? what : `${n} novità: ${what}`),
+    summary: (n: number, of: { readonly failed: number; readonly waiting: number; readonly running: number }) =>
+      [
+        `${n} ${n === 1 ? 'azione' : 'azioni'}`,
+        of.failed && `${of.failed} ${of.failed === 1 ? 'non riuscita' : 'non riuscite'}`,
+        of.waiting && `${of.waiting} in attesa di te`,
+        of.running && `${of.running} in corso`,
+      ]
+        .filter(Boolean)
+        .join(', '),
   };
 }
 
