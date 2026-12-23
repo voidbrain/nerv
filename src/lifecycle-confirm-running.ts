@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FinalLookError, finalLook, processAlive, verifyUpdateBackup } from './node-lifecycle-apply.ts';
 import { canonical } from './kaji.ts';
+import { isSetting } from './config.ts';
 import {
   CommandTimedOut,
   fileHash,
@@ -20,10 +21,11 @@ import {
 
 /**
  * A refusal, with what the owner does next: `again` when NERV or the updater was only busy, `repair` when something
- * beside a healthy NERV has to be put back first, `steps` when the update is not healthy and its other steps apply.
+ * beside a healthy NERV has to be put back first, `steps` when the update is not healthy and its other steps apply,
+ * `fence` when no update can be confirmed under the typed number.
  */
 export class ConfirmRefused extends Error {
-  readonly next: 'again' | 'repair' | 'steps';
+  readonly next: 'again' | 'repair' | 'steps' | 'fence';
   constructor(message: string, next: ConfirmRefused['next']) {
     super(message);
     this.next = next;
@@ -45,7 +47,7 @@ export function confirmedUpdate(host: ServiceHost, fence: number): ServiceReceip
 
 /** The uncertain update that holds the lifecycle under this fence, with its plan; anything else is refused. */
 function uncertainUpdate(host: ServiceHost, fence: number): { receipt: ServiceReceipt; plan: ServicePlan } {
-  const none = () => Error(`No uncertain update holds fence ${fence}.`);
+  const none = () => new ConfirmRefused(`No uncertain update holds fence ${fence}.`, 'fence');
   const db = journal(host.context);
   try {
     if (!held(db)) throw none();
@@ -66,30 +68,38 @@ function uncertainUpdate(host: ServiceHost, fence: number): { receipt: ServiceRe
     const plan = planOf(JSON.parse(row.plan), host);
     if (plan.action !== 'update' || plan.digest !== receipt.digest) throw none();
     if (!receipt.steps.at(-1)?.startsWith('verify:'))
-      throw Error(`The update at fence ${fence} did not end at its last check (${receipt.steps.at(-1)}).`);
+      throw new ConfirmRefused(
+        `The update at fence ${fence} did not end at its last check (${receipt.steps.at(-1)}).`,
+        'steps',
+      );
     return { receipt, plan };
   } finally {
     db?.close();
   }
 }
 
-/** Why the health check failed: a NERV that is there and did not answer in time is only busy. */
+/**
+ * Why the health check failed. A NERV that did not answer in time is looked at once more: on the new version it may have
+ * recovered, be busy, or still start, and none of these leads to the steps that stop it.
+ */
 async function unhealthy(host: ServiceHost, plan: ServicePlan, health: ServiceHealthCheck): Promise<ConfirmRefused> {
   const failed = `NERV did not pass its health check (${health.failures.join('; ')}).`;
   if (health.commit !== null) return new ConfirmRefused(failed, 'steps');
   const o = await host.inspect();
-  const busy =
-    o.definition === 'owned' &&
-    o.registration === 'owned' &&
-    o.runtime === 'unknown' &&
-    o.revision === plan.nextRevision &&
-    (o.doctor?.outcome === 'busy' || o.doctor?.outcome === 'timeout');
-  return busy ? new ConfirmRefused(`${failed} It runs, but it is busy.`, 'again') : new ConfirmRefused(failed, 'steps');
+  const outcome = o.doctor?.outcome;
+  let now: string | undefined;
+  if (o.definition === 'owned' && o.registration === 'owned' && o.revision === plan.nextRevision) {
+    if (o.runtime === 'owned') now = 'It answers now.';
+    else if (o.runtime === 'unknown' && (outcome === 'busy' || outcome === 'timeout')) now = 'It runs, but it is busy.';
+    else if (o.runtime === 'unknown' && outcome === 'error' && o.pids.length)
+      now = `Its processes are there (pid ${o.pids.join(', ')}), but it takes no connection: it starts slowly or crashes. If the next try names other pids, it crashes: then go on with the next steps the update printed.`;
+  }
+  return now ? new ConfirmRefused(`${failed} ${now}`, 'again') : new ConfirmRefused(failed, 'steps');
 }
 
 /**
- * The profile files changed since the update's own backup: settings by name (never a value) and files. Undefined when
- * that backup cannot tell.
+ * The profile files changed since the update's own backup: files, and settings by name, never a value; a key that NERV
+ * does not know is only counted. Undefined when that backup cannot tell.
  */
 function changedProfile(host: ServiceHost, receipt: ServiceReceipt, plan: ServicePlan) {
   try {
@@ -104,11 +114,13 @@ function changedProfile(host: ServiceHost, receipt: ServiceReceipt, plan: Servic
       JSON.parse(readFileSync(join(folder, 'config.json'), 'utf8')) as Record<string, unknown>;
     const was = read(dir),
       now = read(home);
-    const settings = [...new Set([...Object.keys(was), ...Object.keys(now)])]
-      .filter((key) => canonical(was[key] ?? null) !== canonical(now[key] ?? null))
-      .map((key) => (/^[A-Za-z]\w{0,39}$/.test(key) ? key : 'another setting'));
+    const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(
+      (key) => canonical(was[key] ?? null) !== canonical(now[key] ?? null),
+    );
+    const known = changed.filter(isSetting),
+      others = changed.length - known.length;
     return {
-      settings,
+      settings: [...known, ...(others ? [`${others} other setting${others === 1 ? '' : 's'}`] : [])],
       files: ['token', 'base-key', 'base.pub'].filter((name) => fileHash(join(home, name)) !== files[name]),
     };
   } catch {

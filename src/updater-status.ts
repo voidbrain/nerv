@@ -163,14 +163,18 @@ export function markUpdaterFinished(home: string, result: ManualUpdateResult): v
 
 /**
  * B-589-T02: the owner confirmed at `confirmedAt` that this revision runs healthy, so an outcome shown for it from
- * before that is settled as completed, without the steps that would stop NERV. A later run's outcome stays.
+ * before that is settled as completed, without the steps that would stop NERV. A later run's outcome stays. A run still
+ * shown as running stays too, and the answer is the time from which it no longer counts as running.
  */
-export function settleUpdaterStatus(home: string, revision: string, confirmedAt: string): void {
+export function settleUpdaterStatus(home: string, revision: string, confirmedAt: string): string | undefined {
   const status = readRaw(home);
-  if (!status || status.revision !== revision || status.state === 'completed') return;
-  if (Date.parse(status.at) > Date.parse(confirmedAt) || readUpdaterStatus(home)?.state === 'running') return;
+  if (!status || status.revision !== revision || status.state === 'completed') return undefined;
+  if (Date.parse(status.at) > Date.parse(confirmedAt)) return undefined;
+  if (readUpdaterStatus(home)?.state === 'running')
+    return new Date(Date.parse(status.at) + UPDATER_SILENCE_MS).toISOString();
   const { step: _step, down: _down, ...rest } = status;
   write(home, { ...rest, state: 'completed', at: new Date().toISOString(), reasons: [], recovery: [] });
+  return undefined;
 }
 
 /** The updater threw before it had an outcome. */

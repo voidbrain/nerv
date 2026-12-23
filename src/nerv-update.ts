@@ -291,6 +291,7 @@ const CONFIRM_NEXT: Record<ConfirmRefused['next'], string> = {
   again: 'Nothing was changed. Try again in a few minutes with the same command; NERV can keep running.',
   repair: 'Nothing was changed. NERV runs: put that back as it was, then run the same command again.',
   steps: 'Nothing was changed. The update is not healthy: go on with the next steps it printed.',
+  fence: 'Nothing was changed. Use the number in the first step the uncertain update printed.',
 };
 /** B-589-T02: `--confirm-running FENCE` closes an uncertain update of a healthy NERV; it updates and restarts nothing. */
 async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpdateReport> {
@@ -306,7 +307,11 @@ async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpd
         : []),
     ];
     try {
-      settleUpdaterStatus(host.context.home, confirmed!.health.commit!, confirmed!.at);
+      const until = settleUpdaterStatus(host.context.home, confirmed!.health.commit!, confirmed!.at);
+      if (until)
+        lines.push(
+          `The dashboard still shows this update as running; run the same command again after ${until} to clear it.`,
+        );
     } catch (error) {
       lines.push(
         `The dashboard still shows the old outcome (${error instanceof Error ? error.message : String(error)}); run the same command again to clear it.`,
@@ -318,7 +323,7 @@ async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpd
       ok: false,
       lines: [
         error instanceof Error ? error.message : String(error),
-        error instanceof ConfirmRefused ? CONFIRM_NEXT[error.next] : 'Nothing was changed.',
+        CONFIRM_NEXT[error instanceof ConfirmRefused ? error.next : 'again'],
       ],
     };
   }

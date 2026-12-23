@@ -15,6 +15,7 @@
     "Tests run it through the macOS, Linux and Windows adapters; a security review in a fresh context reads it before it lands",
     "Review of #2531 (2026-12-23): a confirmed update's shown outcome is settled as completed, a fence already confirmed answers already closed with success, and a refusal names the next steps only when the update is not healthy, else try again; schema, profile and a clean checkout are compared again; the answering process must be one of the service's own",
     "A setting changed since the update began does not refuse the confirm: the answer and the receipt name its key, never its value (coordinator, 2026-12-23). A changed base key, or a backup that cannot tell what changed, still refuses",
+    "Second review of #2531 (2026-12-23): a NERV that recovers just after the deadline, or whose processes still refuse connections, gets try again and never the steps that stop it; every refusal ends with a next step; an unknown configuration key is counted, not named; a status still shown as running is said so",
     "2026-12-23, implemented: failing tests came first (16 for the command and its options, then 5 for the busy answer and the timed-out look); 374 lifecycle and update tests and check:fast pass on macOS; Linux and Windows run with fake system commands. Not checked: a live uncertain update"
   ],
   "dependsOn": [
@@ -33,7 +34,8 @@
     "test/lifecycle-confirm-running.test.ts",
     "test/lifecycle-final-look.test.ts",
     "src/updater-status.ts",
-    "test/upgrade-health.test.ts"
+    "test/upgrade-health.test.ts",
+    "src/config.ts"
   ],
   "capabilities": [
     "bounded-edit"

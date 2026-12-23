@@ -46,15 +46,15 @@ When an update stops at its last check, the first `Next:` line names this comman
 nerv update --confirm-running 412
 ```
 
-The number is the update's fence, printed in that line. The command stops nothing, starts nothing and installs nothing. It asks the full health check again and compares the service, the installed commit, the running process, the database schema, the configuration and the install folder. When all of it is right, it closes the update, the dashboard shows it as completed, and later updates work again. Running it a second time only says that the update is already closed.
+The number is the update's fence, printed in that line. The command stops nothing, starts nothing and installs nothing. It asks the full health check again and compares the service, the installed commit, the running process, the database schema, the configuration and the install folder. When all of it is right, it closes the update, the dashboard shows it as completed, and later updates work again. Running it a second time only says that the update is already closed. If the dashboard still shows the update as running, the answer names the time after which to run it once more.
 
 Otherwise it changes nothing and says what to do:
 
-- **Try again in a few minutes**: NERV is busy or was just restarted, or the updater still runs. Leave NERV running.
+- **Try again in a few minutes**: NERV is busy, still starts or was just restarted, or the updater still runs. Leave NERV running. When NERV's processes take no connection, the answer names their pids: other pids at the next try mean that NERV crashes, so go on with the next steps.
 - **Put that back**: NERV runs, but its key or a file in the install folder changed since the update.
 - **Go on with the next steps**: the update is not healthy. Follow the other `Next:` lines.
 
-A setting you changed meanwhile does not stop it: the answer names the setting. Only when the update's backup is gone, and it cannot tell what changed, it asks you to put the configuration back.
+A setting you changed meanwhile does not stop it: the answer names the setting, or counts it when NERV does not know it. Only when the update's backup is gone, and it cannot tell what changed, it asks you to put the configuration back.
 
 It also refuses an update that ended before its last check.
 
