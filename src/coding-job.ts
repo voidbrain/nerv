@@ -925,8 +925,11 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'ignore', 'pipe'],
       timeout: ADOPT_TIMEOUT_MS,
     });
+    // B-586: either can end before it read all of this (EPIPE); how they ended says what went wrong. Without a reader
+    // pack-objects would wait to write for ever, so its output is closed.
+    index.stdin.on('error', () => pack.stdout.destroy());
     pack.stdout.pipe(index.stdin);
-    pack.stdin.end(ids.join('\n') + '\n');
+    pack.stdin.on('error', () => undefined).end(ids.join('\n') + '\n');
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
     if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);

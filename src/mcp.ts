@@ -377,6 +377,8 @@ export class McpClient implements McpConnection {
       }
       this.pending.clear();
     };
+    // B-586: a server that ended or closed its input (EPIPE) fails its calls by its exit or their time limit.
+    child.stdin!.on('error', () => undefined);
     child.on('error', (e) => fail(`MCP server could not start: ${e.message}`));
     child.on('exit', (code) => fail(`MCP server ended${code !== null ? ` (exit ${code})` : ''}${tail()}.`));
     this.ready = this.request('initialize', {

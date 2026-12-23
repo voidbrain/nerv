@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-586-T01",
+  "parent": "B-586",
+  "title": "A child process that ends early costs one piece of work, never NERV",
+  "goal": "Each child process NERV writes to has an error handler on its input",
+  "status": "implemented",
+  "acceptance": [
+    "A test first, failing without the change, for each: Git ending before it read a job's object names, index-pack ending while pack-objects still writes (which must not wait for it), an MCP server and a script plan that close their input."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
