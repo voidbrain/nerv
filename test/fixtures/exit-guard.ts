@@ -5,6 +5,7 @@
 // The guard then prints which file and what still holds it, and ends the process as failed: a leak is named and fixed,
 // never waited on. The timer is unref'd, so a file that exits on its own is never affected.
 // Child processes of a Runtime exit on their own when their parent's IPC channel closes.
+import './temp-folder.ts';
 import { after } from 'node:test';
 import { relative } from 'node:path';
 

@@ -247,6 +247,37 @@ test('F-193-T13: a result with outside text taints the next piece, for the ledge
   );
 });
 
+test('B-585: a piece that builds on own data first and a mail second still asks, and each source is recorded once', async () => {
+  await withPlan(
+    {
+      coder: [{ reply: 'Read.' }],
+      pieces: (ids) => [
+        { id: 'a', goal: 'Read his reminders.', dependsOn: [], items: [], domain: 'agenda' },
+        { id: 'b', goal: 'Read the mail.', dependsOn: [], items: [], domain: 'agenda' },
+        { id: 'c', goal: 'Use both.', dependsOn: ['a', 'b'], items: [`reminder:${ids[0]}`], domain: 'agenda' },
+      ],
+    },
+    async ({ store, run, runner, ids, sortie, title, refill }) => {
+      refill([
+        (ask) => {
+          if (ask.prompt.includes('Use both.')) return act('reminders.update', { id: ids[0], title: 'Changed' });
+          const source = ask.prompt.includes('Read the mail.') ? 'gmail.read' : 'reminders.list';
+          store.ledger.intake(ask.sortieId, `tool:${source}`, 'tainted');
+          return { reply: 'Read.' };
+        },
+      ]);
+      await runner.run(run);
+      assert.equal(title(), 'Pack the bag', 'nothing changes before the card');
+      assert.equal(store.approvals().length, 1);
+      assert.match(store.approvals()[0]!.card.reason, /gmail\.read/);
+      const sources = store
+        .events(sortie('c'), 0, 50)
+        .flatMap((e) => (e.kind === 'context.intake' ? [(e.payload as { source: string }).source] : []));
+      assert.deepEqual(sources, [`piece:${sortie('a')}`, `piece:${sortie('b')}`]);
+    },
+  );
+});
+
 test('F-193-T13: at most 6 model calls in a coder turn, then the piece is blocked with what it had', async () => {
   await withPlan({ coder: [act('reminders.list', {})] }, async ({ run, runner, asks, piece, lastNote }) => {
     assert.equal(await runner.run(run), 'blocked');
