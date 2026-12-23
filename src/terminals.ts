@@ -11,6 +11,7 @@ import { scrubAgentEnv } from './coding-agents.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { readWindows } from './terminal-layout.ts';
+import { PasteMode } from './terminal-paste.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
@@ -23,11 +24,25 @@ const MAX_VIEWERS = 8;
 /** A page that reads slower than the shell writes: the shell waits above this. */
 const MAX_BEHIND = 1024 * 1024;
 const CHECK_SESSION_MS = 10_000;
-/** An agent's command is typed once the shell has said nothing for this long, or at the latest after the second. */
+/** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 const QUIET_MS = 150;
-const TYPE_BY_MS = 5000;
-/** Only what the page's emulator sends by itself: focus, its kind, the cursor's place, a mode, a colour. */
-const EMULATOR_ANSWERS = /^(\x1b(\[[IO]|\[[?>]?[\d;]*(c|n|R|\$y)|[\]P][^\x07\x1b\r\n]*(\x07|\x1b\\)))+$/;
+const TYPE_BY_MS = 10_000;
+/**
+ * What the page's emulator (xterm 6.0.0) answers by itself, each in a frame of its own and in no other form: focus, its
+ * kind, that it is well, the cursor's place, a mode, a colour, a setting. Anything else is the owner's.
+ */
+const EMULATOR_ANSWER = new RegExp(
+  `^\\x1b(?:${[
+    '\\[[IO]',
+    '\\[\\?1;2c',
+    '\\[>0;276;0c',
+    '\\[0n',
+    '\\[\\??\\d{1,5};\\d{1,5}R',
+    '\\[\\??\\d{1,5};[0-4]\\$y',
+    '\\](?:4;\\d{1,3}|1[0-2]);rgb:[0-9a-f]{4}/[0-9a-f]{4}/[0-9a-f]{4}\\x1b\\\\',
+    'P(?:0\\$r|1\\$r(?:[01]"q|61;1"p|\\d{1,5};\\d{1,5}r|0m|[1-6] q))\\x1b\\\\',
+  ].join('|')})$`,
+);
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -82,7 +97,7 @@ interface Entry extends TerminalView {
   viewers: Set<WebSocket>;
   mains: ReadonlyMap<string, string>;
   /** The agent's command, until it is typed; `enter` when the owner ran it before. */
-  toType?: { line: string; enter: boolean; by: number; timer?: NodeJS.Timeout };
+  toType?: { line: string; enter: boolean; shell: PasteMode; quiet?: NodeJS.Timeout; end?: NodeJS.Timeout };
   /** The command typed that waits for the owner's Enter. */
   waits?: string;
 }
@@ -207,6 +222,8 @@ export class Terminals {
     /** Whether node-pty is there; it is an optional package. */
     installed?: () => boolean;
     clock?: () => number;
+    /** How long an agent's command waits for the shell's prompt. */
+    typeByMs?: number;
     env?: NodeJS.ProcessEnv;
   };
 
@@ -318,7 +335,7 @@ export class Terminals {
       if (this.deps.mains) entry.mains = await this.deps.mains.mains();
       if (agent) {
         const used = (await this.deps.commands?.used()) ?? [];
-        entry.toType = { line: agent.line, enter: used.includes(agent.line), by: this.now() + TYPE_BY_MS };
+        entry.toType = { line: agent.line, enter: used.includes(agent.line), shell: new PasteMode() };
       }
       const label = agent ? `${agent.name} · ${place.label}` : place.label;
       entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
@@ -423,22 +440,36 @@ export class Terminals {
   }
 
   /**
-   * Types the agent's command once the shell is quiet, so not into the output of a start-up file. A question there that
-   * stands longer than QUIET_MS does get it as its answer, unless the owner answers first.
+   * Types the agent's command at the shell's prompt: when it asks for paste marks and is quiet. A question of a start-up
+   * file asks for none, so it does not get the command as its answer.
    */
-  private typeSoon(entry: Entry): void {
+  private typeSoon(entry: Entry, output: Buffer): void {
     const { toType } = entry;
     if (!toType) return;
-    clearTimeout(toType.timer);
-    toType.timer = setTimeout(
-      () => {
-        entry.toType = undefined;
-        if (!entry.open) return;
-        if (!toType.enter) entry.waits = toType.line;
-        this.host?.send({ type: 'input', id: entry.id, data: Buffer.from(toType.line + (toType.enter ? '\r' : '')) });
-      },
-      Math.max(0, Math.min(QUIET_MS, toType.by - this.now())),
-    );
+    toType.shell.see(output);
+    clearTimeout(toType.quiet);
+    if (toType.shell.asked) toType.quiet = setTimeout(() => this.typeNow(entry), QUIET_MS);
+  }
+
+  private typeNow(entry: Entry): void {
+    const toType = this.untype(entry);
+    if (!toType) return;
+    if (!toType.enter) entry.waits = toType.line;
+    this.host?.send({ type: 'input', id: entry.id, data: Buffer.from(toType.line + (toType.enter ? '\r' : '')) });
+  }
+
+  /** The command is typed from here on, or never. */
+  private untype(entry: Entry): Entry['toType'] {
+    const { toType } = entry;
+    entry.toType = undefined;
+    clearTimeout(toType?.quiet);
+    clearTimeout(toType?.end);
+    return toType;
+  }
+
+  /** Tells the page that no command comes; with the command when the shell showed no prompt, for the owner to type. */
+  private notTyped(entry: Entry, line?: string): void {
+    for (const client of entry.viewers) client.send(JSON.stringify({ typed: false, line }));
   }
 
   /**
@@ -446,11 +477,10 @@ export class Terminals {
    * there cancels it, so the two never join in one line, and the page hears it.
    */
   private pressed(entry: Entry, bytes: Buffer): void {
-    if (!(entry.toType || entry.waits) || EMULATOR_ANSWERS.test(bytes.toString('latin1'))) return;
+    if (!(entry.toType || entry.waits) || EMULATOR_ANSWER.test(bytes.toString('latin1'))) return;
     if (entry.toType) {
-      clearTimeout(entry.toType.timer);
-      entry.toType = undefined;
-      for (const client of entry.viewers) client.send(JSON.stringify({ typed: false }));
+      this.untype(entry);
+      this.notTyped(entry);
       return;
     }
     const line = entry.waits!;
@@ -485,6 +515,12 @@ export class Terminals {
     if (!entry) return;
     if (event.type === 'opened') {
       entry.open = true;
+      if (entry.toType)
+        entry.toType.end = setTimeout(() => {
+          // A prompt that never keeps still, with a clock say, gets the command now.
+          if (entry.toType?.shell.asked) this.typeNow(entry);
+          else this.notTyped(entry, this.untype(entry)?.line);
+        }, this.deps.typeByMs ?? TYPE_BY_MS);
       entry.opened.done();
     } else if (event.type === 'failed') this.ended(entry, null, event.error);
     else if (event.type === 'exit') this.ended(entry, event.code);
@@ -492,7 +528,7 @@ export class Terminals {
   }
 
   private show(entry: Entry, data: Buffer): void {
-    this.typeSoon(entry);
+    this.typeSoon(entry, data);
     entry.bytesOut += data.length;
     entry.kept.push(data);
     entry.keptBytes += data.length;
@@ -525,7 +561,7 @@ export class Terminals {
   private ended(entry: Entry, exitCode: number | null, error?: string): void {
     if (!this.entries.delete(entry.id)) return;
     entry.open = false;
-    clearTimeout(entry.toType?.timer);
+    this.untype(entry);
     entry.opened.fail(new TerminalRefused(503, error ?? 'The terminal ended.'));
     for (const client of entry.viewers) {
       client.send(JSON.stringify({ exit: exitCode }));

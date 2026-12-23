@@ -97,7 +97,9 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   - The launch buttons (F-174-T12) type one of the fixed commands of `src/terminal-agents.ts` into a login shell and
     never a text the page sends. The first time it waits for the owner's Enter; once run unchanged it starts by itself
     on this base. What the owner types before the command stands there cancels it: nothing joins it in one line, and
-    the page says that it was not typed in. NERV's keys are not in that shell; a key the owner exports in their own shell files is, as in any
+    the page says that it was not typed in. It is typed only at a prompt, when the shell asks for paste marks (mode
+    2004): a question of a start-up file does not get it. A shell that asks for none within 10 seconds (macOS's own
+    bash 3.2) gets no command, and the page shows it for the owner to type. NERV's keys are not in that shell; a key the owner exports in their own shell files is, as in any
     terminal.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,

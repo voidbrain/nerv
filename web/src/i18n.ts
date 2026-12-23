@@ -455,6 +455,7 @@ export const messages = {
     tmPressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
     tmNotTyped:
       'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
+    tmNoPrompt: 'La shell non ha segnalato di essere pronta, quindi il comando non è stato scritto. Puoi scriverlo tu:',
     tmMore: 'Altro',
     tmGuardMore:
       'Neanche con git pull. I comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; se il suo servizio usa una porta sotto la 1024, qui è chiusa solo su localhost. Di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere un’altra app.',
@@ -2192,6 +2193,7 @@ export const messages = {
     tmWorktreeOnly: 'only in a worktree',
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
     tmNotTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
+    tmNoPrompt: 'The shell did not say that it was ready, so the command was not typed in. You can type it yourself:',
     tmMore: 'More',
     tmGuardMore:
       "Not even with git pull. The commands nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; if its service uses a port below 1024, only localhost is closed for it here. Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write.",

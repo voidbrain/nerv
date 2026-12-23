@@ -22,6 +22,8 @@ const WORDS = {
     missing: 'not installed: brew install opencode',
     worktree: 'only in a worktree',
     pressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
+    noPrompt:
+      'The shell did not say that it was ready, so the command was not typed in. You can type it yourself: codex --no-daemon --sandbox danger-full-access',
     notTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
@@ -39,6 +41,8 @@ const WORDS = {
     missing: 'non installato: brew install opencode',
     worktree: 'solo in un worktree',
     pressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
+    noPrompt:
+      'La shell non ha segnalato di essere pronta, quindi il comando non è stato scritto. Puoi scriverlo tu: codex --no-daemon --sandbox danger-full-access',
     notTyped:
       'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
@@ -82,6 +86,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     let installed = false;
     /** A shell that says nothing yet, so no command is typed. */
     let silent = false;
+    let typeByMs = 10_000;
     const terminals = new Terminals({
       folders: () => [
         { id: 'relay', label: 'relay', path: home, readOnly: true },
@@ -105,6 +110,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         return guarded ? (/** @type {string[]} */ command) => command : undefined;
       },
       installed: () => installed,
+      get typeByMs() {
+        return typeByMs;
+      },
       startHost: (hear) => {
         say = hear;
         return {
@@ -420,9 +428,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(text('tm-note')), words.notTyped);
         await new Promise((done) => setTimeout(done, 400));
         assert.ok(!commands().slice(early).join('').includes('codex'), 'no command joins it');
+        const closeLast = async () => {
+          await evaluate(`${windows}.at(-1).querySelector('[data-testid="tm-close"] button').click()`);
+          await until(`${windows}.length === 5`, 10000);
+        };
+        await closeLast();
+        // A shell that never shows a prompt: no command either, and the note has it for the owner to type.
+        typeByMs = 3000;
+        await evaluate(`${agent('codex')}.click()`);
+        await until(`${text('tm-note')} === ${JSON.stringify(words.noPrompt)}`, 10000);
+        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, no prompt');
         silent = false;
-        await evaluate(`${windows}.at(-1).querySelector('[data-testid="tm-close"] button').click()`);
-        await until(`${windows}.length === 5`, 10000);
+        typeByMs = 10_000;
+        await closeLast();
 
         // A job whose worktree is there opens in a terminal, also one that began after the page was loaded.
         const inJob = `[...document.querySelectorAll('[data-testid="cj-terminal"]')]`;
