@@ -17,6 +17,15 @@
     "owner-release"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2550,
+      "train": 2566,
+      "commit": "cf9cd64cdfd6735b1c9ab2f174c1ef4d8f0d76fe"
+    }
+  ],
   "validation": [
     "The owner answers in chat; the answer and its date go in this step and in F-181 notes"
   ],
