@@ -1,0 +1,314 @@
+// @ts-check
+// F-130-T33: Home (/), the page NERV opens on, end to end in Chrome against the real service and the production build
+// (run `npm run build` first), as the approved drawing docs/design/F-130: the state line, Needs you with its decisions,
+// the chat with Misato, Coming up and Messages, updated by the live feed. Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { card, homeService, press, SAID } from './fixtures/home.mjs';
+
+const NO_FINDINGS = { violations: [], undecided: [] };
+const inDays = (/** @type {number} */ days, hour = 9) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(hour, 30, 0, 0);
+  return d.toISOString();
+};
+const local = (/** @type {string} */ iso) => {
+  const d = new Date(iso);
+  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fill = (/** @type {string} */ selector, /** @type {string} */ value) =>
+  `(() => { const i = document.querySelector('nerv-home ${selector}'); i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+const ROWS = `[...document.querySelectorAll('nerv-home nerv-reminders [data-reminder-id]')].map((r) => r.querySelector('.bx-list-row-label').textContent + ' | ' + r.querySelector('.bx-list-row-detail').textContent)`;
+const TITLES = `[...document.querySelectorAll('nerv-home nerv-reminders .bx-list-row-label')].map((e) => e.textContent)`;
+const INBOX = `[...document.querySelectorAll('nerv-home nerv-inbox .bx-list-row-label')].map((e) => e.textContent)`;
+
+test(
+  'F-130-T33: Home shows the state, the reminders and the messages, and follows changes by itself',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ store, origin, api, code }) => {
+      const now = () => new Date().toISOString();
+      const add = (/** @type {string} */ id, /** @type {string} */ message) =>
+        store.db
+          .prepare(
+            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+          )
+          .run(id, message, now());
+      for (let n = 1; n <= 5; n++) add('m' + n, 'Neutral message ' + n);
+      for (const [title, days] of /** @type {const} */ ([
+        ['Renew the library card', 5],
+        ['Take the bins out', 1],
+        ['Water the plants', 2],
+        ['Call the bike shop', 9],
+      ]))
+        await api('reminders', { method: 'POST', body: JSON.stringify({ title, due: inDays(days) }) });
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+        await until(`${ROWS}.length === 3`, 30000);
+        assert.equal(await evaluate(`document.title`), 'NERV · Home');
+        assert.equal(await evaluate(`getComputedStyle(${card('.cols')}).display`), 'grid', 'the page styles applied');
+
+        // The earliest three, by when they are due; Show all brings the rest.
+        assert.deepEqual(await evaluate(TITLES), ['Take the bins out', 'Water the plants', 'Renew the library card']);
+        assert.match((await evaluate(ROWS))[0], /\| Tomorrow, 09:30$/);
+        await evaluate(press('nerv-reminders .all'));
+        await until(`${ROWS}.length === 4`);
+
+        // The newest three messages; Older goes back, Newer returns.
+        await until(`${INBOX}.length === 3`);
+        assert.deepEqual(await evaluate(INBOX), ['Neutral message 5', 'Neutral message 4', 'Neutral message 3']);
+        assert.match(await evaluate(`${card('nerv-inbox')}.textContent`), /5 new/);
+        await evaluate(press('nerv-inbox .older'));
+        await until(`${INBOX}[0] === 'Neutral message 2'`);
+        await evaluate(press('nerv-inbox .newer'));
+        await until(`${INBOX}[0] === 'Neutral message 5'`);
+
+        // The live feed brings a change with no reload and no Refresh, and leaves the rows already there in place.
+        await until(`${card('.feed')}.textContent.includes('live')`, 15000);
+        await evaluate(
+          `document.querySelectorAll('nerv-home [data-reminder-id], nerv-home [data-inbox-id]').forEach((e) => { e.dataset.kept = '1'; })`,
+        );
+        add('m6', 'Neutral message 6');
+        await api('reminders', { method: 'POST', body: JSON.stringify({ title: 'Buy stamps', due: inDays(3) }) });
+        await until(`${INBOX}[0] === 'Neutral message 6'`, 20000);
+        await until(`${TITLES}.includes('Buy stamps')`, 20000);
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-home [data-reminder-id][data-kept]').length`), 4);
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-home [data-inbox-id][data-kept]').length`), 2);
+
+        // The state line leads to Health on the Dashboard; the header leads to the other pages.
+        assert.match(await evaluate(`${card('.state')}.textContent`), /All well|Needs a look|Something is down/);
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('nerv-home header nav a')].map((a) => a.getAttribute('href'))`),
+          ['/full', '/workshop', '/coding', '/gauntlet'],
+        );
+        await evaluate(`${card('.state a')}.click()`);
+        await until(
+          `location.pathname + location.hash === '/full#health' && !!document.querySelector('nerv-dashboard')`,
+        );
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
+);
+
+test(
+  'F-130-T33: a reminder is added, edited and cancelled on Home, and a refused one says why',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ store, origin, code }) => {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+        await until(`!!${card('nerv-reminders .new button')}`, 30000);
+        await evaluate(press('nerv-reminders .new'));
+        await until(`document.activeElement?.matches('nerv-reminders .add input[type=text]')`);
+        const alert = `${card('nerv-reminders [role=alert]')}?.textContent.trim() ?? ''`;
+        const submit = `${card('nerv-reminders form')}.requestSubmit()`;
+
+        // No title, no date, a past date: said, nothing saved.
+        for (const [title, due] of [
+          ['', local(inDays(2))],
+          ['No date', ''],
+          ['Past', '2020-01-01T09:30'],
+        ]) {
+          await evaluate(fill('nerv-reminders .add input[type=text]', title));
+          await evaluate(fill('nerv-reminders .add input[type=datetime-local]', due));
+          await evaluate(submit);
+          await until(`${alert} === 'Could not save: check the title and future date.'`);
+          assert.equal(store.list().length, 0);
+        }
+        const due = inDays(2);
+        await evaluate(fill('nerv-reminders .add input[type=text]', '<b>Sketch</b> / Disegno'));
+        await evaluate(fill('nerv-reminders .add input[type=datetime-local]', local(due)));
+        await evaluate(submit);
+        await until(`${TITLES}[0] === '<b>Sketch</b> / Disegno'`);
+        assert.equal(await evaluate(alert), '');
+        const [added] = store.list();
+        assert.equal(added.due, due, 'the local time was saved as its instant');
+
+        // Edit: prefilled; Keep as is gives the focus back; a server refusal is said; a save renames it.
+        const edit = press(`[data-reminder-id="${added.id}"] .edit-btn`);
+        await evaluate(edit);
+        await until(`!!${card('.rem-edit')}`);
+        assert.equal(await evaluate(`${card('.rem-edit input[type=text]')}.value`), added.title);
+        assert.equal(await evaluate(`${card('.rem-edit input[type=datetime-local]')}.value`), local(due));
+        await evaluate(press('.rem-edit .keep-btn'));
+        const focused = `document.activeElement?.closest('.edit-btn')?.closest('[data-reminder-id]')?.dataset.reminderId === '${added.id}'`;
+        await until(focused);
+        await evaluate(edit);
+        await until(`!!${card('.rem-edit')}`);
+        await evaluate(fill('.rem-edit input[type=text]', 'Sketch, renamed'));
+        await evaluate(
+          `{ const original = window.fetch; window.fetch = (input, init) => init?.method === 'PATCH' ? Promise.resolve(new Response('{"error":"no"}', { status: 500 })) : original(input, init); window.restoreFetch = () => { window.fetch = original; }; }`,
+        );
+        await evaluate(`${card('.rem-edit')}.requestSubmit()`);
+        await until(`${alert} === 'Could not update the reminder.'`);
+        assert.equal(store.list()[0].title, added.title);
+        await evaluate(`window.restoreFetch()`);
+        await evaluate(`${card('.rem-edit')}.requestSubmit()`);
+        await until(`${TITLES}[0] === 'Sketch, renamed'`);
+        await until(focused);
+
+        await evaluate(press(`[data-reminder-id="${added.id}"] .cancel-btn`));
+        await until(`${TITLES}.length === 0`);
+        assert.ok(store.list()[0].cancelled, 'the service holds the cancellation');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
+);
+
+test('F-130-T33: Needs you shows what is asked in plain words and decides it', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    const facts = store.ledger.openSortie('owner', 'Neutral facts', 'trusted');
+    for (const text of ['Ada likes tea', 'Ada reads maps'])
+      store.runAction(facts, { tool: 'memory.remember', args: { text }, stage: 'prototype' });
+    const errand = store.ledger.openSortie('owner', 'Neutral errand', 'trusted');
+    store.runAction(errand, {
+      tool: 'reminders.add',
+      args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
+      stage: 'prototype',
+    });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 2`, 30000);
+      const cards = await evaluate(
+        `[...document.querySelectorAll('nerv-home-needs [data-card]')].map((c) => c.textContent.replace(/\\s+/g, ' '))`,
+      );
+      assert.match(cards[0], /Remember this.*Ada likes tea.*Ada reads maps/);
+      assert.match(cards[1], /Add a reminder.*title: Neutral reminder.*due: 2099-01-01T08:00:00Z/);
+      assert.match(cards[1], /Nothing happens until you decide\. Expires in \d+ min\./);
+      await evaluate(AXE_SOURCE);
+      assert.deepEqual(await evaluate(axeRun('nerv-home')), NO_FINDINGS, 'axe with cards');
+      await evaluate(press('[data-card]:nth-of-type(2) .approve'));
+      await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 1`);
+      assert.deepEqual(
+        store.list().map((/** @type {any} */ r) => r.title),
+        ['Neutral reminder'],
+        'the service ran it once',
+      );
+      await evaluate(press('[data-card] .reject'));
+      await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 0`);
+      assert.equal((await store.approvals(20)).length, 0);
+      assert.match(await evaluate(`${card('nerv-home-needs')}.textContent`), /Nothing waits for you/);
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
+
+test(
+  'F-130-T33: the chat asks Misato, keeps its checklist ticked in every tab and starts afresh',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ store, origin, code }) => {
+      const { items } = store.lists.addItems('shopping', ['Milk']);
+      const { toChecklistSurface } = await import('../src/lists.ts');
+      store.chat = async (/** @type {string} */ message) => {
+        const sortieId = store.ledger.openSortie('misato', message, 'trusted');
+        const view = store.lists.show('shopping');
+        store.ledger.note(sortieId, 'misato.step', {
+          step: {
+            outcome: 'grant',
+            tool: 'lists.show',
+            args: {},
+            result: { ...view, surface: toChecklistSurface(view) },
+          },
+        });
+        store.ledger.reply(sortieId, 'Here is your list.');
+        return { sortieId, reply: 'Here is your list.', steps: [], waiting: [] };
+      };
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+        await until(`!!${card('nerv-home-chat bx-composer input')}`, 30000);
+        await evaluate(fill('nerv-home-chat bx-composer input', 'Show the list'));
+        await evaluate(`${card('nerv-home-chat bx-composer form')}.requestSubmit()`);
+        await until(`${SAID}.length === 2`);
+        const lines = await evaluate(SAID);
+        assert.match(lines[0], /^you: You.*Show the list/);
+        assert.match(lines[1], /^misato: Misato.*Here is your list\./);
+        const box = `${card('nerv-home-chat bx-checklist-card input[type=checkbox]')}`;
+        await until(`!!${box}`, 15000);
+        await evaluate(`${box}.click()`);
+        for (let n = 0; n < 100 && !store.lists.show('shopping').items[0].done; n++)
+          await new Promise((done) => setTimeout(done, 50));
+        assert.equal(store.lists.show('shopping').items[0].done, true, 'the tick reached the service');
+        // B-477, F-082: another tab's change reaches this one.
+        await evaluate(
+          `new BroadcastChannel('nerv-lists').postMessage({ listId: 'any', itemId: '${items[0].id}', done: false })`,
+        );
+        await until(`${box}.checked === false`);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('nerv-home')), NO_FINDINGS, 'axe with a checklist');
+        await evaluate(press('nerv-home-chat .fresh'));
+        await until(`${SAID}.length === 1 && ${SAID}[0].includes('New conversation')`);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
+);
+
+test('F-130-T33: Home fits its screen and passes axe in each theme, mode and language', { timeout: 300000 }, () =>
+  homeService(async ({ store, origin, api, code }) => {
+    const errand = store.ledger.openSortie('owner', 'Neutral errand', 'trusted');
+    store.runAction(errand, {
+      tool: 'docs.save',
+      args: { title: 'Neutral', body: 'n'.repeat(300) },
+      stage: 'prototype',
+    });
+    await api('reminders', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Neutral-reminder-with-one-long-word-'.repeat(4), due: inDays(3) }),
+    });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.navigate', { url: origin + '/' });
+      await until(`!!document.querySelector('nerv-home nerv-sign-in')`, 30000);
+      await evaluate(AXE_SOURCE);
+      assert.deepEqual(await evaluate(axeRun()), NO_FINDINGS, 'axe signed out');
+      for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+        [320, 740],
+      ]) {
+        await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
+        for (const [theme, mode, accent, lang] of [
+          ['simple', 'dark', 'orange', 'en'],
+          ['simple', 'light', 'blue', 'it'],
+          ['simple', 'light', 'mono', 'en'],
+          ['eva', 'dark', 'mono', 'it'],
+          ['eva', 'light', 'orange', 'en'],
+        ]) {
+          const name = `${theme} ${mode} ${accent} ${lang} at ${width}`;
+          await evaluate(
+            `localStorage.setItem('nerv.workspace.theme', JSON.stringify({ theme: '${theme}', mode: '${mode}', accent: '${accent}' }))`,
+          );
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+          await until(
+            `document.querySelectorAll('nerv-home [data-reminder-id], nerv-home [data-card]').length === 2 && document.documentElement.dataset.accent === '${accent}'`,
+            30000,
+          );
+          await evaluate(
+            `(() => { const s = document.querySelector('nerv-language-control select'); s.value = '${lang}'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await until(`document.documentElement.lang === '${lang}'`);
+          assert.equal(
+            await evaluate(`document.documentElement.scrollWidth <= ${width}`),
+            true,
+            name + ': no sideways scroll',
+          );
+          if (width < 700)
+            assert.deepEqual(
+              await evaluate(
+                `[...document.querySelectorAll('nerv-home :is(input, select, textarea)')].filter((e) => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.outerHTML)`,
+              ),
+              [],
+              name + ': no field zooms on focus',
+            );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun()), NO_FINDINGS, name + ': axe');
+        }
+      }
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
