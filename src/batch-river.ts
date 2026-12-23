@@ -12,6 +12,7 @@ import {
   skipMarkHolds,
   waitsOnPrerequisite,
 } from './queues.ts';
+import type { DateLanguage } from './dates.ts';
 import { isoDay } from './forecast.ts';
 import type { QueueControlState } from './queue-runs.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -81,12 +82,12 @@ export interface KeptStep {
   note?: string | null;
 }
 
-/** B-435-T02: a step's tick on its band: done, skipped (its store batch skipped it), running (its job runs) or to do. */
+/** B-435-T02: a step's tick on its band: skipped (its store batch skipped it), done, running (its job runs) or to do. */
 export function tickState(
   s: Pick<RiverPlanStep, 'id' | 'done' | 'skipped'>,
   active: string | undefined,
 ): 'done' | 'skipped' | 'running' | 'todo' {
-  return s.done ? 'done' : s.skipped ? 'skipped' : s.id === active ? 'running' : 'todo';
+  return s.skipped ? 'skipped' : s.done ? 'done' : s.id === active ? 'running' : 'todo';
 }
 
 /**
@@ -145,28 +146,82 @@ export interface ServedLane {
   queue: number;
   batch: number;
   frozen: string;
-  steps: readonly (KeptStep & { pr: number | null })[];
+  steps: readonly (KeptStep & { pr: number | null; brief?: string })[];
   closing?: { sweep: string; updated: string | null } | null;
   /** The steps skipped in the batch before and taken again in this one. */
   carried?: readonly { step: string; from: number }[];
 }
 
 /**
+ * B-602: the queues whose batch, still open in the store, has nothing left to do: each step the store has open is done
+ * or implemented in the graph, or gone from it, and nobody runs the batch (`runs`). A verify queue's implemented steps
+ * are its work, and a batch whose steps are all done or skipped in the store is closed by its own sweep.
+ */
+export function overQueues<T extends ServedLane>(
+  served: readonly T[],
+  byId: ReadonlyMap<string, WorkGraphNode>,
+  runs: (b: T) => boolean,
+): Set<number> {
+  const nothingLeft = (s: T['steps'][number]) => {
+    const n = byId.get(s.step);
+    return !n || n.state === 'done' || (awaitsVerification(n) && !s.brief?.startsWith('verify and close'));
+  };
+  // With no graph read yet, nothing is known to be over.
+  if (!byId.size) return new Set();
+  return new Set(
+    served
+      .filter((b) => {
+        const open = b.steps.filter((s) => s.state === 'open');
+        return open.length > 0 && open.every(nothingLeft) && !runs(b);
+      })
+      .map((b) => b.queue),
+  );
+}
+
+/**
+ * B-602: what a queue still needs from the owner before it starts a job: its card waits for him ('waits'), or NERV has
+ * yet to make it ('next'); null once approved, and once declined (the queue's health says why). Read from the grant of
+ * its batch and the queue's own (src/queue-grants.ts).
+ */
+export function ownerApproval(
+  batch: { state: string } | null,
+  queue: { state: string } | null,
+): 'waits' | 'next' | null {
+  const states = [batch?.state, queue?.state];
+  if (states.includes('approved')) return null;
+  if (states.includes('proposed')) return 'waits';
+  return states.includes('refused') ? null : 'next';
+}
+
+/** B-602: the words for a card NERV has yet to make. */
+export const APPROVAL_NEXT: Record<DateLanguage, string> = {
+  en: 'asks for your approval next',
+  it: 'sta per chiedere la tua approvazione',
+};
+
+/**
  * B-435-T02: the served batches split for the lanes: each queue's batch number; the open ones, which run on their
  * lanes; the ones their sweep closed, drawn in the past and planned from (`closed`). A closed batch's batch before is
  * read from what is served: the steps it skipped and this one took again (`carried`), and its other skips while it is
  * in the last day's past; an older batch's other skips are not served, so the river cannot hold them as the freeze does.
+ * B-602: a batch that is `over` (overQueues) is closed too, as of its freeze, its open steps done.
  */
 export function servedLanes<T extends ServedLane>(
   served: readonly T[],
   past: readonly PastBatchInput[],
+  over: ReadonlySet<number> = new Set(),
 ): { open: T[]; numbers: Map<number, number>; past: PastBatchInput[]; closed: Map<number, ClosedLane> } {
-  const isClosed = (b: T) => !!b.closing && b.closing.sweep !== 'open';
-  const shut = served.filter(isClosed);
+  const swept = (b: T) => !!b.closing && b.closing.sweep !== 'open';
+  const isClosed = (b: T) => swept(b) || over.has(b.queue);
+  const shut = served
+    .filter(isClosed)
+    .map((b) =>
+      swept(b) ? b : { ...b, steps: b.steps.map((s) => (s.state === 'open' ? { ...s, state: 'done' } : s)) },
+    );
   return {
     open: served.filter((b) => !isClosed(b)),
     numbers: new Map(served.map((b) => [b.queue, b.batch])),
-    past: shut.map((b) => ({ queue: b.queue, batch: b.batch, ended: b.closing!.updated ?? b.frozen, steps: b.steps })),
+    past: shut.map((b) => ({ queue: b.queue, batch: b.batch, ended: b.closing?.updated ?? b.frozen, steps: b.steps })),
     closed: new Map(
       shut.map((b) => [
         b.queue,
@@ -270,6 +325,7 @@ export function riverPlan(
     numbers = new Map(),
     closed = new Map(),
     heldSkips = new Set(),
+    limits = new Map(),
   }: {
     /** B-445-T04: the steps whose latest skip still holds (heldSkipSteps): no batch of any queue carries or freezes them. */
     heldSkips?: ReadonlySet<string>;
@@ -290,6 +346,8 @@ export function riverPlan(
      * before for one, as QueueStore.next holds them.
      */
     closed?: ReadonlyMap<number, ClosedLane>;
+    /** B-602: the jobs a queue's run is limited to, by queue: its batches plan that many steps, its running one's first. */
+    limits?: ReadonlyMap<number, number>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -369,6 +427,12 @@ export function riverPlan(
   }
   const held = new Set([...kept.values()].flat());
   held.forEach((id) => taken.add(id));
+  const left = new Map(
+    [...limits].map(([queue, n]) => [
+      queue,
+      n - (kept.get(queue) ?? []).filter((id) => !skipped.has(id) && !isDone(byId.get(id)!)).length,
+    ]),
+  );
   const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set(taken);
@@ -382,13 +446,14 @@ export function riverPlan(
     for (const queue of lanes) {
       // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
       // verification shows only on the store batch that holds it.
+      const size = Math.max(0, Math.min(BATCH_SIZE, left.get(queue) ?? BATCH_SIZE));
       const batch =
         round === 1
           ? (kept.get(queue) ??
             [
               ...(first.get(queue) ?? []).filter((id) => !held.has(id)),
               ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...heldFrom(queue, 1)]) }),
-            ].slice(0, BATCH_SIZE))
+            ].slice(0, size))
           : [
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
                 const n = byId.get(id)!;
@@ -404,8 +469,9 @@ export function riverPlan(
                 )
                 .sort(byOrder)
                 .map((n) => n.id),
-            ].slice(0, BATCH_SIZE);
+            ].slice(0, size);
       if (!batch.length) continue;
+      if (left.has(queue) && !(round === 1 && kept.has(queue))) left.set(queue, left.get(queue)! - batch.length);
       batch.forEach((id) => taken.add(id));
       frozen.set(queue, batch);
     }
@@ -435,7 +501,8 @@ export function riverPlan(
           hours: hoursOf(n),
           next: n.id === next,
           verify: awaitsVerification(n),
-          done: isDone(n),
+          // B-602: a skipped step is not done, whatever the graph says of it.
+          done: isDone(n) && !(round === 1 && skipped.has(n.id)),
           skipped: round === 1 && skipped.has(n.id),
           reason: (round === 1 && skipped.has(n.id) && reasons.get(n.id)) || null,
           waiting: !isDone(n) && !agentCanStart(n),
@@ -449,7 +516,7 @@ export function riverPlan(
             }),
           category: n.category,
         })),
-        done: own.filter((n) => isDone(n)).length,
+        done: own.filter((n) => isDone(n) && !(round === 1 && skipped.has(n.id))).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
         start: known.length ? Math.min(...known) : null,
         since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,

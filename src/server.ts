@@ -26,6 +26,7 @@ import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { validPage } from './comms-view.ts';
+import { ownerApproval } from './batch-river.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -909,7 +910,12 @@ export function makeServer(
         }
         // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
         reply(200, {
-          batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
+          // B-602: and, where NERV runs the queues, whether its queue still needs the owner's approval.
+          batches: store.queueBatches().map((b) => {
+            const grants = store.queueHealth ? store.queues?.().grants : undefined;
+            const approval = grants ? ownerApproval(grants.get(b.queue, b.batch), grants.standing(b.queue)) : null;
+            return { ...b, prWait: store.queuePrWait?.(b) ?? null, ...(approval ? { approval } : {}) };
+          }),
           past: store.queuePast?.() ?? [],
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
           skippedTwice: store.queues?.().skippedTwice() ?? [],

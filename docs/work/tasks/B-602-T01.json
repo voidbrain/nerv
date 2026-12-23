@@ -4,7 +4,7 @@
   "parent": "B-602",
   "title": "The River leaves a batch with no work left to the past and draws a limited queue's next batch at its limit",
   "goal": "A batch the store still has open with nothing left to do stands in the River's past; a skipped step never looks done; a queue limited to N jobs plans N steps; a queue that needs the owner's approval says so.",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's approval."
   ],
@@ -14,6 +14,7 @@
     "src/server.ts",
     "web/src/river-view.ts",
     "test/river-added-queue.test.ts",
+    "evals/suite.json",
     "test/workshop-river-added-queue.browser.mjs",
     "docs/work/records/B-602.md"
   ],
@@ -29,10 +30,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2
+    "agentHours": 0,
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [],
