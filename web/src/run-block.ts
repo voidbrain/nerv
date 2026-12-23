@@ -2,9 +2,9 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
 import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
-import { ChatOpen } from './chat-open.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { QueueForm } from './queue-form.ts';
 
 /**
@@ -152,7 +152,7 @@ export class RunBlock {
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
 
-  protected readonly chat = inject(ChatOpen);
+  protected readonly chat = inject(MisatoChat);
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them; the set one off. */
   protected readonly choices = computed<MenuItem[]>(() =>
     Array.from({ length: Math.max(4, this.queues()) }, (_, i) => ({
@@ -211,8 +211,7 @@ export class RunBlock {
 
   /** F-181-T30: opens the Workshop's chat with Misato, the row's agents as its About line. */
   protected ask(about: string): void {
-    this.chat.about.set(about);
-    this.chat.open.set(true);
+    this.chat.ask(about);
   }
 
   /** F-181-T09: the queue count is the Timeline's setting: changing it here re-plans both. */

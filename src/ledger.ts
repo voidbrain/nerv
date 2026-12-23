@@ -61,6 +61,8 @@ export interface Proposal {
   approvalTtlMs?: number;
   /** B-447-T01: why this card asks although a standing approval might cover it; set only by NERV's own callers. */
   askReason?: string;
+  /** F-257-T01: the owner decides this one on a card, even where the gate would grant it; set only by NERV's own callers. */
+  alwaysAsk?: true;
   /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
   votesOnly?: true;
 }
@@ -84,9 +86,15 @@ export interface Card {
   verdicts: Verdict[];
   reason: string;
   expires: string;
+  /** F-249-T03: its end is fixed by the job that asked (a worker's lease): the night does not move it. */
+  fixedEnd?: true;
+  /** F-249-T03: held in quiet hours: the owner is not asked before this. */
+  heldUntil?: string;
 }
 export interface Approval {
   notify?: false;
+  /** F-249-T03: the conversation whose request it comes from, and when that was. */
+  asked?: { conversation: string; at: string };
   id: string;
   card: Card;
   expires: string;
@@ -235,6 +243,10 @@ export class Ledger {
       this.event(id, null, 'sortie.opened', { source, title: title.trim(), trust }, now);
       return id;
     });
+  }
+  /** F-257-T01: links a new sortie to the failed one it re-sends. */
+  retried(sortieId: string, link: EventPayloads['sortie.retried'], now = new Date()): void {
+    this.event(sortieId, null, 'sortie.retried', link, now);
   }
   /** Scheduler-owned proactive limits are frozen at admission, outside planner arguments. */
   openProactive(
@@ -397,7 +409,8 @@ export class Ledger {
           p = { ...p, args };
         }
       }
-      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
+      if (p.alwaysAsk && result.outcome === 'grant')
+        Object.assign(result, { outcome: 'approval', reason: 'The owner decides.' });
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
@@ -405,6 +418,7 @@ export class Ledger {
             ? 'Reject limit reached; the owner decides.'
             : `Reject limit reached (${result.reason}); the owner decides.`,
         });
+      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
       const actionId = randomUUID();
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')
@@ -431,6 +445,7 @@ export class Ledger {
         expires: new Date(
           Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),
         ).toISOString(),
+        ...(approvalUntil === undefined ? {} : { fixedEnd: true as const }),
       };
       this.db
         .prepare('INSERT INTO approvals VALUES(?,?,?,?,NULL,NULL,NULL)')
@@ -578,7 +593,7 @@ export class Ledger {
   private exchange(
     sortieId: string,
     requestPayload: string,
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
+  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
@@ -590,10 +605,12 @@ export class Ledger {
       const p = JSON.parse(e.payload) as { tool: string; result: unknown };
       return `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`;
     });
+    const { text, about } = JSON.parse(requestPayload) as { text: string; about?: string };
     return {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
-      request: (JSON.parse(requestPayload) as { text: string }).text,
+      request: text,
+      ...(about ? { about } : {}),
       ...(reply ? { reply: (JSON.parse(reply.payload) as { text: string }).text } : {}),
       ...(ran.length ? { actions: ran } : {}),
     };
@@ -604,7 +621,7 @@ export class Ledger {
     withinMs = 30 * 60_000,
     limit = 3,
     now = new Date(),
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
+  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
     if (typeof key !== 'string' || !/^[a-z]+(:[a-z0-9-]{1,30})?$/.test(key) || key.length > 40)
       throw new Error('Invalid conversation.');
     const rows = this.db
@@ -911,14 +928,17 @@ export class Ledger {
       issue: (actionId, tool, args, sortieId, now) => this.issue(actionId, tool, args, sortieId, now),
     }));
   }
-  pendingApprovals(now = new Date(), limit = 5): Approval[] {
-    return this.approvals.pendingApprovals(now, limit);
+  pendingApprovals(now = new Date(), limit = 5, offset = 0): Approval[] {
+    return this.approvals.pendingApprovals(now, limit, offset);
   }
   waitingQuestions(now = new Date(), limit = 10): { sortieId: string; title: string; text: string; expires: string }[] {
     return this.approvals.waitingQuestions(now, limit);
   }
   pendingApprovalIds(ids: string[], now = new Date()): string[] {
     return this.approvals.pendingApprovalIds(ids, now);
+  }
+  holdApprovals(ids: string[], until: Date, now = new Date()): void {
+    this.approvals.hold(ids, until, now);
   }
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);

@@ -96,6 +96,9 @@ function fakeRunnerDeps(store: Store, opts: { commit?: boolean; cost?: number; f
   return { budgets, query, credit };
 }
 
+/** The lanes of these tests end an hour from now, so they work at any hour of the day (B-569). */
+const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString();
+
 function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-lanes-'));
   const alpha = repoWith(root, 'alpha', ['F-001-T01', 'F-001-T02', 'F-001-T03']);
@@ -176,9 +179,11 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
     });
   /** Proposes a lane, makes its card and approves it as a Telegram tap does (F-223-T09: the only way to turn it on). */
   const lane = async (refs: string[], capUsd = 5, local?: { jobs: number }) => {
-    const { card } = await store.createLane(
-      local ? { refs, runner: 'opencode', model: LOCAL, jobs: local.jobs } : { refs, model: 'sonnet', capUsd },
-    );
+    const { card } = await store.createLane({
+      refs,
+      until: inAnHour(),
+      ...(local ? { runner: 'opencode', model: LOCAL, jobs: local.jobs } : { model: 'sonnet', capUsd }),
+    });
     const proposed = await act({ request: 'approve lane', tool: 'lane.approve', args: card });
     assert.ok(proposed.approvalId, 'the lane has its card');
     store.decide(proposed.approvalId!, 'approve', 'telegram');
@@ -190,6 +195,27 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
   };
   return { store, alpha, beta, act, start, lane, inbox, localRuns, budgets: fake.budgets, close, config };
 }
+
+describe('B-569: a lane with no end given', { skip: posix }, () => {
+  it('ends at 23:59, also when it is made in the last minute of the day', async () => {
+    const t = setup();
+    try {
+      const end = async (now: string) => {
+        const { card } = await t.store.createLane(
+          { refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 },
+          new Date(now),
+        );
+        return card.until;
+      };
+      assert.equal(await end('2026-12-22T23:58:30.000Z'), '2026-12-22T23:59:00.000Z');
+      assert.equal(await end('2026-12-22T23:59:00.000Z'), '2026-12-23T23:59:00.000Z');
+      assert.equal(await end('2026-12-22T23:59:30.000Z'), '2026-12-23T23:59:00.000Z');
+      assert.equal(await end('2026-12-23T00:00:00.000Z'), '2026-12-23T23:59:00.000Z');
+    } finally {
+      t.close();
+    }
+  });
+});
 
 describe('F-223-T05: nerv lane propose refuses what a lane cannot be', { skip: posix }, () => {
   it('a missing or zero cap, a cap over the day cap, an unknown repo or model, another runner, no steps', async () => {
@@ -219,7 +245,12 @@ describe('F-223-T05: nerv lane propose refuses what a lane cannot be', { skip: p
   it('a proposed lane stays pending; neither the CLI nor the admin API can approve it; revoke of an unknown id says so', async () => {
     const t = setup();
     try {
-      const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const { card } = await t.store.createLane({
+        refs: ['alpha:F-001-T01'],
+        model: 'sonnet',
+        capUsd: 2,
+        until: inAnHour(),
+      });
       const laneId = String(card.laneId);
       assert.equal(t.store.lanes.get(laneId)?.state, 'pending');
       // A pending lane covers nothing.
@@ -250,7 +281,12 @@ describe('F-223-T05: nerv lane propose refuses what a lane cannot be', { skip: p
   it('a rejected lane card leaves the lane rejected', async () => {
     const t = setup();
     try {
-      const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'haiku', capUsd: 2 });
+      const { card } = await t.store.createLane({
+        refs: ['alpha:F-001-T01'],
+        model: 'haiku',
+        capUsd: 2,
+        until: inAnHour(),
+      });
       assert.equal(card.model, SDK_MODELS[1], 'haiku is stored as its full model id');
       const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
       t.store.decide(proposed.approvalId!, 'reject', 'cli');
@@ -263,7 +299,12 @@ describe('F-223-T05: nerv lane propose refuses what a lane cannot be', { skip: p
   it('a lane card must show exactly the lane: changed arguments are refused before a card', async () => {
     const t = setup();
     try {
-      const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const { card } = await t.store.createLane({
+        refs: ['alpha:F-001-T01'],
+        model: 'sonnet',
+        capUsd: 2,
+        until: inAnHour(),
+      });
       await assert.rejects(
         t.act({ request: 'approve lane', tool: 'lane.approve', args: { ...card, capUsd: 9 } }),
         /exactly a pending lane/,
@@ -572,6 +613,7 @@ describe('F-223-T06: a lane job lost to a service stop does not hold its reposit
     try {
       const { card } = await t.store.createLane({
         refs: ['alpha:F-001-T01', 'alpha:F-001-T02'],
+        until: inAnHour(),
         model: 'sonnet',
         capUsd: 2,
       });
@@ -750,7 +792,12 @@ describe('F-223-T03: design review fixes', { skip: posix }, () => {
   it('a Telegram tap on a lane card after the lane was revoked turns nothing on', async () => {
     const t = setup();
     try {
-      const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const { card } = await t.store.createLane({
+        refs: ['alpha:F-001-T01'],
+        model: 'sonnet',
+        capUsd: 2,
+        until: inAnHour(),
+      });
       const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
       t.store.lanes.revoke(String(card.laneId));
       const decided = t.store.decide(proposed.approvalId!, 'approve', 'telegram') as { error?: string };
@@ -769,7 +816,12 @@ describe(
     it('a dashboard approval of a lane card is refused and leaves it pending; the dashboard may still reject', async () => {
       const t = setup();
       try {
-        const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+        const { card } = await t.store.createLane({
+          refs: ['alpha:F-001-T01'],
+          model: 'sonnet',
+          capUsd: 2,
+          until: inAnHour(),
+        });
         const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
         assert.throws(() => t.store.decide(proposed.approvalId!, 'approve', 'dashboard'), /only by a tap in Telegram/);
         assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'pending');
@@ -783,7 +835,12 @@ describe(
     it('a Telegram approval turns the lane on', async () => {
       const t = setup();
       try {
-        const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+        const { card } = await t.store.createLane({
+          refs: ['alpha:F-001-T01'],
+          model: 'sonnet',
+          capUsd: 2,
+          until: inAnHour(),
+        });
         const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
         t.store.decide(proposed.approvalId!, 'approve', 'telegram');
         assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'active');
@@ -804,7 +861,7 @@ describe(
       const t = setup();
       try {
         const refs = ['alpha:F-001-T01', 'alpha:F-001-T02'];
-        const base = { refs, runner: 'opencode', model: LOCAL };
+        const base = { refs, runner: 'opencode', model: LOCAL, until: inAnHour() };
         await assert.rejects(() => t.store.createLane(base), /needs a job count/);
         for (const jobs of [0, -1, 1.5, Number.NaN])
           await assert.rejects(() => t.store.createLane({ ...base, jobs }), /job count is a whole number from 1 to 2/);
@@ -835,6 +892,7 @@ describe(
       try {
         const { card } = await t.store.createLane({
           refs: ['alpha:F-001-T01'],
+          until: inAnHour(),
           runner: 'opencode',
           model: LOCAL,
           jobs: 1,
@@ -1073,7 +1131,12 @@ describe('B-462-T01: a relayed Telegram tap, across the peer handler and the app
   it('the main base relays the tap: the lane turns on and its history names the peer base; a dashboard approve is still refused', async () => {
     const t = setup();
     try {
-      const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const { card } = await t.store.createLane({
+        refs: ['alpha:F-001-T01'],
+        model: 'sonnet',
+        capUsd: 2,
+        until: inAnHour(),
+      });
       const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
       const approvalId = proposed.approvalId!;
       assert.throws(() => t.store.decide(approvalId, 'approve', 'dashboard'), /only by a tap in Telegram/);

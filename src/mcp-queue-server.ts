@@ -16,7 +16,7 @@ import {
   type BatchEffort,
 } from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
-import { batchBrief } from './batch-brief.ts';
+import { batchBrief, jobBrief } from './batch-brief.ts';
 
 export interface QueueServerDeps {
   queue: number;
@@ -149,7 +149,14 @@ export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServ
           content: [
             { type: 'text', text: queueBatchText(b, deps.queue, wait, closing) },
             // F-185-T09: the opening instructions step, for an agent with no shell to run `nerv queue N brief`.
-            ...(name === 'queue_batch' && b ? [{ type: 'text', text: batchBrief(b) }] : []),
+            ...(name === 'queue_batch' && b
+              ? [
+                  {
+                    type: 'text',
+                    text: deps.step === undefined ? batchBrief(b) : `Your step: ${deps.step}.\n\n${jobBrief(b)}`,
+                  },
+                ]
+              : []),
           ],
           ...(b ? { structuredContent: { ...b, prWait: wait, closing } } : {}),
         };

@@ -118,7 +118,7 @@ export class StoreAlerts {
           )
           .run(id, kind, message, at);
         if (!inserted.changes) return;
-        // F-249-T02: bad is important, warn and a clear are info. An inbox-only clear is no notice: it has no level, so
+        // F-249: bad is urgent, warn and a clear are info. An inbox-only clear is no notice: it has no level, so
         // the digest never tells it.
         if (kind === 'alert' && !this.noticeLevels.mark(id, level)) this.queuePushFirst(id, now);
         delivered.push({ id, kind, event, message });
@@ -129,7 +129,7 @@ export class StoreAlerts {
       const present = new Set<string>();
       for (const a of alerts) {
         present.add(`${a.key}@${a.since}`);
-        const byLevel = a.level === 'bad' ? 'important' : 'info';
+        const byLevel = a.level === 'bad' ? 'urgent' : 'info';
         const row = get.get(instance, a.key, a.since) as EpisodeRow | undefined;
         const fields = {
           alert_key: a.key,
@@ -162,7 +162,7 @@ export class StoreAlerts {
         }
         if (row.cleared_at) continue;
         // F-122-T05: a level rising from warn to bad on an open episode is delivered once; a falling one is not.
-        if (row.level === 'warn' && a.level === 'bad') deliver(fields, 'escalated', 'alert', 'important');
+        if (row.level === 'warn' && a.level === 'bad') deliver(fields, 'escalated', 'alert', 'urgent');
         // A higher repeat.n delivers one reminder, for the highest n: a missed one is not sent again.
         const n = a.repeat?.n ?? 0;
         if (n > row.repeat_n) deliver(fields, 'repeat', 'alert', byLevel, `repeat-${n}`);

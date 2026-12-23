@@ -59,6 +59,7 @@ describe('F-090-T06 coding agent adapters', () => {
       '--permission-mode',
       'acceptEdits',
       '--setting-sources=',
+      '--disable-slash-commands',
       '--settings',
       JSON.stringify(settings),
       '--append-system-prompt',
@@ -135,6 +136,107 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(decide('Grep', { pattern: 'token', path: '..' }), 'deny');
     },
   );
+
+  // B-561-T01 (owner 2026-12-22): only Explore, the search helper, starts in a claude job. An allow-list: every other
+  // type, a new or unknown one too, is refused, and so is Workflow, which starts helpers of its own.
+  it(
+    'B-561: the claude CLI hook lets a job start Explore and no other helper',
+    { skip: process.platform === 'win32' },
+    () => {
+      const wt = mkdtempSync(join(tmpdir(), 'nerv-helper-hook-wt-'));
+      dirs.push(wt);
+      const { args } = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
+      const settings = JSON.parse(args[args.indexOf('--settings') + 1]!);
+      const decide = (tool_name: string, tool_input: unknown) => {
+        const entry = settings.hooks.PreToolUse.find((m: { matcher: string }) =>
+          m.matcher.split('|').includes(tool_name),
+        );
+        assert.ok(entry, `a hook for ${tool_name}`);
+        assert.equal(entry.hooks[0].onFailure, 'block');
+        return JSON.parse(
+          execFileSync('sh', ['-c', entry.hooks[0].command], {
+            input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: wt }),
+            encoding: 'utf8',
+          }),
+        ).hookSpecificOutput;
+      };
+      assert.equal(decide('Agent', { subagent_type: 'Explore', prompt: 'find x' }).permissionDecision, 'allow');
+      for (const type of [
+        'general-purpose',
+        'Plan',
+        'design-reviewer',
+        'some-plugin:helper',
+        'explore',
+        'a-new-type',
+        '',
+        undefined,
+        ['Explore'],
+      ]) {
+        const said = decide('Agent', { subagent_type: type, prompt: 'find x' });
+        assert.equal(said.permissionDecision, 'deny', String(type));
+        assert.match(said.permissionDecisionReason, /only the Explore helper/);
+      }
+      // The tool's name before Claude Code 2.1.63.
+      assert.equal(decide('Task', { subagent_type: 'general-purpose' }).permissionDecision, 'deny');
+      assert.equal(decide('Workflow', { script: 'x' }).permissionDecision, 'deny');
+      assert.equal(decide('Workflow', { subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Some built-in skills (code-review, review) run in a helper of their own, with no Agent call, and the call does not
+      // say which: every skill is refused, in words of its own.
+      const skill = decide('Skill', { skill: 'code-review' });
+      assert.equal(skill.permissionDecision, 'deny');
+      assert.match(skill.permissionDecisionReason, /^Skills cannot run in a NERV job/);
+      assert.equal(decide('Skill', { skill: 'x', subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Explore runs on the model it is given, and the ledger files its cost under the job's own: it may name none.
+      const priced = decide('Agent', { subagent_type: 'Explore', prompt: 'find x', model: 'opus' });
+      assert.equal(priced.permissionDecision, 'deny');
+      assert.match(priced.permissionDecisionReason, /without a model/);
+      // A prompt for later is no use to a job, and would be one more way to start something.
+      for (const tool of ['CronCreate', 'ScheduleWakeup']) {
+        const later = decide(tool, { cron: '* * * * *', delaySeconds: 60, prompt: '/code-review' });
+        assert.equal(later.permissionDecision, 'deny', tool);
+        assert.match(later.permissionDecisionReason, /schedules nothing/);
+      }
+    },
+  );
+
+  // A prompt such as "/code-review …" started a helper with Edit and Write and no job rules, with no Skill call for the
+  // hook to see (claude 2.1.355, a fake API).
+  it('B-561: a claude job runs no slash command', () => {
+    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
+    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
+  });
+
+  it("B-561: a claude job's tokens include its helpers', which only modelUsage counts", () => {
+    const out = parseAgentOutput(
+      'claude',
+      JSON.stringify({
+        result: 'ok',
+        usage: { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 },
+        modelUsage: {
+          'model-a': { inputTokens: 10, outputTokens: 3, cacheReadInputTokens: 40, cacheCreationInputTokens: 5 },
+          'model-b': { inputTokens: 100, outputTokens: 30, cacheReadInputTokens: 400, cacheCreationInputTokens: 50 },
+        },
+      }),
+    );
+    assert.equal(out.tokens, 638);
+    assert.deepEqual(out.usage, [
+      { inputTokens: 605, outputTokens: 33, cacheReadTokens: 440, cacheWriteTokens: 55, reasoningTokens: null },
+    ]);
+    // A count one model does not report stays unknown in the ledger, never a guess.
+    const part = parseAgentOutput(
+      'claude',
+      JSON.stringify({ result: 'ok', usage: {}, modelUsage: { 'model-a': { inputTokens: 10, outputTokens: 3 } } }),
+    );
+    assert.deepEqual(part.usage, [
+      { inputTokens: null, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+    ]);
+    // A model's entry with no count at all, or none: `usage` says at least what the main agent used.
+    for (const entry of [{}, null, 'x', { costUSD: 1 }]) {
+      const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 };
+      const json = JSON.stringify({ result: 'ok', usage, modelUsage: { 'model-a': entry } });
+      assert.equal(parseAgentOutput('claude', json).tokens, 58, JSON.stringify(entry));
+    }
+  });
 
   it('reads result, tokens, cost and session from Claude JSON', () => {
     const out = parseAgentOutput(

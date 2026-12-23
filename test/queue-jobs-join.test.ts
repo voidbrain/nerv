@@ -205,6 +205,8 @@ describe(
         // F-185-T30: the card shows the batch's brief once (src/batch-brief.ts); every agent is told it.
         assert.match(String(card.brief), /^Q-01, batch 1: read this brief before step 1\.\n/);
         assert.match(String(card.brief), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
+        assert.match(String(card.brief), /coding\/<job>/, 'B-467-T06: the job is told its own branch');
+        assert.doesNotMatch(String(card.brief), /queue\/q1-b1/);
         assert.deepEqual(
           card.steps.map((s) => [s.step, s.runner]),
           [

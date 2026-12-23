@@ -16,7 +16,7 @@ This index links authoritative procedures; it does not duplicate or replace them
 | Reconsider design, assumptions or alternatives | [Architecture reassessment](architecture-review.md) | Revision-scoped review, retained/superseded decisions and owned findings |
 | Run a full/scoped audit | [Audit procedure](audit.md), [audit outputs](audit-outputs.md) | Dated report/scope manifest across the named areas, exclusions and findings |
 | Change a source with derived outputs | [Change impact](change-impact.md) | Regenerated affected outputs or an owned justified deferral |
-| Select local/CI verification | [Verification selection](verification.md) | Affected checks and actual evidence; full checks when required |
+| Select local/CI verification | [Verification selection](verification.md), [groups level](verification-groups.md) | Affected checks and actual evidence; full checks when required |
 | Change tests/coverage | [Coverage guide](coverage-guide.md) | Meaningful assertion/coverage scope, separate browser/device limits |
 | Run a periodic procedure, or add one | [Maintenance guidance](maintenance.md), periodic reviews: each is declared in `reviews.<name>` (days, dir, doc) | A dated report under its dir; `check:freshness` reports it due |
 | Reconcile the harness or review governing rules | [Maintenance guidance](maintenance.md), [rule review](rule-review.md) | Requirement-preserving review, measurements and tested outcomes |
