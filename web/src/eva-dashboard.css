@@ -5,6 +5,10 @@
  * Kept apart from the old page on purpose: fields at 16 px on a phone (iOS zooms in below that), and buttons at least
  * 24 px high (the old small ones were 20), and the light mode's Needs you badge has a readable contrast.
  */
+/* The alerts above the page are outside it: they take its letters. */
+:is(nerv-update-banner, nerv-base-offer, nerv-service-waiting):has(~ .dash.eva-old) {
+  font-family: 'Share Tech Mono', ui-monospace, monospace;
+}
 .dash.eva-old {
   --font: 'Share Tech Mono', ui-monospace, monospace;
   --radius: 0;
