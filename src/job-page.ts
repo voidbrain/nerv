@@ -102,6 +102,11 @@ export function jobOffers(run: CodingRun): { retry?: CodingJobRetry; ask: boolea
   };
 }
 
+/** F-216-T11: all the words a job tried again starts with, its steps too; the owner reads them before the press. */
+export function retryText(retry: CodingJobRetry): string {
+  return [retry.prompt, ...(retry.steps ?? []).map((step, i) => `${i + 1}. ${step}`)].join('\n\n');
+}
+
 /** "#9001, merged", for the link to a job's PR. */
 export function prWords(run: Pick<CodingRun, 'pr' | 'prState'>, language: DateLanguage): string {
   return [`#${run.pr}`, run.prState && WORDS[language].prStates[run.prState]].filter(Boolean).join(', ');

@@ -529,6 +529,7 @@ export const messages = {
     jgRetry: 'Riprova',
     jgRetryWhat:
       'Avvia di nuovo lo stesso lavoro, dal main più recente, in una cartella nuova. Questo resta nella lista.',
+    jgRetryText: 'Riprova lo avvia con questo testo:',
     jgAskWhat:
       'Scrivi che cosa cambiare. Lo stesso agente continua nella cartella e nel ramo di questo lavoro, con quello che ha già fatto.',
     jgResult: 'Risultato',
@@ -2349,6 +2350,7 @@ export const messages = {
     jgBack: '← Coding jobs',
     jgRetry: 'Try again',
     jgRetryWhat: 'Starts the same job once more, from the newest main, in a new folder. This one stays in the list.',
+    jgRetryText: 'Try again starts it with this text:',
     jgAskWhat:
       "You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.",
     jgResult: 'Result',

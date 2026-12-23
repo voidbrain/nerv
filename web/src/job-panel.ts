@@ -34,7 +34,7 @@ import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
 import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
 import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
-import type { jobOffers, resultOf } from '../../src/job-page.ts';
+import { retryText, type jobOffers, type resultOf } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
 import { JobPresser } from './job-press.ts';
 import { Language } from './language.ts';
@@ -123,7 +123,7 @@ const AGAIN_MS = 3000;
     @if (offers(); as o) {
       @if (o.retry || o.ask) {
         <div class="offers" data-testid="jg-offers">
-          @if (o.retry; as again) {
+          @if (o.retry) {
             <bx-button size="sm" variant="primary" data-testid="jg-retry" [disabled]="busy()" (pressed)="press({ again: j.jobId })">{{ t().jgRetry }}</bx-button>
             <span class="meta">{{ t().jgRetryWhat }}</span>
           }
@@ -132,6 +132,10 @@ const AGAIN_MS = 3000;
             <span class="meta">{{ t().jgAskWhat }}</span>
           }
         </div>
+        @if (o.retry; as again) {
+          <p class="meta">{{ t().jgRetryText }}</p>
+          <pre class="out raw" role="region" tabindex="0" [attr.aria-label]="t().jgRetryText" data-testid="jg-retry-text">{{ retryText(again) }}</pre>
+        }
         <div [id]="'cj-asking-' + j.jobId">
           @if (o.ask && asking()) {
             <ng-container [ngTemplateOutlet]="changes" />
@@ -435,6 +439,7 @@ export class JobPanel {
   readonly result = input<ReturnType<typeof resultOf> | null>(null);
   /** F-216-T11: what the job can be asked, on its own page; its buttons stand under the header there. */
   readonly offers = input<ReturnType<typeof jobOffers> | null>(null);
+  protected readonly retryText = retryText;
   readonly toggled = output<void>();
   /** The job's PR as GitHub has it, each time the panel read it. */
   readonly prRead = output<JobView['pr']>();

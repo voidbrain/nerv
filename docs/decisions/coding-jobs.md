@@ -283,7 +283,11 @@ times per job.
   - It names a project and an agent with a step or a task, a run to try again (NERV takes the words from its own
     history), or a job and what to change; a lane, a start commit or a queue cannot be named.
   - All else holds: `codingRepos`, one job per repository, the dollar and time limits, the drain before an update, the
-    votes of the gate. The page says a refusal in plain words. What needs a card later (`coding.push_pr`) still does.
+    votes of the gate. The page says a refusal in plain words.
+  - The words of a job tried again may be Misato's or a queue's, and the owner's note on the step is added as it is now:
+    the page shows the whole text beside **Try again**.
+  - Its later push follows the rule of any job: it needs the owner's card, except on a queue's job (also after Ask for
+    changes), whose push the queue's own approval may cover, never one that touches `.github` or a guard file.
   - The ledger keeps it as a sortie of its own (source `owner-press`, page or phone) with project, agent, model and
     task. Each press has an ID: sent twice, it starts one job.
   - The limit of this: a program on this computer that can read the admin token can make itself a dashboard session and
@@ -395,9 +399,9 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
 - **It stays on its base**, like the receipts (`eva_jobs`) and the queue's jobs: the copy a standby holds takes only
   listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
-- **What a job was started with** stays with its first run (`prompt`, secrets hidden, up to a size), so a failed or
+- **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
   stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
-  job from the newest main in a new folder. A job without it (older, or its task too long) does not offer it.
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger still keeps the task as the action's arguments, a secret included (B-598).
 - **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
   gone or whose PR is merged, and the page does not offer it.
 - **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.

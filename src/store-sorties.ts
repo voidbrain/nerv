@@ -35,6 +35,7 @@ import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
 import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
 import {
   MISATO_SOURCE,
@@ -110,7 +111,7 @@ const actsAs = ({ tool, args }: Proposal): string => {
 };
 /** F-216-T11: what the owner's own press may do without a card, and the source of its sortie. */
 const OWNER_PRESS = new Set(['coding.start_job', 'coding.followup_job']);
-const PRESS_SOURCE = 'owner-press';
+export const PRESS_SOURCE = 'owner-press';
 const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
 /**
  * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
@@ -1008,37 +1009,50 @@ export class StoreSorties {
 
   /**
    * F-216-T11: a coding job without an approval card (owner, 2026-12-23), on the owner's own press on the page or a
-   * paired phone: only the server's /api/coding/press reaches it. It opens its own sortie, so nothing NERV read is in
-   * it. The gate still votes and may refuse, and the job keeps every limit; its card is approved by the press (source
+   * paired phone: only the server's /api/coding/press reaches it. It opens its own sortie, which nothing
+   * NERV read has touched; the words of a job tried again may be Misato's or a queue's, so its page shows all of them
+   * beside the press. The gate still votes and may refuse, and the job keeps every limit; its card is approved by the press (source
    * owner-press) and is never sent. The same press again answers with the run it started.
    */
   async pressJob(proposal: Proposal, press: string, from: JobPress['from']): Promise<JobPressed> {
     const { ledger, db } = this.host;
     if (!OWNER_PRESS.has(proposal.tool)) throw new Error('A press only starts a coding job.');
-    const before = db
-      .prepare(
-        "SELECT s.id FROM sorties s JOIN events e ON e.sortie_id=s.id WHERE s.source=? AND e.kind='owner.press' AND json_extract(e.payload,'$.press')=?",
-      )
-      .get(PRESS_SOURCE, press) as { id: string } | undefined;
-    if (before) return this.pressed(before.id);
     const { tool, args } = proposal;
-    const what = String(args.stepId ?? args.jobId ?? 'a task in words');
-    const sortieId = ledger.openSortie(PRESS_SOURCE, `${tool} ${what}`.slice(0, 500), 'trusted');
-    ledger.note(sortieId, 'owner.press', { press, from });
     const drain = activeDrain(db);
-    if (drain) return this.unstarted(sortieId, new EvaDrainingError(drain).message);
+    const refused = drain ? new EvaDrainingError(drain).message : this.host.store.codingJobs?.refusal(args);
+    // The press and its approval are written at once: a stop never leaves one without the other, and one approved but not
+    // yet run is taken back at the next start (closeUnrunApprovals).
+    const opened = transaction(db, () => {
+      const before = db
+        .prepare(
+          "SELECT s.id FROM sorties s JOIN events e ON e.sortie_id=s.id WHERE s.source=? AND e.kind='owner.press' AND json_extract(e.payload,'$.press')=?",
+        )
+        .get(PRESS_SOURCE, press) as { id: string } | undefined;
+      if (before) return { answer: this.pressed(before.id) };
+      const what = String(args.stepId ?? args.jobId ?? 'a task in words');
+      const sortieId = ledger.openSortie(PRESS_SOURCE, `${tool} ${what}`.slice(0, 500), 'trusted');
+      ledger.note(sortieId, 'owner.press', { press, from });
+      if (refused) return { answer: this.unstarted(sortieId, refused) };
+      try {
+        return transaction(db, () => {
+          const { actionId, ballot, approvalId } = ledger.propose(sortieId, proposal);
+          const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', PRESS_SOURCE) : { grantId: undefined };
+          if (ballot.outcome === 'reject' || !grantId) return { answer: this.unstarted(sortieId, ballot.reason) };
+          return { sortieId, actionId, approvalId, grantId };
+        });
+      } catch (e) {
+        // The ledger refused it (too long, or NERV is about to stop): the sortie does not stay open.
+        return { answer: this.unstarted(sortieId, e instanceof Error ? e.message : String(e)) };
+      }
+    });
+    if ('answer' in opened) return opened.answer;
+    const { sortieId, actionId, approvalId, grantId } = opened;
     let ran: RunOutcome;
     try {
-      const refused = this.host.store.codingJobs?.refusal(args);
-      if (refused) return this.unstarted(sortieId, refused);
-      const { actionId, ballot, approvalId } = ledger.propose(sortieId, proposal);
-      const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', 'owner-press') : { grantId: undefined };
-      if (ballot.outcome === 'reject' || !grantId) return this.unstarted(sortieId, ballot.reason);
       ledger.authorize(grantId, tool, args);
       ran = await this.run(sortieId, actionId, tool, args, { ownerApproved: true, approvalId });
     } catch (e) {
-      // The ledger refused it (too long, or NERV is about to stop): the sortie does not stay open.
-      return this.unstarted(sortieId, e instanceof Error ? e.message : String(e));
+      ran = { error: e instanceof Error ? e.message : String(e) };
     }
     if ('error' in ran) return this.unstarted(sortieId, ran.error);
     ledger.close(sortieId, 'done');
@@ -1047,7 +1061,7 @@ export class StoreSorties {
 
   /** Ends a press that started nothing, and keeps why. */
   private unstarted(sortieId: string, reason: string): JobPressed {
-    this.host.ledger.note(sortieId, 'owner.press_refused', { reason });
+    this.host.ledger.note(sortieId, 'owner.press_refused', { reason: redactOutput(reason) });
     this.host.ledger.close(sortieId, 'failed');
     return this.pressed(sortieId);
   }
