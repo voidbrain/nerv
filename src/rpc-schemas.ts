@@ -184,6 +184,13 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-268-T03: the owner's Save of the queues; Store.saveQueueSetting checks the setting. The server sets `by`.
+  'queue.saveSetting': {
+    type: 'object',
+    required: ['setting', 'by'],
+    properties: { setting: { type: 'object' }, by: { enum: ['page', 'phone'] } },
+    additionalProperties: false,
+  },
   'queue.landGreen': {
     type: 'object',
     required: ['repo'],

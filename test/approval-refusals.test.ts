@@ -40,7 +40,7 @@ const WORDS = {
       /^NERV did nothing with this answer: your approval of gmail\.send had been withdrawn\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work, and check whether it is already done\.$/,
     used: /^NERV did nothing with this answer: it had already used your approval of gmail\.send, and the action may still be running\. Its request S-[0-9A-F]{4} shows it\.$/,
     lane: /^A lane turns on only by a tap in Telegram; here it can only be rejected\.$/,
-    queue: /^A queue card is approved only by a tap in Telegram; here it can only be rejected\.$/,
+    queue: /^A queue is approved only by its Save on the page or the phone; here it can only be rejected\.$/,
     unknown:
       /^NERV did nothing with this answer: it has no card with that ID here\. Before you ask for it again, look at the cards that wait now and check whether it is already done\.$/,
     standby:
@@ -55,7 +55,7 @@ const WORDS = {
       /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era stata ritirata\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto\.$/,
     used: /^NERV non ha fatto nulla con questa risposta: aveva già usato la tua approvazione di gmail\.send, e l’azione può essere ancora in corso\. La sua richiesta S-[0-9A-F]{4} la mostra\.$/,
     lane: /^Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
-    queue: /^Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
+    queue: /^Una coda si approva solo con il suo Salva sulla pagina o sul telefono; qui si può solo rifiutare\.$/,
     unknown:
       /^NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID\. Prima di chiederlo di nuovo, guarda le card che aspettano ora e controlla se è già stato fatto\.$/,
     standby:
@@ -89,7 +89,7 @@ describe('B-576: a refused approval says why, claims nothing it cannot know, and
       assert.equal(store.db.prepare('SELECT count(*) AS n FROM grants WHERE used IS NOT NULL').get()!.n, 0);
 
       await refused(card('lane.approve', { laneId: 'x' }), words.lane);
-      await refused(card('queue.allow', { id: 'x' }), words.queue);
+      await refused(card('queue.set', { id: 'x' }), words.queue);
       await refused('00000000-0000-4000-8000-000000000000', words.unknown);
 
       // An action that ran, and then the base lost its lease: a second tap on the same card.

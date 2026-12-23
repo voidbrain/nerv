@@ -86,8 +86,8 @@ export class LedgerApprovals {
   /**
    * F-249-T03 (owner 2026-12-23): cards held in quiet hours have the time they were given from `until`, when they are
    * sent; one that still has an hour then is not moved. The time is read from the request, so asking again adds none.
-   * Three keep their own end: one a job's lease fixed, one that moves a machine, here or on another base (its moment
-   * passes), and the night card (it is for the night only).
+   * Two keep their own end: one a job's lease fixed, and one that moves a machine, here or on another base (its moment
+   * passes).
    */
   hold(ids: string[], until: Date, now = new Date()): void {
     this.host.tx(() => {
@@ -108,7 +108,6 @@ export class LedgerApprovals {
         const keeps =
           card.fixedEnd ||
           there === 'physical' ||
-          tool === 'queue.allow_night' ||
           Date.parse(row.expires) >= until.getTime() + Math.min(time, 3_600_000);
         const expires = keeps ? row.expires : iso(until, time);
         this.host.db

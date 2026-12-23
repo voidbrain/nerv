@@ -113,6 +113,13 @@ const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
  */
 const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
 
+/**
+ * F-268-T03: the queue's setting is approved only by the owner's own Save, from a page or phone session, which
+ * `Store.saveQueueSetting` writes; the queue cards from before it approve nothing any more.
+ */
+const OWNER_SETTING_ONLY = new Set(['queue.set', 'queue.allow', 'queue.allow_night']);
+const ownerSave = (source: string): boolean => source === 'owner-setting:page' || source === 'owner-setting:phone';
+
 /** B-552: what the owner reads when an action ran and its result was lost. It counts as failed and nothing repeats it. */
 const effectUnknown = (tool: string, language: 'it' | 'en'): string =>
   language === 'it'
@@ -524,17 +531,14 @@ export class StoreSorties {
         'A lane turns on only by a tap in Telegram; here it can only be rejected.',
         'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
       );
-    // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
-    // turns on only by a tap in Telegram.
-    const queueCard = this.host.db
-      .prepare(
-        "SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool IN ('queue.allow','queue.allow_night')",
-      )
-      .get(id);
-    if (queueCard && decision !== 'reject' && !ownerTap(source))
+    const settingCard = this.host.db
+      .prepare('SELECT x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?')
+      .get(id) as { tool: string; args: string };
+    const names = actsAs({ tool: settingCard.tool, args: JSON.parse(settingCard.args) } as Proposal);
+    if (OWNER_SETTING_ONLY.has(names) && decision !== 'reject' && !ownerSave(source))
       throw this.refused(
-        'A queue card is approved only by a tap in Telegram; here it can only be rejected.',
-        'Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare.',
+        'A queue is approved only by its Save on the page or the phone; here it can only be rejected.',
+        'Una coda si approva solo con il suo Salva sulla pagina o sul telefono; qui si può solo rifiutare.',
       );
     // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
     let applied = transaction(this.host.db, () => {
@@ -648,6 +652,8 @@ export class StoreSorties {
       (proposal.tool === 'kaji.run' && !(typeof proposal.args.tool === 'string' && OFFER_NAME.test(proposal.args.tool)))
     )
       throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
+    if (OWNER_SETTING_ONLY.has(actsAs(proposal)))
+      throw new RpcFault(REFUSED_BEFORE_GATE, 'Only the owner sets a queue, on the page or the phone.');
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
     const onlyCovered = ownerWordsOnly(proposal);

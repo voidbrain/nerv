@@ -36,7 +36,7 @@ import {
 } from './health-samples.ts';
 import { LinkLoadTracker } from './link-load.ts';
 import { EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
-import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
+import { REFUSED_BEFORE_GATE, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { defaultEvaLimits, type EvaInstanceInfo, type EvaInstancesSnapshot } from './eva-pool.ts';
 import {
   exportCoordinatorSnapshot,
@@ -71,8 +71,6 @@ import type { WorkerLease } from './worker-jobs.ts';
 import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
-  approveQueueAllow,
-  approveQueueNight,
   approveStartBatch,
   onGrantRunner,
   parseStartBatchCard,
@@ -80,6 +78,15 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
+import {
+  changedQueues,
+  parseQueueSet,
+  parseQueueSetting,
+  queuesSetText,
+  queueTerms,
+  type QueueSetAction,
+  type QueueSetting,
+} from './queue-setting.ts';
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
@@ -602,24 +609,14 @@ export class Store {
     // B-447-T01: a push that changes guard or harness files, or whose files cannot be checked, is never approved by a
     // standing approval: the owner's card decides, and names why. Read before the transaction (git, maybe the network),
     // and only when a grant might cover the push at all (B-447-T07: any other proposal makes no git call, no fetch).
-    const mayBeCovered = this.queues().grants.pushCover(
-      proposal.jobId,
-      args,
-      (repo) => this.codingJobs?.repoPath(repo),
-      this.queueCount(),
-    );
+    const mayBeCovered = this.pushCover(proposal);
     const refusal = mayBeCovered ? standingPushRefusal(args) : null;
     let askReason: string | undefined;
-    // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
-    // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
-    // either lands before the check (no cover) or waits until the approval is written.
+    // F-185-T34: a queue job's own push under its queue's grant: the same card, approved by that grant at once.
+    // Review of #1888: the check and the approval are one write transaction, so a Stop committed by the service either
+    // lands before the check (no cover) or waits until the approval is written.
     const covered = transaction(this.db, () => {
-      const cover = this.queues().grants.pushCover(
-        proposal.jobId,
-        args,
-        (repo) => this.codingJobs?.repoPath(repo),
-        this.queueCount(),
-      );
+      const cover = this.pushCover(proposal);
       if (!cover) return undefined;
       // A grant that began covering after the read above was never checked: the owner's card decides.
       if (!mayBeCovered) return undefined;
@@ -659,6 +656,11 @@ export class Store {
     }
     this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
     return covered.approvalId;
+  }
+  /** F-268-T04: the queue grant that covers a job's push; a stopped queue's asks, a paused one's opens its PR. */
+  private pushCover({ jobId, args }: CodingPrProposal) {
+    const s = this.queues().grants.pushCover(jobId, args, (repo) => this.codingJobs?.repoPath(repo));
+    return s && this.queues().control(s.queue) !== 'stopped' ? s : null;
   }
   /**
    * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
@@ -767,14 +769,14 @@ export class Store {
       const branch = String((JSON.parse(r.args) as { branch?: unknown }).branch ?? '');
       const jobId = branch.startsWith('coding/') ? branch.slice('coding/'.length) : branch;
       const args = JSON.parse(r.args) as Record<string, unknown>;
-      // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop or Pause
-      // committed by the service either lands before the check (no push) or waits until the approval is written.
+      // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop committed
+      // by the service either lands before the check (no push) or waits until the approval is written.
       const fresh = transaction(this.db, () => {
         const s = this.queues().grants.standingById(grant);
-        if (!this.queues().grants.standingLive(s) || s.queue > this.queueCount()) {
+        if (!this.queues().grants.coversPr(s) || this.queues().control(s.queue) === 'stopped') {
           this.settleGrantPush(jobId, 'failed', {
             error:
-              'Its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.',
+              'Its PR under a queue grant was approved but not opened before the service stopped, and the queue was stopped or saved on another base. Open it from the job view.',
           });
           // Its single-use grant is revoked, so it is told once and never runs later.
           this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
@@ -791,7 +793,6 @@ export class Store {
       db: this.db,
       home: this.home,
       ledger: this.ledger,
-      grants: () => this.queues().grants,
       lanes: () => this.lanes,
       active: () => this.hasCoordinatorAuthority(),
       workerCard: (approvalId) => !!this.workerJobs.approval(approvalId),
@@ -2025,10 +2026,14 @@ export class Store {
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
-    this.queueStore ??= new QueueStore(this.db);
+    this.queueStore ??= new QueueStore(this.db, this.baseId());
     return this.queueStore;
   }
-  /** B-499: the clock the queue grant executors check card ends against: the real time; tests pin the supervisor's. */
+  /** F-268-T03: this base's id; null where none is configured (a test's bare store). */
+  private baseId(): string | null {
+    return this.home ? readConfig(this.home).base.id : null;
+  }
+  /** B-499: the clock a Save checks the run's end against: the real time; tests pin the supervisor's. */
   queueNow: () => Date = () => new Date();
   /** F-185-T04: the number of queues that run: the saved Queues in parallel; none saved, none run. */
   private queueCount(): number {
@@ -2042,23 +2047,78 @@ export class Store {
       approvalId,
     );
   }
-  /** F-185-T34: the queue.allow executor: approves the queue's grant proposed with this card, re-checked. */
-  queueAllow(args: Record<string, unknown>, approvalId: string | undefined) {
-    return approveQueueAllow(
-      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
-      args,
-      approvalId,
-      this.queueNow(),
-    );
+  /** F-268-T03: the queue.set executor: the owner's Save of a queue, as the queue's grant. */
+  queueSet(args: Record<string, unknown>, approvalId: string | undefined) {
+    const set = parseQueueSet(args);
+    if (!approvalId || set.queue > this.queueCount()) throw new Error(`${queueName(set.queue)} is not on: not approved.`);
+    this.queues().grants.setStanding(set, approvalId, this.queueNow());
+    return { queue: set.queue, approved: true };
   }
-  /** F-185-T35: the queue.allow_night executor: approves the queue grants proposed with this one card, re-checked. */
-  queueAllowNight(args: Record<string, unknown>, approvalId: string | undefined) {
-    return approveQueueNight(
-      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
-      args,
-      approvalId,
-      this.queueNow(),
-    );
+  /**
+   * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page or phone session (`by`, set
+   * by the server). In one transaction it stores the setting and approves each queue that changed, or whose Save he
+   * pressed, through the gate with source `owner-setting:<by>`. A page that read the queues before they changed saves
+   * nothing. One message names what is newly approved; it asks nothing.
+   */
+  saveQueueSetting(
+    input: QueueSetting,
+    by: 'page' | 'phone',
+  ): { settings: Partial<ForecastSettings>; approved: number[] } {
+    const { queues, runs, seen, save } = parseQueueSetting(input);
+    const now = this.queueNow();
+    return transaction(this.db, () => {
+      this.assertActiveCoordinator();
+      const store = this.forecastSettings();
+      const before = store.get();
+      if (!isDeepStrictEqual([before.queues, before.runs], [seen.queues, seen.runs]))
+        throw new RpcFault(SETTING_CHANGED, 'The queues changed since this page read them: nothing was saved.');
+      const settings = store.save({ ...before, queues, runs });
+      const config = this.home ? readConfig(this.home) : undefined;
+      const grants = this.queues().grants;
+      const set: QueueSetAction[] = [];
+      for (const queue of [...new Set([...changedQueues(before, settings, now), ...save])].sort((a, b) => a - b)) {
+        if (queue < 1 || queue > queues) continue;
+        const t = queueTerms(
+          settings,
+          queue,
+          now,
+          config?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
+          config?.models?.local?.model,
+        );
+        // B-447-T06: an unsandboxed queue asks with its own cards.
+        if (t.runner === 'opencode-local' || (t.until !== null && t.until <= now.toISOString())) continue;
+        const live = grants.standing(queue);
+        if (
+          grants.standingLive(live, now) &&
+          isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
+        )
+          continue;
+        const action: QueueSetAction = {
+          queue,
+          runner: t.runner,
+          model: t.model,
+          ...(t.until ? { until: t.until } : {}),
+          ...(t.steps ? { steps: t.steps } : {}),
+          base: this.baseId(),
+          jobUsd: claudeJobLimitUsd(config?.apiCredit),
+          dayUsd: (config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS).dayUsd,
+        };
+        this.approveQueue(action, by);
+        set.push(action);
+      }
+      if (set.length)
+        this.addBrief(queuesSetText(set, config?.language ?? 'en'), new Date(), undefined, { level: 'info' });
+      return { settings, approved: set.map((s) => s.queue) };
+    });
+  }
+  /** F-268-T03: one queue of the owner's Save, through the gate and the Ledger; a refusal throws, so nothing is saved. */
+  private approveQueue(action: QueueSetAction, by: 'page' | 'phone'): void {
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `${queueName(action.queue)} saved on the ${by}`, 'trusted');
+    const p = this.ledger.propose(sortieId, { tool: 'queue.set', stage: 'production', args: { ...action } });
+    if (p.ballot.outcome !== 'approval' || !p.approvalId)
+      throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
+    const out = this.decide(p.approvalId, 'approve', `owner-setting:${by}`);
+    if (out.pending || out.error) throw new Error(out.error ?? 'queue.set did not answer at once.');
   }
   /**
    * F-185-T34: the nervous RPC queue.coverBatch: a batch of a queue whose grant holds starts with no card. Its
@@ -2070,7 +2130,6 @@ export class Store {
     const card = parseStartBatchCard(params.card);
     const grants = this.queues().grants;
     return transaction(this.db, () => {
-      // B-447-T03: a Pause or Stop also ends the grant (QueueStore.setControl); the control is named first, as the reason.
       if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
       const s = grants.standingById(params.grant);
       if (!grants.standingLive(s) || s.queue !== card.queue)

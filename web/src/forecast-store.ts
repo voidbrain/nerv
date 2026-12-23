@@ -19,6 +19,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
 import type { QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
+import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -59,6 +60,10 @@ export class ForecastStore {
   readonly saved = signal<Partial<ForecastSettings>>({});
   /** F-170-T15: why the last night queue change was refused, in the service's words; empty when it went through. */
   readonly nightError = signal('');
+  /** F-268-T03: why the last Save of the queues did not happen: the service's words, or that they changed meanwhile. */
+  readonly queuesRefused = signal<{ changed: boolean; words: string } | null>(null);
+  /** The settings as the service last answered them, so an old page's Save of the queues is refused. */
+  private served: Partial<ForecastSettings> = {};
   /** The last save did not reach the service: the change holds on this page only. */
   readonly unsaved = signal(false);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
@@ -130,7 +135,9 @@ export class ForecastStore {
       });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
-      const old = legacy();
+      this.served = stored;
+      // F-268-T03: a queue only the owner's own Save sets: this device's old copy brings none.
+      const { queues: _queues, runs: _runs, ...old } = legacy();
       if (!Object.keys(stored).length && Object.keys(old).length) await this.put(old);
       else this.saved.update((s) => ({ ...stored, ...(s.nights ? { nights: s.nights } : {}) }));
       localStorage.removeItem(LEGACY_KEY);
@@ -166,27 +173,79 @@ export class ForecastStore {
   /** B-453: the saves wait for one another, so the service sees them in order and an older reply never lands last. */
   private saving: Promise<void> = Promise.resolve();
   private newest = 0;
+  /** Counts the refused Saves of the queues: a save made before one is not sent after it, on settings nobody saw. */
+  private refusals = 0;
 
-  private put(next: Partial<ForecastSettings>): Promise<void> {
+  private put(next: Partial<ForecastSettings>, save: readonly number[] = []): Promise<void> {
     this.saved.set(next);
     const mine = ++this.newest;
-    this.saving = this.saving.then(() => this.send(next, mine));
+    const refusals = this.refusals;
+    this.saving = this.saving.then(() => this.send(next, mine, save, refusals));
     return this.saving;
   }
 
-  private async send(next: Partial<ForecastSettings>, mine: number): Promise<void> {
+  /** F-268-T03: the owner's Save of queues in which nothing changed; from then on they work with no card. */
+  saveQueues(queues: readonly number[]): Promise<void> {
+    return this.put(this.saved(), queues);
+  }
+
+  private async send(
+    next: Partial<ForecastSettings>,
+    mine: number,
+    save: readonly number[],
+    refusals: number,
+  ): Promise<void> {
     // F-170-T15: the night queues are the queue state's, not the settings'.
-    const { nights, ...settings } = next;
+    const { nights, queues, runs, ...others } = next;
+    if (refusals !== this.refusals || !(await this.sendQueues(queues, runs, save))) {
+      if (mine === this.newest) this.saved.set({ ...this.served, ...(nights ? { nights } : {}) });
+      return;
+    }
+    const { queues: _queues, runs: _runs, ...kept } = this.served;
     try {
-      const reply = (await this.session.request('live-index/forecast-settings', {
-        method: 'PUT',
-        body: JSON.stringify(settings),
-      })) as Partial<ForecastSettings>;
+      if (!sameValue(others, kept))
+        this.served = (await this.session.request('live-index/forecast-settings', {
+          method: 'PUT',
+          body: JSON.stringify(others),
+        })) as Partial<ForecastSettings>;
       // A newer save is waiting: its change is on screen already, and its own reply comes after.
-      if (mine === this.newest) this.saved.set({ ...reply, ...(nights ? { nights } : {}) });
+      if (mine === this.newest) this.saved.set({ ...this.served, ...(nights ? { nights } : {}) });
       this.unsaved.set(false);
     } catch {
       this.unsaved.set(true);
+    }
+  }
+
+  /**
+   * F-268-T03: the queues go by their own Save, which is their approval, and only when one changed or its Save was
+   * pressed. Refused or unanswered, the page reads what the service holds, and says so; false then.
+   */
+  private async sendQueues(
+    queues: number | undefined,
+    runs: ForecastSettings['runs'],
+    save: readonly number[],
+  ): Promise<boolean> {
+    const seen = { queues: this.served.queues, runs: this.served.runs };
+    if (!save.length && sameValue({ queues, runs }, seen)) return true;
+    try {
+      this.served = (await this.session.request('live-index/queue-setting', {
+        method: 'PUT',
+        body: JSON.stringify({ queues: queues ?? 1, runs: runs ?? [], seen, save }),
+      })) as Partial<ForecastSettings>;
+      this.queuesRefused.set(null);
+      return true;
+    } catch (e) {
+      this.refusals++;
+      this.queuesRefused.set({
+        changed: e instanceof RequestError && e.status === 409,
+        words: e instanceof Error ? e.message : String(e),
+      });
+      try {
+        this.served = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
+      } catch {
+        this.unsaved.set(true);
+      }
+      return false;
     }
   }
 

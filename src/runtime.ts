@@ -6,7 +6,8 @@ import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
+import type { QueueSetting } from './queue-setting.ts';
+import { watchQuiet, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -2169,8 +2170,10 @@ export class Runtime implements StoreApi {
     const home = this.home;
     const config = () => (home ? readConfig(home) : undefined);
     const waiting = new WaitingChecks();
+    const base = config()?.base.id;
     this.queueSupervisorValue = new QueueSupervisor({
       db,
+      ...(base ? { base } : {}),
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
@@ -2190,11 +2193,10 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
-      // its own source, so the ledger does not say someone declined it.
+      // B-444-T10: under its own source, so the ledger does not say the owner declined it.
       cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
-      // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
+      // F-185-T34: each batch under the owner's Save starts in the nervous process with no card.
       coverBatch: (params) =>
         this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
           approvalId: string;
@@ -2228,10 +2230,6 @@ export class Runtime implements StoreApi {
         void this.notice(message, { level }).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // F-185-T35: the end of quiet hours, for the one night card.
-      quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // B-463-T01: when tonight's quiet hours began, for one night card per night.
-      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());
@@ -2266,6 +2264,15 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-268-T03: the owner's Save of the queues, written with its approval in the nervous process. */
+  async saveQueueSetting(
+    setting: QueueSetting,
+    by: 'page' | 'phone',
+  ): Promise<{ settings: Partial<ForecastSettings>; approved: number[] }> {
+    return (await this.nervous.call('queue.saveSetting', { setting: { ...setting }, by })) as Awaited<
+      ReturnType<Runtime['saveQueueSetting']>
+    >;
   }
   /** F-164-T93: the queues the owner paused or stopped. */
   queueControls(): QueueControlRow[] {

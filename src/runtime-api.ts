@@ -298,6 +298,13 @@ export interface StoreApi {
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
+  /** F-268-T03: the owner's Save of the queues from a page or phone session, which is their approval. */
+  saveQueueSetting?(
+    setting: import('./queue-setting.ts').QueueSetting,
+    by: 'page' | 'phone',
+  ):
+    | { settings: Partial<import('./forecast.ts').ForecastSettings> }
+    | Promise<{ settings: Partial<import('./forecast.ts').ForecastSettings> }>;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */

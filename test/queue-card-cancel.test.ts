@@ -1,6 +1,6 @@
-// B-444-T10 (review of #2335): a queue card the supervisor cancels because its grant is gone was logged as a reject by
-// `api`, as if someone had declined it. Real Runtime, supervisor and nervous process (its approvals.decide schema
-// included) on a throwaway home; no step runs. Invented queue only.
+// F-268-T04: a queue card from before the owner's Save was the approval still waits when NERV updates: it is declined at
+// the first pass. B-444-T10: under the supervisor's own name, not as if the owner had declined it. Real Runtime,
+// supervisor and nervous process on a throwaway home; no step runs. Invented queue only.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,21 +11,19 @@ import { databasePath } from '../src/config.ts';
 import { Runtime } from '../src/runtime.ts';
 import { OWNER_SOURCE, Store } from '../src/store.ts';
 
-it('a cancelled orphan queue card is a reject by queue-supervisor', { timeout: 60_000 }, async () => {
+it('a queue card from before the update is a reject by queue-supervisor', { timeout: 60_000 }, async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-card-cancel-'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome' }));
   const file = databasePath(home);
   const seed = new Store(file);
   seed.forecastSettings().save({ queues: 1 });
-  const grants = seed.queues().grants;
-  const until = new Date(Date.now() + 3_600_000).toISOString();
-  const grant = grants.proposeStanding(1, { runner: 'claude', model: 'default', until, steps: null })!;
-  const { approvalId } = seed.runAction(seed.ledger.openSortie(OWNER_SOURCE, 'Invented queue card', 'trusted'), {
-    tool: 'queue.allow',
-    args: { queue: 1, runner: 'claude', model: 'default', until, grant: grant.id },
-    stage: 'production',
-  });
-  grants.endStanding(1, 'Pause');
+  const { approvalId } = seed.ledger.propose(
+    seed.ledger.openSortie(OWNER_SOURCE, 'Invented queue card', 'trusted'),
+    { tool: 'queue.start_batch', args: { queue: 1, runner: 'claude', model: 'default' }, stage: 'production' },
+  );
+  // As the version before wrote it: this one no longer knows the tool.
+  seed.db.prepare("UPDATE actions SET tool = 'queue.allow'").run();
+  seed.db.prepare("UPDATE approvals SET card = json_set(card, '$.tool', 'queue.allow')").run();
   seed.close();
   const runtime = new Runtime(file, undefined, home, { openPrs: () => ({ open: 0 }) });
   const db = new DatabaseSync(file, { readOnly: true });

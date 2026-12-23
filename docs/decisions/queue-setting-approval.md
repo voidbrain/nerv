@@ -1,7 +1,7 @@
 # A queue the owner has set needs no card (F-268)
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
-Not built: until F-268-T03 and F-268-T04 land, the queue cards work as before.
+Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) and the 90% rule (F-268-T07) are not yet.
 
 ## The owner's words
 

@@ -84,26 +84,28 @@ const SCHEMA =
   'reason TEXT, started TEXT NOT NULL, ended TEXT);' +
   // One job per queue at a time.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_jobs_running ON queue_jobs(queue) WHERE state = 'running';" +
-  // F-185-T34: the owner's one approval of a queue, bound to its runner and model, until a time or until stopped.
+  // F-185-T34, F-268: the owner's Save of a queue, bound to its runner, model and base, until a time or another Save.
   'CREATE TABLE IF NOT EXISTS queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, ' +
   "model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), " +
   'reason TEXT, created TEXT NOT NULL, decided TEXT);' +
   // One live queue grant (waiting for its card, or approved) per queue.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved')";
 
-/** F-185-T34: the states of a queue grant: its card waits, approved, declined or expired, or ended (Pause, Stop, end). */
+/** F-185-T34: the states of a queue grant. F-268: a new one is approved at once; the others ended or are from before. */
 export type StandingState = 'proposed' | 'approved' | 'refused' | 'ended';
 
-/** F-185-T34: one approval for a queue: each next batch starts and each of its jobs' PRs opens with no card. */
+/** F-185-T34: one approval for a queue (the owner's Save): each next batch starts and each job's PR opens with no card. */
 export interface StandingGrant {
   id: string;
   queue: number;
   runner: Runner;
   model: string;
-  /** When it ends (ISO time); null: until the owner pauses or stops the queue. */
+  /** When it ends (ISO time); null: no end. */
   until: string | null;
   /** Review of #1888: the number of steps it starts (a + Queue run of N steps); null: no count. */
   steps: number | null;
+  /** F-268-T03: the base it was saved on (null: none configured, or from before); on another base it holds nothing. */
+  base: string | null;
   approval: string | null;
   state: StandingState;
   reason: string | null;
@@ -155,8 +157,10 @@ export function codexLimitHit(db: DatabaseSync): CodexLimitHit | null {
 
 export class QueueGrants {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly base: string | null;
+  constructor(db: DatabaseSync, base: string | null = null) {
     this.db = db;
+    this.base = base;
     db.exec(SCHEMA);
     const have = new Set((db.prepare('PRAGMA table_info(queue_jobs)').all() as { name: string }[]).map((c) => c.name));
     for (const c of JOB_END_COLUMNS) if (!have.has(c)) db.exec(`ALTER TABLE queue_jobs ADD COLUMN ${c} TEXT`);
@@ -169,9 +173,10 @@ export class QueueGrants {
       (c) => c.name,
     );
     if (!standingColumns.includes('steps')) db.exec('ALTER TABLE queue_standing ADD COLUMN steps INTEGER');
+    if (!standingColumns.includes('base')) db.exec('ALTER TABLE queue_standing ADD COLUMN base TEXT');
   }
 
-  /** F-185-T34: the queue's live grant (its card waits, or approved), else its newest one; null when it never had one. */
+  /** F-185-T34: the queue's live grant, else its newest one; null when it never had one. */
   standing(queue: number): StandingGrant | null {
     const r = this.db
       .prepare(
@@ -187,54 +192,24 @@ export class QueueGrants {
     return r ? { ...r } : null;
   }
 
-  /**
-   * F-185-T34: claims the queue's grant before its card is made; null while the queue has a live one, so only one card
-   * is ever made.
-   */
-  proposeStanding(
-    queue: number,
-    choice: { runner: Runner; model: string; until: string | null; steps: number | null },
+  /** F-268-T03: the owner's Save, approved in the Ledger as `approval`, takes the place of the queue's grant. */
+  setStanding(
+    s: { queue: number; runner: Runner; model: string; until?: string; steps?: number; base: string | null },
+    approval: string,
     now = new Date(),
-  ): StandingGrant | null {
-    const id = randomUUID();
-    const changed = this.db
-      .prepare(
-        "INSERT OR IGNORE INTO queue_standing(id, queue, runner, model, until, steps, approval, state, reason, created) VALUES(?, ?, ?, ?, ?, ?, NULL, 'proposed', NULL, ?)",
-      )
-      .run(id, queue, choice.runner, choice.model, choice.until, choice.steps, now.toISOString()).changes;
-    return changed ? this.standingById(id) : null;
-  }
-
-  /** F-185-T34: the card made for a proposed queue grant. */
-  setStandingApproval(id: string, approval: string): void {
-    this.db
-      .prepare("UPDATE queue_standing SET approval = ? WHERE id = ? AND state = 'proposed' AND approval IS NULL")
-      .run(approval, id);
-  }
-
-  /** F-185-T34: the owner approved the card: only the proposed grant waiting for that very card. */
-  approveStanding(id: string, approval: string, now = new Date()): boolean {
-    return (
-      this.db
-        .prepare(
-          "UPDATE queue_standing SET state = 'approved', decided = ? WHERE id = ? AND state = 'proposed' AND approval = ?",
-        )
-        .run(now.toISOString(), id, approval).changes > 0
-    );
-  }
-
-  /** F-185-T34: a proposed queue grant is refused (its card declined, expired or never made), with the reason. */
-  refuseStanding(id: string, reason: string, now = new Date()): void {
+  ): void {
+    const at = now.toISOString();
+    this.endStanding(s.queue, 'the owner saved the queue again', now);
     this.db
       .prepare(
-        "UPDATE queue_standing SET state = 'refused', reason = ?, decided = ? WHERE id = ? AND state = 'proposed'",
+        "INSERT INTO queue_standing(id, queue, runner, model, until, steps, base, approval, state, created, decided) VALUES(?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)",
       )
-      .run(reason.slice(0, 500), now.toISOString(), id);
+      .run(randomUUID(), s.queue, s.runner, s.model, s.until ?? null, s.steps ?? null, s.base, approval, at, at);
   }
 
   /**
-   * F-185-T34: the queue's live grant ends (Pause, Stop, its end time, a changed runner or model), and the batch it
-   * started takes no more steps: that batch's grant is interrupted, so the next start asks for a new card.
+   * F-185-T34: the queue's live grant ends (its end time, another Save, a runner or model changed with none), and the
+   * batch it started takes no more steps: that batch's grant is interrupted, so the next start needs a grant that holds.
    */
   endStanding(queue: number, reason: string, now = new Date()): void {
     const at = now.toISOString();
@@ -264,9 +239,16 @@ export class QueueGrants {
     return used.includes(step) || used.length < s.steps;
   }
 
-  /** F-185-T34: the queue grant is approved and its end time not reached. */
+  /** F-185-T34: the queue grant is approved on this base and its end time not reached. */
   standingLive(s: StandingGrant | null, now = new Date()): s is StandingGrant {
-    return !!s && s.state === 'approved' && (s.until === null || s.until > now.toISOString());
+    return (
+      !!s && s.state === 'approved' && s.base === this.base && (s.until === null || s.until > now.toISOString())
+    );
+  }
+
+  /** F-268-T04: the queue grant a job was started under still covers that job's own PR, though it may have ended since. */
+  coversPr(s: StandingGrant | null): s is StandingGrant {
+    return !!s && ['approved', 'ended'].includes(s.state) && s.base === this.base;
   }
 
   /** F-185-T34: a proposed batch grant gets its start card, approved under a queue grant. */
@@ -279,29 +261,22 @@ export class QueueGrants {
   }
 
   /**
-   * F-185-T34: the live queue grant that covers a finished job's push, or null (the owner's card then decides): the job
-   * is a queue job of a batch started under that grant (this round, the step on its card), on the grant's runner and
-   * model, and the push is of the job's own branch from the job's own worktree in the step's repository
-   * (`<repo>.worktrees/job-<id>`, the repository's path from `repoPath`).
+   * F-185-T34, F-268-T04: the queue grant that covers a finished job's push, or null (the owner's card then decides):
+   * the one the job was started under, on that grant's runner and model, also when it ended since (its end, a count
+   * lowered, another agent saved); and the push is of the job's own branch from the job's own worktree in the step's
+   * repository (`<repo>.worktrees/job-<id>`, the repository's path from `repoPath`).
    */
   pushCover(
     jobId: string,
     push: { branch: string; worktreePath: string },
     repoPath: (repo: string) => string | undefined,
-    count: number,
-    now = new Date(),
   ): StandingGrant | null {
     const job = this.db.prepare(`SELECT ${JOB_COLUMNS} WHERE job_id = ?`).get(jobId) as QueueJob | undefined;
-    // Review of #1888: a queue above the count runs on no grant.
-    if (!job || job.queue > count) return null;
-    const grant = this.get(job.queue, job.batch);
-    if (!grant?.cover || !['approved', 'ended'].includes(grant.state) || grant.round !== job.round) return null;
-    const entry = grant.steps.find((s) => s.step === job.step);
-    if (!entry) return null;
-    const s = this.standingById(grant.cover);
-    if (!this.standingLive(s, now) || s.queue !== job.queue) return null;
+    if (!job?.grant) return null;
+    const s = this.standingById(job.grant);
+    if (!this.coversPr(s) || s.queue !== job.queue) return null;
     if (s.runner !== job.runner || s.model !== job.model) return null;
-    const repo = repoPath(entry.repo);
+    const repo = repoPath(job.step.slice(0, job.step.indexOf(':')));
     if (!repo || push.branch !== `coding/${jobId}`) return null;
     const own = join(dirname(resolve(repo)), `${basename(resolve(repo))}.worktrees`, `job-${jobId}`);
     return resolve(push.worktreePath) === own ? s : null;
