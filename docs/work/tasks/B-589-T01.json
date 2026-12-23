@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-589-T01",
+  "parent": "B-589",
+  "title": "Failing test first: the last look waits for a busy doctor and names what differs",
+  "goal": "Failing test first: the last look waits for a busy doctor and names what differs",
+  "status": "implemented",
+  "acceptance": [
+    "A look missed only by a busy doctor is repeated for at most 90 s while the process that passed the health check is still there. Another process, build, base, commit, registration, definition or an HTTP refusal ends uncertain at the first look, and the message names it. The next update on the owner's busy Mac ends completed, or names what differed.",
+    "2026-12-23, implemented: the failing tests came first (15 failed on macOS on the old code, through the macOS, Linux and Windows adapters with fake system commands), then the fix; 280 lifecycle tests pass. Process identity is the pid of the nervous process in the doctor's answer, from the health check on. Not checked: a live update; whether the 2026-12-23 update failed for this reason"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/node-lifecycle-apply.ts",
+    "src/node-lifecycle-execution.ts",
+    "src/node-lifecycle-mac.ts",
+    "src/node-lifecycle-linux.ts",
+    "src/node-lifecycle-windows.ts",
+    "test/lifecycle-final-look.test.ts",
+    "test/upgrade-health.test.ts",
+    "test/linux-service-lifecycle.test.ts",
+    "test/windows-service-lifecycle.test.ts",
+    "docs/guides/updates.md",
+    "docs/decisions/node-lifecycle.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2524,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
