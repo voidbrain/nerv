@@ -77,6 +77,10 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
     const said = needReasons({ needs: needs.slice(0, 1) }, 'Q-01·2', long, en)['q2-b1']!;
     assert.match(said, /…\), not done yet$/);
     assert.ok(said.length <= 84, said);
+    // A step in no batch yet: its line says the same, without a batch.
+    assert.deepEqual(needReasons({ needs: needs.slice(0, 1) }, null, of, it_), {
+      'q2-b1': 'S-01 ha bisogno di T-01 (Invented -01), non ancora fatto',
+    });
     assert.deepEqual(needReasons({ needs: [] }, 'Q-01·2', of, en), {});
   });
 
