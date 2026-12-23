@@ -8,6 +8,7 @@ import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
+import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 
 // B-516-T03: a job ended with its commit, and its Open PR card waits for the owner: GitHub knows nothing of it, and the
@@ -120,6 +121,35 @@ describe('B-516-T03 a job whose Open PR card waits holds its step for later batc
         .run(new Date(Date.now() - 1000).toISOString(), id),
     );
     assert.deepEqual([expired.started, expired.after], [[], [T(1)]]);
+  });
+
+  it("a job's folder names its repository with either separator, and any other folder names none", () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-waiting-card-'));
+    const store = new Store(join(home, 'nerv.db'));
+    try {
+      const held = (worktreePath: string, n: number) => {
+        const jobId = `f-00${n}-t01-742ada24`;
+        store.proposeCodingPr({
+          jobId,
+          args: {
+            worktreePath,
+            branch: `coding/${jobId}`,
+            baseBranch: 'main',
+            title: 'Invented',
+            diffSummary: '1 commit',
+            head: 'a'.repeat(40),
+          },
+        } as Parameters<Store['proposeCodingPr']>[0]);
+        return [...waitingJobCards(store.db, new Date()).keys()].filter((step) => step.includes(`F-00${n}`));
+      };
+      assert.deepEqual(held('/invented/Alpha.worktrees/job-1', 1), ['alpha:F-001-T01']);
+      assert.deepEqual(held('C:\\invented\\Alpha.worktrees\\job-2', 2), ['alpha:F-002-T01']);
+      assert.deepEqual(held('C:\\invented\\Alpha\\job-3', 3), []);
+      assert.deepEqual(held('/invented/Alpha.worktrees/other', 4), []);
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("another repository's card for the same step ID holds nothing here", async () => {
