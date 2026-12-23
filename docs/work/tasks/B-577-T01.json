@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-577-T01",
+  "parent": "B-577",
+  "title": "A job's output is read in parts that fit in one answer (failing test first)",
+  "goal": "A job with a full output opens like any other",
+  "status": "implemented",
+  "acceptance": [
+    "test/job-output-parts.test.ts, through the real Runtime and server: a job that printed more than is kept opens; its parts put together are all that is kept, only the first says that older output is gone, then the end",
+    "test/coding-job-output.test.ts: a part takes at most 32 KB as JSON, whatever its characters, and no part is empty before the end",
+    "2026-12-23, to know: the stream sends one part every half second, so a full output takes 1.5 s, up to 6 s when it is all colour codes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job-output.ts",
+    "src/coding-job-runner.ts",
+    "src/nervous-process.ts",
+    "test/coding-job-output.test.ts",
+    "test/job-output-parts.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2498,
+      "train": 2505,
+      "commit": "f29dca5f0dab1cf394f08ab54d35e3db6c1129e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2498,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

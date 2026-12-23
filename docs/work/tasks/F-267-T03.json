@@ -4,7 +4,7 @@
   "parent": "F-267",
   "title": "Every open page says that NERV is updating, waits while it is off and comes back by itself",
   "goal": "The owner sees an update on the dashboard as in the terminal, whoever started it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 in chat: \"nerv update progress is cl but will be also on dashboard?\". Today only the Health page shows the steps (B-123), and the reload prompt is for a new web build (web/src/update-prompt.ts)",
     "Every open page says in one existing banner that NERV is updating, with the current step and its time, also when the update was started from the terminal or at 04:00. The words are UPDATE_STEPS of F-267-T01, no second list",
@@ -15,7 +15,8 @@
     "Tests committed failing first, one across the join: the status file, the API, the banner, NERV off and back"
   ],
   "dependsOn": [
-    "F-267-T01"
+    "F-267-T01",
+    "B-436-T06"
   ],
   "resources": [
     "AGENTS.md"
@@ -24,6 +25,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2485,
+      "train": 2505,
+      "commit": "1bc56fd25ae3ac2832014872a041440790bcae1f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -38,7 +48,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2485,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

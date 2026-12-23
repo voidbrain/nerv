@@ -119,6 +119,8 @@ export interface EventPayloads {
   'action.failed': {
     tool: string;
     error: string;
+    /** F-249-T04: nobody knows how it ended: it may still run, or have taken effect. */
+    unknown?: true;
     durationMs?: number;
     evaInstance?: EvaInstanceRef;
     executor?: Executor;

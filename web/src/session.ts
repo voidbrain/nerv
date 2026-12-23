@@ -54,6 +54,9 @@ export class RequestError extends Error {
   }
 }
 
+/** F-267-T03: NERV itself did not answer: no connection, or a proxy in front of it says so. */
+export const notReached = (status: number): boolean => [0, 502, 504].includes(status);
+
 /** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
 export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
 
@@ -67,6 +70,14 @@ export class Session {
   readonly ended = signal<Ended>('');
   /** B-436-T06: a read waits for a place in the service's full queue. */
   readonly waiting = signal(false);
+  /**
+   * F-267-T03: NERV updates itself. `running`: it is still up, and what fails is a fault as ever. `off`, from the
+   * updater's stop on or once NERV did not answer: a read it cannot answer waits until it is back (not a refusal, 401,
+   * 403 or 404).
+   */
+  readonly updating = signal<'' | 'running' | 'off'>('');
+  /** F-267-T03: the writes whose answer has not come. */
+  private writes = 0;
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
@@ -156,7 +167,11 @@ export class Session {
    * is never repeated here.
    */
   async request(path: string, init: RequestInit = {}): Promise<unknown> {
-    if (init.method) return this.send(path, init);
+    if (init.method === 'GET') return this.send(path, init);
+    if (init.method) {
+      this.writes++;
+      return this.send(path, init).finally(() => this.writes--);
+    }
     if (this.waitingReads.has(path)) return this.join(path);
     const reads = this.waitingReads;
     try {
@@ -173,6 +188,11 @@ export class Session {
       }
       return this.join(path);
     }
+  }
+
+  /** F-267-T03: a write is on its way: a reload now would lose its answer. */
+  sending(): boolean {
+    return this.writes > 0;
   }
 
   /** The read of `path` that waits, said on the page that asks for it now. */
@@ -202,11 +222,13 @@ export class Session {
       await this.deps.shown?.();
       if (reads !== this.waitingReads) throw refused;
       try {
-        return await this.send(path, init);
+        // A time limit of the caller's was for the first try and has passed.
+        return await this.send(path, { ...init, signal: null });
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
         // Once one was late the process may be stuck, and its queue full because of it: a full queue counts too.
-        if ((e.late || refused.late || late) && ++late === MAX_LATE_READS)
+        // F-267-T03: not while NERV is off for its update, which the page says.
+        if (this.updating() !== 'off' && (e.late || refused.late || late) && ++late === MAX_LATE_READS)
           throw new RequestError(503, 'NERV did not answer in time.');
       }
     }
@@ -219,20 +241,28 @@ export class Session {
         ...init,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.token(), ...SW_BYPASS },
       });
-    } catch {
-      throw new RequestError(0, 'Service not reached.');
+    } catch (e) {
+      // A time limit that passed is a slow answer, not a NERV that went away.
+      if ((e as Error).name !== 'TimeoutError') this.gone();
+      throw new RequestError(0, 'Service not reached.', this.updating() === 'off');
     }
     const data: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
       const message = (data as { error?: unknown }).error;
+      if (notReached(response.status)) this.gone();
       throw new RequestError(
         response.status,
         typeof message === 'string' && message ? message : 'Request failed',
-        response.status === 503 && (data as { waiting?: unknown }).waiting === true,
+        (response.status === 503 && (data as { waiting?: unknown }).waiting === true) ||
+          (this.updating() === 'off' && ![401, 403, 404].includes(response.status)),
         (data as { late?: unknown }).late === true,
       );
     }
     return data;
+  }
+
+  private gone(): void {
+    if (this.updating() === 'running') this.updating.set('off');
   }
 
   /** B-436-T06: the owner leaves this page: its reads that still wait are no longer said. */

@@ -13,7 +13,7 @@ import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
@@ -79,8 +79,10 @@ store.recoverQueues();
 // F-185-T04: under the test runner only, a test's Runtime runs a fake coding agent that writes each start to a file.
 const codingAgentLog = process.argv.find((arg) => arg.startsWith('--coding-agent-log='))?.slice(19);
 if (codingAgentLog && underTestRunner()) {
-  store.codingAgentRunner = (agent, model) => async (worktree, prompt) => {
+  store.codingAgentRunner = (agent, model) => async (worktree, prompt, _signal, onOutput) => {
     appendFileSync(codingAgentLog, `${JSON.stringify({ agent, model: model ?? null, worktree, prompt })}\n`);
+    // B-577: it prints what the test put beside its log.
+    if (existsSync(`${codingAgentLog}.out`)) onOutput?.(readFileSync(`${codingAgentLog}.out`, 'utf8'));
     return { testPassed: true, testSummary: 'fake agent', tokens: 0, costUsd: 0 };
   };
 }
@@ -657,7 +659,9 @@ process.on('message', (value: unknown) => {
           params.sortieId as string,
           params.actionId as string,
           params.tool as string,
-          typeof params.error === 'string' ? { error: params.error } : { text: String(params.text ?? '') },
+          typeof params.error === 'string'
+            ? { error: params.error, ...(params.unknown ? { unknown: true as const } : {}) }
+            : { text: String(params.text ?? '') },
           typeof params.durationMs === 'number' ? params.durationMs : undefined,
         );
       case 'actions.preview':
