@@ -1774,7 +1774,7 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
-    const cards = this.jobCards(ctx.now);
+    let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
         batches,
@@ -1828,7 +1828,9 @@ export class QueueSupervisor {
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
+        // A job may have ended meanwhile: its lock is gone and its Open PR card holds the step (locks first, then cards).
         running = this.locks();
+        cards = this.jobCards(ctx.now);
         next = pick(live);
       }
     }

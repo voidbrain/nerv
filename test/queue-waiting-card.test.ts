@@ -17,8 +17,8 @@ const T = (n: number) => `alpha:F-001-T0${n}`;
 const node = (id: string): WorkGraphNode =>
   ({
     id,
-    repo: 'alpha',
-    stepId: id.slice('alpha:'.length),
+    repo: id.slice(0, id.indexOf(':')),
+    stepId: id.slice(id.indexOf(':') + 1),
     kind: 'step',
     title: `Invented ${id}`,
     state: 'available',
@@ -121,6 +121,75 @@ describe('B-516-T03 a job whose Open PR card waits holds its step for later batc
         .run(new Date(Date.now() - 1000).toISOString(), id),
     );
     assert.deepEqual([expired.started, expired.after], [[], [T(1)]]);
+  });
+
+  it('a job that ends while GitHub is asked about another step holds its own step by its new card', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-waiting-card-'));
+    const store = new Store(join(home, 'nerv.db'));
+    try {
+      const steps = ['beta:F-009-T01', T(1)];
+      const queues = new QueueStore(store.db);
+      const cards: StartBatchCard[] = [];
+      const started: string[] = [];
+      let approved = false;
+      store.db
+        .prepare(
+          "INSERT INTO eva_jobs(id, sortie_id, lock_key, hash, state, started) VALUES('coding-f-001-t01-742ada24', 's-1', 'coding:alpha', 'h', 'running', ?)",
+        )
+        .run(new Date().toISOString());
+      const supervisor = new QueueSupervisor({
+        db: store.db,
+        settings: () => ({ queues: 1 }),
+        nodes: async () => steps.map(node),
+        repos: () => ['alpha', 'beta'],
+        queueRunner: () => DEFAULT_QUEUE_RUNNER,
+        localModel: () => undefined,
+        language: () => 'en',
+        note: () => undefined,
+        approval: () => null,
+        // The alpha job ends during this answer: its lock goes and its card appears, in one turn of the event loop.
+        taken: async (repo) => {
+          if (approved && repo === 'beta') {
+            store.db.prepare("UPDATE eva_jobs SET state = 'completed'").run();
+            store.proposeCodingPr({
+              jobId: 'f-001-t01-742ada24',
+              args: {
+                worktreePath: join(home, 'Alpha.worktrees', 'job-f-001-t01-742ada24'),
+                branch: 'coding/f-001-t01-742ada24',
+                baseBranch: 'main',
+                title: 'F-001-T01: coding job f-001-t01-742ada24',
+                diffSummary: '1 commit',
+                head: 'a'.repeat(40),
+              },
+            } as Parameters<Store['proposeCodingPr']>[0]);
+          }
+          return { prs: [{ repo: 'beta', ref: 'PR #9', text: 'F-009-T01: invented' }], claims: new Map() };
+        },
+        act: async (action) => {
+          cards.push(action.args as unknown as StartBatchCard);
+          return { approvalId: 'ap-1', outcome: 'approval', reason: 'Invented.' };
+        },
+        startStep: async (p) => {
+          started.push(p.step);
+          return { state: 'running', jobId: 'job-1' };
+        },
+      });
+      queues.freeze(1, steps);
+      await supervisor.tick();
+      approveStartBatch(
+        { grants: queues.grants, queues, count: 1 },
+        cards[0] as unknown as Record<string, unknown>,
+        'ap-1',
+      );
+      approved = true;
+      await supervisor.tick();
+      assert.deepEqual(started, []);
+      const status = supervisor.status()[0]!;
+      assert.match(status.wait ?? '', /F-009-T01.*PR #9.*F-001-T01 .*Open PR card/);
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("a job's folder names its repository with either separator, and any other folder names none", () => {
