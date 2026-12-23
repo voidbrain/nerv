@@ -8,8 +8,8 @@ import { LiveFeed } from './live-feed.ts';
 
 /**
  * F-130-T33: Needs you on Home: the cards of Misato's apartment (needs-panel.ts) in plain words, decided the same way
- * (approvals.ts). Every argument shows whole; the MAGI votes and the Sync Ratio stay on the Dashboard, a vote against
- * is said here too. F-191-T10: on a phone the Land card is a swipe that stands in for Approve once.
+ * (approvals.ts). Every argument shows whole; the MAGI votes and the Sync Ratio stay on the Dashboard. Said here: that
+ * the owner asked for it in the chat, a vote against, a warning. F-191-T10: on a phone the Land card is a swipe that stands in for Approve once.
  */
 @Component({
   selector: 'nerv-home-needs',
@@ -176,10 +176,9 @@ export class HomeNeeds {
   }
 
   protected words(c: SingleCard) {
-    return askWords(
-      this.feed.approvals().find((a) => a.id === c.id)!,
-      this.lang.lang(),
-    );
+    const row = this.feed.approvals().find((a) => a.id === c.id)!;
+    const sortie = this.feed.sorties().find((s) => s.realId === row.sortieId);
+    return askWords(row, this.lang.lang(), undefined, sortie);
   }
   protected expiry(expires: number): string {
     return expiryLine(expires, Date.now(), this.lang.lang());
