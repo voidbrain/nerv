@@ -45,8 +45,8 @@ const WORDS = {
       /^NERV did nothing with this answer: it has no card with that ID here\. Look at the cards that wait now, and at the latest requests before you ask for it again\.$/,
     standby:
       /^NERV did nothing with this answer: this base is not the active main base now, and the card still waits\. Decide on the main base; if this is the main base, try again in a minute\.$/,
-    answered:
-      /^NERV did nothing with this answer: the card was answered before\. Its request S-[0-9A-F]{4} shows what happened\.$/,
+    closed:
+      /^NERV did nothing with this answer: the card is already closed\. Its request S-[0-9A-F]{4} shows what happened\.$/,
   },
   it: {
     expired:
@@ -60,8 +60,8 @@ const WORDS = {
       /^NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID\. Guarda le card che aspettano ora, e le ultime richieste prima di chiederlo di nuovo\.$/,
     standby:
       /^NERV non ha fatto nulla con questa risposta: questa base ora non è la base principale attiva, e la card aspetta ancora\. Decidi sulla base principale; se è questa, riprova tra un minuto\.$/,
-    answered:
-      /^NERV non ha fatto nulla con questa risposta: la card aveva già una risposta\. La sua richiesta S-[0-9A-F]{4} mostra che cosa è successo\.$/,
+    closed:
+      /^NERV non ha fatto nulla con questa risposta: la card è già chiusa\. La sua richiesta S-[0-9A-F]{4} mostra che cosa è successo\.$/,
   },
 };
 
@@ -95,6 +95,9 @@ describe('B-576: a refused approval says why, claims nothing it cannot know, and
       // An action that ran, and then the base lost its lease: a second tap on the same card.
       const ran = card('system.status');
       assert.equal((await runtime.decide(ran, 'approve', 'dashboard')).decision, 'approve');
+      // Past its time, and the sweep has not closed it yet.
+      const late = mail();
+      store.db.prepare('UPDATE approvals SET expires=? WHERE id=?').run('2000-01-01T00:00:00.000Z', late);
       const waiting = mail();
       store.db.exec(COORDINATOR_STATE_SCHEMA);
       store.db
@@ -102,7 +105,8 @@ describe('B-576: a refused approval says why, claims nothing it cannot know, and
           "INSERT OR REPLACE INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, lease_expires_at) VALUES (1, 1, 1, 'standby', 0)",
         )
         .run();
-      await refused(ran, words.answered);
+      await refused(ran, words.closed);
+      await refused(late, words.closed);
       await refused(waiting, words.standby);
       assert.ok(store.ledger.pendingApprovals().some((a) => a.id === waiting));
     });
