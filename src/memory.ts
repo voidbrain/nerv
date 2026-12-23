@@ -156,8 +156,11 @@ export class Memory {
       );
     });
     // Summaries written before their index existed are indexed once (F-022: recall finds them too).
-    const indexed = (db.prepare('SELECT count(*) AS n FROM episodes_fts').get() as { n: number }).n;
-    if (!indexed) db.exec('INSERT INTO episodes_fts(summary,episode_id) SELECT summary,id FROM episodes');
+    // B-444-T12: one write transaction; tables another process created in between gave "vtable constructor failed".
+    this.tx(() => {
+      const indexed = (db.prepare('SELECT count(*) AS n FROM episodes_fts').get() as { n: number }).n;
+      if (!indexed) db.exec('INSERT INTO episodes_fts(summary,episode_id) SELECT summary,id FROM episodes');
+    });
   }
   private history(id: string, kind: string, text: string, source: string, now: string) {
     this.db
