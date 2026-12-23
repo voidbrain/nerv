@@ -6,7 +6,8 @@
   "goal": "Calvary gets security fixes again",
   "status": "planned",
   "acceptance": [
-    "The owner approves the plan of B-498-T01 and runs it with physical access (a reboot of a live base); the outcome is recorded"
+    "The owner approves the plan of B-498-T01 and runs it with physical access (a reboot of a live base); the outcome is recorded",
+    "2026-12-23 (owner-step check): starts with step 0 of the guide, the fan switched on by hand: if it does not turn, the upgrade does not start (moved here from B-498-T04)"
   ],
   "dependsOn": [
     "B-498-T01",
@@ -21,6 +22,15 @@
     "owner-release"
   ],
   "privacy": "No personal data, tokens, keys or host secrets in Git; host names only.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "Recorded in the record"
   ],
@@ -46,6 +56,10 @@
   "prs": [
     {
       "pr": 2229,
+      "note": "recorded"
+    },
+    {
+      "pr": 2516,
       "note": "recorded"
     }
   ]
