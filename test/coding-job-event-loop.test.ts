@@ -164,17 +164,21 @@ describe(
         const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
         let job: Promise<CodingJobResult> | undefined;
         const { unanswered, blocking } = await askingGit(() => {
-          job = runCodingJobInWorktree({ repoId: 'sample', jobId: 'loop3', prompt: 'x' }, allowlist, async (worktree) => {
-            writeFileSync(join(worktree, 'index.ts'), 'export const value = 2;\n');
-            if (ending === 'fails') throw new Error('Invented failure');
-            return {
-              testPassed: true,
-              testSummary: 'ok',
-              tokens: 0,
-              costUsd: 0,
-              ...(ending === 'reaches its limit' ? { reachedLimit: true as const } : {}),
-            };
-          });
+          job = runCodingJobInWorktree(
+            { repoId: 'sample', jobId: 'loop3', prompt: 'x' },
+            allowlist,
+            async (worktree) => {
+              writeFileSync(join(worktree, 'index.ts'), 'export const value = 2;\n');
+              if (ending === 'fails') throw new Error('Invented failure');
+              return {
+                testPassed: true,
+                testSummary: 'ok',
+                tokens: 0,
+                costUsd: 0,
+                ...(ending === 'reaches its limit' ? { reachedLimit: true as const } : {}),
+              };
+            },
+          );
           return job;
         });
         const result = await job!;

@@ -28,10 +28,21 @@ const node = {
   dependsOn: [],
 } as unknown as WorkGraphNode;
 
-it(
-  "B-516-T07: a start that falls between a job's end and its Open PR card does not do the step again",
-  { skip: process.platform === 'win32' },
-  async () => {
+for (const { does, design, waitsAt } of [
+  {
+    does: "B-516-T07: a start that falls between a job's end and its Open PR card does not do the step again",
+    design: false,
+    // The first git command between the job's end and its card (jobBranchCommits).
+    waitsAt: '"for-each-ref --format=%(objectname) %(subject) refs/heads/coding/f-001-t01-"',
+  },
+  {
+    does: "B-564-T02: nor one that falls while NERV adds the owner's check of the job's design document",
+    design: true,
+    // That commit no longer blocks the nervous process, which answers a start meanwhile: the repository must be held.
+    waitsAt: '"add -- docs/work/tasks/"',
+  },
+])
+  it(does, { skip: process.platform === 'win32' }, async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-queue-two-processes-'));
     const repo = join(home, 'repos', 'alpha');
     const bin = join(home, 'bin');
@@ -50,14 +61,14 @@ it(
         codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
       }),
     );
-    // The first git command between the job's end and its card (jobBranchCommits) waits for the file `go`.
+    // The git command `waitsAt` waits for the file `go`.
     const [reached, go] = [join(home, 'reached'), join(home, 'go')];
     const git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
     writeFileSync(
       join(bin, 'git'),
       `#!/bin/sh
 case "$*" in
-  *"for-each-ref --format=%(objectname) %(subject) refs/heads/coding/f-001-t01-"*)
+  *${waitsAt}*)
     : > '${reached}'
     while [ -d '${home}' ] && [ ! -f '${go}' ]; do sleep 0.02; done ;;
 esac
@@ -66,9 +77,13 @@ exec '${git}' "$@"
     );
     chmodSync(join(bin, 'git'), 0o755);
     const store = new Store(join(home, 'nerv.db'), undefined, { home });
-    const nervous = fork(fileURLToPath(new URL('./fixtures/nervous-queue-jobs.ts', import.meta.url)), [home], {
-      env: { ...process.env, PATH: bin + delimiter + process.env.PATH },
-    });
+    const nervous = fork(
+      fileURLToPath(new URL('./fixtures/nervous-queue-jobs.ts', import.meta.url)),
+      [home, design ? 'design' : ''],
+      {
+        env: { ...process.env, PATH: bin + delimiter + process.env.PATH },
+      },
+    );
     const gone = once(nervous, 'exit');
     /** The next message of the nervous process; fails when it ends first. */
     const answered = () =>
@@ -120,17 +135,25 @@ exec '${git}' "$@"
       for (let i = 0; i < 1500 && !existsSync(reached) && nervous.exitCode === null; i++) await sleep(20);
       assert.ok(existsSync(reached), 'the job is between its end and its card');
       await supervisor.tick();
-      assert.deepEqual(
-        replies.map((r) => r.state),
-        ['held'],
-      );
+      if (design) {
+        assert.deepEqual([replies, supervisor.status()[0]!.causes], [[], ['repo-held']]);
+        writeFileSync(go, '');
+        const card = store.db.prepare(
+          "SELECT 1 FROM approvals a JOIN actions x ON x.id = a.action_id WHERE x.tool = 'coding.push_pr'",
+        );
+        for (let i = 0; i < 1500 && !card.get() && nervous.exitCode === null; i++) await sleep(20);
+      } else
+        assert.deepEqual(
+          replies.map((r) => r.state),
+          ['held'],
+        );
       assert.deepEqual(q.grants.jobs(1, 1), [], 'no second job, and no failed one');
 
       await supervisor.tick();
       const waits = supervisor.status()[0]!;
       assert.deepEqual(waits.causes, ['card']);
       assert.match(waits.wait ?? '', /F-001-T01 .*Open PR card/);
-      assert.equal(replies.length, 1, 'the next pass sees the card itself');
+      assert.equal(replies.length, design ? 0 : 1, 'the next pass sees the card itself');
     } finally {
       writeFileSync(go, '');
       nervous.kill();
@@ -138,5 +161,4 @@ exec '${git}' "$@"
       store.close();
       rmSync(home, { recursive: true, force: true });
     }
-  },
-);
+  });
