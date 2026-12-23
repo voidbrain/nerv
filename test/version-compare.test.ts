@@ -1,0 +1,698 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import {
+  compareFile,
+  CompareError,
+  compareSides,
+  compareVersions,
+  MAX_COMPARE_FILES,
+  type CompareRequest,
+} from '../src/version-compare.ts';
+import { MAX_TEXT } from '../src/file-texts.ts';
+
+// No run permission there, and no star in a file's name.
+const windows = process.platform === 'win32';
+const dirs: string[] = [];
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-C', cwd, ...args], { stdio: 'pipe', encoding: 'utf8' }).trim();
+const save = (cwd: string, message: string) => {
+  git(cwd, 'add', '-A');
+  git(cwd, 'commit', '-qm', message);
+};
+const lines = (n: number, word = 'line') => Array.from({ length: n }, (_, i) => `${word} ${i}\n`).join('');
+// Built here so that no secret-looking text is in the repository.
+const token = (letter = 'a') => 'gh' + 'p_' + letter.repeat(36);
+
+/** main and `work` split after one commit; each has a commit of its own. `sample.worktrees/lane` is on `work`. */
+function project() {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-compare-'));
+  dirs.push(root);
+  const repo = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  git(repo, 'config', 'user.email', 'test@example.invalid');
+  git(repo, 'config', 'user.name', 'Test');
+  git(repo, 'config', 'commit.gpgSign', 'false');
+  // No upkeep in the background, which would write while a folder is removed.
+  git(repo, 'config', 'maintenance.auto', 'false');
+  git(repo, 'config', 'gc.auto', '0');
+  writeFileSync(join(repo, 'index.ts'), 'one\ntwo\nthree\n');
+  writeFileSync(join(repo, 'old name.txt'), lines(20));
+  writeFileSync(join(repo, 'gone.txt'), 'bye\n');
+  save(repo, 'start');
+  git(repo, 'branch', 'work');
+  writeFileSync(join(repo, 'main-only.txt'), 'main\n');
+  save(repo, 'main goes on');
+  const lane = join(root, 'sample.worktrees', 'lane');
+  git(repo, 'worktree', 'add', '-q', lane, 'work');
+  return { root, repo, lane, allowed: { id: 'sample', localPath: repo, defaultBranch: 'main' } };
+}
+type Project = ReturnType<typeof project>;
+/** One file of the list, asked for by its place in it, as the page does. */
+async function open(p: Project, request: CompareRequest, path: string, options: { timeoutMs?: number } = {}) {
+  const { list, files } = await compareVersions(p.allowed, request, options);
+  const n = files.findIndex((f) => f.path === path);
+  assert.ok(n >= 0, `${path} is not in the list`);
+  return compareFile(p.allowed, { ...request, list, n }, options);
+}
+const text = (side: Awaited<ReturnType<typeof compareFile>>['before']) => ('text' in side ? side.text : side);
+const ask = (from: string, to: string, way: CompareRequest['way'] = 'everything'): CompareRequest => ({
+  from,
+  to,
+  way,
+});
+const states = (files: { path: string; state: string }[]) => files.map((f) => `${f.state} ${f.path}`);
+const status =
+  (wanted: number, words?: RegExp) =>
+  (e: unknown): boolean => {
+    assert.ok(e instanceof CompareError, String(e));
+    assert.equal(e.status, wanted, e.message);
+    if (words) assert.match(e.message, words);
+    return true;
+  };
+/** Every file under a folder with its bytes and time, to show that a read left nothing. */
+function snapshot(dir: string): string {
+  const out: string[] = [];
+  const walk = (at: string) => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      const path = join(at, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.isFile())
+        out.push(`${path} ${statSync(path).mtimeMs} ${readFileSync(path).toString('base64').slice(0, 4000)}`);
+    }
+  };
+  walk(dir);
+  return out.sort().join('\n');
+}
+/** A program that leaves a file when it runs. */
+function trap(p: Project): { command: string; ran: () => boolean } {
+  const mark = join(p.root, 'ran');
+  const command = join(p.root, 'trap.sh');
+  writeFileSync(command, `#!/bin/sh\ntouch '${mark}'\ncat 2>/dev/null\n`);
+  chmodSync(command, 0o755);
+  return { command, ran: () => existsSync(mark) };
+}
+
+describe('F-174-T32 the files that differ', () => {
+  it('lists new, changed, renamed and deleted files with their lines, both ways', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'index.ts'), 'one\n2\nthree\nfour\n');
+    renameSync(join(p.lane, 'old name.txt'), join(p.lane, 'new name.txt'));
+    rmSync(join(p.lane, 'gone.txt'));
+    writeFileSync(join(p.lane, 'added.txt'), 'a\nb\n');
+    save(p.lane, 'work');
+
+    const all = await compareVersions(p.allowed, ask('main', 'branch:work'));
+    assert.deepEqual(states(all.files), [
+      'added added.txt',
+      'deleted gone.txt',
+      'modified index.ts',
+      'deleted main-only.txt',
+      'renamed new name.txt',
+    ]);
+    const changed = all.files.find((f) => f.path === 'index.ts')!;
+    assert.deepEqual([changed.added, changed.removed], [2, 1]);
+    assert.equal(all.files.find((f) => f.state === 'renamed')!.from, 'old name.txt');
+    assert.deepEqual([all.total, all.added, all.removed], [5, 4, 3]);
+    assert.equal(all.common, git(p.repo, 'merge-base', 'main', 'work'));
+    assert.equal(all.from.commit, git(p.repo, 'rev-parse', 'main'));
+
+    const own = await compareVersions(p.allowed, ask('main', 'branch:work', 'since-split'));
+    assert.equal(own.way, 'since-split');
+    assert.ok(!own.files.some((f) => f.path === 'main-only.txt'), 'what main added later is not the branch’s work');
+    assert.equal(own.total, 4);
+  });
+
+  it('takes a commit by its number, whole or short, and never a branch with a name like one', async () => {
+    const p = project();
+    const start = git(p.repo, 'rev-parse', 'work');
+    for (const side of [`commit:${start}`, `commit:${start.slice(0, 8)}`]) {
+      const r = await compareVersions(p.allowed, ask(side, 'main'));
+      assert.equal(r.from.commit, start);
+      assert.deepEqual(states(r.files), ['added main-only.txt']);
+    }
+    git(p.repo, 'branch', 'deadbeef');
+    await assert.rejects(compareVersions(p.allowed, ask('commit:deadbeef', 'main')), status(404));
+    assert.equal((await compareVersions(p.allowed, ask('branch:deadbeef', 'main'))).total, 0);
+  });
+
+  it('says that two sides have no common commit and gives everything that differs', async () => {
+    const p = project();
+    git(p.repo, 'checkout', '-q', '--orphan', 'alone');
+    save(p.repo, 'another start');
+    const r = await compareVersions(p.allowed, ask('branch:work', 'branch:alone', 'since-split'));
+    assert.equal(r.common, null);
+    assert.equal(r.way, 'everything');
+    assert.deepEqual(states(r.files), ['added main-only.txt']);
+  });
+
+  it('marks binary files with their sizes, a link, and a change of the run permission', { skip: windows }, async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'data.bin'), Buffer.from([0, 1, 2, 3, 0]));
+    symlinkSync('/etc/hosts', join(p.lane, 'link'));
+    chmodSync(join(p.lane, 'index.ts'), 0o755);
+    save(p.lane, 'odd files');
+    const r = await compareVersions(p.allowed, ask('branch:main', 'branch:work', 'since-split'));
+    const of = (path: string) => r.files.find((f) => f.path === path)!;
+    assert.deepEqual(
+      [of('data.bin').missing, of('data.bin').before, of('data.bin').after, of('data.bin').added],
+      ['binary', undefined, 5, undefined],
+    );
+    assert.equal(of('link').missing, 'link');
+    assert.deepEqual([of('index.ts').added, of('index.ts').turned], [0, 'program']);
+  });
+
+  it('lists at most the limit and says how many differ', async () => {
+    const p = project();
+    for (let i = 0; i < MAX_COMPARE_FILES + 7; i++) writeFileSync(join(p.lane, `f${i}.txt`), `${i}\n`);
+    save(p.lane, 'many');
+    const r = await compareVersions(p.allowed, ask('main', 'branch:work', 'since-split'));
+    assert.equal(r.files.length, MAX_COMPARE_FILES);
+    assert.equal(r.total, MAX_COMPARE_FILES + 7);
+    assert.equal(r.added, MAX_COMPARE_FILES + 7);
+    assert.deepEqual(r.limits, { files: MAX_COMPARE_FILES, gitSeconds: 10, readSeconds: 10, textBytes: MAX_TEXT });
+  });
+
+  it('stops git at the time limit and says so', async () => {
+    const p = project();
+    await assert.rejects(
+      compareVersions(p.allowed, ask('main', 'branch:work'), { timeoutMs: 1 }),
+      status(504, /0.001 s/),
+    );
+  });
+
+  it('refuses a third comparison while two run, and takes one again after them', async () => {
+    const p = project();
+    const two = [1, 2].map(() => compareVersions(p.allowed, ask('main', 'branch:work')));
+    await assert.rejects(compareVersions(p.allowed, ask('main', 'branch:work')), status(503));
+    await Promise.all(two);
+    await compareVersions(p.allowed, ask('main', 'branch:work'));
+  });
+});
+
+describe('F-174-T32 main is what the origin had', () => {
+  it('takes origin/main as last fetched, with its date, and the local branch by its own name', async () => {
+    const p = project();
+    const origin = join(p.root, 'origin.git');
+    git(p.root, 'clone', '-q', '--bare', p.repo, origin);
+    git(p.repo, 'remote', 'add', 'origin', origin);
+    git(p.repo, 'fetch', '-q', 'origin');
+    writeFileSync(join(p.repo, 'local.txt'), 'only here\n');
+    save(p.repo, 'not pushed');
+    const started = Date.now();
+    const r = await compareVersions(p.allowed, ask('main', 'branch:main'));
+    assert.deepEqual(states(r.files), ['added local.txt']);
+    assert.equal(r.from.ref, 'origin/main');
+    const age = started - Date.parse(r.from.seenAt!);
+    assert.ok(age > -2000 && age < 60_000, r.from.seenAt!);
+    assert.deepEqual([r.to.ref, r.to.seenAt], ['main', undefined]);
+  });
+
+  it('says that it took the local branch when nothing was fetched', async () => {
+    const p = project();
+    const r = await compareVersions(p.allowed, ask('main', 'branch:work'));
+    assert.deepEqual([r.from.ref, r.from.seenAt], ['main', undefined]);
+  });
+});
+
+describe('F-174-T32 a file under a filter, such as LFS', () => {
+  it('is not compared with a worktree on one side; between two commits the stored pointers are', async () => {
+    const p = project();
+    const { command, ran } = trap(p);
+    const pointer = (oid: string) =>
+      `version https://git-lfs.github.com/spec/v1\noid sha256:${oid.repeat(64)}\nsize 12345\n`;
+    writeFileSync(join(p.lane, 'model.dat'), pointer('a'));
+    writeFileSync(join(p.lane, 'still.dat'), pointer('a'));
+    save(p.lane, 'pointer');
+    const first = git(p.lane, 'rev-parse', 'HEAD');
+    writeFileSync(join(p.lane, 'model.dat'), pointer('b'));
+    writeFileSync(join(p.lane, 'still.dat'), pointer('b'));
+    save(p.lane, 'second pointer');
+    git(p.repo, 'config', 'filter.lfs.clean', command);
+    git(p.repo, 'config', 'filter.lfs.process', command);
+    writeFileSync(join(p.lane, '.gitattributes'), '*.dat filter=lfs diff=lfs merge=lfs -text\n');
+    writeFileSync(join(p.lane, 'model.dat'), 'the real content\n');
+    writeFileSync(join(p.lane, 'fresh.dat'), 'more real content\n');
+
+    const commits = ask(`commit:${first}`, 'branch:work');
+    const stored = (await compareVersions(p.allowed, commits)).files.find((f) => f.path === 'model.dat')!;
+    assert.deepEqual([stored.missing, stored.added, stored.removed], [undefined, 1, 1]);
+    assert.equal(text((await open(p, commits, 'model.dat')).after), pointer('b'));
+
+    const request = ask(`commit:${first}`, 'worktree:lane');
+    const r = await compareVersions(p.allowed, request);
+    assert.deepEqual(
+      r.files.map((f) => [f.path, f.state, f.missing, f.added]),
+      [
+        ['model.dat', 'modified', 'filter', undefined],
+        ['still.dat', 'modified', 'filter', undefined],
+        ['.gitattributes', 'added', undefined, 1],
+        ['fresh.dat', 'added', 'filter', undefined],
+      ],
+    );
+    const file = await open(p, request, 'model.dat');
+    assert.deepEqual(
+      [file.before, file.after],
+      [
+        { missing: 'filter', size: 130 },
+        { missing: 'filter', size: 17 },
+      ],
+    );
+    assert.deepEqual((await open(p, request, 'fresh.dat')).before, { missing: 'absent' });
+    assert.ok(!ran());
+  });
+});
+
+describe('F-174-T32 line endings', () => {
+  it('says that they differ and shows only the other changes', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'both.txt'), lines(50));
+    save(p.lane, 'text');
+    assert.equal((await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'))).total, 0);
+    git(p.repo, 'config', 'core.autocrlf', 'true');
+    const windows = (words: string) => words.replaceAll('\n', '\r\n');
+    writeFileSync(join(p.lane, 'both.txt'), windows(lines(50).replace('line 7\n', 'seven\n')));
+    writeFileSync(join(p.lane, 'index.ts'), windows('one\ntwo\nthree\n'));
+    writeFileSync(join(p.lane, 'gone.txt'), 'hello\n');
+    const request = ask('branch:work', 'worktree:lane');
+    const r = await compareVersions(p.allowed, request);
+    assert.deepEqual(
+      r.files.map((f) => [f.path, f.added, f.removed, f.lineEndings === true]),
+      [
+        ['both.txt', 1, 1, true],
+        ['gone.txt', 1, 1, false],
+        ['index.ts', 0, 0, true],
+      ],
+    );
+    assert.deepEqual([r.added, r.removed], [2, 2]);
+    const only = await open(p, request, 'index.ts');
+    assert.equal(only.file.lineEndings, true);
+    assert.equal((text(only.after) as string).replaceAll('\r\n', '\n'), text(only.before));
+  });
+});
+
+describe('F-174-T32 a worktree with changes not committed yet', () => {
+  it('lists the files git does not know after the others and marks them; ignored ones stay out', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, '.gitignore'), '.env\n');
+    save(p.lane, 'ignore');
+    writeFileSync(join(p.lane, '.env'), 'NAME=private words\n');
+    writeFileSync(join(p.lane, 'a-new.txt'), 'a\n');
+    writeFileSync(join(p.lane, 'index.ts'), 'other\n');
+    writeFileSync(join(p.lane, 'staged.txt'), 's\n');
+    git(p.lane, 'add', 'staged.txt');
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.deepEqual(
+      r.files.map((f) => [f.path, f.untracked === true]),
+      [
+        ['index.ts', false],
+        ['staged.txt', false],
+        ['a-new.txt', true],
+      ],
+    );
+  });
+
+  it('leaves out what the owner’s own git settings ignore everywhere', async () => {
+    const p = project();
+    const home = join(p.root, 'owner');
+    mkdirSync(home);
+    writeFileSync(join(home, 'ignored everywhere'), '.env\n');
+    writeFileSync(
+      join(home, '.gitconfig'),
+      `[core]\n\texcludesFile = "${join(home, 'ignored everywhere').replaceAll('\\', '/')}"\n`,
+    );
+    writeFileSync(join(p.lane, '.env'), 'NAME=private words\n');
+    writeFileSync(join(p.lane, 'seen.txt'), 'x\n');
+    const was = { HOME: process.env.HOME, GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL };
+    process.env.HOME = home;
+    delete process.env.GIT_CONFIG_GLOBAL;
+    try {
+      const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+      assert.deepEqual(states(r.files), ['added seen.txt']);
+    } finally {
+      for (const [name, value] of Object.entries(was))
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+    }
+  });
+
+  it('counts changed, new, deleted and staged files, leaves ignored ones out and writes nothing', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, '.gitignore'), 'private.txt\n');
+    save(p.lane, 'ignore');
+    writeFileSync(join(p.lane, 'index.ts'), 'one\n2\nthree\n');
+    writeFileSync(join(p.lane, 'untracked.txt'), 'x\ny\n');
+    writeFileSync(join(p.lane, 'private.txt'), 'not for this list\n');
+    writeFileSync(join(p.lane, 'staged.txt'), 's\n');
+    git(p.lane, 'add', 'staged.txt');
+    rmSync(join(p.lane, 'gone.txt'));
+    const before = snapshot(p.root);
+    const temp = readdirSync(tmpdir()).filter((f) => f.startsWith('nerv-compare-objects-'));
+
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.deepEqual(states(r.files), [
+      'deleted gone.txt',
+      'modified index.ts',
+      'added staged.txt',
+      'added untracked.txt',
+    ]);
+    assert.equal(r.to.commit, git(p.lane, 'rev-parse', 'HEAD'));
+    assert.equal(r.to.uncommitted, true);
+    const back = await compareVersions(p.allowed, ask('worktree:lane', 'branch:work'));
+    assert.deepEqual(states(back.files), [
+      'added gone.txt',
+      'modified index.ts',
+      'deleted staged.txt',
+      'deleted untracked.txt',
+    ]);
+    const file = await open(p, ask('branch:work', 'worktree:lane'), 'untracked.txt');
+    assert.deepEqual([file.before, file.after], [{ missing: 'absent' }, { text: 'x\ny\n', hidden: false }]);
+
+    assert.equal(snapshot(p.root), before, 'no index, object or file changed');
+    assert.deepEqual(
+      readdirSync(tmpdir()).filter((f) => f.startsWith('nerv-compare-objects-') && !temp.includes(f)),
+      [],
+    );
+  });
+
+  it('reads the primary checkout, and one worktree against another', async () => {
+    const p = project();
+    writeFileSync(join(p.repo, 'main-only.txt'), 'changed\n');
+    writeFileSync(join(p.lane, 'index.ts'), 'lane\n');
+    assert.deepEqual(states((await compareVersions(p.allowed, ask('main', 'checkout'))).files), [
+      'modified main-only.txt',
+    ]);
+    assert.deepEqual(states((await compareVersions(p.allowed, ask('checkout', 'worktree:lane'))).files), [
+      'modified index.ts',
+      'deleted main-only.txt',
+    ]);
+  });
+
+  it('reads a large folder within its own time limit, and past it names what it did not read', async () => {
+    const p = project();
+    for (let d = 0; d < 30; d++) {
+      mkdirSync(join(p.lane, `d${d}`));
+      for (let f = 0; f < 100; f++) writeFileSync(join(p.lane, `d${d}`, `${f}.txt`), `${d} ${f}\n`);
+    }
+    const request = ask('branch:work', 'worktree:lane');
+    const all = await compareVersions(p.allowed, request, { readMs: 60_000, timeoutMs: 60_000 });
+    assert.deepEqual([all.total, all.added], [3000, 3000]);
+    await assert.rejects(compareVersions(p.allowed, request, { readMs: 1 }), status(504, /0.001 s/));
+    // A clock that goes on by 10 ms at each look: about a thousand files fit.
+    let clock = 0;
+    const cut = await compareVersions(p.allowed, request, { timeoutMs: 60_000, now: () => (clock += 10) });
+    assert.equal(cut.total, 3000);
+    assert.ok(cut.added > 0 && cut.added < 1001, `${cut.added} read`);
+    assert.equal(cut.unread, 3000 - cut.added, 'the others are counted as not read, also past the 500 listed');
+    const none = await compareVersions(p.allowed, request, { timeoutMs: 60_000, now: () => (clock += 20_000) });
+    assert.ok(none.files.every((f) => f.state === 'added' && f.missing === 'unread' && f.added === undefined));
+  });
+
+  it('follows no link: neither a file, nor a folder that became one', async () => {
+    const p = project();
+    const outside = join(p.root, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'a.txt'), 'words from outside\n');
+    mkdirSync(join(p.lane, 'dir'));
+    writeFileSync(join(p.lane, 'dir', 'a.txt'), 'inside\n');
+    save(p.lane, 'dir');
+    rmSync(join(p.lane, 'dir'), { recursive: true });
+    symlinkSync(outside, join(p.lane, 'dir'));
+    symlinkSync(join(outside, 'a.txt'), join(p.lane, 'file-link'));
+    const request = ask('branch:work', 'worktree:lane');
+    const r = await compareVersions(p.allowed, request);
+    assert.deepEqual(
+      r.files.map((f) => `${f.state} ${f.path} ${f.missing}`),
+      ['deleted dir/a.txt undefined', 'added dir link', 'added file-link link'],
+    );
+    for (const { path } of r.files) {
+      const file = await open(p, request, path);
+      assert.ok(!JSON.stringify(file).includes('words from outside'), path);
+    }
+  });
+
+  it('does not read a very large file, and lists it as too large', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'huge.txt'), 'x'.repeat(5 * 1024 * 1024));
+    writeFileSync(join(p.lane, 'index.ts'), 'y'.repeat(5 * 1024 * 1024));
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.deepEqual(
+      r.files.map((f) => [f.path, f.state, f.missing, f.added, f.after]),
+      [
+        ['index.ts', 'modified', 'large', undefined, 5 * 1024 * 1024],
+        ['huge.txt', 'added', 'large', undefined, 5 * 1024 * 1024],
+      ],
+    );
+    const huge = await open(p, ask('branch:work', 'worktree:lane'), 'huge.txt');
+    assert.deepEqual([huge.before, huge.after], [{ missing: 'absent' }, { missing: 'large', size: 5 * 1024 * 1024 }]);
+  });
+
+  it('names a repository inside the worktree as one, without reading it', async () => {
+    const p = project();
+    execFileSync('git', ['init', '-q', join(p.lane, 'inner')]);
+    writeFileSync(join(p.lane, 'inner', 'x.txt'), 'x\n');
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.deepEqual(
+      r.files.map((f) => `${f.state} ${f.path} ${f.missing}`),
+      ['added inner/ repository'],
+    );
+  });
+
+  it('takes only a worktree of this project, by name, in the project’s own worktree folders', async () => {
+    const p = project();
+    const elsewhere = join(p.root, 'elsewhere');
+    git(p.repo, 'worktree', 'add', '-q', '-b', 'other', elsewhere);
+    // What a coding job could write into the shared Git folder: an entry that points at a folder of the owner's.
+    const planted = join(p.repo, '.git', 'worktrees', 'planted');
+    mkdirSync(planted);
+    mkdirSync(join(p.root, 'private'));
+    writeFileSync(join(p.root, 'private', 'diary.txt'), 'dear diary\n');
+    writeFileSync(join(planted, 'gitdir'), join(p.root, 'private', '.git') + '\n');
+    writeFileSync(join(planted, 'HEAD'), 'ref: refs/heads/work\n');
+    // And a folder in the right place that is a link to another.
+    const linked = join(p.repo, '.git', 'worktrees', 'linked');
+    mkdirSync(linked);
+    symlinkSync(join(p.root, 'private'), join(p.root, 'sample.worktrees', 'linked'));
+    writeFileSync(join(linked, 'gitdir'), join(p.root, 'sample.worktrees', 'linked', '.git') + '\n');
+    writeFileSync(join(linked, 'HEAD'), 'ref: refs/heads/work\n');
+
+    for (const name of ['elsewhere', 'planted', 'linked', 'nope'])
+      await assert.rejects(compareVersions(p.allowed, ask('main', `worktree:${name}`)), status(404), name);
+    for (const name of ['..', '.', '../lane', p.lane, 'lane/', ''])
+      await assert.rejects(compareVersions(p.allowed, ask('main', `worktree:${name}`)), status(400), name);
+    const sides = await compareSides(p.allowed);
+    assert.deepEqual(sides.worktrees, [{ name: 'lane', branch: 'work' }]);
+    assert.equal(sides.defaultBranch, 'main');
+    assert.deepEqual([...sides.branches].sort(), ['main', 'other', 'work']);
+  });
+});
+
+describe('F-174-T32 what a side, a path or a repository cannot do', () => {
+  it('never reads a side as an option, a range, a path or another kind of name', async () => {
+    const p = project();
+    const target = join(p.root, 'written');
+    const bad = [
+      `--output=${target}`,
+      `branch:--output=${target}`,
+      `commit:--output=${target}`,
+      'branch:-p',
+      'branch:--',
+      'branch:',
+      'branch::index.ts',
+      'branch:work:index.ts',
+      'branch:main..work',
+      'branch:main...work',
+      'branch:work^',
+      'branch:work~1',
+      'branch:@{-1}',
+      'branch:work@{0}',
+      'branch:../HEAD',
+      'branch:a//b',
+      'branch:/work',
+      'branch:work\nmain',
+      'branch:work\0',
+      'branch:wo rk',
+      'branch:wo*k',
+      'branch:' + 'a'.repeat(300),
+      'commit:HEAD',
+      'commit:abc',
+      'commit:zzzzzzzz',
+      ':/start',
+      'HEAD',
+      'tag:v1',
+      '',
+    ];
+    for (const side of bad) {
+      await assert.rejects(compareVersions(p.allowed, ask(side, 'main')), status(400), JSON.stringify(side));
+      await assert.rejects(compareVersions(p.allowed, ask('main', side)), status(400), JSON.stringify(side));
+    }
+    assert.ok(!existsSync(target));
+    // Git accepts a branch called this through plumbing; it stays a branch here.
+    git(p.repo, 'update-ref', 'refs/heads/feat/--output=x', 'work');
+    assert.equal((await compareVersions(p.allowed, ask('branch:feat/--output=x', 'branch:work'))).total, 0);
+    await assert.rejects(compareVersions(p.allowed, ask('branch:nope', 'main')), status(404));
+  });
+
+  it('opens only a file of the list, by its place, taken as it is written', { skip: windows }, async () => {
+    const p = project();
+    writeFileSync(join(p.lane, '*.txt'), 'star\n');
+    writeFileSync(join(p.lane, '--output=x'), 'option\n');
+    writeFileSync(join(p.lane, 'b.txt'), 'b\n');
+    save(p.lane, 'names');
+    const request = ask('main', 'branch:work', 'since-split');
+    assert.equal(text((await open(p, request, '*.txt')).after), 'star\n', 'a star is a letter, not a pattern');
+    assert.equal(text((await open(p, request, '--output=x')).after), 'option\n');
+    const { list, files } = await compareVersions(p.allowed, request);
+    for (const n of [files.length, -1, 0.5, Number.NaN])
+      await assert.rejects(compareFile(p.allowed, { ...request, list, n }), status(404), String(n));
+  });
+
+  it('refuses a file of a list that is no longer the one of these versions', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
+    const request = ask('branch:work', 'worktree:lane');
+    const { list } = await compareVersions(p.allowed, request);
+    assert.equal(text((await compareFile(p.allowed, { ...request, list, n: 0 })).after), 'mine\n');
+    writeFileSync(join(p.lane, 'index.ts'), 'later\n');
+    await assert.rejects(compareFile(p.allowed, { ...request, list, n: 0 }), status(409, /compare them again/));
+  });
+
+  it('runs no command that the repository names: diff, text conversion, filter, hook, fsmonitor, pager', async () => {
+    const p = project();
+    const { command, ran } = trap(p);
+    for (const [key, value] of [
+      ['diff.external', command],
+      ['diff.trap.command', command],
+      ['diff.trap.textconv', command],
+      ['filter.trap.clean', command],
+      ['filter.trap.process', command],
+      ['filter.trap.smudge', command],
+      ['filter.trap.required', 'true'],
+      ['core.fsmonitor', command],
+      ['core.pager', command],
+      ['pager.diff-tree', command],
+    ] as const)
+      git(p.repo, 'config', key, value);
+    mkdirSync(join(p.repo, '.git', 'info'), { recursive: true });
+    writeFileSync(join(p.repo, '.git', 'info', 'attributes'), '* diff=trap filter=trap\n');
+    writeFileSync(join(p.lane, '.gitattributes'), '* diff=trap filter=trap\n');
+    for (const hook of ['post-index-change', 'reference-transaction', 'post-checkout']) {
+      mkdirSync(join(p.repo, '.git', 'hooks'), { recursive: true });
+      writeFileSync(join(p.repo, '.git', 'hooks', hook), `#!/bin/sh\nexec '${command}'\n`);
+      chmodSync(join(p.repo, '.git', 'hooks', hook), 0o755);
+    }
+    // As long as before, so that git cannot tell from its size and reads it.
+    writeFileSync(join(p.lane, 'index.ts'), 'one\n2!!\nthree\n');
+    writeFileSync(join(p.lane, 'more.txt'), 'more\n');
+    for (const to of ['worktree:lane', 'branch:work']) {
+      const r = await compareVersions(p.allowed, ask('main', to));
+      assert.ok(r.total > 0);
+      await open(p, ask('main', to), 'main-only.txt');
+    }
+    assert.ok(!ran(), 'a command of the repository ran');
+  });
+
+  it('runs no signature check when it reads the date of the origin’s main', async () => {
+    const p = project();
+    const { command, ran } = trap(p);
+    const signature = 'gpgsig -----BEGIN PGP SIGNATURE-----\n \n invented\n -----END PGP SIGNATURE-----';
+    const signed = join(p.root, 'signed');
+    writeFileSync(signed, `${git(p.repo, 'cat-file', 'commit', 'main').replace('\n\n', `\n${signature}\n\n`)}\n`);
+    const commit = git(p.repo, 'hash-object', '-t', 'commit', '-w', signed);
+    git(p.repo, 'update-ref', '--create-reflog', 'refs/remotes/origin/main', commit);
+    git(p.repo, 'config', 'log.showSignature', 'true');
+    git(p.repo, 'config', 'gpg.program', command);
+    const r = await compareVersions(p.allowed, ask('main', 'branch:work'));
+    assert.deepEqual([r.from.commit, typeof r.from.seenAt], [commit, 'string']);
+    assert.ok(!ran());
+  });
+
+  it('asks no other machine for an object that is missing', async () => {
+    const p = project();
+    const { command, ran } = trap(p);
+    const blob = git(p.lane, 'rev-parse', 'main:main-only.txt');
+    git(p.repo, 'config', 'extensions.partialClone', 'origin');
+    git(p.repo, 'config', 'remote.origin.promisor', 'true');
+    git(p.repo, 'config', 'remote.origin.url', `ext::${command}`);
+    git(p.repo, 'config', 'protocol.ext.allow', 'always');
+    rmSync(join(p.repo, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
+    await assert.rejects(compareVersions(p.allowed, ask('branch:work', 'main')), status(409));
+    assert.ok(!ran());
+  });
+});
+
+describe('F-174-T32 the lines of one file', () => {
+  it('gives the two whole texts', async () => {
+    const p = project();
+    const long = lines(400);
+    writeFileSync(join(p.lane, 'long.txt'), long);
+    save(p.lane, 'long');
+    const split = git(p.lane, 'rev-parse', 'HEAD');
+    writeFileSync(join(p.lane, 'long.txt'), long.replace('line 200\n', 'other\n'));
+    const r = await open(p, ask(`commit:${split}`, 'worktree:lane'), 'long.txt');
+    assert.deepEqual(r.before, { text: long, hidden: false });
+    assert.deepEqual(r.after, { text: long.replace('line 200\n', 'other\n'), hidden: false });
+  });
+
+  it('hides secrets on both sides as the Changes tab does, and says on which', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'settings.txt'), `first\n${token('a')}\nlast\n`);
+    save(p.lane, 'settings');
+    const before = git(p.lane, 'rev-parse', 'HEAD');
+    writeFileSync(join(p.lane, 'settings.txt'), `first\n${token('b')}\nlast\n`);
+    const r = await open(p, ask(`commit:${before}`, 'worktree:lane'), 'settings.txt');
+    const hidden = { text: 'first\n[redacted]\nlast\n', hidden: true };
+    assert.deepEqual([r.before, r.after], [hidden, hidden]);
+  });
+
+  it('hides a secret in a file’s name', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, `${token()}.txt`), 'x\n');
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.ok(!JSON.stringify(r).includes(token()));
+    const file = await compareFile(p.allowed, { ...ask('branch:work', 'worktree:lane'), list: r.list, n: 0 });
+    assert.equal(text(file.after), 'x\n', 'it opens all the same');
+    assert.ok(!JSON.stringify(file).includes(token()));
+  });
+
+  it('gives no text of a binary file or one over the limit, and says why', async () => {
+    const p = project();
+    writeFileSync(join(p.lane, 'data.bin'), Buffer.from([0, 1, 2]));
+    writeFileSync(join(p.lane, 'big.txt'), 'x\n'.repeat(MAX_TEXT / 2 + 1));
+    writeFileSync(join(p.lane, 'fits.txt'), 'x\n'.repeat(MAX_TEXT / 2));
+    save(p.lane, 'sizes');
+    const request = ask('main', 'branch:work', 'since-split');
+    const of = async (path: string) => (await open(p, request, path)).after;
+    assert.deepEqual(await of('data.bin'), { missing: 'binary', size: 3 });
+    assert.deepEqual(await of('big.txt'), { missing: 'large', size: MAX_TEXT + 2 });
+    assert.equal((text(await of('fits.txt')) as string).length, MAX_TEXT);
+  });
+
+  it('gives a renamed file against its old text', async () => {
+    const p = project();
+    renameSync(join(p.lane, 'old name.txt'), join(p.lane, 'new name.txt'));
+    appendFileSync(join(p.lane, 'new name.txt'), 'end\n');
+    const r = await open(p, ask('branch:work', 'worktree:lane'), 'new name.txt');
+    assert.equal(r.file.from, 'old name.txt');
+    assert.deepEqual([text(r.before), text(r.after)], [lines(20), lines(20) + 'end\n']);
+  });
+});
