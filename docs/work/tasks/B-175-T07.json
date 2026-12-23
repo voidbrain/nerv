@@ -45,5 +45,17 @@
       "pr": 2516,
       "note": "recorded"
     }
+  ],
+  "relates": [
+    {
+      "step": "B-175-T04",
+      "kind": "distinct",
+      "why": "Same setup and sitting; T04 checks the refusal without the opt-in and the New conversation button, T07 the two answers with the opt-in on"
+    },
+    {
+      "step": "F-159-T05",
+      "kind": "distinct",
+      "why": "Same setup and sitting; F-159-T05 checks that switching Grover off and on keeps the grant"
+    }
   ]
 }
