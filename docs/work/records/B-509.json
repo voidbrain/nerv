@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-509",
-  "kind": "bug",
-  "title": "Merge trains run as pull_request on train/* branches, so NERV_FULL_CHECKS stays false and the full suite never runs on a train",
-  "priority": "P1",
-  "opened": "2026-12-21",
-  "reviewed": "2026-12-21"
-}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-407",
-  "kind": "bug",
-  "title": "NERV's install-deps fork skips the Harness free-disk guard",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

@@ -13,13 +13,18 @@
     "src/photos.ts",
     "src/store.ts",
     "test/photos.test.ts",
-    "docs/work/records/B-558.md",
     "docs/work/tasks/B-558-T02.json"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "The folder made with a first photo stayed after the store closed; it now goes with its store. Folders that tests forget in general are B-596. The record itself was closed and archived on main meanwhile."
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],

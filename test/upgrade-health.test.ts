@@ -13,6 +13,7 @@ import {
   macServiceAdapter,
   planService,
   serviceReceipt,
+  type DoctorProbeOptions,
   type ServiceContext,
   type ServiceReceipt,
 } from '../src/node-lifecycle-execution.ts';
@@ -44,7 +45,7 @@ const LEAKED_PROCESSES = Array.from(
 
 async function adapterFixture(
   doctorFor: (revision: string, callCount: number) => { status: number; body: unknown } | 'hang',
-  options: { leakedProcesses?: boolean } = {},
+  options: { leakedProcesses?: boolean; nervousPid?: () => number; probe?: DoctorProbeOptions } = {},
 ) {
   const f = serviceFixture();
   const c: ServiceContext = { ...f.host.context, node: join(f.directory, 'neutral-node') };
@@ -151,7 +152,7 @@ async function adapterFixture(
           c.node +
           ' ' +
           join(c.source, 'src/cli.ts') +
-          ' serve\n9999998 9999999 node ' +
+          ` serve\n${options.nervousPid?.() ?? 9999998} 9999999 node ` +
           c.node +
           ' ' +
           join(c.source, 'src/nervous-process.ts')
@@ -178,7 +179,7 @@ async function adapterFixture(
     server.closeAllConnections();
     return { status: 0, err: '', out: '' };
   };
-  const host = macServiceAdapter(c, run, undefined, STARTUP);
+  const host = macServiceAdapter(c, run, options.probe, STARTUP);
   mkdirSync(join(c.source, 'dist/web/browser'), { recursive: true });
   writeFileSync(join(c.source, 'dist/web/browser/index.html'), '<!doctype html>');
   writeFileSync(f.definition, plist, { mode: 0o600 });
@@ -487,3 +488,71 @@ test(
     }
   },
 );
+
+/**
+ * B-589: an update through the real macOS adapter whose doctor answers the health check, then `after` in turn for each
+ * final look (the last one stays). `newPid`: after the health check the service runs as another process.
+ */
+async function finalLooks(after: ('hang' | 'ok' | 'other-build' | number)[], newPid = false) {
+  let looks: number | undefined;
+  const nervousPid = () => (newPid && looks !== undefined ? 8888888 : 9999998);
+  const f = await adapterFixture(
+    (revision) => {
+      const answer = healthy(revision);
+      answer.body.processes.nervous = nervousPid();
+      if (looks === undefined) return answer;
+      const now = after[Math.min(looks++, after.length - 1)]!;
+      if (now === 'hang') return 'hang';
+      if (typeof now === 'number') return { status: now, body: {} };
+      if (now === 'other-build') answer.body.build.commit = 'd'.repeat(40);
+      return answer;
+    },
+    { nervousPid, probe: { timeoutMs: 100, attempts: 1 } },
+  );
+  f.host.finalCheck = { deadlineMs: 600, intervalMs: 10 };
+  const health = f.host.health!;
+  f.host.health = async (p) => {
+    const h = await health(p);
+    looks = 0;
+    return h;
+  };
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    const outcome = await applyService(f.host, plan, plan.digest).catch((e: Error) => e);
+    return { outcome, looks: looks!, receipt: serviceReceipt(f.host, plan.digest) as ServiceReceipt };
+  } finally {
+    await f.close();
+  }
+}
+
+test('B-589: a doctor that misses the look after health and then answers completes the update', supported, async () => {
+  const { outcome, looks, receipt } = await finalLooks(['hang', 'hang', 'ok']);
+  assert.ok(!(outcome instanceof Error), String(outcome));
+  assert.equal(receipt.state, 'completed');
+  assert.equal(looks, 3);
+});
+
+for (const [what, after, newPid, says] of [
+  ['another process that answers', ['ok'], true, /process changed since the health check \(pid 9999998, now 8888888\)/],
+  ['another process, not answering', ['hang', 'ok'], true, /process of the health check is gone \(pid 9999998\)/],
+  ['an HTTP refusal', [500, 'ok'], false, /runtime is unknown, expected owned \(the doctor answered HTTP 500\)/],
+  ['another build', ['other-build', 'ok'], false, /runtime is unknown, expected owned \(commit d{40} answers\)/],
+] as [string, ('hang' | 'ok' | 'other-build' | number)[], boolean, RegExp][])
+  test(`B-589: ${what} after the health check ends uncertain at the first look, named`, supported, async () => {
+    const { outcome, looks, receipt } = await finalLooks(after, newPid);
+    assert.ok(outcome instanceof Error);
+    assert.match(outcome.message, says);
+    assert.equal(receipt.state, 'uncertain');
+    assert.equal(looks, 1);
+  });
+
+test('B-589: a doctor that never answers again ends uncertain within the bound', supported, async () => {
+  const { outcome, looks, receipt } = await finalLooks(['hang']);
+  assert.ok(outcome instanceof Error);
+  assert.match(
+    outcome.message,
+    /runtime is unknown, expected owned \(the doctor did not answer in time\); asked for \d/,
+  );
+  assert.equal(receipt.state, 'uncertain');
+  assert.ok(looks > 1 && looks < 12, String(looks));
+});
