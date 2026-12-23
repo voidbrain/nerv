@@ -351,6 +351,7 @@
     background: var(--panel2);
     font-family: var(--font);
     font-size: 10px;
+    line-height: 1.4;
   }
   & .nd-chip {
     padding: 1px 5px;
