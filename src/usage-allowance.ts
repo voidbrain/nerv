@@ -5,12 +5,22 @@
  * would have used by now, and a tone. Plain TypeScript, no framework.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { underTestRunner } from './slicer.ts';
 
-/** The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it. */
+/**
+ * The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it.
+ * B-583: under the test runner, unless a test names a store, it is a path that does not exist, never this machine's own.
+ */
 export const workUsageStore = (): string =>
-  process.env.NERV_WORK_USAGE_STORE ?? join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
+  process.env.NERV_WORK_USAGE_STORE ??
+  (underTestRunner()
+    ? join(tmpdir(), 'nerv-test-no-usage-store')
+    : join(homedir(), '.local', 'state', 'project-harness', 'work-usage'));
+
+/** B-583: whether coding jobs write their usage: always, but in a test only to a store the test names. */
+export const recordsWorkUsage = (): boolean => Boolean(process.env.NERV_WORK_USAGE_STORE) || !underTestRunner();
 
 export interface AllowanceBucket {
   bucket: string;

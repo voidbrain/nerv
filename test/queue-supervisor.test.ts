@@ -12,6 +12,7 @@ import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
 import {
   OUTSIDE_AGENT_TIMEOUT_MS,
@@ -848,6 +849,23 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     await h.supervisor.tick();
     assert.equal(h.cards.length, 3);
     assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // Review of #2511: a busy NERV let the offer go as if it were the queue's own card, so the next round asked for the
+  // limited runner again before its reset.
+  it('an offer that meets a busy NERV asks nothing for the limited runner before the reset', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    const act = h.fakes.act;
+    h.fakes.act = async (action) => {
+      if (h.cards.length) throw new RpcFault(-32004, 'Process queue is full.');
+      return act(action);
+    };
+    await limited(h);
+    h.fakes.act = act;
+    for (let i = 0; i < 4; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.cards.length, 1, 'no card for the limited runner');
+    assert.match(h.status(1).wait!, new RegExp(reset));
   });
 
   // F-221-T06: the switch card left unanswered until it expires switches nothing and the queue says it is held.

@@ -76,6 +76,7 @@ import type { ActionDetail, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import { makeServer } from './server.ts';
 import {
+  claudeJobLimitUsd,
   dataHome,
   databasePath,
   initialize,
@@ -1333,7 +1334,7 @@ try {
           agent
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
-                maxBudgetUsd: 2,
+                maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
             : async () => ({

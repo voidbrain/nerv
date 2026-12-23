@@ -177,3 +177,10 @@ test('B-492-T01: an Antigravity job counts against the group its model is in; an
   assert.equal(allowanceProvider('antigravity', 'gpt-invented'), 'antigravity-others');
   assert.equal(allowanceProvider('codex', 'gpt-invented'), 'codex');
 });
+
+test('B-582: a job stopped by its use limit leaves its step out: no retry, not Stuck, in both languages', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'use-limit', resetAt: null }, 1, '', NOW), { do: 'skip' });
+  const words = describeFailure('use-limit', 'claude', null);
+  assert.equal(words.en.reason, 'Stopped: it reached its limit.');
+  assert.equal(words.it.reason, 'Fermato: ha raggiunto il suo limite.');
+});
