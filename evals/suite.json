@@ -598,6 +598,17 @@
       "minimumTests": 2
     },
     {
+      "id": "browser-workshop-u",
+      "files": [
+        "test/jobs-list.browser.mjs"
+      ],
+      "families": [
+        "coding-jobs",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
       "id": "script-plans",
       "files": [
         "test/script-plan.test.ts"

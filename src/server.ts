@@ -39,6 +39,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
 import { codingRunsQuery } from './coding-job-history.ts';
+import { readJobPress } from './job-press.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { validCodingJobId } from './coding-job-view.ts';
 import { parseRunnerEvents } from './job-events.ts';
@@ -1567,6 +1568,29 @@ export function makeServer(
             ...(store.outsideAgentJobs?.() ?? []),
           ],
         });
+      } else if (req.method === 'POST' && path === '/api/coding/press') {
+        // F-216-T11: the owner's own press starts a coding job without a card: from the page or a paired phone, never
+        // with the admin token that commands on this computer use, nor from another web page.
+        if (options.native || root) {
+          reply(403, { error: 'Only the page or a paired phone can press this: a command makes an approval card.' });
+          return;
+        }
+        const { origin } = req.headers;
+        if (origin && URL.parse(origin)?.host !== host) {
+          options.onAttack?.(`${req.method} ${path} from ${origin.slice(0, 60)}`);
+          reply(403, { error: 'Not from this page.' });
+          return;
+        }
+        if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
+          reply(415, { error: 'Send JSON (Content-Type: application/json).' });
+          return;
+        }
+        if (!store.pressJob) {
+          reply(503, { error: 'Coding jobs unavailable.' });
+          return;
+        }
+        const press = readJobPress(await body(req, 16_384), sessions.has(bearer) ? 'dashboard' : 'phone');
+        reply(200, await store.pressJob(press));
       } else if (req.method === 'GET' && path === '/api/coding/runs') {
         // F-216-T08: every run NERV keeps, a page at a time, newest first, with search and filters.
         let query: ReturnType<typeof codingRunsQuery> | undefined;
