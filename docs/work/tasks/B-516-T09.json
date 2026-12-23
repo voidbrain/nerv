@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-516-T09",
+  "parent": "B-516",
+  "title": "Drawing: the River says why a finished step is held, and lets it go",
+  "goal": "The owner sees the words and the button before they are built",
+  "status": "planned",
+  "acceptance": [
+    "A drawing with the existing 🧱 Bricks parts and no new one: the queue's line for a push that failed and for a card that waits, the menu's way to let the step go and its confirmation, in English and Italian, at 1440 and 390 px",
+    "🧑 The owner sees the picture before B-516-T10 starts"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
