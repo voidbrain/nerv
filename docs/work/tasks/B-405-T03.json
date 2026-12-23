@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-405-T03",
+  "parent": "B-405",
+  "title": "Under Eva, Comms looks and reads as on the old page",
+  "goal": "The trace is the old page's log",
+  "status": "planned",
+  "acceptance": [
+    "Owner: \"old dashboard eva orange must be same as old\". Under Eva only: each line of the trace on one row with its small pixel portrait, time and speaker, coloured by its kind; the filters in the title bar; the old title; the portrait beside the field",
+    "A long line wraps under its own text; the log keeps its live region, its focus and what is typed when the theme changes; reply checklists still work",
+    "Simple is unchanged; test/eva-old-look.browser.mjs compares the parts, failing first; pictures old beside new at 1440 and 390 px, dark and light"
+  ],
+  "dependsOn": [
+    "B-405-T01"
+  ],
+  "resources": [
+    "web/src/comms-panel.ts",
+    "web/src/eva-dashboard.css",
+    "test/eva-old-look.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
