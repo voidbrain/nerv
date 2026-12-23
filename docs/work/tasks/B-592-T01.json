@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-592-T01",
+  "parent": "B-592",
+  "title": "Measure the MAGI texts on every run, outside the CRT dip",
+  "goal": "Measure the MAGI texts on every run, outside the CRT dip",
+  "status": "implemented",
+  "acceptance": [
+    "With both MAGI texts always on the page (the replay finished) and the CRT flicker stopped, test/angular.browser.mjs measures them at 4.5:1 or more in every theme, mode and colour, whatever the machine's speed. The 4.5 limit is unchanged.",
+    "Decided 2026-12-23 by the coordinator: the old page keeps its look, because the owner wants its Eva exactly so, and a dip of a few hundred milliseconds is not a reading problem. So the test's requirement changes: it no longer measures inside a dip. A text under 4.5:1 without the dip goes back to the coordinator.",
+    "2026-12-23, 2026-12-23, implemented on branch fix/b-592-magi-contrast-test: test/angular.browser.mjs waits until the replay has finished and both MAGI texts are there, and measures with the CRT flicker stopped at full opacity. It passed three times in a row on a branch with F-130-T33; no text was under 4.5:1"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/angular.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2536,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T12",
+      "kind": "distinct",
+      "why": "T12 brought the clock and the CRT to the new pages; this is a contrast fault of the old page under its own CRT"
+    }
+  ]
+}
