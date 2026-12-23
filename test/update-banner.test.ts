@@ -509,3 +509,22 @@ test('F-267-T03: a git that never answers does not hold the update for the versi
     await b.close();
   }
 });
+
+test('F-267-T03: a read that was late just before NERV stopped waits for the update, however long, as any other', async () => {
+  let asked = 0;
+  const session = new Session({
+    fetch: async () => {
+      if (asked === 1) session.updating.set('off');
+      if (++asked === 1) return Response.json({ error: 'late', waiting: true, late: true }, { status: 503 });
+      if (asked < 40) throw new TypeError('Failed to fetch');
+      return Response.json({ ok: true });
+    },
+    appStorage: () => undefined,
+    tabStorage: () => undefined,
+    installed: false,
+    userAgent: 'test',
+    pause: async () => {},
+  });
+  await session.signIn(TOKEN);
+  assert.deepEqual(await session.request('agenda'), { ok: true });
+});
