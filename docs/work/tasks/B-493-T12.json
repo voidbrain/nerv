@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-493-T12",
+  "parent": "B-493",
+  "title": "A repacked Git folder fails an agy job that has nothing to lose, and the message does not name an odd branch",
+  "goal": "NERV refuses a lent Git folder only when commits would be lost, and says which branch it could not read",
+  "status": "planned",
+  "acceptance": [
+    "A job that made no commit but repacked its lent Git folder (git gc or git repack) does not fail for the new pack: it has no commit to lose (failing test first; security review of #2580, point 2).",
+    "A leftover tmp_pack_* file or a multi-pack-index in the lent folder does not refuse commits whose objects are all loose; a commit whose objects are only in a pack is still refused with a message (failing test first; point 2).",
+    "When the branch HEAD names cannot be read, such as fix#12, the message names the branch, shortened and with control characters removed, or its commits are taken (failing test first; point 3)."
+  ],
+  "dependsOn": [
+    "B-493-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
