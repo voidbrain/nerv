@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createRootKey, signRecord, unlockRootKey, type RegistryBody, type SignedRecord } from '../src/kaji.ts';
 import { Runtime } from '../src/runtime.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const root = unlockRootKey(createRootKey('a long test passphrase').file, 'a long test passphrase');
 const pub = () => generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
@@ -60,7 +61,7 @@ async function base(
   try {
     await b.ready();
     if (main)
-      await b.kaji.add([
+      await enrolBases(b, [
         signed({ kind: 'enrol', baseId: 'NERV-01', name: 'Neo Tokyo-3', publicKey: pub(), address: '127.0.0.1:9' }),
         signed({ kind: 'enrol', baseId: 'NERV-02', name: 'Tabgha', publicKey: pub(), address: '127.0.0.1:10' }),
         signed({ kind: 'main', baseId: main }),

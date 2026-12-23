@@ -10,6 +10,7 @@ import { createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../
 import { withContext } from '../src/comms-view.ts';
 import { KajiLink, sanitizeVerdict, signedHeaders } from '../src/kaji-link.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => boolean | Promise<boolean>, ms = 15000) {
   const end = Date.now() + ms;
@@ -192,8 +193,8 @@ test(
     try {
       await a.ready();
       await b.ready();
-      await a.kaji.add(records);
-      await b.kaji.add(records);
+      await enrolBases(a, records);
+      await enrolBases(b, records);
       a.setBaseKey(A.publicKey);
       b.setBaseKey(B.publicKey);
       lb = new KajiLink({
