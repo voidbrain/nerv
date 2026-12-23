@@ -6,7 +6,15 @@ import assert from 'node:assert/strict';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { toApproval, type ApprovalRow, type SortieRow } from '../src/dashboard-view.ts';
-import { expiresIn, glanceTiles, needCards, seatLabel, syncFormula, type GlanceInput } from '../src/needs-view.ts';
+import {
+  askedAgo,
+  expiresIn,
+  glanceTiles,
+  needCards,
+  seatLabel,
+  syncFormula,
+  type GlanceInput,
+} from '../src/needs-view.ts';
 import { LiveFeed } from '../web/src/live-feed.ts';
 import { Session } from '../web/src/session.ts';
 
@@ -71,6 +79,9 @@ test('F-130-T05 join: the service cards become the panel cards and a decision go
     assert.deepEqual(single.sync, { value: 60, ok: false, formula: 'effect 1 × stage 0.6' });
     assert.ok(single.verdicts.some((v) => v.label === 'RULES' && v.mark === '✓'));
     assert.match(single.reason, /Sync Ratio 60% below 80%/);
+    // B-405: the undo and the time asked are the service's own, not a list kept in the page.
+    assert.equal(single.undo, 'reminders.cancel');
+    assert.ok(Math.abs(Date.now() - single.asked!) < 60_000, 'when NERV asked');
 
     // The decision the panel posts: the service applies it, and the next read has one card less.
     const decided = (await session.request('approvals/' + single.id, {
@@ -91,6 +102,7 @@ test('F-130-T05 join: the service cards become the panel cards and a decision go
       'a lone fact left is a single card',
     );
     assert.equal(left[0]?.kind === 'single' && left[0].fix, null);
+    assert.equal(left[0]?.kind === 'single' && left[0].undo, 'memory.forget');
   } finally {
     await new Promise((done) => {
       server.close(() => done(undefined));
@@ -140,6 +152,53 @@ test('F-130-T05: seats, Sync Ratio and the expiry read as on the old page, in bo
   assert.ok(card?.kind === 'single');
   assert.deepEqual(card.sync, { value: 90, ok: true, formula: 'effetto 1 × fase 0.9' });
   assert.deepEqual(card.verdicts, [{ label: 'INTENTO 0.7 (ombra)', mark: '✗', vote: 'reject', reason: 'odd' }]);
+});
+
+test('B-405: a card says what undoes its action, that nothing does, or nothing when the service does not say', () => {
+  const undo = (over: Partial<ApprovalRow>) => {
+    const [c] = needCards([approval(over)], [], 'en');
+    return c?.kind === 'single' ? c.undo : 'no card';
+  };
+  assert.equal(undo({ undo: 'reminders.cancel' }), 'reminders.cancel');
+  assert.equal(undo({ undo: null }), null);
+  assert.equal(undo({}), undefined, 'an answer without it claims nothing');
+});
+
+test('B-405: an action asked of another base has the undo of the tool it runs there', () => {
+  const store = new Store(':memory:');
+  try {
+    const id = store.ledger.openSortie('owner', 'Neutral remote', 'trusted');
+    const card = (tool: string) =>
+      store.ledger.db
+        .prepare('UPDATE approvals SET card=json_set(card,?,?,?,json(?))')
+        .run('$.tool', 'kaji.run', '$.args', JSON.stringify({ tool }));
+    store.runAction(id, { tool: 'memory.remember', args: { text: 'Ada likes tea' }, stage: 'prototype' });
+    card('reminders.add');
+    assert.equal(store.approvals()[0]!.undo, 'reminders.cancel');
+    card('gmail.send');
+    assert.equal(store.approvals()[0]!.undo, null);
+  } finally {
+    store.close();
+  }
+});
+
+test('B-405: under Eva the seats have their MAGI names, in both languages; the time asked reads as on the old card', () => {
+  for (const language of ['en', 'it'] as const)
+    assert.deepEqual(
+      ['melchior', 'balthasar', 'casper', 'extra:NERV-02'].map((s) => seatLabel(s, language, true)),
+      ['MELCHIOR', 'BALTHASAR', 'CASPER', 'NERV-02'],
+    );
+  const rows = [approval({ verdicts: [{ seat: 'melchior', vote: 'approve', reason: 'ok' }] })];
+  const label = (eva: boolean) => {
+    const [c] = needCards(rows, [], 'en', eva);
+    return c?.kind === 'single' && c.verdicts[0]!.label;
+  };
+  assert.deepEqual([label(false), label(true)], ['RULES', 'MELCHIOR']);
+  assert.deepEqual(
+    [3_000, 150_000, 5_400_000].map((ms) => askedAgo(0, ms, 'en')),
+    ['asked 3 s ago', 'asked 3 min ago', 'asked 1.5 h ago'],
+  );
+  assert.equal(askedAgo(5_000, 0, 'it'), 'chiesto 0 s fa');
 });
 
 const sortie = (over: Partial<SortieRow>): SortieRow =>

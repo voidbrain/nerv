@@ -96,6 +96,22 @@ const STYLES = `(sel, props) => {
   return Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p).replace(/(?:rgba?|color)\\([^()]*\\)/g, plain)]));
 }`;
 
+/** What the panels say, as the old page says it. */
+const WORDS = `(async () => {
+  const all = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.replace(/\\s+/g, ' ').trim());
+  if (!document.querySelector('.so-row[aria-pressed=true]')) document.querySelector('.so-row').click();
+  for (let i = 0; i < 100 && !document.querySelector('.sd-votes li'); i++) await new Promise((r) => setTimeout(r, 50));
+  return {
+    seats: all('.nd-card:first-of-type .nd-chip').map((t) => t.split(' ')[0]).slice(0, 2),
+    toolFirst: all('.nd-args').map((t) => /^[a-z]+\\.[a-z_]+ \\{/.test(t)),
+    undo: all('.nd-undo').sort(),
+    asked: all('.nd-asked').map((t) => /^asked \\d+ s ago$/.test(t)),
+    keys: all('.nd-keys kbd').filter((k, i) => getComputedStyle(document.querySelectorAll('.nd-keys kbd')[i]).borderStyle === 'solid'),
+    quietRow: document.querySelector('[data-field=quietFrom]').closest('.hour').contains(document.querySelector('[data-field=quietUntil]')) ? document.querySelector('[data-field=quietFrom]').closest('.hour').previousElementSibling.textContent.trim() : 'two rows',
+    plan: all('.sd-votes li').map((t) => t.split(':')[0]).slice(0, 2),
+  };
+})()`;
+
 /** @param {string} css the keyframes' text @returns {string[]} each stop with its opacity, in order */
 const dips = (css) =>
   [...css.matchAll(/([0-9.]+)%[^{}]*\{\s*opacity:\s*([0-9.]+)/g)].map((m) => `${m[1]} ${Number(m[2])}`);
@@ -180,6 +196,38 @@ test(
                 if (was[p] !== now[p] && !(mode === 'light' && part === 'sortie badge' && p === 'color'))
                   found.push(`${mode} · ${part} · ${p}: old ${was[p]}, new ${now[p]}`);
           }
+          // The words and marks of the old card, Debrief and Settings (coordinator 2026-12-23).
+          assert.deepEqual(
+            await evaluate(WORDS),
+            {
+              seats: ['MELCHIOR', 'BALTHASAR'],
+              toolFirst: [true, true],
+              undo: ['undo: memory.forget', 'undo: reminders.cancel'],
+              asked: [true, true],
+              keys: ['a', 'r', '/'],
+              quietRow: 'Quiet hours',
+              plan: ['MELCHIOR', 'BALTHASAR'],
+            },
+            `${mode}: the old page's words`,
+          );
+          const tones = ['--ok', '--danger', '--warn'];
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('.aw-summary [data-tone]')].slice(0, 3).map((e) => getComputedStyle(e).color + ' ' + getComputedStyle(e).fontWeight)`,
+            ),
+            await evaluate(
+              `${JSON.stringify(tones)}.map((v) => { const e = document.querySelector('nerv-dashboard').appendChild(document.createElement('i')); e.style.color = 'var(' + v + ')'; const c = getComputedStyle(e).color; e.remove(); return c + ' 700'; })`,
+            ),
+            `${mode}: the Debrief's numbers in their colours`,
+          );
+          await page('Input.dispatchKeyEvent', { type: 'keyDown', key: '/', text: '/' });
+          await page('Input.dispatchKeyEvent', { type: 'keyUp', key: '/' });
+          assert.deepEqual(
+            await evaluate(`[document.activeElement.id, document.activeElement.value]`),
+            ['so-q', ''],
+            'the / key goes to the search',
+          );
+          await evaluate(`document.activeElement.blur()`);
           await evaluate(AXE_SOURCE);
           const axe = await evaluate(axeRun('nerv-dashboard'));
           if (axe.violations.length) found.push(`${mode} · axe: ${JSON.stringify(axe.violations)}`);
@@ -223,6 +271,17 @@ test(
           'font-size': '13px',
           'font-family': 'system-ui, sans-serif',
         });
+        const simple = await evaluate(WORDS);
+        assert.deepEqual(
+          [simple.seats, simple.toolFirst, simple.quietRow, simple.plan],
+          [['RULES', 'PROTECT'], [false, false], 'two rows', ['RULES', 'PROTECT']],
+          'Simple keeps its words',
+        );
+        assert.deepEqual(
+          simple.undo,
+          ['undo: memory.forget', 'undo: reminders.cancel'],
+          'what undoes it, in every look',
+        );
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
