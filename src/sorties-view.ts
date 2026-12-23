@@ -4,7 +4,7 @@
  * and explain a sortie the same way. Plain TypeScript, no framework; Italian and English.
  */
 import type { SortieRow, SortieStatus } from './dashboard-view.ts';
-import type { DateLanguage } from './dates.ts';
+import { formatDate, type DateLanguage } from './dates.ts';
 import { SYNC_THRESHOLD, seatLabel, syncFormula } from './needs-view.ts';
 
 export const SORTIE_FILTERS = ['all', 'active', 'waiting', 'done', 'problem'] as const;
@@ -131,7 +131,7 @@ export interface PlanView {
 }
 
 /** dashboard.js renderDetail: the plan (one action at a time) and the current action's ballot. */
-export function planView(d: FeedSortieDetail, language: DateLanguage): PlanView {
+export function planView(d: FeedSortieDetail, language: DateLanguage, eva = false): PlanView {
   const actions = d.detail.map((a, i) => ({
     id: a.id,
     n: i + 1,
@@ -159,8 +159,18 @@ export function planView(d: FeedSortieDetail, language: DateLanguage): PlanView 
       verdicts: (b.verdicts ?? []).map((v) => ({
         seat: v.seat,
         vote: v.vote,
-        text: `${seatLabel(v.seat, language)}${v.shadow ? ' ' + (language === 'it' ? '(ombra)' : '(shadow)') : ''}: ${v.reason}`,
+        text: `${seatLabel(v.seat, language, eva)}${v.shadow ? ' ' + (language === 'it' ? '(ombra)' : '(shadow)') : ''}: ${v.reason}`,
       })),
     },
   };
+}
+
+/** B-405: when a sortie started, as the old rows say it: the time today, "yesterday" and the time, or the day and the time. */
+export function rowWhen(started: number, now: number, language: DateLanguage): string {
+  const at = new Date(started);
+  const { short, time } = formatDate(at.toISOString(), language, { now: new Date(now) });
+  const today = new Date(now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (at.toDateString() === today.toDateString()) return time;
+  return `${at.toDateString() === yesterday.toDateString() ? (language === 'it' ? 'ieri' : 'yesterday') : short} ${time}`;
 }

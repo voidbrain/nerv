@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../src/dashboard-theme.ts';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
@@ -18,7 +18,9 @@ const ACCENT_KEY = {
   selector: 'nerv-display-controls',
   imports: [LanguageControl],
   template: `
-    <nerv-language-control />
+    @if (language()) {
+      <nerv-language-control />
+    }
     <label
       >{{ t().themeLabel }}
       <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">
@@ -45,6 +47,7 @@ const ACCENT_KEY = {
     @if (theme.choice().theme === 'eva') {
       <button
         type="button"
+        class="chrome-btn"
         data-testid="dash-crt"
         [attr.aria-pressed]="theme.crt()"
         [title]="t().crtWhat"
@@ -96,6 +99,8 @@ const ACCENT_KEY = {
   `,
 })
 export class DisplayControls {
+  /** Off where the page shows the language elsewhere (the Dashboard under Eva, in the line above its header). */
+  readonly language = input(true);
   protected readonly theme = inject(ThemeService);
   protected readonly t = inject(Language).t;
   protected readonly accents = Object.keys(ACCENTS) as Accent[];

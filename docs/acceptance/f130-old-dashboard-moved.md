@@ -9,11 +9,11 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Old page | New page |
 |---|---|
 | NERV, clock, theme, mode, colour, CRT | There |
-| 特務機関, AGENCY, TACTICAL COMMAND // 中央作戦司令部, the line below it, the date | Step: B-405, under Eva |
-| LIVE line: this base, the main base or none, recent sorties, time of the last read | Step: B-405, under Eva |
+| 特務機関, AGENCY, TACTICAL COMMAND // 中央作戦司令部, the line below it, the date | There, under Eva |
+| LIVE line: this base, the main base or none, recent sorties, time of the last read | Under Eva a line stands there with the connection, the links and the language. Its other words: step B-405-T03 |
 | Build number, copied on a press | There |
 | Spear of Longinus for everything | Dropped: hidden on the live page, it only worked in the demo. One sortie: see its plan |
-| Five tiles, each leading to its panel | There. "Broken or stuck" is called "Health": step B-405 |
+| Five tiles, each leading to its panel | There. "Broken or stuck" is called "Health" in Simple |
 
 ## Needs you
 
@@ -21,19 +21,19 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 |---|---|
 | Action, pattern, arguments, sync and how it was reached, votes, why it stopped, when it expires, spelling fix | There |
 | Approve once, Edit, Reject; several facts in one card | There |
-| "undo: …" or "no undo", "asked 3 s ago" | Step: B-405. The old page had them from a list of its own and from when the page was opened; the new one asks the service |
+| "undo: …" or "no undo", "asked 3 s ago" | There. The old page had them from a list of its own and from when the page was opened; the new one asks the service |
 | Executor | Dropped: always "—" on the live page |
 | Keys a and r, each pressed twice; the empty text | There |
-| MELCHIOR, BALTHASAR, CASPER under Eva | Step: B-405 |
+| MELCHIOR, BALTHASAR, CASPER under Eva | There |
 
 ## Sorties and the plan
 
 | Old page | New page |
 |---|---|
 | Filters, search in all history, Load older sorties, status, number of actions, why | There |
-| The / key to the search | Step: B-405 |
+| The / key to the search | There |
 | Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | Step: F-130-T42 |
-| Cost "$0.000" and "Aoba", the same on every row | Step: B-405, under Eva, with the true cost and channel; nothing where they are not known |
+| Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There |
 | Spear this sortie, its question and what it did | Step: F-130-T37 |
 | Started by, Advised by, planning rounds, timings, durations, reply, why there are no actions | Step: F-130-T41 |
@@ -52,16 +52,16 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Old page | New page |
 |---|---|
 | Trace, All, This sortie and Chat only, ask Misato, New conversation, slash commands | There |
-| One line each with its small portrait, colour by kind, filters in the title bar | Step: B-405, under Eva |
+| One line each with its small portrait, colour by kind, filters in the title bar | Step: B-405-T03, under Eva |
 
 ## Debrief, Health, Settings
 
 | Old page | New page |
 |---|---|
-| What ended, reminders delivered, open a sortie, Mark as read, Hyuga's brief | There. Coloured numbers: step B-405 |
+| What ended, reminders delivered, open a sortie, Mark as read, Hyuga's brief | There |
 | Health rows, Run doctor, the update and its progress | There |
 | Update schedule, quiet hours, daily brief, Apply, Reload models, paired devices, Pair a device, Revoke | There |
-| Quiet hours on one row | Step: B-405, under Eva |
+| Quiet hours on one row | There, under Eva |
 | Telegram fresh for, change the time zone, Sync Ratio 80% | Step: F-130-T38 |
 | Notifications on and off | There |
 | Why they cannot be turned on: blocked, not allowed, not set up | Step: F-130-T43 |
