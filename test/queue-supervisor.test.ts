@@ -1453,7 +1453,7 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     observedAt,
     buckets: [{ bucket: 'gemini-5h', usedPercent, windowMinutes: 300, resetsAt: reset }],
   });
-  const failed = async (allowances: AllowanceSnapshot[]) => {
+  const failed = async (allowances: AllowanceSnapshot[], cause: 'crash' | 'timeout' = 'crash') => {
     const h = harness({
       queues: 1,
       local: false,
@@ -1469,7 +1469,7 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     h.db.exec("UPDATE queue_jobs SET runner = 'antigravity'");
     h.advance(60_000);
     // What agy prints at its quota is not known, so the job's end says only that it crashed.
-    h.endJob('job-1', 'failed', 'agy ended ERROR', { cause: 'crash' });
+    h.endJob('job-1', 'failed', 'agy ended ERROR', { cause });
     await h.supervisor.tick();
     return h;
   };
@@ -1496,6 +1496,25 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     await h.supervisor.tick();
     assert.match(h.status(1).wait!, new RegExp(reset));
     assert.equal(h.starts.length, 1);
+  });
+
+  it('a job that ran out of time waits for no reading', async () => {
+    const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')], 'timeout');
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a window with no share may be used up: the queue waits for a reading that has one, and says so', async () => {
+    const unknown = [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: reset }];
+    const readings = [{ ...reading(40, '2030-01-08T09:01:30.000Z'), unknown }];
+    const h = await failed(readings);
+    h.advance(11 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, /next reading.*no share/);
+    readings[0] = { ...reading(40, '2030-01-08T09:13:00.000Z'), unknown: [] };
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
   });
 
   it('when no newer reading comes, the step is tried again as after any crash', async () => {

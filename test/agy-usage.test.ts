@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -75,7 +76,23 @@ describe('parseAgyUsage', () => {
     assert.equal(used(0.00001), 99.99);
   });
 
-  it('a window without a share is left out; with no Gemini share at all it is no-share', () => {
+  // Whether agy leaves out a zero is not known, so such a window may be used up.
+  it('a window without a share is kept as not known, never dropped or a number', () => {
+    const reset = '2030-01-12T08:00:00Z';
+    const half = parseAgyUsage(reply([bucket('gemini-weekly', 'weekly', undefined, reset), GEMINI[1]]), NOW);
+    assert.equal(half.state, 'ok');
+    assert.deepEqual(half.snapshots[0]!.unknown, [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: reset }]);
+    const only = parseAgyUsage(reply([bucket('gemini-weekly', 'weekly', undefined, reset)]), NOW);
+    assert.equal(only.state, 'ok');
+    assert.deepEqual(only.snapshots[0]!.buckets, []);
+    assert.equal(only.snapshots[0]!.unknown!.length, 1);
+    assert.equal(
+      parseAgyUsage(reply([bucket('gemini-weekly', 'weekly', undefined, 'tomorrow'), GEMINI[1]]), NOW).state,
+      'failed',
+    );
+  });
+
+  it('with no Gemini share and no reset ahead it is no-share', () => {
     const half = parseAgyUsage(reply([bucket('gemini-weekly', 'weekly'), GEMINI[1]]), NOW);
     assert.deepEqual(
       half.snapshots[0]!.buckets.map((b) => b.bucket),
@@ -209,6 +226,115 @@ setInterval(() => {}, 1000);`,
       const pids = readFileSync(join(dir, 'pids'), 'utf8').split(' ').map(Number);
       await until(() => pids.every(gone));
     });
+
+  /** A compiled agy that can start itself: `helper` ends by itself after 3 s, whatever a test does. */
+  const compiled = (mode: 'shares' | 'escapes' | 'hangs') => {
+    const source = join(dir, 'agy.c');
+    writeFileSync(
+      source,
+      `#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+static void note(void) { FILE *f = fopen(${JSON.stringify(join(dir, 'pid'))}, "w"); fprintf(f, "%d", getpid()); fclose(f); }
+int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "helper")) { alarm(3); note(); for (;;) pause(); }
+  if (${mode === 'hangs' ? 1 : 0}) { alarm(20); note(); for (;;) pause(); }
+  if (fork() == 0) {
+    if (${mode === 'escapes' ? 1 : 0}) setsid();
+    execl(argv[0], argv[0], "helper", (char *)0);
+    _exit(1);
+  }
+  while (access(${JSON.stringify(join(dir, 'pid'))}, F_OK)) usleep(10000);
+  fputs(${JSON.stringify(reply(GEMINI))}, stdout);
+  return 0;
+}
+`,
+    );
+    execFileSync('cc', ['-o', join(bin, 'agy'), source]);
+  };
+  const helper = () => Number(readFileSync(join(dir, 'pid'), 'utf8'));
+
+  it('an agy that ended well leaves nothing it started behind', async () => {
+    compiled('shares');
+    const from = Date.now();
+    assert.equal((await ask()).state, 'ok');
+    assert.ok(Date.now() - from < 2500, 'not when the helper ends by itself');
+    assert.ok(gone(helper()));
+  });
+
+  it('answers at the time limit although something still holds its output open', async () => {
+    compiled('escapes');
+    const from = Date.now();
+    assert.equal((await ask(1500)).state, 'ok', 'agy had answered');
+    assert.ok(Date.now() - from < 2700);
+  });
+
+  it('with no file numbers left it is failed, and the service goes on', () => {
+    says(reply(GEMINI));
+    const options = JSON.stringify({ env: { PATH: '/usr/bin:/bin' }, toolDirs: [bin], timeoutMs: 1500, ...place() });
+    const script = `const { askAgy } = await import(${JSON.stringify(new URL('../src/agy-usage.ts', import.meta.url).href)});
+const fs = await import('node:fs');
+const held = [];
+try { for (;;) held.push(fs.openSync('/dev/null')); } catch {}
+const usage = await askAgy(${options});
+held.forEach((f) => fs.closeSync(f));
+fs.writeFileSync(${JSON.stringify(join(dir, 'state'))}, usage.state);`;
+    execFileSync(
+      '/bin/sh',
+      ['-c', 'ulimit -n 128; exec "$@"', 'sh', process.execPath, '--input-type=module', '-e', script],
+      { stdio: 'pipe' },
+    );
+    assert.equal(readFileSync(join(dir, 'state'), 'utf8'), 'failed');
+  });
+
+  it('reads a long answer without searching it for a sign-in again on every piece', async () => {
+    fake(`process.stdout.write('https://a.'.repeat(24_000));`);
+    const from = process.cpuUsage().user;
+    assert.equal((await ask()).state, 'failed');
+    assert.ok(process.cpuUsage(undefined).user - from < 1_000_000);
+  });
+
+  it('an agy left over after NERV was killed is ended at the next start', async () => {
+    compiled('hangs');
+    const options = JSON.stringify({
+      env: { PATH: '/usr/bin:/bin' },
+      toolDirs: [bin],
+      ...place(),
+      runFile: join(dir, 'antigravity-usage.pid'),
+    });
+    const nerv = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const { askAgy } = await import(${JSON.stringify(new URL('../src/agy-usage.ts', import.meta.url).href)}); await askAgy(${options});`,
+      ],
+      { stdio: 'ignore' },
+    );
+    await until(() => existsSync(join(dir, 'pid')) && readFileSync(join(dir, 'pid'), 'utf8') !== '');
+    nerv.kill('SIGKILL');
+    await sleep(200);
+    assert.ok(!gone(helper()), 'it outlives NERV');
+    const stop = startAgyUsage(dir, { ask: async () => ({ state: 'failed', snapshots: [] }) });
+    await until(() => gone(helper()));
+    stop();
+  });
+
+  it('another program that has the number of an agy left over is not touched', async () => {
+    const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { detached: true, stdio: 'ignore' });
+    try {
+      writeFileSync(
+        join(dir, 'antigravity-usage.pid'),
+        JSON.stringify({ pid: other.pid, agy: join(bin, 'agy'), started: Date.now() }),
+      );
+      startAgyUsage(dir, { ask: async () => ({ state: 'failed', snapshots: [] }) })();
+      await sleep(200);
+      assert.equal(other.exitCode ?? other.signalCode, null);
+    } finally {
+      other.kill('SIGKILL');
+    }
+  });
 
   it('the stop of the service ends an agy still running', async () => {
     fake(`fs.writeFileSync(${JSON.stringify(join(dir, 'pid'))}, String(process.pid)); setInterval(() => {}, 1000);`);
@@ -369,13 +495,30 @@ describe('the rings', () => {
       ],
     );
     assert.deepEqual(
-      p.others!.map((w) => [w.letter, w.usedPercent]),
+      p.others!.windows.map((w) => [w.letter, w.usedPercent]),
       [
         ['S', 25],
         ['W', 0],
       ],
     );
     assert.ok(!view.noLimit.some((n) => n.provider === 'antigravity'));
+  });
+
+  it('a window whose share agy did not give is there as not known, until its reset', () => {
+    const agy = parseAgyUsage(
+      reply(
+        [bucket('gemini-5h', '5h', undefined, '2030-01-08T13:00:00Z')],
+        [bucket('3p-5h', '5h', undefined, '2030-01-08T13:00:00Z'), bucket('3p-weekly', 'weekly', 0.5)],
+      ),
+      NOW,
+    );
+    const p = ready(agy).providers[0]!;
+    const unknown = [{ bucket: 'gemini-5h', letter: 'S', windowMinutes: 300, resetsAt: '2030-01-08T13:00:00Z' }];
+    assert.deepEqual(p.unknown, unknown);
+    assert.equal(p.stale, false);
+    assert.equal(p.others!.unknown![0]!.letter, 'S');
+    const later = usageView(agy.snapshots, NOW.getTime() + 4 * 3_600_000) as Extract<UsageView, { state: 'ready' }>;
+    assert.equal(later.providers[0]!.stale, true);
   });
 
   it('with no reading it says no limit known, and why when NERV knows', () => {

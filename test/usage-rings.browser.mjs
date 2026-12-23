@@ -312,7 +312,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 }
 
 // B-439-T09: Antigravity's reading in the data home (as src/agy-usage.ts keeps it) is drawn as S and W for Gemini, with
-// the Claude and GPT windows on hover; signed out, the header says no limit known and why.
+// the Claude and GPT windows under its name; signed out, the header says no limit known and why.
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
     `the header shows Antigravity's two windows, or why it has none (${language})`,
@@ -341,7 +341,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           version: 1,
           provider: 'antigravity-others',
           observedAt: at(-2),
-          buckets: [bucket('3p-5h', 5, 300, null), bucket('3p-weekly', 6, 10080, null)],
+          buckets: [bucket('3p-5h', 5, 300, null)],
+          unknown: [{ bucket: '3p-weekly', windowMinutes: 10080, resetsAt: at(3000) }],
         },
       ]);
       const store = new Store(':memory:', undefined, { home });
@@ -364,13 +365,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             })
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
-          const hover =
+          const others =
             language === 'en'
-              ? 'Claude and GPT models 5-hour session: 5% used\nClaude and GPT models week: 6% used'
-              : 'Modelli Claude e GPT sessione di 5 ore: 5% usato\nModelli Claude e GPT settimana: 6% usato';
-          await until(
-            `document.querySelector('${item} .name')?.getAttribute('title') === ${JSON.stringify(hover)}`,
-            30000,
+              ? ['Claude and GPT models 5-hour session: 5% used', 'Claude and GPT models week: not known']
+              : ['Modelli Claude e GPT sessione di 5 ore: 5% usato', 'Modelli Claude e GPT settimana: non nota'];
+          await until(`!!document.querySelector('${item} button.name')`, 30000);
+          // By keyboard and by touch, as the rings' own details: a button that opens them.
+          const panel = `document.querySelector('${item} bx-popover')`;
+          assert.equal(await evaluate(`${panel}.hidden`), true);
+          await evaluate(`document.querySelector('${item} button.name').focus()`);
+          for (const type of ['keyDown', 'keyUp'])
+            await page('Input.dispatchKeyEvent', {
+              type,
+              key: 'Enter',
+              code: 'Enter',
+              windowsVirtualKeyCode: 13,
+              ...(type === 'keyDown' ? { text: '\r' } : {}),
+            });
+          await until(`!${panel}.hidden`);
+          assert.deepEqual(
+            await evaluate(`[...${panel}.querySelectorAll('p')].map((e) => e.textContent.trim().split(', ')[0])`),
+            others,
+          );
+          assert.equal(
+            await evaluate(`document.querySelector('${item} button.name').getAttribute('aria-expanded')`),
+            'true',
           );
           assert.deepEqual(
             await evaluate(
@@ -383,6 +402,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(resets[0], /^↻ 2h (29|30)m$/);
           assert.match(resets[1], /^↻ (3d|2d 23h)/);
+          // agy gave the week's reset and no share: it may be used up, so it is not known and never 0%.
+          keep('ok', [
+            {
+              version: 1,
+              provider: 'antigravity',
+              observedAt: at(-1),
+              buckets: [bucket('gemini-5h', 12, 300, at(150.5))],
+              unknown: [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: at(3000) }],
+            },
+          ]);
+          await page('Page.reload');
+          await until(
+            `document.querySelector('${item} [data-testid="usage-unknown"]')?.textContent.trim() === ${JSON.stringify(language === 'en' ? 'not known' : 'non nota')}`,
+            30000,
+          );
           keep('signed-out', []);
           await page('Page.reload');
           const none =
