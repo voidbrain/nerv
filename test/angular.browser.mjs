@@ -1212,8 +1212,9 @@ test(
       });
       await until(`document.querySelector('#budget')?.textContent.includes('pushed-model')`);
       // Navigate away and Back: a restored tab must resume authenticated reads/notifications.
+      // Requirement changed (B-601): signed out here, the simple page starts in the language it had last, Italian above.
       await page('Page.navigate', { url: origin });
-      await until(`document.querySelector('h1')?.textContent.includes('Your world.')`);
+      await until(`document.querySelector('h1')?.textContent.includes('Il tuo mondo.')`);
       const navigation = await page('Page.getNavigationHistory');
       await page('Page.navigateToHistoryEntry', { entryId: navigation.entries[navigation.currentIndex - 1].id });
       await until(`document.querySelector('#tab-battery')!==null`);
