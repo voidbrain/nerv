@@ -174,7 +174,8 @@ export function sortieFlow(detail: FlowDetail, events: readonly TraceEvent[], co
   };
   const state = (id: Stage): StageState => {
     if (forwarded && id !== 'detect' && id !== 'debrief') return 'skip';
-    if (id === 'consult' && !advised && phase !== 'consult') return 'skip';
+    // With no event read yet nobody knows whether advice was asked.
+    if (id === 'consult' && !advised && phase !== 'consult') return own.length ? 'skip' : '';
     if (id === phase) return status === 'waiting' ? 'wait' : status === 'active' ? 'on' : 'done';
     return passed[id] ? 'done' : '';
   };

@@ -257,3 +257,9 @@ test('F-130-T07: a replay lights the way stage by stage, then shows the sortie a
   assert.equal(frame(7).states.debrief, 'on');
   assert.equal(replayFrame(f, 8), null);
 });
+
+test('F-130-T07: until the trace is read, a sortie is not said to have gone without advice', () => {
+  const unread = sortieFlow(detail({}), [], false);
+  assert.equal(unread.states.consult, '');
+  assert.equal(sortieFlow(detail({}), events(['misato.request']), false).states.consult, 'skip');
+});

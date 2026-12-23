@@ -163,6 +163,17 @@ test('F-130-T07 join: a picked sortie lights the way it took', { timeout: 180000
         'the way of a declined action (owner, 2026-12-10)',
       );
       assert.equal(await evaluate(`${flow}.querySelectorAll('.mseat svg').length`), 3);
+      // The result's word stays whole in a narrow column; its reason wraps.
+      for (const width of [1240, 1440, 1600]) {
+        await page('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+        await settled();
+        assert.equal(
+          await evaluate(`${flow}.querySelector('[data-testid="fl-result"] b').getClientRects().length`),
+          1,
+          `the result's word on one line at ${width} px`,
+        );
+      }
+      await phone(false);
       await evaluate(AXE_SOURCE);
       // Text over a seat's polygon, or cut by the column it scrolls in, is measured apart: axe leaves it undecided.
       assert.deepEqual(
@@ -210,6 +221,15 @@ test('F-130-T07 join: a picked sortie lights the way it took', { timeout: 180000
         true,
         'the replay ends with its last stage in sight',
       );
+      // Once the reader scrolls, the replay leaves the column where the reader put it.
+      await pick(stopped);
+      await until(`${state('route')} === 'on'`, 10000);
+      await evaluate(
+        `{ const c = document.getElementById('column'); c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -900 })); c.scrollTo({ top: 0, behavior: 'instant' }); }`,
+      );
+      await until(`${state('debrief')} === 'done' && !${flow}.querySelector('[data-state="on"]')`, 20000);
+      await settled();
+      assert.equal(await evaluate(`document.getElementById('column').scrollTop`), 0, 'the reader is not pulled back');
 
       // The light mode's colours too.
       await evaluate(
