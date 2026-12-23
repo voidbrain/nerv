@@ -36,7 +36,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2472,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "security"
   ]
