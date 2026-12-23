@@ -210,6 +210,15 @@ test('F-130-T07 join: a picked sortie lights the way it took', { timeout: 180000
         true,
         'the replay ends with its last stage in sight',
       );
+      // Once the reader scrolls, the replay leaves the column where the reader put it.
+      await pick(stopped);
+      await until(`${state('route')} === 'on'`, 10000);
+      await evaluate(
+        `{ const c = document.getElementById('column'); c.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -900 })); c.scrollTo({ top: 0, behavior: 'instant' }); }`,
+      );
+      await until(`${state('debrief')} === 'done' && !${flow}.querySelector('[data-state="on"]')`, 20000);
+      await settled();
+      assert.equal(await evaluate(`document.getElementById('column').scrollTop`), 0, 'the reader is not pulled back');
 
       // The light mode's colours too.
       await evaluate(
