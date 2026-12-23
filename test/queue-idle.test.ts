@@ -28,6 +28,16 @@ const status = (causes: QueueCause[], wait: string, over: Partial<QueueIdleStatu
   ...over,
 });
 
+describe('B-505-T02 queue health: a wait with no known end', () => {
+  it('names a Stuck hold and a drain as endless, and no other wait', () => {
+    const run = (over: Partial<QueueIdleStatus>, causes: QueueCause[] = []) =>
+      queueHealth([status(causes, 'w', over)], new Map([[1, T0.toISOString()]]), at(30), 'en')[0]!.noEnd;
+    assert.equal(run({ held: 'paused by NERV: waits on x', heldStuck: true }, ['owner']), 'stuck');
+    assert.equal(run({ drains: true }), 'drain');
+    assert.equal(run({}, ['pr-limit']), null);
+  });
+});
+
 describe('B-441-T01 queue health', () => {
   // Each 2026-12-17 cause, as the supervisor words it.
   const CASES: [QueueCause, string, RegExp][] = [
@@ -181,6 +191,7 @@ describe('B-441-T06 queue health words for the River', () => {
     batch: 1,
     wait: null,
     causes: [],
+    noEnd: null,
     since: null,
     action: null,
     ...over,

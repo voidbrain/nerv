@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-545-T02",
+  "parent": "B-545",
+  "title": "On a phone, say the state of a queue that has no batch drawn",
+  "goal": "On a phone, say the state of a queue that has no batch drawn",
+  "status": "implemented",
+  "acceptance": [
+    "At 390 px a queue with no batch drawn says resuming, pausing, stopping or waits for your approval in one plain line of the River; a queue whose card says it already is not repeated, and the wide window is unchanged; a browser test fails first, Italian and English, axe clean",
+    "Queues with the same state are named once together, plural in both languages (\"Q-04, Q-05: aspettano la tua approvazione\"); one queue keeps the singular"
+  ],
+  "dependsOn": [
+    "B-545-T01"
+  ],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/workshop-river-queue-feedback.browser.mjs",
+    "docs/work/records/B-545.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2444,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "B-520-T01",
+      "kind": "distinct",
+      "why": "B-520-T01 corrects the what-if's times and runners; B-545-T02 adds a line on the phone"
+    }
+  ]
+}

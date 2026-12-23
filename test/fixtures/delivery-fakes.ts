@@ -67,11 +67,21 @@ function decrypt(body: Buffer, devicePublic: Buffer, device: ReturnType<typeof c
   return plain.subarray(0, plain.lastIndexOf(2)).toString('utf8');
 }
 
-/** A Bot API that accepts sendMessage (or fails it while `failSends(true)`) and answers getUpdates with nothing. */
+/** One sendMessage as Telegram gets it. */
+export interface BotMessage {
+  text: string;
+  disable_notification?: boolean;
+  reply_markup?: { inline_keyboard: { callback_data: string }[][] };
+}
+
+/** A Bot API that accepts sendMessage (or fails it while `failSends(true)`) and answers getUpdates with `updates`. */
 /** `replyMs`: how long a sendMessage waits for its answer after the message is counted (a loaded host, B-280). */
 export async function fakeBotApi(token: string, replyMs = 0) {
   let failing = false;
   const sent: string[] = [];
+  const bodies: BotMessage[] = [];
+  /** What getUpdates answers: the owner's messages. */
+  const updates: ({ update_id: number } & Record<string, unknown>)[] = [];
   const server = createServer((req, res) => {
     let raw = '';
     req
@@ -90,13 +100,16 @@ export async function fakeBotApi(token: string, replyMs = 0) {
             res.end(JSON.stringify({ ok: false, description: 'temporary failure' }));
             return;
           }
-          sent.push(String((JSON.parse(raw || '{}') as { text?: unknown }).text ?? ''));
+          const body = JSON.parse(raw || '{}') as BotMessage;
+          bodies.push(body);
+          sent.push(String(body.text ?? ''));
           const reply = JSON.stringify({ ok: true, result: { message_id: sent.length } });
           setTimeout(() => res.end(reply), replyMs);
           return;
         }
         if (m[2] === 'getUpdates') {
-          setTimeout(() => res.end(JSON.stringify({ ok: true, result: [] })), 50);
+          const from = (JSON.parse(raw || '{}') as { offset?: number }).offset ?? 0;
+          setTimeout(() => res.end(JSON.stringify({ ok: true, result: updates.filter((u) => u.update_id >= from) })), 50);
           return;
         }
         res.end(JSON.stringify({ ok: true, result: true }));
@@ -105,6 +118,8 @@ export async function fakeBotApi(token: string, replyMs = 0) {
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   return {
     sent,
+    bodies,
+    updates,
     failSends: (on: boolean) => {
       failing = on;
     },
