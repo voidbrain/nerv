@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-269-T03",
+  "parent": "F-269",
+  "title": "Read one public web page safely: address rules, redirects, limits, readable text",
+  "goal": "A page comes back as short text, and no address inside the house can be reached",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/web-page-reading.md, Which address, What is sent and What comes back",
+    "A failing test first with an invented server and name lookup: this Mac, the home network, Tailscale, link-local and cloud addresses, odd number forms, a name that changes its answer, the same after each redirect; http, another port, a password or a bare number address, a wrong certificate; the ranges the page names, and the Mac's own IPv6 prefixes",
+    "The home's public IPv4 address is not known and not refused (the page says what that leaves); a name that points to a server without a valid certificate for that name is refused, which a test shows with an invented router page",
+    "2 MB, 10 seconds and 8,000 characters hold also for a page that never ends or unpacks to a huge size; no script, picture or frame of the page is loaded; a page without readable text says so",
+    "It uses isBlockedEgressIp and the one-destination proxy that the image search uses, not a second set of rules"
+  ],
+  "dependsOn": [
+    "F-269-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/web-page-reading.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed, after the security review. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

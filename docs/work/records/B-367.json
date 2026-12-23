@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-367",
-  "kind": "bug",
-  "title": "A start plan made with another Node than the service's is refused without saying which Node",
-  "priority": "P2",
-  "opened": "2026-12-13",
-  "reviewed": "2026-12-13"
-}

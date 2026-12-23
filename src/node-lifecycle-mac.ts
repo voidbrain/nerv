@@ -36,6 +36,7 @@ import {
   compatibleServiceRevision,
   definition,
   DOCTOR_PROBE,
+  type DoctorAnswer,
   type DoctorProbeOptions,
   exclusive,
   serviceProcesses,
@@ -43,6 +44,7 @@ import {
   hash,
   object,
   present,
+  doctorIdentity,
   probeDoctor,
   requireServiceHome,
   safe,
@@ -209,6 +211,7 @@ export function macServiceAdapter(
         registration: registered,
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
+        ...(answer.ok ? { answer: doctorIdentity(answer.body) } : {}),
         pids,
         ...(foreground.length ? { foreground } : {}),
         ...(managerPid ? { servicePid: managerPid } : {}),
@@ -232,6 +235,7 @@ export function macServiceAdapter(
         let commit: string | null = null;
         let baseId: string | null = null;
         let database: string | null = null;
+        let nervousPid: number | undefined;
         let nervous = false;
         let brain = false;
         let final = false;
@@ -252,6 +256,7 @@ export function macServiceAdapter(
             const processes = object(body.processes) ? body.processes : undefined;
             commit = typeof build?.commit === 'string' ? build.commit : null;
             baseId = typeof base?.id === 'string' ? base.id : null;
+            nervousPid = doctorIdentity(body as DoctorAnswer).nervousPid;
             database = typeof dbInfo?.quick_check === 'string' ? dbInfo.quick_check : null;
             nervous =
               typeof processes?.nervous === 'number' &&
@@ -285,6 +290,7 @@ export function macServiceAdapter(
           nervous,
           brain,
           failures,
+          ...(nervousPid ? { nervousPid } : {}),
           final,
         };
       };

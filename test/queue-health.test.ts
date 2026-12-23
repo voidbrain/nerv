@@ -168,3 +168,10 @@ test('B-551-T01: a job sent back for its missing fix is retried once, then Stuck
   assert.match(words.en.reason, /only the failing test, the fix is missing/);
   assert.match(words.it.reason, /solo il test che fallisce, manca la correzione/);
 });
+
+test('B-582: a job stopped by its use limit leaves its step out: no retry, not Stuck, in both languages', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'use-limit', resetAt: null }, 1, '', NOW), { do: 'skip' });
+  const words = describeFailure('use-limit', 'claude', null);
+  assert.equal(words.en.reason, 'Stopped: it reached its limit.');
+  assert.equal(words.it.reason, 'Fermato: ha raggiunto il suo limite.');
+});
