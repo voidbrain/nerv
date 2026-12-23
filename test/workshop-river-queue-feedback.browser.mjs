@@ -56,6 +56,9 @@ const HOLD = `(() => {
     // The first reads of the controls fail when the test asks for it.
     if (String(url).includes('queues/controls') && init?.method !== 'POST' && sessionStorage.getItem('b545-unread'))
       return Promise.resolve(new Response('{"error":"invented"}', { status: 500, headers: { 'content-type': 'application/json' } }));
+    // B-570: a read that takes its time on a busy machine.
+    if (String(url).includes('queues/controls') && init?.method !== 'POST' && c.slow)
+      return new Promise((done) => setTimeout(done, c.slow)).then(() => real(url, init));
     // The reads of the controls never end, whether the change itself is answered or not.
     if (String(url).includes('queues/controls') && init?.method !== 'POST' && c.mode.endsWith('unread'))
       return new Promise(() => {});
@@ -249,6 +252,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fixture.open(b);
           assert.ok((await menu()).includes(w.pause));
           store?.queues().setControl(1, 'stopped');
+          await evaluate('void (window.__controls.slow = 400)');
           // The River reads its live state every 30 s.
           await new Promise((done) => setTimeout(done, 32000));
           const now = await menu();

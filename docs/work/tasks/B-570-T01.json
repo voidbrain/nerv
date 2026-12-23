@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-570-T01",
+  "parent": "B-570",
+  "title": "The short time limit only for the silent requests, and wait for the page's language",
+  "goal": "The short time limit only for the silent requests, and wait for the page's language",
+  "status": "planned",
+  "acceptance": [
+    "With the read of the controls 400 ms late, the first test passes; only a request the test keeps silent has the short limit. The second waits for the page's language, as the other browser tests do"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
