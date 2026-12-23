@@ -447,9 +447,7 @@
         "test/mobile-viewport.browser.mjs",
         "test/updater-status.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
-        "test/queue-pr-wait.browser.mjs",
-        "test/river-queue-health.browser.mjs",
-        "test/workshop-river-past.browser.mjs"
+        "test/queue-pr-wait.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -497,6 +495,7 @@
       "files": [
         "test/workshop-river-landing-board.browser.mjs",
         "test/workshop-river-landing-read.browser.mjs",
+        "test/page-theme.browser.mjs",
         "test/update-banner.browser.mjs"
       ],
       "families": [
@@ -554,10 +553,13 @@
     {
       "id": "browser-workshop-q",
       "files": [
-        "test/job-panel.browser.mjs"
+        "test/job-panel.browser.mjs",
+        "test/river-queue-health.browser.mjs",
+        "test/workshop-river-past.browser.mjs"
       ],
       "families": [
         "coding-jobs",
+        "workshop-river",
         "accessibility"
       ],
       "minimumTests": 2
