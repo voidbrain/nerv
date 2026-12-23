@@ -9,7 +9,8 @@
     "The coordinator, 2026-12-23, from the review of #2494: with far more dependencies than today (70% of the steps: 2 of 25 lines with 4 queues) a line can find no room and nothing says so, as the River turned off the words 🧱 Bricks has for it",
     "The card that waits says which batch has no line to it, in 🧱 Bricks' own row and NERV's words, Italian and English; nothing where every line is drawn, with the switch off, or on a phone, which draws no such line",
     "A browser test, failing first, on a plan where 70% of the steps depend on another",
-    "2026-12-23, implemented with 🧱 Bricks' own row: '{batch}: no room for a line' / '{batch}: linea senza spazio' on the card that waits; tested with a plan where most later steps need three or four earlier ones"
+    "2026-12-23, implemented with 🧱 Bricks' own row: '{batch}: no room for a line' / '{batch}: linea senza spazio' on the card that waits; tested with a plan where most later steps need three or four earlier ones",
+    "2026-12-23, the CI groups: #2494 took browser-workshop-m from about 90 s to 128 s; the steady test moves to group d and this step's test is a file of its own in group b, so m is about 91 s, b about 101 s and d about 117 s by the times of CI run 51255783792"
   ],
   "dependsOn": [
     "F-238-T11"

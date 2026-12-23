@@ -5,7 +5,16 @@ import { describe, it } from 'node:test';
 import { riverPlan } from '../src/batch-river.ts';
 import type { BoardLander } from '../src/landing-board.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { backReason, landerReasons, needReasons, reasonLine, startReason } from '../src/river-reasons.ts';
+import {
+  backReason,
+  landerReasons,
+  needReasons,
+  reasonLine,
+  startReason,
+  waitsNote,
+  waitsThrough,
+} from '../src/river-reasons.ts';
+import type { ReasonWords } from '../src/river-reasons.ts';
 import { messages } from '../web/src/i18n.ts';
 
 const en = messages.en;
@@ -82,6 +91,37 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
       'q2-b1': 'S-01 ha bisogno di T-01 (Invented -01), non ancora fatto',
     });
     assert.deepEqual(needReasons({ needs: [] }, 'Q-01·2', of, en), {});
+  });
+
+  it('F-238-T13: a wait that follows from another batch is said with that batch, the lines drawn first', () => {
+    const batch = (id: string, ...dependsOn: string[]) => {
+      const [queue, round] = id.split('.').map(Number) as [number, number];
+      return { id, queue, round, dependsOn };
+    };
+    const label = (id: string) => `Q-0${id.replace('.', '·')}`;
+    // Q-01·4 comes after Q-01·3, which waits on the three; Q-02·2 needs one itself and one through Q-03·1.
+    const plan = [
+      batch('1.1'),
+      batch('2.1'),
+      batch('3.1', '4.1'),
+      batch('4.1'),
+      batch('1.3', '3.1', '2.1', '4.1'),
+      batch('2.2', '4.1', '3.1'),
+      batch('1.4', '4.1', '2.1', '3.1'),
+    ];
+    const note = (id: string, words: ReasonWords, through = true) =>
+      waitsNote(id, plan, label, words, through ? waitsThrough(plan) : null);
+    assert.equal(note('1.4', en), 'waits on Q-04·1, Q-02·1, Q-03·1 through Q-01·3');
+    assert.equal(note('1.4', it_), 'aspetta Q-04·1, Q-02·1, Q-03·1 tramite Q-01·3');
+    assert.equal(note('2.2', en), 'waits on Q-03·1; Q-04·1 through Q-03·1');
+    assert.equal(note('1.3', en), 'waits on Q-03·1, Q-02·1; Q-04·1 through Q-03·1');
+    // Without the lines the card names them as before.
+    assert.equal(note('2.2', en, false), 'waits on Q-04·1, Q-03·1');
+    assert.equal(note('1.1', en), null);
+    // Two batches that need steps of each other: neither is left out.
+    const round = [batch('1.1', '2.1'), batch('2.1', '1.1')];
+    assert.equal(waitsNote('1.1', round, label, en, waitsThrough(round)), 'waits on Q-02·1');
+    assert.equal(waitsNote('2.1', round, label, en, waitsThrough(round)), 'waits on Q-01·1');
   });
 
   it('a queue’s next batch: when it starts, or what holds the queue', () => {

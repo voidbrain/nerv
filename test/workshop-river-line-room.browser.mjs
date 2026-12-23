@@ -1,0 +1,90 @@
+// @ts-check
+// F-238-T13 (review of #2494): with far more dependencies than today a line can find no room; the card that waits says
+// so; with the switch off and on a phone it says nothing. Italian and English. In Chrome (run `npm run build` first).
+// A wait that follows from another batch has no line either: with the switch on its card says through which batch.
+// Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pinClock } from './fixtures/clock.mjs';
+import { browser } from './fixtures/browser.mjs';
+import { riverMock } from './fixtures/river-mock.mjs';
+
+const CLOCK = pinClock();
+const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
+const RIVER = `document.querySelector('[data-testid="wg-river"]')`;
+
+for (const [language, noRoom, waits, through] of /** @type {const} */ ([
+  ['en', 'no room for a line', 'waits on', 'through'],
+  ['it', 'linea senza spazio', 'aspetta', 'tramite'],
+]))
+  test(`a dependency whose line has no room says so on its card (${language})`, { timeout: 180000 }, async () => {
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      later: false,
+      batches: [21, 31].map((from) => Array.from({ length: 10 }, (_, i) => id(from + i))),
+      // Each step after the first four batches needs three or four earlier ones, across the queues.
+      dependsOn: Object.fromEntries(
+        Array.from({ length: 50 }, (_, i) => 51 + i).map((n) => [
+          id(n),
+          (n % 2 ? [10, 21, 32, 43] : [13, 26, 39]).flatMap((k) => (n - k > 10 ? [id(n - k)] : [])),
+        ]),
+      ),
+    });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        const size = (/** @type {number} */ width) =>
+          page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: 1400,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+        await size(1440);
+        await fixture.open(b);
+        await until(`${RIVER}.querySelectorAll('[data-batch-id]').length > 4`, 15000);
+        const told = `[...${RIVER}.querySelectorAll('.bx-bb-return')].map((p) => p.textContent.trim()).filter((s) => s.includes(${JSON.stringify(noRoom)}))`;
+        assert.deepEqual(await evaluate(told), [], 'the switch off: no words');
+        /** The row of the card whose waits all follow from the batch before it. */
+        const row = `${RIVER}.querySelector('[data-batch-id="q1-b4"] .bx-bb-note-text')`;
+        const three = `${waits} Q-04·1, Q-02·1, Q-03·1`;
+        assert.equal(await evaluate(`${row}.textContent.trim()`), three, 'the switch off: as before');
+        await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+        await until(`${RIVER}.querySelectorAll('.bx-rv-need').length > 0`, 15000);
+        await new Promise((done) => setTimeout(done, 1500));
+        /** Each batch waited for with no line that says it, and whether its card tells. */
+        const missing = await evaluate(`(() => {
+          const lines = [...${RIVER}.querySelectorAll('.bx-wg-line')].map((l) => [l.dataset.line, l.getAttribute('aria-label')]);
+          return [...${RIVER}.querySelectorAll('[data-batch-id]')].flatMap((c) => {
+            const said = [...c.querySelectorAll('.bx-bb-return')].map((p) => p.textContent).filter((s) => s.includes(${JSON.stringify(noRoom)})).join();
+            return [...(c.textContent.match(/(?:waits on|aspetta) (?:Q-\\d+·\\d+(?:, )?)+/)?.[0] ?? '').matchAll(/Q-(\\d+)·(\\d+)/g)]
+              .filter(([on, q, n]) => !lines.some(([l, why]) => l.endsWith('->' + c.dataset.batchId) && (l.startsWith('q' + Number(q) + '-b' + n + '->') || why.includes(on))))
+              .map(([on]) => ({ on, card: c.dataset.batchId, told: said.includes(on) }));
+          });
+        })()`);
+        // No line of its own, and the card says why, whole on its two lines.
+        assert.equal(await evaluate(`${row}.textContent.trim()`), `${three} ${through} Q-01·3`);
+        const seen = await evaluate(
+          `(() => { const r = ${row}; return { cut: r.scrollHeight > r.clientHeight + 1 || r.scrollWidth > r.clientWidth + 1, lines: Math.round(r.clientHeight / parseFloat(getComputedStyle(r).lineHeight)) }; })()`,
+        );
+        assert.deepEqual(seen, { cut: false, lines: 2 });
+        assert.ok(missing.length > 0, 'a plan with a line that has no room');
+        assert.deepEqual(
+          missing.filter((/** @type {{ told: boolean }} */ m) => !m.told),
+          [],
+          'each told on its card',
+        );
+        const cut = `[...${RIVER}.querySelectorAll('.bx-bb-return')].some((p) => p.textContent.includes(${JSON.stringify(noRoom)}) && p.scrollWidth > p.clientWidth + 1 && !p.title)`;
+        assert.equal(await evaluate(cut), false, 'one cut short has its words whole on hover');
+        // A phone draws no line across its queues, so no line is missing there.
+        await size(390);
+        await fixture.open(b);
+        await until(`${RIVER}.querySelectorAll('[data-batch-id]').length > 0`, 15000);
+        await new Promise((done) => setTimeout(done, 1500));
+        assert.deepEqual(await evaluate(told), [], 'a phone: no words');
+      });
+    } finally {
+      fixture.close();
+    }
+  });
