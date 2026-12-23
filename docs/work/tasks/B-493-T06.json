@@ -13,9 +13,12 @@
     "2026-12-22, built and probed on macOS with agy 1.6.1 and 1.6.2 (it replaced itself during the probes). agy has no way to run one command in its sandbox, so the canary is a minimal headless run on gemini-4-hydrogen-low: 21 to 25 s and about 37,000 tokens per job (cache reads included), inside the job's time limit and counted in its tokens. With the real agy the whole check passes twice when the owner's saved allow rules (17) are left out of it; unmodified it refuses on this machine because of them. Its first version also refused, with the real agy, without the ~/.cache rule and with command(node) allowed. No canary file was left.",
     "Found by the probes and closed in the same change: a command allowed by rule may leave agy's sandbox without asking (BypassSandbox), so the job's settings allow none and a job is refused while agy lists a saved allow rule; agy runs a worktree's .agents/hooks.json on the host, so a job may not write there and a worktree that has one is refused.",
     "2026-12-22, security review of #2379 (CHANGES), fixed in the PR: the canary also proves that the home folder, agy's own settings folders, reads, network and sockets are closed; it runs in the job's worktree with the job's folders and settings text; hooks, MCP servers and plugins of the owner refuse the job; an unknown kind of rule refuses it; agy's version is compared again after the job, before its commits are taken; each guard has a test that fails without it.",
-    "2026-12-22, re-review of #2379 (CHANGES), fixed in the PR: a job settles whatever fails when it ends, and giveBack(false) takes nothing from a run whose agy changed; ~/.ssh, ~/Library/LaunchAgents, ~/.nerv-app and the repository's own .git are tried too; leftovers of a crashed check are swept and git ignores them; a tool call without a name refuses the job."
+    "2026-12-22, re-review of #2379 (CHANGES), fixed in the PR: a job settles whatever fails when it ends, and giveBack(false) takes nothing from a run whose agy changed; ~/.ssh, ~/Library/LaunchAgents, ~/.nerv-app and the repository's own .git are tried too; leftovers of a crashed check are swept and git ignores them; a tool call without a name refuses the job.",
+    "2026-12-23, merged with main and #2580's review points 1 and 4 (failing tests first): a finished run whose Git folder NERV refuses, or during which agy changed, keeps its tokens and spend, and its answer stands in the job's summary, never in the error NERV reads the cause from; a time-out stays a time-out, with the refusal named after it; an exit code is still said; what agy prints in the self-check is hidden before every cut (B-550-T03). Prerequisite F-232-T03 added, as the note of 2026-12-23 asks."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-232-T03"
+  ],
   "resources": [
     "AGENTS.md"
   ],

@@ -364,7 +364,10 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
   // B-550-T03: agy's words enter NERV through the check's errors too. Invented secrets.
   it('hides a secret in what agy printed', async () => {
     const t = setup({ versions: ['password=invented-word'] });
-    await assert.rejects(t.run(), (e: Error) => /printed no version/.test(e.message) && !/invented-word/.test(e.message));
+    await assert.rejects(
+      t.run(),
+      (e: Error) => /printed no version/.test(e.message) && !/invented-word/.test(e.message),
+    );
   });
   it('hides a secret where the kept end of what agy said begins inside it', async () => {
     const secret = 'A1b2C3d4'.repeat(12);

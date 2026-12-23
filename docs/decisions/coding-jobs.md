@@ -213,14 +213,16 @@ repository's own Git folder is outside it, so what contains the job's Git is a *
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
-folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts
-them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back.
+folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back.
 `allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: the job command list
 is not enforced as the Claude hook does (any command runs, in the sandbox), and agy takes no per-session MCP server, so
 the queue's MCP server is not passed (F-253). A quota stop is not read as a limit yet (B-492). No job starts on agy
 (`runnerAgent('antigravity')` is null, and antigravity is not a coding job agent) until B-493-T07, after the security
 review B-493-T09; NERV's own `sandbox-exec` around agy cannot nest with agy's sandbox (B-493's notes). A link
 or any entry that is not a plain folder or file in `job-<id>.git` fails the run before NERV reads it.
+A finished run that NERV takes nothing from (its Git folder is refused, or agy changed during it) still records its
+tokens and spend; its answer goes in the job's summary, not in the error, from which NERV reads the cause. A time-out or
+a stop stays one: the refusal is named after it (B-493-T06).
 
 **agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
 route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
