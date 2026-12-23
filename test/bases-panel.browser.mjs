@@ -91,7 +91,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       // F-130-T32: the map says every base and link, a new heartbeat sends a packet, and a still page stops the motion.
       const map = `${panel}.querySelector('bx-topology-map')`;
       const words = await evaluate(`${map}.textContent.replace(/\\s+/g, ' ')`);
-      for (const said of ['Alpha', 'online · main base · this machine', 'Beta', 'degraded', 'Midori', 'responding'])
+      for (const said of ['Alpha', 'online · main · here', 'Beta', 'degraded', 'Midori', 'responding'])
         assert.ok(words.includes(said), `${said} in: ${words}`);
       assert.match(words, /Beta to Alpha: route/);
       assert.match(words, /Alpha to Midori: Telegram route, responding/);
@@ -147,6 +147,13 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         ),
         [],
         'the map fits 300 px',
+      );
+      assert.equal(
+        await evaluate(
+          `(() => { const words = [...${map}.querySelectorAll('.bx-tm-label, .bx-tm-state')].map((w) => w.getBoundingClientRect()); return words.some((a, i) => words.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); })()`,
+        ),
+        false,
+        'at 300 px no words cover others',
       );
       if (process.env.SHOTS) await picture('bases-300.png');
       assert.deepEqual(errors, [], 'no page errors');

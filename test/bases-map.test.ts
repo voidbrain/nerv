@@ -31,7 +31,7 @@ test('F-130-T32: routes run to the main base, and a mesh line joins each pair of
   assert.deepEqual(
     map(body).nodes.map((n) => [n.id, n.tone, n.state]),
     [
-      ['NERV-01', 'ok', 'online · main base · this machine'],
+      ['NERV-01', 'ok', 'online · main · here'],
       ['NERV-02', 'ok', 'online'],
       ['NERV-03', 'warn', 'degraded'],
       ['NERV-04', 'neutral', 'offline'],

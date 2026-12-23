@@ -36,8 +36,8 @@ const WORDS = {
     label: (bases: number, routes: number) =>
       `Map of the bases: ${bases} bases, ${routes} reported Telegram routes. Phone receipt unknown.`,
     states: { ok: 'online', warn: 'degraded', neutral: 'offline' },
-    main: 'main base',
-    self: 'this machine',
+    main: 'main',
+    self: 'here',
     route: 'route',
     routeOff: 'route, base offline',
     mesh: { ok: 'heartbeats both ways', warn: 'heartbeats not both ways', neutral: 'heartbeats not reported' },
@@ -51,8 +51,8 @@ const WORDS = {
     label: (bases: number, routes: number) =>
       `Mappa delle basi: ${bases} basi, ${routes} rotte Telegram segnalate. Ricezione sul telefono sconosciuta.`,
     states: { ok: 'in linea', warn: 'degradata', neutral: 'non in linea' },
-    main: 'base principale',
-    self: 'questa macchina',
+    main: 'principale',
+    self: 'qui',
     route: 'rotta',
     routeOff: 'rotta, base non in linea',
     mesh: {
