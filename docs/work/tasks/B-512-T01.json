@@ -4,12 +4,13 @@
   "parent": "B-512",
   "title": "A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit",
   "goal": "A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Corrected 2026-12-22 (review of #2395), replaces 'when no other reading exists' in the header line below: the newer of the last Codex reading and the limit failure is shown, because a reading hours old hid a limit hit minutes ago; with no known reset it says 'reset unknown', no share used, for at most 5 hours or until a later Codex job gets through.",
     "When a codex job ends with a usage-limit error (codex exec JSON: an \"error\" or \"turn.failed\" event whose message says the usage limit is hit), the job is recorded as failed with cause limit, not \"completed\"; the queue holds with a limit cause and offers the switch to another runner with room (F-221-T02), never restarting the same runner every ~30 min; a failing test first with an invented codex JSON stream",
     "The Codex reading in the header (B-439) takes the limit from that failure when no other reading exists",
-    "2026-12-22 (sweep #2391), kept implemented: #2328 merged on green CI: the failed job, its cause and the switch card (F-221-T02) are wired; missing: the second acceptance line, the header's Codex reading taken from that failure, is not built."
+    "2026-12-22 (sweep #2391), kept implemented: #2328 merged on green CI: the failed job, its cause and the switch card (F-221-T02) are wired; missing: the second acceptance line, the header's Codex reading taken from that failure, is not built.",
+    "2026-12-23, closed (derived closing, F-034-T02): #2328 merged 2026-12-21, #2391 merged 2026-12-22, and #2395 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,7 +41,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
     "reviewed": "2026-12-21",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -58,6 +59,10 @@
     {
       "pr": 2391,
       "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
     }
   ]
 }

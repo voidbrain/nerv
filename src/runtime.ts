@@ -1,3 +1,7 @@
+import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
+import { allApprovals } from './approval-pages.ts';
+import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
+import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
@@ -18,9 +22,11 @@ import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
+import { PieceModelRelay } from './orchestration-link.ts';
 import { ProcessClient } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
 import type { RouteHealth } from './route-health.ts';
 import type { ModelChange, ModelSetup } from './model-setup.ts';
@@ -113,6 +119,7 @@ import {
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
 import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
+import { runningStepIds } from './live-index.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -201,7 +208,6 @@ import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
-import { nightAt } from './night-queue.ts';
 import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
@@ -224,7 +230,8 @@ import type { PrinterControl } from './printer-control.ts';
 import type { PrinterReading } from './printer-status.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
-import type { LaneStart } from './lanes.ts';
+import { Lanes, type LaneStart } from './lanes.ts';
+import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
@@ -248,10 +255,14 @@ export class Runtime implements StoreApi {
       browserCdp?: boolean;
       /** F-185-T04 (tests only): coding jobs run a fake agent that writes each start to this file. */
       codingAgentLog?: string;
+      /** F-193-T13 (tests only): the nervous process runs this prepared orchestration run. */
+      orchestrationRun?: string;
       /** F-185-T04 (tests only): the queue supervisor's open PR count instead of `gh`. */
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
       freeGB?: () => number;
+      /** F-259-T03 (tests only): the brain asks this address instead of the real Models API. */
+      modelsApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
     } = {},
@@ -269,19 +280,36 @@ export class Runtime implements StoreApi {
             home,
             ...(test.bambuLaunchLog ? [`--bambu-launch-log=${test.bambuLaunchLog}`] : []),
             ...(test.browserCdp ? ['--browser-cdp-test'] : []),
+            ...(test.orchestrationRun ? [`--orchestration-run=${test.orchestrationRun}`] : []),
             ...(test.codingAgentLog ? [`--coding-agent-log=${test.codingAgentLog}`] : []),
           ]
         : [database],
       'nervous',
       test.rpcTimeoutMs,
     );
-    this.brain = new ProcessClient(brainEntry, home ? [home] : [], 'brain', 1500);
+    this.brain = new ProcessClient(
+      brainEntry,
+      home ? [home, ...(test.modelsApi ? [`--models-api=${test.modelsApi}`] : [])] : [],
+      'brain',
+      1500,
+    );
+    if (home) provideModelLists(() => readModelLists(home)); // F-259-T03
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
+    // F-193-T13: a plan piece asks its model through here: only the coordinator calls the brain.
+    const pieces = new PieceModelRelay({
+      call: (params) => this.modelCall('orchestration.turn', { ...params }, MODEL_TIMEOUT_MS),
+      abort: (callId) => void this.brain.call('orchestration.abort', { callId }).catch(() => undefined),
+      reply: (reply) => this.nervous.call('orchestration.modelReply', { ...reply }),
+    });
+    this.nervous.onPiece = (message) => void pieces.handle(message);
     // F-138-T02: a refused cloud key is recorded and told to the owner once per streak.
     if (home) {
-      const auth = authFailures(join(home, AUTH_FAILURES_FILE), (message) => void this.notice(message).catch(() => {}));
+      const auth = authFailures(
+        join(home, AUTH_FAILURES_FILE),
+        (message) => void this.notice(message, { level: 'important' }).catch(() => {}),
+      );
       this.brain.onCloudKey = (ok) => (ok ? auth.succeeded('cloud') : auth.failed('cloud', 'HTTP 401'));
     }
   }
@@ -453,6 +481,9 @@ export class Runtime implements StoreApi {
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
   }
+  async unreadDeliveries(ids: string[]) {
+    return (await this.nervous.call('deliveries.unread', { ids })) as string[];
+  }
   async pushStatus() {
     return (await this.nervous.call('push.status')) as { subscribed: boolean; count: number };
   }
@@ -470,8 +501,12 @@ export class Runtime implements StoreApi {
   async pendingApprovalIds(ids: string[]) {
     return (await this.nervous.call('approvals.pendingIds', { ids })) as string[];
   }
-  async approvals(limit = 5) {
-    return (await this.nervous.call('approvals.pending', { limit })) as Approval[];
+  /** F-249-T03: these cards wait for the morning, and their time counts from then. */
+  async holdApprovals(ids: string[]) {
+    await this.nervous.call('approvals.hold', { ids });
+  }
+  async approvals(limit = 5, offset = 0) {
+    return (await this.nervous.call('approvals.pending', { limit, offset })) as Approval[];
   }
   async batteryCards() {
     return (await this.nervous.call('batteries.cards', {})) as ReturnType<import('./store.ts').Store['batteryCards']>;
@@ -487,7 +522,8 @@ export class Runtime implements StoreApi {
     source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
-    const pending = await this.approvals(20).catch(() => []);
+    // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.
+    const pending = await allApprovals(this).catch(() => []);
     const match = pending.find((a) => a.id === id);
     const keys = match ? itemKeysForTool(match.card.tool, match.card.args) : [];
     try {
@@ -512,6 +548,15 @@ export class Runtime implements StoreApi {
       // Resume the sorties waiting on this card even when the call timed out or failed.
       this.approvalsController.sweepIfResuming();
     }
+  }
+  /** F-257-T01: sends a failed sortie's action again on a new card; null for an unknown ID. */
+  async retrySortie(id: string) {
+    // A browser click is bound to the open tab first: as long as any action may take.
+    return (await this.nervous.call(
+      'sorties.retry',
+      { id },
+      gateCallTimeoutMs('browser.click'),
+    )) as RetriedSortie | null;
   }
   /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
   async spear(id: string, reason: string) {
@@ -578,19 +623,30 @@ export class Runtime implements StoreApi {
       act: (action) => this.act(action),
     })).start(everyMs);
   }
-  /**
-   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
-   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
-   */
-  async proposeLane(input: {
-    refs: string[];
-    runner?: string;
-    model: string;
-    capUsd?: number;
-    jobs?: number;
-    until?: string;
-  }): Promise<ActReply> {
-    const card = (await this.nervous.call('lanes.propose', input)) as {
+  /** The lanes' database, on the same connection as the order draft. */
+  private laneDb(): DatabaseSync {
+    this.orderDrafts();
+    return this.healthDb!;
+  }
+  private laneFreezing: Promise<unknown> = Promise.resolve();
+  /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
+  private async freezeLane({ next, ...rest }: Parameters<Runtime['proposeLane']>[0]) {
+    let refs = rest.refs ?? [];
+    if (next) {
+      if (refs.length) throw new Error('Give steps or --next, not both.');
+      const view = await this.liveIndexGraph();
+      if (view.state !== 'ready') throw new Error('The live work graph is not available: name the steps instead.');
+      const taken = new Set([
+        ...runningStepIds(await this.codingJobList()),
+        ...this.queues().heldSteps(view.graph.nodes, new Date()).taken,
+        ...new Lanes(this.laneDb()).held(),
+      ]);
+      const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
+      refs = nextLaneRefs(view.graph.nodes, next, { taken, repos });
+      if (!refs.length)
+        throw new Error(`No ${next.category} step is ready for an agent${next.repo ? ` in ${next.repo}` : ''}.`);
+    }
+    return (await this.nervous.call('lanes.propose', { ...rest, refs })) as {
       laneId: string;
       steps: string[];
       runner?: string;
@@ -599,15 +655,42 @@ export class Runtime implements StoreApi {
       jobs?: number;
       until: string;
     };
+  }
+  /**
+   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
+   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
+   */
+  async proposeLane(input: {
+    refs?: string[];
+    /** F-223-T08: the next steps of a category in Workshop order, resolved here and frozen as refs. */
+    next?: LaneNext;
+    runner?: string;
+    model: string;
+    capUsd?: number;
+    jobs?: number;
+    until?: string;
+  }): Promise<ActReply> {
+    // One at a time from the read to the stored lane, so two `--next` never freeze the same steps (F-223-T08).
+    const freezing = this.laneFreezing.then(() => this.freezeLane(input));
+    this.laneFreezing = freezing.catch(() => undefined);
+    const card = await freezing;
     // F-223-T07: a local lane is capped by its job count, not dollars.
     const limit = card.jobs !== undefined ? `at most ${card.jobs} job(s)` : `up to $${card.capUsd!.toFixed(2)}`;
-    return this.act({
-      request:
-        `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
-        `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
-      tool: 'lane.approve',
-      args: card,
-    });
+    let reply: ActReply | undefined;
+    try {
+      reply = await this.act({
+        request:
+          `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
+          `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
+        tool: 'lane.approve',
+        args: card,
+      });
+    } finally {
+      // With no card nobody can approve the lane: it must not hold its steps (F-223-T08).
+      if (!reply?.approvalId) new Lanes(this.laneDb()).reject(card.laneId, new Date(), 'its card was not made');
+    }
+    // The steps the lane froze, so a --next proposal prints what it resolved.
+    return Object.assign(reply, { steps: card.steps });
   }
   /** Veto-only extra seats attached by action class (F-025-T01); new seats start in shadow unless `shadow: false`. */
   private readonly startedAt = new Date();
@@ -687,6 +770,7 @@ export class Runtime implements StoreApi {
     message: string,
     conversation: string | undefined,
     forwarding: (base: { id: string; name: string }) => Promise<void>,
+    about?: string,
   ) => Promise<ChatReply | undefined>;
   /** Forwarding to the main base (F-036); `forwarding(base)` is called just before the request goes, so this base records it (F-051). */
   setDispatch(
@@ -694,6 +778,7 @@ export class Runtime implements StoreApi {
       message: string,
       conversation: string | undefined,
       forwarding: (base: { id: string; name: string }) => Promise<void>,
+      about?: string,
     ) => Promise<ChatReply | undefined>,
   ) {
     this.dispatch = fn;
@@ -733,12 +818,14 @@ export class Runtime implements StoreApi {
       requestQueue: this.requestQueue,
       operatorDirectoryState: this.basesController.operatorDirectoryState,
       getDispatch: () => this.dispatch,
+      peerHasFeature: (id, feature) => this.peerHasFeature(id, feature),
       bases: () => this.bases(),
       baseHealth: () => this.baseHealth(),
       channelState: () => this.channelState(),
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
-      notice: (message) => this.notice(message),
+      // A cooking timer the owner set.
+      notice: (message) => this.notice(message, { level: 'urgent' }),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -758,9 +845,18 @@ export class Runtime implements StoreApi {
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
       quoted?: boolean;
+      about?: string;
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
+  }
+  /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
+  async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
+    const turns = (await this.nervous.call('misato.context', { conversation })) as {
+      request: string;
+      reply?: string;
+    }[];
+    return turns.map(({ request, reply }) => ({ request, ...(reply ? { reply } : {}) }));
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
@@ -828,6 +924,7 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
     },
@@ -912,6 +1009,43 @@ export class Runtime implements StoreApi {
         this.nervous.call('alerts.ingest', { instance: server, ...read, language: readConfig(home).language }),
     });
     this.alertPoller.start(everyMs);
+  }
+  private modelTimer?: NodeJS.Timeout;
+  /** F-259-T03: the Claude models are read about once a day (looked at every hour); a failure keeps the last list. */
+  startModelDiscovery(everyMs = 3_600_000): void {
+    const home = this.home;
+    if (!home || this.modelTimer) return;
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await refreshClaudeModels({
+          home,
+          now: new Date(),
+          language: readConfig(home).language,
+          notice: (message) =>
+            this.notice(message).catch((e: unknown) =>
+              console.error(
+                `Claude model list saved, but its notice of a new model failed (nerv models shows it): ${e instanceof Error ? e.message : 'unknown'}`,
+              ),
+            ),
+          list: async () =>
+            ((await this.brain.call('models.discover', {}, 40_000)) as { models: ListedModel[] | null }).models,
+        });
+      } catch (e) {
+        console.error(
+          `Claude model list not updated, the last one stays: ${e instanceof Error ? e.message : 'unknown'}`,
+        );
+      } finally {
+        busy = false;
+      }
+    };
+    this.modelTimer = setInterval(() => void tick(), everyMs);
+    void tick();
+  }
+  modelLists(): ModelLists {
+    return this.home ? readModelLists(this.home) : {};
   }
   /** F-147: the coordinator's live index for the dashboard card, through the read grants and the tools process. */
   modules(): Promise<ModuleRow[]> {
@@ -1405,13 +1539,17 @@ export class Runtime implements StoreApi {
       return false;
     }
   }
-  async notice(message: string, options: { beforeStop?: boolean; inboxOnly?: boolean } = {}): Promise<void> {
+  async notice(
+    message: string,
+    options: { beforeStop?: boolean; inboxOnly?: boolean; level?: NoticeLevel } = {},
+  ): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
     // B-454-T03: an inbox-only notice is never pushed nor sent to Telegram.
     await this.nervous.call('inbox.brief', {
       message,
       ...(options.beforeStop ? { beforeStop: true } : {}),
       ...(options.inboxOnly ? { inboxOnly: true } : {}),
+      ...(options.level ? { level: options.level } : {}),
     });
   }
   channelState(): ChannelState {
@@ -1512,7 +1650,7 @@ export class Runtime implements StoreApi {
     timeZone: 'Europe/Rome',
     channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
   };
-  /** B-446-T01: NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
+  /** NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
   quietHours(now = new Date()): boolean {
     return watchQuiet(
       now,
@@ -1833,6 +1971,11 @@ export class Runtime implements StoreApi {
     return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
       import('./coding-job-output.ts').OutputRead | undefined;
   }
+  /** F-216-T02: a job's actions that are new or changed after a cursor. */
+  async codingJobActions(jobId: string, after: number) {
+    return ((await this.nervous.call('coding.actions', { jobId, after })) ?? undefined) as
+      import('./job-events.ts').JobActionsRead | undefined;
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
     const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
     return job && readCodingJobView(job);
@@ -2081,7 +2224,8 @@ export class Runtime implements StoreApi {
       branchPrs: (repo, branch) => branchPrs(repo, branch),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
-      notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
+      notify: (message, level) =>
+        void this.notice(message, { level }).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       // F-185-T35: the end of quiet hours, for the one night card.
@@ -2127,9 +2271,14 @@ export class Runtime implements StoreApi {
   queueControls(): QueueControlRow[] {
     return this.queues().controls();
   }
-  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  /**
+   * F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. B-545: the
+   * answer comes once the control is stored; the pass that obeys it goes on by itself.
+   */
   async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
-    await this.queueSupervisor().control(queue, action);
+    const supervisor = this.queueSupervisor();
+    supervisor.setControl(queue, action);
+    void supervisor.tick().catch(() => console.error('Queue supervisor tick failed.'));
     return this.queueControls();
   }
   private stallLedger?: StallLedger;
@@ -2163,15 +2312,11 @@ export class Runtime implements StoreApi {
     return checkStalls({
       ledger: (this.stallLedger ??= new StallLedger(db)),
       scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
-      notify: (message) => this.notice(message),
+      notify: (message, level) => this.notice(message, { level }),
       record: (message) => this.notice(message, { inboxOnly: true }),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
-      // B-441-T02: a night queue with a confirmed batch, in its night now, is the owner's allow to hear it at night.
-      nightCovers: (at) =>
-        this.queues()
-          .nightPlans()
-          .some((n) => !!n.batch?.steps.length && nightAt(n, at.getTime()) <= at.getTime()),
+      nightCovers: (at) => this.queues().nightCovers(at),
       stuckCard: () => this.queues().anyStuck(),
       // B-454-T03: the repositories of the open steps of the queues' batches.
       queueRepos: () =>
@@ -2247,6 +2392,7 @@ export class Runtime implements StoreApi {
       this.workshopViewStore = undefined;
       this.requestQueue.close();
       this.alertPoller?.stop();
+      if (this.modelTimer) clearInterval(this.modelTimer);
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();
       this.approvalsController.stopTimers();

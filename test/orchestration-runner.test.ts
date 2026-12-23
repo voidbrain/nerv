@@ -330,3 +330,46 @@ test('F-193-T03: an empty database made before the new stop reasons is upgraded;
   upgradeOrchestrationSchema(db);
   assert.equal(sql(), before, 'a current schema is not touched');
 });
+
+test('F-193-T13: an attempt that timed out can no longer act on its piece, also once the piece runs again', async () => {
+  const late: string[] = [];
+  let attempts = 0;
+  let resumed = () => {};
+  const second = new Promise<void>((done) => (resumed = done));
+  let finished = () => {};
+  const lateDone = new Promise<void>((done) => (finished = done));
+  const { db, store, runner, run } = setup(
+    { pieces: [piece('a')] },
+    async (turn) => {
+      if (++attempts === 1) {
+        await second; // ignores turn.signal
+        for (const act of [
+          () => turn.mutationStarted(),
+          () => turn.notePartial('late'),
+          () => turn.move('reviewing', { handoff: { ...coder, summary: 'late' } }),
+        ])
+          try {
+            act();
+            late.push('done');
+          } catch (e) {
+            late.push((e as Error).message);
+          }
+        finished();
+        return;
+      }
+      resumed();
+      await lateDone;
+      const now = store.run(run)!.chunks[0]!;
+      assert.deepEqual([now.status, now.mutationStartedAt], ['coding', null], 'the late attempt changed nothing');
+      await approve(turn);
+    },
+    { timeout: 50 },
+  );
+  assert.equal(await runner.run(run), 'failed');
+  // The owner's Resume (F-193-T06) puts the piece and its run back.
+  db.exec(
+    "UPDATE orchestration_chunks SET status='queued',reason=NULL; UPDATE orchestration_runs SET status='blocked'",
+  );
+  assert.equal(await runner.run(run), 'completed');
+  assert.ok(late.length === 3 && late.every((m) => /timed out/.test(m)), late.join(' | '));
+});

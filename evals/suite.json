@@ -482,7 +482,8 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
-        "test/reorder-follow.browser.mjs"
+        "test/reorder-follow.browser.mjs",
+        "test/misato-follows.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -501,7 +502,22 @@
       "id": "browser-workshop-l",
       "files": [
         "test/workshop-river-landing-board.browser.mjs",
-        "test/workshop-river-landing-read.browser.mjs"
+        "test/workshop-river-landing-read.browser.mjs",
+        "test/update-banner.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator",
+        "workshop-graph",
+        "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 3
+    },
+    {
+      "id": "browser-workshop-m",
+      "files": [
+        "test/workshop-river-returns.browser.mjs",
+        "test/workshop-river-steady.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -511,10 +527,9 @@
       "minimumTests": 2
     },
     {
-      "id": "browser-workshop-m",
+      "id": "browser-workshop-n",
       "files": [
-        "test/workshop-river-returns.browser.mjs",
-        "test/workshop-river-steady.browser.mjs"
+        "test/workshop-river-queue-feedback.browser.mjs"
       ],
       "families": [
         "workshop-graph",

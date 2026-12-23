@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-576-T01",
+  "parent": "B-576",
+  "title": "The refusals of an approval that NERV knows are said in English and Italian (failing test through the runtime first)",
+  "goal": "The refusals of an approval that NERV knows are said in English and Italian (failing test through the runtime first)",
+  "status": "planned",
+  "acceptance": [
+    "Each of these answers says why nothing ran and what to do, in English and Italian, through the real processes; an unexpected error stays hidden"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

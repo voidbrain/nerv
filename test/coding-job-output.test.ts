@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { JobOutput, offersJobActions, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
+import {
+  JobOutput,
+  offersJobActions,
+  OUTPUT_BOUND,
+  OUTPUT_PART,
+  outputPart,
+  readOutputEvents,
+  redactOutput,
+} from '../src/coding-job-output.ts';
 import { JobEvents } from '../src/job-events.ts';
 
 // F-090-T10: a coding job's live output, bounded, redacted, read-only. Invented secrets only (never real ones).
@@ -73,12 +81,293 @@ describe('F-090-T10 redaction', () => {
     assert.ok(!output.read(0).text.includes(x));
   });
 
+  it('B-550-T02: hides a password in a web address, and only that', () => {
+    for (const [text, hidden] of [
+      [`https://user:${x}@host.invalid/a.git`, 'https://user:[redacted]@host.invalid/a.git'],
+      [
+        `origin\thttps://:${x}@host.invalid/a.git (fetch)\n`,
+        'origin\thttps://:[redacted]@host.invalid/a.git (fetch)\n',
+      ],
+      [`postgres://u:p@${x}@db.invalid:5432/x`, 'postgres://u:[redacted]@db.invalid:5432/x'],
+      [`'https://user:${x}@host.invalid'`, "'https://user:[redacted]@host.invalid'"],
+      ['http://localhost:4200/@vite/client', 'http://localhost:4200/@vite/client'],
+      ['https://host.invalid:8443/a and me@host.invalid', 'https://host.invalid:8443/a and me@host.invalid'],
+      ['https://user@host.invalid/a.git', 'https://user@host.invalid/a.git'],
+    ] as const)
+      assert.equal(redactOutput(text), hidden);
+  });
+
+  const body = ['invented+KEY/line1', 'invented+KEY/line2', 'inv='].join('\n');
+  const block = (kind: string) => `-----BEGIN ${kind}-----\n${body}\n-----END ${kind}-----`;
+  const noKey = (text: string) => assert.doesNotMatch(text, /inv/);
+
+  it('B-550-T02: hides a private key block, whole or unfinished; the text around it stays', () => {
+    for (const kind of [
+      'PRIVATE KEY',
+      'RSA PRIVATE KEY',
+      'OPENSSH PRIVATE KEY',
+      'ENCRYPTED PRIVATE KEY',
+      'PGP PRIVATE KEY BLOCK',
+    ]) {
+      const out = redactOutput(`before\n${block(kind)}\nbetween\n${block(kind)}\nafter\n`);
+      noKey(out);
+      assert.match(out, /^before\n[^]*\nbetween\n[^]*\nafter\n$/);
+      assert.equal(redactOutput(out), out, 'redacted twice, the same');
+      noKey(redactOutput(block(kind).slice(0, -5)));
+    }
+    noKey(redactOutput(block('PRIVATE KEY').replaceAll('\n', '\\n')));
+    noKey(redactOutput(block('PRIVATE KEY').replaceAll('\n', ' ')));
+    // A certificate is public, and code that only names the marker hides nothing after it.
+    assert.equal(redactOutput(block('CERTIFICATE')), block('CERTIFICATE'));
+    const code = "if (t.includes('-----BEGIN PRIVATE KEY-----')) stop();\nnext\n";
+    assert.equal(redactOutput(code), code);
+  });
+
+  it('B-550-T02: the live output hides a private key block however it arrives', () => {
+    const text = `before\n${block('PRIVATE KEY')}\nafter\n`;
+    for (const size of [1, 7, 20, text.length]) {
+      const out = new JobOutput();
+      for (let i = 0; i < text.length; i += size) {
+        out.append(text.slice(i, i + size));
+        noKey(out.read(0).text);
+      }
+      assert.match(out.read(0).text, /^before\n[^]*\nafter\n$/, `chunks of ${size}`);
+    }
+    const unfinished = new JobOutput();
+    unfinished.append('-----BEGIN PRIVATE KEY-----\ninvented1\n');
+    unfinished.append('invented2\n');
+    unfinished.append('invented3');
+    unfinished.end();
+    noKey(unfinished.read(0).text);
+  });
+
   it('never leaks a secret split across two chunks', () => {
     const out = new JobOutput();
     out.append('token ghp_ABCDEFGHIJKLM');
     out.append('NOPQRSTUVWXYZ0123456789 end\n');
     assert.ok(!out.read(0).text.includes('NOPQRSTUVWXYZ'));
     assert.match(out.read(0).text, /token \[redacted\] end/);
+  });
+
+  it('B-550-T02: a long line that comes in two parts shows no secret, wherever it is split', () => {
+    const lines = [
+      block('PRIVATE KEY').replaceAll('\n', ' '),
+      block('PRIVATE KEY').replaceAll('\n', '\\n'),
+      `ghp_${x}`,
+      `Bearer ${x}`,
+      `INVENTED_SECRET=${x}`,
+      `"api_key": "${x}"`,
+      `https://user:${x}@host.invalid/a`,
+    ];
+    for (const secret of lines)
+      for (const pad of [4_100, 4_200])
+        for (let at = -5; at <= 200; at++) {
+          const line = `${'x '.repeat(pad / 2)}${secret} ${'after '.repeat(100)}`;
+          const out = new JobOutput();
+          out.append(line.slice(0, pad + at));
+          out.append(line.slice(pad + at));
+          assert.doesNotMatch(out.read(0).text, /inv(?!alid)[a-z]/, `${secret.slice(0, 12)} split at ${at}`);
+          out.end();
+          assert.equal(out.read(0).text, redactOutput(line), `${secret.slice(0, 12)} split at ${at}`);
+        }
+  });
+
+  it('B-550-T02: a value longer than the output NERV keeps stays hidden, and what follows it is shown', () => {
+    const out = new JobOutput();
+    out.append('api_key=');
+    for (let i = 0; i < 100; i++) out.append(x.repeat(40));
+    out.append(' after\n');
+    assert.equal(out.read(0).text, 'api_key=[redacted] after\n');
+  });
+
+  it('B-550-T02: a private key as a list of lines is hidden, on one line or on several', () => {
+    const parts = ['-----BEGIN PRIVATE KEY-----', x, x, '-----END PRIVATE KEY-----'];
+    for (const text of [
+      JSON.stringify(parts),
+      JSON.stringify(parts, null, 2),
+      JSON.stringify(JSON.stringify(parts, null, 2)),
+    ]) {
+      assert.doesNotMatch(redactOutput(text), /INVENTED/);
+      for (let at = 0; at <= text.length; at++) {
+        const out = new JobOutput();
+        out.append(text.slice(0, at));
+        out.append(`${text.slice(at)}\n`);
+        assert.doesNotMatch(out.read(0).text, /INVENTED/, `split at ${at}`);
+      }
+    }
+  });
+
+  it('B-550-T02: JSON inside a JSON string, and a value cut before its end, are hidden', () => {
+    const inner = JSON.stringify({ api_key: x, other: 'shown' });
+    assert.equal(redactOutput(JSON.stringify(inner)), JSON.stringify(inner).replace(x, '[redacted]'));
+    assert.equal(redactOutput(`{"token": "${x}`), '{"token": "[redacted]');
+  });
+
+  it('B-550-T05: a value on the line after its name is hidden in the live output too', () => {
+    for (const [name, value] of [
+      ['password:', x],
+      ['api_key =', x],
+      ['Bearer', x],
+      ['token', x],
+      ['INVENTED_SECRET=', x],
+      ['"token":', `"${x}"`],
+      ['"token"', `: "${x}"`],
+      ['password', `= ${x}`],
+    ] as const) {
+      const text = `start\n${name}\n${value}\nafter\n`;
+      const out = new JobOutput();
+      for (const line of text.split(/(?<=\n)/)) out.append(line);
+      assert.equal(out.read(0).text, redactOutput(text), name);
+      assert.doesNotMatch(out.read(0).text, /inventedINV/, name);
+    }
+    const prose = new JobOutput();
+    prose.append('the next token\n');
+    prose.append('is a word\n');
+    assert.equal(prose.read(0).text, 'the next token\nis a word\n');
+  });
+
+  it('B-550-T05: a JSON value with a quote in it is hidden to its end', () => {
+    const text = JSON.stringify({ password: `ab"${x}`, other: 'shown' });
+    assert.equal(redactOutput(text), '{"password":"[redacted]","other":"shown"}');
+  });
+
+  it('B-550-T04: a value with a quote in it is hidden to its end in JSON inside JSON', () => {
+    for (const value of [`ab"${x}`, `"${x}"`, `ab\\"${x}\\`, `a\n"${x}`]) {
+      let text = JSON.stringify({ password: value, other: 'shown' });
+      let hidden = '{"password":"[redacted]","other":"shown"}';
+      for (let depth = 1; depth <= 3; depth++) {
+        text = JSON.stringify(text);
+        hidden = JSON.stringify(hidden);
+        assert.equal(redactOutput(text), hidden, `depth ${depth}`);
+        // One cut inside the value, as in a stored tail or title, shows none of it either.
+        for (let end = text.indexOf('invented'); end < text.length; end++)
+          assert.doesNotMatch(redactOutput(text.slice(0, end)), /inventedI|ab\\/, `depth ${depth}, cut at ${end}`);
+      }
+    }
+    // A cut inner text whose outer string closes: what follows it stays.
+    assert.equal(
+      redactOutput(String.raw`{"text":"{\"password\":\"ab\\\"cd","other":"shown"}`),
+      String.raw`{"text":"{\"password\":\"[redacted]","other":"shown"}`,
+    );
+  });
+
+  it('B-550-T04: a long JSON value with a quote in it stays hidden when the text ends before its closing quote', () => {
+    const text = `${'word '.repeat(700)}${JSON.stringify({ password: `ab"${x.repeat(80)}`, other: 'shown' })}\n`;
+    const out = new JobOutput();
+    for (const chunk of text.match(/[^]{1,900}/g)!) {
+      out.append(chunk);
+      assert.doesNotMatch(out.read(0).text, /inventedI/);
+    }
+    assert.equal(out.read(0).text, redactOutput(text));
+    for (let end = 3600; end < text.length; end += 7)
+      assert.doesNotMatch(redactOutput(text.slice(0, end)), /inventedI/);
+  });
+
+  it('B-550-T06: a JSON value over 64,000 characters stays hidden in the live output, whatever it holds', () => {
+    const parts = ['"', '\\', '\\"', '\\\\', 'a b', x, '\\\\"', '\\'.repeat(37)];
+    for (let round = 0; round < 24; round++) {
+      let value = '';
+      for (let i = round; value.length < 90_000; i += 1 + (i % (round + 2))) value += parts[i % parts.length]! + x;
+      let text = JSON.stringify({ password: value, other: 'shown' });
+      for (let depth = 0; depth < round % 4; depth++) text = JSON.stringify(text);
+      const out = new JobOutput();
+      const size = 700 + round * 331;
+      for (let at = 0; at < text.length; at += size) out.append(text.slice(at, at + size));
+      out.append('\nafter\n');
+      const shown = out.read(0).text;
+      assert.doesNotMatch(shown, /inventedI|a b/, `round ${round}`);
+      assert.match(
+        shown,
+        /^[\\"]*\{[\\"]*password[\\"]*:[\\"]*\[redacted\][\\"]*,[\\"]*other[\\"]*:[\\"]*shown[\\"]*\}[\\"]*\nafter\n$/,
+      );
+    }
+  });
+
+  it('B-550-T06: a long held line in small chunks is read fast', () => {
+    for (const text of [
+      `"key": "a${'key'.repeat(10_000)}`,
+      `\\"key\\": \\"a${'key'.repeat(10_000)}`,
+      '-----BEGIN PRIVATE KEY-----",\n'.repeat(1000),
+    ]) {
+      const out = new JobOutput();
+      const start = performance.now();
+      for (let at = 0; at < text.length; at += 40) out.append(text.slice(at, at + 40));
+      assert.ok(performance.now() - start < 2000, `${text.slice(0, 12)}: ${Math.round(performance.now() - start)} ms`);
+    }
+  });
+
+  it('B-550-T04: odd JSON inside JSON is read at once, whole and in the live output', () => {
+    const start = '\\"key\\": \\"a';
+    for (const [first, part] of [
+      ['', start],
+      ['', `${start}\\\\\\"`],
+      ['', '\\\\\\"token\\\\\\": \\\\\\"\\"key\\": \\"'],
+      [start, '\\\\\\"'],
+      [start, '\\'],
+      [start, '\\\\\\\\\\"'],
+      [start, 'word \\\\\\"key\\\\\\": \\\\\\"'],
+    ] as const) {
+      const text = first + part.repeat(Math.ceil(48_000 / part.length));
+      for (const chunks of [text.match(/[^]{1,8000}/g)!, [text], text.slice(0, 12_000).match(/[^]{1,12}/g)!]) {
+        const out = new JobOutput();
+        const from = performance.now();
+        for (const chunk of chunks) out.append(chunk);
+        out.end();
+        redactOutput(text);
+        assert.ok(performance.now() - from < 1000, `${JSON.stringify(first + part)} in ${chunks.length} chunks`);
+      }
+    }
+  });
+
+  it('B-550-T04: the live output hides it wherever a long line is split', () => {
+    const inner = JSON.stringify({ password: `ab"${x.repeat(40)}`, other: 'shown' });
+    const text = `${'word '.repeat(700)}${JSON.stringify(inner)}${' word'.repeat(900)}\n`;
+    for (let at = 3490; at < 5000; at += 7) {
+      const out = new JobOutput();
+      out.append(text.slice(0, at));
+      out.append(text.slice(at));
+      assert.equal(out.read(0).text, redactOutput(text), String(at));
+    }
+    assert.doesNotMatch(redactOutput(text), /inventedI/);
+  });
+
+  it('B-550-T02: odd text is read at once', () => {
+    for (const part of [
+      'TOKEN',
+      '"key_',
+      'key_',
+      'TOKEN_',
+      '"token": ',
+      'a://a:',
+      '-----BEGIN ',
+      'token ',
+      'KEY-----"',
+      '\\n',
+    ]) {
+      const start = performance.now();
+      redactOutput(part.repeat(200_000 / part.length));
+      assert.ok(performance.now() - start < 1000, JSON.stringify(part));
+    }
+  });
+
+  it('B-550-T05: odd text in the live output is read at once, in large chunks and line by line', () => {
+    for (const part of [
+      'token\n',
+      'password:\n',
+      '"token":\n',
+      'Bearer\n',
+      'TOKEN=\n',
+      '-----BEGIN PRIVATE KEY-----"\n',
+      '-----BEGIN PRIVATE KEY-----",\n',
+    ]) {
+      const text = part.repeat(Math.ceil(48_000 / part.length));
+      for (const chunks of [text.match(/[^]{1,8000}/g)!, [text], text.slice(0, 12_000).split(/(?<=\n)/)]) {
+        const out = new JobOutput();
+        const start = performance.now();
+        for (const chunk of chunks) out.append(chunk);
+        assert.ok(performance.now() - start < 1000, `${JSON.stringify(part)} in ${chunks.length} chunks`);
+      }
+    }
   });
 });
 
@@ -103,6 +392,25 @@ describe('F-090-T10 bound and reconnect', () => {
     out.end();
     out.append('ignored after end\n');
     assert.deepEqual(out.read(b.offset), { text: '', offset: b.offset, truncated: false, done: true });
+  });
+
+  it('B-577: a part fits in one answer, whatever its characters take; the parts together are the whole', () => {
+    for (const line of ['plain\n', '\u001b[32m✔\u001b[0m "è" 🧱\n', '\u0001'.repeat(50) + '\n']) {
+      const out = new JobOutput();
+      while (out.read(0).offset < OUTPUT_BOUND) out.append(line);
+      out.end();
+      const all = out.read(0);
+      let text = '';
+      let part = outputPart(all);
+      for (; !part.done; part = outputPart(out.read(part.offset))) {
+        assert.ok(part.text, 'each part goes on');
+        assert.ok(Buffer.byteLength(JSON.stringify(part.text)) <= OUTPUT_PART);
+        text += part.text;
+      }
+      assert.ok(Buffer.byteLength(JSON.stringify(part.text)) <= OUTPUT_PART);
+      assert.equal(text + part.text, all.text);
+      assert.equal(part.offset, all.offset);
+    }
   });
 
   it('the dashboard reads output and end events from the stream in any chunking', () => {

@@ -59,6 +59,8 @@ export interface EngineProbeOptions {
 
 export interface EngineCompleteOptions {
   timeoutMs: number;
+  /** F-193-T13: the caller gives the call up: the connection is dropped. */
+  signal?: AbortSignal;
   fetch?: typeof fetch;
   apiKey?: string;
   observe?: (observation: UsageObservation) => void;
@@ -238,7 +240,7 @@ export async function completeOpenAICompatible(
               ? { response_format: { type: 'json_schema', json_schema: { ...ask.schema, strict: true } } }
               : {}),
           }),
-          signal: limit.signal,
+          signal: options.signal ? AbortSignal.any([limit.signal, options.signal]) : limit.signal,
           redirect: 'error',
         });
       response = await post(true);
@@ -347,7 +349,7 @@ export async function completeOllamaNative(
           // B-136: structured outputs, so a local model cannot answer in prose or wrap two objects.
           ...(ask.schema ? { format: ask.schema.schema } : {}),
         }),
-        signal: limit.signal,
+        signal: options.signal ? AbortSignal.any([limit.signal, options.signal]) : limit.signal,
         redirect: 'error',
       });
     } catch (e) {
@@ -433,7 +435,7 @@ export async function completeOllamaNative(
 /** Shared Anthropic Messages caller used by `anthropicProvider` and `completeCloud`. */
 export async function completeAnthropicCompatible(
   ask: Ask,
-  endpoint: { model: string; baseUrl?: string; effort?: Effort },
+  endpoint: { model: string; baseUrl?: string; effort?: Effort | null },
   key: string,
   options: EngineCompleteOptions,
 ): Promise<Reply> {
@@ -463,16 +465,19 @@ export async function completeAnthropicCompatible(
   let message: Anthropic.Beta.BetaMessage;
   try {
     // Server-side refusal fallback stays with the same provider; the reply names the model that answered.
-    message = await client.beta.messages.create({
-      model: endpoint.model,
-      max_tokens: MAX_TOKENS,
-      // F-154-T05: the effort the owner chose for this model, else its evidence-based default.
-      output_config: { effort: endpoint.effort ?? 'medium' },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      ...(system ? { system } : {}),
-      messages: [{ role: 'user', content: ask.prompt }],
-    });
+    message = await client.beta.messages.create(
+      {
+        model: endpoint.model,
+        max_tokens: MAX_TOKENS,
+        // F-154-T05: the effort the owner chose for this model, else its evidence-based default; null: it takes none.
+        ...(endpoint.effort === null ? {} : { output_config: { effort: endpoint.effort ?? 'medium' } }),
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        ...(system ? { system } : {}),
+        messages: [{ role: 'user', content: ask.prompt }],
+      },
+      options.signal ? { signal: options.signal } : undefined,
+    );
   } catch (e) {
     if (e instanceof SDK.AuthenticationError) throw new ModelError(`${label} rejected the API key.`, true);
     if (e instanceof SDK.RateLimitError) throw new ModelError(`${label} is rate limited; try later.`);

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-561-T01",
+  "parent": "B-561",
+  "title": "Failing tests first: a claude coding job can start only the Explore helper, and its tokens are counted",
+  "goal": "Failing tests first: a claude coding job can start only the Explore helper, and its tokens are counted",
+  "status": "implemented",
+  "acceptance": [
+    "A claude job can start Explore and no other helper type: another built-in one, a project's .claude/agents, a plugin's and Workflow are refused, and so is a type NERV does not know",
+    "Explore cannot edit or write files or start a helper of its own; the job hook, sandbox, stop and budget reach it",
+    "A job's token count includes its helpers' tokens"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/job-commands.ts",
+    "src/job-command-hook.ts",
+    "test/coding-agents.test.ts",
+    "test/job-commands.test.ts",
+    "docs/decisions/lane-approval.md",
+    "docs/work/records/B-561.md",
+    "docs/work/tasks/B-561-T01.json",
+    "docs/decisions/coding-jobs.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed, after the probe showed that the job hook can hold the allow-list. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2474
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -5,6 +5,7 @@
  * The readers: green PRs through gh, the Harness lander's lock (merge-when-green, F-141-T01: every lander, a
  * session's or NERV's, holds it), and the Land and Add to train cards waiting on the owner. Plain TypeScript.
  */
+import type { NoticeLevel } from './notice-levels.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -161,7 +162,7 @@ export interface StallCheck {
   ledger: StallLedger;
   scan: () => Promise<StallScan>;
   /** Writes one owner notice into the inbox; every channel delivers it from there. */
-  notify: (message: string) => Promise<unknown>;
+  notify: (message: string, level: NoticeLevel) => Promise<unknown>;
   /** B-454-T03: writes one notice into the inbox only: never pushed, never sent to Telegram. */
   record?: (message: string) => Promise<unknown>;
   /**
@@ -208,6 +209,7 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
           moved.map((r) => movedLine(r, c.language, { now, timeZone: c.timeZone })),
           c.language,
         ),
+        'info',
       )
       .catch(() => console.error('Stall moving-again notice failed.'));
   const due = c.ledger.open().filter((r) => unsaid(r, now) && speaks(r.kind) && isDue(r.kind, r.since, now));
@@ -252,9 +254,19 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
     c.ledger.heldSince ??= now.getTime();
     if (now.getTime() - c.ledger.heldSince < BATCH_MS) return [];
   }
-  await c.notify(say(pushed));
-  const keys = pushed.map((r) => r.key);
-  c.ledger.markRaised(keys, now);
+  // F-249-T02: work standing still is important, waiting PRs and overdue procedures are info: one message per level, each
+  // kept as said once it is written, so a failure of the second never repeats the first.
+  const keys: string[] = [];
+  for (const level of ['important', 'info'] as const) {
+    const rows = pushed.filter((r) => MOVES_AGAIN.has(r.kind) === (level === 'important'));
+    if (!rows.length) continue;
+    await c.notify(say(rows), level);
+    c.ledger.markRaised(
+      rows.map((r) => r.key),
+      now,
+    );
+    keys.push(...rows.map((r) => r.key));
+  }
   c.ledger.heldSince = null;
   if (!quiet) c.ledger.quietSeen = false;
   return keys;

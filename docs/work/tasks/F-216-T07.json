@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-216-T07",
+  "parent": "F-216",
+  "title": "A secret split over two of a claude job's text messages shows in neither the raw output nor the actions",
+  "goal": "A secret split over two of a claude job's text messages shows in neither the raw output nor the actions",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22, from the review of F-216-T02: each text block of a claude job goes to the raw output with a line break after it, and each is an action of its own. A secret cut in two between them is hidden by no pattern when no name comes before it (by reading, not tested): the raw output shows both halves. In one real run each text block came as its own message, so two cannot simply be joined",
+    "A failing test first, invented values: a token cut in two over two text messages, with and without a name before it, in the raw output and in the actions' titles; the B-550 tests stay as they are and pass",
+    "If a case cannot be hidden without hiding ordinary words, it is named and accepted in the record"
+  ],
+  "dependsOn": [
+    "F-216-T02"
+  ],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/job-events.ts",
+    "src/coding-job-output.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents",
+    "security"
+  ],
+  "prs": []
+}

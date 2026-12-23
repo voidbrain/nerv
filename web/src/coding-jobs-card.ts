@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import {
   offersJobActions,
   readOutputEvents,
@@ -6,6 +6,7 @@ import {
   type OutputRead,
 } from '../../src/coding-job-output.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { SW_BYPASS, Session } from './session.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { Panel } from './ui.ts';
@@ -22,6 +23,7 @@ interface JobView {
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
   diff: string;
+  hidden: number;
   changedFiles: string[];
   docs: { path: string; html: string }[];
 }
@@ -144,11 +146,14 @@ const LIST_EVERY_MS = 10_000;
                   <dt>{{ t().cjChanged }}</dt>
                   <dd>{{ v.changedFiles.length ? v.changedFiles.join(', ') : t().cjNoChanges }}</dd>
                 </dl>
-                @for (d of v.docs; track d.path) {
+                @for (d of v.docs; track $index) {
                   <section class="doc" [attr.aria-label]="d.path">
                     <h3>{{ d.path }}</h3>
                     <div [innerHTML]="d.html"></div>
                   </section>
+                }
+                @if (hiddenNote(v)) {
+                  <p class="meta" data-testid="cj-hidden">{{ hiddenNote(v) }}</p>
                 }
                 @if (v.diff) {
                   <pre class="out" tabindex="0" [attr.aria-label]="t().cjDiff">{{ v.diff }}</pre>
@@ -303,6 +308,12 @@ export class CodingJobsCard {
   protected readonly offersJobActions = offersJobActions;
 
   constructor() {
+    // F-250-T01: the open job is what the chat with Misato is about.
+    const chat = inject(MisatoChat);
+    effect(() => {
+      const job = this.jobs().find((j) => j.jobId === this.open());
+      chat.item.set(job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '');
+    });
     void this.readList();
     const timer = setInterval(() => void this.readList(), LIST_EVERY_MS);
     inject(DestroyRef).onDestroy(() => {
@@ -344,6 +355,12 @@ export class CodingJobsCard {
     }
   }
 
+  /** B-565: that the diff hides secret values: said beside it and on the PR's card, so nobody approves unaware. */
+  protected hiddenNote(v: JobView): string {
+    const t = this.t();
+    return v.hidden ? (v.hidden === 1 ? t.cjHiddenOne : t.cjHidden.replace('{n}', String(v.hidden))) : '';
+  }
+
   /** Open PR: the existing coding.push_pr card with the job's branch; merging stays merge-when-green. */
   protected openPr(job: CodingJobSummary, v: JobView): void {
     void this.act(
@@ -353,7 +370,7 @@ export class CodingJobsCard {
         branch: v.branch,
         baseBranch: v.baseBranch,
         title: `${job.stepId ?? job.worktreeJob}: coding job ${job.worktreeJob}`,
-        diffSummary: v.changedFiles.join(', ') || 'no changed files',
+        diffSummary: [v.changedFiles.join(', ') || 'no changed files', this.hiddenNote(v)].filter(Boolean).join('. '),
         head: v.head,
       },
       job,

@@ -79,3 +79,20 @@ Follow [Recover a changed, expired or compromised native certificate](../../nati
 ## Report
 
 Tell the agent which parts passed. It records the evidence in B-056, B-057 and F-081 and closes the steps.
+
+## Update the installed app
+
+The app does not update with NERV: after a change under `native/` is on `main`, build it again. These steps are for the copy in `~/Applications/NERV.app`.
+
+**Until you do this, with NERV already updated (B-543):** no important notice is lost and none is shown twice in one place. The phone, Telegram, the inbox and the dashboard get each one as usual. Only the Mac banners are missing: the old app stops at the first alert, coding-job notice or text over 500 characters, so it has probably been silent already. If it has not stopped yet, it also shows banners for info notices, and can show them again in a short daily digest. Do the steps after NERV's own update. Banners missed before step 4 are not shown later; those notices are in the inbox.
+
+1. In the menu-bar app choose **Turn notifications off**, then **Quit companion**. Off first: an app that had stopped would otherwise show every notice it missed.
+2. In Terminal (the build takes a few minutes; it ends with `Built dist/NERV.app`):
+
+   ```bash
+   cd ~/Projects/NERV/NERV && git pull --ff-only && sh native/build-app.sh && ditto dist/NERV.app ~/Applications/NERV.app && open ~/Applications/NERV.app
+   ```
+
+3. If macOS asks to let NERV Agency use its Keychain item, enter the Mac password and choose **Always Allow**: each local build has a new signature.
+4. In the app choose **Enable notifications from now**. Expected: "Notifications on: new messages and review requests".
+5. In any NERV chat write `remind me in 2 minutes to check the Mac app`. Expected: one banner two minutes later. The next day, after the daily digest, a second reminder shows a banner too.

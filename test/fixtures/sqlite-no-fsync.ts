@@ -5,9 +5,12 @@
 // times slower there than on Linux (coordinator-partition 147 s against 26 s, runs of 2026-11-24/25).
 // What the tests prove does not change: a test "crash" is an exception or a killed process, never a lost power
 // supply, and the operating system keeps every handed-over write either way. A connection that sets its own
-// `synchronous` (the lifecycle receipts set FULL) still gets what it asks for. Child processes (a Runtime's) are not
-// affected: they start with their own flags.
+// `synchronous` (the lifecycle receipts set FULL) still gets what it asks for.
+// B-575: the processes a base starts (`fork` in src/process-client.ts) start with their own flags, so they get this
+// preload too: the first write to a new base flushed all that its start-up wrote, over 5 s on a slow Windows runner.
+// Programs a test starts in another way (`spawn`) are not affected.
 import { createRequire, syncBuiltinESMExports } from 'node:module';
+import type * as ChildProcess from 'node:child_process';
 import type * as Sqlite from 'node:sqlite';
 
 const require = createRequire(import.meta.url);
@@ -30,5 +33,16 @@ class TestDatabaseSync extends Original {
 }
 
 (sqlite as { DatabaseSync: typeof Original }).DatabaseSync = TestDatabaseSync;
+
+const processes = require('node:child_process') as typeof ChildProcess;
+const fork = processes.fork;
+processes.fork = ((entry: string | URL, args: readonly string[] = [], options: ChildProcess.ForkOptions = {}) =>
+  fork(
+    entry,
+    args,
+    /[\\/]src[\\/][\w-]+-process\.ts$/.test(String(entry))
+      ? { ...options, execArgv: [...(options.execArgv ?? []), '--import', import.meta.url] }
+      : options,
+  )) as typeof fork;
 // `import { DatabaseSync } from 'node:sqlite'` reads the replaced class from here on.
 syncBuiltinESMExports();

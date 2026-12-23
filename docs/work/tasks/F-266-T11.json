@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-266-T11",
+  "parent": "F-266",
+  "title": "The Coding page and the Workshop chat use the shared way",
+  "goal": "The Coding page and the Workshop chat use the shared way",
+  "status": "planned",
+  "acceptance": [
+    "A job action says that it waits for the card, and opens it",
+    "Its lines leave the list of F-266-T04; the old busy flags, notes and words of these actions go",
+    "Italian and English, axe clean, 1440 and 390 px; a failing browser test first with the request held, then refused"
+  ],
+  "dependsOn": [
+    "F-266-T04"
+  ],
+  "resources": [
+    "web/src/coding-jobs-card.ts",
+    "web/src/workshop-chat.ts",
+    "web/src/i18n.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-266-T05",
+      "kind": "distinct",
+      "why": "The same change on other pages: F-266-T11 is the Coding page and the Workshop chat, F-266-T05 the River's queue menu"
+    },
+    {
+      "step": "F-266-T09",
+      "kind": "distinct",
+      "why": "The same change on other pages: F-266-T11 is the Coding page and the Workshop chat, F-266-T09 the full page's panels and Settings"
+    }
+  ]
+}

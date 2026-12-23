@@ -25,6 +25,7 @@ import {
   area,
   blockers,
   command,
+  CommandUnfinished,
   definition,
   exclusive,
   expectedDefinition,
@@ -230,6 +231,8 @@ export async function applyService(
   raw: unknown,
   confirm: string,
   onStep?: (step: string) => void,
+  /** F-249-T05: asked right before the service is unregistered: why it must not be stopped now, or nothing. */
+  beforeStop?: () => string[],
 ): Promise<ServiceReceipt> {
   const p = planOf(raw, host);
   if (confirm !== p.digest) throw Error('Confirm the exact service plan digest.');
@@ -314,6 +317,20 @@ export async function applyService(
       throw Error('Selected service ownership changed.');
     return current;
   };
+  /** The backup folder this operation made, until the backup in it is complete. */
+  let unfinishedBackup: string | undefined;
+  /**
+   * B-555-T02: true when a failed update left code, data and service as planned. Up to the checkout nothing writes to
+   * them: a fetch adds Git objects, the backup and the trial work in their own folders, and the dependencies come after.
+   * A checkout that was given up on may still be writing. Afterwards the evidence is read again.
+   */
+  const nothingChanged = async (error: unknown) => {
+    if (p.action !== 'update') return false;
+    const begun = receipt!.steps.map((s) => s.split(':')[0]!);
+    if (begun.some((s) => !['backup', 'fetch', 'rehearse', 'checkout'].includes(s))) return false;
+    if (begun.includes('checkout') && error instanceof CommandUnfinished) return false;
+    return canonical(serviceEvidence(await host.inspect())) === canonical(serviceEvidence(p.before));
+  };
   try {
     const cached = journalTransaction(db, () => {
       const previous = stored(db, p.digest);
@@ -355,12 +372,14 @@ export async function applyService(
       });
     // B-270-T01: a coding-agent job started after acceptance refuses the stop before anything is stopped: on Linux,
     // systemd ends the unit's whole cgroup, detached job trees included, and on macOS the job would lose its runner.
-    let jobsRunning: string[] = [];
+    let refused: string[] = [];
     if (p.action === 'stop')
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
         if (current.agentJobs?.length) {
-          jobsRunning = current.agentJobs;
+          // The last look sees them too, and says so in the owner's language.
+          refused = beforeStop?.() ?? [];
+          if (!refused.length) refused = [agentJobsRunning(current.agentJobs)];
           return;
         }
         // B-270-T01: the service's own processes are those in the group its manager's pid leads, read before the
@@ -377,6 +396,8 @@ export async function applyService(
         // B-290-T01: kept with the receipt, so a release tells a reused pid from the process it planned to stop.
         receipt!.planned = [...recorded].map(([pid, id]) => ({ pid, ...(id ? { identity: id } : {}) }));
         save();
+        refused = beforeStop?.() ?? [];
+        if (refused.length) return;
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
@@ -386,11 +407,11 @@ export async function applyService(
         if (left.length) throw Error(`A selected descendant remains alive (pid ${left.join(', ')}).`);
       });
     // A refusal found in the step is a determinate end: nothing was stopped, so the claim is released.
-    if (jobsRunning.length) {
+    if (refused.length) {
       journalTransaction(db, () => {
         owns();
         receipt!.state = 'refused';
-        receipt!.recovery = [agentJobsRunning(jobsRunning)];
+        receipt!.recovery = refused;
         save();
         db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
       });
@@ -418,7 +439,9 @@ export async function applyService(
         safe(root, host.context.uid, true);
         const dest = join(root, p.digest);
         mkdirSync(dest, { mode: 0o700 });
+        unfinishedBackup = dest;
         await host.backup(dest);
+        unfinishedBackup = undefined;
       });
       const settled = async (revision: string) => {
         const current = await inspectOwned(false);
@@ -543,6 +566,21 @@ export async function applyService(
     });
     return receipt!;
   } catch (error) {
+    if (receipt && (await nothingChanged(error).catch(() => false)))
+      try {
+        // First: on a full disk the journal can only be written once the half backup is gone.
+        if (unfinishedBackup) rmSync(unfinishedBackup, { recursive: true, force: true });
+        journalTransaction(db, () => {
+          owns();
+          receipt!.state = 'refused';
+          receipt!.refusal = error instanceof Error ? error.message : String(error);
+          save();
+          db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
+        });
+        return receipt;
+      } catch {
+        delete receipt.refusal;
+      }
     if (receipt)
       try {
         journalTransaction(db, () => {

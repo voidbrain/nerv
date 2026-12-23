@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-556-T01",
+  "parent": "B-556",
+  "title": "readConfig takes an absolute path of its own platform, and the tests skipped for it run on Windows",
+  "goal": "readConfig takes an absolute path of its own platform, and the tests skipped for it run on Windows",
+  "status": "implemented",
+  "acceptance": [
+    "On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there.",
+    "Coding jobs stay refused on Windows: a claude-sdk job, the one kind with no refusal of its own, says so before a worktree is made, as every other agent does; a lane stops with that reason."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/config.ts",
+    "src/claude-sdk-runner.ts",
+    "test/coding-repos-path.test.ts",
+    "test/feature-mock.test.ts",
+    "test/workshop-doc.test.ts",
+    "test/coding-job-runner.test.ts",
+    "test/lanes.test.ts",
+    "test/lander-notices.test.ts",
+    "docs/work/records/B-556.md",
+    "docs/work/tasks/B-556-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2462
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

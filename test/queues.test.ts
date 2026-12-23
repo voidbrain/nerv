@@ -280,3 +280,17 @@ test("B-516-T01: a step named with its own repository's prefix, or a commit type
   assert.ok(names('alpha', 'Adopt beta:F-001-T01 for F-001-T01'));
   assert.ok(!names('alpha', 'Adopt beta:F-001-T01'));
 });
+
+test('B-516-T03: a title that shortens the later IDs ("F-001-T01, T02") names every step it lists, and no other', () => {
+  const names = (id: string, text: string) =>
+    shippedSteps([`alpha:${id}`], [{ repo: 'alpha', ref: 'PR #1', text }]).size === 1;
+  assert.ok(names('F-001-T01', 'F-001-T01, T02 records'));
+  assert.ok(names('F-001-T02', 'F-001-T01, T02 records'));
+  assert.ok(names('F-001-T03', 'F-001-T01, T02 and T03: records'));
+  assert.ok(names('F-001-T03', 'F-001-T01/T02/T03 records'));
+  assert.ok(names('F-001-T03', 'F-001-T01, T02, and T03: records'));
+  assert.ok(names('F-001-T02', 'F-001-T01 + T02: records'));
+  assert.ok(!names('F-001-T03', 'F-001-T01, T02 records'));
+  assert.ok(!names('F-001-T02', 'F-001-T01, T020 records'));
+  assert.ok(!names('F-002-T02', 'F-001-T01, T02 records'));
+});

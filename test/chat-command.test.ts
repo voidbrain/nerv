@@ -69,7 +69,7 @@ test('authenticated status/help/unknown commands answer before dispatch and plan
       assert.ok(reply.reply);
       assert.equal(reply.sortieId, '');
     }
-    assert.equal(COMMAND_CATALOG.length, 10);
+    assert.equal(COMMAND_CATALOG.length, 11);
     assert.match(helpText('en'), /\/cards/);
     assert.equal(dispatched, 0);
     assert.deepEqual(await runtime.sorties(), []);

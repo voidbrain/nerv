@@ -42,6 +42,7 @@ try {
         '--use-mock-keychain',
         '--password-store=basic',
         '--no-first-run',
+        '--disable-features=MacAppCodeSignClone', // B-559
         '--disable-gpu',
         '--hide-scrollbars',
         ...(process.platform === 'linux' ? ['--no-sandbox'] : []),

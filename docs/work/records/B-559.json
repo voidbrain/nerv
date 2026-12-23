@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-559",
+  "kind": "bug",
+  "title": "Each browser test leaves a copy of Chrome in the temporary folder on a Mac",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

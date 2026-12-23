@@ -79,9 +79,22 @@ export function isCommand(text: string): boolean {
   return /^\/|^ask .*\/status[.!?]?$/i.test(text.trim());
 }
 
-/** F-164-T57: the Workshop chat's message with the selected step as an About line first; a command goes as typed. */
+/** The longest request the owner may write, and the longest page beside it (F-250-T01). */
+export const MAX_WORDS = 4000;
+export const MAX_PAGE = 300;
+/** F-250-T01: what a model reads: the words, after an About line with the page they were written from, if any. */
 export function withContext(message: string, context: string): string {
-  return context && !isCommand(message) ? `About: ${context}\n${message}` : message;
+  return context ? `About: ${context}\n${message}` : message;
+}
+/** The longest text of withContext: the page's line never counts against the owner's words. */
+export const MAX_WITH_PAGE = withContext('', 'x'.repeat(MAX_PAGE)).length + MAX_WORDS;
+/** A withContext text for a reader that takes MAX_WORDS in all: over that, the owner's words alone. */
+export function wordsIfLong(text: string): string {
+  return text.length > MAX_WORDS ? text.slice(text.indexOf('\n') + 1) : text;
+}
+/** A page as a request may name it: one line of up to MAX_PAGE characters. */
+export function validPage(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_PAGE && /^[^\p{Cc}]+$/u.test(value);
 }
 
 /** What the trace says the moment a message is sent, before the answer. */
@@ -115,6 +128,16 @@ export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[]
   return lines;
 }
 
+/** GET /api/chat: the exchanges Misato still sees, as they were said. */
+export function rememberedLines(body: unknown): CommsLine[] {
+  const list = (body as { exchanges?: unknown } | null)?.exchanges;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((e: { request?: unknown; reply?: unknown }): CommsLine[] => [
+    ...(typeof e.request === 'string' ? [{ who: 'you' as const, text: e.request, tone: 'none' as const }] : []),
+    ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const }] : []),
+  ]);
+}
+
 /** The request failed before an answer (the service was not reached or refused it). */
 export function failureLine(message: string, language: CommsLanguage): CommsLine {
   return { who: 'misato', text: `${WORDS[language].failed} ${message}`, tone: 'danger' };
@@ -127,9 +150,9 @@ export function freshLine(language: CommsLanguage): CommsLine {
 
 const SAVED = /^dashboard:[a-z0-9]{1,30}$/;
 
-/** The conversation kept for this tab, or the default dashboard one. */
-export function savedConversation(value: string | null): string {
-  return value && SAVED.test(value) ? value : 'dashboard';
+/** The conversation kept for this tab, or null: a new tab starts one of its own (F-250-T01). */
+export function savedConversation(value: string | null): string | null {
+  return value && SAVED.test(value) ? value : null;
 }
 
 /** A fresh conversation id from random bytes, as live.js makes it. */

@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"read-only file viewer. readonly needed?\"; on 2026-12-04 the owner chose the full editor, starting read-only. Editing comes after F-174-T13",
-    "Edit and save in repositories and worktrees; never in ~/.nerv-app or the primary checkouts (shown read-only); a file a running coding job may change warns before editing; a file changed on disk since it was opened asks before overwriting; Bricks first (editor part); browser test with axe"
+    "Edit and save in repositories and worktrees; never in ~/.nerv-app or the primary checkouts (shown read-only); a file a running coding job may change warns before editing; a file changed on disk since it was opened asks before overwriting; Bricks first (editor part); browser test with axe",
+    "The owner, 2026-12-23 in chat: \"yes, those rules are right\" (F-174-T37, question 4): a project the owner opened that is not registered in NERV can be edited and saved in its own folder, also on its main branch; built with F-174-T47. The registered primary checkouts stay read-only"
   ],
   "dependsOn": [
     "F-174-T13"
