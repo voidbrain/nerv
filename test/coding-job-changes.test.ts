@@ -28,8 +28,8 @@ git(repo, 'add', '-A');
 git(repo, 'commit', '-qm', 'start');
 mkdirSync(join(root, 'sample.worktrees'));
 git(repo, 'worktree', 'add', '-q', '-b', `coding/${jobId}`, folder);
-write(folder, { 'a.ts': `one\n2\nkey ${TOKEN}\n`, 'new.md': '# New\n', 'pic.bin': Buffer.from([1, 0, 3]) });
-write(folder, { [`${TOKEN}.txt`]: 'x\n' });
+write(folder, { 'a.ts': `one\n2\nkey ${TOKEN}\n`, 'new.md': '# New\n', 'pic.bin': Buffer.from([1, 0, 3, 4, 5]) });
+write(folder, { [`${TOKEN}.txt`]: 'x\n', 'plan.lock': 'x'.repeat(256 * 1024 + 1) });
 rmSync(join(folder, 'old.ts'));
 renameSync(join(folder, 'name.ts'), join(folder, 'renamed.ts'));
 git(folder, 'add', '-A');
@@ -48,7 +48,8 @@ test("a job's changed files with their state and lines, its own only, names with
     { path: '[redacted].txt', state: 'added', added: 1, removed: 0 },
     { path: 'new.md', state: 'added', added: 1, removed: 0 },
     { path: 'old.ts', state: 'deleted', added: 0, removed: 1 },
-    { path: 'pic.bin', state: 'modified' },
+    { path: 'pic.bin', state: 'modified', missing: 'binary', before: 3, after: 5 },
+    { path: 'plan.lock', state: 'added', missing: 'large', after: 262145 },
     { path: 'renamed.ts', from: 'name.ts', state: 'renamed', added: 0, removed: 0 },
   ]);
 });
@@ -62,9 +63,10 @@ test("a changed file's two texts, by its place in that list, from the commit the
   });
   assert.deepEqual((await at(2))!.before, { missing: 'absent' });
   assert.deepEqual((await at(3))!.after, { missing: 'absent' });
-  assert.deepEqual((await at(4))!.after, { missing: 'binary', size: 3 });
-  assert.deepEqual((await at(5))!.before, { text: 'a\nb\nc\nd\n', hidden: false });
-  assert.equal(await at(6), undefined);
+  assert.deepEqual((await at(4))!.after, { missing: 'binary', size: 5 });
+  assert.deepEqual((await at(5))!.after, { missing: 'large', size: 262145 });
+  assert.deepEqual((await at(6))!.before, { text: 'a\nb\nc\nd\n', hidden: false });
+  assert.equal(await at(7), undefined);
   assert.equal(await readCodingJobFile(location(), git(repo, 'rev-parse', 'main'), 0), 'moved');
 });
 
@@ -91,12 +93,12 @@ test('the page reads both signed in only; a list that is out of date says so', a
     assert.equal((await get('job-00000000/changes')).status, 404);
     assert.equal((await get('Bad%20id/changes')).status, 400);
     const { head, files } = (await (await get(`${jobId}/changes`)).json()) as { head: string; files: unknown[] };
-    assert.equal(files.length, 6);
+    assert.equal(files.length, 7);
     assert.equal((await get(`${jobId}/changes/0?head=${head}`, false)).status, 401);
     const file = await get(`${jobId}/changes/0?head=${head}`);
     assert.equal(file.status, 200);
     assert.match(await file.text(), /key \[redacted\]/);
-    assert.equal((await get(`${jobId}/changes/6?head=${head}`)).status, 404);
+    assert.equal((await get(`${jobId}/changes/7?head=${head}`)).status, 404);
     assert.equal((await get(`${jobId}/changes/0?head=main`)).status, 400);
     assert.equal((await get(`${jobId}/changes/0`)).status, 400);
     assert.equal((await get(`${jobId}/changes/0?head=${'f'.repeat(40)}`)).status, 409);

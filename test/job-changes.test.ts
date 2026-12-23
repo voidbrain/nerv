@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileTree, fileViews, missingWords, viewHeight, viewOf } from '../src/job-changes.ts';
+import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../src/job-changes.ts';
 
 test('a file offers the views it can have: no Side by side in a narrow panel, no Original of a new file', () => {
   assert.deepEqual(fileViews('modified', true), ['side', 'inline', 'original', 'modified']);
@@ -38,6 +38,12 @@ test('a file that is not shown says why, with its size', () => {
     missingWords({ missing: 'binary', size: 90 }, 'it'),
     'Un file binario (90 B): non c’è testo da confrontare.',
   );
+});
+
+test('the list gives the size of a file it cannot show, before and after when it changed', () => {
+  assert.equal(sizeWords({ before: 14_336, after: 16_384 }, 'en'), '14 KB → 16 KB');
+  assert.equal(sizeWords({ before: 1_258_291, after: 1_258_300 }, 'it'), '1,2 MB');
+  assert.equal(sizeWords({ after: 90 }, 'en'), '90 B');
 });
 
 test('the files of the folder as a tree: folders first, each once, by name', () => {
