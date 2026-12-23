@@ -3,9 +3,8 @@
  * step's PRs from its record on main, which does not name an open job PR yet, and picks a claim up only when something
  * else in the repository changed; a step free in the graph may be in a PR or claimed. Plain TypeScript.
  */
-import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { branchStep, jobRepoPath } from './coding-job.ts';
+import { branchStep } from './coding-job.ts';
 import type { StepClaim, WorkGraphNode } from './live-index.ts';
 import { shippedSteps, type ShippedWork } from './queues.ts';
 import { ghLater, type GhRun } from './released-prerequisites.ts';
@@ -92,9 +91,9 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
   for (const r of rows) {
     const { branch, worktreePath } = JSON.parse(r.args) as { branch: string; worktreePath: string };
     const step = branchStep(branch);
-    // A card for a folder that is no job's worktree names no repository.
-    if (!step || !/\.worktrees\/job-[^/]+$/.test(worktreePath)) continue;
-    const repo = basename(jobRepoPath(worktreePath)).toLowerCase();
+    // A card for a folder that is no job's worktree names no repository. On Windows the separator is a backslash.
+    const repo = /([^\\/]+)\.worktrees[\\/]job-[^\\/]+$/.exec(worktreePath)?.[1]?.toLowerCase();
+    if (!step || !repo) continue;
     cards.set(`${repo}:${step}`, { approval: r.id, job: branch.slice('coding/'.length) });
   }
   return cards;
