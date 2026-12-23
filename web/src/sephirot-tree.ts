@@ -444,6 +444,10 @@ import { PixelMark } from './pixel-mark.ts';
       font-size: 10px;
       text-align: left;
     }
+    .result > :not(.reason) {
+      flex: none;
+      white-space: nowrap;
+    }
     .result b {
       text-transform: uppercase;
     }
