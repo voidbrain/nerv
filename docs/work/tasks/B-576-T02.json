@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "B-576-T02",
+  "parent": "B-576",
+  "title": "An approved action that NERV has no record of is not said to have done nothing",
+  "goal": "The owner checks the request before he asks again, because a restored copy can hide that it ran",
+  "status": "implemented",
+  "acceptance": [
+    "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first",
+    "2026-12-23, failing test first (test/unrun-approval.test.ts): NERV stopped, has no record that the action ran and took the approval back; before asking again, the owner looks at the request and at newer ones for the same work. It replaces the texts written in B-536",
+    "2026-12-23: Misato reads the same about an approved action that was not run, and to look at its request and newer ones (sorties.explain) before it proposes the action again; an outside tool's refusal says that NERV did not call it now",
+    "2026-12-23, after the approval at 49ea0e40a: in a restored copy the requests show no run either, so the texts, those of an expired or withdrawn approval and of an unknown card too, also say to check whether it is already done; a queue's push keeps its advice, because its newer request shows the PR"
+  ],
+  "dependsOn": [
+    "B-576-T01"
+  ],
+  "resources": [
+    "docs/design/telegram-notice-levels.md",
+    "src/action-failure.ts",
+    "src/runtime-approvals.ts",
+    "src/store-sorties.ts",
+    "src/unrun-approval.ts",
+    "test/approval-refusals.test.ts",
+    "test/mcp-remote.test.ts",
+    "test/unrun-approval.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2499,
+      "train": 2512,
+      "commit": "d7275e41961105b551a65aebb61d00fd04f3f9eb"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2499,
+      "note": "with B-576-T01"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

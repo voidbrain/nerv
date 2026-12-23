@@ -8,16 +8,26 @@
   "acceptance": [
     "2026-12-17 night: groups A (157 s, after #1878 moved queue-lanes there), B (150.2 s), C (151 s), E (154 s) and H (166 s) failed 'exceeded 50% of time budget' on #1873, #1878 and #1879; each passed on rerun. From the last 20 CI runs' group times, move or split suites so every browser-workshop group runs under 120 s on CI (headroom), evals/suite.json updated, the browser-suite-coverage test passes; the budget itself is not raised",
     "2026-12-18 (closing sweep #1920), kept implemented: #1882 and #1883 merged on green CI; left: CI group times after #1883 show every browser-workshop group under 120 s over the next runs (projected ~112 s; not yet measured on CI).",
-    "2026-12-22 (sweep #2391), kept implemented: missing: every group under 120 s: H failed the 150 s guard on 12 CI jobs from 2026-12-20 to 21, until #2288 moved two files; since then E to K run 84 to 100 s, but C and I took 129 and 127 s in run 51001044033."
+    "2026-12-22 (sweep #2391), kept implemented: missing: every group under 120 s: H failed the 150 s guard on 12 CI jobs from 2026-12-20 to 21, until #2288 moved two files; since then E to K run 84 to 100 s, but C and I took 129 and 127 s in run 51001044033.",
+    "2026-12-23, kept implemented: H failed the 150 s guard with 159.8 s in run 51251355594 (#2485) on GitHub runner 1000104068, where npm ci and the build were about 1.5 times slower too; in four other runs the same night it took 112, 112, 116 and 133 s. test/workshop-river-queue-menu.browser.mjs (14 s of tests) moves from H to N, in the same CI job: projected H about 98 s and N about 111 s. C (105 to 129 s), J (114 to 131 s) and K (120 to 129 s) are still over or near the 120 s target"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "evals/suite.json"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2499,
+      "train": 2512,
+      "commit": "d7275e41961105b551a65aebb61d00fd04f3f9eb"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI",
     "2026-12-17: from #1879's CI evidence every browser-workshop group ran 133-158 s (tests 110-139 s, ~20 s start-up); about 967 s of tests over 8 groups cannot fit under 120 s, so three groups were added (I in browser-extended-1, J and K in browser-extended-2): 27 files moved largest-first from groups over 85 s of tests; each group now has at most ~94 s of tests (~112 s on CI). Budget unchanged; both jobs stay near 14 min, under their 20 min limit; the required check names are unchanged. Pinned counts in test/gauntlet.test.mjs and test/evaluation-runner.test.mjs rise by 3 (deliberate); docs/test-capability-index.md regenerated."
@@ -49,6 +59,10 @@
     {
       "pr": 2391,
       "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 2499,
+      "note": "one River test from group H to N"
     }
   ],
   "areas": [

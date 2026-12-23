@@ -23,9 +23,12 @@ const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((f) => f()));
 
 const EN =
-  'You approved “Water the plants”, but NERV stopped before running it: nothing happened. Ask again if you still want it.';
+  'You approved “Water the plants”, but NERV stopped and has no record that it ran, so it took your approval back. Before you ask for it again, look at its request S-#### and at newer ones for the same work, and check whether it is already done.';
 const IT =
-  'Hai approvato “Water the plants”, ma NERV si è fermato prima di eseguirlo: non è successo nulla. Chiedilo di nuovo se serve ancora.';
+  'Hai approvato “Water the plants”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. Prima di chiederlo di nuovo, guarda la sua richiesta S-#### e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.';
+
+/** The request's reference changes with each run. */
+const plain = (text: string) => text.replace(/S-[0-9A-F]{4}/, 'S-####');
 
 function setup(language: 'en' | 'it' = 'en') {
   const home = mkdtempSync(join(tmpdir(), 'nerv-b536-t02-'));
@@ -69,12 +72,12 @@ function setup(language: 'en' | 'it' = 'en') {
       store
         .inboxPage()
         .items.filter((i) => i.kind === 'brief')
-        .map((i) => i.message),
+        .map((i) => plain(i.message)),
     failed: (sortie: string) =>
       store
         .events(sortie)
         .filter((e) => e.kind === 'action.failed')
-        .map((e) => (e.payload as { error: string }).error),
+        .map((e) => plain((e.payload as { error: string }).error)),
   };
 }
 
@@ -90,11 +93,15 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
       h.approveAndStop(id);
       assert.deepEqual(h.told(), [text]);
       assert.deepEqual(h.failed(sortie), [text], 'the card’s action says the same');
+      const message = h.store.inboxPage().items.find((i) => i.kind === 'brief')!.message;
+      assert.ok(message.includes(`S-${sortie.slice(0, 4).toUpperCase()} `), 'it names the request');
+      const explained = knownActionFailure(message)!;
+      assert.doesNotMatch(explained.en.reason + explained.it.reason, /nothing happened|non è successo nulla/);
       assert.equal(h.store.sortie(sortie)?.status, 'failed');
       assert.equal(h.store.inboxPage().items.filter((i) => i.digest).length, 0, 'sent at once, not in the digest');
       assert.match(
         knownActionFailure(text)!.en.next,
-        /^Ask again/,
+        /^Look at the latest requests/,
         'a stale card in the dashboard never says to approve it again',
       );
       h.store.closeUnrunApprovals();
@@ -123,8 +130,8 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     h.approveAndStop(id);
     for (const answer of ['approve', 'reject'] as const) {
       const decided = h.store.decide(id, answer, 'telegram');
-      assert.equal(decisionText({ ...decided, already: true }), EN);
-      assert.equal(decisionText(decided), EN, 'a tap relayed from another base');
+      assert.equal(plain(decisionText({ ...decided, already: true })), EN);
+      assert.equal(plain(decisionText(decided)), EN, 'a tap relayed from another base');
     }
     assert.equal(h.store.list().length, 0);
   });
@@ -137,7 +144,7 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     h.approveAndStop(id);
     const replies = h.store.events(sortie).filter((e) => e.kind === 'misato.reply');
     assert.deepEqual(
-      replies.map((e) => (e.payload as { text: string }).text),
+      replies.map((e) => plain((e.payload as { text: string }).text)),
       [EN],
     );
     assert.equal(h.store.sortie(sortie)?.status, 'failed');
@@ -162,8 +169,8 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
   });
 
   for (const [language, last] of [
-    ['en', /: nothing happened\. The queue asks again with a new card\.$/],
-    ['it', /: non è successo nulla\. La coda chiede di nuovo con una nuova carta\.$/],
+    ['en', /no record that it ran, so it took your approval back\. The queue asks again with a new card\.$/],
+    ['it', /ha ritirato la tua approvazione\. La coda chiede di nuovo con una nuova carta\.$/],
   ] as const)
     it(`a queue card: its queue grant ends, so the queue asks again by itself, and the owner reads so, in ${language}`, () => {
       const h = setup(language);
@@ -219,8 +226,10 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     await approvals.sweep();
     assert.equal(h.store.list().length, 0);
     assert.deepEqual(
-      steps.map((s) => s.reason),
-      ['The owner approved it, but it did not run.'],
+      steps.map((s) => plain(s.reason!)),
+      [
+        'The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request S-#### and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.',
+      ],
     );
   });
 
@@ -231,7 +240,7 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     h.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
     h.store.ledger.decide(id, 'approve', 'telegram');
     assert.equal(h.store.claimResume(sortie)!.decisions[0]!.notRun, true);
-    assert.equal(decisionText(h.store.decide(id, 'approve', 'telegram')), EN);
+    assert.equal(plain(decisionText(h.store.decide(id, 'approve', 'telegram'))), EN);
     assert.equal(h.store.list().length, 0);
   });
 
@@ -243,7 +252,7 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     const runtime = new Runtime(join(h.home, 'nerv.db'), undefined, h.home);
     try {
       const late = await runtime.decide(id, 'approve', 'dashboard');
-      assert.equal(late.error, EN);
+      assert.equal(plain(late.error!), EN);
     } finally {
       await runtime.close();
     }
@@ -360,7 +369,7 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     h.approveAndStop(approvalId!);
     const told: unknown[] = [];
     h.store.codingJobs = { refusePackage: (card: unknown) => told.push(card) } as unknown as CodingJobs;
-    assert.equal(decisionText(h.store.decide(approvalId!, 'approve', 'telegram')), EN);
+    assert.equal(plain(decisionText(h.store.decide(approvalId!, 'approve', 'telegram'))), EN);
     assert.deepEqual(h.store.decide(approvalId!, 'reject', 'telegram'), { decision: 'reject' });
     h.store.decide(approvalId!, 'reject', 'telegram');
     assert.deepEqual(told, [pkg]);
