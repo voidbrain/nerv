@@ -64,9 +64,12 @@ export type CodingJobAgentRunner = ((
   /** F-216-T01: each message of the runner's own event stream (the Agent SDK's), for the job's typed actions. */
   onMessage?: (message: unknown) => void,
 ) => Promise<CodingJobAgentOutput>) & {
-  /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
+  /** B-387-T02: why the runner would refuse to start now (a cap, or B-556 a Windows base), asked before the worktree is made. */
   refusal?: () => string | undefined;
 };
+
+/** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
+export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
@@ -1649,7 +1652,7 @@ export async function runCodingJobInWorktree(
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
-  // B-387-T02: a job the runner refuses (the API-credit cap) leaves no worktree or branch behind.
+  // B-387-T02: a job the runner refuses (see `refusal`) leaves no worktree or branch behind.
   const refused = runner.refusal?.();
   if (refused)
     return {

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-545-T03",
+  "parent": "B-545",
+  "title": "On a phone, say that a queue with no batch is paused or stopped",
+  "goal": "On a phone, say that a queue with no batch is paused or stopped",
+  "status": "planned",
+  "acceptance": [
+    "At 390 px the line over the River also names a paused or stopped queue with no batch drawn, in the words the wide window's head uses, queues with the same state named once together, plural in both languages; a browser test fails first, Italian and English, axe clean",
+    "The check that a queue is beyond the plan's own (`queue > this.lanes()`, a what-if's added queue) sits inside `queueState` in web/src/river-view.ts, so its three callers share it (review of B-545-T02)"
+  ],
+  "dependsOn": [
+    "B-545-T02"
+  ],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/workshop-river-queue-feedback.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-221-T04",
+      "kind": "distinct",
+      "why": "F-221-T04 adds buttons to the River and the graph; B-545-T03 adds a word to the phone's line"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-565",
+  "kind": "bug",
+  "title": "The coding job view shows secrets in the diff, the rendered docs and the file names",
+  "priority": "P1",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

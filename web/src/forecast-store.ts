@@ -1,3 +1,4 @@
+import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
 import { Service, inject, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
@@ -75,6 +76,8 @@ export class ForecastStore {
    * sets them when it reads the job list. None: every landed step counts for Claude.
    */
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  /** F-241-T08: whether the last read of that list answered: with no list, nobody can be said to be on a step. */
+  readonly jobsRead = signal(false);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
@@ -85,11 +88,21 @@ export class ForecastStore {
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
 
+  /** F-259-T03: the models each runner's provider lists, as the service answered; none: the names in the code. */
+  private readonly modelLists = signal<ModelLists>({});
+
   constructor() {
+    provideModelLists(() => this.modelLists());
     void this.load();
   }
 
   private async load(): Promise<void> {
+    void this.session
+      .request('models/lists')
+      .then((r) => this.modelLists.set(r as ModelLists))
+      .catch(() => {
+        /* not read: the forms offer the models named in the code */
+      });
     void this.session
       .request('live-index/queues-ran')
       .then((r) => this.queuesRan.set(Math.max(1, Number((r as { average?: unknown }).average) || 1)))
