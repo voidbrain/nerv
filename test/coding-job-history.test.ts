@@ -155,7 +155,7 @@ describe('F-216-T06: a finished job keeps its actions after a restart', () => {
 
     const again = open(path);
     try {
-      assert.deepEqual(await jobsOf(again.store), [{ ...entry, past: true }]);
+      assert.deepEqual(await jobsOf(again.store), [entry]);
       assert.deepEqual(await streamOf(again.store, jobId), seen);
       assert.match(seen.words, /running with \[redacted\]\nperché/);
       assert.ok(seen.ended);
@@ -318,10 +318,7 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     const again = open(path);
     try {
       const { runs } = await runsOf(again.store);
-      assert.deepEqual(
-        runs,
-        before.runs.map((r) => ({ ...r, past: true })),
-      );
+      assert.deepEqual(runs, before.runs);
       assert.deepEqual(
         runs.map((r) => [r.jobId, r.result]),
         [
@@ -437,6 +434,43 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
+  it('F-216-T11: a failed or stopped job can be tried again: what it was started with, on its own page only', async () => {
+    const path = newDb();
+    let stop = () => {};
+    const s = open(path, async (_w, _say, signal) => {
+      stop();
+      if (signal.aborted) return {};
+      throw new Error('broke');
+    });
+    const one = async (store: Store, id: string) => (await runsOf(store, `?run=${id}`)).runs[0]!;
+    const failed = await s.ran({ model: 'opus', stepId: 'F-001-T01', prompt: 'Sort the list.' });
+    const again = { repoId: 'sample', agent: 'claude', model: 'opus', stepId: 'F-001-T01', prompt: 'Sort the list.' };
+    assert.deepEqual((await one(s.store, failed)).retry, again);
+    assert.ok(!(await runsOf(s.store)).runs.some((r) => r.retry), 'not in the list');
+    // A run that was asked for changes tries the whole job again, not the change alone.
+    const sortie = s.store.ledger.openSortie('owner', 'x', 'trusted');
+    const { runId } = s.store.codingJobs!.followUp({ jobId: failed, prompt: 'Only the names.' }, sortie);
+    await s.store.codingJobs!.settled(runId);
+    assert.deepEqual((await one(s.store, runId)).retry, again);
+    const steps = await s.ran({ prompt: 'Two parts.', steps: ['First.', 'Then.'] });
+    assert.deepEqual((await one(s.store, steps)).retry?.steps, ['First.', 'Then.']);
+    // Never a secret, nor more than one request holds: then the job cannot be tried again.
+    for (const prompt of ['Use ghp_inventedINVENTED0123456789ABCD.', 'x'.repeat(8000)])
+      assert.equal((await one(s.store, await s.ran({ prompt }))).retry, undefined);
+    assert.ok(!holds(path, 'ghp_invented'));
+    stop = () => void s.store.codingJobs!.stop(s.store.codingJobs!.list()[0]!.jobId);
+    assert.equal((await one(s.store, await s.ran())).retry?.prompt, 'p');
+    s.store.close();
+    // Also after a restart; a finished job has nothing to try again.
+    const later = open(path);
+    try {
+      assert.deepEqual((await one(later.store, failed)).retry, again);
+      assert.equal((await one(later.store, await later.ran())).retry, undefined);
+    } finally {
+      later.store.close();
+    }
+  });
+
   it('Stop names its run: the page of an ended run never stops the follow-up that runs now', async () => {
     let waiting = false;
     const s = open(newDb(), async (_w, _say, signal) => {
@@ -547,22 +581,6 @@ describe('F-216-T08: one row a run, with what it came to', () => {
       );
     } finally {
       s.store.close();
-    }
-  });
-
-  it('a job from before this start says so, for what NERV cannot do with it now', async () => {
-    const path = newDb();
-    const first = open(path);
-    await first.ran();
-    assert.equal((await jobsOf(first.store))[0]!.past, undefined);
-    assert.equal((await runsOf(first.store)).runs[0]!.past, undefined);
-    first.store.close();
-    const again = open(path);
-    try {
-      assert.equal((await jobsOf(again.store))[0]!.past, true);
-      assert.equal((await runsOf(again.store)).runs[0]!.past, true);
-    } finally {
-      again.store.close();
     }
   });
 
