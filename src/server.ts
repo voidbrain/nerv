@@ -993,13 +993,19 @@ export function makeServer(
           usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
         );
       } else if (path === '/api/queues/controls') {
-        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
+        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: owner session; the admin token
+        // only pauses and stops).
         if (url.search) throw new Error('Unknown queue controls query.');
         if (!store.queueControls || !store.queueControl) {
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        if (req.method === 'GET') reply(200, { controls: store.queueControls(), spend: store.queueSpend?.() ?? [] });
+        if (req.method === 'GET')
+          reply(200, {
+            controls: store.queueControls(),
+            spend: store.queueSpend?.() ?? [],
+            credit: store.creditLimits?.() ?? null,
+          });
         else if (req.method === 'POST') {
           const b = await body(req, 200);
           const action = b.action;
@@ -1009,10 +1015,18 @@ export function makeServer(
             !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
             throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+          // F-268-T03: a queue's approval outlives Pause and Stop, so Resume starts work with no card, as a Save does.
+          if (root && action === 'resume') {
+            reply(403, {
+              error: 'Not resumed: press Resume on the page or the phone; the admin token only pauses and stops.',
+            });
+            return;
+          }
           reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });
         } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
-        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
+        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST). NERV freezes
+        // the same batch by itself, and a paused or unsaved queue still starts nothing, so the token gains nothing here.
         if (url.search) throw new Error('Unknown next batch query.');
         if (!store.queueNext) {
           reply(404, { error: 'Queue state unavailable.' });
@@ -1021,9 +1035,13 @@ export function makeServer(
         reply(200, await store.queueNext(Number(path.split('/')[3])));
       } else if (/^\/api\/queues\/(nights|\d{1,2}\/(night|drafts|confirm))$/.test(path)) {
         // F-170-T15: night queues (a numbered queue marked night): its settings, its drafts (Run at night, Remove) and
-        // Confirm batch; every change needs the admin token or an owner session.
+        // Confirm batch; every change needs an owner session: on a saved queue they choose what starts with no card.
         if (!store.queues) {
           reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        if (root && req.method !== 'GET') {
+          reply(403, { error: 'Night queues are changed on the page or the phone, not with the admin token.' });
           return;
         }
         const queues = store.queues();

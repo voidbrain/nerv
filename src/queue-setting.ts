@@ -23,6 +23,8 @@ export interface QueueTerms {
   until: string | null;
   /** The steps the queue's run starts; null: no count. */
   steps: number | null;
+  /** The queue's own total cap on the API credit, in dollars; null: none. */
+  capUsd: number | null;
 }
 
 /** A Save, checked: these four keys and nothing else, so a body cannot name who sent it. Its queues and runs are checked with the settings. */
@@ -66,6 +68,7 @@ export function queueTerms(
     model: runner === 'opencode-local' ? (localModel ?? 'default') : model,
     until: run?.until && 'at' in run.until ? new Date(run.until.at).toISOString() : null,
     steps: run?.until && 'steps' in run.until ? run.until.steps : null,
+    capUsd: run?.capUsd ?? null,
   };
 }
 
@@ -85,15 +88,18 @@ export interface QueueSetAction {
   steps?: number;
   /** The base it was saved on; null where none is configured. */
   base: string | null;
-  /** The use limit of one job, and of a day on the API credit, in dollars, as they were at the Save. */
-  jobUsd: number;
-  dayUsd: number;
+  /** The dollar limits that apply to that runner, as they were at the Save: one job's, and a day's on the API credit. */
+  jobUsd: number | null;
+  dayUsd: number | null;
+  /** The queue's own total cap; null: this Save took it away. */
+  capUsd?: number | null;
 }
 
 /** queue.set's arguments, checked. */
 export function parseQueueSet(value: Record<string, unknown>): QueueSetAction {
   const v = value;
-  const keys = ['queue', 'runner', 'model', 'until', 'steps', 'base', 'jobUsd', 'dayUsd'];
+  const keys = ['queue', 'runner', 'model', 'until', 'steps', 'base', 'jobUsd', 'dayUsd', 'capUsd'];
+  const usd = (n: unknown) => n === null || typeof n === 'number';
   if (
     Object.keys(v).some((k) => !keys.includes(k)) ||
     !Number.isInteger(v.queue) ||
@@ -107,10 +113,11 @@ export function parseQueueSet(value: Record<string, unknown>): QueueSetAction {
     (v.until !== undefined && (typeof v.until !== 'string' || Number.isNaN(Date.parse(v.until)))) ||
     (v.steps !== undefined && (!Number.isInteger(v.steps) || (v.steps as number) < 1)) ||
     (v.base !== null && typeof v.base !== 'string') ||
-    typeof v.jobUsd !== 'number' ||
-    typeof v.dayUsd !== 'number'
+    !usd(v.jobUsd) ||
+    !usd(v.dayUsd) ||
+    (v.capUsd !== undefined && !usd(v.capUsd))
   )
-    throw new Error('queue.set takes queue, runner, model, until, steps, base, jobUsd and dayUsd.');
+    throw new Error('queue.set takes queue, runner, model, until, steps, base, jobUsd, dayUsd and capUsd.');
   return v as unknown as QueueSetAction;
 }
 
@@ -119,10 +126,28 @@ export function queuesSetText(set: readonly QueueSetAction[], language: 'en' | '
   const it = language === 'it';
   const list = set
     .map((s) => {
-      const end = s.steps
-        ? ` (${s.steps} ${it ? (s.steps === 1 ? 'passo' : 'passi') : s.steps === 1 ? 'step' : 'steps'})`
-        : '';
-      return `${queueName(s.queue)}: ${s.runner}${s.model === 'default' ? '' : ` ${s.model}`}${end}`;
+      const limits = [
+        ...(s.steps
+          ? [`${s.steps} ${it ? (s.steps === 1 ? 'passo' : 'passi') : s.steps === 1 ? 'step' : 'steps'}`]
+          : []),
+        ...(s.dayUsd === null
+          ? []
+          : [
+              it
+                ? `al massimo $${s.dayUsd.toFixed(2)} al giorno sul credito API`
+                : `at most $${s.dayUsd.toFixed(2)} a day on the API credit`,
+            ]),
+        ...(typeof s.capUsd === 'number'
+          ? [
+              it
+                ? `al massimo $${s.capUsd.toFixed(2)} per questa coda`
+                : `at most $${s.capUsd.toFixed(2)} for this queue`,
+            ]
+          : s.capUsd === null
+            ? [it ? 'non ha più un tetto suo' : 'no longer a cap of its own']
+            : []),
+      ];
+      return `${queueName(s.queue)}: ${s.runner}${s.model === 'default' ? '' : ` ${s.model}`}${limits.length ? ` (${limits.join(', ')})` : ''}`;
     })
     .join(', ');
   const many = set.length > 1;

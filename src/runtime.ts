@@ -2097,6 +2097,10 @@ export class Runtime implements StoreApi {
       spentSince: (asOf) => spend.spentSince(asOf),
     };
   }
+  creditLimits(): { jobUsd: number; dayUsd: number } {
+    const { jobUsd, dayUsd } = (this.home ? readConfig(this.home).apiCredit : undefined) ?? DEFAULT_API_CREDIT_CAPS;
+    return { jobUsd, dayUsd };
+  }
   /** F-213-T06: what each capped queue's current claude-sdk run has spent against its cap (as the runner counts it). */
   queueSpend(): { queue: number; usd: number }[] {
     this.orderDrafts();
