@@ -110,13 +110,6 @@ export class CompareError extends Error {
   }
 }
 
-/** Only a project of the owner's configuration (codingRepos), by its id. */
-export function compareProject(repos: readonly AllowedCodingRepo[], id: string): AllowedCodingRepo {
-  const repo = repos.find((r) => r.id === id);
-  if (!repo) throw new CompareError(404, 'NERV has no project with that id.');
-  return repo;
-}
-
 /** No range, reflog, option or path: `refs/heads/` goes before it, and git still resolves it to a commit. */
 const BRANCH = /^(?![-./])(?!.*(?:\.\.|\/\/|@\{))[\p{L}\p{N}._/+@#=,%!-]{1,200}$/u;
 const COMMIT = /^[0-9a-f]{7,64}$/;

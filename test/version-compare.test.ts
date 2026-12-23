@@ -55,6 +55,8 @@ function project() {
   // No upkeep in the background, which would write while a folder is removed.
   git(repo, 'config', 'maintenance.auto', 'false');
   git(repo, 'config', 'gc.auto', '0');
+  // Git for Windows turns line endings unless told not to.
+  git(repo, 'config', 'core.autocrlf', 'false');
   writeFileSync(join(repo, 'index.ts'), 'one\ntwo\nthree\n');
   writeFileSync(join(repo, 'old name.txt'), lines(20));
   writeFileSync(join(repo, 'gone.txt'), 'bye\n');

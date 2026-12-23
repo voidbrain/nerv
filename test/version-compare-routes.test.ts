@@ -23,6 +23,7 @@ function project() {
   git('config', 'user.name', 'Test');
   git('config', 'commit.gpgSign', 'false');
   git('config', 'maintenance.auto', 'false');
+  git('config', 'core.autocrlf', 'false');
   writeFileSync(join(repo, 'index.ts'), 'one\n');
   git('add', '-A');
   git('commit', '-qm', 'start');
