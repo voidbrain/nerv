@@ -494,7 +494,7 @@ const checkProof = (id, task) => {
         for (const k of ['pr', 'train'])
           if (e[k] !== undefined && !(Number.isSafeInteger(e[k]) && e[k] > 0))
             proofProblems.push(`${at} ${k} is a PR number`);
-        if (e.commit !== undefined && !/^[0-9a-f]{7,40}$/.test(e.commit))
+        if (e.commit !== undefined && !(typeof e.commit === 'string' && /^[0-9a-f]{7,40}$/.test(e.commit)))
           proofProblems.push(`${at} commit is a commit id`);
       }
       if (e.link !== undefined && (!filled(e.link) || /\s/.test(e.link)))

@@ -26,7 +26,7 @@ Read in the repositories' `origin/main` and in this Mac's launchd files on 2026-
 
 **The id** is 2 to 20 small letters and digits, starting with a letter; no dash, so `com.voidbrain.fpvbuddy-mcp` (FPVBuddy's live tools service) or `~/.nerv-app` can never be an app. `nerv`, `coordinator` and `agent` are reserved, and so are `node`, `dyld`, `openssl` and `ssl`: their variables (`NODE_OPTIONS`) would steer the program itself. Registration also refuses an id when:
 
-- another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`, in the spellings NERV knows (capitals, a relative path, character codes, split by comments). A file made odd on purpose can still hide it (F-265-T13). A file that NERV cannot read, that defines words of its own or that leaves a comment open is listed for the owner as not checked;
+- another launchd file (in `~/Library/LaunchAgents`, `/Library/LaunchAgents` or `/Library/LaunchDaemons`) has its label, or runs, works or logs in `~/.<id>`, in the spellings NERV knows (capitals, a relative path, character codes, split by comments). A file that NERV cannot read or that has anything but plain tags, comments and CDATA (words of its own, an open comment, a processing instruction), or that is not XML in UTF-8, is listed for the owner as not checked;
 - the label is loaded in launchd from another file than the app's own;
 - `~/.<id>` is, holds or lies inside NERV's data home or its install folder;
 - it is a name whose folder other programs use: `ssh`, `gnupg`, `aws`, `config`, `cache`, `claude`, `codex`, `docker`, `npm`, `git`. An app's installer also refuses a `~/.<id>` that exists and is not its own.
@@ -219,7 +219,7 @@ It does not prove that:
 - the last change was saved: that is the app's promise on SIGTERM, tested in its own project;
 - it stays off: an always-on app comes back at the next login, and its card says so after a Stop.
 
-**Idle stop.** Once a minute, for on-demand apps in the state Running only: stop when `lastUse` is older than the app's time (30 minutes unless the owner set another) and `busy` is false. If health does not answer, or `lastUse` is in the future, the app is left running. The time comes from the app, so a NERV restart changes nothing. After the Mac slept, the first check only looks and the next one may stop, so a visible page can ping first.
+**Idle stop.** Once a minute, for on-demand apps in the state Running only: stop when `lastUse` is older than the app's time (30 minutes unless the owner set another) and `busy` is false. If health does not answer, or `lastUse` is in the future, the app is left running. The time comes from the app, so a NERV restart changes nothing. After the Mac slept, the first check only looks and the next one may stop, so a visible page can ping first; so does the first check after NERV starts. More than 90 seconds between two checks, or a clock set back, counts as a sleep. The minute's check asks each such app's health and nothing else; only when that says unused does NERV take the lock, prove the state Running and ask again. `nerv apps idle <id> <minutes>|always` sets the time, 3 to 1440 minutes, and `apps.json` with another number is not read: a visible page reports once a minute, so three minutes leave room for a lost report. A stop that fails is tried again each minute and logged once, until its reason changes or the app is used again. An app that is always on takes none, because macOS starts it at every login.
 
 ## Update
 
@@ -278,7 +278,7 @@ Each file is changed by one step at a time. "Then" waits for the step before to 
 | 2, then | **T04** start, stop, the lock | `src/apps-launchd.ts`, `src/apps-lock.ts`, `test/apps-start.test.ts` | `src/apps-api.ts` (`POST /api/apps/<id>/start` and `/stop`), `src/apps-state.ts` and `src/app-row.ts` (a start that failed, and the app's own log), `src/apps.ts` and `src/apps-cli.ts` (one shared log line), `src/cli.ts` (the same line) |
 | 2, beside T04 | **T10** jobs cannot reach the apps | `test/apps-job-ports.test.ts` | `src/apps.ts` (the ports), `src/egress-proxy.ts`, `src/eva-runner.ts`, `src/coding-agents.ts` (Codex) |
 | 3, then | **T05** the page | `web/src/apps-page.ts`, `test/apps-page.browser.mjs` | `web/src/app.ts` (route), `web/src/dashboard/shell.ts` (link), `web/src/i18n.ts`, `docs/STYLE-GUIDE.md` |
-| 3, beside T05 | **T06** idle stop | `src/apps-idle.ts`, `test/apps-idle.test.ts` | `src/apps-cli.ts` (`nerv apps idle <id> <minutes>\|always`), `src/cli.ts` (starts and ends the timer with the service) |
+| 3, beside T05 | **T06** idle stop | `src/apps-idle.ts`, `test/apps-idle.test.ts` | `src/apps-cli.ts` (`nerv apps idle <id> <minutes>\|always`), `src/apps-launchd.ts` (the idle stop's own conditions), `src/cli.ts` (starts and ends the timer with the service) |
 | 4, then | **T07** Update | `src/apps-update.ts`, `test/apps-update.test.ts` | `src/apps-api.ts` (`/update`, `/back`), `src/apps-cli.ts` (the job's own entry), `web/src/apps-page.ts`, `web/src/i18n.ts` |
 
 - Registrations, fingerprints and idle times live in `apps.json` in NERV's home (mode 0600), not in `config.json`: `src/config.ts` and `src/runtime.ts` stay untouched. A file that cannot be read starts nothing and says so.
