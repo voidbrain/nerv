@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { ChangeExplanations, explainChange } from '../src/change-explain.ts';
-import { stepGoal } from '../src/coding-job-runner.ts';
 import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
 import { selectRoute, type Ask } from '../src/model.ts';
 import { makeServer } from '../src/server.ts';
+import { stepGoal } from '../src/step-file.ts';
 import { Store } from '../src/store.ts';
 
 const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';

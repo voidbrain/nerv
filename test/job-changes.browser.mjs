@@ -48,6 +48,11 @@ const WORDS = {
     pr: '#9001 · open',
     checks: ['test: passed', 'browser: failed', 'package: running'],
     approve: 'Approve the PR',
+    explain: ['Explain all changes', 'Explain'],
+    writing: 'The local model is writing…',
+    by: "Written by a local model (invented-7b), from this change and the step's goal. It can be wrong: the code below is what counts.",
+    left: 'Not read, because too large or without text: docs/reminders.png, package-lock.json.',
+    slow: 'The local model did not answer in time. Try again',
   },
   it: {
     tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
@@ -69,10 +74,16 @@ const WORDS = {
     pr: '#9001 · aperta',
     checks: ['test: superato', 'browser: non riuscito', 'package: in corso'],
     approve: 'Approva la PR',
+    explain: ['Spiega tutte le modifiche', 'Spiega'],
+    writing: 'Il modello locale sta scrivendo…',
+    by: 'Scritto da un modello locale (invented-7b), da questa modifica e dallo scopo del passo. Può sbagliare: conta il codice qui sotto.',
+    left: 'Non letti, perché troppo grandi o senza testo: docs/reminders.png, package-lock.json.',
+    slow: 'Il modello locale non ha risposto in tempo. Riprova',
   },
 };
 const lines = (n, word) => Array.from({ length: n }, (_, i) => `${word} ${i + 1};\n`).join('');
 const BEFORE = {
+  'docs/work/tasks/F-900-T02.json': JSON.stringify({ title: 'Sort the reminders by due day' }),
   'docs/reminders.md': '# Reminders\n\nReminders keep the order they were made in.\n',
   'docs/reminders.png': Buffer.alloc(14 * 1024),
   'package-lock.json': 'a'.repeat(300_000),
@@ -160,6 +171,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     });
     const graph = { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] };
     const find = (id) => findCodingJob(allow, id);
+    // F-216-T13: the model's answers, each when the test lets it go.
+    const asked = [];
+    const SAID = 'Reminders are now sorted by due day.\n\nWhy: the step asks for it. <b>Not bold</b>';
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', graph }),
       codingJobView: async (id) => {
@@ -170,6 +184,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const job = find(id);
         return job && readCodingJobChanges(job);
       },
+      explainCodingJob: (id, input) => new Promise((answer) => asked.push({ id, input, answer })),
       codingJobFile: async (id, head, n) => {
         const job = find(id);
         return job && readCodingJobFile(job, head, n);
@@ -311,7 +326,36 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The + and − beside changed lines are letters of the editor's own font; without it they are squares.
           await until(`[...document.fonts].some((f) => f.family.includes('codicon') && f.status === 'loaded')`, 10000);
           await fits('a file open');
+
+          // F-216-T13: Explain, on a press only: the file's answer above its code, all changes' above the list.
+          assert.equal(asked.length, 0, 'no model before a press');
+          const told = (sel) => text(`${sel} > [data-testid="jc-explained"]`);
+          const one = `${file(sort)} .bar bx-button button`;
+          assert.equal(await evaluate(text(one)), W.explain[1]);
+          await press(one);
+          await until(`${told(file(sort))} === ${JSON.stringify(W.writing)}`, 10000);
+          assert.equal(await evaluate(`document.querySelector(${JSON.stringify(one)}).disabled`), true);
+          const { answer, input } = asked.pop();
+          assert.deepEqual({ ...input, head: '' }, { head: '', file: sort, language });
+          answer({ state: 'failed', reason: 'slow' });
+          await until(`${told(file(sort))} === ${JSON.stringify(W.slow)}`, 10000);
+          await press(`${file(sort)} > [data-testid="jc-explained"] button`);
+          await until(`${told(file(sort))} === ${JSON.stringify(W.writing)}`, 10000);
+          const ready = { state: 'ready', text: SAID, model: 'invented-7b', goal: true };
+          asked.pop().answer({ ...ready, left: [] });
+          const said = SAID.replace(/\s+/g, ' ');
+          await until(`${told(file(sort))} === ${JSON.stringify(`${said} ${W.by}`)}`, 10000);
+          await fits('a file explained');
           await shot('changes');
+          const all = `${li} [data-testid="jc-explain-all"] button`;
+          assert.equal(await evaluate(text(all)), W.explain[0]);
+          await press(all);
+          await until(`${told(`${li} nerv-job-changes`)} === ${JSON.stringify(W.writing)}`, 10000);
+          const every = asked.pop();
+          assert.equal('file' in every.input, false);
+          every.answer({ ...ready, left: ['docs/reminders.png', 'package-lock.json'] });
+          await until(`${told(`${li} nerv-job-changes`)} === ${JSON.stringify(`${said} ${W.left} ${W.by}`)}`, 10000);
+          await fits('all explained');
 
           // One text alone; the choice holds for the next file that has it.
           await press(`${file(sort)} [role=tab]:nth-child(${views.length - 1})`);

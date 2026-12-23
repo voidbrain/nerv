@@ -209,6 +209,8 @@ import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
+import { ChangeExplanations, explainChange } from './change-explain.ts';
+import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -1897,6 +1899,14 @@ export class Runtime implements StoreApi {
   async codingJobChanges(jobId: string) {
     const job = this.codingJob(jobId);
     return job && readCodingJobChanges(job);
+  }
+  private readonly changeExplanations = new ChangeExplanations();
+  async explainCodingJob(jobId: string, input: unknown) {
+    const job = this.codingJob(jobId);
+    if (!job) return undefined;
+    const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
+    const from = { job, goal: stepGoal(job.repoPath, run?.stepId), ask: (ask: Ask) => this.ask(ask) };
+    return explainChange(from, input, this.changeExplanations);
   }
   async codingJobFile(jobId: string, head: string, n: number) {
     const job = this.codingJob(jobId);
