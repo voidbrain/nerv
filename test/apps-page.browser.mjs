@@ -145,6 +145,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       assert.equal(await evaluate(small), 0);
       const chalk = (await boxes())[1];
       assert.ok(chalk.h >= 80 && chalk.h <= 110, `${chalk.h} px high on the phone`);
+      // The chat with Misato names this page, not the Dashboard.
+      await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+      await until(`/ ${language === 'it' ? 'App' : 'Apps'}$/.test(${text('nerv-workshop-chat .bx-chat-context')})`, 10000);
       assert.deepEqual(errors, []);
     });
   });

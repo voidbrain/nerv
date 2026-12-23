@@ -690,6 +690,7 @@ test('F-265-T07: a record that cannot be read registers nothing, and the way out
   const list = join(m.place.home, 'apps.json');
   const before = readFileSync(list, 'utf8');
   await assert.rejects(add(m), (e: Error) => e.message.includes(record) && /move .* away/.test(e.message));
+  await assert.rejects(runApps(['remove', 'standin'], terminal(m)), (e: Error) => e.message.includes(record));
   assert.equal(readFileSync(list, 'utf8'), before);
   renameSync(record, `${record}.old`);
   await add(m);
