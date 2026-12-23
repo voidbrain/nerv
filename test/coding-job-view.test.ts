@@ -267,6 +267,10 @@ describe('F-090-T11 coding job view data', () => {
       'first lines of keys': key.repeat(size / key.length),
       'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
       'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
+      'backslashes in a key': key + '\\'.repeat(size),
+      'escaped line ends in a key': `${key}${'\\\\\\n'.repeat(size / 4)}!`,
+      'marks in a key': `${key}${'*#+'.repeat(size / 3)}!`,
+      'empty lines in a key': key + '\n'.repeat(size),
     };
     for (const [name, text] of Object.entries(shapes)) {
       const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];
