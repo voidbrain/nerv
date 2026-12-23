@@ -107,6 +107,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${tile('needs')}.querySelector('strong')?.textContent.trim() === '2'`, 15000);
           assert.equal((await store.approvals(20)).length, 2);
 
+          // B-599: right after a decision, and while the cards have just moved, no key counts.
+          await until(`!${panel}.querySelector('[aria-keyshortcuts=r]').disabled`, 10000);
+          await new Promise((done) => setTimeout(done, 1000));
           // r twice on the focused memory card removes both facts.
           await evaluate(`${panel}.querySelector('[data-card]').focus()`);
           await press(page, 'r');
