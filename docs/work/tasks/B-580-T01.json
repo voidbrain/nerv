@@ -4,7 +4,7 @@
   "parent": "B-580",
   "title": "Add the startup test group to .harness.json",
   "goal": "A change to what the nervous process opens at start runs the start-up tables test, and no change gets fewer checks than before",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/verification-policy.test.mjs: a change of src/model-usage.ts, src/store.ts or src/nervous-process.ts selects test/startup-tables.test.ts, and src/lanes.ts and src/store-sorties.ts still ask for the full suite"
   ],
