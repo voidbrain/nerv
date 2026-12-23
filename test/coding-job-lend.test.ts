@@ -522,6 +522,55 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
     assert.equal(existsSync(t.gitDir), false);
   });
 
+  it('counts what a file takes on the disk, 4 KiB at least, before it copies and while it does', unixOnly, async () => {
+    const GiB = 1024 * 1024 * 1024;
+    // With two tiny ones beside the two big ones the limit is reached exactly; by their bytes alone it never is.
+    for (const [tiny, grows] of [
+      [3, false],
+      [2, true],
+    ] as const) {
+      const t = await lend();
+      const at = (name: string) => join(t.gitDir, 'objects', 'ab', name);
+      const last = '9'.repeat(38);
+      rmSync(at(OBJECT));
+      const objects = join(t.gitDir, 'objects');
+      const before = readdirSync(objects, { recursive: true }).filter((f) =>
+        lstatSync(join(objects, String(f))).isFile(),
+      );
+      const sizes: [string, number][] = [
+        [OBJECT, GiB],
+        ['a'.repeat(38), GiB - 4096 * (2 + before.length)],
+        [last, 1],
+        ...Array.from({ length: tiny - 1 }, (_, i): [string, number] => [String(i).repeat(38), 1]),
+      ];
+      for (const [name, size] of sizes) {
+        rmSync(at(name), { force: true });
+        writeFileSync(at(name), '');
+        truncateSync(at(name), size);
+      }
+      let grown = false;
+      const realOpen = fs.openSync as (...args: unknown[]) => number;
+      mock.method(fs, 'openSync', (...args: unknown[]) => {
+        // Only the job's file, not the copy NERV makes of it ('wx').
+        if (grows && !grown && String(args[0]).endsWith(`/${last}`) && args[1] !== 'wx') {
+          grown = true;
+          truncateSync(at(last), 4097);
+        }
+        return realOpen(...args);
+      });
+      // Nothing of the two big ones is really copied.
+      const realRead = fs.readSync as (...args: unknown[]) => number;
+      mock.method(fs, 'readSync', (...args: unknown[]) => (args[3] === 1024 * 1024 ? 0 : realRead(...args)));
+      syncBuiltinESMExports();
+      assert.throws(() => t.giveBack(), /objects are larger than .* together/i);
+      assert.equal(grown, grows);
+      if (!grows) assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
+      assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
+      mock.restoreAll();
+      syncBuiltinESMExports();
+    }
+  });
+
   it('hands in an ordinary job commit', unixOnly, async () => {
     const t = await lend();
     rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
