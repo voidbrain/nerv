@@ -1,0 +1,269 @@
+// @ts-check
+// F-216-T10: one coding job at /coding/jobs/<id> in Chrome (run `npm run build` first), in English and Italian: what it
+// came to on top and the job panel below; a finished job with its merged PR, a failed one on API credit, one that runs
+// and then ends, one from before NERV kept a history, and an unknown id; 1440 and 390 px, axe clean. Invented jobs
+// only. With JOB_PAGE_SHOTS=<folder> it keeps a picture of each, to lay beside docs/design/F-216/job-page-1440.png,
+// job-page-failed-1440.png and job-page-390.png.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { CodingAgentError } from '../src/coding-job.ts';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const NO_FINDINGS = { violations: [], undecided: [] };
+const SHOTS = process.env.JOB_PAGE_SHOTS;
+const DONE = 'Reminders are listed by due day, the soonest first; those with no day come last. A test covers both.';
+const WHY = 'The build stops on a type error, and two tests fail.';
+const PR = 'https://github.com/example/nerv/pull/9001';
+const WORDS = {
+  en: {
+    finished: 'Finished',
+    failed: 'Failed',
+    running: 'Running',
+    pr: 'PR #9001, merged',
+    prFact: /^PR #9001 merged \d+ \w+ \d\d:\d\d$/,
+    facts: ['Tests 212 passed none failed', 'Files changed 5 +37 −5'],
+    cost: ['Cost Subscription 96k tokens · Claude', 'Cost 96k tokens Claude subscription'],
+    by: 'Started by You by hand',
+    failedFacts: ['PR none NERV opened none', 'Tests 2 failed 12 passed'],
+    failedCost: 'Cost $0.84 412k tokens · API credit',
+    queue: 'Started by Queue 2',
+    older: 'Older job: tests, files changed, tokens and cost were not kept.',
+    notKept: 'Tests not kept',
+    unknown: 'NERV does not know this job.',
+    back: '← Coding jobs',
+  },
+  it: {
+    finished: 'Finito',
+    failed: 'Fallito',
+    running: 'In corso',
+    pr: 'PR #9001, unita',
+    prFact: /^PR #9001 unita \d+ \w+ \d\d:\d\d$/,
+    facts: ['Test 212 superati nessuno fallito', 'File modificati 5 +37 −5'],
+    cost: ['Costo Abbonamento 96k token · Claude', 'Costo 96k token abbonamento Claude'],
+    by: 'Avviato da Te a mano',
+    failedFacts: ['PR nessuna NERV non ne ha aperte', 'Test 2 falliti 12 superati'],
+    failedCost: 'Costo $0.84 412k token · credito API',
+    queue: 'Avviato da Coda 2',
+    older: 'Lavoro vecchio: test, file modificati, token e costo non sono stati conservati.',
+    notKept: 'Test non conservato',
+    unknown: 'NERV non conosce questo lavoro.',
+    back: '← Lavori di codice',
+  },
+};
+
+let n = 0;
+/** One call and its answer, as claude streams them. */
+const call = (name, input, output = 'ok', isError = false) => {
+  const id = `call-${++n}`;
+  return [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } },
+    {
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: id, content: output, is_error: isError }] },
+    },
+  ];
+};
+const edit = (file_path) => call('Edit', { file_path, old_string: 'a', new_string: 'b' });
+const FINISHED = [
+  ...Array.from({ length: 12 }, (_, i) => call('Read', { file_path: `src/part-${i}.ts` }, 'x')).flat(),
+  ...edit('src/reminders/sort.ts'),
+  ...call('Bash', { command: 'npm test' }, 'ℹ pass 212\nℹ fail 0'),
+  ...call('Bash', { command: 'git commit -m "Sort the reminders by due day"' }),
+];
+const FAILED = [
+  ...edit('src/calendar.ts'),
+  ...call('Bash', { command: 'npm test' }, 'ℹ pass 12\nℹ fail 2\n✖ failing tests:\n✖ week 1 (1ms)\n  expected 1', true),
+  ...call('Bash', { command: 'npm run build' }, 'dates.ts:48:11 - error TS2322\nFound 1 error.', true),
+];
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`a coding job has a page of its own, its result on top (${language})`, { timeout: 240000 }, async () => {
+    const W = WORDS[language];
+    const root = mkdtempSync(join(tmpdir(), 'nerv-job-page-'));
+    const web = join(root, 'web');
+    cpSync(resolve('dist/web/browser'), web, { recursive: true });
+    const git = (cwd, ...args) =>
+      execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args]);
+    const repos = [
+      { id: 'nerv', step: 'F-900-T02', title: 'Sort the reminders by due day' },
+      { id: 'bricks', step: 'F-901-T04', title: 'Week numbers in the calendar' },
+    ].map(({ id, step, title }) => {
+      const localPath = join(root, id);
+      mkdirSync(join(localPath, 'docs/work/tasks'), { recursive: true });
+      writeFileSync(join(localPath, `docs/work/tasks/${step}.json`), JSON.stringify({ title }));
+      writeFileSync(join(localPath, 'f0.txt'), 'old\n'.repeat(5));
+      git(localPath, 'init', '-q', '-b', 'main');
+      git(localPath, 'add', '.');
+      git(localPath, 'commit', '-qm', 'a');
+      return { id, localPath, defaultBranch: 'main' };
+    });
+    const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
+    let finish = () => {};
+    const finished = new Promise((done) => (finish = () => done(undefined)));
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => repos,
+      runnerFor: (agent) => async (worktree, prompt, _s, _onOutput, onMessage) => {
+        if (agent === 'claude-sdk') {
+          for (const m of FAILED) onMessage?.(m);
+          throw new CodingAgentError(WHY, { tokens: 412_300, costUsd: 0.84 });
+        }
+        if (prompt.includes('invented-wait')) {
+          onMessage?.(edit('a.ts')[0]);
+          await finished;
+          return { testPassed: true, testSummary: 'All good.', tokens: 1000, costUsd: 0 };
+        }
+        for (let i = 0; i < 5; i++) writeFileSync(join(worktree, `f${i}.txt`), 'new\n'.repeat(i ? 8 : 5));
+        git(worktree, 'add', '.');
+        git(worktree, 'commit', '-qm', 'work');
+        for (const m of FINISHED) onMessage?.(m);
+        return { testPassed: true, testSummary: DONE, tokens: 96_000, costUsd: 0 };
+      },
+      notify: () => {},
+    });
+    store.codingJobs = jobs;
+    const graph = { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] };
+    Object.assign(store, { liveIndexGraph: () => ({ state: 'ready', graph }), codingJobView: () => undefined });
+    const token = 'p'.repeat(32);
+    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const claude = { repoId: 'nerv', agent: 'claude', model: 'opus', prompt: 'p', stepId: 'F-900-T02' };
+      const done = jobs.start(/** @type {any} */ (claude), sortie).jobId;
+      await jobs.settled(done);
+      store.watchPr(PR);
+      store.jobPrOpened(`coding/${done}`, PR);
+      store.prThreads.record('example/nerv#9001', {
+        state: 'MERGED',
+        mergeable: '',
+        reviewDecision: '',
+        statusCheckRollup: [],
+      });
+      const sdk = { repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: 'p' };
+      const failed = jobs.start(
+        /** @type {any} */ ({ ...sdk, stepId: 'F-901-T04', onBehalfOf: 'queue 2' }),
+        sortie,
+      ).jobId;
+      await jobs.settled(failed)?.catch(() => {});
+      store.db.exec(
+        "INSERT INTO coding_runs(run_id, job_id, repo_id, agent, started, ended, state, result, older) VALUES('job-01d01d00', 'job-01d01d00', 'nerv', 'claude', '2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z', 'completed', 'finished', 1)",
+      );
+      const text = (sel) =>
+        `(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '').replace(/\\s+/g, ' ').trim()`;
+      const facts = `[...document.querySelectorAll('nerv-job-page .fact')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim())`;
+      const came = '[data-testid="jg-came"]';
+      await browser(async ({ page, evaluate, until, errors }) => {
+        for (const width of [1440, 390]) {
+          const wide = width === 1440;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: wide ? 900 : 844,
+            deviceScaleFactor: 2,
+            mobile: !wide,
+          });
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          let code = `#code=${login.code}`;
+          const open = async (id) => {
+            await page('Page.navigate', { url: 'about:blank' });
+            await page('Page.navigate', { url: `${origin}/coding/jobs/${id}${code}` });
+            code = '';
+          };
+          const check = async (name) => {
+            assert.ok(
+              await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+              `no sideways scroll at ${width} px: ${name}`,
+            );
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(await evaluate(axeRun('nerv-job-page')), NO_FINDINGS, `axe at ${width} px: ${name}`);
+            if (!SHOTS) return;
+            mkdirSync(SHOTS, { recursive: true });
+            const { cssContentSize: size } = await page('Page.getLayoutMetrics');
+            const shot = await page('Page.captureScreenshot', {
+              format: 'png',
+              captureBeyondViewport: true,
+              clip: { x: 0, y: 0, width, height: size.height, scale: 1 },
+            });
+            writeFileSync(join(SHOTS, `built-${name}-${width}-${language}.png`), Buffer.from(shot.data, 'base64'));
+          };
+
+          await open(done);
+          await until(`${text('nerv-job-panel .title')} === '𖣂 NERV F-900-T02'`, 60000);
+          await until(`document.querySelectorAll('nerv-job-page bx-timeline-item').length >= 4`, 20000);
+          assert.equal(await evaluate(text('nerv-job-panel .state')), W.finished);
+          assert.equal(await evaluate(text('[data-testid="jg-pr"]')), W.pr);
+          assert.equal(await evaluate(`document.querySelector('[data-testid="jg-pr"]').href`), PR);
+          assert.equal(await evaluate(text(`${came} .detail`)), DONE);
+          assert.equal(await evaluate(text('nerv-job-page .back')), W.back);
+          const seen = await evaluate(facts);
+          assert.match(seen[0], W.prFact);
+          assert.deepEqual(seen.slice(1, 3), W.facts);
+          assert.deepEqual(seen.slice(4), [W.cost[wide ? 0 : 1], W.by]);
+          assert.equal(await evaluate(`!!document.querySelector('nerv-job-panel .toggle')`), false, 'nothing to fold');
+          assert.ok(
+            await evaluate(
+              `document.querySelector('${came}').getBoundingClientRect().top < document.querySelector('nerv-job-page bx-tabs').getBoundingClientRect().top`,
+            ),
+            'the result stands above the panel',
+          );
+          await check('job-page');
+
+          await open(failed);
+          await until(`${text('nerv-job-panel .state')} === ${JSON.stringify(W.failed)}`, 30000);
+          await until(`document.querySelectorAll('nerv-job-page bx-timeline-item').length >= 3`, 20000);
+          assert.ok((await evaluate(text(`${came} .detail`))).includes(WHY));
+          const bad = await evaluate(facts);
+          assert.deepEqual(bad.slice(0, 2), W.failedFacts);
+          assert.deepEqual(bad.slice(4), [W.failedCost, W.queue]);
+          await check('job-page-failed');
+
+          await open('job-01d01d00');
+          await until(`${text(came)}.includes(${JSON.stringify(W.older)})`, 30000);
+          assert.equal((await evaluate(facts))[1], W.notKept);
+          await check('job-page-old');
+
+          await open('job-ffffffff');
+          await until(`${text('nerv-job-page [role=status]')} === ${JSON.stringify(W.unknown)}`, 30000);
+          await check('job-page-unknown');
+
+          if (wide) {
+            // The list leads to the page; a job that runs has no result until it ends, then it comes by itself.
+            const { jobId } = jobs.start(/** @type {any} */ ({ ...claude, prompt: 'invented-wait' }), sortie);
+            await evaluate(`document.querySelector('nerv-job-page .back a').click()`);
+            const link = `li[data-job="${jobId}"] .title a`;
+            await until(`!!document.querySelector('${link}')`, 20000);
+            await evaluate(`document.querySelector('${link}').click()`);
+            await until(`${text('nerv-job-page nerv-job-panel .state')} === ${JSON.stringify(W.running)}`, 20000);
+            assert.equal(await evaluate('location.pathname'), `/coding/jobs/${jobId}`);
+            assert.equal(await evaluate(`!!document.querySelector('${came}')`), false);
+            finish();
+            await until(`${text(`${came} .detail`)} === 'All good.'`, 20000);
+          }
+        }
+        assert.deepEqual(errors, []);
+      });
+    } finally {
+      finish();
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
