@@ -322,3 +322,19 @@ Now matching: the head row (with the owner's B-381 view tabs), the past by train
 | Run, Planned, Unplanned titles | 14 px through an interim rule | F-181-T54 after 🧱 Bricks:F-033-T46 |
 | Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
 | Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
+
+## Built against the mock (2026-12-23)
+
+Main 5d698efaa and F-181-T45's change, on the 🧱 Bricks next build NERV pins; the mock suite's fixture, dark theme, built on the left, the approved mock on the right. The landing area, the compact bands and the right column have later approved drawings: [matrix-1440.png](river-v2/matrix-1440.png), [compact-1440.png](river-v2/compact-1440.png), [river-phone.png](river-v2/river-phone.png).
+
+![1440 px, English, every card open](river-v2/side-by-side-2026-12-23-t45-en-dark-1440.png)
+
+Done since 2026-12-21: cards of two lines, band heads whole, each queue's next waiting band and the rail's day line in the first screen, the owner's face on an owner step's card. Differences left, mock → built:
+
+| Zone | What is left | Step |
+|---|---|---|
+| First screen | The pool's head is below the fold at 1440 × 1036 when a queue has several waiting batches; at 390 × 667 the first band starts 16 px under the fold | F-181-T56 (owner's decision) |
+| Cards | A card's hours are not on its second line; an opened waiting band has "10 steps · 10 h" on a second line | F-181-T58 (owner) |
+| Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
+| Right column | One dock of panels, as panels-default-1440.png | F-261-T01 |
+| Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
