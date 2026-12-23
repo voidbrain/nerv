@@ -81,6 +81,15 @@ test('F-130-T31 join: the EVA cages beat on, and a pilot is renamed on its card'
       assert.match(await text('eva-01'), /EVA-01 Bounded.*1 active.*ada job-1 · S-1 RUNNING/i);
       assert.match(await text('eva-00'), /EVA-00 Shadow.*idle.*Empty · no active instances/i);
 
+      // The build has no pictures of the units: each cage shows its drawn mark, never an empty frame.
+      assert.equal(
+        await evaluate(
+          `[...document.querySelectorAll('nerv-eva-cages-panel .unit')].filter((u) => u.querySelector('svg').getBoundingClientRect().width > 30 && u.querySelector('path:last-child').getBBox().width > 0 && getComputedStyle(u.querySelector('img')).visibility === 'hidden').length`,
+        ),
+        4,
+        'four marks',
+      );
+
       if (process.env.SHOTS) {
         const clip = JSON.parse(
           await evaluate(

@@ -99,6 +99,34 @@ const WORDS = {
   },
 } as const;
 
+/** The digit of each unit, five rows of three cells, as the old page drew them. */
+const DIGITS: Record<Cage['id'], string> = {
+  'eva-00': '111101101101111',
+  'eva-01': '010110010010111',
+  'eva-02': '111001111100111',
+  'eva-03': '111001111001111',
+};
+
+/**
+ * The unit's mark on a 24 by 16 grid, as SVG paths: a mirrored pattern of its own and its digit over it, cell for cell
+ * the old page's placeholder(). The page colours them.
+ */
+export function unitMark(id: Cage['id']): { pattern: string; digit: string } {
+  const cell = (x: number, y: number, size = 1) => `M${x} ${y}h${size}v${size}h-${size}z`;
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  let pattern = '';
+  for (let y = 1; y < 15; y++)
+    for (let x = 1; x < 12; x++) {
+      h = (h * 1103515245 + 12345) >>> 0;
+      if ((h >> 16) & 1) pattern += cell(x, y) + cell(23 - x, y);
+    }
+  const digit = [...DIGITS[id]]
+    .map((on, i) => (on === '1' ? cell(9 + (i % 3) * 2, 3 + Math.floor(i / 3) * 2, 2) : ''))
+    .join('');
+  return { pattern, digit };
+}
+
 /** The panel's words, with its title in the Eva voice or the plain one. */
 export function cagesWords(language: CagesLanguage, eva: boolean) {
   const w = WORDS[language];

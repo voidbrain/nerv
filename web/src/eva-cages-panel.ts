@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxAvatar, BxBadge, BxHeartbeatTrace } from '@voidbrain/bricks/components';
+import { BxBadge, BxHeartbeatTrace } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
-import { cagesView, cagesWords, type EvaInstancesSnapshot } from '../../src/eva-cages-view.ts';
+import { cagesView, cagesWords, unitMark, type Cage, type EvaInstancesSnapshot } from '../../src/eva-cages-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -13,11 +13,12 @@ const POLL_MS = 10_000;
  * F-130-T31: the EVA cages on /full, moved from the old dashboard: the four classes of GET /api/eva/instances with
  * their heartbeat (faster while a job runs, flat with no machine online), the jobs in each, and the machines with their
  * slots. B-144: a poll that brings the same answer changes nothing in the page, so no picture reloads and no heartbeat
- * restarts. Under Eva each cage shows its unit's picture where the owner has one, else its initials.
+ * restarts. Under Eva each cage shows its unit's picture where the owner has one, else the unit's drawn mark. No Bricks
+ * part draws that mark: it is the old page's own (unitMark).
  */
 @Component({
   selector: 'nerv-eva-cages-panel',
-  imports: [BxAvatar, BxBadge, BxHeartbeatTrace, Panel],
+  imports: [BxBadge, BxHeartbeatTrace, Panel],
   template: `
     <nerv-panel [heading]="w().title" headingId="dash-cages" id="cages">
       <span panel-meta class="meta" data-testid="ec-sub">{{ read() ? view().summary : '' }}</span>
@@ -30,9 +31,16 @@ const POLL_MS = 10_000;
             <section class="cage" [attr.data-eva]="c.id" [attr.aria-label]="c.name + ' · ' + c.label">
               <p class="head">
                 @if (eva()) {
-                  <bx-avatar [name]="c.name" [src]="'dashboard/assets/eva/' + c.id + '.png'" size="md" [pixelated]="true" [decorative]="true" />
+                  @let mark = marks[c.id];
+                  <span class="unit" aria-hidden="true" [style.color]="colour(c.id)">
+                    <svg viewBox="0 0 24 16" shape-rendering="crispEdges">
+                      <path class="pattern" [attr.d]="mark.pattern" />
+                      <path [attr.d]="mark.digit" />
+                    </svg>
+                    <img alt="" [src]="'dashboard/assets/eva/' + c.id + '.png'" [class.there]="pictures().has(c.id)" (load)="arrived(c.id)" />
+                  </span>
                 }
-                <strong [style.color]="'var(--' + c.id.replace('-', '') + ')'">{{ c.name }}</strong>
+                <strong [style.color]="colour(c.id)">{{ c.name }}</strong>
                 <span class="meta">{{ c.label }}</span>
               </p>
               <bx-heartbeat-trace
@@ -88,9 +96,6 @@ const POLL_MS = 10_000;
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-surface-sunken: var(--bg);
-      --bx-avatar-bg: var(--bg);
-      --bx-avatar-fg: var(--text);
-      --bx-avatar-border: var(--border);
     }
     p {
       margin: 0;
@@ -134,6 +139,29 @@ const POLL_MS = 10_000;
       background: var(--panel2);
       overflow-wrap: anywhere;
     }
+    .unit {
+      position: relative;
+      flex: none;
+      width: 48px;
+      height: 32px;
+      background: var(--bg);
+      border: 1px solid currentColor;
+    }
+    .unit svg,
+    .unit img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      fill: currentColor;
+      image-rendering: pixelated;
+    }
+    .unit .pattern {
+      opacity: 0.28;
+    }
+    .unit img:not(.there) {
+      visibility: hidden;
+    }
     /* The state under the line: the moving sweep passes beside the line, never over words. */
     bx-heartbeat-trace {
       display: grid;
@@ -167,6 +195,14 @@ export class EvaCagesPanel {
   private readonly body = signal<EvaInstancesSnapshot | null>(null, { equal: sameValue });
   protected readonly read = signal(false);
   protected readonly failure = signal('');
+  protected readonly marks = {
+    'eva-00': unitMark('eva-00'),
+    'eva-01': unitMark('eva-01'),
+    'eva-02': unitMark('eva-02'),
+    'eva-03': unitMark('eva-03'),
+  };
+  /** The units whose picture loaded: the owner may add them, the build has none. */
+  protected readonly pictures = signal<ReadonlySet<string>>(new Set());
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly w = computed(() => cagesWords(this.language.lang(), this.eva()));
   protected readonly view = computed(() => cagesView(this.body(), this.language.lang()));
@@ -175,6 +211,13 @@ export class EvaCagesPanel {
     void this.load();
     const poll = setInterval(() => void this.load(), POLL_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(poll));
+  }
+
+  protected colour(id: Cage['id']): string {
+    return `var(--${id.replace('-', '')})`;
+  }
+  protected arrived(id: Cage['id']): void {
+    this.pictures.update((ids) => new Set([...ids, id]));
   }
 
   private async load(): Promise<void> {
