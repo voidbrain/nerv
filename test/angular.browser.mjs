@@ -583,6 +583,23 @@ test(
             null,
             'an inbox row on screen for a moment is not read',
           );
+          // A row on screen in a hidden tab is not read either.
+          const visibility = (state) =>
+            evaluate(
+              `Object.defineProperty(document,'visibilityState',{configurable:true,value:'${state}'});document.dispatchEvent(new Event('visibilitychange'))`,
+            );
+          await visibility('hidden');
+          await evaluate(`${row}.scrollIntoView()`);
+          await new Promise((done) => setTimeout(done, 1200));
+          assert.equal(
+            store.inbox().find((d) => d.reminder_id === delivered.id)?.read_at ?? null,
+            null,
+            'an inbox row in a hidden tab is not read',
+          );
+          await evaluate('scrollTo(0,0)');
+          await new Promise((done) => setTimeout(done, 200));
+          await visibility('visible');
+          await evaluate('delete document.visibilityState');
           await evaluate('window.restoreFetch()');
         }
         await evaluate(`document.querySelector('header button').click()`);
