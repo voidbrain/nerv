@@ -201,7 +201,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         ),
         false,
       );
-      await evaluate(`document.querySelector('${row} [data-testid="cj-open-pr"]').click()`);
+      await evaluate(`document.querySelector('${row} [data-testid="cj-open-pr"] button').click()`);
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
@@ -212,7 +212,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       await evaluate(
         `(() => { const t = document.querySelector('${row} [data-testid="cj-change-text"]'); t.value = 'rename the helper'; })()`,
       );
-      await evaluate(`document.querySelector('${row} [data-testid="cj-ask-changes"]').click()`);
+      await evaluate(`document.querySelector('${row} [data-testid="cj-ask-changes"] button').click()`);
       await until(`!!document.querySelector('${row} [data-testid="cj-act-note"]')`, 5000);
       await new Promise((r) => setTimeout(r, 300));
       assert.ok(pendingTools().includes('coding.followup_job'));
@@ -224,7 +224,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       await evaluate(`document.querySelector('${row} .toggle button').click()`);
       await until(`!!document.querySelector('${row} [data-testid="cj-approve"]')`, 10000);
       assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /#7/);
-      await evaluate(`document.querySelector('${row} [data-testid="cj-approve"]').click()`);
+      await evaluate(`document.querySelector('${row} [data-testid="cj-approve"] button').click()`);
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
