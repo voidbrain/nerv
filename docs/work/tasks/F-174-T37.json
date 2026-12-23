@@ -2,15 +2,16 @@
   "version": 1,
   "id": "F-174-T37",
   "parent": "F-174",
-  "title": "Owner: two questions, on unregistered projects and dropped files",
-  "goal": "Owner: two questions, on unregistered projects and dropped files",
-  "status": "planned",
+  "title": "Owner: the seven Coding pictures, and five questions",
+  "goal": "Owner: the seven Coding pictures, and five questions",
+  "status": "closed",
   "acceptance": [
     "Pictures: done. The owner, 2026-12-23 in chat: \"seven Coding pictures ok\", for coding-selection, -selection-compare, -agents-talk, -second-screen, -open, -drop and -page-active (each -1440.png, in ~/Downloads/coding/)",
     "Question 1: done. The owner, 2026-12-23 in chat: \"yes, always my press on Connect for now\"",
     "Question 2: done, against the recommendation. The owner, 2026-12-23 in chat: \"show screen yes\": a connected agent may read the other's screen",
     "Question 3: done. The owner, 2026-12-23 in chat: \"ok\" to a stop after 10 messages, with one press of theirs for 10 more",
-    "Still open: questions 4 and 5, asked one at a time; they are at the end of docs/decisions/coding-context-and-windows.md, each with a recommendation. Question 4 holds F-174-T47 (and T48 to T50 behind it), 5 holds T50",
+    "Question 4: done. The owner, 2026-12-23 in chat: \"yes, those rules are right\": in a project NERV does not know, save and commit in that folder, also on its main branch; a push to its main branch asks first; force-push is always refused",
+    "Question 5: done. The owner, 2026-12-23 in chat: \"ok\": a file dropped on the editor opens read-only; only a drop on a folder copies it there, as in coding-drop-1440.png. It replaces their words of 2026-12-15 (\"but if dragged in file viewer can upload\")",
     "The answers and their dates go into that note, F-174's Notes and the steps they change; a step whose questions are answered no longer waits for this one"
   ],
   "dependsOn": [],
@@ -34,7 +35,7 @@
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
     "agentHours": 0,
-    "ownerHours": 0.5,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -47,5 +48,5 @@
   "areas": [
     "coding-agents"
   ],
-  "ownerLink": "docs/decisions/coding-context-and-windows.md#open-questions-for-the-owner"
+  "ownerLink": "docs/decisions/coding-context-and-windows.md#owner-answers"
 }

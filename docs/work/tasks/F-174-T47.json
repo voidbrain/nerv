@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-23 about 00:47 in chat: \"code page is not only for backlog jobs. we already can explore folders. would open .. (local, remote, url?) be useful? a drop zone for files ?\"",
-    "Picture: coding-open-1440.png. The owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). The built page is compared with the picture side by side. Condition: question 4 of docs/decisions/coding-context-and-windows.md answered first (F-174-T37)",
+    "Picture: coding-open-1440.png. The owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). The built page is compared with the picture side by side.",
+    "The owner, 2026-12-23 in chat: \"yes, those rules are right\" (F-174-T37, question 4): in a project NERV does not know, the editor saves and Git commits in that folder, also on its main branch; a push to its main branch asks the owner each time; force-push is always refused. Which branch is the main one comes from the remote; if it is unknown, every push asks. NERV's registered projects keep branch and PR. Tests for each, on both kinds of project",
     "Where the steps assume a registered repository is listed in docs/decisions/coding-context-and-windows.md section 4. A folder the owner opened counts there like one, for terminals, agent buttons, tree, editor, Git and compare (F-174-T32 and T33, not on main yet)",
     "Coding jobs, queues, landing and PR state still need a registered repository; the page says so instead of failing. Opening a project never registers it",
     "Only a Git folder under home that the owner picks; links are resolved first. Refused: NERV's data folder, ~/.nerv-app, the folders jobs may not read. NERV's registered primary checkouts stay read-only. A folder without Git opens read-only",
@@ -18,8 +19,7 @@
     "F-174-T12",
     "F-174-T13",
     "F-174-T15",
-    "F-174-T16",
-    "F-174-T37"
+    "F-174-T16"
   ],
   "resources": [
     "src/**",
