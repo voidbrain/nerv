@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-589",
+  "kind": "bug",
+  "title": "A healthy update ends uncertain when a busy NERV misses the last look",
+  "priority": "P1",
+  "opened": "2026-12-23",
+  "reviewed": "2026-12-23"
+}
