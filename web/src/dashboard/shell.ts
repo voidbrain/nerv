@@ -319,11 +319,11 @@ function wideScreen() {
           @for (tile of tiles(); track tile.key) {
             @if (tile.target) {
               <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key" (click)="reach(tile.target)">
-                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+                <bx-stat [label]="tileLabel(tile.key)" [value]="tile.value" [detail]="tile.detail" />
               </a>
             } @else {
               <div class="glance-tile" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
-                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+                <bx-stat [label]="tileLabel(tile.key)" [value]="tile.value" [detail]="tile.detail" />
               </div>
             }
           }
@@ -664,7 +664,10 @@ export class DashboardShell {
   protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
-  protected readonly TILE_LABEL = TILE_LABEL;
+  /** Under Eva Health keeps the old page's name for it. */
+  protected tileLabel(key: GlanceTile['key']): string {
+    return this.t()[key === 'health' && this.evaOld() ? 'glStuck' : TILE_LABEL[key]];
+  }
   private readonly usage = inject(ModelUsage);
   /** F-130-T06: the sortie whose plan the detail shows. */
   protected readonly picked = signal<string | null>(null);

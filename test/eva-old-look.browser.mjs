@@ -85,6 +85,7 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['reject', '.apcard .btn.danger', '.nd-btn.nd-danger', PART],
   ['chat field', '.chat input', 'nerv-comms-panel bx-composer input', PART],
   ['send', '.chat button[type=submit]', 'nerv-comms-panel bx-composer bx-button button', PART],
+  ['mark as read', '#btn-seen', 'nerv-away-panel bx-button button', ['font-size', 'padding']],
   ['new conversation', '#chat-new', 'nerv-comms-panel .fresh', PART],
   ['debrief text', '#away > .small', 'nerv-away-panel .aw-summary', TEXT],
   ['health row', '#health .health-row', 'nerv-health-panel .row dt', [...TEXT, 'line-height']],
@@ -195,7 +196,7 @@ test(
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
           await until(
-            `!!document.querySelector('.so-row') && document.querySelectorAll('.nd-card').length === 2 && !!document.querySelector('nerv-comms-panel bx-composer input') && !!document.querySelector('nerv-settings-panel input[type=number]')`,
+            `!!document.querySelector('.so-row') && document.querySelectorAll('.nd-card').length === 2 && !!document.querySelector('nerv-comms-panel bx-composer input') && !!document.querySelector('nerv-settings-panel input[type=number]') && !!document.querySelector('nerv-health-panel [data-row=update]')`,
             30000,
           );
         };
@@ -269,7 +270,12 @@ test(
             else
               for (const p of props)
                 // The old light badge's contrast is 3.8: the new one is darker on purpose, and axe checks it below.
-                if (was[p] !== now[p] && !(mode === 'light' && part === 'sortie badge' && p === 'color'))
+                if (
+                  was[p] !== now[p] &&
+                  !(mode === 'light' && part === 'sortie badge' && p === 'color') &&
+                  // So is the violet of the MAGI's small title: lighter in dark mode, for its contrast (F-130-T07).
+                  !(mode === 'dark' && part === 'MAGI title' && p === 'color')
+                )
                   found.push(`${mode} · ${part} · ${p}: old ${was[p]}, new ${now[p]}`);
           }
           // The words and marks of the old card, Debrief and Settings (coordinator 2026-12-23).
@@ -391,6 +397,14 @@ test(
           ),
           8,
           'the tiles stand 8 px under the header',
+        );
+
+        assert.equal(
+          await evaluate(
+            `(() => { const a = document.querySelector('nerv-settings-panel [data-field=mode]').getBoundingClientRect(), b = document.querySelector('[data-testid=st-pair]').getBoundingClientRect(); return a.right <= b.left || a.bottom <= b.top || b.bottom <= a.top; })()`,
+          ),
+          true,
+          'no field over Pair a device',
         );
 
         // Simple keeps its own look.

@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner: \"old dashboard eva orange must be same as old\". Under Eva only: each line of the trace on one row with its small pixel portrait, time and speaker, coloured by its kind; the filters in the title bar; the old title; the portrait beside the field",
     "A long line wraps under its own text; the log keeps its live region, its focus and what is typed when the theme changes; reply checklists still work",
-    "Simple is unchanged; test/eva-old-look.browser.mjs compares the parts, failing first; pictures old beside new at 1440 and 390 px, dark and light"
+    "Simple is unchanged; test/eva-old-look.browser.mjs compares the parts, failing first; pictures old beside new at 1440 and 390 px, dark and light",
+    "Under Eva the line over the header also says this base, the other bases, the recent sorties and when the page last read (it has the connection now); a sortie's row says its channel and cost where the service knows them, nothing where it does not"
   ],
   "dependsOn": [
     "B-405-T01"
@@ -16,7 +17,9 @@
   "resources": [
     "web/src/comms-panel.ts",
     "web/src/eva-dashboard.css",
-    "test/eva-old-look.browser.mjs"
+    "test/eva-old-look.browser.mjs",
+    "web/src/dashboard/shell.ts",
+    "web/src/sorties-panel.ts"
   ],
   "capabilities": [
     "bounded-edit"

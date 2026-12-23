@@ -242,6 +242,9 @@ import { PixelMark } from './pixel-mark.ts';
     .sephirah .kanji {
       font-size: 10px;
     }
+    [lang='ja'] {
+      white-space: nowrap;
+    }
     [lang='he'] {
       letter-spacing: 0;
     }
@@ -312,7 +315,8 @@ import { PixelMark } from './pixel-mark.ts';
       }
     }
 
-    /* The MAGI at the heart of the tree, in their own violet frame whatever their state. */
+    /* The MAGI at the heart of the tree, in their own frame whatever their state: violet only in dark orange, as on the old
+       page; in the other looks eva-dashboard.css gives it the accent. */
     .system {
       box-sizing: border-box;
       justify-self: center;

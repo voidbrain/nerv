@@ -4,7 +4,7 @@
   "parent": "B-405",
   "title": "Under Eva the full dashboard has the old page's three columns",
   "goal": "The same parts in the same columns as the old page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23: \"the old page has three columns on a wide screen: same, for eva theme at least\". Under Eva, above 1200 px: three columns 3.2, 6 and 3.6 wide as on the old page, each scrolling by itself; up to 1200 px two, the middle one on top; up to 720 px one",
     "Left: Needs you, Sorties, Coming up, agenda (batteries when Home has landed); middle: Sephirot, plan detail, Comms, live index, running agents; right: Debrief, Health, Settings, push, Models, usage, modules, Bases, EVA cages, Pilots, Tools, Skills, Lilith",

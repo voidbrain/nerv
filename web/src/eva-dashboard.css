@@ -48,7 +48,7 @@
   }
   /* Silent, the update prompt takes no space (it stays in the page: it is a live region). */
   & main > nerv-update-prompt:not(:has(.open)) {
-    margin-bottom: -8px;
+    position: absolute;
   }
   /* The old LIVE line over the header: the connection, the links and the language, which the old header did not have. */
   & > .eva-live {
@@ -148,10 +148,21 @@
     text-align: right;
   }
   & .clock .chrome-btn {
-    margin: -5px 0 -5px 4px;
+    margin-left: 4px;
   }
   & .clock > span {
     display: block;
+  }
+  /* The MAGI's frame is violet in dark orange only (sephirot-tree.ts). */
+  &:not([data-bx-mode='dark'][data-bx-accent='orange']) nerv-sephirot-tree {
+    & .system {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+      box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    & .title b {
+      color: var(--accent);
+    }
   }
   & .clock b {
     color: var(--title);
@@ -170,7 +181,27 @@
   & .glance-tile bx-stat {
     height: 100%;
   }
+  /* The next Bricks' theme eva has these sizes itself (0.41): the tiles', buttons' and log's rules can go with it. */
+  & .glance-tile .bx-stat-label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  & .glance-tile .bx-stat-value {
+    letter-spacing: 0.04em;
+  }
+  & .nerv-panel bx-button button {
+    padding: 4px 8px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  & nerv-away-panel .nerv-panel bx-button button {
+    min-height: 24px;
+    padding: 2px 6px;
+    font-size: 10px;
+  }
   & .glance-tile .bx-stat-detail {
+    font-size: 10px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -387,7 +418,8 @@
   }
   & .so-state[data-state='failed'] {
     background: color-mix(in srgb, var(--danger) 18%, transparent);
-    color: var(--danger);
+    /* The old one has a contrast of 4.4 in dark mode. */
+    color: color-mix(in srgb, var(--danger) 88%, var(--text));
   }
   & .so-state[data-state='active'] {
     background: color-mix(in srgb, var(--info) 18%, transparent);
@@ -486,6 +518,9 @@
     --bx-log-bg: var(--panel2);
     font-size: 10px;
     line-height: 1.5;
+  }
+  & nerv-comms-panel bx-message-log bx-message :is(div, p, span, time, strong, b) {
+    font-size: 10px;
   }
 }
 
@@ -603,6 +638,9 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
 }
 
 @media (max-width: 850px), (pointer: coarse) {
+  .dash.eva-old nerv-settings-panel .nerv-panel .cols {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  }
   .dash.eva-old .nerv-panel :is(.so-search, select, input:not([type='checkbox'], [type='radio'])),
   .dash.eva-old :is(.dash-head, .eva-live) select {
     font-size: var(--control-font);
@@ -617,6 +655,19 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
   }
   .dash.eva-old .dash-title b {
     font-size: 13px;
+  }
+}
+@media (max-width: 500px) {
+  .dash.eva-old nerv-sephirot-tree {
+    margin-inline: -8px;
+  }
+}
+@media (max-width: 360px) {
+  .dash.eva-old .dash-title {
+    min-width: 0;
+  }
+  .dash.eva-old .dash-title b {
+    white-space: normal;
   }
 }
 

@@ -120,6 +120,7 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
         true,
         'the page itself has nothing to scroll',
       );
+      await until(`document.querySelectorAll('.board > .col[role=region]').length === 3`, 5000);
       const names = await evaluate(
         `[...document.querySelectorAll('.board > .col')].map((c) => [c.getAttribute('role'), c.getAttribute('aria-label'), c.tabIndex])`,
       );

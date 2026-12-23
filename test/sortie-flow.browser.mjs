@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+import { SEPHIROT_TEXT, AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 test('F-130-T07 join: a picked sortie lights the way it took', { timeout: 180000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-flow-web-'));
@@ -164,9 +164,9 @@ test('F-130-T07 join: a picked sortie lights the way it took', { timeout: 180000
       );
       assert.equal(await evaluate(`${flow}.querySelectorAll('.mseat svg').length`), 3);
       await evaluate(AXE_SOURCE);
-      // Text over a seat's polygon is measured apart: axe leaves it undecided.
+      // Text over a seat's polygon, or cut by the column it scrolls in, is measured apart: axe leaves it undecided.
       assert.deepEqual(
-        await evaluate(axeRun('nerv-sortie-flow', { '.mseat': 'measured with textContrast below' })),
+        await evaluate(axeRun('nerv-sortie-flow', SEPHIROT_TEXT)),
         { violations: [], undecided: [] },
         'axe, Eva',
       );
