@@ -18,6 +18,19 @@ test(
     const river = await riverMock({ language: 'en', clock: CLOCK });
     try {
       await browser(async (b) => {
+        // F-181-T56: on a small phone (390x667) the River starts, down to its now line, in the first screen.
+        await b.page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 667,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await river.open(b);
+        await b.until(`!!document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]')`, 10000);
+        await b.until(
+          `document.querySelector('[data-testid="wg-river"] .bx-rv-now').getBoundingClientRect().bottom <= innerHeight`,
+          5000,
+        );
         for (const height of [844, 1600]) {
           await b.page('Emulation.setDeviceMetricsOverride', {
             width: 390,

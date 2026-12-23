@@ -4,7 +4,7 @@
   "parent": "B-326",
   "title": "Plan column calendar: readable day cells and Planned rows, no wasted space",
   "goal": "Plan column calendar: readable day cells and Planned rows, no wasted space",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner screenshot 2026-12-11 (~18:40): \"calendar too, i know will be fixed but 3 scrollbars? a lot of space wasted.\"",
     "Found in the code on 2026-12-11: the plan column (F-181-T13, web/src/plan-column.ts) draws bx-calendar in its planner look (🧱 Bricks:F-033-T10); in a 320 px column a week of square cells is about 40 px wide, and a compact chip prints its start and label (\"Owner session\"), cut to \"O.\" (🧱 Bricks:B-039). The Planned list rows end \"Owner session · 11 Dec 19:00 · 30 min · pl...\"",
@@ -14,7 +14,8 @@
     "2026-12-12 (Queue A batch 44), skipped, a Bricks gap: on 🧱 Bricks 0.27.0 (B-044) web/src/plan-column.ts passing each session's and night's {start, end} (tried, with a browser test that every planner chip names its time and nothing is cut) still leaves axe undecided on the night chips' time in the River's 320 px plan column ('partially obscured by another element', night-2026-12-12 and night-2026-12-13, test/workshop-river.browser.mjs's whole-river axe pass); B-044-T01's time-alone rule does not reach this chip. Recorded as 🧱 Bricks:B-044-T02 (bricks#288); the change and its test were reverted before the batch PR",
     "2026-12-16 (Queue QA9, branch queue/qa9-1216), skipped, needs an owner decision: 🧱 Bricks:B-044-T02 closed as decided, not fixed (owner \"b\": session and night chips stay side by side, overlap accepted). Tried on Bricks 0.34.0: web/src/plan-column.ts passing each session's and night's {start, end} (calSessions, calNights) with a River browser test that every day-cell chip shows its start time and icon and no word is cut. It failed in Italian and English: in the River's 320 px plan column every chip's .bx-cal-chip-time is display:none, because Bricks' planner shows the icon alone in a chip under 3em (calendar.ts container rule), so no chip names its time. Change and test reverted. Owner question, in plain words: \"In the River's narrow plan column each day shows its session and night as icons only (no time fits). Is icon-only fine there (then this step's check drops the time), or should the chips show their time, which needs a Bricks change (stack them, or a wider column)?\"",
     "Owner 2026-12-16 in chat: \"B-326-T01 a\" — at 320 px the plan column chips show the icon only (Bricks hides the time under 3em); the time stays in the chip's accessible name and tooltip.",
-    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisites met: 🧱 Bricks:B-039-T01 closed and shipped in Bricks 0.25.0, Bricks:B-044-T01 closed and shipped in v0.27.0, Bricks:B-044-T02 closed as decided, not fixed (owner \"b\", 2026-12-15), which the owner's \"B-326-T01 a\" (icon-only chips at 320 px) accepts, so no Bricks change is awaited; NERV pins @voidbrain/bricks ^0.38.0"
+    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisites met: 🧱 Bricks:B-039-T01 closed and shipped in Bricks 0.25.0, Bricks:B-044-T01 closed and shipped in v0.27.0, Bricks:B-044-T02 closed as decided, not fixed (owner \"b\", 2026-12-15), which the owner's \"B-326-T01 a\" (icon-only chips at 320 px) accepts, so no Bricks change is awaited; NERV pins @voidbrain/bricks ^0.38.0",
+    "2026-12-23, Implemented, on the owner's \"a\" of 2026-12-16: a day's night and session are icons with no cut word in the narrow column; web/src/plan-column.ts now passes their start and end, so their name and their hover start with the time, and a wider column shows it. The Planned rows have shown their whole text since F-181-T26. test/workshop-river-panels.browser.mjs, committed failing first, en and it, with the panel's axe pass."
   ],
   "dependsOn": [
     "bricks:B-039-T01",
@@ -23,7 +24,8 @@
   ],
   "resources": [
     "web/src/plan-column.ts",
-    "test/workshop-river.browser.mjs"
+    "test/workshop-river.browser.mjs",
+    "docs/work/tasks/B-326-T01.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -37,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 1
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -67,6 +69,10 @@
     {
       "pr": 2283,
       "note": "externalMet from the 2026-12-21 gap review"
+    },
+    {
+      "pr": 2550,
+      "note": "recorded"
     }
   ],
   "areas": [
