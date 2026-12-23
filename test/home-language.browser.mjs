@@ -70,9 +70,14 @@ test(
         await new Promise((done) => setTimeout(done, 500));
         assert.equal(await evaluate(`document.documentElement.lang`), 'it', 'an old answer does not undo the choice');
         await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-        await page('Page.navigate', { url: 'about:blank' });
-        await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
-        await until(`document.documentElement.lang === 'it' && ${SELECT}?.value === 'it'`, 30000);
+        // B-601: with no language kept on the device, or one the page does not know, the visit reads NERV's.
+        for (const kept of [`removeItem('nerv.language')`, `setItem('nerv.language', 'xx')`]) {
+          await evaluate(`localStorage.${kept}`);
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
+          await until(`document.documentElement.lang === 'it' && ${SELECT}?.value === 'it'`, 30000);
+          assert.equal(await evaluate(`localStorage.getItem('nerv.language')`), 'it', kept);
+        }
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on Home');

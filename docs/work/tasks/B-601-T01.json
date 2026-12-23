@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-601-T01",
+  "parent": "B-601",
+  "title": "Start the page in the language it had last on this device",
+  "goal": "Start the page in the language it had last on this device",
+  "status": "implemented",
+  "acceptance": [
+    "A page opened again on the same device speaks the saved language from its first words, also while the status has not answered; a language changed on another device still wins when the status answers. A browser test fails first",
+    "2026-12-23, Implemented: the page keeps the language it had last on this device (nerv.language in the browser's storage) and starts in it; NERV's status stays the last word. test/language-control.browser.mjs, committed failing first, with the status held back: the page spoke English, now Italian from its first words, and follows a language changed elsewhere once the status answers. The first visit of a new browser still starts in English until NERV answers."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/language.ts",
+    "test/language-control.browser.mjs",
+    "docs/work/records/B-601.md",
+    "docs/work/tasks/B-601-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2555,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
