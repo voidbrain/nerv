@@ -34,7 +34,7 @@ interface Shown {
       @if (explanation(file); as e) {
         <div class="explained" data-testid="jc-explained">
           @if (e.state === 'working') {
-            <p class="by">
+            <p class="by work">
               <bx-spinner [label]="e.writing ? t().jcExplaining : t().jcExplainTurn" />
               <span role="timer">{{ seconds(e.ms) }}</span>
             </p>
@@ -252,6 +252,11 @@ interface Shown {
     .explained p {
       margin: 0 0 4px;
       overflow-wrap: anywhere;
+    }
+    .explained .work {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
     .explained .text {
       white-space: pre-line;

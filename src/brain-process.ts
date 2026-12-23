@@ -144,8 +144,8 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
     route === 'cloud' && m.cloud && cloudBudgetRefusal(m.cloud, accounting.getStore()?.cloudSpend, prices);
   if (refusal) throw new ModelError(refusal);
   const modelName = route === 'local' ? m.local?.model : m.cloud?.model;
-  // F-090-T14: slots of a local model held by coding jobs are taken; all of them held tells the caller at once.
   const call = accounting.getStore()?.call;
+  // F-090-T14: slots of a local model held by coding jobs are taken; all of them held tells the caller at once.
   const held = route === 'local' && modelName ? (accounting.getStore()?.codingLeases?.[modelName] ?? 0) : 0;
   let lease;
   try {

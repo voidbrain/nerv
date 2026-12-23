@@ -360,6 +360,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // F-216-T13: Explain, on a press only: the file's answer above its code, all changes' above the list.
           assert.equal(calls.length, 0, 'no model before a press');
+          // Each width asks anew.
+          kept.answers.clear();
+          kept.runs.clear();
           const told = (sel) => text(`${sel} > [data-testid="jc-explained"]`);
           const one = `${file(sort)} .bar bx-button button`;
           assert.equal(await evaluate(text(one)), W.explain[1]);
@@ -411,6 +414,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           calls[3].answer({ text: SAID, model: 'invented-7b' });
           await until(`${told(`${li} nerv-job-changes`)} === ${JSON.stringify(`${said} ${W.left} ${W.by}`)}`, 10000);
           await fits('all explained');
+          calls.length = 0;
 
           // One text alone; the choice holds for the next file that has it.
           await press(`${file(sort)} [role=tab]:nth-child(${views.length - 1})`);
