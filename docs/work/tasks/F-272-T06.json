@@ -8,15 +8,16 @@
   "acceptance": [
     "Failing tests first: the session finishes its current step, saves and writes its note, and one card per subscription and week asks for the session, its agents, the queues and the keeper jobs together, however many reach the limit",
     "The choices in the owner's order: 1 wait for the reset; 2 hand over to another subscription, named, only one that is signed in and has room (runnersWithRoom, F-221-T02); 3 go on with paid API use within his daily limit (`apiCredit.dayUsd`), with what is left of it; 4 go on with the last 10%. A choice that is not possible now is shown with its reason",
-    "No answer is choice 1: nothing goes on, and nothing changes agent, subscription or payment by itself (F-221-T02)",
+    "No answer starts nothing, also after the week has renewed: the session, its agents, the queues and the keeper jobs of that subscription stay paused and the question stays open, then saying that the week has renewed. Nothing changes agent, subscription or payment by itself (F-221-T02). Tested over the reset and a restart",
     "Only a page or phone session answers, never a chat message, an MCP call or a job; the answer is in the Ledger, holds until the week renews and can be taken back",
-    "This step carries out choices 1 and 4: 1 records the session for the weekly reset (F-272-T04); 4 lifts the weekly hold as Go on anyway does for the five hours, and the five-hour rules still hold",
+    "This step carries out choices 1 and 4: 1, and only when the owner chose it, lets the session wake and the queues go on after the weekly reset (F-272-T04); 4 lifts the weekly hold of F-272-T11 as Go on anyway does for the five hours, and the five-hour rules still hold",
     "The same part of the page as F-268-T08's line, no second one; English and Italian, 1440 and 390 px; browser test; the owner sees the picture before it lands"
   ],
   "dependsOn": [
     "F-272-T03",
     "F-272-T05",
-    "F-268-T08"
+    "F-268-T08",
+    "F-272-T11"
   ],
   "resources": [
     "src/window-hold.ts",

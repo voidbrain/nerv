@@ -14,9 +14,13 @@ together: they use the same subscription.
 | Week | The owner is told once, with the reset day | Finish the step, save, write the note; one card asks him |
 
 The card's choices, in the owner's order: 1 wait for the reset; 2 hand over to another subscription; 3 paid API use inside
-the daily 5 dollars; 4 go on with the last 10%. No answer is choice 1. Never a silent switch (F-221-T02).
+the daily 5 dollars; 4 go on with the last 10%. Never a silent switch (F-221-T02).
+**No answer starts nothing,** also after the week has renewed: everything on that subscription stays paused and the question
+stays open. It goes on after the weekly reset only if the owner chose 1.
 
-Queues and keeper jobs hold at both 90% lines too and follow the same card (owner, 2026-12-24). On a reading that is old or
+Queues and keeper jobs hold at both 90% lines too and follow the same card. This was a line of the coordinator's proposal of
+2026-12-24, to which the owner said "yes, add the four levels and the balancing to the backlog". F-272-T11 builds the weekly
+hold. On a reading that is old or
 missing, the session goes on and says so once.
 
 ## How a paused session starts again
@@ -25,7 +29,8 @@ missing, the session goes on and says so once.
 not go on, NERV sends one message. So NERV never puts a second session on a branch.
 
 1. Pausing: every agent has saved, committed and stopped; the session records the pause and its note, then sets one wake-up
-   in its own window, three minutes after the reset, with the agent program's one-time schedule. Then it does nothing.
+   in its own window, three minutes after the reset, with the agent program's one-time schedule. Then it does nothing. For
+   the week it sets the wake-up only once the owner has chosen to wait, and the pause cannot be taken before his answer.
 2. Waking, or when the owner writes in the window: it first reads the limits. Still over: the pause stays, and it moves to
    the new reset with a new wake-up. Under: it **takes** the pause in NERV, which works once, and goes on with its whole
    conversation. If NERV does not answer, it does not go on, and says so.
@@ -122,6 +127,8 @@ itself: it needs its own pause and wake-up like any other.
 
 - **F-272-T03, T04 (first step):** the pause is taken in one transaction, once, also after a restart of NERV. A pause is
   refused while an agent in the note has not stopped, or work is uncommitted.
+- **F-272-T11, before the card (F-272-T06):** the weekly hold for queues and keeper jobs, with the hold that F-268-T07 uses for
+  the five hours.
 - **F-272-T04:** when the resume of F-090-T04 hits its time limit, its notice must say that work was cut off, not that
   nothing ran.
 - **F-272-T09, T10 (second step):** the two guards, the folder rules, and one new session at most, with the permissions a

@@ -10,7 +10,8 @@
     "A pause is taken once, in one transaction, also across a restart of NERV; whoever comes second is told so",
     "Not taken after 15 minutes past the reset with the Mac awake (after a sleep the count starts again): one message with the session, its folder and what to do, close the old window first. Tested with a clock over a sleep, a busy window and a restart",
     "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
-    "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test)"
+    "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test)",
+    "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it"
   ],
   "dependsOn": [
     "F-272-T03"

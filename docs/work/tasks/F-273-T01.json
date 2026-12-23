@@ -13,7 +13,8 @@
     "The rule \"never a silent switch\" (F-221-T02): kept as it is on Low and Normal, where another agent is only offered. Replaced on High and Ridiculous: saving the level is the yes to a move between allowed agents, and each move is shown where the work is and in the Ledger, with its reason",
     "The rule \"a count change approves only the added queue\" (B-479, F-268, #2530): kept for a queue's own setting (agent, model, limits, permissions), so a new or changed queue still needs its Save. Replaced only for how many of the approved queues may run, which the level's maximum covers. A level never adds a queue and never approves an unsaved one; a lower level makes queues wait, it removes none",
     "A queue's or a job's own level: what it overrides, that the number of queues and the money stay global, and that going above the global level is its own Save",
-    "A lower level never stops a running job; it applies from the next step. On Ridiculous a session writes the note of F-272-T03 at 90%, so a cut-off at 100% loses only its running step"
+    "A lower level never stops a running job; it applies from the next step. On Ridiculous a session writes the note of F-272-T03 at 90%, so a cut-off at 100% loses only its running step",
+    "One window for both paid limits, the 5 and the 20 dollars, named in the page: today's code counts the 5 by calendar day, the 20 needs any 24 hours in a row. Recommended (coordinator, 2026-12-24): the rolling 24 hours for both. Goes in the page with the security review's findings, then in F-273-T09 and F-273-T10"
   ],
   "dependsOn": [
     "F-272-T01"
