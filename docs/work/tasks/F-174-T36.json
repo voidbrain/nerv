@@ -4,19 +4,24 @@
   "parent": "F-174",
   "title": "Design: a preview window for apps running on this Mac, and how it stays safe",
   "goal": "Know what a preview may load and reach before any of it is built",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The owner's \"ok\" to the design is in F-174-T35. A decision page in docs/decisions/, status proposed, with a drawing at 1440 px and 390 px and the building steps with hours. Nothing is built before the owner has seen the picture and the note in plain words",
     "It settles: the app runs in a sandboxed frame on an origin of its own, never NERV's, so it cannot read NERV's session, storage or pages, or act as the owner",
     "Only local addresses that NERV itself knows: the registered apps (F-265) and the dev server of a running coding job; never a typed address, never NERV's own pages or ports, also not through a redirect or a link inside the app",
     "What a coding job's page may do is treated as untrusted code: network, pop-ups, downloads, camera, clipboard, full screen; what the page says when an app refuses to be framed or stops",
     "How it works from a paired phone and over Tailscale, or that it does not",
-    "Read F-234-T01 and T02 first (MCP Apps in a sandboxed frame) and share one frame and one policy; a review in a fresh context looks at security"
+    "Read F-234-T01 and T02 first (MCP Apps in a sandboxed frame) and share one frame and one policy; a review in a fresh context looks at security",
+    "2026-12-22: the note is written, docs/decisions/coding-preview-window.md, proposed. Left: its security review, the picture, and the owner's answer",
+    "2026-12-22: the picture is docs/design/F-174-T36/preview-1440.png, a running job beside its page; it goes to the owner with the note's two questions",
+    "2026-12-23, the owner said \"ok\" in chat to \"Is the Preview window right as drawn, with those two buttons to be added?\" (picture preview-1440.png; the buttons are the picture of the page and Open in Mac terminal). It covers the window as drawn and adding the two buttons; their drawing goes to him before they are built (F-174-T57), and reading web addresses from chat is not covered (F-269). Question 2 of the note, holes instead of allowed addresses, was not named. Left: the security review in a fresh context, of docs/decisions/coding-preview-window.md with section 10 and of docs/decisions/coding-mac-terminal.md, before anything is built",
+    "2026-12-23, security review in a fresh context: APPROVE at 5bf441eb4; its last corrections are in the page (local ports through WebRTC, Git hooks, where the home address comes from, the day's summary)"
   ],
   "dependsOn": [
     "F-174-T35"
   ],
   "resources": [
+    "docs/decisions/coding-preview-window.md",
     "docs/decisions/README.md"
   ],
   "capabilities": [
@@ -31,13 +36,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: note written; review, picture and changes left. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "agentHours": 0.75
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2526,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

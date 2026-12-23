@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-269-T01",
+  "parent": "F-269",
+  "title": "Security review of the design for reading a web page from chat, and its changes",
+  "goal": "The owner decides on a design that a second pair of eyes has tried to break",
+  "status": "implemented",
+  "acceptance": [
+    "A reviewer in a fresh context reads docs/decisions/web-page-reading.md against the code (src/egress-proxy.ts, src/policy.ts, src/runtime-planning.ts) and posts the verdict; each finding is answered in the page",
+    "It also says whether the reserved ranges isBlockedEgressIp leaves open, and the home's own public address, need a rule",
+    "The owner decides after it (F-269-T02); nothing is built before",
+    "2026-12-23, security review in a fresh context: APPROVE at 5bf441eb4; its last corrections are in the page (local ports through WebRTC, Git hooks, where the home address comes from, the day's summary)",
+    "2026-12-23, second look at PR #2526: two statements did not hold and are corrected: Tailscale does not give the home's public address, now a named remaining risk; the push guard's hook runs a file of the folder, now compared as well"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/web-page-reading.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.75
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2526,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
