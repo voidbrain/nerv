@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-579-T01",
+  "parent": "B-579",
+  "title": "The outbox test has a fixed clock after the digest hour and sends no digest (failing test first)",
+  "goal": "The outbox test has a fixed clock after the digest hour and sends no digest (failing test first)",
+  "status": "implemented",
+  "acceptance": [
+    "The test runs at a fixed 21:11 UTC, always waits for a tick, and finds two messages. No expected number changes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/worker-outbox.test.ts",
+    "test/fixtures/clock.mjs",
+    "docs/work/records/B-579.md",
+    "docs/work/tasks/B-579-T01.json",
+    "docs/work/tasks/F-193-T05.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2502,
+      "train": 2507,
+      "commit": "ac44e9bf9faad93df3ed4fdb34a784deb3f25519"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2502,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

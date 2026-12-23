@@ -1081,7 +1081,7 @@ export function selectRoute(ask: Ask, models: Models, hasKey: boolean): RouteNam
 }
 export interface RouteOptions {
   timeoutMs: number;
-  /** F-216-T13: ends a local call when the owner stops it. */
+  /** The caller gives the call up. */
   signal?: AbortSignal;
   fetch?: typeof fetch;
   cloudBaseUrl?: string;

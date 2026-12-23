@@ -108,6 +108,7 @@ import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
+import { claimResume, closeUnrunApprovals, unrunAnswer, type UnrunHost } from './unrun-approval.ts';
 import { WorkerJobs } from './worker-jobs.ts';
 import { WholeJobHandoffStore } from './whole-job-handoff.ts';
 import { InstrumentalityRuns } from './instrumentality-runs.ts';
@@ -127,6 +128,7 @@ import { createFpvStoreSlice, type FpvStoreSlice, type RegisterBatteryInput } fr
 import {
   advanceCoordinatorFence,
   assertActiveCoordinator,
+  isActiveCoordinator,
   readCoordinatorFencingState,
 } from './coordinator-authority.ts';
 import {
@@ -245,6 +247,8 @@ export interface DecideResult {
   decision: string;
   result?: unknown;
   error?: string;
+  /** B-536-T02: approved, but NERV stopped before it ran and its approval was taken back; `error` says so. */
+  notRun?: true;
   unknown?: true;
   pending?: Promise<RunOutcome>;
 }
@@ -786,6 +790,38 @@ export class Store {
       if (fresh) this.runGrantPush(fresh, grant, jobId);
     }
   }
+  private unrunHost(): UnrunHost {
+    return {
+      db: this.db,
+      home: this.home,
+      ledger: this.ledger,
+      grants: () => this.queues().grants,
+      lanes: () => this.lanes,
+      active: () => this.hasCoordinatorAuthority(),
+      workerCard: (approvalId) => !!this.workerJobs.approval(approvalId),
+      tell: (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
+    };
+  }
+  private hasCoordinatorAuthority(): boolean {
+    return isActiveCoordinator({ db: this.db, ...this.coordinatorIdentity() }).ok;
+  }
+  /** B-536-T02: due at start and after every loss of the main role: the tick does it once this base is the main one. */
+  private unrunDue = true;
+  private unrunRetryAt = 0;
+  /** B-536-T02: whether `expire` may close a request whose approved action has not run: only once the owner was told. */
+  unrunSettled(): boolean {
+    return !this.unrunDue && this.hasCoordinatorAuthority();
+  }
+  /** B-536-T02: approved actions a stop left without their run: each ends as failed and the owner is told, once. */
+  closeUnrunApprovals(): void {
+    if (!this.hasCoordinatorAuthority()) return;
+    closeUnrunApprovals(this.unrunHost());
+    this.unrunDue = false;
+  }
+  /** B-536-T02: Ledger.claimResume, and no late Approve runs an action the resumed request reads as not run. */
+  claimResume(sortieId: string) {
+    return claimResume(this.unrunHost(), sortieId);
+  }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {
     return this.codingJobs?.list() ?? [];
@@ -1256,7 +1292,20 @@ export class Store {
     return this.lists.setDoneById(itemId, done, now);
   }
   tick(now = new Date()): number {
-    this.assertActiveCoordinator(now.getTime());
+    try {
+      this.assertActiveCoordinator(now.getTime());
+    } catch (e) {
+      this.unrunDue = true;
+      throw e;
+    }
+    if (this.unrunDue && now.getTime() >= this.unrunRetryAt) {
+      try {
+        this.closeUnrunApprovals();
+      } catch (e) {
+        this.unrunRetryAt = now.getTime() + 30_000;
+        console.error(`Approved actions that did not run not closed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     // First: an unreadable config stops the rest of the tick, and the digest is what tells the owner.
     this.noticeDigest(now);
     const count = this.remindersController.tick(now);
@@ -1590,7 +1639,12 @@ export class Store {
             )
             .get(id) as { args: string } | undefined)
         : undefined;
-    const out = this.sortiesController.decide(id, decision, source, options);
+    const unrun = unrunAnswer(this.db, id);
+    // B-536-T02: a taken back package card can still be refused: that ends its request.
+    if (unrun && !packageCard) return { decision: 'approve', error: unrun, notRun: true };
+    const out = unrun
+      ? { decision: this.ledger.withdraw(id, 'reject', source, new Date(), true) ? 'reject' : 'approve' }
+      : this.sortiesController.decide(id, decision, source, options);
     if (packageCard && out.decision !== 'approve') {
       const card = JSON.parse(packageCard.args) as PackageCard;
       this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });

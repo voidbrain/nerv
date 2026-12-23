@@ -128,5 +128,10 @@
   },
   "bin": {
     "nerv": "src/cli.ts"
+  },
+  "overrides": {
+    "linkedom": {
+      "domutils": "^4.1.0"
+    }
   }
 }

@@ -68,6 +68,7 @@ const READ_WARN_EVERY_MS = 60_000;
 const STDERR_TAIL_CHARS = 4000;
 const STDERR_TAIL_LINES = 8;
 import { randomUUID } from 'node:crypto';
+import type { PieceMessage } from './orchestration-link.ts';
 import {
   MAX_FRAME_BYTES,
   MAX_TOOL_REPLY_BYTES,
@@ -75,16 +76,11 @@ import {
   validateParams,
   authorize,
   type Method,
+  type ModelCall,
   PROCESS_GONE,
   RpcFault,
   SLOW,
 } from './rpc.ts';
-/** F-216-T13: a model call its caller follows: told when the model begins, after its turn came, and stopped by `signal`. */
-export interface ModelCall {
-  /** Aborted with `SLOW` when the model took too long, which counts against its route; else its caller wants no more. */
-  signal: AbortSignal;
-  began(): void;
-}
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
@@ -114,6 +110,8 @@ export class ProcessClient {
   onThinking?: (entries: unknown) => void;
   /** F-138-T02: the brain's cloud key accepted (ok) or refused by the provider. */
   onCloudKey?: (ok: boolean) => void;
+  /** F-193-T13: a plan piece's model call, or its abort, from the nervous process. */
+  onPiece?: (message: PieceMessage) => void;
   constructor(
     entry: URL,
     args: string[],
@@ -166,6 +164,11 @@ export class ProcessClient {
       if (auth.nerv === 'auth') {
         if (this.role === 'brain' && auth.credential === 'cloud' && typeof auth.ok === 'boolean')
           this.onCloudKey?.(auth.ok);
+        return;
+      }
+      const asked = value as PieceMessage;
+      if (asked.nerv === 'piece-ask' || asked.nerv === 'piece-abort') {
+        if (this.role === 'nervous' && typeof asked.id === 'string') this.onPiece?.(asked);
         return;
       }
       if ((value as { nerv?: unknown }).nerv === 'thinking') {

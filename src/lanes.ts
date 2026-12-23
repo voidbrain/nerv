@@ -344,6 +344,11 @@ export class Lanes {
     return lane;
   }
 
+  /** B-536-T02: its approved card never ran (NERV stopped): the lane still waits, and may ask for a card again. */
+  releaseCard(id: string): void {
+    this.db.prepare("UPDATE lanes SET card=0 WHERE id=? AND state='pending'").run(id);
+  }
+
   /** The owner approved the lane's card: it is active until `until`, at most 24 h from now. */
   approve(id: string, now = new Date()): Lane {
     const lane = this.get(id);

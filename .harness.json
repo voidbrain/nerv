@@ -1087,6 +1087,19 @@
         ]
       },
       {
+        "id": "startup",
+        "paths": [
+          "src/nervous-process.ts",
+          "src/store.ts",
+          "src/model-usage.ts",
+          "test/startup-tables.test.ts"
+        ],
+        "tests": [
+          "test/startup-tables.test.ts",
+          "test/user-text-ids.test.ts"
+        ]
+      },
+      {
         "id": "tests",
         "paths": [
           "test/*.test.ts",

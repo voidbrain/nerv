@@ -187,7 +187,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const graph = { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] };
     const find = (id) => findCodingJob(allow, id);
     // F-216-T13: the model's questions: each begins, answers or fails when the test lets it.
-    /** @type {(import('../src/process-client.ts').ModelCall & { prompt: string, answer: (reply: { text: string, model: string }) => void, fail: () => void })[]} */
+    /** @type {(import('../src/rpc.ts').ModelCall & { prompt: string, answer: (reply: { text: string, model: string }) => void, fail: () => void })[]} */
     const calls = [];
     const kept = new ChangeExplanations();
     const ask = ({ prompt }, call) =>
