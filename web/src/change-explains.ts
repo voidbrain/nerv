@@ -2,6 +2,12 @@ import { Injectable, inject, signal } from '@angular/core';
 import type { ChangeAnswer } from '../../src/change-explain.ts';
 import { Session, RequestError } from './session.ts';
 
+/** `lost`: the service does not answer, so what the model does is unknown. `unstopped`: a Stop did not work. */
+export type ShownAnswer =
+  | Exclude<ChangeAnswer, { state: 'working' } | { state: 'failed' }>
+  | (Extract<ChangeAnswer, { state: 'working' }> & { unstopped?: boolean })
+  | { state: 'failed'; reason: Extract<ChangeAnswer, { state: 'failed' }>['reason'] | 'lost' };
+
 /** What Explain is asked about: a job's commit, one file by its place in the list or all of them, and the language. */
 export interface ExplainQuestion {
   jobId: string;
@@ -20,9 +26,9 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 @Injectable({ providedIn: 'root' })
 export class ChangeExplains {
   private readonly session = inject(Session);
-  private readonly answers = signal<ReadonlyMap<string, ChangeAnswer>>(new Map());
+  private readonly answers = signal<ReadonlyMap<string, ShownAnswer>>(new Map());
 
-  of(q: ExplainQuestion): ChangeAnswer | undefined {
+  of(q: ExplainQuestion): ShownAnswer | undefined {
     return this.answers().get(keyOf(q));
   }
 
@@ -33,21 +39,27 @@ export class ChangeExplains {
     try {
       let answer = await this.send(q);
       while (answer.state === 'working') {
-        this.tell(q, answer);
+        const now = this.of(q);
+        this.tell(q, now?.state === 'working' && now.unstopped ? { ...answer, unstopped: true } : answer);
         // The service answers after a second at the latest, so this counts the seconds.
         answer = await this.send(q, 'watch');
       }
       this.tell(q, answer);
       return true;
     } catch {
-      this.tell(q, { state: 'failed', reason: 'model' });
+      this.tell(q, { state: 'failed', reason: 'lost' });
       return false;
     }
   }
 
-  /** Stops the model; the question that `ask` follows then ends as stopped. */
+  /** Stops the model; the question that `ask` follows then ends as stopped, or says that the Stop did not work. */
   async stop(q: ExplainQuestion): Promise<void> {
-    await this.send(q, 'stop').catch(() => undefined);
+    const mark = (unstopped: boolean) => {
+      const now = this.of(q);
+      if (now?.state === 'working') this.tell(q, { ...now, unstopped });
+    };
+    mark(false);
+    await this.send(q, 'stop').catch(() => mark(true));
   }
 
   private async send({ jobId, head, file, language }: ExplainQuestion, act?: 'watch' | 'stop'): Promise<ChangeAnswer> {
@@ -65,7 +77,7 @@ export class ChangeExplains {
       }
   }
 
-  private tell(q: ExplainQuestion, answer: ChangeAnswer): void {
+  private tell(q: ExplainQuestion, answer: ShownAnswer): void {
     this.answers.update((all) => new Map(all).set(keyOf(q), answer));
   }
 }

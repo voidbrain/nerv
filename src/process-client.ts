@@ -25,9 +25,11 @@ import {
   type Method,
   PROCESS_GONE,
   RpcFault,
+  SLOW,
 } from './rpc.ts';
 /** F-216-T13: a model call its caller follows: told when the model begins, after its turn came, and stopped by `signal`. */
 export interface ModelCall {
+  /** Aborted with `SLOW` when the model took too long, which counts against its route; else its caller wants no more. */
   signal: AbortSignal;
   began(): void;
 }
@@ -224,7 +226,13 @@ export class ProcessClient {
         request = { jsonrpc: '2.0', id, method, params };
       if (Buffer.byteLength(JSON.stringify(request)) > MAX_FRAME_BYTES) throw new RpcFault(-32600, 'Frame too large.');
       return await new Promise((resolve, reject) => {
+        // The child answers a stopped call as failed; one that has ended knows the id no more.
+        const stop = () =>
+          this.child.connected &&
+          this.child.send({ nerv: 'cancel', id, ...(model?.signal.reason === SLOW ? { reason: SLOW } : {}) });
         const timer = setTimeout(() => {
+          // Nobody waits any more: it must not reach the model later.
+          if (model) stop();
           reject(
             new RpcFault(-32001, `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`),
           );
@@ -243,8 +251,6 @@ export class ProcessClient {
             }
           }
         });
-        // The child answers the call as failed; one that has ended knows the id no more.
-        const stop = () => this.child.connected && this.child.send({ nerv: 'cancel', id });
         if (model?.signal.aborted) stop();
         else model?.signal.addEventListener('abort', stop, { once: true });
       });

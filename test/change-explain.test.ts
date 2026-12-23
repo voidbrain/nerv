@@ -247,6 +247,8 @@ test('the join: a question waits for its turn at the model, says when it begins,
   const open = new Set<object>();
   let asked = 0;
   const ollama = createServer((req, res) => {
+    // The route's own probe asks for the list of models.
+    if (!req.url?.includes('chat')) return void res.end('{}');
     asked++;
     open.add(res);
     res.on('close', () => open.delete(res));

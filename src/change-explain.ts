@@ -9,6 +9,7 @@ import { readCodingJobDiff } from './coding-job-changes.ts';
 import type { CodingJobLocation } from './coding-job-view.ts';
 import type { Ask } from './model.ts';
 import type { ModelCall } from './process-client.ts';
+import { SLOW } from './rpc.ts';
 
 /** What the model gets of a change and of the goal, at most, in characters: the model process takes 16,000 in all. */
 const CHANGE_MAX = 15_000;
@@ -96,8 +97,8 @@ function question(language: keyof typeof LANGUAGES, goal: string | null, change:
 
 interface Asking {
   job: CodingJobLocation;
-  /** The step's title and goal; null when the job has no step. */
-  goal: string | null;
+  /** The step's title and goal, read for a new question only; null when the job has no step. */
+  goal(): Promise<string | null>;
   ask(ask: Ask, call: ModelCall): Promise<Explanation>;
 }
 
@@ -112,8 +113,9 @@ async function answer(
   const change = await readCodingJobDiff(from.job, head, file, CHANGE_MAX);
   if (change === 'moved') return change;
   if (!change.text) return { state: 'failed', reason: 'large' };
-  const asked = question(language, from.goal, change.text);
-  const about = { state: 'ready' as const, goal: from.goal !== null, left: change.left };
+  const goal = await from.goal();
+  const asked = question(language, goal, change.text);
+  const about = { state: 'ready' as const, goal: goal !== null, left: change.left };
   const key = createHash('sha256')
     .update(JSON.stringify([change.base, head, asked]))
     .digest('hex');
@@ -121,15 +123,12 @@ async function answer(
   if (before) return { ...about, ...before };
   const { signal } = run.stop;
   if (signal.aborted) return { state: 'failed', reason: 'stopped' };
-  let reason: 'slow' | 'stopped' = 'stopped';
+  const why = () => (signal.reason === SLOW ? 'slow' : 'stopped');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopped = new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
   const began = () => {
     run.writing = true;
-    timer ??= setTimeout(() => {
-      reason = 'slow';
-      run.stop.abort();
-    }, limitMs);
+    timer ??= setTimeout(() => run.stop.abort(SLOW), limitMs);
   };
   try {
     // F-216-T18 lets the owner allow a cloud model for code; until then the change stays on this machine.
@@ -137,13 +136,13 @@ async function answer(
       from.ask({ ...asked, privacy: 'local-only', think: false }, { signal, began }),
       stopped,
     ]);
-    if (!reply) return { state: 'failed', reason };
+    if (!reply) return { state: 'failed', reason: why() };
     const said = { text: reply.text.trim().slice(0, ANSWER_MAX), model: reply.model };
     if (!said.text) return { state: 'failed', reason: 'model' };
     kept.keep(key, said);
     return { ...about, ...said };
   } catch {
-    return { state: 'failed', reason: signal.aborted ? reason : 'model' };
+    return { state: 'failed', reason: signal.aborted ? why() : 'model' };
   } finally {
     clearTimeout(timer);
   }

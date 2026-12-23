@@ -2,11 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import { BxButton, BxFileTree, BxIcon, BxSpinner, BxTabs } from '@voidbrain/bricks/components';
-import type { ChangeAnswer } from '../../src/change-explain.ts';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
 import type { ChangedFile, FileText } from '../../src/file-texts.ts';
 import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../../src/job-changes.ts';
-import { ChangeExplains, type ExplainQuestion } from './change-explains.ts';
+import { ChangeExplains, type ExplainQuestion, type ShownAnswer } from './change-explains.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -40,7 +39,9 @@ interface Shown {
             </p>
           }
           <div role="status">
-            @if (e.state === 'failed') {
+            @if (e.state === 'working' && e.unstopped) {
+              <p>{{ t().jcExplainUnstopped }}</p>
+            } @else if (e.state === 'failed') {
               <p>{{ failure(e.reason, file) }}</p>
             } @else if (e.state === 'ready') {
               <p class="text">{{ e.text }}</p>
@@ -259,6 +260,7 @@ interface Shown {
       gap: 8px;
     }
     .explained .text {
+      color: var(--text);
       white-space: pre-line;
     }
     .explained .by {
@@ -379,7 +381,7 @@ export class JobChanges {
     return { jobId: this.jobId(), head: this.changes()!.head, file, language: this.language.lang() };
   }
 
-  protected explanation(file: number | null): ChangeAnswer | undefined {
+  protected explanation(file: number | null): ShownAnswer | undefined {
     return this.explains.of(this.question(file));
   }
 
@@ -395,10 +397,11 @@ export class JobChanges {
     return `${Math.floor(ms / 1000)} s`;
   }
 
-  protected failure(reason: 'large' | 'slow' | 'model' | 'stopped', file: number | null): string {
+  protected failure(reason: Extract<ShownAnswer, { state: 'failed' }>['reason'], file: number | null): string {
     const t = this.t();
     const large = file === null ? t.jcExplainLarge : t.jcExplainLargeFile;
-    return { large, slow: t.jcExplainSlow, model: t.jcExplainFailed, stopped: t.jcExplainStopped }[reason];
+    const { jcExplainSlow: slow, jcExplainFailed: model, jcExplainStopped: stopped, jcExplainLost: lost } = t;
+    return { large, slow, model, stopped, lost }[reason];
   }
 
   protected leftOut(files: string[]): string {

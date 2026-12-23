@@ -1906,9 +1906,11 @@ export class Runtime implements StoreApi {
   async explainCodingJob(jobId: string, input: unknown) {
     const job = this.codingJob(jobId);
     if (!job) return undefined;
-    const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
-    const from = { job, goal: stepGoal(job.repoPath, run?.stepId), ask: this.ask.bind(this) };
-    return explainChange(from, input, this.changeExplanations);
+    const goal = async () => {
+      const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
+      return stepGoal(job.repoPath, run?.stepId);
+    };
+    return explainChange({ job, goal, ask: this.ask.bind(this) }, input, this.changeExplanations);
   }
   async codingJobFile(jobId: string, head: string, n: number) {
     const job = this.codingJob(jobId);
