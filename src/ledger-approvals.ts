@@ -168,9 +168,16 @@ export class LedgerApprovals {
   }
   /**
    * B-536: takes back an approval whose action never ran: its unused grant is revoked and the card reads `decision`.
-   * False, with nothing changed, when the action already ran or its grant was already revoked.
+   * False, with nothing changed, when the action already ran or its grant was already revoked (`takenBack`: B-536-T02
+   * revoked it, and the owner's Reject is still recorded).
    */
-  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
+  withdraw(
+    approvalId: string,
+    decision: Exclude<Decision, 'approve'>,
+    source: string,
+    now = new Date(),
+    takenBack = false,
+  ): boolean {
     return this.host.tx(() => {
       const row = this.host.db
         .prepare(
@@ -179,8 +186,10 @@ export class LedgerApprovals {
         .get(approvalId) as { action_id: string; sortie_id: string } | undefined;
       if (!row) return false;
       const revoked = this.host.db
-        .prepare('UPDATE grants SET revoked=? WHERE action_id=? AND used IS NULL AND revoked IS NULL')
-        .run(iso(now), row.action_id);
+        .prepare(
+          'UPDATE grants SET revoked=coalesce(revoked,?) WHERE action_id=? AND used IS NULL AND (revoked IS NULL OR ?)',
+        )
+        .run(iso(now), row.action_id, takenBack ? 1 : 0);
       if (!Number(revoked.changes)) return false;
       this.host.db
         .prepare('UPDATE approvals SET decision=?,decided=?,source=? WHERE id=?')
@@ -188,6 +197,16 @@ export class LedgerApprovals {
       this.host.event(row.sortie_id, row.action_id, `approval.${decision}`, { approvalId, source }, now);
       return true;
     });
+  }
+  /** B-536-T02: revokes the grant of an approved action that never ran; false when it ran or was already revoked. */
+  revokeUnrun(actionId: string, now = new Date()): boolean {
+    return (
+      Number(
+        this.host.db
+          .prepare('UPDATE grants SET revoked=? WHERE action_id=? AND used IS NULL AND revoked IS NULL')
+          .run(iso(now), actionId).changes,
+      ) > 0
+    );
   }
   /** Approvals that expired without the owner deciding, since a time (F-028): what the brief reports as not done. */
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {

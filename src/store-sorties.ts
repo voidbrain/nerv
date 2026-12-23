@@ -1234,9 +1234,12 @@ export class StoreSorties {
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
      AND EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id)
-     AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)`,
+     AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)
+     AND (? OR NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id JOIN grants g ON g.action_id=x.id
+       WHERE x.sortie_id=s.id AND a.decision='approve' AND g.used IS NULL AND g.revoked IS NULL))`,
         )
-        .all(OWNER_SOURCE) as { id: string; source: string }[];
+        // B-536-T02: a request whose approved action has not run stays open until the owner is told, by the main base.
+        .all(OWNER_SOURCE, this.host.store.unrunSettled() ? 1 : 0) as { id: string; source: string }[];
       for (const s of stuck) {
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
         const ran = this.host.db.prepare("SELECT 1 FROM events WHERE sortie_id=? AND kind='action.done'").get(s.id);
