@@ -34,6 +34,10 @@ for (const { name, path, cards, approve, reject } of [
     const root = mkdtempSync(join(tmpdir(), 'nerv-double-press-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:');
+    // The old page reads the memory too.
+    Object.assign(store, {
+      lilith: { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() },
+    });
     const token = 'd'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -96,14 +100,13 @@ for (const { name, path, cards, approve, reject } of [
           });
           if (!autoRepeat) await page('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode });
         };
-        /** Presses the same spot at each of these moments, then says how many cards are left. */
+        /** At each of these moments presses the button that is first on the page then; says how many cards are left. */
         const presses = async (/** @type {number[]} */ moments, press = click, button = approve) => {
           await three();
-          const at = await spot(button);
           const start = performance.now();
           for (const moment of moments) {
             await pause(Math.max(0, start + moment - performance.now()));
-            await press(at);
+            await press(await spot(button));
           }
           await pause(1500);
           return waiting();
@@ -122,14 +125,13 @@ for (const { name, path, cards, approve, reject } of [
         // Slow: the list is drawn 1.2 s after the decision, and the presses go on until just after it.
         await three();
         await evaluate(`window.late = 1200`);
-        const at = await spot(approve);
-        await click(at);
+        await click(await spot(approve));
         await pause(700);
-        await click(at);
+        await click(await spot(approve));
         await until(`document.querySelectorAll('${cards}').length === 2`, 15000);
-        await click(at);
+        await click(await spot(approve));
         await pause(300);
-        await click(at);
+        await click(await spot(approve));
         await pause(1500);
         assert.equal(await waiting(), 2, 'a slow refresh');
         await evaluate(`window.late = 0`);
