@@ -1457,7 +1457,7 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     const h = harness({
       queues: 1,
       local: false,
-      nodes: [node(A1, { runner: 'antigravity' })],
+      nodes: [node(A1)],
       allowances,
     });
     h.queues.freeze(1, [A1]);
@@ -1465,6 +1465,8 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     h.approve(0);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
+    // No agy job starts yet (B-493), so the job that ran is made one.
+    h.db.exec("UPDATE queue_jobs SET runner = 'antigravity'");
     h.advance(60_000);
     // What agy prints at its quota is not known, so the job's end says only that it crashed.
     h.endJob('job-1', 'failed', 'agy ended ERROR', { cause: 'crash' });

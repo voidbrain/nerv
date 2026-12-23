@@ -204,7 +204,7 @@ export function readAgyUsage(home: string | undefined): AgyUsage | null {
   try {
     const kept = JSON.parse(readFileSync(join(home, AGY_USAGE_FILE), 'utf8')) as AgyUsage;
     if (!STATES.includes(kept.state)) return null;
-    return { state: kept.state, snapshots: kept.snapshots.map(readSnapshot).filter((s) => s !== null) };
+    return { state: kept.state, snapshots: kept.snapshots.flatMap((s) => readSnapshot({ version: 1, ...s }) ?? []) };
   } catch {
     return null;
   }
@@ -242,11 +242,7 @@ export function startAgyUsage(
       // An asking that failed says nothing about the limits: the last reading stays, with its own time.
       const kept = usage.state === 'failed' ? (readAgyUsage(home)?.snapshots ?? []) : usage.snapshots;
       const temporary = `${file}.${process.pid}.tmp`;
-      writeFileSync(
-        temporary,
-        JSON.stringify({ state: usage.state, snapshots: kept.map((s) => ({ version: 1, ...s })) }),
-        { mode: 0o600 },
-      );
+      writeFileSync(temporary, JSON.stringify({ state: usage.state, snapshots: kept }), { mode: 0o600 });
       renameSync(temporary, file);
     } catch (e) {
       console.error(`Antigravity usage not kept: ${(e as NodeJS.ErrnoException).code ?? 'error'}`);

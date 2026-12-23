@@ -1710,7 +1710,11 @@ export class QueueSupervisor {
         ctx.health.until = last.resetAt;
         return void (st.wait = this.words.selfResume(last.resetAt));
       }
-      if (this.agyReadingDue(last, ctx.now)) return void (st.wait = this.words.usageReading);
+      const reading = this.agyReadingDue(last, ctx.now);
+      if (reading) {
+        ctx.health.until = reading;
+        return void (st.wait = this.words.usageReading);
+      }
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped).length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
@@ -1965,15 +1969,17 @@ export class QueueSupervisor {
   }
 
   /**
-   * B-492-T01: whether an Antigravity job failed after the last reading of its limits, so only the next one, a few
-   * minutes later, can say if the quota stopped it. Two readings' time at most; with no reading at all nothing waits.
+   * B-492-T01: an Antigravity job that failed after the last reading of its limits: only the next one, a few minutes
+   * later, can say if the quota stopped it. Until when to wait for it, two readings' time at most; null when there is
+   * nothing to wait for, as with no reading at all.
    */
-  private agyReadingDue(job: QueueJob, now: Date): boolean {
-    if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return false;
-    if (now.getTime() >= Date.parse(job.ended) + 2 * AGY_USAGE_EVERY_MS) return false;
+  private agyReadingDue(job: QueueJob, now: Date): string | null {
+    if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return null;
+    const until = Date.parse(job.ended) + 2 * AGY_USAGE_EVERY_MS;
+    if (now.getTime() >= until) return null;
     const provider = allowanceProvider(job.runner, job.model);
     const reading = (this.deps.allowances?.() ?? []).find((s) => s.provider === provider);
-    return !!reading && Date.parse(reading.observedAt) < Date.parse(job.ended);
+    return reading && Date.parse(reading.observedAt) < Date.parse(job.ended) ? new Date(until).toISOString() : null;
   }
 
   /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */
