@@ -333,6 +333,7 @@ describe('F-216-T08: one row a run, with what it came to', () => {
       assert.equal(run.queue, 2);
       assert.deepEqual(run.tests, { passed: 12, failed: 0 });
       assert.equal(run.filesChanged, 2);
+      assert.deepEqual(run.lines, { added: 2, removed: 0 });
       assert.deepEqual(run.spend, { tokens: 125, costUsd: 0.42 });
       assert.equal(run.detail, 'All done [redacted]');
       assert.ok(run.ended);
@@ -409,6 +410,8 @@ describe('F-216-T08: one row a run, with what it came to', () => {
         statusCheckRollup: [],
       });
       assert.deepEqual(await pr(), [7, url, 'merged']);
+      const [run] = (await runsOf(s.store)).runs;
+      assert.ok(run!.prEnded && Math.abs(Date.now() - Date.parse(run!.prEnded)) < 60_000);
     } finally {
       s.store.close();
     }
@@ -437,6 +440,9 @@ describe('F-216-T08: one row a run, with what it came to', () => {
           [jobId, jobId, 'F-216-T08', 'finished', 8],
         ],
       );
+      // A page of one job reads that run alone; one NERV does not know gives none.
+      assert.deepEqual((await runsOf(s.store, `?run=${jobId}`)).runs, [runs[1]]);
+      assert.deepEqual(await runsOf(s.store, '?run=job-ffffffff'), { runs: [] });
     } finally {
       s.store.close();
     }
@@ -492,6 +498,7 @@ describe('F-216-T08: jobs from before the history', () => {
           assert.equal(r.older, true);
           assert.equal('tests' in r || 'filesChanged' in r || 'spend' in r, false);
         }
+        assert.equal(runs[4]!.batch, 1);
         assert.equal(runs[4]!.detail, 'Good [redacted]');
         assert.equal(s.store.db.prepare('SELECT count(*) AS n FROM eva_jobs').get()!.n, evaRows.length);
         // A new job on the upgraded database is a full row above them.
