@@ -3,6 +3,9 @@
 Status: accepted 2026-12-14. The owner answered the eleven questions in chat (F-223-T02): "1 ok; 2 Runner ok, but only api agents? future local?; 3 ok; 4 several; 5 frozen; 6 ok; 7 ok; 8 ok; 9 ok; 10 ok; 11 ok". Every recommendation
 below is adopted. Lanes for local runners came as F-223-T07 (question 2; "Local lanes" below).
 
+2026-12-23: for queues the owner replaced the Telegram tap ([queue setting](queue-setting-approval.md), F-268; not built
+yet). Lanes keep it: nothing on this page changes for them.
+
 Today every `coding.start_job` is Pattern Blue (`owner: true` in `src/executors.ts`; `src/policy.ts`: "Pattern Blue
 always needs the owner"), so a queue of ten API-credit steps is ten approval cards. A **lane** is one owner approval
 that covers a fixed list of those starts, inside a dollar cap and a time limit. Everything else about Pattern Blue

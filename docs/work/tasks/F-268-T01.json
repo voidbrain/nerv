@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-268-T01",
+  "parent": "F-268",
+  "title": "The decision page and the pages it replaces",
+  "goal": "The decision page and the pages it replaces",
+  "status": "planned",
+  "acceptance": [
+    "A queue the owner set on the signed-in page starts and goes on with no card, also after a changed model, a restart, an update and Resume. No model, chat message, MCP call or sandboxed job can make or widen that permission (tests, failing first). Pause and Stop work at once. The daily and per-job limits hold with no card. Pushes that touch .github/ or guard files, and opencode-local jobs, still ask, by day."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.75
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
