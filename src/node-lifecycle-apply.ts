@@ -25,6 +25,7 @@ import {
   area,
   blockers,
   command,
+  CommandTimedOut,
   CommandUnfinished,
   definition,
   exclusive,
@@ -92,6 +93,10 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
         'Release the held operation with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
         'Inspect and apply a fresh plan after resolving the reported failure.',
       ];
+
+/** B-589-T02: an update that ended at its last check may have left a healthy NERV: named before any step that stops it. */
+const confirmRunningStep = (fence: number): string =>
+  `First, if NERV may be running, run nerv update --confirm-running ${fence}: it checks NERV again without stopping it and closes this update when NERV is healthy on the new version. Go on with the next steps only if it says so; when it says to try again, NERV can keep running.`;
 
 /** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
 const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
@@ -167,7 +172,7 @@ const BACKUP_EXTRA_FILES = [
   'telegram-token',
 ] as const;
 
-function verifyUpdateBackup(
+export function verifyUpdateBackup(
   c: ServiceContext,
   digest: string,
   expectedSchema: number,
@@ -229,58 +234,94 @@ function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids'
   const { pids: _pids, answer: _answer, ...rest } = o;
   return rest;
 }
+/** The last look found a difference; `passing` when another moment can look right (NERV busy, or just restarted). */
+export class FinalLookError extends Error {
+  readonly passing: boolean;
+  constructor(message: string, passing: boolean) {
+    super(message);
+    this.passing = passing;
+  }
+}
 /** What an observation after the operation lacks; `ask` when only a busy doctor's answer is missing (B-589). */
 function finalDifferences(
   p: ServicePlan,
   o: ServiceObservation,
   health: ServiceHealthCheck | undefined,
-): { differs: string[]; ask: boolean } {
+): { differs: string[]; ask: boolean; passing: boolean } {
   const running = p.action !== 'uninstall' && p.action !== 'stop';
   const wanted = {
     definition: p.action === 'uninstall' ? 'absent' : 'owned',
     registration: running ? 'owned' : 'absent',
     runtime: running ? 'owned' : 'stopped',
   } as const;
-  const why =
-    o.doctor?.outcome === 'http'
-      ? ` (the doctor answered HTTP ${o.doctor.status})`
-      : o.doctor
-        ? ` (the doctor ${o.doctor.outcome === 'timeout' ? 'did not answer in time' : 'could not be reached'})`
-        : o.answer && o.answer.commit !== o.revision
-          ? ` (commit ${o.answer.commit ?? 'unknown'} answers)`
-          : o.answer && health?.baseId && o.answer.base !== health.baseId
-            ? ` (base ${o.answer.base ?? 'unknown'} answers)`
-            : '';
+  const doctor = {
+    http: `the doctor answered HTTP ${o.doctor?.status}`,
+    busy: 'NERV answered that it is busy',
+    timeout: 'the doctor did not answer in time',
+    error: 'the doctor could not be reached',
+  };
+  const why = o.doctor
+    ? ` (${doctor[o.doctor.outcome]})`
+    : o.answer && o.answer.commit !== o.revision
+      ? ` (commit ${o.answer.commit ?? 'unknown'} answers)`
+      : o.answer && health?.baseId && o.answer.base !== health.baseId
+        ? ` (base ${o.answer.base ?? 'unknown'} answers)`
+        : '';
   const differs = (['definition', 'registration', 'runtime'] as const)
     .filter((k) => o[k] !== wanted[k])
     .map((k) => `${k} is ${o[k]}, expected ${wanted[k]}${k === 'runtime' ? why : ''}`);
-  if (!running) return { differs, ask: false };
+  if (!running) return { differs, ask: false, passing: false };
+  const unanswered = o.runtime === 'unknown' && !!o.doctor && o.doctor.outcome !== 'http';
+  const states = differs.length;
   const revision = p.nextRevision ?? p.before.revision,
     pid = health?.nervousPid;
   if (o.revision !== revision) differs.push(`the installed commit is ${o.revision}, expected ${revision}`);
+  const restarted = !!pid && (o.answer ? o.answer.nervousPid !== pid : !o.pids.includes(pid));
   if (pid && o.answer && o.answer.nervousPid !== pid)
     differs.push(`NERV's process changed since the health check (pid ${pid}, now ${o.answer.nervousPid ?? 'unknown'})`);
-  if (pid && !o.answer && !o.pids.includes(pid)) differs.push(`the process of the health check is gone (pid ${pid})`);
+  else if (pid && !o.pids.includes(pid))
+    differs.push(
+      o.answer
+        ? `the process that answers (pid ${pid}) is not one of the service's`
+        : `the process of the health check is gone (pid ${pid})`,
+    );
   return {
     differs,
-    ask: !!pid && differs.length === 1 && o.runtime === 'unknown' && !!o.doctor && o.doctor.outcome !== 'http',
+    ask: !!pid && differs.length === 1 && unanswered,
+    // Another moment can look right: only an unanswered doctor, or NERV restarted since the health check.
+    passing: o.revision === revision && states === (unanswered ? 1 : 0) && (unanswered || restarted),
   };
 }
 /**
  * B-589: right after a passed health check a busy machine can leave the doctor unanswered, and a healthy update ended
- * uncertain. Only that is asked again, while the process that passed the check is still there; anything else that
+ * uncertain. Only that (no answer in time, no connection, or NERV's own "busy"), or a look whose command ran out of time
+ * (B-589-T02), is asked again, while the process that passed the check is still there; anything else that
  * differs ends the operation at the first look.
  */
-async function finalLook(host: ServiceHost, p: ServicePlan, health: ServiceHealthCheck | undefined): Promise<void> {
+export async function finalLook(
+  host: ServiceHost,
+  p: ServicePlan,
+  health: ServiceHealthCheck | undefined,
+): Promise<ServiceObservation> {
   const { deadlineMs, intervalMs } = host.finalCheck ?? FINAL_CHECK,
     started = Date.now();
   for (;;) {
-    const { differs, ask } = finalDifferences(p, await host.inspect(), health);
-    if (!differs.length) return;
+    let differs: string[], ask: boolean, passing: boolean;
+    try {
+      const seen = await host.inspect();
+      ({ differs, ask, passing } = finalDifferences(p, seen, health));
+      if (!differs.length) return seen;
+    } catch (error) {
+      if (!(error instanceof CommandTimedOut)) throw error;
+      differs = ['the look at the service timed out'];
+      passing = true;
+      ask = ['install', 'start', 'update'].includes(p.action) && !!health?.nervousPid;
+    }
     const asked = Date.now() - started;
     if (!ask || asked >= deadlineMs)
-      throw Error(
+      throw new FinalLookError(
         `Final service state did not match the operation: ${differs.join('; ')}${ask ? `; asked for ${seconds(asked)}` : ''}.`,
+        passing,
       );
     await new Promise((done) => setTimeout(done, intervalMs));
   }
@@ -638,7 +679,12 @@ export async function applyService(
           owns();
           receipt!.state = 'uncertain';
           if (['install', 'start', 'update'].includes(p.action))
-            receipt!.recovery = manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true);
+            receipt!.recovery = [
+              ...(p.action === 'update' && receipt!.steps.at(-1)?.startsWith('verify:')
+                ? [confirmRunningStep(receipt!.fence)]
+                : []),
+              ...manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true),
+            ];
           if (p.action === 'stop') receipt!.recovery = stopRecoverySteps(p, receipt!.fence);
           save();
         });

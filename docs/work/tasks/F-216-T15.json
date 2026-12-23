@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-216-T15",
+  "parent": "F-216",
+  "title": "A failure's place is a link to that line of the job's code",
+  "goal": "From a failure to the code that failed in one press",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22 about 23:38, owner on the redrawn pictures: \"failed job page. where we show fails can put a link to code where failed\". Every place a failure names (dates.ts:48:11, a test with its file and line, a stack line inside the project) is a link, in the actions, the raw output and the red summary on top; it opens that file at that line in the job's version of the code, the line marked. Drawn in docs/design/F-216/job-page-failed-1440.png",
+    "Where it opens: a file in the job's diff opens in the Changes tab (F-216-T04, the first to exist), on its modified side. Any other file opens in the read-only viewer of F-174-T13, once that exists. Until then it links to GitHub at the job's commit, only when that commit was pushed; else the place is plain text. The same when the job's folder is gone and nothing was pushed: never a dead link",
+    "A path from the output is untrusted text. The service decides: it resolves the path in the job's own commit, and answers only for a file there; no .., no absolute path outside the job's folder, no symbolic link, no address from the output becomes a link",
+    "Failing tests first with real outputs of tsc, eslint, node --test, vitest, playwright and swift, colour codes and Windows paths included; a name that matches two files gives no link; the bad paths above; Italian and English; keyboard; axe",
+    "Going to a line and marking it is Bricks F-006-T30"
+  ],
+  "dependsOn": [
+    "F-216-T04",
+    "F-216-T10"
+  ],
+  "resources": [
+    "src/coding-job-view.ts",
+    "web/src/job-panel.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: 1.5 h reading six output formats with tests, 1 h the check in the service, 1.5 h the links and the opened line. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

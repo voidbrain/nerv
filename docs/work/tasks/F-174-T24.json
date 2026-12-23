@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"ok\" to all five answers of docs/decisions/coding-remote-hosts.md, whose sections 1, 2 and 7 this step builds: each non-wildcard Host of ~/.ssh/config is offered, the owner picks which to save with a label, at most 8. NERV stores label and alias only, in its own SQLite: no key, passphrase or password. FTP and FTPS are refused",
-    "A failing test first, with an invented config file; nothing of the hosts goes to Git, the Kaji line, other bases or, beyond the label, the ledger; Italian and English; axe clean; 390 px; the host picker comes from Bricks"
+    "A failing test first, with an invented config file; nothing of the hosts goes to Git, the Kaji line, other bases or, beyond the label, the ledger; Italian and English; axe clean; 390 px; the host picker comes from Bricks",
+    "2026-12-23, idea taken from OpenHands (owner in chat: \"Worth borrowing yes\"): the owner switches between this Mac and the saved computers without leaving the Coding page, and always sees which computer a terminal runs on. This step provides the host list and labels for it; F-174-T25 onwards show it"
   ],
   "dependsOn": [],
   "resources": [
@@ -31,7 +32,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2553,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

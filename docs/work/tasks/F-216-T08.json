@@ -4,25 +4,48 @@
   "parent": "F-216",
   "title": "The history of coding jobs: each run's step, result, PR, tests and cost stay in NERV",
   "goal": "Know what every coding job did, also long after it ended",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: every job is kept with its result, for the list and the page",
     "What NERV keeps today, read in the code 2026-12-22: eva_jobs has every run with its repository, agent and model, state, start, end and a result line; queue_jobs has the queue, batch, step, model and cause of the jobs a queue started; actions has the arguments of a job started by hand, its step included; the work-usage store has the tokens of claude and codex jobs. Nothing removes eva_jobs or queue_jobs rows",
     "What is missing: the step of a run as a field, which job a follow-up belongs to, tests passed and failed, files changed, the PR of a run and how it ended, and the cost. The output and the actions of all but the newest 20 are F-216-T06",
     "A run writes one row when it starts and completes it when it ends; older runs are read from the tables above with what they have, and an unknown value is said as unknown. A run cut off by a stop is marked so",
     "One read gives a page of runs, newest first, with search and the filters project, agent, state, queue or by hand, and period; a failing test first, across the store and the HTTP API, with an old run and a restart",
-    "Jobs from before this step show less: the list and the page say so in words (\"older job: tests, files changed and cost were not kept\"), never an empty column or a zero"
+    "Jobs from before this step show less: the list and the page say so in words (\"older job: tests, files changed and cost were not kept\"), never an empty column or a zero",
+    "2026-12-22 late, owner: \"yes, build the jobs list and job page\" (via the coordinator). 2026-12-23, written with F-216-T06: one row a run in `coding_runs`, GET /api/coding/runs with search, filters and pages. The result is running, finished, no-changes, failed or stopped; a run at its usage limit is stopped, one refused before its agent ran or sent back is failed. Tokens are kept for subscription jobs too",
+    "2026-12-23, limits: 10,000 rows and two years (a row is under 5 KB, usually well under 1 KB). The PR's end comes from NERV's PR poller, so a PR NERV did not open is unknown",
+    "2026-12-23, older jobs: read once from eva_jobs and queue_jobs when the database opens, marked `older`; the receipts stay. Their tokens are not read from the work-usage store, so they are said as not kept, as F-216-T09 draws them",
+    "2026-12-23, for the job page as drawn: a row also has the lines added and removed, its queue's batch and when NERV saw the PR merged or closed; `run` reads one run by its id",
+    "2026-12-23, after the review: the last word of a receipt cut at 600 characters is left out, it can be half a token; a second PR of a job no longer replaces the first on the runs before it; Git has 30 seconds to say what a branch came to; the history does not go with a takeover (docs/decisions/coding-jobs.md)",
+    "2026-12-23: why a run failed and what NERV did with the work it left (branch and folder, B-383) are kept as two texts, also those of older receipts, and whether the branch was at the origin, so that the job's page can say why without the technical tail (F-216-T10)",
+    "2026-12-23, points of its last review, done with F-216-T10: only a failed run's words are parted, and only NERV's own sentence leaves them (the note on an unsettled API reservation stays with the reason); a branch that gets a PR later counts as pushed; the search finds the leftover's branch"
   ],
   "dependsOn": [
     "F-216-T06"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job-history.ts",
+    "src/coding-job-runner.ts",
+    "src/job-events.ts",
+    "src/store.ts",
+    "test/coding-job-history.test.ts",
+    "docs/decisions/coding-jobs.md",
+    "src/server.ts",
+    "src/rpc-schemas.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2514,
+      "train": 2558,
+      "commit": "2aedfc3c0ecfa1d0656e365e7ab7091a0e58861a"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -31,13 +54,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed: a table, the reading of old rows and one filtered read. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 3
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2514,
+      "note": "recorded"
+    }
   ]
 }
