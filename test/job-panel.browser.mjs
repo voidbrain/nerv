@@ -264,13 +264,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           if (width === 1440) {
-            // The running action gets its result in its place; a new one comes after it.
+            // The running action ends in its place; a new one comes after it.
             const before = shown.length;
             tell(typechecked);
             tell(say('One more look.'));
             await until(`${rows(running)}.length === ${before + 1}`, 10000);
             const after = await evaluate(rows(running));
-            assert.match(after.at(-2), /npm run typecheck exit 0/);
+            // It went well, so no word stands beside it (docs/design/F-216/job-panel-v2-1440.png).
+            assert.match(after.at(-2), /npm run typecheck \d/);
             assert.match(after.at(-1), /One more look\./);
           }
         }
