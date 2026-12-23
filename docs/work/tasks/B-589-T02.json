@@ -4,7 +4,7 @@
   "parent": "B-589",
   "title": "Failing test first: nerv update --confirm-running FENCE closes a healthy uncertain update",
   "goal": "The owner closes an uncertain update of a healthy NERV with one command, without stopping it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "It acts only on the update that holds the lifecycle under this fence, whose state is uncertain and whose last step is verify:started or verify:completed; every other state, action, fence or step is refused and nothing changes",
     "It refuses while the handler that ran the update is alive, compared by pid and recorded identity",
@@ -16,7 +16,8 @@
     "Review of #2531 (2026-12-23): a confirmed update's shown outcome is settled as completed, a fence already confirmed answers already closed with success, and a refusal names the next steps only when the update is not healthy, else try again; schema, profile and a clean checkout are compared again; the answering process must be one of the service's own",
     "A setting changed since the update began does not refuse the confirm: the answer and the receipt name its key, never its value (coordinator, 2026-12-23). A changed base key, or a backup that cannot tell what changed, still refuses",
     "Second review of #2531 (2026-12-23): a NERV that recovers just after the deadline, or whose processes still refuse connections, gets try again and never the steps that stop it; every refusal ends with a next step; an unknown configuration key is counted, not named; a status still shown as running is said so",
-    "2026-12-23, implemented: failing tests came first (16 for the command and its options, then 5 for the busy answer and the timed-out look); 374 lifecycle and update tests and check:fast pass on macOS; Linux and Windows run with fake system commands. Not checked: a live uncertain update"
+    "2026-12-23, implemented: failing tests came first (16 for the command and its options, then 5 for the busy answer and the timed-out look); 374 lifecycle and update tests and check:fast pass on macOS; Linux and Windows run with fake system commands. Not checked: a live uncertain update",
+    "2026-12-23, closed: #2531 merged in train #2558 on green CI (run 51391614617); the security review approved the head that landed, and its tests passed there. Its acceptance needs no owner or live check. Still not seen: a live uncertain update; the check of the record on the next busy update stays with B-589-T01"
   ],
   "dependsOn": [
     "B-589-T01"
@@ -65,10 +66,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. No actual: a records change cannot tell when the step started.",
     "reviewed": "2026-12-23",
-    "agentHours": 3
+    "agentHours": 0,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "prs": [
