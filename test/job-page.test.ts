@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CodingRun } from '../src/coding-job-history.ts';
-import { jobFacts, resultOf } from '../src/job-page.ts';
+import { jobFacts, jobOffers, resultOf } from '../src/job-page.ts';
 
 const rome = { timeZone: 'Europe/Rome', now: new Date('2026-12-23T10:00:00.000Z') };
 const run = (over: Partial<CodingRun> = {}): CodingRun => ({
@@ -81,8 +81,13 @@ test('what NERV does not know is said, never a zero or an empty tile', () => {
   const old = facts({ ...unknown, older: true });
   assert.deepEqual([old[1]![1], old[2]![1], old[4]![1]], ['not kept', 'not kept', 'not kept']);
   assert.deepEqual(facts({ filesChanged: 0, lines: { added: 0, removed: 0 } })[2], ['Files changed', '0', '']);
-  // A codex job's tokens are known, how they are paid is not.
-  assert.deepEqual(facts({ agent: 'codex' })[4], ['Cost', '96k tokens', 'codex']);
+  // NERV hands no agent a key: codex runs on its own account, opencode on a model of this computer.
+  assert.deepEqual(facts({ agent: 'codex' })[4], ['Cost', 'Subscription', '96k tokens · Codex']);
+  assert.deepEqual(facts({ agent: 'opencode' })[4], ['Cost', 'Local model', '96k tokens']);
+  assert.deepEqual(facts({ agent: 'opencode' }, 'it')[4], ['Costo', 'Modello locale', '96k token']);
+  const narrow = (agent: string) => jobFacts(run({ agent }), 'en', rome)[4]!.narrow;
+  assert.deepEqual(narrow('codex'), { value: '96k tokens', detail: 'Codex subscription' });
+  assert.deepEqual(narrow('opencode'), { value: '96k tokens', detail: 'Local model' });
   // Over midnight both days are named; another run's end is unknown.
   assert.equal(facts({ ended: '2026-12-22T23:30:00.000Z' })[3]![2], '22 Dec 10:12 to 23 Dec 00:30');
   assert.deepEqual(facts({ ended: null })[3], ['Took', 'not known', 'from 22 Dec 10:12']);
@@ -99,4 +104,19 @@ test('one word a result, with its icon', () => {
     (['finished', 'no-changes', 'failed', 'stopped', 'running'] as const).map((result) => said({ result }, 'it').word),
     ['Finito', 'Nessuna modifica', 'Fallito', 'Fermato', 'In corso'],
   );
+});
+
+test('F-216-T11: an ended job offers what NERV can still do with it', () => {
+  const retry = { repoId: 'nerv', agent: 'claude', prompt: 'p' };
+  const offered = (over: Partial<CodingRun>) => {
+    const o = jobOffers(run(over));
+    return [!!o.retry, o.ask];
+  };
+  const failed = { state: 'failed', result: 'failed', ...without('pr', 'prUrl', 'prState', 'prEnded') } as const;
+  assert.deepEqual(offered({}), [false, false], 'finished and merged');
+  assert.deepEqual(offered({ prState: 'open' }), [false, true]);
+  assert.deepEqual(offered({ ...failed, retry }), [true, true]);
+  assert.deepEqual(offered({ ...failed, retry, noFolder: true }), [true, false]);
+  assert.deepEqual(offered({ ...failed }), [false, true], 'NERV does not know what it was started with');
+  assert.deepEqual(offered({ ...failed, state: 'running', result: 'running' }), [false, false], 'it has Stop');
 });

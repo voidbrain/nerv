@@ -140,6 +140,9 @@ export interface EventPayloads {
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
+  /** F-216-T11: the owner's press that started this coding job without a card, and why it started none. */
+  'owner.press': { press: string; from: 'dashboard' | 'phone' };
+  'owner.press_refused': { reason: string };
   /** B-495: why the turn failed, in words, when the service knows it. */
   'sortie.failed': { reason?: string };
 }
@@ -190,6 +193,8 @@ export const EVENT_KINDS = [
   'action.failed',
   'sortie.done',
   'sortie.retried',
+  'owner.press',
+  'owner.press_refused',
   'sortie.failed',
 ] as const satisfies readonly EventKind[];
 /** One event as read back. `v` is the schema version it was written under; events written before versioning read as 1. */

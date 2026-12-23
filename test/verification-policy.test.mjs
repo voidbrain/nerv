@@ -310,7 +310,7 @@ test('B-486-T01: the Linux suite runs in parallel shards and the tests job merge
   for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(passes(result), false, result);
 });
 
-test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three parallel jobs and the required browser-extended check passes only when all did', () => {
+test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-U run in three parallel jobs and the required browser-extended check passes only when all did', () => {
   const job = (name) => {
     const start = workflow.indexOf('\n  ' + name + ':\n');
     assert.ok(start >= 0, name + ' job');
@@ -320,9 +320,9 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three paralle
   const parts = [1, 2, 3].map((n) => job('browser-extended-' + n)),
     gate = job('browser-extended');
   for (const [i, groups] of [
-    ['abcd', 'efghqrst'],
-    ['efgh', 'abcdqrst'],
-    ['qrst', 'abcdefgh'],
+    ['abcd', 'efghqrstu'],
+    ['efgh', 'abcdqrstu'],
+    ['qrstu', 'abcdefgh'],
   ].entries()) {
     for (const g of groups[0]) assert.match(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
     for (const g of groups[1]) assert.doesNotMatch(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
