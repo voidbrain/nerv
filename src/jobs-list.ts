@@ -6,7 +6,7 @@
 import { RUN_RESULTS, type CodingRun, type CodingRunsPage } from './coding-job-history.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import { resultOf } from './job-page.ts';
-import { shortCount, span, tokenCount } from './job-panel.ts';
+import { paidBy, shortCount, span, tokenCount } from './job-panel.ts';
 
 const WORDS = {
   en: {
@@ -19,6 +19,7 @@ const WORDS = {
     unknown: 'not known',
     notKept: 'not kept',
     subscription: 'subscription',
+    local: 'local model',
     interrupted: 'NERV stopped while this job ran.',
     jobs: (n: number) => (n === 1 ? '1 job' : `${n} jobs`),
     running: (n: number) => `${n} running`,
@@ -34,6 +35,7 @@ const WORDS = {
     unknown: 'non noto',
     notKept: 'non salvato',
     subscription: 'abbonamento',
+    local: 'modello locale',
     interrupted: 'NERV si è fermato mentre questo lavoro era in corso.',
     jobs: (n: number) => (n === 1 ? '1 lavoro' : `${n} lavori`),
     running: (n: number) => `${n} in corso`,
@@ -62,10 +64,8 @@ export function jobCells(run: CodingRun, language: DateLanguage, options: { time
   const tokens = tokensOf(run);
   const pr =
     run.pr === undefined ? '' : [`#${run.pr}`, run.prState && w.prStates[run.prState]].filter(Boolean).join(' ');
-  const cost =
-    run.billing === 'api-credit'
-      ? run.spend && `$${run.spend.costUsd.toFixed(2)}`
-      : !run.older && run.agent === 'claude' && w.subscription;
+  const paid = run.older ? undefined : paidBy(run);
+  const cost = paid === 'credit' ? run.spend && `$${run.spend.costUsd.toFixed(2)}` : paid && w[paid];
   return {
     agent: [run.agent, run.model?.replace(/^claude-/, '')].filter(Boolean).join(' · '),
     started: `${at.relative === today.relative ? at.relative : at.short} ${at.time}`,

@@ -979,6 +979,20 @@ export class CodingJobs {
     );
   }
 
+  private olderNamed = false;
+  /** F-216-T09: once a start, the runs from before the history get their steps' titles from the repositories. */
+  nameOlder(): void {
+    if (this.olderNamed) return;
+    this.olderNamed = true;
+    const repos = new Map(this.deps.allowlist().map((r) => [r.id, r.localPath]));
+    this.kept(() =>
+      this.history.nameOlder((repoId, stepId) => {
+        const path = repos.get(repoId);
+        return path === undefined ? undefined : stepTitle(path, stepId);
+      }),
+    );
+  }
+
   /** F-216-T06: a kept run, marked when `followUp` does not know its job any more. */
   marked(run: CodingRun): CodingRun {
     const known = [...this.recent.values()].some((r) => r.summary.worktreeJob === run.worktreeJob);

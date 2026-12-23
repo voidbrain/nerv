@@ -195,6 +195,16 @@ export function jobLines(
   };
 }
 
+/**
+ * How a run is paid. NERV hands an agent no key (`scrubAgentEnv`), so claude and codex work on the account they are
+ * signed in with, and it starts opencode only on a model of this computer; undefined for an agent it does not know.
+ */
+export function paidBy(run: { agent: string; billing?: string }): 'credit' | 'subscription' | 'local' | undefined {
+  if (run.billing === 'api-credit') return 'credit';
+  if (run.agent === 'claude' || run.agent === 'codex') return 'subscription';
+  return run.agent === 'opencode' ? 'local' : undefined;
+}
+
 const FOLDS: Record<JobRow['kind'], string> = {
   read: '{n} file letti',
   edit: '{n} file modificati',

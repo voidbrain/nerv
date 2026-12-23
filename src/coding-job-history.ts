@@ -244,6 +244,24 @@ export class CodingJobHistory {
     return row?.head;
   }
 
+  /** F-216-T09: gives the older runs their step's title, once; what `titleOf` does not know stays without one. */
+  nameOlder(titleOf: (repoId: string, stepId: string) => string | undefined): void {
+    const steps = this.db
+      .prepare(
+        'SELECT DISTINCT repo_id, step_id FROM coding_runs WHERE older = 1 AND title IS NULL AND step_id IS NOT NULL',
+      )
+      .all() as { repo_id: string; step_id: string }[];
+    const put = this.db.prepare(
+      'UPDATE coding_runs SET title = ? WHERE older = 1 AND title IS NULL AND repo_id = ? AND step_id = ?',
+    );
+    transaction(this.db, () => {
+      for (const s of steps) {
+        const title = titleOf(s.repo_id, s.step_id);
+        if (title) put.run(text(title, TITLE), s.repo_id, s.step_id);
+      }
+    });
+  }
+
   /** The PR NERV opened on a job's branch: the newest run's, and that of the runs before that had none. */
   prOpened(jobId: string, pr: number, prUrl: string): void {
     this.db

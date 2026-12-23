@@ -4,7 +4,7 @@
  */
 import type { CodingRun } from './coding-job-history.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
-import { span, tokenCount } from './job-panel.ts';
+import { paidBy, span, tokenCount } from './job-panel.ts';
 
 const WORDS = {
   en: {
@@ -26,7 +26,8 @@ const WORDS = {
     from: 'from',
     cost: 'Cost',
     subscription: 'Subscription',
-    claude: 'Claude subscription',
+    account: (agent: string) => `${agent} subscription`,
+    local: 'Local model',
     credit: 'API credit',
     startedBy: 'Started by',
     you: 'You',
@@ -59,7 +60,8 @@ const WORDS = {
     from: 'dal',
     cost: 'Costo',
     subscription: 'Abbonamento',
-    claude: 'abbonamento Claude',
+    account: (agent: string) => `abbonamento ${agent}`,
+    local: 'Modello locale',
     credit: 'credito API',
     startedBy: 'Avviato da',
     you: 'Te',
@@ -147,13 +149,19 @@ export function jobFacts(
 
   const tokens = run.spend?.tokens ? tokenCount(run.spend.tokens, language) : '';
   const cost: JobFact = { label: w.cost, value: missing, detail: '' };
-  if (run.billing === 'api-credit') {
+  const paid = paidBy(run);
+  if (paid === 'credit') {
     if (run.spend) cost.value = `$${run.spend.costUsd.toFixed(2)}`;
     cost.detail = [tokens, w.credit].filter(Boolean).join(' · ');
-  } else if (tokens && run.agent === 'claude') {
+  } else if (tokens && paid === 'subscription') {
+    const agent = run.agent === 'codex' ? 'Codex' : 'Claude';
     cost.value = w.subscription;
-    cost.detail = `${tokens} · Claude`;
-    cost.narrow = { value: tokens, detail: w.claude };
+    cost.detail = `${tokens} · ${agent}`;
+    cost.narrow = { value: tokens, detail: w.account(agent) };
+  } else if (tokens && paid === 'local') {
+    cost.value = w.local;
+    cost.detail = tokens;
+    cost.narrow = { value: tokens, detail: w.local };
   } else if (tokens) {
     cost.value = tokens;
     cost.detail = run.agent;
