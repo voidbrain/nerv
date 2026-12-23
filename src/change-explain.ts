@@ -12,7 +12,8 @@ import type { Ask } from './model.ts';
 /** What the model gets of a change, at most, in characters: more of it does not fit a local model's context. */
 const CHANGE_MAX = 18_000;
 const ANSWER_MAX = 2000;
-const TIMEOUT_MS = 90_000;
+/** A local model on a busy Mac took 75 to 90 s (2026-12-23); the model route itself gives up after 115 s. */
+const TIMEOUT_MS = 110_000;
 const LANGUAGES = { it: 'Italian', en: 'English' } as const;
 
 interface Explanation {
