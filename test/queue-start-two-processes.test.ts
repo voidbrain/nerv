@@ -59,7 +59,7 @@ it(
 case "$*" in
   *"for-each-ref --format=%(objectname) %(subject) refs/heads/coding/f-001-t01-"*)
     : > '${reached}'
-    while [ ! -f '${go}' ]; do sleep 0.02; done ;;
+    while [ -d '${home}' ] && [ ! -f '${go}' ]; do sleep 0.02; done ;;
 esac
 exec '${git}' "$@"
 `,
@@ -69,8 +69,17 @@ exec '${git}' "$@"
     const nervous = fork(fileURLToPath(new URL('./fixtures/nervous-queue-jobs.ts', import.meta.url)), [home], {
       env: { ...process.env, PATH: bin + delimiter + process.env.PATH },
     });
+    const gone = once(nervous, 'exit');
+    /** The next message of the nervous process; fails when it ends first. */
+    const answered = () =>
+      Promise.race([
+        once(nervous, 'message'),
+        gone.then(() => {
+          throw new Error('the nervous process ended');
+        }),
+      ]);
     try {
-      await once(nervous, 'message');
+      await answered();
       store.forecastSettings().save({ queues: 1 });
       const q = store.queues();
       q.freeze(1, [STEP]);
@@ -94,7 +103,7 @@ exec '${git}' "$@"
         },
         // The call waits in the nervous process until the job's end is through, its card included.
         startStep: async (params) => {
-          const answer = once(nervous, 'message');
+          const answer = answered();
           nervous.send(params);
           writeFileSync(go, '');
           const [{ reply }] = (await answer) as [{ reply: StartStepReply }];
@@ -108,7 +117,7 @@ exec '${git}' "$@"
       assert.deepEqual(supervisor.status()[0]!.causes, ['repo-held'], 'the job runs');
 
       nervous.send('finish');
-      for (let i = 0; i < 1500 && !existsSync(reached); i++) await sleep(20);
+      for (let i = 0; i < 1500 && !existsSync(reached) && nervous.exitCode === null; i++) await sleep(20);
       assert.ok(existsSync(reached), 'the job is between its end and its card');
       await supervisor.tick();
       assert.deepEqual(
@@ -124,7 +133,6 @@ exec '${git}' "$@"
       assert.equal(replies.length, 1, 'the next pass sees the card itself');
     } finally {
       writeFileSync(go, '');
-      const gone = once(nervous, 'exit');
       nervous.kill();
       await gone;
       store.close();
