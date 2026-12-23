@@ -42,6 +42,17 @@ async function fake(advice: string, script: string[]) {
       }),
   };
 }
+test('B-572: a request that is not of this test is refused and named, and one of its own that asks no chat fails it', async () => {
+  const f = await fake('none', []);
+  const { origin } = new URL(f.url);
+  const post = (url: string) =>
+    fetch(url, { method: 'POST', body: '{"jsonrpc":"2.0"}', headers: { 'content-type': 'application/json' } });
+  assert.equal((await post(`${origin}/mcp`)).status, 404);
+  assert.equal((await fetch(`${origin}/api/ps`)).status, 404);
+  assert.deepEqual(f.asked.strangers, ['POST /mcp [jsonrpc]', 'GET /api/ps [no JSON]']);
+  assert.equal((await post(f.url.replace('/v1', '/api/show'))).status, 404);
+  await assert.rejects(f.close(), /POST \/nerv-test\/api\/show \[jsonrpc\]/);
+});
 async function runtimeWith(url: string, consultant: boolean, scrolls?: object) {
   const { Runtime } = await import('../src/runtime.ts');
   const home = mkdtempSync(join(tmpdir(), 'nerv-consult-'));
