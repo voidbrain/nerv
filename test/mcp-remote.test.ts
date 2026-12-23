@@ -472,8 +472,16 @@ test(
       await hub.close();
       await r.decide(ask2.waiting[0]!.approvalId, 'approve');
       const notRun = (await resumed2).steps.find((s) => s.tool === 'hub.hub_run_pump' && s.outcome === 'grant')!;
-      assert.equal(notRun.reason, 'The owner approved it, but it did not run.');
-      assert.match(notRun.error ?? '', new RegExp(`Approved, but it did not run: .*${LOOPBACK_DOWN.source}`));
+      // B-576-T02: a restored copy can hide that it ran, so Misato looks at the request first.
+      const ref = `S-${ask2.sortieId.slice(0, 4).toUpperCase()}`;
+      assert.equal(
+        notRun.reason,
+        `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${ref} and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.`,
+      );
+      assert.match(
+        notRun.error ?? '',
+        new RegExp(`^Approved, but NERV did not call it now: .*${LOOPBACK_DOWN.source}`),
+      );
       assert.ok(!hub.calls.some((c) => c.args.pumpId === 'p2'));
       const gone = toolListing(await r.externalTools(true));
       assert.equal(gone.tools.filter((t) => t.source === 'mcp:hub').length, 0);

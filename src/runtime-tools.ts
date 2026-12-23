@@ -45,14 +45,14 @@ import { listModules, type ModuleRow, type ServerListing } from './modules.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { monthStart, type CloudSpend } from './cloud-budget.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
-import type { ModelCall, ProcessClient } from './process-client.ts';
+import type { ProcessClient } from './process-client.ts';
 import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
-import { RpcFault, type Method } from './rpc.ts';
+import { RpcFault, type Method, type ModelCall } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
-import { ShippedReader } from './shipped-work.ts';
+import { filesUnread, ShippedReader } from './shipped-work.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -237,6 +237,7 @@ export async function callGrantedMcp(options: {
 }): Promise<{ text?: string; error?: string; structured?: unknown }> {
   const t0 = performance.now();
   const { granted } = options;
+  let timedOut = false;
   let out = (await options
     .toolsProcess()
     .call(
@@ -244,11 +245,16 @@ export async function callGrantedMcp(options: {
       { server: granted.server, tool: granted.tool, args: options.args, fingerprint: granted.fingerprint },
       options.timeoutMs ?? 120_000,
     )
-    .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    .catch((e) => {
+      timedOut = e instanceof RpcFault && e.code === -32001;
+      return { error: e instanceof Error ? e.message : 'The tools process did not answer.' };
+    })) as {
     text?: string;
     error?: string;
     structured?: unknown;
   };
+  // F-249-T04: a call whose time was up, here or at the server, may still run.
+  const unknown = timedOut || /did not answer .*in time/.test(out.error ?? '');
   // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV queues it before the action finishes.
   const inbox = out.error || options.deliverInbox === false ? undefined : bomCheckInbox(granted, out.structured);
   if (inbox)
@@ -263,7 +269,9 @@ export async function callGrantedMcp(options: {
     actionId: options.actionId,
     tool: options.tool,
     durationMs: Math.max(0, Math.round(performance.now() - t0)),
-    ...(out.error ? { error: out.error.slice(0, 1000) } : { text: (out.text ?? '').slice(0, 8000) }),
+    ...(out.error
+      ? { error: out.error.slice(0, 1000), ...(unknown ? { unknown } : {}) }
+      : { text: (out.text ?? '').slice(0, 8000) }),
   });
   await (options.finishBestEffort ? finished.catch(() => undefined) : finished);
   return out;
@@ -598,12 +606,21 @@ export async function readQueueNext(
         undoableSteps(ready, texts),
         verify,
       );
+      const cutFiles = new Set(
+        ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
+      );
       const said = [
+        ...[...cutFiles].map(
+          (pr) =>
+            ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
+        ),
         ...unread.map(
           (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
         ),
-        ...open.unread.map(
-          (u) => ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+        ...open.unread.map((u) =>
+          u.cut
+            ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
+            : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
         ),
       ];
       return said.length ? { ...r, note: r.note + said.join('') } : r;

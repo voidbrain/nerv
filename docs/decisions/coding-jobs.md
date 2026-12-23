@@ -111,6 +111,14 @@ that fails blocks the command.
      Everything else is refused with the reason in words: `git push`, `fetch`, `pull`, `clone`, `remote`, `config`,
      `checkout`, git global options; `gh`, `curl`, `wget`, `ssh`, `npx`, `npm install`, `cd`, any shell. `npx` is
      refused with the way that works, `npm run <script>`, and the job rules say so (B-384).
+   - **One helper, Explore** (B-561, owner 2026-12-22): a `claude` CLI job may start Claude Code's search helper and no
+     other. The same hook answers `Agent` (and `Task`, its old name) by the helper's type, an allow-list, so a new
+     built-in, project or plugin type stays refused. It always refuses `Workflow` and `Skill`: some built-in skills
+     (code-review, review) run in a helper of their own, and a call does not say which. For the same reason the job runs
+     with `--disable-slash-commands`: a prompt that starts with `/code-review` made that helper with no Skill call. The
+     hook also refuses `CronCreate` and `ScheduleWakeup`, prompts for later, and an Explore call that names a model, since
+     the ledger files its cost under the job's own. Explore has no Edit, Write or Agent; its Bash and Read pass this list
+     and the sandbox. It does not see the job rules. Its tokens count (`modelUsage`). A `claude-sdk` job has no helper.
 2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
    (`strictAllowlist`); writes: the worktree and, in the repository's Git folder, only what `git add`
@@ -254,7 +262,7 @@ times per job.
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
   variables are not passed.
-- Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
+- Limits per job: wall clock (default 30 min), the Claude dollar limit (`apiCredit.jobUsd`, 3 USD when none is set; B-582), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
   keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
@@ -304,6 +312,9 @@ default model) and the fixed prompt every agent is told. Approving it starts tho
 as above, through the nervous process (`queue.startStep`, re-checked before every step). A lower count lets the running
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
+
+2026-12-23: the owner decided that a queue he has set needs no card ([queue setting](queue-setting-approval.md), F-268).
+Until it is built, the paragraph below is what the code does.
 
 F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
 "Queue A runs on claude until you stop it" (or until the + Queue run's end time, or for its number of steps), approved

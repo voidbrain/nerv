@@ -8,9 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
+import { clearDrain, drainUpdating, requestDrain } from '../src/eva-jobs.ts';
 import { KajiLink, sanitizeRelay, signedHeaders, type RegistryPort } from '../src/kaji-link.ts';
 import { TelegramApi, TelegramChannel, decisionText } from '../src/telegram.ts';
 import type { StoreApi } from '../src/runtime.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => boolean | Promise<boolean>, ms = 10000) {
   const end = Date.now() + ms;
@@ -346,6 +348,35 @@ test(
       assert.deepEqual(await la.pendingApprovalIds('NERV-02', [stale]), []);
       sb.decide(stale, 'approve', 'telegram');
       assert.equal(sb.memory.list().filter((m) => m.text === 'Tea at 9').length, 1);
+      // F-249-T05: Tabgha is about to stop for an update: Aoba says that, and the buttons stay for the next try.
+      const held = sb.runAction(sb.ledger.openSortie('owner', 'Remember a third fact', 'trusted'), {
+        tool: 'memory.remember',
+        args: { text: 'Bread at 10' },
+        stage: 'production',
+      }).approvalId!;
+      const withHeld = () =>
+        botA
+          .sent()
+          .find((m) =>
+            m.reply_markup?.inline_keyboard.some((r) => r.some((b) => b.callback_data.endsWith(':' + held))),
+          );
+      await until(() => !!withHeld(), 15000);
+      requestDrain(sb.db, 'update');
+      drainUpdating(sb.db);
+      const edits = botA.calls.filter((c) => c.method === 'editMessageReplyMarkup').length;
+      const heldRows = withHeld()!.reply_markup!.inline_keyboard;
+      botA.tap(`k:NERV-02:a:${held}`, heldRows);
+      await until(() => botA.sent().some((m) => /^🛰 NERV-02 · Not applied: /.test(m.text)));
+      const said = botA.sent().find((m) => /^🛰 NERV-02 · Not applied: /.test(m.text))!.text;
+      assert.match(
+        said,
+        /NERV is about to stop for an update: nothing was done or sent\. Try again in a few minutes\./,
+      );
+      assert.doesNotMatch(said, /could not be reached/);
+      assert.equal(botA.calls.filter((c) => c.method === 'editMessageReplyMarkup').length, edits, 'the buttons stay');
+      clearDrain(sb.db, process.pid);
+      botA.tap(`k:NERV-02:a:${held}`, heldRows);
+      await until(() => sb.memory.list().some((m) => m.text === 'Bread at 10'));
       // Main is online but cannot deliver: the existing fallback sends through this base's own bot.
       relayWorks = false;
       await sb.add('Fallback test', new Date(Date.now() + 300).toISOString());
@@ -472,7 +503,7 @@ test(
     const b = new Runtime(join(homeB, 'nerv.sqlite'), undefined, homeB);
     try {
       await b.ready();
-      assert.equal(await b.kaji.add(records), 3);
+      assert.equal(await enrolBases(b, records), 3);
       const lb = new KajiLink({
         baseId: 'NERV-02',
         key: B.privateKey,
@@ -637,7 +668,7 @@ test(
     const b = new Runtime(join(homeB, 'nerv.sqlite'), undefined, homeB);
     try {
       await b.ready();
-      assert.equal(await b.kaji.add(records), 3);
+      assert.equal(await enrolBases(b, records), 3);
       const lb = new KajiLink({
         baseId: 'NERV-02',
         key: B.privateKey,

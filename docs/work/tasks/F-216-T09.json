@@ -19,7 +19,8 @@
     "2026-12-23, cost: NERV hands no agent a key (scrubAgentEnv), so claude and codex run on the account they are signed in with. \"Subscription\" is an assumption: NERV cannot see how that account is paid. opencode starts only on a local model's name, never an Ollama -cloud tag (\"local model\"; the rule of a lane, now for one job too); paidBy in src/job-panel.ts says it for the list, the job page and the job panel. API credit says its dollars. An older job says \"not kept\", as drawn",
     "The Result cell needs a Bricks version with F-044-T08 (icon before the word) and F-044-T09 (the reason on hover and focus)",
     "2026-12-23, titles: a job from before the history gets its step's title from the repository's own step file, once a start of NERV (as a new job does), and search finds it; empty when the step is not there",
-    "2026-12-23, a PR's state comes from the thread NERV's PR poller keeps of each PR NERV opened, until it is merged or closed; the list reads no GitHub"
+    "2026-12-23, a PR's state comes from the thread NERV's PR poller keeps of each PR NERV opened, until it is merged or closed; the list reads no GitHub",
+    "2026-12-23: pins 🧱 Bricks 0.41.0 (npm), which has F-044-T08 and F-044-T09; compared with next-a97bcd6, no export, entry point or CSS token is gone"
   ],
   "dependsOn": [
     "F-216-T08"

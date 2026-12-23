@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-570-T01",
+  "parent": "B-570",
+  "title": "The short time limit only for the silent requests, and wait for the page's language",
+  "goal": "The short time limit only for the silent requests, and wait for the page's language",
+  "status": "implemented",
+  "acceptance": [
+    "With the read of the controls 400 ms late, the first test passes; only a request the test keeps silent has the short limit. The second waits for the page's language, as the other browser tests do",
+    "2026-12-23: with the read of the controls 400 ms late, the test failed with the same menu as on the busy Mac; with the short limit only for the silent requests it passes, in Italian and English",
+    "2026-12-23, a third with the same cause as the second: test/workshop-chat.browser.mjs failed in Italian in 2 of 4 runs, looking for its button before the page's words had loaded; it waits for the language now"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2506,
+      "train": 2512,
+      "commit": "cf7724980451e94d9352c3448892fc116929818d"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2494,
+      "note": "reviewed there; lands with #2506"
+    },
+    {
+      "pr": 2506,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

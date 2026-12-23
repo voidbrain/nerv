@@ -13,8 +13,9 @@ import { requestLanguage } from './misato.ts';
 import { startColourText } from './print-colour.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
+import { allApprovals } from './approval-pages.ts';
 import type { AuthFailures } from './auth-failures.ts';
-import { codingDigest, codingNoticeHtml, codingNoticeText, type CodingJobNotice } from './coding-job-notice.ts';
+import { digestLine, codingNoticeHtml, codingNoticeText, type CodingJobNotice } from './coding-job-notice.ts';
 /**
  * Aoba, the Telegram channel (F-003), with Pen Pen's deliveries (F-023). Outbound HTTPS only (long polling): no open
  * port, no mesh. It answers exactly one private chat, the owner's; everything else is ignored. Messages go to Misato,
@@ -146,11 +147,12 @@ export class TelegramApi {
     return bytes;
   }
   /** B-450: `html` sends in Telegram's HTML parse mode; the caller escapes every piece of text it did not write. */
-  send(chatId: number, text: string, buttons?: Button[][], html = false) {
+  send(chatId: number, text: string, buttons?: Button[][], html = false, silent = false) {
     return this.call<{ message_id: number }>('sendMessage', {
       chat_id: chatId,
       text: text.slice(0, MAX_TEXT),
       ...(html ? { parse_mode: 'HTML' } : {}),
+      ...(silent ? { disable_notification: true } : {}),
       ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
     });
   }
@@ -219,13 +221,42 @@ interface CardMessage {
   rows: Button[][];
   baseId?: string;
 }
+/**
+ * F-249-T03: one thing held in quiet hours. `id`: its inbox item, left out in the morning if it was read meanwhile.
+ * `digest`: a daily digest, joined to the morning message as it is. `buttons` with `baseId`: a card of another base.
+ */
+interface NightItem {
+  text: string;
+  id?: string;
+  digest?: true;
+  buttons?: Button[][];
+  baseId?: string;
+}
+/** A card or a follow-up counts as the owner's own this long after their last message or tap here: they are awake. */
+const AWAKE_MS = 30 * 60_000;
+/** The morning message waits this long for the daily digest, so that both are one. */
+const MORNING_WAIT_MS = 60_000;
+const MORNING_MAX = 3500;
+const MORNING = { en: 'During the quiet hours', it: 'Durante le ore di silenzio' };
+/** The state file as it was saved; the coding-job notices held before F-249-T03 (`heldJobs`) join the rest. */
+function savedState(
+  saved: Partial<State> & { heldJobs?: { id: string; message: string; notice?: CodingJobNotice }[] },
+) {
+  const { heldJobs, ...state } = saved;
+  if (heldJobs?.length)
+    state.night = [
+      ...(state.night ?? []),
+      ...heldJobs.map((h) => ({ id: h.id, text: digestLine(h.message, JSON.stringify(h.notice ?? null), 'en') })),
+    ];
+  return state;
+}
 export interface State {
   messages?: CardMessage[];
   offset?: number;
   inbox?: { sequence: number; id?: string };
   cards: string[];
-  /** B-446-T01: coding-job notices held in quiet hours, sent as one digest when they end. */
-  heldJobs?: { id: string; message: string; notice?: CodingJobNotice }[];
+  /** F-249-T03: what waits for the end of the quiet hours. */
+  night?: NightItem[];
   /** Before F-028 the brief was sent from here: kept only to read the last one once. */ brief?: {
     date: string;
     at: string;
@@ -303,7 +334,9 @@ export function decisionText(result: {
   result?: unknown;
   error?: string;
   already?: boolean;
+  notRun?: true;
 }): string {
+  if (result.notRun && result.error) return result.error;
   if (result.already) {
     const word =
       result.decision === 'approve' ? 'approved' : result.decision === 'reject' ? 'rejected' : result.decision;
@@ -326,7 +359,8 @@ export function decisionText(result: {
 export interface OneChannel {
   destination?(): Promise<string | undefined>;
   quiet(): Promise<boolean>;
-  relay(text: string, cards: { id: string; label: string }[]): Promise<boolean>;
+  /** `urgent`: the main base may show it in its quiet hours. */
+  relay(text: string, cards: { id: string; label: string }[], urgent: boolean): Promise<boolean>;
 }
 /**
  * F-016-T19: the Telegram state that moves with the coordinator. `load` reads what was replicated into
@@ -400,25 +434,82 @@ export class TelegramChannel {
     };
     if (route === 'local') this.apiResult(result === 'accepted' ? 'responding' : 'failed');
   }
-  /** Everything this base sends on its own (cards, reminders, brief, follow-ups): relayed while quiet, else its own bot; a failed relay falls back to its own bot, so nothing is lost. */
-  /** B-450: `html`, when given, is what this base's own bot sends; a relay through the main base stays `text`. */
-  private async out(text: string, buttons?: Button[][], html?: string): Promise<void> {
+  /** F-249-T03: whether it is quiet now; while the config cannot be read, what it was when last read. */
+  private silent = false;
+  private isNight(): boolean {
+    try {
+      this.silent = this.store.quietHours?.() ?? false;
+    } catch {
+      // keeps the last answer
+    }
+    return this.silent;
+  }
+  /** The owner's last message or tap here. */
+  private lastOwner = 0;
+  private awake(since = 0): boolean {
+    return Date.now() - Math.max(since, this.lastOwner) < AWAKE_MS;
+  }
+  private hold(item: NightItem): void {
+    if (item.id && this.state.night?.some((n) => n.id === item.id)) return;
+    this.state.night = [...(this.state.night ?? []), item];
+    this.save();
+  }
+  /**
+   * Everything this base sends on its own (cards, reminders, brief, follow-ups): relayed while another base is the main
+   * one, else its own bot; a failed relay falls back to its own bot, so nothing is lost. B-450: `html`, when given, is
+   * what this base's own bot sends; a relay through the main base stays `text`.
+   *
+   * F-249-T03 (owner 2026-12-23): the one place where it leaves, so the one place that keeps the quiet hours: what the
+   * caller does not call `urgent` is held for the morning (`line`: how it reads there). False: held, not sent.
+   */
+  private async out(
+    text: string,
+    o: {
+      buttons?: Button[][];
+      html?: string;
+      urgent?: boolean;
+      id?: string;
+      line?: string;
+      digest?: true;
+      silent?: boolean;
+      kept?: true;
+    } = {},
+  ): Promise<boolean> {
+    if (!o.urgent && (this.isNight() || (o.id && this.state.night?.some((n) => n.id === o.id)))) {
+      // A card of this base is read again after the night, and a part of the morning message is still in the state.
+      if (!o.buttons && !o.kept)
+        this.hold({
+          text: o.line ?? text,
+          ...(o.id ? { id: o.id } : {}),
+          ...(o.digest ? { digest: true } : {}),
+        });
+      return false;
+    }
     const quiet = await this.quiet();
+    let buttons = o.buttons;
     if (buttons) {
       buttons = await this.pendingRows(buttons);
-      if (!buttons.length) return;
+      if (!buttons.length) return true;
     }
     if (quiet) {
       const cards = (buttons ?? []).flatMap((row, i, all) => {
         const a = row.find((b) => /^a:[a-f0-9-]{36}$/.test(b.callback_data));
         return a ? [{ id: a.callback_data.slice(2), label: all.length > 1 ? String(i + 1) : '' }] : [];
       });
-      if (await this.one!.relay(text, cards).catch(() => false)) {
+      if (await this.one!.relay(text, cards, o.urgent === true).catch(() => false)) {
         this.delivered('main', 'accepted');
-        return;
+        return true;
       }
     }
-    await this.sendLocal(html ?? text, buttons, quiet || this.routeState.destination !== undefined, undefined, !!html);
+    await this.sendLocal(
+      o.html ?? text,
+      buttons,
+      quiet || this.routeState.destination !== undefined,
+      undefined,
+      !!o.html,
+      o.silent,
+    );
+    return true;
   }
   private apiResult(state: 'responding' | 'failed') {
     this.routeState = { ...this.routeState, api: { state, at: new Date().toISOString() } };
@@ -521,17 +612,25 @@ export class TelegramChannel {
     fallback = false,
     baseId?: string,
     html = false,
+    silent = false,
   ): Promise<void> {
-    if (!buttons) return this.sendMessage(text, undefined, fallback, baseId, html);
+    if (!buttons) return this.sendMessage(text, undefined, fallback, baseId, html, silent);
     if (this.cardWaiters >= 16) return Promise.reject(new Error('Telegram card queue is full; delivery deferred.'));
     this.cardWaiters++;
-    const operation = this.cardQueue.then(() => this.sendMessage(text, buttons, fallback, baseId));
+    const operation = this.cardQueue.then(() => this.sendMessage(text, buttons, fallback, baseId, false, silent));
     this.cardQueue = operation.catch(() => {});
     return operation.finally(() => {
       this.cardWaiters--;
     });
   }
-  private async sendMessage(text: string, buttons?: Button[][], fallback = false, baseId?: string, html = false) {
+  private async sendMessage(
+    text: string,
+    buttons?: Button[][],
+    fallback = false,
+    baseId?: string,
+    html = false,
+    silent = false,
+  ) {
     if (buttons) {
       buttons = await this.pendingRows(buttons, baseId);
       if (!buttons.length) return;
@@ -539,7 +638,7 @@ export class TelegramChannel {
         throw new Error('Telegram card cleanup backlog is full; delivery deferred.');
     }
     try {
-      const message = await this.api.send(this.chatId, text, buttons, html);
+      const message = await this.api.send(this.chatId, text, buttons, html, silent);
       this.delivered('local', 'accepted', fallback);
       if (buttons?.length) {
         this.state.messages = [
@@ -561,17 +660,23 @@ export class TelegramChannel {
     }
   }
 
-  /** On the main base: shows what another base relayed, its cards with buttons that decide on that base. */
+  /**
+   * On the main base: shows what another base relayed, its cards with buttons that decide on that base. F-249-T03: in
+   * quiet hours what that base does not call urgent waits here too.
+   */
   async relayed(
     fromId: string,
     fromName: string,
-    relay: { text: string; cards: { id: string; label: string }[] },
+    relay: { text: string; cards: { id: string; label: string }[]; urgent?: true },
   ): Promise<boolean> {
     const buttons = relay.cards.map((c) => [
       { text: c.label ? `✅ ${c.label}` : '✅ Approve once', callback_data: `k:${fromId}:a:${c.id}` },
       { text: c.label ? `❌ ${c.label}` : '❌ Reject', callback_data: `k:${fromId}:r:${c.id}` },
     ]);
-    await this.sendLocal(`🛰 ${fromName} · ${relay.text}`, buttons.length ? buttons : undefined, false, fromId);
+    const text = `🛰 ${fromName} · ${relay.text}`;
+    const cards = buttons.length ? buttons : undefined;
+    if (!relay.urgent && this.isNight()) this.hold({ text, ...(cards ? { buttons: cards, baseId: fromId } : {}) });
+    else await this.sendLocal(text, cards, false, fromId);
     return true;
   }
   private state: State = { cards: [] };
@@ -604,7 +709,10 @@ export class TelegramChannel {
     handoverGraceMs?: number;
     /** F-004-T09: how long a reminder pushed to the phone waits to be opened before Telegram sends it. */
     pushFallbackMs?: number;
+    /** How long the morning message waits for the daily digest (tests). */
+    morningWaitMs?: number;
   }) {
+    this.morningWaitMs = options.morningWaitMs ?? MORNING_WAIT_MS;
     this.pushFallbackMs = options.pushFallbackMs ?? PUSH_FALLBACK_MS;
     this.one = options.oneChannel;
     this.remote = options.remote;
@@ -619,7 +727,7 @@ export class TelegramChannel {
     this.log = options.log ?? ((line) => console.error(line));
     if (existsSync(this.statePath)) {
       try {
-        const saved = JSON.parse(readFileSync(this.statePath, 'utf8')) as Partial<State>;
+        const saved = savedState(JSON.parse(readFileSync(this.statePath, 'utf8')) as Partial<State>);
         this.state = { ...saved, cards: Array.isArray(saved.cards) ? saved.cards : [] };
       } catch {
         this.log('Telegram: unreadable state file; starting fresh.');
@@ -631,6 +739,7 @@ export class TelegramChannel {
   private readonly standbyCheckMs: number;
   private readonly handoverGraceMs: number;
   private readonly pushFallbackMs: number;
+  private readonly morningWaitMs: number;
   private authorized(): boolean {
     try {
       return !this.authority || this.authority();
@@ -684,7 +793,8 @@ export class TelegramChannel {
       this.queue = this.queue
         .then(async () => {
           if (this.stopping.signal.aborted) return;
-          await this.out(reply.reply ?? `I could not finish: ${reply.error ?? 'no reply'}`);
+          // F-249-T03: at night only while the owner is here; a restart also ends what nobody waits for.
+          await this.out(reply.reply ?? `I could not finish: ${reply.error ?? 'no reply'}`, { urgent: this.awake() });
           await this.deliver();
         })
         .catch((e) => this.log(`Telegram: ${e instanceof Error ? e.message : 'follow-up failed'}.`));
@@ -786,6 +896,7 @@ export class TelegramChannel {
         return;
       }
       this.routeState = { ...this.routeState, lastReceived: new Date().toISOString() };
+      this.lastOwner = Date.now();
       const listToggle = /^lt:([A-Za-z0-9_-]{4,60})$/.exec(q.data ?? '');
       if (listToggle) {
         const toggled = await this.store.toggleListItem?.(listToggle[1]!);
@@ -815,18 +926,22 @@ export class TelegramChannel {
       }
       const far = /^k:([A-Z0-9-]{1,16}):([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
       if (far && this.remote) {
+        let applied = true;
         const outcome = await this.remote
           .decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject')
-          .catch(
-            (e: unknown) =>
-              `Not applied: ${far[1]} could not be reached (${e instanceof Error ? e.message : 'error'}). Try again when it is online.`,
-          );
+          .catch((e: unknown) => {
+            applied = false;
+            const why = e instanceof Error ? e.message : 'error';
+            // F-249-T05: a base that answered no was reached: its own reason.
+            return typeof (e as { status?: unknown } | undefined)?.status === 'number'
+              ? `Not applied: ${far[1]} answered: ${why}`
+              : `Not applied: ${far[1]} could not be reached (${why}). Try again when it is online.`;
+          });
         await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: outcome.slice(0, 180) });
         const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
           (row) => !row.some((b) => b.callback_data.endsWith(':' + far[3])),
         );
-        if (q.message && !outcome.startsWith('Not applied: ' + far[1] + ' could not'))
-          await this.markup(q.message.message_id, rest).catch(() => {});
+        if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
         await this.sendLocal(`🛰 ${far[1]} · ${outcome}`);
         return;
       }
@@ -893,6 +1008,7 @@ export class TelegramChannel {
       return;
     }
     this.routeState = { ...this.routeState, lastReceived: new Date().toISOString() };
+    this.lastOwner = Math.max(this.lastOwner, m.date * 1000);
     // Messages queued while the service was down for long are not replayed as fresh requests.
     if (Date.now() / 1000 - m.date > STALE_SECONDS) {
       await this.sendLocal('I was offline when you sent that; send it again if it still matters.');
@@ -1033,37 +1149,43 @@ export class TelegramChannel {
       this.log(`Telegram delivery state: ${e instanceof Error ? e.message : 'not recorded'}.`);
     }
   }
+  private async deliverCards(): Promise<void> {
+    await this.reconcile();
+    // F-249-T03: the cards of the night come after its message.
+    const fresh = (await this.morning()) ? [] : await this.freshCards();
+    let sounded = false;
+    const sent = (ids: string[]) => {
+      this.state.cards = [...this.state.cards, ...ids].slice(-200);
+      this.save();
+    };
+    // Fact cards from one sortie go out together, once none has newly appeared for BUNDLE_WAIT_MS.
+    const facts = new Map<string, Approval[]>();
+    for (const a of fresh) {
+      if (a.card.tool === 'memory.remember') {
+        facts.set(a.card.sortieId, [...(facts.get(a.card.sortieId) ?? []), a]);
+        continue;
+      }
+      const c = card(a);
+      if (await this.sendCard(c, a, sounded)) sent([a.id]);
+      sounded = true;
+    }
+    const now = Date.now();
+    for (const [sortie, group] of facts) {
+      const key = sortie + ':' + group.length;
+      if (this.held.get(sortie)?.key !== key) this.held.set(sortie, { key, since: now });
+      if (now - this.held.get(sortie)!.since < BUNDLE_WAIT_MS) continue;
+      this.held.delete(sortie);
+      const c = group.length > 1 ? bundle(group) : card(group[0]!);
+      if (await this.sendCard(c, group[0]!, sounded)) sent(group.map((a) => a.id));
+      sounded = true;
+    }
+  }
   private async deliverOnce(): Promise<void> {
     try {
-      await this.reconcile();
-      const fresh = (await this.store.approvals(20)).filter(
-        (a) => a.notify !== false && !this.state.cards.includes(a.id),
+      // F-249-T03: cards that cannot be read or sent never hold back a reminder or an alarm.
+      await this.deliverCards().catch((e: unknown) =>
+        this.log(`Telegram cards: ${e instanceof Error ? e.message : 'failed'}.`),
       );
-      const sent = (ids: string[]) => {
-        this.state.cards = [...this.state.cards, ...ids].slice(-200);
-        this.save();
-      };
-      // Fact cards from one sortie go out together, once none has newly appeared for BUNDLE_WAIT_MS.
-      const facts = new Map<string, Approval[]>();
-      for (const a of fresh) {
-        if (a.card.tool === 'memory.remember') {
-          facts.set(a.card.sortieId, [...(facts.get(a.card.sortieId) ?? []), a]);
-          continue;
-        }
-        const c = card(a);
-        await this.out(c.text, c.buttons);
-        sent([a.id]);
-      }
-      const now = Date.now();
-      for (const [sortie, group] of facts) {
-        const key = sortie + ':' + group.length;
-        if (this.held.get(sortie)?.key !== key) this.held.set(sortie, { key, since: now });
-        if (now - this.held.get(sortie)!.since < BUNDLE_WAIT_MS) continue;
-        this.held.delete(sortie);
-        const c = group.length > 1 ? bundle(group) : card(group[0]!);
-        await this.out(c.text, c.buttons);
-        sent(group.map((a) => a.id));
-      }
       for (;;) {
         const at = this.state.inbox ?? { sequence: 0 };
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
@@ -1077,37 +1199,40 @@ export class TelegramChannel {
             !!this.store.pushFallback &&
             !!(await this.store.deliveryState?.(item.id))?.push;
           // F-249-T02: a notice below the owner's level goes to no channel; the daily digest tells the info ones.
-          // B-446-T01 (owner 2026-12-18): in quiet hours a coding-job notice waits for one digest; cards are never held.
           if (item.held) {
             // only the checkpoint moves
-          } else if (item.kind === 'coding_job' && this.store.quietHours?.()) {
-            this.state.heldJobs = [
-              ...(this.state.heldJobs ?? []),
-              { id: item.id, message: item.message, ...(item.notice ? { notice: item.notice } : {}) },
-            ];
+          } else if (item.digest && this.state.night?.length) {
+            this.hold({ id: item.id, text: item.message, digest: true });
           } else if (
             item.kind !== 'approval' &&
             item.kind !== 'alert_inbox' &&
             item.kind !== 'brief_inbox' &&
             !pushFirst
           ) {
+            const o = {
+              id: item.id,
+              urgent: item.kind === 'reminder' || item.urgent === true,
+              line: item.digest ? item.message : this.line(item.message, item.notice),
+              ...(item.digest ? { digest: true as const } : {}),
+            };
+            let sent: boolean;
             try {
               // B-450: a coding job's notice by its outcome, in HTML; ⏰ is for reminders only.
               if (item.kind === 'coding_job' && item.notice) {
                 const text = codingNoticeText(item.notice);
                 // B-450 review: HTML Telegram refuses to parse (a 400) goes again as plain text. Any other failure (a
                 // timeout, the network, a 5xx) may have been delivered: it is the send's, retried as before.
-                await this.out(text, undefined, codingNoticeHtml(item.notice)).catch((e: unknown) => {
+                sent = await this.out(text, { ...o, html: codingNoticeHtml(item.notice) }).catch((e: unknown) => {
                   if ((e as { status?: number }).status === 400 && /parse|entit/i.test(String((e as Error).message)))
-                    return this.out(text);
+                    return this.out(text, o);
                   throw e;
                 });
-              } else await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
+              } else sent = await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`, o);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
               throw e;
             }
-            await this.recordDelivery(item.id, 'sent');
+            if (sent) await this.recordDelivery(item.id, 'sent');
           }
           this.state.inbox = { sequence: item.sequence, id: item.id };
           this.save();
@@ -1122,20 +1247,98 @@ export class TelegramChannel {
         this.state.inbox = page.next;
         this.save();
       }
-      await this.sendHeldJobs();
       await this.pushFallback();
     } catch (e) {
       this.log(`Telegram delivery: ${e instanceof Error ? e.message : 'failed'}.`);
     }
   }
-  /** B-446-T01: once quiet hours end, the held coding-job notices go out as one message, each job on its own line. */
-  private async sendHeldJobs(): Promise<void> {
-    const held = this.state.heldJobs ?? [];
-    if (!held.length || this.store.quietHours?.()) return;
-    await this.out(codingDigest(held, this.store.language?.() ?? 'en'));
-    for (const h of held) await this.recordDelivery(h.id, 'sent');
-    this.state.heldJobs = [];
-    this.save();
+  private line(message: string, notice?: CodingJobNotice): string {
+    return digestLine(message, notice ? JSON.stringify(notice) : null, this.store.language?.() ?? 'en');
+  }
+  /** F-249-T03: cards this channel left for the morning; the store counts their time from then. */
+  private readonly nightCards = new Set<string>();
+  private cardsAtNight = false;
+  /**
+   * The cards to send now. In quiet hours only one that comes from what the owner just wrote in this chat: they are
+   * awake. The others are read again after the night, so one answered, void or replaced meanwhile is never sent.
+   */
+  private async freshCards(): Promise<Approval[]> {
+    const waiting = (await allApprovals(this.store)).filter((a) => !this.state.cards.includes(a.id));
+    const night = this.isNight();
+    if (night && !this.cardsAtNight) this.nightCards.clear();
+    this.cardsAtNight = night;
+    const mine = (a: Approval) =>
+      a.asked?.conversation === `telegram:${this.chatId}` && this.awake(Date.parse(a.asked.at));
+    const held = waiting.filter((a) => a.notify === false || (night && !mine(a)));
+    const newly = held.map((a) => a.id).filter((id) => !this.nightCards.has(id));
+    if (newly.length) {
+      await this.store.holdApprovals?.(newly);
+      for (const id of newly) this.nightCards.add(id);
+    }
+    return waiting.filter((a) => !held.includes(a));
+  }
+  /** At night a card that got here is the owner's own, so the main base may show it too; by day the main base decides. */
+  private sendCard(c: { text: string; buttons: Button[][] }, a: Approval, sounded: boolean): Promise<boolean> {
+    return this.out(c.text, {
+      buttons: c.buttons,
+      urgent: this.isNight(),
+      silent: sounded && this.nightCards.has(a.id),
+    });
+  }
+  private morningSince: number | undefined;
+  /**
+   * F-249-T03: after the quiet hours, what was held and still unread, as one message (more only when it is too long for
+   * one), with the daily digest if it comes now; then the cards of other bases. Each part leaves the state file once it
+   * is sent. True while the message still waits.
+   */
+  private async morning(): Promise<boolean> {
+    if (!this.state.night?.length || this.isNight()) {
+      this.morningSince = undefined;
+      return false;
+    }
+    this.morningSince ??= Date.now();
+    const early = Date.now() - this.morningSince < this.morningWaitMs;
+    const notes = () => (this.state.night ?? []).filter((n) => !n.buttons);
+    if (early && !notes().some((n) => n.digest)) return notes().length > 0;
+    const drop = (gone: Set<NightItem>) => {
+      this.state.night = (this.state.night ?? []).filter((n) => !gone.has(n));
+      this.save();
+    };
+    const ids = notes().flatMap((n) => n.id ?? []);
+    const unread = new Set<string>();
+    for (let i = 0; i < ids.length; i += 200) {
+      const some = ids.slice(i, i + 200);
+      for (const id of (await this.store.unreadDeliveries?.(some)) ?? some) unread.add(id);
+    }
+    drop(new Set(notes().filter((n) => n.id && !unread.has(n.id))));
+    const lines = notes().filter((n) => !n.digest);
+    const title = `${MORNING[this.store.language?.() ?? 'en']} (${lines.length}):`;
+    const parts: { text: string; items: NightItem[] }[] = [];
+    for (const n of [...lines, ...notes().filter((n) => n.digest)]) {
+      const text = n.digest ? `\n${n.text}` : `• ${n.text}`;
+      const last = parts.at(-1);
+      if (last && last.text.length + text.length < MORNING_MAX) {
+        last.text += `\n${text}`;
+        last.items.push(n);
+      } else parts.push({ text: parts.length || n.digest ? text.trim() : `${title}\n${text}`, items: [n] });
+    }
+    for (const part of parts) {
+      if (!(await this.out(part.text, { kept: true }))) return true;
+      drop(new Set(part.items));
+      for (const n of part.items) if (n.id) await this.recordDelivery(n.id, 'sent');
+    }
+    let sounded = parts.length > 0;
+    for (const n of (this.state.night ?? []).filter((n) => n.buttons))
+      try {
+        await this.sendLocal(n.text, n.buttons, false, n.baseId, false, sounded);
+        sounded = true;
+        drop(new Set([n]));
+      } catch (e) {
+        // That base does not answer: its cards are asked about again after the same wait, and the rest goes on.
+        this.morningSince = Date.now();
+        this.log(`Telegram: a card held for the morning waits (${e instanceof Error ? e.message : 'failed'}).`);
+      }
+    return false;
   }
   /**
    * F-004-T09 (owner decision 2026-11-25): push first, Telegram as fallback. The store hands out each reminder whose
@@ -1150,8 +1353,12 @@ export class TelegramChannel {
       let failed = false;
       for (const item of due) {
         try {
-          await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
-          await this.recordDelivery(item.id, 'sent');
+          const sent = await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`, {
+            id: item.id,
+            urgent: item.kind === 'reminder' || item.urgent === true,
+            line: this.line(item.message),
+          });
+          if (sent) await this.recordDelivery(item.id, 'sent');
         } catch (e) {
           failed = true;
           await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');

@@ -7,7 +7,7 @@ import {
   withInMemoryScrolling,
   type Routes,
 } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
+import { SwUpdate, provideServiceWorker } from '@angular/service-worker';
 import { BaseOffer } from './base-offer.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
@@ -15,6 +15,8 @@ import { LiveFeed } from './live-feed.ts';
 import { Nodo } from './nodo.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
+import { UpdateBannerLine } from './update-banner.ts';
+import { UpdateWatch, writingIn } from './update-watch.ts';
 
 /** The `#code=…` login code main.ts took from the address before Angular started, or null. */
 export const LOGIN_CODE = new InjectionToken<string | null>('nerv.login-code');
@@ -70,9 +72,10 @@ export const routes: Routes = [
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet, BaseOffer, ServiceWaiting],
-  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06) and their Bricks parts stay out of the initial bundle.
-  template: '@defer (on immediate) {<nerv-base-offer /><nerv-service-waiting />}<router-outlet />',
+  imports: [RouterOutlet, BaseOffer, ServiceWaiting, UpdateBannerLine],
+  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03) and their Bricks parts stay out of the initial bundle.
+  template:
+    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting />}<router-outlet />',
 })
 export class App {
   constructor() {
@@ -123,6 +126,27 @@ export function appConfig(code: string | null): ApplicationConfig {
                 document.addEventListener('visibilitychange', look);
               }),
           }),
+      },
+      {
+        provide: UpdateWatch,
+        useFactory: () => {
+          const worker = inject(SwUpdate);
+          const session = inject(Session);
+          const typed = writingIn(document);
+          return new UpdateWatch(session, {
+            storage: () => browserStorage('localStorage'),
+            tab: () => browserStorage('sessionStorage'),
+            now: () => Date.now(),
+            writing: () => typed() || session.sending(),
+            // At most 10 s: a worker that never answers must not hold the page.
+            prepare: async () => {
+              if (!worker.isEnabled) return;
+              const ready = worker.checkForUpdate().then((found) => found && worker.activateUpdate());
+              await Promise.race([ready, new Promise((done) => setTimeout(done, 10_000))]);
+            },
+            reload: () => window.location.reload(),
+          });
+        },
       },
       {
         // F-163-T01: the base switcher: the cached base list, the up check, the owner's tap.

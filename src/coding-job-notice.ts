@@ -34,11 +34,6 @@ const EMOJI: Record<CodingJobOutcome, string> = {
   started: '▶️',
 };
 
-const WORDS = {
-  en: { digest: (n: number) => `Coding jobs during quiet hours (${n}):` },
-  it: { digest: (n: number) => `Job di coding durante le ore di silenzio (${n}):` },
-};
-
 const escape = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -100,12 +95,6 @@ export function codingNoticeText(n: CodingJobNotice): string {
   return [head, second, summary].filter(Boolean).join('\n');
 }
 
-/** The quiet-hours digest: one line per job (emoji, step, PR); a line with no outcome keeps its own text. */
-export function codingDigest(held: { message: string; notice?: CodingJobNotice }[], language: 'en' | 'it'): string {
-  const line = (h: (typeof held)[number]) => (h.notice ? jobLine(h.notice) : cut(h.message, 240));
-  return `${WORDS[language].digest(held.length)}\n${held.map((h) => `• ${line(h)}`).join('\n')}`;
-}
-
 function jobLine(n: CodingJobNotice): string {
   const pr = n.prUrl ? prNumber(n.prUrl) : undefined;
   return [`${EMOJI[n.outcome]} ${n.stepId ?? n.jobId}`, ...(pr ? [`PR #${pr}`] : [])].join(' · ');
@@ -114,7 +103,7 @@ function jobLine(n: CodingJobNotice): string {
 /** Long enough for a closing sweep's steps after its headings. */
 const DIGEST_LINE_MAX = 1000;
 const REST = { en: '(the rest is in the inbox)', it: '(il resto è nella inbox)' };
-/** F-249-T02: any notice as one line of the daily digest; `notice` is a coding job's stored outcome, if it has one. */
+/** F-249-T02: any notice as one line of the daily digest or the morning message; `notice` is a coding job's stored outcome, if it has one. */
 export function digestLine(message: string, notice: string | null, language: 'en' | 'it'): string {
   const job = readCodingJobNotice(notice);
   if (job) return jobLine(job);

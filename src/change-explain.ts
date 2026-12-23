@@ -8,8 +8,7 @@ import { createHash } from 'node:crypto';
 import { readCodingJobDiff } from './coding-job-changes.ts';
 import type { CodingJobLocation } from './coding-job-view.ts';
 import type { Ask } from './model.ts';
-import type { ModelCall } from './process-client.ts';
-import { SLOW } from './rpc.ts';
+import { SLOW, type ModelCall } from './rpc.ts';
 
 /** What the model gets of a change and of the goal, at most, in characters: the model process takes 16,000 in all. */
 const CHANGE_MAX = 15_000;

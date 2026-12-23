@@ -311,6 +311,41 @@ for (const f of localArchives) {
     );
   }
 }
+// B-219: two entries added at the same place merge without a conflict and the lines they share are kept once, so the
+// first loses its details block and the second holds the closing lines of both. An entry with an Issue table has one
+// details block (older formats may have none); no entry has two "Next action" lines or two Opened rows.
+function splitEntries(text) {
+  const own = text.replace(/^ {0,3}(`{3,}(?!.*`)|~{3,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1[`~]*[ \t]*$/gm, ''); // a code block is text
+  return own.split(/^(?=#{2,3} )/m).flatMap((entry) => {
+    const id = /^### ([BF]-\d+)\s*$/m.exec(entry.split('\n')[0])?.[1];
+    if (!id) return [];
+    const count = (line) => entry.match(line)?.length ?? 0;
+    const opens = count(/^<details>/gm),
+      closes = count(/^<\/details>/gm),
+      next = count(/^\*\*Next action \/ closure evidence:\*\*/gm),
+      opened = count(/^\| Opened \|/gm);
+    const signs = [
+      (opens !== closes || opens > 1 || (!opens && count(/^\| \*\*Issue\*\* \|/gm))) &&
+        `${opens} details blocks${opens === closes ? '' : `, ${closes} closed`}`,
+      next > 1 && `${next} "Next action" lines`,
+      opened > 1 && `${opened} Opened rows`,
+    ].filter(Boolean);
+    return signs.length ? [`${id}: ${signs.join(', ')}`] : [];
+  });
+}
+// what the default branch already holds is named, not failed; so is everything when that branch cannot be read
+const readable = Boolean(git('rev-parse', '--verify', '--quiet', `${base}^{commit}`));
+const splitBefore = new Set(published.flatMap((file) => splitEntries(git('show', `${base}:${file}`) ?? '')));
+for (const f of localArchives) {
+  const found = splitEntries(readFileSync(new URL(f, archiveDir), 'utf8'));
+  const repair = `A merge of entries added at the same place moved lines from one into the next: rebuild that region from each side's own additions (git show <parent>:docs/archive/${f} for both parents of the merge), keeping every line (B-219)`;
+  const added = readable ? found.filter((x) => !splitBefore.has(x)) : [];
+  assert(!added.length, `docs/archive/${f}: ${added.join('; ')}. ${repair}`);
+  if (found.length)
+    warnings.push(
+      `docs/archive/${f}, ${readable ? `already on ${branch}` : 'not compared'}: ${found.join('; ')}. ${repair}`,
+    );
+}
 // "this PR" in a line already on the default branch is a placeholder its PR left behind: once merged, a record names
 // the PR (#N) instead, or nobody knows which change it meant and the record waits for a closure no one reconciles.
 const mainBacklog = new Set(mainText.split('\n'));
@@ -351,7 +386,7 @@ assert(
   `docs/BACKLOG.md: ## Other changes has ${otherParagraphs.length} paragraph(s) (${otherSection.length} chars); keep at most 2 paragraphs and 1000 chars and move older entries to docs/archive/reconciliation-<year>.md (BACKLOG-RULES, "When to update and review")`,
 );
 // F-077-T05: a record over its size budget (rules.budgets.record, tokens as characters ÷ 4) is a warning: its older
-// evidence belongs in docs/archive/evidence-<year>.md (BACKLOG-RULES, "Record and evidence requirements"). The authored
+// evidence belongs in a step's evidence field (BACKLOG-RULES, "Record and evidence requirements"). The authored
 // source is measured when the project keeps one (docs/work/records/<ID>.md, or workItems.records), else the record's
 // block in the ledger.
 const recordBudget = stamp.rules?.budgets?.record ?? 1500;
@@ -373,7 +408,7 @@ for (let i = 0; i < headings.length; i++) {
   const tokens = Math.ceil(body.length / 4);
   if (tokens > recordBudget)
     warnings.push(
-      `${id}: about ${tokens.toLocaleString('en')} tokens, over the ${recordBudget.toLocaleString('en')}-token record budget (rules.budgets.record): move evidence older than the last reconciliation to docs/archive/evidence-<year>.md and link it (BACKLOG-RULES, "Record and evidence requirements")`,
+      `${id}: about ${tokens.toLocaleString('en')} tokens, over the ${recordBudget.toLocaleString('en')}-token record budget (rules.budgets.record): move evidence older than the last reconciliation to the step's evidence field (docs/work/tasks/<step>.json, entries date, text, link; not before your solution's coordinator accepts it, Harness upgrade note 14-13; BACKLOG-RULES, "Record and evidence requirements")`,
     );
 }
 // F-137-T01 (nerv docs/decisions/workshop-v2.md §7): a fenced proposals block in a record source or a document a task
@@ -427,6 +462,95 @@ const checkProposals = (file, text) => {
     }
   }
 };
+// F-155-T02: a step's evidence ({ date, text, link? }) and results ({ date, by, kind: owner | live, result, link? }) are
+// dated JSON entries, at most 200 of each, with the limits work-items.mjs (taskCatalog) has. F-155-T06: so is its PR and
+// landing history ({ date, text, pr?, train?, commit? }).
+const proofProblems = [];
+const PROOF = {
+  evidence: { keys: ['date', 'text', 'link'], texts: ['text'] },
+  results: { keys: ['date', 'by', 'kind', 'result', 'link'], texts: ['by', 'result'] },
+  history: { keys: ['date', 'text', 'pr', 'train', 'commit'], texts: ['text'] },
+};
+const checkProof = (id, task) => {
+  for (const [field, { keys, texts }] of Object.entries(PROOF)) {
+    const list = task?.[field];
+    if (list === undefined) continue;
+    if (!Array.isArray(list)) {
+      proofProblems.push(`${id}: ${field} is a list of entries`);
+      continue;
+    }
+    if (list.length > 200) proofProblems.push(`${id}: ${field} has more than 200 entries`);
+    list.forEach((e, i) => {
+      const at = `${id}: ${field}[${i}]`;
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return proofProblems.push(`${at} is not an entry`);
+      const unknown = Object.keys(e).filter((k) => !keys.includes(k));
+      if (unknown.length) proofProblems.push(`${at} has unknown field ${unknown.join(', ')}`);
+      if (!day(e.date)) proofProblems.push(`${at} needs date (YYYY-MM-DD)`);
+      for (const k of texts)
+        if (!filled(e[k])) proofProblems.push(`${at} needs ${k}`);
+        else if (e[k].length > 2000) proofProblems.push(`${at} ${k} is over 2000 characters`);
+      if (field === 'results' && !['owner', 'live'].includes(e.kind)) proofProblems.push(`${at} kind is owner or live`);
+      if (field === 'history') {
+        for (const k of ['pr', 'train'])
+          if (e[k] !== undefined && !(Number.isSafeInteger(e[k]) && e[k] > 0))
+            proofProblems.push(`${at} ${k} is a PR number`);
+        if (e.commit !== undefined && !(typeof e.commit === 'string' && /^[0-9a-f]{7,40}$/.test(e.commit)))
+          proofProblems.push(`${at} commit is a commit id`);
+      }
+      if (e.link !== undefined && (!filled(e.link) || /\s/.test(e.link)))
+        proofProblems.push(`${at} link is one path or URL`);
+      else if (e.link?.length > 500) proofProblems.push(`${at} link is over 500 characters`);
+    });
+  }
+};
+// The entries only grow: one already on the default branch is neither changed nor removed. Every step file published
+// there is compared, one deleted or renamed here too: its entries must then be among those another step file gained.
+const checkProofGrows = () => {
+  const tasksPath = 'docs/work/tasks/';
+  const list = (...args) =>
+    git(...args)
+      ?.split('\n')
+      .filter((f) => f.endsWith('.json')) ?? [];
+  const onBase = new Set(list('ls-tree', '--name-only', base, tasksPath));
+  const changed = list('diff', '--name-only', '--no-renames', base, '--', tasksPath).filter((f) => onBase.has(f));
+  const parse = (text) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null; // check:work reports a task file that is not JSON
+    }
+  };
+  const here = (f) => (existsSync(resolve(root, f)) ? parse(readFileSync(resolve(root, f), 'utf8')) : null);
+  const was = new Map(changed.map((f) => [f, parse(git('show', `${base}:${f}`))]));
+  const added = existsSync(resolve(root, tasksPath))
+    ? readdirSync(resolve(root, tasksPath))
+        .filter((f) => f.endsWith('.json') && !onBase.has(tasksPath + f))
+        .map((f) => tasksPath + f)
+    : [];
+  for (const field of Object.keys(PROOF)) {
+    const entries = (task) => (Array.isArray(task?.[field]) ? task[field] : []);
+    const gained = new Map(); // the entries step files here have beyond their published ones
+    const take = (counts, e) => {
+      const key = JSON.stringify(e),
+        n = counts.get(key) ?? 0;
+      if (n) counts.set(key, n - 1);
+      return n > 0;
+    };
+    const lost = [];
+    for (const f of [...changed.filter((f) => existsSync(resolve(root, f))), ...added]) {
+      const left = new Map();
+      for (const e of entries(here(f))) left.set(JSON.stringify(e), (left.get(JSON.stringify(e)) ?? 0) + 1);
+      for (const e of entries(was.get(f))) if (!take(left, e)) lost.push([f, e]);
+      for (const [key, n] of left) gained.set(key, (gained.get(key) ?? 0) + n);
+    }
+    for (const f of changed.filter((f) => !existsSync(resolve(root, f))))
+      for (const e of entries(was.get(f))) if (!take(gained, e)) lost.push([f, e]);
+    for (const [f, e] of lost)
+      proofProblems.push(
+        `${was.get(f).id ?? f}: ${field} entry ${e?.date} "${String(e?.text ?? e?.result ?? '').slice(0, 40)}" is changed or removed; entries only grow, add a dated entry instead`,
+      );
+  }
+};
 const recordDir = resolve(root, 'docs/work/records'),
   taskDir = resolve(root, 'docs/work/tasks');
 if (existsSync(recordDir))
@@ -452,6 +576,7 @@ if (existsSync(taskDir))
       warnings.push(
         `${task.id ?? f}: an open step with no area; give it one of docs/areas.json's areas (areas, or new.mjs step --area).`,
       );
+    checkProof(task?.id ?? f, task);
     if (task?.proposals === undefined) continue;
     const m = typeof task.proposals === 'string' ? /^([\w./-]+\.md)#[\w-]+$/.exec(task.proposals) : null;
     const path = m && !m[1].startsWith('/') && !m[1].split('/').includes('..') ? m[1] : null; // never outside
@@ -465,8 +590,10 @@ if (existsSync(taskDir))
     }
   }
 assert(!proposalProblems.length, proposalProblems.join('\n'));
+checkProofGrows();
+assert(!proofProblems.length, proofProblems.join('\n'));
 // F-145-T02: a UI step (capability ui) of a feature whose record names a mock, once implemented, verified or closed,
-// names in one evidence entry (an acceptance entry, a prs note or its review) the words side-by-side, an existing image
+// names in one evidence entry (an acceptance or evidence entry, a prs note or its review) the words side-by-side, an existing image
 // under the mock's docs/design/<feature>/ folder and the mock's picture (BACKLOG-RULES, "Approved mocks").
 const mockProblems = [];
 const mocks = new Map();
@@ -494,9 +621,15 @@ if (mocks.size && existsSync(taskDir))
     const { pictures, approved } = mocks.get(task?.parent) ?? {};
     if (!pictures || !task.capabilities?.includes?.('ui')) continue;
     if (!['implemented', 'verified', 'closed'].includes(task.status)) continue;
-    const entries = [...(task.acceptance ?? []), ...(task.prs ?? []).map((p) => p?.note), task.review].filter(
-      (v) => typeof v === 'string',
-    );
+    const entries = [
+      ...(task.acceptance ?? []),
+      ...(task.prs ?? []).map((p) => p?.note),
+      task.review,
+      // F-155-T05: an evidence entry's text and link count as one entry; its date counts when the text names no day
+      ...(task.evidence ?? []).map((e) =>
+        [/\b\d{4}-\d{2}-\d{2}\b/.test(e.text) ? '' : e.date, e.text, e.link].filter(Boolean).join(' '),
+      ),
+    ].filter((v) => typeof v === 'string');
     // review of #478: the day the step reached its status (the latest day in an entry naming Implemented, Verified or
     // Closed); a step that got there before the mock was approved, or names no such day, needs no side-by-side
     const reached = entries
@@ -520,7 +653,7 @@ if (mocks.size && existsSync(taskDir))
     );
     if (!shown)
       mockProblems.push(
-        `${task.id}: a UI step of ${task.parent} with a mock, ${task.status}, names no side-by-side screenshot beside ${pictures.join(' or ')} in its evidence: add an acceptance entry with the words side-by-side, the screenshot's path under ${folder} and the mock's path (BACKLOG-RULES, "Approved mocks")`,
+        `${task.id}: a UI step of ${task.parent} with a mock, ${task.status}, names no side-by-side screenshot beside ${pictures.join(' or ')} in its evidence: add an evidence or acceptance entry with the words side-by-side, the screenshot's path under ${folder} and the mock's path (BACKLOG-RULES, "Approved mocks")`,
       );
   }
 assert(!mockProblems.length, mockProblems.join('\n'));

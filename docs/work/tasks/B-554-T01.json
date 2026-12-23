@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-554-T01",
+  "parent": "B-554",
+  "title": "The native pairing fixture starts again, and native.yml stops with its error when it does not",
+  "goal": "The native pairing fixture starts again, and native.yml stops with its error when it does not",
+  "status": "implemented",
+  "acceptance": [
+    "A test on every platform's normal run, committed failing first: the fixture starts, has its card and writes both invitations of a listening port",
+    "native.yml's own step, run with a fixture that stops, fails with an error that names it, before any Swift test",
+    "The Swift tests pass against the repaired fixture with no change in src or native"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/native-fixture.ts",
+    "test/native-fixture.test.ts",
+    ".github/workflows/native.yml",
+    "docs/work/records/B-554.md",
+    "docs/work/records/B-554.json",
+    "docs/work/tasks/B-554-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "The native macOS run on main after the merge"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2441,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

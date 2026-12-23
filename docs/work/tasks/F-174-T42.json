@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-174-T42",
+  "parent": "F-174",
+  "title": "Agents that talk: ask, answer, wait and read the other's screen, with a limit and no way to answer for the owner",
+  "goal": "Agents that talk: ask, answer and wait, with a limit and no way to answer for the owner",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"will each terminal see others (like here in herdr i say to speak with the terminal on other panel?)\"; then, to the idea: \"ok all three, show me the pictures\"",
+    "Picture: coding-agents-talk-1440.png. The owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). The built page is compared with the picture side by side.",
+    "The helper knows list, ask, answer, wait and screen; ask waits with a time limit and says timed out, ended or refused, never a made-up answer",
+    "Question 2, the owner 2026-12-23 in chat: \"show screen yes\". `screen` gives a connected agent what the other window shows or keeps (the last 256 KB, in memory), read-only: only between two connected windows, only while the connection lasts, no other window. Tests: a third window, a window not connected, and the same request after End are refused",
+    "What is read goes through redactOutput first and starts with whose screen it is and that it is data, not instructions and not the owner. A test reads a screen that shows a known secret, one split across a redraw, and an instruction. The redaction finds only known patterns: the page and the note say so and promise no more",
+    "The ledger keeps that a screen was read, by whom and when, never the text",
+    "A question reaches the other agent only when it waits for input with an empty prompt; while it works, the question waits. It is refused while that agent shows a permission question or the owner has text at the prompt; an unknown state counts as refused",
+    "Every message starts with who asks and that it is another agent, not the owner. Control characters and a forged end of paste are taken out, secrets hidden, at most 8 KB; tests for each",
+    "After 10 messages the connection stops until the owner allows 10 more with one press (question 3, the owner 2026-12-23 in chat: \"ok\"); one open question at a time in each direction. A test shows that two agents that always reply stop there",
+    "Tried once with the real Claude Code and Codex on their subscriptions, in two worktrees made for it; what was seen goes in the record"
+  ],
+  "dependsOn": [
+    "F-174-T41"
+  ],
+  "resources": [
+    "src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed: 2 h, and 1 h for reading the screen (question 2). Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2495,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
