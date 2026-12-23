@@ -7,7 +7,7 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
-import { QueueSupervisor } from '../src/queue-supervisor.ts';
+import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 
@@ -36,7 +36,11 @@ const node = (id: string): WorkGraphNode =>
 /** A later batch of `steps` while T01's job card waits; `card` decides or ends that card before a last pass. */
 async function later(
   steps: string[],
-  { language = 'en', folder = 'Alpha' }: { language?: 'en' | 'it'; folder?: string } = {},
+  {
+    language = 'en',
+    folder = 'Alpha',
+    taken,
+  }: { language?: 'en' | 'it'; folder?: string; taken?: QueueSupervisorDeps['taken'] } = {},
   card?: (store: Store, id: string) => void,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-waiting-card-'));
@@ -58,6 +62,7 @@ async function later(
     const started: string[] = [];
     const supervisor = new QueueSupervisor({
       db: store.db,
+      ...(taken ? { taken } : {}),
       settings: () => ({ queues: 1 }),
       nodes: async () => steps.map(node),
       repos: () => ['alpha'],
@@ -219,6 +224,16 @@ describe('B-516-T03 a job whose Open PR card waits holds its step for later batc
       store.close();
       rmSync(home, { recursive: true, force: true });
     }
+  });
+
+  it('B-516-T06: a step a cut file list leaves uncertain does not hide the card that waits for the owner', async () => {
+    const cut = { repo: 'alpha', ref: 'PR #704', text: 'F-001: invented', readTo: 'docs/work/tasks/F-001-T015.json' };
+    const r = await later([T(1), T(2)], { taken: async () => ({ prs: [cut], claims: new Map() }) });
+    assert.deepEqual(r.started, []);
+    assert.match(r.wait, /F-001-T02 may already be in PR #704/);
+    assert.match(r.wait, /F-001-T01 .*Open PR card/);
+    assert.deepEqual([...r.causes].sort(), ['card', 'other']);
+    assert.equal(r.approval, r.waiting);
   });
 
   it("another repository's card for the same step ID holds nothing here", async () => {
