@@ -168,6 +168,30 @@ test(
         assert.equal(await evaluate(`!!${card('nerv-home-chat .heard')}`), false);
         assert.ok(!network.some((r) => r.url.includes('/api/voice/')), 'nothing was sent');
 
+        // The words were already on their way to be read when the owner left: nothing waits here, nothing runs.
+        await evaluate(
+          `{ const send = window.fetch; window.__drafts = 0; window.fetch = async (...a) => { const r = await send(...a); if (String(a[0]).includes('/api/voice/draft')) { await new Promise((go) => (window.__letGo = go)); window.__drafts++; } return r; }; }`,
+        );
+        for (const words of ['Remind me to water the plants', 'next step']) {
+          await evaluate(`window.__letGo = undefined`);
+          await evaluate(press('nerv-home-chat .speak'));
+          await until(`${button} === 'Stop'`);
+          await evaluate(
+            `window.__ear.onresult?.({ results: [[{ transcript: ${JSON.stringify(words)} }]] }); window.__ear.onend?.()`,
+          );
+          await until(`!!window.__letGo`);
+          await evaluate(`document.querySelector('nerv-home nav a[href="/gauntlet"]').click()`);
+          await until(`!document.querySelector('nerv-home')`, 15000);
+          const before = await evaluate(`window.__drafts`);
+          await evaluate(`window.__letGo()`);
+          await until(`window.__drafts === ${before + 1}`);
+          await new Promise((done) => setTimeout(done, 300));
+          await evaluate(`history.back()`);
+          await until(`${button} === 'Speak'`, 15000);
+          assert.equal(await evaluate(`!!${card('nerv-home-chat .heard')}`), false, `${words}: no words wait`);
+        }
+        assert.ok(!network.some((r) => r.url.includes('/api/voice/confirm')), 'nothing ran after the owner left');
+
         // A start that fails leaves Speak usable.
         await evaluate(`window.__micThrows = true`);
         await evaluate(press('nerv-home-chat .speak'));

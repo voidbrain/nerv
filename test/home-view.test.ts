@@ -82,6 +82,9 @@ test('F-130-T33: a card says when what it asks cannot be undone', () => {
   assert.equal(askWords(row({ effect: 'irreversible' }), 'en').undo, 'This cannot be undone.');
   assert.equal(askWords(row({ effect: 'irreversible' }), 'it').undo, 'Non si può annullare.');
   assert.equal(askWords(row({ effect: 'reversible' }), 'en').undo, '');
+  // The card's own answer comes first: the tool that undoes it, or none.
+  assert.equal(askWords(row({ effect: 'reversible', undo: null }), 'en').undo, 'This cannot be undone.');
+  assert.equal(askWords(row({ effect: 'irreversible', undo: 'docs.restore' }), 'en').undo, '');
 });
 
 test('F-130-T33: a seat that voted no is named with its reason', () => {
