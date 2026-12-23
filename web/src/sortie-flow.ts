@@ -293,6 +293,11 @@ export class SortieFlow {
       this.feed.sorties(); // read again when the feed changes
       untracked(() => void this.read(id));
     });
+    let following = true;
+    const release = () => (following = false);
+    const hands = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
+    for (const h of hands) addEventListener(h, release, { capture: true, passive: true });
+    inject(DestroyRef).onDestroy(() => hands.forEach((h) => removeEventListener(h, release, { capture: true })));
     // A sortie just picked plays its way stage by stage, once, then shows as it is; not with reduced motion.
     const ready = computed(() => this.picked() !== null && this.sortie());
     effect((stop) => {
@@ -300,6 +305,7 @@ export class SortieFlow {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (still) return host.scrollIntoView({ block: 'nearest' }); // into sight, as on the old page
       this.frame.set(0);
+      following = true;
       const play = setInterval(() => {
         const next = untracked(this.frame)! + 1;
         const flow = untracked(this.picked);
@@ -312,9 +318,9 @@ export class SortieFlow {
         this.frame.set(null);
       });
     });
-    // The replay keeps its stage in sight, in a column or map that scrolls.
+    // The replay keeps its stage in sight, in a column or map that scrolls, until the reader scrolls or presses.
     afterRenderEffect(() => {
-      if (this.frame() === null) return;
+      if (this.frame() === null || !following) return;
       const stage = host.querySelector('[data-state="on"][data-stage]');
       stage?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     });
