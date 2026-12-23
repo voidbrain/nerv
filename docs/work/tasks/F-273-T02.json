@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-273-T02",
+  "parent": "F-273",
+  "title": "Security review of the consent rules in the decision page",
+  "goal": "A second reader looks for ways to spend or start more than the owner approved, before code exists",
+  "status": "planned",
+  "acceptance": [
+    "A fresh context on a strong model, not the page's author; the verdict and its findings are on the page's PR",
+    "It tries at least: raising the level without a page or phone session; a job, a chat or a restored copy that sets it; a queue's own level used to pass the global money limit; a clock change that keeps Ridiculous alive or shortens the rolling 24 hours; two spenders passing the limit together; a move to an agent the owner did not allow; a level read as permission to print, delete, publish or buy credit",
+    "Each finding is answered in the page or becomes an acceptance line of a step below"
+  ],
+  "dependsOn": [
+    "F-273-T01"
+  ],
+  "resources": [
+    "docs/decisions/usage-levels.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

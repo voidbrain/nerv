@@ -9,7 +9,7 @@
     "docs/decisions/session-limits.md (`node tools/new.mjs decision`) has the agreed table. Five-hour window: at 80% no new agent starts and running ones finish; at 90% save, note, pause, go on after the reset. Weekly window: at 80% tell the owner once with the reset day; at 90% finish the step, save, note, ask. The same for the coordinator session and its agents, as they share the subscription",
     "The owner's order of the four choices: wait for the reset, another subscription, paid API use within his daily 5 dollars, the last 10%. Never a silent switch (F-221-T02)",
     "How a paused session is started again, compared with a small test each and a recommendation: F-090-T04's `claude -p --resume`, which runs without a window, so the owner sees its answer only in NERV's inbox; a new session from the note; the host's own scheduled start, where it has one. What each does with the session still open in the owner's window",
-    "What the queues and keeper jobs do at 90% of the week: F-268-T07 reads only the five-hour window. The proposal is that they hold too and follow the owner's one answer; he confirms it here",
+    "What the queues and keeper jobs do at 90% of the week: they hold too and follow the owner's one answer (owner, 2026-12-24, for the levels Low and Normal of F-273; F-268-T07 reads only the five-hour window). This page describes Normal, the default; High and Ridiculous are in F-273's page",
     "What a session must do itself is a proposal for project-harness, not a change here"
   ],
   "dependsOn": [],
