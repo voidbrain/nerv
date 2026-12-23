@@ -4,13 +4,18 @@
   "parent": "F-264",
   "title": "ci.yml skips on main the jobs that passed on the same tree (failing workflow test first)",
   "goal": "ci.yml skips on main the jobs that passed on the same tree (failing workflow test first)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A push to main skips the heavy jobs only when its tree is exactly the tree its pull request or train passed with every job main would run, read from that run's own jobs; no answer, a partial run or another tree runs everything. A push after a partial or records-only run runs everything. The required check stays required."
+    "A push to main skips the heavy jobs only when its tree is exactly the tree its pull request or train passed with every job main would run, read from that run's own jobs; no answer, a partial run or another tree runs everything. A push after a partial or records-only run runs everything. The required check stays required.",
+    "2026-12-22, implemented with the Harness's own tools/passed-tree.mjs, not a second mechanism: the plan job asks main's copy from before the merge; a tree that passed the full suite selects nothing, so full-suite is skipped and tools/verification.mjs counts no new full run. test/main-reuse.test.mjs, failing first: a partial run, a fork, a main the head did not contain and an empty answer are never taken as a full pass. Open: one reused and one full run on main",
+    "2026-12-22, narrowed (review of #2452): \"runs everything\" above is not what main does. Without a full pass the planner decides, as before this step, and it selects nothing while its full-run evidence is fresh. This step only saves a full run that main would have repeated; running what a merged change touches is F-264-T02"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-262-T01"
+  ],
   "resources": [
-    ".github/workflows/ci.yml"
+    ".github/workflows/ci.yml",
+    "test/main-reuse.test.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -37,6 +42,10 @@
     },
     {
       "pr": 2412,
+      "note": "recorded"
+    },
+    {
+      "pr": 2452,
       "note": "recorded"
     }
   ],

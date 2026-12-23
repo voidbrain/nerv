@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing test first, across the store and the supervisor: a job of step X ended with a commit and its coding.push_pr card is still pending; a later batch holding X does not start it, and the River names the waiting card (en, it); once the card is rejected or expires, X can start again",
     "From the review of #2362 (2026-12-22): the check before a start sees open PRs and claims on GitHub, not work that is only on this Mac",
-    "Also from the review of #2362: a title that shortens the later IDs (\"B-516-T01, T02\") holds only T01, before a start and at the freeze; failing test first, then T02 is held too"
+    "Also from the review of #2362: a title that shortens the later IDs (\"B-516-T01, T02\") holds only T01, before a start and at the freeze; failing test first, then T02 is held too",
+    "Work to take: the shortened later IDs are built with a test on coding/b-505-t02-13d59111 (test 16906e089; the fix, src/queues.ts, is in the unfinished commit e93bbf84c), by a queue job that ran out of time. Not reviewed. The waiting push_pr card is not started."
   ],
   "dependsOn": [],
   "resources": [

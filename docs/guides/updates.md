@@ -36,7 +36,7 @@ Every open page of the workspace (`/`, `/full`, the Workshop, Gauntlet and Codin
 
 It ends with `NERV is updated: <old> → <new>.`, or with the outcome, `Why:` and `Next:` lines that say what to do. When NERV was only slow to answer its health check, the first line says that nothing changed and to try again in a minute. The result also reaches the inbox once.
 
-When the outcome is `uncertain`, NERV may be stopped: follow the `Next:` lines. If the update stopped NERV and it stays stopped, the updater writes that to the linked Telegram chat, because the inbox and push need NERV running. Without a linked chat, or on a base that is not the active coordinator, nothing is sent: `~/.nerv/updater.log` and the output of `nerv update` say it. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
+When the outcome is `uncertain`, NERV may be stopped: follow the `Next:` lines. If the update stopped NERV and it stays stopped, the updater writes that to the linked Telegram chat, because the inbox and push need NERV running. On a base whose right to use the bot ended while NERV was off, the message says so: which base sends it, and that it may no longer be the one in charge. Without a linked chat, or on a base known not to be in charge, nothing is sent: `~/.nerv/updater.log` and the output of `nerv update` say it. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
 
 ### A stop that did not finish
 
