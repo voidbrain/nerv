@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
-import { exitWords, NOT_LANDED_GREEN } from './lander.ts';
+import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
 
@@ -171,7 +171,9 @@ export interface LanderLike {
     exit_code?: number | null;
     reason?: string | null;
   }[];
-  request(target: { repo: string; pr: number; head: string }, mode: 'one'): unknown;
+  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue'): unknown;
+  /** B-538-T02: the repository's open PRs, so one merged or closed outside NERV is no longer said to wait. */
+  openPrs?(repo: string, open: readonly number[]): void;
 }
 
 /**
@@ -182,10 +184,8 @@ export interface LanderLike {
  */
 function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
   const last = rows.filter((r) => r.repo === repo && r.pr === pr.pr).at(-1);
-  if (last?.head !== pr.head || !last.reason?.startsWith(NOT_LANDED_GREEN)) return null;
-  const code = last.exit_code ?? 0;
-  if (![3, 8, 11].includes(code)) return null;
-  return `did not land: ${exitWords(code)}; NERV does not try it again until its head changes`;
+  if (last?.head !== pr.head || !sentBackOnHead(last.exit_code, last.reason)) return null;
+  return `did not land: ${exitWords(last.exit_code ?? null)}; NERV does not try it again until its head changes`;
 }
 
 /**
@@ -213,6 +213,11 @@ export async function landGreenPrs(
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
   const list = await deps.list(repo);
+  if (Array.isArray(list))
+    deps.lander.openPrs?.(
+      repo,
+      (list as { number: number }[]).map((p) => p?.number),
+    );
   const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
   // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
   const reran: { pr: number; record: string }[] = [];
@@ -236,7 +241,7 @@ export async function landGreenPrs(
       continue;
     }
     try {
-      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one');
+      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', 'queue');
       started.push(g.pr);
     } catch {
       // already waiting to land, or the repository left the allowlist: the next pass reads it again

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-557",
+  "kind": "bug",
+  "title": "On Windows a config.json save fails when another process is just releasing the lock",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

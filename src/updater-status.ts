@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import { applyService, planService } from './node-lifecycle-execution.ts';
+import type { UpdateProgress } from './update-progress.ts';
 
 /**
  * B-123: what the dashboard shows beside Update now. The updater runs outside the service (B-108) and its one-time
@@ -186,8 +187,50 @@ export function trackUpdaterStart(
   };
 }
 
-/** The updater's steps, recorded as they begin; the update itself is unchanged. */
-export function withUpdaterSteps(home: string, deps: ManualUpdateDeps): ManualUpdateDeps {
+/** The update's steps in words, the only list: the Health page, the terminal and the updater's log show these. */
+export const UPDATE_STEPS = {
+  en: {
+    check: 'Checking for a new version',
+    fetch: (rev: string) => `Fetching ${rev} into the install folder`,
+    plan: 'Checking the update plan',
+    space: 'Checking the free disk space',
+    stop: 'Stopping the service',
+    install: (rev: string) => `Installing ${rev} and starting it`,
+    backup: 'Backing up the data',
+    rehearse: 'Trying the new version on a copy of the data',
+    dependencies: 'Installing the dependencies',
+    build: (rev: string) => `Building ${rev}`,
+    start: 'Starting the service again',
+    verify: 'Checking that NERV answers',
+  },
+  it: {
+    check: 'Cerco una nuova versione',
+    fetch: (rev: string) => `Scarico ${rev} nella cartella di installazione`,
+    plan: 'Controllo il piano di aggiornamento',
+    space: 'Controllo lo spazio libero su disco',
+    stop: 'Fermo il servizio',
+    install: (rev: string) => `Installo ${rev} e lo avvio`,
+    backup: 'Faccio una copia dei dati',
+    rehearse: 'Provo la nuova versione su una copia dei dati',
+    dependencies: 'Installo le dipendenze',
+    build: (rev: string) => `Compilo ${rev}`,
+    start: 'Riavvio il servizio',
+    verify: 'Controllo che NERV risponda',
+  },
+} as const;
+
+/** The updater's steps, recorded (and told to `progress`) as they begin; the update itself is unchanged. */
+export function withUpdaterSteps(
+  home: string,
+  deps: ManualUpdateDeps,
+  language: 'en' | 'it' = 'en',
+  progress?: UpdateProgress,
+): ManualUpdateDeps {
+  const w = UPDATE_STEPS[language];
+  const step = (text: string) => {
+    markUpdaterStep(home, text);
+    progress?.step(text);
+  };
   const plan = deps.plan ?? planService;
   const apply = deps.applyPlan ?? applyService;
   return {
@@ -195,25 +238,48 @@ export function withUpdaterSteps(home: string, deps: ManualUpdateDeps): ManualUp
     ...(deps.fetchRevision
       ? {
           fetchRevision: (revision: string) => {
-            markUpdaterStep(home, `Fetching ${short(revision)} into the install folder`);
+            step(w.fetch(short(revision)));
             return deps.fetchRevision!(revision);
           },
         }
       : {}),
+    // B-555-T02: a step only when it refuses, so that the plan's own step is not the one shown as failed.
+    ...(deps.shortOfSpace
+      ? {
+          shortOfSpace: () => {
+            const full = deps.shortOfSpace!();
+            if (full) step(w.space);
+            return full;
+          },
+        }
+      : {}),
     plan: (host, action, nextRevision) => {
-      if (action === 'update') markUpdaterStep(home, 'Checking the update plan');
+      if (action === 'update') step(w.plan);
       return plan(host, action, nextRevision);
     },
-    applyPlan: (host, servicePlan, confirm) => {
-      markUpdaterStep(
-        home,
-        servicePlan.action === 'stop'
-          ? 'Stopping the service'
-          : servicePlan.action === 'start'
-            ? 'Starting the service again'
-            : `Installing ${short(servicePlan.nextRevision ?? readRaw(home)?.revision ?? null)} and starting it`,
-      );
-      return apply(host, servicePlan, confirm);
+    applyPlan: async (host, servicePlan, confirm) => {
+      const rev = short(servicePlan.nextRevision ?? readRaw(home)?.revision ?? null);
+      // The lifecycle's own steps (applyService); a short one belongs to the longer one after it.
+      const parts: Record<string, string> = {
+        backup: w.backup,
+        fetch: w.rehearse,
+        rehearse: w.rehearse,
+        checkout: w.dependencies,
+        dependencies: w.dependencies,
+        build: w.build(rev),
+        start: w.start,
+        verify: w.verify,
+      };
+      if (servicePlan.action === 'stop') step(w.stop);
+      else if (servicePlan.action === 'start') step(w.start);
+      else markUpdaterStep(home, w.install(rev)); // its parts follow at once
+      let running: string | undefined;
+      const receipt = await apply(host, servicePlan, confirm, (name) => {
+        const part = name.endsWith(':started') ? parts[name.split(':')[0]!] : undefined;
+        if (part && part !== running && servicePlan.action === 'update') step((running = part));
+      });
+      progress?.done(receipt.state === 'completed');
+      return receipt;
     },
   };
 }
