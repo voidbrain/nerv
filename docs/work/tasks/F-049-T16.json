@@ -6,7 +6,8 @@
   "goal": "Read-only and local actions run in EVA instances",
   "status": "planned",
   "acceptance": [
-    "The actions of the admitted read-only and local classes run in an EVA instance with their receipt, events and limits on the macOS base; a join test across scheduler, runner and ledger per class"
+    "The actions of the admitted read-only and local classes run in an EVA instance with their receipt, events and limits on the macOS base; a join test across scheduler, runner and ledger per class",
+    "2026-12-23, the lines that say \"until EVA-03 ships\" (docs/agents/areas/local-core.md, \"Action gate and ledger\" and \"Context provenance\"; areas/distributed.md, \"Isolated runtime and protocol\") name the exact condition that lifts each limit, and what stays refused after this step; until then they stay as they are (prompt audit)"
   ],
   "dependsOn": [
     "F-049-T15",
