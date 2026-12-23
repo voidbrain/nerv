@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
+import { withContext } from '../src/comms-view.ts';
 import { KajiLink, sanitizeVerdict, signedHeaders } from '../src/kaji-link.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
 import { enrolBases } from './fixtures/enrol.ts';
@@ -240,16 +241,25 @@ test(
       const alone = await a.act({ request: 'Cancel a third', tool: 'reminders.cancel', args: { id: 'z' } });
       assert.equal(alone.outcome, 'approval', 'Tabgha gone: it abstains, nothing is blocked');
       // Only the main base asks for votes: Tabgha's link refuses an ask signed by a base that is not the main one.
+      const judged: string[] = [];
       const lb2 = new KajiLink({
         baseId: 'NERV-02',
         key: B.privateKey,
         publicKey: B.publicKey,
         registry: b.kaji,
         log: () => {},
-        onVerdict: async () => null,
+        onVerdict: async (_from, ask) => {
+          judged.push(ask.request);
+          return null;
+        },
       });
       await lb2.start(60_000);
       try {
+        // F-250-T01: a base takes 4,000 characters: over that, the page the owner writes from stays here, never his words.
+        const long = 'x'.repeat(4000);
+        for (const request of [withContext('Cancel it', 'Dashboard'), withContext(long, 'Dashboard')])
+          await la.verdict('NERV-02', { request, tool: 'reminders.add', args: {}, effect: 'write-local' }, 5000);
+        assert.deepEqual(judged, ['About: Dashboard\nCancel it', long]);
         const body = JSON.stringify({ request: 'x', tool: 'reminders.add', args: {}, effect: 'write-local' });
         assert.equal(
           (
