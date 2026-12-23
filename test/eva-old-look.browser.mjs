@@ -38,6 +38,12 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['panel count', '#p-sorties > .hdr .sub', 'nerv-sorties-panel .so-meta', PART],
   ['page header', 'header.top', '.dash-head', [...BOX, 'border-left', 'box-shadow']],
   ['name', '.brand-block', '.dash-brand', [...PART, 'font-weight']],
+  ['live line', '.banner.shadow', '.eva-live', [...BOX, 'font-size']],
+  ['title', '.brand h1', '.dash-title b', [...TEXT, 'font-weight']],
+  ['title in Japanese', '.brand h1 .k', '.dash-title [lang=ja]', [...TEXT, 'font-weight']],
+  ['line under the title', '.brand .tag', '.dash-title small', TEXT],
+  ['name in Japanese', '.brand-block .jp-only', '.dash-brand [lang=ja]', [...TEXT, 'font-weight']],
+  ['name, second word', '.brand-block .ver', '.dash-brand > span:last-child', [...PART, 'font-weight']],
   ['clock', '#clock', '.clock b', TEXT],
   ['header label', 'header.top label', '.dash-head .theme label', ['font-size', 'font-family', 'color']],
   ['header field', '#theme', '.dash-head select', PART],
@@ -98,6 +104,25 @@ const STYLES = `(sel, props) => {
   const cs = getComputedStyle(el);
   return Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p).replace(/(?:rgba?|color)\\([^()]*\\)/g, plain)]));
 }`;
+
+/** Every Japanese and Hebrew text that shows, and how high and what the header is. */
+const SCRIPTS = `(() => {
+  const found = [], bare = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const words = n.data.match(/[\\u0590-\\u05ff]+|[\\u3040-\\u30ff\\u3400-\\u9fff]+/g);
+    if (!words || !n.parentElement.checkVisibility()) continue;
+    found.push(...words);
+    const lang = /[\\u0590-\\u05ff]/.test(words[0]) ? 'he' : 'ja';
+    if (n.parentElement.closest('[lang]')?.lang !== lang || !n.parentElement.closest('[aria-hidden=true]')) bare.push(...words);
+  }
+  return { found: found.sort(), bare };
+})()`;
+/** @param {string} header @param {string} name @param {string} title */
+const HEADER = (header, name, title) => `(() => {
+  const text = (s) => document.querySelector(s)?.textContent.replace(/\\s+/g, ' ').trim();
+  return { height: Math.round(document.querySelector('${header}').getBoundingClientRect().height), name: text('${name}')?.replace(/ /g, ''), title: text('${title}')?.replace(/ /g, '') };
+})()`;
 
 /** What the panels say, as the old page says it. */
 const WORDS = `(async () => {
@@ -187,7 +212,30 @@ test(
           );
           const old = [];
           for (const [, sel, , props] of PAIRS) old.push(await styles(sel, props));
+          const oldHead = await evaluate(HEADER('header.top', '.brand-block', '.brand > div:last-child'));
+          const oldScripts = [(await evaluate(SCRIPTS)).found];
+          await evaluate(`document.querySelector('#sortie-list .card').click()`);
+          await until(`document.querySelector('.mseat[data-v=approve]') !== null`, 10000);
+          oldScripts.push((await evaluate(SCRIPTS)).found);
           await open(look);
+          const newHead = await evaluate(HEADER('.dash-head', '.dash-brand', '.dash-title'));
+          assert.deepEqual([newHead.name, newHead.title], [oldHead.name, oldHead.title], `${mode}: the header's words`);
+          if (Math.abs(newHead.height - oldHead.height) > 4)
+            found.push(`${mode} · header height: old ${oldHead.height}, new ${newHead.height}`);
+          const scripts = [await evaluate(SCRIPTS)];
+          await evaluate(`document.querySelector('.so-row').click()`);
+          await until(`!!document.querySelector('.sd-votes li') && document.body.textContent.includes('承認')`, 10000);
+          scripts.push(await evaluate(SCRIPTS));
+          assert.deepEqual(
+            scripts.map((s) => s.found),
+            oldScripts,
+            `${mode}: every Japanese and Hebrew text of the old page`,
+          );
+          assert.deepEqual(
+            scripts.flatMap((s) => s.bare),
+            [],
+            'named as Japanese or Hebrew, and not read aloud',
+          );
           for (const [i, [part, , sel, props]] of PAIRS.entries()) {
             const was = old[i],
               now = await styles(sel, props);
@@ -299,6 +347,13 @@ test(
         ])
           assert.equal((await styles(sel, ['font-size']))?.['font-size'], '16px', sel);
         assert.equal(await evaluate('document.documentElement.scrollWidth'), 390, 'no wider than the phone');
+        assert.equal(
+          await evaluate(
+            `[...document.querySelectorAll('.dash-brand, .dash-title b')].every((e) => e.getBoundingClientRect().height < 45)`,
+          ),
+          true,
+          'the name and the title keep one line each',
+        );
 
         // Simple keeps its own look.
         await size(1440, 1000);
@@ -311,6 +366,7 @@ test(
           'font-size': '13px',
           'font-family': 'system-ui, sans-serif',
         });
+        assert.deepEqual((await evaluate(SCRIPTS)).found, [], 'Simple has no Japanese or Hebrew');
         const simple = await evaluate(WORDS);
         assert.deepEqual(
           [simple.seats, simple.toolFirst, simple.quietRow, simple.plan, simple.find, simple.updates],
