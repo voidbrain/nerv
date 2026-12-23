@@ -441,7 +441,7 @@ export const messages = {
       'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
     tmReadOnly: 'sola lettura',
     tmGuard:
-      'Da qui non si scrive nelle cartelle di NERV né nei checkout principali, neanche con git pull; i comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere un’altra app.',
+      'Da qui non si scrive nelle cartelle di NERV né nei checkout principali, neanche con git pull; i comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; se il suo servizio usa una porta sotto la 1024, qui è chiusa solo su localhost. Di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere un’altra app.',
     tmMoved: 'Durante un terminale il ramo main si è spostato su un commit che origin/main non ha. Controlla:',
     tmNoPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     cjTitle: 'Lavori di codice',
@@ -2162,7 +2162,7 @@ export const messages = {
     tmNoGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
     tmReadOnly: 'read-only',
     tmGuard:
-      "Nothing here can write to NERV's own folders or the primary checkouts, not even with git pull; nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write.",
+      "Nothing here can write to NERV's own folders or the primary checkouts, not even with git pull; nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; if its service uses a port below 1024, only localhost is closed for it here. Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write.",
     tmMoved: 'During a terminal, main moved to a commit that origin/main does not have. Check:',
     tmNoPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     cjTitle: 'Coding jobs',

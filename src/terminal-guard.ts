@@ -5,7 +5,17 @@
  * stops mistakes, the owner's or an agent's; it is not a wall against a program that asks another app to write.
  */
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
@@ -150,14 +160,42 @@ function openCodePlaces(): OpenCodePlaces {
   };
 }
 
-/** The port the owner set for OpenCode's service, if any: only that field, the file also holds a password. */
-function ownPort(folder: string): number[] {
+const SERVICE_FILE = /^service(?:-([A-Za-z0-9._-]{1,80}))?\.json$/;
+const MAX_SERVICE_FILE = 64 * 1024;
+
+/** A small ordinary file as JSON. Never a pipe, which would hold NERV until somebody writes to it. */
+function readService(path: string): { port?: unknown; url?: unknown } {
+  const file = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    const { port } = JSON.parse(readFileSync(join(folder, 'service.json'), 'utf8')) as { port?: unknown };
-    return typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65536 ? [port] : [];
-  } catch {
-    return [];
+    const found = fstatSync(file);
+    if (!found.isFile() || found.size > MAX_SERVICE_FILE) return {};
+    return (JSON.parse(readFileSync(file, 'utf8')) ?? {}) as { port?: unknown; url?: unknown };
+  } finally {
+    closeSync(file);
   }
+}
+
+/**
+ * The ports of OpenCode's services beside the usual ones: the one the owner set, the one a running service wrote down,
+ * and the one that another version (`service-<version>.json`) counts from its name. Nothing else of these files, which
+ * also hold a password, is kept.
+ */
+function servicePorts(folder: string): number[] {
+  const ports: unknown[] = [];
+  const names = existsSync(folder) ? readdirSync(folder).filter((name) => SERVICE_FILE.test(name)) : [];
+  for (const name of names.slice(0, 20)) {
+    const version = SERVICE_FILE.exec(name)?.[1];
+    if (version)
+      ports.push(10_000 + (parseInt(createHash('sha1').update(version).digest('hex').slice(0, 8), 16) % 50_000));
+    try {
+      const { port, url } = readService(join(folder, name));
+      ports.push(port);
+      if (typeof url === 'string') ports.push(Number(new URL(url).port));
+    } catch {
+      // Not readable as one: the file itself is closed all the same.
+    }
+  }
+  return ports.filter((x): x is number => Number.isInteger(x) && (x as number) > 0 && (x as number) < 65_536);
 }
 
 /**
@@ -173,15 +211,22 @@ function noSharedServers(codexHome: string, { folders, ports }: OpenCodePlaces, 
   const codex = real(codexHome);
   const own = folders.map(real);
   const names = '(regex #"/service[^/]*\\.json[^/]*$")';
-  const literals = [...new Set([daemon, ...own.flatMap((p) => [p, join(p, 'pty')])].flatMap((p) => [p, ...above(p)]))];
-  const closed = [...new Set([...ports, ...own.flatMap(ownPort)])];
-  const at = (side: string) => closed.map((port) => `(${side} ip "*:${port}")`).join(' ');
+  const sockets = ['app-server-control', 'ipc'].map((x) => join(codex, x));
+  const kept = [...sockets, daemon, ...own.flatMap((p) => [p, join(p, 'pty')])];
+  const literals = [...new Set(kept.flatMap((p) => [p, ...above(p)]))];
+  const inSockets = [...sockets.map((p) => `(subpath ${quoted(p)})`), '(regex #"/cc-daemon-[0-9]+(/|$)")'].join(' ');
+  const closed = [...new Set([...ports, ...own.flatMap(servicePorts)])];
+  // One of the web's own ports, say: closed for every address it would cut the terminal off from the web.
+  const host = (port: number) => (port < 1024 ? 'localhost' : '*');
+  const at = (side: string) => closed.map((port) => `(${side} ip "${host(port)}:${port}")`).join(' ');
   return [
     `(deny network-outbound (literal ${quoted(join(codex, 'app-server-control/app-server-control.sock'))}))`,
     `(deny network-outbound (subpath ${quoted(join(codex, 'ipc'))}))`,
     ...own.map((p) => `(deny file-read-data file-write* (require-all (subpath ${quoted(p)}) ${names}))`),
     `(deny file-read-data file-write* (subpath ${quoted(daemon)}))`,
     `(deny network-outbound network-bind (regex #"/cc-daemon-[0-9]+/"))`,
+    // Under another name, or in a folder with another name, a socket or a file would be open again.
+    `(deny file-write-unlink file-link ${inSockets})`,
     `(deny file-write-unlink ${literals.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
     `(deny network-outbound ${at('remote')})`,
     `(deny network-bind ${at('local')})`,
