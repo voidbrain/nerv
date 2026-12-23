@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-266-T04",
+  "parent": "F-266",
+  "title": "A test refuses an action that does not use the shared way",
+  "goal": "No new action without feedback",
+  "status": "planned",
+  "acceptance": [
+    "The test reads web/src with the TypeScript parser: each request that changes something (POST, PUT, PATCH, DELETE) goes through the shared way, or is on a named list with its reason",
+    "The list starts with the actions of today and may only get shorter: a new one fails, and so does an entry that is no longer needed",
+    "It also fails on a caught error that the shared way never sees (an empty catch, `.catch(() => undefined)`) around such a request",
+    "It lives in NERV's tests, not in the shared tools/check-conventions.mjs, which comes from the Harness"
+  ],
+  "dependsOn": [
+    "F-266-T03"
+  ],
+  "resources": [
+    "test/action-feedback.test.ts",
+    "docs/style-guide/entries/action-feedback.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -7,9 +7,12 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
-    "One button per installed agent CLI (missing ones greyed with the install hint); the window opens in the chosen repository or worktree with that agent started interactively, on its own subscription or account; Claude via the API is not a terminal button (claude-sdk jobs cover it). Bricks first for the buttons; browser test en and it with axe"
+    "One button per installed agent CLI (missing ones greyed with the install hint); the window opens in the chosen repository or worktree with that agent's command typed in, on its own subscription or account; Claude via the API is not a terminal button (claude-sdk jobs cover it). Bricks first for the buttons; browser test en and it with axe",
+    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 4: a command he has not used before waits for his Enter; after its first run the button may run it"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-174-T02"
+  ],
   "resources": [
     "AGENTS.md"
   ],
