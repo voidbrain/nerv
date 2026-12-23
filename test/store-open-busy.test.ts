@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
+import { ProcessClient } from '../src/process-client.ts';
 import { Store } from '../src/store.ts';
 
 test('B-126: opening the Store waits for a short lock held by another process', { timeout: 20000 }, async () => {
@@ -56,3 +57,103 @@ test('B-126: a lock that is never released still fails, so a dead holder is not 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('B-574: the Store closes its file when the switch to WAL fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-wal-fails-'));
+  const prepare = DatabaseSync.prototype.prepare;
+  let db: DatabaseSync | undefined;
+  DatabaseSync.prototype.prepare = function (this: DatabaseSync, sql: string) {
+    if (sql === 'PRAGMA journal_mode=WAL') throw Object.assign(new Error('disk I/O error'), { errcode: 10 });
+    return prepare.call(this, sql);
+  };
+  try {
+    assert.throws(
+      () =>
+        new Store(join(dir, 'nerv.sqlite'), undefined, {
+          onStep: (_step, open) => {
+            db = open ?? db;
+          },
+        }),
+      /disk I\/O error/,
+    );
+    assert.equal(db?.isOpen, false);
+  } finally {
+    DatabaseSync.prototype.prepare = prepare;
+    if (db?.isOpen) db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('B-574: the Store closes its file when another process holds an existing database', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-busy-close-'));
+  const path = join(dir, 'nerv.sqlite');
+  new Store(path).db.close();
+  const holder = new DatabaseSync(path);
+  holder.exec('BEGIN IMMEDIATE');
+  let db: DatabaseSync | undefined;
+  try {
+    assert.throws(
+      () =>
+        new Store(path, undefined, {
+          onStep: (_step, open) => {
+            db = open ?? db;
+          },
+        }),
+      /database is locked/,
+    );
+    assert.equal(db?.isOpen, false);
+  } finally {
+    if (db?.isOpen) db.close();
+    holder.exec('ROLLBACK');
+    holder.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const words = {
+  en: /Another NERV process is using the database, .*try again.*\(database is locked\)/,
+  it: /Un altro processo di NERV sta usando il database: .*riprova.*\(database is locked\)/,
+};
+for (const language of ['en', 'it'] as const)
+  test(
+    `B-574: nerv and the service's start error say what holds the database and what to do (${language})`,
+    { timeout: 60_000 },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-in-use-'));
+      const path = join(home, 'nerv.sqlite');
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ language }));
+      new Store(path, undefined, { home }).db.close();
+      const holder = new DatabaseSync(path);
+      holder.exec('BEGIN IMMEDIATE');
+      const nervous = new ProcessClient(
+        new URL('../src/nervous-process.ts', import.meta.url),
+        [path, home],
+        'nervous',
+        5000,
+        40_000,
+      );
+      try {
+        const cli = spawn(process.execPath, ['src/cli.ts', 'list'], {
+          env: { ...process.env, NERV_HOME: home },
+          stdio: ['ignore', 'ignore', 'pipe'],
+        });
+        let said = '';
+        cli.stderr.on('data', (d) => (said += d));
+        const [code, start] = await Promise.all([
+          new Promise((done) => cli.on('close', done)),
+          nervous.call('runtime.ping').then(
+            () => 'started',
+            (e: Error) => e.message,
+          ),
+        ]);
+        assert.equal(code, 1);
+        assert.match(said, words[language]);
+        assert.match(start, words[language]);
+      } finally {
+        await nervous.close();
+        holder.exec('ROLLBACK');
+        holder.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
