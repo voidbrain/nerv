@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "Changes and PR tabs in the job panel",
   "goal": "The job's changes and its PR beside its actions",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
     "Tabs Changes (diff, changed files, rendered changed docs, worktree file tree) and PR (state, checks, review comments, the Open PR action) from CodingJobView (src/coding-job-view.ts) and CodingJobSummary (src/coding-job-output.ts), moving the F-090-T12 job view parts rather than copying them; F-191-T08's PR buttons land in this PR tab when built",
@@ -17,13 +17,32 @@
     "The pictures were good for the coordinator on 2026-12-22; differences to make in the build, no redraw: a rendered document below is also in the file list; + and − signs beside changed lines, not squares (Monaco's icon font is loaded); on a phone long lines wrap or scroll inside the diff, never the page. Bricks B-112-T01 to B-112-T03: brackets, scroll strip, a new file's red line",
     "2026-12-22 about 23:15, owner: \"ok\", one answer to three questions, the Changes tab of the job-panel-v3-changes pictures among them (the diff's 4.4 MB only when one opens, signs instead of squares, readable brackets, a narrower strip on the phone). About 23:32: \"PR and raw output tabs ok\". So the four tabs are approved as drawn, Changes as in job-panel-v4-changes-1440.png. Ready once F-216-T03 is done",
     "2026-12-22 about 23:15, owner: \"a explain changes button, for file, show original, show modified, inline view too?\" An opened file has a bar with its views: Side by side, Inline, Original, Modified; Original and Modified are bx-code-view with one text. The choice holds for every file and is kept on the device; a narrow panel and the phone do not offer Side by side; a new file offers no Original, a deleted one no Modified. Drawn in docs/design/F-216/job-panel-v4-changes-1440.png",
-    "The shared read is readFileTexts in src/file-texts.ts, agreed 2026-12-22 with F-174-T32 (compare two branches or commits), which depends on this step: a commit and a path per side, read with git cat-file so nothing of the repository runs; a missing text says why (absent, binary, too large, a link) and its size. Because secrets are hidden in both texts, the view says when a hidden value may differ"
+    "The shared read is readFileTexts in src/file-texts.ts, agreed 2026-12-22 with F-174-T32 (compare two branches or commits), which depends on this step: a commit and a path per side, read with git cat-file so nothing of the repository runs; a missing text says why (absent, binary, too large, a link) and its size. Because secrets are hidden in both texts, the view says when a hidden value may differ",
+    "2026-12-23, implemented on F-216-T03. Failing tests first in their own commits: test/coding-job-changes.test.ts, test/job-changes.test.ts, test/job-changes.browser.mjs (seven files of an invented repository, four views, Italian and English, axe, 1440 and 390 px), test/lazy-editor.test.mjs. The service sends the list of changed files, then one file's two texts by its place in the list, both with secrets hidden. The hidden values are counted in the whole diff, also past the 512 KB that are sent",
+    "2026-12-23, Monaco: nothing of it is asked for before a file opens, and the service worker no longer fetches it ahead of time (tools/lazy-editor.mjs moves its files, named by the build's statistics, to a group fetched on use). Its + and − signs are letters of a font inside its stylesheet, so the page's security policy allows fonts from the page itself and from data: addresses, nothing else",
+    "2026-12-23, different from the drawing: the green and red are softer. In the drawing code on a changed word had a contrast of 2.4 where 4.5 is needed; test/dashboard-theme.test.ts now measures it for every theme, mode and accent. Brackets, the box around the first line, the strip on the phone and a new file's red line are fixed in 🧱 Bricks B-112"
   ],
   "dependsOn": [
-    "F-216-T03"
+    "F-216-T03",
+    "bricks:F-058-T02",
+    "bricks:B-112-T01",
+    "bricks:B-112-T02",
+    "bricks:B-112-T03",
+    "bricks:B-112-T04"
   ],
   "resources": [
-    "AGENTS.md"
+    "angular.json",
+    "docs/STYLE-GUIDE.md",
+    "package.json",
+    "src/coding-job-changes.ts",
+    "src/coding-job-view.ts",
+    "src/file-texts.ts",
+    "src/job-changes.ts",
+    "src/server.ts",
+    "tools/lazy-editor.mjs",
+    "web/src/i18n.ts",
+    "web/src/job-changes.ts",
+    "web/src/job-panel.ts"
   ],
   "capabilities": [
     "bounded-edit"
