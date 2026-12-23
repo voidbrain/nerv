@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-130-T40",
+  "parent": "F-130",
+  "title": "Models on /full: keep loaded, first reply times, the cloud route on or off",
+  "goal": "The model settings of the old page are back",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "Keep loaded (15 min to 24 h, or Always, F-144-T07) with the memory warning; the first reply cold and warm (F-144-T05); the cloud route's state, whether its key is saved, and Turn on or Turn off; how many local models there are and the Ollama address",
+    "When models cannot be read the panel says so instead of hiding",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+  ],
+  "dependsOn": [
+    "F-130-T09"
+  ],
+  "resources": [
+    "web/src/models-panel.ts",
+    "test/models-panel.browser.mjs",
+    "web/src/i18n.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

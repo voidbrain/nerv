@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-130-T46",
+  "parent": "F-130",
+  "title": "Owner: try the new app on the phone while the old one is still there",
+  "goal": "The phone works with the new app before the old page goes",
+  "status": "planned",
+  "acceptance": [
+    "Coordinator 2026-12-23: the owner tries the new app while the old one is still there, and only then confirms that all is moved (F-130-T36)",
+    "1. Mac: `nerv open --phone --qr` shows a QR and a code, good for 5 minutes",
+    "2. iPhone: scan the QR with the camera; Safari shows the same code. Share, Add to Home Screen, Add",
+    "3. Open the new NERV icon, type the code, Sign in: Home shows",
+    "4. Turn on Notifications on this device, Allow",
+    "5. In the new app's chat write: ricordami tra 2 minuti: prova. Close the app and wait",
+    "6. The notification comes; tap it: the new app opens. While both apps are on the phone it may come twice, once from each. After 15 minutes nothing has come on Telegram",
+    "7. Only when step 6 worked: delete the old NERV icon",
+    "The owner says ok or what went wrong in chat; the words and the day are recorded here"
+  ],
+  "dependsOn": [
+    "F-130-T44",
+    "F-130-T45"
+  ],
+  "resources": [
+    "docs/work/records/F-130.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T14",
+      "kind": "distinct",
+      "why": "T14 checks what is left once the old page is gone; this moves the phone before it"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-130-T43",
+  "parent": "F-130",
+  "title": "Notifications on /full say why they cannot be turned on",
+  "goal": "A blocked or broken push says what to do",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "Blocked in the device's settings, not allowed, a browser that cannot, a broken worker and the check in progress each have their own line, as on the old page; Turn on shows only when it can work",
+    "Failing first: a browser test per state; Italian and English"
+  ],
+  "dependsOn": [
+    "F-130-T04"
+  ],
+  "resources": [
+    "web/src/push-panel.ts",
+    "web/src/push-subscription.ts",
+    "test/push-panel.browser.mjs",
+    "web/src/i18n.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

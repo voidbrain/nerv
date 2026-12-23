@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-130-T44",
+  "parent": "F-130",
+  "title": "The new installed app reports an opened notification as the old one does",
+  "goal": "A reminder opened on the phone does not also go to Telegram when iOS drops the worker's request",
+  "status": "ready",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing the two installed apps for docs/acceptance/f130-old-dashboard-moved.md",
+    "B-170's second way moves: web/public/workspace-sw.js gives each reminder push its tag, keeps its receipt until reported and opens the page with it; the page reports ?opened= and, on load and when it becomes visible, each kept receipt whose notification the phone had listed and no longer shows. Today only the worker reports, once",
+    "A receipt the phone never listed, or whose notification still shows, is never reported; the old app's subscriptions keep working until F-130-T13",
+    "Failing first: B-170-T01's cases for the new worker and page; the real phone is B-170-T06's"
+  ],
+  "dependsOn": [
+    "F-130-T04"
+  ],
+  "resources": [
+    "web/public/workspace-sw.js",
+    "web/src/push-opened.ts",
+    "web/src/main.ts",
+    "src/push.ts",
+    "test/workspace-sw.test.ts",
+    "test/push-opened-app.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

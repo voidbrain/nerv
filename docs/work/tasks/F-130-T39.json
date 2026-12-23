@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-130-T39",
+  "parent": "F-130",
+  "title": "Coming up on /full: edit and cancel a reminder",
+  "goal": "The full dashboard changes a reminder as Home does",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "Each coming reminder has Edit (title and time) and Cancel, with the parts Home uses (web/src/reminders-panel.ts, F-130-T33), not a second copy; an all-day, from, until or from-to reminder keeps its kind",
+    "It says how far away it is (in 5 min) as the old page did, and that there are more than the ones shown",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+  ],
+  "dependsOn": [
+    "F-130-T33"
+  ],
+  "resources": [
+    "web/src/coming-up-panel.ts",
+    "web/src/reminders-panel.ts",
+    "test/coming-up.browser.mjs",
+    "web/src/i18n.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

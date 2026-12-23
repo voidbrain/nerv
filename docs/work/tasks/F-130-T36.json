@@ -9,7 +9,8 @@
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated.\" The owner reads the list of F-130-T35 and says so in chat; the words and the day are recorded here. Until then the page and its links stay, even when every other step is closed"
   ],
   "dependsOn": [
-    "F-130-T35"
+    "F-130-T35",
+    "F-130-T46"
   ],
   "resources": [
     "docs/work/records/F-130.md"
