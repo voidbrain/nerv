@@ -114,6 +114,7 @@ import {
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
 import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
+import { runningStepIds } from './live-index.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -225,7 +226,8 @@ import type { PrinterControl } from './printer-control.ts';
 import type { PrinterReading } from './printer-status.ts';
 import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
-import type { LaneStart } from './lanes.ts';
+import { Lanes, type LaneStart } from './lanes.ts';
+import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
@@ -582,19 +584,30 @@ export class Runtime implements StoreApi {
       act: (action) => this.act(action),
     })).start(everyMs);
   }
-  /**
-   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
-   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
-   */
-  async proposeLane(input: {
-    refs: string[];
-    runner?: string;
-    model: string;
-    capUsd?: number;
-    jobs?: number;
-    until?: string;
-  }): Promise<ActReply> {
-    const card = (await this.nervous.call('lanes.propose', input)) as {
+  /** The lanes' database, on the same connection as the order draft. */
+  private laneDb(): DatabaseSync {
+    this.orderDrafts();
+    return this.healthDb!;
+  }
+  private laneFreezing: Promise<unknown> = Promise.resolve();
+  /** The steps of a lane proposal, frozen in a pending lane; `next` is resolved here from the live work graph. */
+  private async freezeLane({ next, ...rest }: Parameters<Runtime['proposeLane']>[0]) {
+    let refs = rest.refs ?? [];
+    if (next) {
+      if (refs.length) throw new Error('Give steps or --next, not both.');
+      const view = await this.liveIndexGraph();
+      if (view.state !== 'ready') throw new Error('The live work graph is not available: name the steps instead.');
+      const taken = new Set([
+        ...runningStepIds(await this.codingJobList()),
+        ...this.queues().heldSteps(view.graph.nodes, new Date()).taken,
+        ...new Lanes(this.laneDb()).held(),
+      ]);
+      const repos = new Set((this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id));
+      refs = nextLaneRefs(view.graph.nodes, next, { taken, repos });
+      if (!refs.length)
+        throw new Error(`No ${next.category} step is ready for an agent${next.repo ? ` in ${next.repo}` : ''}.`);
+    }
+    return (await this.nervous.call('lanes.propose', { ...rest, refs })) as {
       laneId: string;
       steps: string[];
       runner?: string;
@@ -603,15 +616,42 @@ export class Runtime implements StoreApi {
       jobs?: number;
       until: string;
     };
+  }
+  /**
+   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
+   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
+   */
+  async proposeLane(input: {
+    refs?: string[];
+    /** F-223-T08: the next steps of a category in Workshop order, resolved here and frozen as refs. */
+    next?: LaneNext;
+    runner?: string;
+    model: string;
+    capUsd?: number;
+    jobs?: number;
+    until?: string;
+  }): Promise<ActReply> {
+    // One at a time from the read to the stored lane, so two `--next` never freeze the same steps (F-223-T08).
+    const freezing = this.laneFreezing.then(() => this.freezeLane(input));
+    this.laneFreezing = freezing.catch(() => undefined);
+    const card = await freezing;
     // F-223-T07: a local lane is capped by its job count, not dollars.
     const limit = card.jobs !== undefined ? `at most ${card.jobs} job(s)` : `up to $${card.capUsd!.toFixed(2)}`;
-    return this.act({
-      request:
-        `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
-        `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
-      tool: 'lane.approve',
-      args: card,
-    });
+    let reply: ActReply | undefined;
+    try {
+      reply = await this.act({
+        request:
+          `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
+          `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
+        tool: 'lane.approve',
+        args: card,
+      });
+    } finally {
+      // With no card nobody can approve the lane: it must not hold its steps (F-223-T08).
+      if (!reply?.approvalId) new Lanes(this.laneDb()).reject(card.laneId, new Date(), 'its card was not made');
+    }
+    // The steps the lane froze, so a --next proposal prints what it resolved.
+    return Object.assign(reply, { steps: card.steps });
   }
   /** Veto-only extra seats attached by action class (F-025-T01); new seats start in shadow unless `shadow: false`. */
   private readonly startedAt = new Date();

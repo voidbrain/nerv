@@ -1,11 +1,19 @@
 import { Component, inject, InjectionToken, isDevMode, type ApplicationConfig } from '@angular/core';
-import { provideRouter, RouterOutlet, withInMemoryScrolling, type Routes } from '@angular/router';
+import {
+  NavigationStart,
+  provideRouter,
+  Router,
+  RouterOutlet,
+  withInMemoryScrolling,
+  type Routes,
+} from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { BaseOffer } from './base-offer.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Nodo } from './nodo.ts';
+import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
 
 /** The `#code=…` login code main.ts took from the address before Angular started, or null. */
@@ -48,13 +56,20 @@ export const routes: Routes = [
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet, BaseOffer],
-  // F-163-T01: deferred, so the base offer and its Bricks parts stay out of the initial bundle.
-  template: '@defer (on immediate) {<nerv-base-offer />}<router-outlet />',
+  imports: [RouterOutlet, BaseOffer, ServiceWaiting],
+  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06) and their Bricks parts stay out of the initial bundle.
+  template: '@defer (on immediate) {<nerv-base-offer /><nerv-service-waiting />}<router-outlet />',
 })
 export class App {
   constructor() {
-    void inject(Session).start(inject(LOGIN_CODE));
+    const session = inject(Session);
+    const router = inject(Router);
+    // B-436-T06: another page: what the one before was waiting for is no longer said.
+    const page = (url: string) => url.split(/[?#]/)[0];
+    router.events.subscribe((e) => {
+      if (e instanceof NavigationStart && page(e.url) !== page(router.url)) session.leavePage();
+    });
+    void session.start(inject(LOGIN_CODE));
   }
 }
 
@@ -83,6 +98,16 @@ export function appConfig(code: string | null): ApplicationConfig {
             tabStorage: () => browserStorage('sessionStorage'),
             installed: isInstalled(window),
             userAgent: navigator.userAgent,
+            shown: () =>
+              new Promise<void>((done) => {
+                if (!document.hidden) return done();
+                const look = () => {
+                  if (document.hidden) return;
+                  document.removeEventListener('visibilitychange', look);
+                  done();
+                };
+                document.addEventListener('visibilitychange', look);
+              }),
           }),
       },
       {
