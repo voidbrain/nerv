@@ -4,6 +4,7 @@ import type { Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
 import { formatDate } from './dates.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 
 /**
  * F-049-T13: durable receipts for EVA-03 jobs (decisions/eva-runner.md, "Worker recovery join"). A receipt is written
@@ -62,15 +63,30 @@ export interface EvaDrain {
 }
 
 /** What a drain is for, as its notices and refusals name it. */
-export const drainFor = (reason: string): string =>
-  reason === 'stop' ? 'a service stop' : reason === 'uninstall' ? 'an uninstall' : 'an update';
+export const drainFor = (reason: string, language: 'en' | 'it' = 'en'): string => {
+  const [en, it] =
+    reason === 'stop'
+      ? ['a service stop', 'un arresto del servizio']
+      : reason === 'uninstall'
+        ? ['an uninstall', 'una disinstallazione']
+        : ['an update', 'un aggiornamento'];
+  return language === 'it' ? it! : en!;
+};
 
-export class EvaDrainingError extends Error {
+/** An `RpcFault`, so that its words reach the owner through the processes. `card`: a card that keeps waiting. */
+export class EvaDrainingError extends RpcFault {
   readonly drain: EvaDrain;
-  constructor(drain: EvaDrain, suffix = '') {
+  constructor(drain: EvaDrain, card?: 'en' | 'it') {
+    const why = drainFor(drain.reason, card);
+    const since = formatDate(drain.started, card ?? 'en').time;
     super(
-      `NERV is draining for ${drainFor(drain.reason)} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
-        `until it ends (\`nerv update --cancel-drain\` cancels the drain).${suffix}`,
+      REFUSED_BEFORE_GATE,
+      card === 'it'
+        ? `NERV si sta svuotando per ${why} dalle ${since}: nessun nuovo job di coding parte finché non finisce ` +
+            '(`nerv update --cancel-drain` annulla). La card resta in attesa: approvala dopo l’aggiornamento.'
+        : `NERV is draining for ${why} since ${since}: no new coding job starts ` +
+            'until it ends (`nerv update --cancel-drain` cancels the drain).' +
+            (card ? ' The card stays pending: approve it once the update is done.' : ''),
     );
     this.name = 'EvaDrainingError';
     this.drain = drain;

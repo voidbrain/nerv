@@ -41,6 +41,7 @@ export interface ManualUpdateDeps {
     plan: ServicePlan,
     confirm: string,
     onStep?: (step: string) => void,
+    beforeStop?: () => string[],
   ) => Promise<ServiceReceipt>;
   readReceipt?: (host: ServiceHost, digest: string) => ServiceReceipt | { state: 'absent' };
   /**
@@ -208,6 +209,7 @@ async function updateOnce(
 
   let stoppedHere = false;
   let serviceStopped: (() => void) | undefined;
+  let beforeStop: (() => string[]) | undefined;
   if (deps.stopFirst) {
     if (deps.fetchRevision) {
       try {
@@ -242,6 +244,7 @@ async function updateOnce(
         };
       drained(drain.release);
       serviceStopped = drain.stopped;
+      beforeStop = drain.beforeStop;
       if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     }
     const full = deps.shortOfSpace?.();
@@ -256,7 +259,7 @@ async function updateOnce(
         recovery: [NOTHING_STOPPED.en[(await observedStopped(host)) ? 'already' : 'runs']],
       };
     if (preview.blockers.length) {
-      const stopped = await stopService(deps, host);
+      const stopped = await stopService(deps, host, beforeStop);
       if (typeof stopped === 'object') {
         const unfinished = { channel, revision: targetRevision, ...stopped };
         return stopped.outcome === 'uncertain' ? sayStopped(host, unfinished) : unfinished;
@@ -398,6 +401,7 @@ async function planAndApply(
 async function stopService(
   deps: ManualUpdateDeps,
   host: ServiceHost,
+  beforeStop: (() => string[]) | undefined,
 ): Promise<
   Pick<ManualUpdateResult, 'outcome' | 'reasons' | 'recovery' | 'planDigest' | 'receipt'> | 'here' | 'already'
 > {
@@ -422,7 +426,7 @@ async function stopService(
     };
   let receipt: ServiceReceipt;
   try {
-    receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest);
+    receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest, undefined, beforeStop);
   } catch (error) {
     // B-270: a failed stop is uncertain; its receipt names the recovery (nerv update --release-stop FENCE).
     const stored = readStoredReceipt(deps, host, plan.digest);
@@ -445,14 +449,18 @@ async function stopService(
       ...(stored ? { receipt: stored } : {}),
     };
   }
-  // B-270-T01: a stop refused in its step (a coding-agent job started after acceptance) stopped nothing.
+  // B-270-T01: a stop refused in its step (a coding-agent job or an action started meanwhile) stopped nothing.
   if (receipt.state === 'refused')
     return {
       outcome: 'refused',
       planDigest: plan.digest,
       receipt,
       reasons: receipt.recovery?.length ? receipt.recovery : ['The stop was refused.'],
-      recovery: ['The service was not stopped and keeps running; run nerv update again.'],
+      recovery: [
+        deps.language === 'it'
+          ? `${NOTHING_STOPPED.it.runs} Ripeti nerv update.`
+          : 'The service was not stopped and keeps running; run nerv update again.',
+      ],
     };
   if (receipt.state !== 'completed')
     return {

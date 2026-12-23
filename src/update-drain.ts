@@ -13,7 +13,9 @@ import {
   requestDrain,
 } from './eva-jobs.ts';
 import { unfinishedActions } from './ledger-queries.ts';
+import { transaction } from './sqlite-transaction.ts';
 import {
+  agentJobsRunning,
   applyService,
   liveDatabase,
   serviceReceipt,
@@ -46,9 +48,13 @@ export interface DrainWait {
   until: string;
 }
 
-/** `stopped`: the service is stopped, so what starts next may start actions (F-249-T05). */
+/**
+ * F-249-T05. `beforeStop`: the last look, right before the service is stopped: why it must not be, or nothing.
+ * `stopped`: the service is stopped, so what starts next may start actions.
+ */
 export type Drained =
-  { ok: true; release: () => void; stopped?: () => void } | { ok: false; reasons: string[]; recovery: string[] };
+  | { ok: true; release: () => void; stopped?: () => void; beforeStop?: () => string[] }
+  | { ok: false; reasons: string[]; recovery: string[] };
 
 /** What the terminal prints and the Health page shows as the updater's step while it waits. */
 export const drainingLine = (w: DrainWait, reason: DrainReason = 'update', language: 'en' | 'it' = 'en'): string =>
@@ -203,6 +209,32 @@ async function wait(
   }
 }
 
+/** One look at the database: closes the gate again, also after a sleep that outlasted it, and reads what still runs. */
+const look = (db: DatabaseSync, now: Date) =>
+  transaction(db, () => ({ phase: drainUpdating(db, process.pid, now), ...unfinishedActions(db, now) }));
+
+/** Why an action holds the update back, by name and until when, and what to do. */
+function held(
+  { running, unknown, until }: ReturnType<typeof unfinishedActions>,
+  language: 'en' | 'it' = 'en',
+): { reasons: string[]; recovery: string[] } {
+  const { time } = formatDate(until, language);
+  const names = (unknown.length ? unknown : running).join(', ');
+  return language === 'it'
+    ? {
+        reasons: [
+          `${unknown.length ? `NERV non sa se ${names} è finito` : `${names} non è ancora finito`}. Può bloccare l’aggiornamento fino alle ${time}.`,
+        ],
+        recovery: [`Controlla com’è andata, poi ripeti nerv update: dopo le ${time} non lo aspetta più.`],
+      }
+    : {
+        reasons: [
+          `${unknown.length ? `NERV does not know whether ${names} has ended` : `${names} has not ended yet`}. It can hold the update back until ${time}.`,
+        ],
+        recovery: [`Check how it went, then run nerv update again: after ${time} it waits for it no more.`],
+      };
+}
+
 /**
  * F-249-T05: from here on the service starts no action (`stoppingForUpdate`), so the ones that run can only get fewer.
  * Waits for them; when one does not end, or nobody knows whether it has, the update gives up and changes nothing.
@@ -217,29 +249,29 @@ async function actionsEnded(
 ): Promise<Drained> {
   const latest = new Date(now().getTime() + ACTION_WAIT_MS).toISOString();
   for (;;) {
-    const { running, unknown, until } = using(open, (db) => unfinishedActions(db, now()));
+    const seen = using(open, (db) => look(db, now()));
+    if (seen.phase === 'gone') return cancelled('update');
+    const { running, unknown } = seen;
     if (!(running.length || unknown.length) || (await stopped?.()))
-      return { ok: true, release, stopped: () => using(open, (db) => drainStopped(db)) };
+      return {
+        ok: true,
+        release,
+        stopped: () => using(open, (db) => drainStopped(db)),
+        beforeStop: () => {
+          try {
+            const last = using(open, (db) => look(db, now()));
+            if (last.phase === 'gone') return ['The drain ended before the stop.'];
+            if (last.phase === 'jobs') return [agentJobsRunning(using(open, liveRunningJobs).map((j) => j.id))];
+            return last.running.length || last.unknown.length ? held(last, language).reasons : [];
+          } catch (error) {
+            // The database cannot be read, so nobody knows what runs.
+            return [error instanceof Error ? error.message : String(error)];
+          }
+        },
+      };
     if (unknown.length || now().toISOString() > latest) {
       release();
-      const { time } = formatDate(until, language ?? 'en');
-      const names = (unknown.length ? unknown : running).join(', ');
-      return {
-        ok: false,
-        ...(language === 'it'
-          ? {
-              reasons: [
-                `${unknown.length ? `NERV non sa se ${names} è finito` : `${names} non è ancora finito`}. Può bloccare l’aggiornamento fino alle ${time}.`,
-              ],
-              recovery: [`Controlla com’è andata, poi ripeti nerv update: dopo le ${time} non lo aspetta più.`],
-            }
-          : {
-              reasons: [
-                `${unknown.length ? `NERV does not know whether ${names} has ended` : `${names} has not ended yet`}. It can hold the update back until ${time}.`,
-              ],
-              recovery: [`Check how it went, then run nerv update again: after ${time} it waits for it no more.`],
-            }),
-      };
+      return { ok: false, ...held(seen, language) };
     }
     onWait?.({ jobs: running, actions: true, until: latest });
     await sleep(ACTION_POLL_MS);

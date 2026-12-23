@@ -12,7 +12,7 @@ import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
-import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
+import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
 import {
   builtinTools,
   CONTENT_TRUST,
@@ -417,9 +417,10 @@ export class StoreSorties {
         'SELECT x.tool AS tool FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND a.expires>?',
       )
       .get(id, new Date().toISOString()) as { tool: string } | undefined;
-    if (!row || !STARTS_CODING_JOB.has(row.tool)) return;
+    // Right before the stop no action starts at all, and the gate says so itself (F-249-T05).
+    if (!row || !STARTS_CODING_JOB.has(row.tool) || stoppingForUpdate(this.host.db)) return;
     const drain = activeDrain(this.host.db);
-    if (drain) throw new EvaDrainingError(drain, ' The card stays pending: approve it once the update is done.');
+    if (drain) throw new EvaDrainingError(drain, this.language());
   }
 
   /**
@@ -437,8 +438,7 @@ export class StoreSorties {
   }
 
   decideCore(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
-    // One transaction: an approval that is refused (F-249-T05) changes nothing on the card.
-    const { result, run } = transaction(this.host.db, () => this.decideCard(id, decision, source, options));
+    const { result, run } = this.decideCard(id, decision, source, options);
     return run ? run.go() : result;
   }
 
@@ -450,25 +450,6 @@ export class StoreSorties {
       )
       .get(id) as { id: string } | undefined;
     if (proactive) this.host.syncWatch();
-    if (decision === 'approve' && options?.useSuggestedFix) {
-      const row = this.host.db
-        .prepare(
-          'SELECT a.decision, x.id AS action_id, x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
-        )
-        .get(id) as { decision: string | null; action_id: string; tool: string; args: string } | undefined;
-      if (row && !row.decision && row.tool === 'memory.remember') {
-        const parsed = JSON.parse(row.args) as { text?: unknown; suggestedText?: unknown };
-        if (
-          typeof parsed.suggestedText === 'string' &&
-          parsed.suggestedText.trim() &&
-          parsed.suggestedText !== parsed.text
-        ) {
-          this.host.db
-            .prepare('UPDATE actions SET args=? WHERE id=?')
-            .run(JSON.stringify({ text: parsed.suggestedText.trim(), originalText: parsed.text }), row.action_id);
-        }
-      }
-    }
     // F-223-T09 (owner, 2026-12-14, "a for now, Telegram"): a lane turns on only by a tap in Telegram. A shell with the
     // admin token can mint a dashboard session, so the dashboard, the CLI and the admin API may reject, never approve.
     const laneCard = this.host.db
@@ -487,7 +468,29 @@ export class StoreSorties {
       .get(id);
     if (queueCard && decision !== 'reject' && !ownerTap(source))
       throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
-    let applied = this.host.ledger.decide(id, decision, source);
+    // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
+    let applied = transaction(this.host.db, () => {
+      if (decision === 'approve' && options?.useSuggestedFix) {
+        const row = this.host.db
+          .prepare(
+            'SELECT a.decision, x.id AS action_id, x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+          )
+          .get(id) as { decision: string | null; action_id: string; tool: string; args: string } | undefined;
+        if (row && !row.decision && row.tool === 'memory.remember') {
+          const parsed = JSON.parse(row.args) as { text?: unknown; suggestedText?: unknown };
+          if (
+            typeof parsed.suggestedText === 'string' &&
+            parsed.suggestedText.trim() &&
+            parsed.suggestedText !== parsed.text
+          ) {
+            this.host.db
+              .prepare('UPDATE actions SET args=? WHERE id=?')
+              .run(JSON.stringify({ text: parsed.suggestedText.trim(), originalText: parsed.text }), row.action_id);
+          }
+        }
+      }
+      return this.host.ledger.decide(id, decision, source);
+    });
     const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
     // B-536: an approval can be recorded and its action not run yet: NERV stopped in between, or the resumed request has
     // not made an outside tool's call. Any answer but Approve then withdraws it, so nothing runs now or later.
