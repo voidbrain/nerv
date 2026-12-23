@@ -354,6 +354,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-system-flows@1.3.0 / browser-workshop-r](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-r / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-s](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-s / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-t](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-t / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-u](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-u / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / script-plans](../evals/gauntlet/system-v1.json) | security-permissions | script-plan-comparison, eva03-per-call-gate | system / regression | true / false | registered:script-plans / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / scheduling-reminders](../evals/gauntlet/system-v1.json) | scheduling-time | reminder-time-kinds, existing-reminder-fact-check | system / regression | true / false | registered:scheduling-reminders / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / memory-and-chronicle](../evals/gauntlet/system-v1.json) | conversation-memory | subject-memory, typo-tolerant-recall, grounded-persona, recorded-chronicle | system / regression | true / false | registered:memory-and-chronicle / posix-process-groups | Unmeasured |
@@ -380,7 +381,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - tools: 107 mapped cases
 - conversation-memory: 16 mapped cases
 - distributed-coordination: 3 mapped cases
-- ui-visual: 26 mapped cases
+- ui-visual: 27 mapped cases
 - security-permissions: 8 mapped cases
 - documents-data: 4 mapped cases
 - language-translation: 10 mapped cases
