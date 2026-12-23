@@ -40,6 +40,9 @@ const MAX_BRANCHES = 1000;
 const MAX_NAME = 1000;
 /** In bytes, the longest path a system opens. Linux and Windows also limit what one argument of git can hold. */
 const MAX_PATH = 4096;
+/** More than any project has, of what each comparison goes through. */
+const MAX_FILTERS = 1000;
+const MAX_WORKTREES = 1000;
 const MAX_RUNNING = 2;
 
 export type CompareWay = 'everything' | 'since-split';
@@ -232,6 +235,7 @@ async function openRepository(repoPath: string, budget: Budget): Promise<{ run: 
   // Attributes come from an empty tree, so no `.gitattributes` names a filter; `info/attributes` still could.
   const names = (await first.ask(['config', '--name-only', '-z', '--get-regexp', '^filter\\.'])) ?? '';
   const filters = new Set(names.split('\0').flatMap((n) => (n ? [n.slice(0, n.lastIndexOf('.'))] : [])));
+  if (filters.size > MAX_FILTERS) throw new CompareError(409, 'This project has too many filters to compare.');
   const off = [...filters].flatMap((f) => [
     [`${f}.clean`, ''],
     [`${f}.smudge`, ''],
@@ -306,7 +310,9 @@ async function worktrees(repoPath: string): Promise<Worktree[]> {
     );
   const admins = join(await realpath(join(repo, '.git')), 'worktrees');
   const found: Worktree[] = [];
-  for (const name of (await readdir(admins).catch(() => [])).sort()) {
+  const names = await readdir(admins).catch(() => []);
+  if (names.length > MAX_WORKTREES) throw new CompareError(409, 'This project has too many worktrees to compare.');
+  for (const name of names.sort()) {
     if (!WORKTREE.test(name)) continue;
     const admin = join(admins, name);
     try {
@@ -400,6 +406,9 @@ interface Comparison {
   now: () => number;
 }
 
+/** Git gave it in another encoding than UTF-8, so it cannot be found again, or it is longer than a path can be. */
+const unusable = (path: string) => path.includes('\uFFFD') || Buffer.byteLength(path) > MAX_PATH;
+
 const inTree = (path: string) =>
   !isAbsolute(path) && path.split('/').every((part) => part && part !== '.' && part !== '..' && !/^\.git$/i.test(part));
 
@@ -414,7 +423,7 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
     // Git reads a file again when it changed about when the index was written, so the copy must not look newer.
     const time = Math.floor(stat.mtimeMs / 1000);
     await utimes(index, time, time);
-    shared = await sharedPart(tree.admin, data);
+    shared = sharedPart(data, algorithm);
   } catch (e) {
     if ((e as { code?: string }).code !== 'ENOENT') throw e;
   }
@@ -429,7 +438,7 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
   // Which files a filter keeps is asked with the repository's own attributes; asking runs none.
   const { GIT_ATTR_SOURCE: _, ...attributes } = env;
   const filtered = async (paths: readonly string[], budget = state.budget) => {
-    const asked = paths.filter((path) => path && inTree(path));
+    const asked = paths.filter((path) => path && !unusable(path) && inTree(path));
     if (!asked.length) return new Set<string>();
     const out = await run
       .with(attributes, budget)
@@ -473,14 +482,13 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
         skip('repository');
         continue;
       }
+      if (unusable(path)) {
+        skip('name');
+        continue;
+      }
       if (!inTree(path)) throw new CompareError(409, 'This worktree’s index names a file outside it.');
       if (state.now() >= readUntil) {
         skip('unread');
-        continue;
-      }
-      // A name git gave in another encoding than UTF-8 cannot be found again.
-      if (path.includes('\uFFFD')) {
-        skip('name');
         continue;
       }
       const full = join(tree.path, path);
@@ -524,15 +532,40 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
   return { tree: made, notRead, untracked: untracked.filter(Boolean), filtered };
 }
 
-/** The file with the shared part of an index split in two: its `link` part, near the end, has that file's number. */
-async function sharedPart(admin: string, index: Buffer): Promise<string | undefined> {
-  const parts = (await readdir(admin)).filter((name) => /^sharedindex\.[0-9a-f]{40,64}$/.test(name));
-  if (!parts.length) return undefined;
-  // The word can stand in a file's name too: then no file has the number after it.
-  for (let at = index.lastIndexOf('link'); at > 0; at = index.lastIndexOf('link', at - 1)) {
-    const number = index.subarray(at + 8, at + 40).toString('hex');
-    const named = parts.find((name) => number.startsWith(name.slice('sharedindex.'.length)));
-    if (named) return named;
+/** `link`, as the four bytes that name this part. */
+const LINK = 0x6c696e6b;
+
+/**
+ * The file with the shared part of an index split in two, by the number in the index's own `link` part, which stands
+ * after its entries. A job can write any index, so each entry and part is passed once, by its length; one that is not
+ * as git writes it has no such file, and git refuses it after.
+ */
+function sharedPart(index: Buffer, algorithm: string): string | undefined {
+  const hash = emptyTree(algorithm).length / 2;
+  const end = index.length - hash;
+  if (end < 12) return undefined;
+  const version = index.readUInt32BE(4);
+  let at = 12;
+  for (let left = index.readUInt32BE(8); left > 0; left--) {
+    const start = at;
+    at += 40 + hash; // times, numbers and mode, then the object
+    if (at + 2 > end) return undefined;
+    const flags = index.readUInt16BE(at);
+    at += version > 2 && flags & 0x4000 ? 4 : 2;
+    // Version 4 has a number before the name: how much of the name before it goes away.
+    if (version === 4) while (index[at++]! & 0x80);
+    const length = flags & 0xfff;
+    at = version === 4 || length === 0xfff ? index.indexOf(0, at) : at + length;
+    if (at < start) return undefined;
+    // Before it, one to eight zeros fill an entry up to a multiple of eight bytes.
+    at = version === 4 ? at + 1 : start + ((at - start + 8) & ~7);
+  }
+  while (at + 8 + hash <= end) {
+    if (index.readUInt32BE(at) === LINK) {
+      const number = index.toString('hex', at + 8, at + 8 + hash);
+      return /^0+$/.test(number) ? undefined : `sharedindex.${number}`;
+    }
+    at += 8 + index.readUInt32BE(at + 4);
   }
   return undefined;
 }
@@ -605,8 +638,7 @@ async function listFiles(run: Run, before: string, after: string): Promise<Liste
   const lines = readCounts(fields.slice(at));
   for (const file of files) {
     const counted = lines.get(file.path);
-    if ([file.path, file.from].some((name) => name && (name.includes('\uFFFD') || Buffer.byteLength(name) > MAX_PATH)))
-      file.missing = 'name';
+    if ([file.path, file.from].some((name) => name && unusable(name))) file.missing = 'name';
     else if (counted && file.missing !== 'repository') Object.assign(file, counted);
     else file.missing ??= 'binary';
   }
