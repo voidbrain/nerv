@@ -1067,7 +1067,7 @@ describe(
       );
     });
 
-    it('B-436-T03: a covered push that could not even begin leaves no approval behind, and its step is free', async () => {
+    it('B-436-T03: a covered push that could not begin holds its step until the restart that runs it, once', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
@@ -1082,9 +1082,12 @@ describe(
       await h.settled();
       h.store.decide = decide;
       assert.match(h.notices()[0]!.summary!, /disk I\/O error/, 'the owner reads why');
-      assert.deepEqual([...waitingJobCards(h.store.db, new Date()).keys()], []);
+      const held = () => [...waitingJobCards(h.store.db, new Date()).keys()];
+      assert.equal(held().length, 1, 'its approval still stands, so no second job starts the step');
       h.store.resumeGrantPushes();
-      assert.equal(h.opened.length, 0, 'told as not opened, so it does not open later');
+      h.store.resumeGrantPushes();
+      assert.equal(h.opened.length, 1, 'the restart opens the PR once');
+      assert.deepEqual(held(), []);
     });
 
     it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {
