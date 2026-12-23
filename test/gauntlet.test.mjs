@@ -28,7 +28,7 @@ import {
 } from '@voidbrain/gauntlet-protocol';
 import { normalize } from '../tools/gauntlet-adapter.mjs';
 import { main, systemSourceKey, systemPacks, pending } from '../tools/gauntlet.mjs';
-import { readSuite } from '../tools/evaluate.mjs';
+import { readSuite, sourceInputs } from '../tools/evaluate.mjs';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
 import { watchSharedBuild } from './fixtures/shared-build.mjs';
 
@@ -817,6 +817,7 @@ test('B-059: browser case refuses a missing build without writing failed evidenc
   process.env.NERV_GAUNTLET_BROWSER_BUILD = join(dir, 'missing-browser-build');
   try {
     const system = readSystemPackWithInputs().pack;
+    const inputs = sourceInputs(); // B-444-T14: one reading of the source tree for every entry below.
     writeFileSync(
       ledger,
       JSON.stringify({
@@ -835,7 +836,7 @@ test('B-059: browser case refuses a missing build without writing failed evidenc
             modelDigest: null,
             runtimeHash: 'a'.repeat(64),
             scenarioHash: null,
-            sourceKey: systemSourceKey(system, candidate.id),
+            sourceKey: systemSourceKey(system, candidate.id, inputs),
           })),
       }),
     );
@@ -1019,6 +1020,7 @@ test(
           system.cases.length,
         );
         // Schema 2 entries with the current system sourceKey cover NERV's system cases; every common case is new.
+        const inputs = sourceInputs(); // B-444-T14: one reading of the source tree for every entry.
         writeFileSync(
           ledger,
           JSON.stringify({
@@ -1035,7 +1037,7 @@ test(
               modelDigest: null,
               runtimeHash: 'a'.repeat(64),
               scenarioHash: null,
-              sourceKey: systemSourceKey(system, c.id),
+              sourceKey: systemSourceKey(system, c.id, inputs),
             })),
           }),
         );
@@ -1510,6 +1512,7 @@ test(
       const scenarioHash = 'f'.repeat(64);
       // F-120-T09: NERV's own model packs are model cases like the common ones; F-120-T11: so are project packs.
       const packs = [...commonPacks(), ...nervModelPacks(), ...projectPacks()].map((p) => p.pack);
+      const inputs = sourceInputs(); // B-444-T14: one reading of the source tree for every entry below.
       writeFileSync(
         ledger,
         JSON.stringify({
@@ -1527,7 +1530,7 @@ test(
               modelDigest: null,
               runtimeHash,
               scenarioHash,
-              sourceKey: systemSourceKey(system, c.id),
+              sourceKey: systemSourceKey(system, c.id, inputs),
             })),
             ...packs.flatMap((p) =>
               p.cases.map((c) => ({
@@ -1542,7 +1545,7 @@ test(
                 modelDigest,
                 runtimeHash,
                 scenarioHash,
-                sourceKey: c.runner ? caseSourceKey(p, c.id) : null,
+                sourceKey: c.runner ? caseSourceKey(p, c.id, () => inputs) : null,
               })),
             ),
           ],
@@ -1550,7 +1553,6 @@ test(
       );
       // systemSourceKey is independent of gitignored dist/web/browser so clean CI checkouts match built local runs. B-127:
       // checked on its inputs, not by moving the shared build away while browser tests serve it.
-      const { sourceInputs } = await import('../tools/evaluate.mjs');
       assert.deepEqual(
         Object.keys(sourceInputs()).filter((file) => file.startsWith('dist/')),
         [],
@@ -2289,6 +2291,7 @@ test(
       await withGauntletSettings({ NERV_GAUNTLET_LEDGER: tempLedger }, async () => {
         const before = (await main(['pending'])).pendingLines;
         for (const [id] of expected) assert.ok(before.includes(`nerv-system-flows/${id} (new)`), id);
+        const inputs = sourceInputs(); // B-444-T14: one reading of the source tree for every entry.
         writeFileSync(
           tempLedger,
           JSON.stringify({
@@ -2309,7 +2312,7 @@ test(
                 modelDigest: null,
                 runtimeHash: null,
                 scenarioHash: null,
-                sourceKey: systemSourceKey(pack, id),
+                sourceKey: systemSourceKey(pack, id, inputs),
               };
             }),
           }),
