@@ -15,8 +15,15 @@ import {
   type HealthGlance,
   type SortieRow,
 } from '../../src/dashboard-view.ts';
+import type { ReminderTime } from '../../src/home-view.ts';
 import { TRACE_KEEP, type TraceEvent } from '../../src/trace-event.ts';
 import { RequestError, SW_BYPASS, type Session } from './session.ts';
+
+/** A coming reminder, with its kind of time (F-043). */
+export interface ComingReminder extends ReminderTime {
+  id: string;
+  title: string;
+}
 
 /**
  * F-130-T01: the one live data service of the workspace dashboard. GET /api/dashboard/stream says which parts
@@ -31,7 +38,9 @@ export interface History {
   pending: number;
   brief: { id?: string; message: string; created: string; read_at?: string | null } | null;
   /** F-130-T05: the coming reminders, earliest first (Coming up on the strip). */
-  reminders: { id: string; title: string; due: string }[];
+  reminders: ComingReminder[];
+  /** F-130-T33: the newest inbox item's id: it changes when a message arrives. */
+  newest: string | null;
   /** F-130-T09: reminders delivered in the last 24 hours and not done, newest first (Coming up offers Done). */
   recent: { id: string; title: string; due: string }[];
 }
@@ -219,7 +228,14 @@ export class LiveFeed {
           delivered: history.delivered,
           pending: history.pending,
           brief: history.brief,
-          reminders: (history.reminders ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
+          reminders: (history.reminders ?? []).map((r) => ({
+            id: r.id,
+            title: r.title,
+            due: r.due,
+            kind: r.kind ?? 'at',
+            end: r.end ?? null,
+          })),
+          newest: history.newest ?? null,
           recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
         });
       for (const p of parts) this.stale.delete(p);

@@ -214,11 +214,11 @@ test(
           mobile: false,
         });
 
-        // The simple view and the full dashboard link to each other; the session carries over.
+        // Home and the full dashboard link to each other; the session carries over.
         await evaluate(`document.querySelector('nerv-dashboard nav a[href="/"]').click()`);
-        await until(`!!document.querySelector('nerv-nodo header a[href="/full"]')`);
-        await until(`!document.querySelector('nerv-nodo .connect')`, 15000);
-        await evaluate(`document.querySelector('nerv-nodo a[href="/full"]').click()`);
+        await until(`!!document.querySelector('nerv-home header a[href="/full"]')`);
+        await until(`!!document.querySelector('nerv-home nerv-home-chat')`, 15000);
+        await evaluate(`document.querySelector('nerv-home header a[href="/full"]').click()`);
         await until(`document.querySelectorAll('nerv-dashboard [data-key]').length === 2`, 15000);
         assert.deepEqual(errors, [], 'no page errors');
       });

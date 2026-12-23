@@ -27,7 +27,7 @@ const CHOICES = /** @type {const} */ (['simple', 'eva']).flatMap((theme) =>
   ),
 );
 const PAGES = {
-  '/': 'nerv-nodo',
+  '/': 'nerv-home',
   '/full': 'nerv-dashboard',
   '/workshop': 'nerv-dashboard',
   '/coding': 'nerv-dashboard',

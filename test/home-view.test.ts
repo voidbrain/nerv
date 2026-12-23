@@ -37,7 +37,7 @@ test('F-130-T33: the state line says it in words, with the reason when something
 test('F-130-T33: an approval reads in plain words and shows every argument whole', () => {
   const save = askWords(row({}), 'en');
   assert.equal(save.title, 'Save a document');
-  assert.equal(save.detail, `title: Neutral\nbody: ${'x'.repeat(900)}`);
+  assert.equal(save.detail, `Title: Neutral\nText: ${'x'.repeat(900)}`);
   assert.equal(askWords(row({}), 'it').title, 'Salva un documento');
   assert.equal(askWords(row({ tool: 'memory.remember', args: { text: 'Tea at five' } }), 'en').detail, 'Tea at five');
   assert.equal(askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').title, 'hub.water');
@@ -45,6 +45,10 @@ test('F-130-T33: an approval reads in plain words and shows every argument whole
     askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').detail,
     'ml: 5\nbed: {"id":1}',
   );
+  const due = (at: string) =>
+    askWords(row({ tool: 'reminders.add', args: { title: 'Tea', due: at } }), 'en', ZONE).detail;
+  assert.equal(due('2030-12-24T08:00:00Z'), 'Title: Tea\nWhen: Tuesday, 24 December 2030 at 09:00');
+  assert.equal(due('2030-12-24T08:00:07Z'), 'Title: Tea\nWhen: 2030-12-24T08:00:07Z', 'no second is left out');
   assert.equal(
     askWords(row({ tool: 'constructor', args: {} }), 'en').title,
     'constructor',

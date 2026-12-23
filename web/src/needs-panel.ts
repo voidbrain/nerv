@@ -1,12 +1,10 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
+import { Approvals, type Decision } from './approvals.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
-import { Session } from './session.ts';
 import { Panel } from './ui.ts';
-
-type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
 
 /**
  * F-130-T05: Misato's apartment on /full: each card that needs the owner, with its action, Sync Ratio, the MAGI votes,
@@ -249,19 +247,20 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
   `,
 })
 export class NeedsPanel {
-  private readonly session = inject(Session);
+  private readonly approvals = inject(Approvals);
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly cards = computed(() =>
     needCards(this.feed.approvals(), this.feed.sorties(), this.lang.lang() === 'it' ? 'it' : 'en'),
   );
-  protected readonly busy = signal(false);
+  protected readonly busy = this.approvals.busy;
   protected readonly armed = signal<{ id: string; decision: 'approve' | 'reject' } | null>(null);
-  protected readonly note = signal<{ text: string; bad: boolean } | null>(null);
+  protected readonly note = this.approvals.note;
   private armTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.approvals.note.set(null);
     inject(DestroyRef).onDestroy(() => clearTimeout(this.armTimer));
   }
 
@@ -300,32 +299,7 @@ export class NeedsPanel {
   }
 
   protected async decide(ids: string[], decision: Decision): Promise<void> {
-    if (this.busy()) return;
-    this.busy.set(true);
     this.armed.set(null);
-    this.note.set(null);
-    const body = decision === 'use-fix' ? { decision: 'approve', useSuggestedFix: true } : { decision };
-    try {
-      const results = (await Promise.all(
-        ids.map((id) => this.session.request('approvals/' + id, { method: 'POST', body: JSON.stringify(body) })),
-      )) as {
-        decision?: string;
-        error?: string;
-        failure?: { en: { reason: string; next: string }; it?: { reason: string; next: string } };
-      }[];
-      const failed = results.find((r) => r.failure || r.error);
-      if (failed) {
-        const words = failed.failure ? (this.lang.lang() === 'it' && failed.failure.it) || failed.failure.en : null;
-        this.note.set({
-          text: `${this.t().ndFailed} ${words ? words.reason + ' ' + words.next : failed.error}`,
-          bad: true,
-        });
-      }
-    } catch (e) {
-      this.note.set({ text: `${this.t().ndDecisionFailed} ${(e as Error).message}`, bad: true });
-    } finally {
-      this.busy.set(false);
-      void this.feed.refresh();
-    }
+    await this.approvals.decide(ids, decision);
   }
 }

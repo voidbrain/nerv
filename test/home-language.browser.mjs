@@ -1,5 +1,5 @@
 // @ts-check
-// F-167-T03: the simple page (/) has the header's language control, end to end in Chrome (run `npm run build` first):
+// F-167-T03: Home (/) has the header's language control, end to end in Chrome (run `npm run build` first):
 // signed in, a choice saves through PUT /api/settings/language to config.json and the page follows it; signed out it
 // switches the page only. Axe clean; 320 px phone width. Neutral invented data.
 import { test } from 'node:test';
@@ -15,12 +15,12 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-language-control');
 const NO_FINDINGS = { violations: [], undecided: [] };
-const SELECT = `document.querySelector('nerv-nodo nerv-language-control select')`;
+const SELECT = `document.querySelector('nerv-home nerv-language-control select')`;
 const pick = (value) =>
   `(() => { const s = ${SELECT}; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
 
 test(
-  'F-167-T03 join: the simple page saves the language when signed in, and only switches it signed out',
+  'F-167-T03 join: Home saves the language when signed in, and only switches it signed out',
   { timeout: 180000 },
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-simple-lang-web-'));
@@ -53,10 +53,10 @@ test(
         // Signed in: the choice is saved, and a fresh visit follows it.
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
-        await until(`!!${SELECT} && !!document.querySelector('nerv-nodo bx-surface')`, 30000);
+        await until(`!!${SELECT} && !!document.querySelector('nerv-home nerv-home-chat')`, 30000);
         await evaluate(pick('it'));
         await until(
-          `document.querySelector('nerv-nodo nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,
+          `document.querySelector('nerv-home nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,
           10000,
         );
         assert.equal(readConfig(home).language, 'it');
@@ -65,7 +65,7 @@ test(
         await until(`document.documentElement.lang === 'it' && ${SELECT}?.value === 'it'`, 30000);
 
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the simple page');
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on Home');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 320,
           height: 800,

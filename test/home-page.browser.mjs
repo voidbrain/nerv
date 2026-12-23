@@ -151,7 +151,16 @@ test(
         await until(`${TITLES}[0] === 'Sketch, renamed'`);
         await until(focused);
 
-        await evaluate(press(`[data-reminder-id="${added.id}"] .cancel-btn`));
+        // A failed cancel is said and can be tried again.
+        await evaluate(
+          `{ const original = window.fetch; window.fetch = (input, init) => init?.method === 'DELETE' ? Promise.resolve(new Response('{"error":"no"}', { status: 503 })) : original(input, init); window.restoreFetch = () => { window.fetch = original; }; }`,
+        );
+        const cancel = press(`[data-reminder-id="${added.id}"] .cancel-btn`);
+        await evaluate(cancel);
+        await until(`${alert} === 'Could not cancel the reminder.'`);
+        assert.equal(store.list()[0].cancelled, null);
+        await evaluate(`window.restoreFetch()`);
+        await evaluate(cancel);
         await until(`${TITLES}.length === 0`);
         assert.ok(store.list()[0].cancelled, 'the service holds the cancellation');
         assert.deepEqual(errors, [], 'no page errors');
@@ -176,8 +185,8 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       const cards = await evaluate(
         `[...document.querySelectorAll('nerv-home-needs [data-card]')].map((c) => c.textContent.replace(/\\s+/g, ' '))`,
       );
-      assert.match(cards[0], /Remember this.*Ada likes tea.*Ada reads maps/);
-      assert.match(cards[1], /Add a reminder.*title: Neutral reminder.*due: 2099-01-01T08:00:00Z/);
+      assert.match(cards[0], /Remember these facts.*Ada likes tea.*Ada reads maps/);
+      assert.match(cards[1], /Add a reminder.*Title: Neutral reminder.*When: Thursday, 1 January 2099 at 09:00/);
       assert.match(cards[1], /Nothing happens until you decide\. Expires in \d+ min\./);
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(axeRun('nerv-home')), NO_FINDINGS, 'axe with cards');
@@ -195,6 +204,72 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       assert.deepEqual(errors, [], 'no page errors');
     });
   }),
+);
+
+test(
+  'F-130-T33: a message is read once it is on screen, a long one once it is opened; push goes on and off',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ store, origin, code }) => {
+      const long = 'Neutral long message. '.repeat(30).trim();
+      for (const [id, message] of [
+        ['long', long],
+        ['short', '<img src=x onerror="throw new Error(1)"> Neutral'],
+      ])
+        store.db
+          .prepare(
+            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+          )
+          .run(id, message, new Date().toISOString());
+      const readAt = (/** @type {string} */ id) =>
+        store.inbox().find((/** @type {any} */ d) => d.id === id)?.read_at ?? null;
+      const settled = async (/** @type {() => unknown} */ done) => {
+        for (let n = 0; n < 100 && !done(); n++) await new Promise((next) => setTimeout(next, 50));
+        return !!done();
+      };
+      await browser(async ({ page, evaluate, until, errors }) => {
+        // F-004-T05: the push service itself cannot be reached here, so the browser's side of it is invented.
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `{ let sub = null; const endpoint = location.origin + '/invented-push/1';
+          const made = { endpoint, unsubscribe: async () => { sub = null; return true; },
+            toJSON: () => ({ endpoint, keys: { p256dh: 'BIiSg_bF84f_w5pY51_mock_p256dh_key_base64url', auth: 'mock_auth_secret_16' } }) };
+          const pushManager = { getSubscription: async () => sub, subscribe: async () => (sub = made) };
+          Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: () => Promise.resolve({ pushManager }) });
+          window.Notification = { permission: 'granted', requestPermission: async () => 'granted' };
+          window.PushManager = function () {}; }`,
+        });
+        // B-149: on a phone the messages start below the fold.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+        await until(`${INBOX}.length === 2`, 30000);
+        await new Promise((done) => setTimeout(done, 500));
+        assert.equal(readAt('short'), null, 'off screen is not read');
+        await evaluate(`${card('nerv-inbox')}.scrollIntoView()`);
+        assert.ok(await settled(() => readAt('short')), 'on screen is read');
+        assert.equal(readAt('long'), null, 'only its start was shown');
+        assert.equal(await evaluate(`document.querySelector('nerv-inbox img') === null`), true, 'a message stays text');
+        await evaluate(press('[data-inbox-id=long] bx-button'));
+        await until(`${card('nerv-inbox .whole')}?.textContent.trim() === ${JSON.stringify(long)}`);
+        assert.ok(await settled(() => readAt('long')), 'opened is read');
+
+        const flip = `document.querySelector('nerv-home .push-toggle [role=switch]')`;
+        await evaluate(`${flip}.click()`);
+        assert.ok(
+          await settled(() => store.listPushSubscriptions().length === 1),
+          'the service holds the subscription',
+        );
+        await until(`${flip}.getAttribute('aria-checked') === 'true'`);
+        await evaluate(`${flip}.click()`);
+        assert.ok(await settled(() => store.listPushSubscriptions().length === 0), 'and lets it go');
+        await until(`${flip}.getAttribute('aria-checked') === 'false'`);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
 );
 
 test(
@@ -225,8 +300,8 @@ test(
         await evaluate(`${card('nerv-home-chat bx-composer form')}.requestSubmit()`);
         await until(`${SAID}.length === 2`);
         const lines = await evaluate(SAID);
-        assert.match(lines[0], /^you: You.*Show the list/);
-        assert.match(lines[1], /^misato: Misato.*Here is your list\./);
+        assert.match(lines[0], /^you: .*You\s?Show the list/);
+        assert.match(lines[1], /^misato: .*Misato\s?Here is your list\./);
         const box = `${card('nerv-home-chat bx-checklist-card input[type=checkbox]')}`;
         await until(`!!${box}`, 15000);
         await evaluate(`${box}.click()`);
