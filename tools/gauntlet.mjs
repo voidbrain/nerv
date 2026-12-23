@@ -222,10 +222,14 @@ export function releaseSourceKey(pack, registry = readJSON(here(registryFile))) 
     runners: used.map((name) => [name, registry.runners?.[name] ?? null]),
   });
 }
-export const caseSourceKey = (pack, caseId) =>
-  usesModelRunner(pack) ? releaseSourceKey(pack) : systemSourceKey(pack, caseId);
-const pendingByPack = (packs, ledger, options) =>
-  packs.flatMap((pack) => {
+export const caseSourceKey = (pack, caseId, inputs) =>
+  usesModelRunner(pack) ? releaseSourceKey(pack) : systemSourceKey(pack, caseId, inputs?.());
+// B-444-T14: one pass over the cases compares them all with one reading of the source tree, made when the first case
+// needs it and dropped with the pass. A key that is stored with a result never comes from here: each batch reads again.
+const pendingByPack = (packs, ledger, options) => {
+  let reading;
+  const inputs = () => (reading ??= sourceInputs(root, false));
+  return packs.flatMap((pack) => {
     const identity = { ...options, ...(options.profile ? { profile: modelProfile(pack, options.profile) } : {}) };
     // A runner-only contract pack on model-free runners exercises NERV's adapter, not the selected model binary.
     // Its profile and NERV source identity remain bound, but model digest changes do not invalidate it.
@@ -239,12 +243,13 @@ const pendingByPack = (packs, ledger, options) =>
       return pack.cases.flatMap((c) =>
         pendingCases([{ ...pack, cases: [c] }], ledger, {
           ...identity,
-          sourceKey: c.runner !== undefined ? resolveKey(pack, c.id) : null,
+          sourceKey: c.runner !== undefined ? resolveKey(pack, c.id, inputs) : null,
         }),
       );
     }
     return pendingCases([pack], ledger, identity);
   });
+};
 const unmetRequirements = (testCase) =>
   (testCase.requirements ?? []).filter(
     (requirement) => requirement === 'built-browser-assets' && !existsSync(browserBuildPath()),
@@ -357,8 +362,7 @@ export function unnamedPending(list, text) {
   return list.filter((p) => !names.has(`${p.pack}/${p.case}`) && !names.has(`${p.pack}/*`));
 }
 export function pending({ maxAgeDays, profile, modelDigest, runtimeHash, scenarioHash, sourceKey } = {}) {
-  const effectiveSourceKey =
-    sourceKey !== undefined ? sourceKey : (pack, caseId) => caseSourceKey(pack, caseId);
+  const effectiveSourceKey = sourceKey !== undefined ? sourceKey : caseSourceKey;
   return pendingByPack(
     allPacks().map((p) => p.pack),
     readLedger(),
@@ -755,7 +759,7 @@ async function all(options, { profile, execute, limitsFor, maxAgeDays, intended 
     ...(maxAgeDays !== undefined ? { maxAgeMs: maxAgeDays * 86400000 } : {}),
     ...(profile ? { profile } : {}),
     // B-079: the same per-case source key as `pending`, so a result recorded at another source is rerun, not reused.
-    sourceKey: (pack, caseId) => caseSourceKey(pack, caseId),
+    sourceKey: caseSourceKey,
     ...intended,
   };
   const open = pendingByPack(
