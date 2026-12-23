@@ -24,7 +24,7 @@ const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';
 const WORDS = {
   en: {
     tabs: ['Actions', 'Changes', 'PR', 'Raw output'],
-    sum: '7 changed files · +22 −51 · 2 secret values hidden in these changes',
+    sum: '7 changed files · +20 −51 · 2 secret values hidden in these changes',
     files: [
       'docs/reminders.md +1 −1',
       'docs/reminders.png binary · 14 KB → 16 KB',
@@ -32,7 +32,7 @@ const WORDS = {
       'src/reminders/due-day.ts new +11 −0',
       'src/reminders/old-order.ts deleted +0 −46',
       'src/reminders/service.ts +1 −1',
-      'src/reminders/sort.ts +9 −3',
+      'src/reminders/sort.ts +7 −3',
     ],
     views: ['Side by side', 'Inline', 'Original', 'Modified'],
     binary: 'A binary file (14 KB): there is no text to compare. See it in the PR',
@@ -45,7 +45,7 @@ const WORDS = {
   },
   it: {
     tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
-    sum: '7 file cambiati · +22 −51 · 2 valori segreti nascosti in queste differenze',
+    sum: '7 file cambiati · +20 −51 · 2 valori segreti nascosti in queste differenze',
     files: [
       'docs/reminders.md +1 −1',
       'docs/reminders.png binario · 14 KB → 16 KB',
@@ -53,7 +53,7 @@ const WORDS = {
       'src/reminders/due-day.ts nuovo +11 −0',
       'src/reminders/old-order.ts cancellato +0 −46',
       'src/reminders/service.ts +1 −1',
-      'src/reminders/sort.ts +9 −3',
+      'src/reminders/sort.ts +7 −3',
     ],
     views: ['Affiancate', 'In linea', 'Originale', 'Modificato'],
     binary: 'Un file binario (14 KB): non c’è testo da confrontare. Guardalo nella PR',
@@ -243,6 +243,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Changes: every file with its counts, or why it has none; nothing of the code editor is asked for yet.
           await press(`${tab}:nth-child(2)`);
           await until(`${texts(`${li} .file`)}.length === 7`, 15000);
+          // How many values are hidden comes with the job's view.
+          await until(`${text(`${li} [data-testid="cj-hidden"]`)} !== ''`, 10000);
           assert.equal(await evaluate(text(`${li} [data-testid="jc-sum"]`)), W.sum);
           assert.deepEqual(await evaluate(texts(`${li} .file`)), W.files);
           await until(`${text(`${li} nerv-job-changes .doc`)}.includes('the soonest first')`, 10000);
