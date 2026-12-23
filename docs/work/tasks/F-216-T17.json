@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-216-T17",
+  "parent": "F-216",
+  "title": "The job panel's words: one short state, review words, one sentence when the PR's buttons are missing",
+  "goal": "The owner reads the panel without GitHub's or NERV's inner words",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-23, from the coordinator's comparison of F-216-T04 with its drawings; the words are older than that step (web/src/coding-jobs-card.ts and web/src/pr-buttons.ts on main)",
+    "The panel's state is one short word, as the owner decided for the list (F-216-T09): Running, Finished, No changes, Failed, Stopped; Italian too. A job that ran to its end with failing tests says Failed. The list and the page of a job take the same words from one place",
+    "A review's state is in words: comment, approved, asks for changes; not COMMENTED",
+    "When the PR's state cannot be read, one sentence says that landing and updating it are not possible now and that approving is; today it reads \"PR buttons unavailable: PR state unavailable.\" above a button Approve the PR that works, because that one reads the job's own data",
+    "A failing browser test first; Italian and English; axe; 390 px"
+  ],
+  "dependsOn": [
+    "F-216-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

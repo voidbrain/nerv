@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
-import { redactDiff } from '../src/coding-job-output.ts';
+import { redactDiff, redactFile } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
   codingJobWorktree,
@@ -148,6 +148,16 @@ describe('F-090-T11 coding job view data', () => {
     }
   });
 
+  // F-216-T04: the page shows each file's own texts, so a value past the diff's cut is hidden there too.
+  it('counts the hidden values of the whole diff, also past the length that is sent', () => {
+    const view = viewOf(
+      { 'a.txt': '1\n' },
+      { 'a.txt': 'line\n'.repeat(110_000), 'z.txt': 'ghp_inventedINVENTED0123456789ABCD\n' },
+    );
+    assert.match(view.diff, /\[diff truncated\]/);
+    assert.equal(view.hidden, 1);
+  });
+
   // B-565, review: the owner approves the diff the page shows, so what is hidden never takes other lines with it.
   /** A job whose files change from `before` to `after`, as the page sees it. */
   function viewOf(
@@ -181,7 +191,20 @@ describe('F-090-T11 coding job view data', () => {
     assert.match(view.diff, /\+after the key\n/);
     assert.match(view.diff, /\+\+\+ b\/z\.ts\n@@ .*\n\+export const shown = 1;/);
     assert.doesNotMatch(view.diff, /Inv\dented/);
-    assert.equal(view.hidden, 2);
+    // The line that only names the marker hides nothing (review of F-216-T04).
+    assert.match(view.diff, /\+Text naming the line -----BEGIN PRIVATE KEY----- only\n/);
+    assert.equal(view.hidden, 1);
+  });
+
+  it("a key's marker cuts no document and no comment short, and a key cut at the limit stays hidden", () => {
+    const text = '# Plan\n\nThe line -----BEGIN PRIVATE KEY----- starts one.\n\nThen it is sent away.\n';
+    const long = `${'word '.repeat(52_390)}\n\n-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\n-----END PRIVATE KEY-----\n`;
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'plan.md': text, 'long.md': long }, () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', comments: [{ body: text }] }),
+    );
+    assert.match(view.docs.find((d) => d.path === 'plan.md')!.html, /Then it is sent away\./);
+    assert.match(view.comments[0]!.body, /Then it is sent away\./);
+    assert.doesNotMatch(JSON.stringify(view), /Inv\dented/);
   });
 
   it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
@@ -242,16 +265,24 @@ describe('F-090-T11 coding job view data', () => {
       spaces: ' '.repeat(size),
       tabs: '\t'.repeat(size),
       'first lines of keys': key.repeat(size / key.length),
+      'named first lines of keys': `X: ${key}`.repeat(size / 31),
+      'comments of first lines': `// ${key}\n`.repeat(size / 32),
       'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
       'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
+      'backslashes in a key': key + '\\'.repeat(size),
+      'escaped line ends in a key': `${key}${'\\\\\\n'.repeat(size / 4)}!`,
+      'marks in a key': `${key}${'*#+'.repeat(size / 3)}!`,
+      'empty lines in a key': key + '\n'.repeat(size),
     };
     for (const [name, text] of Object.entries(shapes)) {
       const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];
       const diff = `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${added.length} @@\n${added.map((l) => `+${l}\n`).join('')}`;
-      const start = performance.now();
-      redactDiff(diff);
-      const ms = performance.now() - start;
-      assert.ok(ms < 3000, `${name}: ${Math.round(ms)} ms`);
+      for (const [what, hide] of Object.entries({ diff: () => redactDiff(diff), file: () => redactFile(text) })) {
+        const start = performance.now();
+        hide();
+        const ms = performance.now() - start;
+        assert.ok(ms < 3000, `${name}, ${what}: ${Math.round(ms)} ms`);
+      }
     }
   });
 

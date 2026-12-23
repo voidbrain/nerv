@@ -1,4 +1,5 @@
 import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LanguageControl } from '../language-control.ts';
@@ -6,6 +7,7 @@ import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
+import { JobPage } from '../job-page.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -99,6 +101,7 @@ function wideScreen() {
     LiveIndexCard,
     AgendaCard,
     CodingJobsCard,
+    JobPage,
     LanguageControl,
     CommsPanel,
     WorkshopChat,
@@ -310,7 +313,12 @@ function wideScreen() {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <nerv-coding-jobs-card />
+        <!-- A page of its own for each job: a link from one to another starts anew. -->
+        @for (id of codingJobs(); track id) {
+          <nerv-job-page [jobId]="id" />
+        } @empty {
+          <nerv-coding-jobs-card />
+        }
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -328,7 +336,7 @@ function wideScreen() {
             }
           }
         </section>
-        <!-- Simple's order; under Eva the old page's three columns (B-405-T02, eva-columns.ts). -->
+        <!-- Simple's order; under Eva the old page's three columns (eva-columns.ts). -->
         <div [nervEvaColumns]="evaOld()">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
@@ -645,6 +653,9 @@ export class DashboardShell {
   /** B-405-T02: on a wide screen each of Eva's columns scrolls by itself, so it is a named area the keyboard reaches. */
   private readonly wide = wideScreen();
   protected readonly columns = computed(() => (this.evaOld() && this.wide() ? 'region' : null));
+  /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  protected readonly codingJobs = computed(() => this.params().getAll('job'));
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */

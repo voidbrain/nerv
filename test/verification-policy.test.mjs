@@ -310,26 +310,27 @@ test('B-486-T01: the Linux suite runs in parallel shards and the tests job merge
   for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(passes(result), false, result);
 });
 
-test('B-403-T03: browser groups A-D and E-H run in two parallel jobs and the required browser-extended check passes only when both did', () => {
+test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three parallel jobs and the required browser-extended check passes only when all did', () => {
   const job = (name) => {
     const start = workflow.indexOf('\n  ' + name + ':\n');
     assert.ok(start >= 0, name + ' job');
     const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
     return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
   };
-  const halves = [job('browser-extended-1'), job('browser-extended-2')],
+  const parts = [1, 2, 3].map((n) => job('browser-extended-' + n)),
     gate = job('browser-extended');
   for (const [i, groups] of [
-    ['abcd', 'efgh'],
-    ['efgh', 'abcd'],
+    ['abcd', 'efghqrst'],
+    ['efgh', 'abcdqrst'],
+    ['qrst', 'abcdefgh'],
   ].entries()) {
-    for (const g of groups[0]) assert.match(halves[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
-    for (const g of groups[1]) assert.doesNotMatch(halves[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
-    assert.match(halves[i], /needs: plan\n/, 'halves run in parallel, not one after the other');
-    assert.match(halves[i], /timeout-minutes: 20/);
-    assert.match(halves[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
+    for (const g of groups[0]) assert.match(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
+    for (const g of groups[1]) assert.doesNotMatch(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
+    assert.match(parts[i], /needs: plan\n/, 'they run in parallel, not one after the other');
+    assert.match(parts[i], /timeout-minutes: 20/);
+    assert.match(parts[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
   }
-  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2\]/);
+  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3\]/);
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');
   const script = /run: \|\n((?: {10}.*\n)+)/.exec(gate);
@@ -342,19 +343,22 @@ test('B-403-T03: browser groups A-D and E-H run in two parallel jobs and the req
       return false;
     }
   };
-  const ok = { PLAN: 'success', HALF_1: 'success', HALF_2: 'success', FRONTEND: 'true' };
+  const ok = { PLAN: 'success', PART_1: 'success', PART_2: 'success', PART_3: 'success', FRONTEND: 'true' };
   assert.equal(passes(ok), true);
   assert.equal(
-    passes({ ...ok, HALF_1: 'skipped', HALF_2: 'skipped', FRONTEND: 'false' }),
+    passes({ ...ok, PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped', FRONTEND: 'false' }),
     true,
-    'no frontend work: both halves are skipped',
+    'no frontend work: all three are skipped',
   );
   for (const bad of [
-    { HALF_1: 'failure' },
-    { HALF_2: 'failure' },
-    { HALF_1: 'cancelled' },
-    { HALF_2: 'cancelled' },
-    { HALF_2: 'skipped' },
+    { PART_1: 'failure' },
+    { PART_2: 'failure' },
+    { PART_3: 'failure' },
+    { PART_1: 'cancelled' },
+    { PART_2: 'cancelled' },
+    { PART_3: 'cancelled' },
+    { PART_2: 'skipped' },
+    { PART_3: 'skipped' },
     { PLAN: 'failure' },
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
