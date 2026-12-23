@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first",
-    "2026-12-23, failing test first (test/unrun-approval.test.ts): NERV stopped, has no record that the action ran and took the approval back; before asking again, the owner looks at the request and at newer ones for the same work. It replaces the texts written in B-536"
+    "2026-12-23, failing test first (test/unrun-approval.test.ts): NERV stopped, has no record that the action ran and took the approval back; before asking again, the owner looks at the request and at newer ones for the same work. It replaces the texts written in B-536",
+    "2026-12-23: Misato reads the same about an approved action that was not run, and to look at its request and newer ones (sorties.explain) before it proposes the action again; an outside tool's refusal says that NERV did not call it now"
   ],
   "dependsOn": [
     "B-576-T01"
@@ -15,7 +16,9 @@
   "resources": [
     "docs/design/telegram-notice-levels.md",
     "src/action-failure.ts",
+    "src/runtime-approvals.ts",
     "src/unrun-approval.ts",
+    "test/mcp-remote.test.ts",
     "test/unrun-approval.test.ts"
   ],
   "capabilities": [

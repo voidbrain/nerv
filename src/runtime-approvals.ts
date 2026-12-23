@@ -1,3 +1,4 @@
+import { sortieRef } from './brief.ts';
 import { gateCallTimeoutMs, hasExecutor, type AgencySnapshot } from './executors.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
@@ -701,7 +702,7 @@ export class RuntimeApprovals {
 
   /**
    * F-123: an MCP tool's call the owner approved on a card runs now, once, under the grant the approval issued, and only
-   * while the tool is still granted with the description the owner saw. Otherwise it did not run, and Misato is told why.
+   * while the tool is still granted with the description the owner saw. Otherwise it is not called, and Misato is told why.
    */
   private async runApprovedMcp(
     sortieId: string,
@@ -711,10 +712,13 @@ export class RuntimeApprovals {
     const granted = ext?.byName.get(d.tool);
     if (!granted || !this.host.toolsProcess) {
       const why = ext?.suspended.find((x) => x.name === d.tool)?.why ?? 'it is not granted on this base now';
-      return { error: `Approved, but it did not run: ${why}.`, notRun: true };
+      return { error: `Approved, but NERV did not call it now: ${why}.`, notRun: true };
     }
     if (granted.eva === '03')
-      return { error: 'Approved, but it did not run: EVA-03 needs a sandbox NERV does not have yet.', notRun: true };
+      return {
+        error: 'Approved, but NERV did not call it now: EVA-03 needs a sandbox NERV does not have yet.',
+        notRun: true,
+      };
     let args: Record<string, unknown>;
     try {
       ({ args } = (await this.host.nervous.call('actions.authorizeApproved', { sortieId, actionId: d.actionId })) as {
@@ -722,7 +726,7 @@ export class RuntimeApprovals {
       });
     } catch (e) {
       return {
-        error: `Approved, but it did not run: ${e instanceof Error ? e.message : 'the grant was refused'}`,
+        error: `Approved, but NERV did not call it now: ${e instanceof Error ? e.message : 'the grant was refused'}`,
         notRun: true,
       };
     }
@@ -767,7 +771,7 @@ export class RuntimeApprovals {
               args: d.args,
               outcome: 'grant',
               reason: d.notRun
-                ? 'The owner approved it, but it did not run.'
+                ? `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${sortieRef(sortieId)}and newer ones for the same work with sorties.explain, and tell the owner what they show.`
                 : d.error
                   ? 'The owner approved it; it ran and failed.'
                   : 'The owner approved it; it ran.',
