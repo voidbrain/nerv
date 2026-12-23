@@ -17,7 +17,7 @@ import {
 import { join } from 'node:path';
 import type { AppRow } from '../src/app-row.ts';
 import { appsApi } from '../src/apps-api.ts';
-import { runApps } from '../src/apps-cli.ts';
+import { runApps, type AppsTerminal } from '../src/apps-cli.ts';
 import { parseAgentFile } from '../src/apps-plist.ts';
 import { jobPlist, readRecord, updateFile } from '../src/apps-update-record.ts';
 import { UpdateJob, runBuild, type BuildRequest, type UpdateTools } from '../src/apps-update.ts';
@@ -611,16 +611,16 @@ test('F-265-T07: a data folder that is a link is not followed', posix, async (t)
 });
 
 /** `nerv apps add standin` typed in a terminal, with the id as its yes. */
-const add = (m: Mac) =>
-  runApps(['add', 'standin'], {
-    interactive: true,
-    platform: 'darwin',
-    print: () => {},
-    ask: async () => 'standin',
-    place: m.place,
-    nervPorts: () => [],
-    probes: m.probes,
-  });
+const terminal = (m: Mac): AppsTerminal => ({
+  interactive: true,
+  platform: 'darwin',
+  print: () => {},
+  ask: async () => 'standin',
+  place: m.place,
+  nervPorts: () => [],
+  probes: m.probes,
+});
+const add = (m: Mac) => runApps(['add', 'standin'], terminal(m));
 
 test('F-265-T07: registering again never closes a way back that is not done', posix, async (t) => {
   for (const runs of ['on-demand', 'always'] as const) {
@@ -634,14 +634,43 @@ test('F-265-T07: registering again never closes a way back that is not done', po
     const before = readApps(m.place.home);
     await assert.rejects(add(m), (e: Error) => {
       assert.match(e.message, /tap Put back/);
-      for (const part of ['snapshots/', 'data-set-aside-', 'app-updates/standin.json'])
+      // An always-on app has no launchd file now, and its old text is only in the record.
+      for (const part of ['snapshots/', 'data-set-aside-', 'app-updates/standin.json', 'installer', 'keep'])
         assert.ok(e.message.includes(part));
       return true;
     });
+    await assert.rejects(runApps(['remove', 'standin'], terminal(m)), /tap Put back/);
     assert.deepEqual([(await shown(m)).buttons, readApps(m.place.home)], [['back'], before]);
     await job(m).run('standin', 'back');
     assert.equal(saved(m), 'old');
   }
+});
+
+test('F-265-T07: an app whose data is elsewhere can be registered again halfway back', posix, async (t) => {
+  const m = mac(t, 'on-demand', 'elsewhere');
+  await killAt(m, 'try');
+  m.broken = NEWER;
+  m.loaded = null;
+  await killAt(m, 'back', 'back');
+  const other = readFileSync(m.agent, 'utf8').replace(
+    '</dict></plist>',
+    '<key>Umask</key><integer>18</integer></dict></plist>',
+  );
+  writeFileSync(m.agent, other);
+  await job(m).run('standin', 'back');
+  assert.equal((await shown(m)).failed?.why, 'changed', 'Put back cannot end it');
+  await add(m);
+  assert.deepEqual([(await shown(m)).state, entry(m).current], ['off', `versions/${NEWER}`]);
+});
+
+test('F-265-T07: the way out names no snapshot of data that was not there', posix, async (t) => {
+  const m = mac(t);
+  rmSync(join(m.base, 'data'), { recursive: true });
+  await killAt(m, 'try');
+  m.broken = NEWER;
+  m.loaded = null;
+  await killAt(m, 'back', 'back');
+  await assert.rejects(add(m), (e: Error) => /data-set-aside-/.test(e.message) && !/snapshots/.test(e.message));
 });
 
 test('F-265-T07: registering again ends an update that stopped before its way back', posix, async (t) => {
