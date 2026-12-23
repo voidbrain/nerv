@@ -384,29 +384,33 @@ describe('F-090-T06 coding agent adapters', () => {
     assert.ok(Date.now() - t0 < 10000);
   });
 
-  it(
-    'B-590: ends an agent that ignores the stop, with what it started',
-    { skip: !unix && 'process groups are POSIX-only' },
-    async () => {
+  // The second agent ends at once, but what it started, with no output to hold open, does not.
+  for (const [what, trap, output] of [
+    ['an agent that ignores the stop, with what it started', "trap '' TERM", ''],
+    ['what an agent started that ignores the stop', '', '>/dev/null 2>&1'],
+  ])
+    it(`B-590: ends ${what}`, { skip: !unix && 'process groups are POSIX-only' }, async () => {
       const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-stop-'));
       dirs.push(dir);
       const bin = join(dir, 'agent');
       // Both end by themselves after 20 s, whatever the test does.
+      const wait = 'for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done';
       writeFileSync(
         bin,
-        `#!/bin/sh\ntrap '' TERM\n(for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done) &\necho $! > '${dir}/child'\nfor i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done\n`,
+        `#!/bin/sh\n${trap}\n(trap '' TERM; echo > '${dir}/up'; ${wait}) ${output} &\necho $! > '${dir}/child'\n${wait}\n`,
       );
       chmodSync(bin, 0o755);
       const from = Date.now();
       const stop = new AbortController();
       const p = createAgentRunner('claude', { bin, timeoutMs: 60_000 })(dir, 'p', stop.signal);
-      while (!existsSync(join(dir, 'child'))) await new Promise((r) => setTimeout(r, 20));
+      while (!existsSync(join(dir, 'up')) || !existsSync(join(dir, 'child')))
+        await new Promise((r) => setTimeout(r, 20));
       stop.abort();
       await assert.rejects(p, /cancelled/);
       assert.ok(Date.now() - from < 15_000, 'not at its own end');
+      await new Promise((r) => setTimeout(r, 200));
       assert.throws(() => process.kill(Number(readFileSync(join(dir, 'child'), 'utf8')), 0), /ESRCH/);
-    },
-  );
+    });
 
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(
