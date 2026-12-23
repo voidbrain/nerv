@@ -7,9 +7,11 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
+import { Worker } from 'node:worker_threads';
+import type { CodingPrProposal } from '../src/coding-job-runner.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
-import { PR_LIMITS } from '../src/executors.ts';
-import { openPr } from '../src/pr-worker.ts';
+import { OutcomeUnknown, PR_LIMITS } from '../src/executors.ts';
+import { openPr, workerAnswer } from '../src/pr-worker.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { waitingJobCards } from '../src/step-taken.ts';
@@ -244,7 +246,7 @@ async function bench() {
   // other PRs (B-516-T02) finds none, or waits until the test answers with them (`others`, once `searched` is there).
   fake(
     'gh',
-    `if [ "$2" = list ]; then if [ ! -e '${root}/ask' ]; then echo '[]'; exit 0; fi; : > '${root}/searched'; while [ ! -e '${root}/others' ]; do sleep 0.1; done; cat '${root}/others'; exit 0; fi\npr='${root}/pr-'\${4##*/}; url=https://example.invalid/org/sample/pull/9\nif [ -e "$pr" ]; then printf 'a pull request for branch "%s" into branch "main" already exists:\\n%s\\n' "$4" "$url" >&2; exit 1; fi\n: > "$pr"; echo "$url"`,
+    `if [ "$2" = list ]; then if [ ! -e '${root}/ask' ]; then echo '[]'; exit 0; fi; : > '${root}/searched'; while [ ! -e '${root}/others' ]; do sleep 0.1; done; cat '${root}/others'; exit 0; fi\npr='${root}/pr-'\${4##*/}; url=https://example.invalid/org/sample/pull/9\nif [ -e "$pr" ]; then printf 'a pull request for branch "%s" into branch "main" already exists:\\n%s\\n' "$4" "$url" >&2; exit 1; fi\n: > "$pr"; echo "$4" >> '${root}/opened'; echo "$url"`,
   );
   const path = process.env.PATH;
   process.env.PATH = `${bin}${delimiter}${path}`;
@@ -642,3 +644,170 @@ test(
     }
   },
 );
+
+/** A finished queue job's push that a live grant of its queue covers, as the runner proposes it, with its inbox line. */
+async function covered(b: Awaited<ReturnType<typeof bench>>, jobs: string[]) {
+  b.store.forecastSettings().save({ queues: 1 });
+  const { grants } = b.store.queues();
+  const grant = grants.proposeStanding(1, { runner: 'claude', model: 'default', until: null, steps: null })!;
+  b.store.db.prepare("UPDATE queue_standing SET state='approved' WHERE id=?").run(grant.id);
+  const cover = grants.pushCover.bind(grants);
+  const pushes: CodingPrProposal['args'][] = [];
+  grants.pushCover = () => grants.standingById(grant.id);
+  for (const jobId of jobs) {
+    const { args, approvalId } = await b.card(jobId);
+    b.store.decide(approvalId, 'reject', 'owner');
+    pushes.push({ ...args, body: '' });
+    b.store.proposeCodingPr({
+      jobId,
+      args: pushes.at(-1)!,
+      line: { message: `Coding job ${jobId} completed.`, notice: { outcome: 'done', jobId, repoId: 'sample' } },
+    });
+  }
+  grants.pushCover = cover;
+  return pushes;
+}
+const lines = (store: Store) => store.db.prepare('SELECT job_id FROM grant_push_lines').all().length;
+const told = (store: Store, jobId: string) =>
+  (
+    store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job' ORDER BY rowid").all() as {
+      message: string;
+    }[]
+  )
+    .map((d) => d.message)
+    .filter((m) => m.includes(jobId));
+const used = (store: Store, branch: string) =>
+  store.db
+    .prepare(
+      "SELECT g.used IS NOT NULL AS used FROM grants g JOIN actions x ON x.id=g.action_id WHERE json_extract(x.args,'$.branch')=? ORDER BY g.rowid",
+    )
+    .all(`coding/${branch}`)
+    .map((r) => (r as { used: number }).used);
+
+test(
+  'B-436-T03: a stop with one covered push running and one in line loses neither: both PRs open once, both jobs are told',
+  { skip },
+  async () => {
+    const b = await bench();
+    const rejected: unknown[] = [];
+    const onRejection = (e: unknown) => void rejected.push(e);
+    process.on('unhandledRejection', onRejection);
+    const logged: string[] = [];
+    const error = console.error;
+    console.error = (...a: unknown[]) => void logged.push(a.map(String).join(' '));
+    try {
+      const [one, two] = ['f-901-t01-0a1b2c3d', 'f-901-t02-0a1b2c3d'] as const;
+      await covered(b, [one, two]);
+      await b.until(() => b.began(one));
+      assert.deepEqual([used(b.store, one), used(b.store, two)], [[1], [0]], 'only a push that started used its grant');
+      b.store.close();
+      const next = new Store(b.file);
+      try {
+        next.resumeGrantPushes();
+        next.expire();
+        next.closeUnrunApprovals();
+        b.go(one);
+        b.go(two);
+        await b.until(() => b.pushed(one) && b.pushed(two) && lines(next) === 0);
+        await wait(300);
+        assert.deepEqual(readFileSync(join(b.root, 'opened'), 'utf8').trim().split('\n').sort(), [
+          `coding/${one}`,
+          `coding/${two}`,
+        ]);
+        assert.equal(told(next, one).length, 1);
+        assert.match(told(next, one)[0]!, /NERV stopped while .*Look at the open PRs on GitHub/);
+        assert.deepEqual(told(next, two), [`Coding job ${two} completed.`]);
+        next.resumeGrantPushes();
+        next.expire();
+        assert.deepEqual([told(next, one).length, told(next, two).length], [1, 1]);
+      } finally {
+        next.close();
+      }
+      assert.deepEqual(rejected, []);
+      assert.deepEqual(
+        logged.filter((l) => /not open/.test(l)),
+        [],
+      );
+    } finally {
+      console.error = error;
+      process.off('unhandledRejection', onRejection);
+      await b.close();
+    }
+  },
+);
+
+test(
+  'B-436-T03: a push the owner approved that was still in line at a stop is told as not run, never as unknown',
+  { skip },
+  async () => {
+    const b = await bench();
+    try {
+      const [first, second] = [await b.card('first'), await b.card('second')];
+      void b.approve(first.approvalId);
+      const waiting = b.approve(second.approvalId);
+      await b.until(() => b.began('first'));
+      // While it waits it counts as approved and busy: no second Approve runs it, nothing takes it back.
+      b.store.closeUnrunApprovals();
+      assert.equal(b.store.decide(second.approvalId, 'approve', 'owner').pending, undefined);
+      assert.ok(b.store.ledger.busySorties().has(second.sortieId));
+      b.store.close();
+      const next = new Store(b.file);
+      try {
+        next.resumeGrantPushes();
+        next.expire();
+        next.closeUnrunApprovals();
+        next.expire();
+        b.go('first');
+        b.go('second');
+        await waiting;
+        const [end, ...more] = next.ledger
+          .events(second.sortieId)
+          .filter((e) => e.kind === 'action.failed')
+          .map((e) => e.payload as { error: string; unknown?: true });
+        assert.deepEqual(more, []);
+        assert.match(end!.error, /NERV stopped and has no record that it ran/);
+        assert.equal(end!.unknown, undefined);
+        assert.equal(b.pushed('second'), false);
+        const inbox = next.db.prepare('SELECT message FROM deliveries').all() as { message: string }[];
+        assert.equal(inbox.filter((d) => /Open the PR of second/.test(d.message)).length, 1);
+      } finally {
+        next.close();
+      }
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test(
+  'B-436-T03: a covered push whose queue was stopped while it waited is told once, and its branch can get a card',
+  { skip },
+  async () => {
+    const b = await bench();
+    try {
+      const [one, two] = ['f-902-t01-0a1b2c3d', 'f-902-t02-0a1b2c3d'] as const;
+      const args = await covered(b, [one, two]);
+      await b.until(() => b.began(one));
+      b.store.queues().grants.endStanding(1, 'the queue was stopped');
+      b.go(one);
+      b.go(two);
+      await b.until(() => lines(b.store) === 0);
+      assert.match(told(b.store, two)[0]!, /Not started/);
+      b.store.resumeGrantPushes();
+      assert.deepEqual([b.began(two), told(b.store, two).length, used(b.store, two)], [false, 1, [0]]);
+      assert.deepEqual([...waitingJobCards(b.store.db, new Date()).keys()], []);
+      assert.ok(b.store.proposeCodingPr({ jobId: two, args: args[1]! }), 'a new card waits for the owner');
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test('B-436-T03: a PR worker that crashes leaves its outcome unknown, not a known failure', async () => {
+  const crash = new Worker("throw new Error('out of memory')", { eval: true });
+  await assert.rejects(workerAnswer('coding.push_pr', crash), (e: Error) => {
+    assert.ok(e instanceof OutcomeUnknown);
+    assert.match(e.message, /outcome unknown.*open PRs on GitHub/);
+    return true;
+  });
+});

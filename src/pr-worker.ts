@@ -121,11 +121,18 @@ export function openPr<K extends keyof Openers, T>(
 }
 
 function inWorker(tool: keyof Openers, options: unknown): Promise<unknown> {
-  return new Promise((done, fail) => {
-    const worker = new Worker(new URL('./pr-worker.ts', import.meta.url), {
+  return workerAnswer(
+    tool,
+    new Worker(new URL('./pr-worker.ts', import.meta.url), {
       execArgv: [],
       workerData: { nervPrWorker: true, tool, options } satisfies PrWorkerInput,
-    });
+    }),
+  );
+}
+
+/** What the worker answered. */
+export function workerAnswer(tool: string, worker: Worker): Promise<unknown> {
+  return new Promise((done, fail) => {
     worker.once('message', (reply: PrWorkerReply) => (reply.ok ? done(reply.result) : fail(new Error(reply.error))));
     worker.once('error', fail);
     worker.once('exit', (code) =>
