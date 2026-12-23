@@ -22,6 +22,8 @@ const WORDS = {
   en: {
     counts: '57 jobs · 1 running · 50 shown',
     all: '57 jobs · 1 running · 57 shown',
+    claude: '54 jobs · 1 running · 50 shown',
+    refused: 'The jobs cannot be read now. NERV keeps trying.',
     one: '1 job · 0 running · 1 shown',
     results: ['Running', 'Failed', 'Finished', 'Finished', 'Stopped', 'No changes'],
     failed: ['Week numbers in the calendar', 'claude-sdk · sonnet', '14 min', 'none', '2 failed', '412k', '$0.84'],
@@ -36,6 +38,8 @@ const WORDS = {
   it: {
     counts: '57 lavori · 1 in corso · 50 mostrati',
     all: '57 lavori · 1 in corso · 57 mostrati',
+    claude: '54 lavori · 1 in corso · 50 mostrati',
+    refused: 'I lavori non si leggono ora. NERV continua a provare.',
     one: '1 lavoro · 0 in corso · 1 mostrato',
     results: ['In corso', 'Fallito', 'Finito', 'Finito', 'Fermato', 'Nessuna modifica'],
     failed: ['Week numbers in the calendar', 'claude-sdk · sonnet', '14 min', 'nessuna', '2 falliti', '412k', '$0.84'],
@@ -233,6 +237,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const icons = { nerv: '𖣂', bricks: '🧱', coordinator: '🚦', gauntlet: '🤖', fpvbuddy: '🚁' };
     const graph = { repos: Object.entries(icons).map(([id, emoji]) => ({ id, emoji, label: id })) };
     Object.assign(store, { liveIndexGraph: () => ({ state: 'ready', graph }), codingJobView: () => undefined });
+    // The service as the test needs it for a moment: one that cannot read its jobs.
+    let refuse = false;
+    const runs = store.codingRuns;
+    store.codingRuns = async (query) => {
+      if (refuse) throw new Error('invented');
+      return runs.call(store, query);
+    };
     const token = 'p'.repeat(32);
     const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -346,6 +357,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.querySelector('[data-testid="jl-older"] button').click()`);
           await until(`${counts} === ${JSON.stringify(W.all)}`, 20000);
           await until(`!document.querySelector('[data-testid="jl-older"]')`, 5000);
+
+          if (wide) {
+            // The first read of another list fails: the next one that works replaces the old list, and adds nothing to it.
+            refuse = true;
+            await evaluate(choose(2, 'claude'));
+            await until(`${text('nerv-jobs-list')}.includes(${JSON.stringify(W.refused)})`, 10000);
+            refuse = false;
+            await until(`${counts} === ${JSON.stringify(W.claude)}`, 20000);
+            assert.deepEqual([...new Set((await evaluate(cells)).map((c) => c[2].split(' ')[0]))], ['claude']);
+            await evaluate(choose(2, ''));
+            await until(`location.search === '' && ${counts} === ${JSON.stringify(W.counts)}`, 20000);
+          }
 
           // The filters stand in the address: a link keeps them, and the browser's Back does not walk through them.
           await evaluate(choose(0, 'week'));

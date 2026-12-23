@@ -143,6 +143,10 @@ test('the filters stand in the address, and what the address says wrong is left 
   assert.equal(jobsQuery({ ...all, period: 'all' }, rome.now, 'x~y'), 'before=x%7Ey');
 });
 
+test('a search is as long as NERV takes, whether typed or in the address', () => {
+  assert.equal(jobsFilter({ q: 'a'.repeat(201) }).q, 'a'.repeat(200));
+});
+
 test('a new first page goes on top of the older ones, and a job that left it is gone', () => {
   const at = (n: number) => run({ jobId: `job-${n}`, started: `2026-12-22T09:${String(n).padStart(2, '0')}:00.000Z` });
   const ids = (runs: readonly CodingRun[]) => runs.map((r) => r.jobId);

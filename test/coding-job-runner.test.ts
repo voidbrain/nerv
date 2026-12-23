@@ -345,6 +345,13 @@ describe('F-090-T07 coding job from NERV', () => {
     );
     assert.throws(() => jobs.start({ repoId: 'nope', agent: 'gpt' as 'claude', prompt: 'p' }, sortie), /agent must be/);
     assert.throws(() => jobs.start({ repoId: 'nope', agent: 'opencode', prompt: 'p' }, sortie), /needs a local model/);
+    // An Ollama `-cloud` tag runs remotely: the rule of a lane (src/lanes.ts) holds for one job too.
+    for (const model of ['qwen3-coder:480b-cloud', 'not a model'])
+      assert.throws(
+        () => jobs.start({ repoId: 'nope', agent: 'opencode', model, prompt: 'p' }, sortie),
+        /needs a local model name/,
+        model,
+      );
     assert.throws(
       () => jobs.start({ repoId: 'nope', agent: 'claude', prompt: 'p', stepId: 'rm -rf' }, sortie),
       /stepId/,
