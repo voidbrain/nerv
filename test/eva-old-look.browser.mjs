@@ -66,7 +66,7 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ],
   ['approval title', '.apcard .what', '.nd-what', [...TEXT, 'font-weight']],
   ['reason', '.apcard .why', '.nd-why', TEXT],
-  ['arguments', '.apcard code', '.nd-args', PART],
+  ['arguments', '.apcard code', '.nd-args', [...PART, 'line-height']],
   ['vote', '.vchip.approve', '.nd-chip[data-vote=approve]', PART],
   ['approve', '.apcard .btn.primary', '.nd-btn.nd-primary', PART],
   ['edit', '.apcard .btn[data-d=edit]', '.nd-acts .nd-btn:not(.nd-primary, .nd-danger)', PART],
