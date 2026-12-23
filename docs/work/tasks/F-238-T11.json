@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-238-T11",
+  "parent": "F-238",
+  "title": "The River's lines take their queue's colour and say why they are there",
+  "goal": "The River's lines take their queue's colour and say why they are there",
+  "status": "implemented",
+  "acceptance": [
+    "The owner, 2026-12-22, on the live River's lines: \"ok but all the same color?\", then \"colour per queue\"; the approved picture is bricks docs/design/river-lines/waits-on-colours.png. A queue keeps its colour by its own number; the words \"waits on\" on a card stay NERV's own",
+    "The owner, 2026-12-22: \"legend will not cover the future. minimize and dialog or skip or better, show on each line its one on hover\", then \"... but will be not legend but motivation\": at each line one or two plain lines with NERV's reason: which step waits for which, when a batch starts or what holds its queue, the finding a PR was sent back for, the checks a train failed on, why a step was skipped, which PRs a lander waits on; \"no reason given\" where NERV has none; Italian and English; on a phone a tap on the line shows it",
+    "Unit tests of each reason, a browser test over every kind of line in Italian and English with axe, and real pictures at 1440 px with a plan as large as the live one, seen by the owner",
+    "2026-12-23, tests changed on purpose with the drawing the owner approved: river (a dependency inside one queue is its follow line), default-lines (the line from a batch to the next of its queue always shows), lines (one for each batch but the first of a queue, none for a dependency that order implies), pool (a pool step's line only with its card), project-filter (a plan with a dependency across two queues), queue-feedback (the note's words stand in its button). A failed train is told by its checks' names; the failed test's name from the job's log is a later step",
+    "2026-12-23: pins the 🧱 Bricks next build next-a97bcd6, which has the lines (B-105, B-106, B-107) and their reasons (B-106-T03)",
+    "2026-12-23, review of #2494: a reason names only pairs of steps that fit the tip's two lines whole in a wide font, then counts the rest; no line and no \"waits on\" for a step that is done; with the switch on, the gaps between the queues keep room for the lines at any number of queues (none was drawn with five at 1440 px, and not all with four), so four queues then scroll about 50 px sideways at 1440 px; a line to a step in no batch says its reason"
+  ],
+  "dependsOn": [
+    "F-238-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2494,
+      "note": "reviewed there; lands with #2506"
+    },
+    {
+      "pr": 2506,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
