@@ -128,6 +128,8 @@ test('F-130-T31 join: the EVA cages beat on, and a pilot is renamed on its card'
       await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
       await new Promise((done) => setTimeout(done, 300));
       assert.equal(await evaluate(`document.documentElement.scrollWidth <= 390`), true, 'no sideways scroll at 390 px');
+      const fits = `(() => { const p = document.querySelector('nerv-eva-cages-panel'); p.style.width = '300px'; return p.scrollWidth <= 300 && [...p.querySelectorAll('.cage')].every((c) => c.scrollWidth <= c.clientWidth); })()`;
+      assert.equal(await evaluate(fits), true, 'the cages fit a 300 px column');
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {

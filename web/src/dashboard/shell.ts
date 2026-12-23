@@ -308,12 +308,12 @@ const ACCENT_KEY = {
         <nerv-models-panel />
         <nerv-usage-panel />
         <nerv-modules-panel />
-        <nerv-eva-cages-panel />
         <nerv-pilots-panel />
         <nerv-tools-panel />
         <nerv-skills-panel />
         <nerv-lilith-panel />
         <nerv-bases-panel />
+        <nerv-eva-cages-panel />
         <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
           <p class="meta">
             {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
