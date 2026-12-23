@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F-174-T36: a picture of the page, and Open in Mac terminal</title>
+<style>
+  :root { --bg:#0b0c10; --panel:#12141a; --panel2:#0e1015; --border:#2a2e3a; --text:#e6e8ee; --muted:#8b93a7; --accent:#ff6600; --ok:#22c55e; --warn:#f59e0b; --edge:#6b7388; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system, 'Segoe UI', sans-serif; }
+  p, h1, h2, h3 { margin:0; }
+  .muted { color:var(--muted); }
+  .top { display:flex; align-items:baseline; gap:20px; padding:0 4px 16px; }
+  .top b { letter-spacing:.12em; } .top u { color:var(--muted); }
+  .page { display:grid; grid-template-columns:372px minmax(0, 1fr); gap:16px; }
+  .jobs { padding:14px; border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+  .jobs h2 { margin-bottom:10px; font-size:13px; letter-spacing:.12em; }
+  .job { padding:14px; border:1px solid var(--border); border-radius:8px; }
+  .line { display:flex; align-items:center; gap:8px; } .wrap { flex-wrap:wrap; } .grow { flex:1; min-width:0; }
+  .badge { padding:2px 9px; border-radius:4px; background:var(--accent); color:#0b0c10; font-size:12px; font-weight:700; }
+  .badge.out { border:1px solid var(--edge); background:none; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; min-height:28px; padding:3px 11px; border:1px solid var(--border); border-radius:8px; color:var(--text); font-weight:500; font-size:13px; }
+  .btn.on { border-color:var(--accent); background:var(--accent); color:#0b0c10; }
+  .btn.new { border-color:var(--accent); }
+  .steps { margin:12px 0 0; padding:0; list-style:none; } .steps li { display:flex; gap:8px; padding:7px 0; } .steps time { margin-left:auto; color:var(--muted); }
+  .bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .wins { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); height:640px; }
+  .win { display:flex; flex-direction:column; min-width:0; border:1px solid var(--border); border-radius:4px; background:var(--panel); overflow:hidden; }
+  .title { display:flex; align-items:center; gap:8px; min-height:38px; padding:4px 8px 4px 10px; border-bottom:1px solid var(--border); background:var(--bg); font-weight:600; white-space:nowrap; }
+  .title .muted { font-weight:400; overflow:hidden; text-overflow:ellipsis; }
+  .ic { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border:1px solid var(--border); border-radius:6px; flex:none; color:var(--text); font-weight:400; }
+  .term { flex:1; margin:0; padding:12px; background:var(--bg); font:12.5px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
+  .o { color:var(--accent); } .g { color:var(--ok); } .r { color:#ef4444; } .w { color:var(--warn); }
+  .note { display:flex; gap:8px; padding:7px 10px; border-bottom:1px solid var(--border); background:var(--panel); font-size:13px; } .note b { color:var(--warn); }
+  .site { flex:1; margin:8px; padding:20px 24px; border-radius:4px; background:#fbfaf7; color:#22252b; font:15px/1.45 Georgia, serif; }
+  .site h3 { font-size:24px; } .site .sub { color:#6c7078; }
+  .site ul { margin:14px 0; padding:0; list-style:none; } .site li { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #e2dfd6; }
+  .site li.new { margin:0 -10px; padding:10px; border-radius:6px; background:#e4f3e6; }
+  .hole { display:flex; align-items:center; justify-content:center; height:150px; border:2px dashed #b9b5a8; border-radius:6px; color:#6c7078; font-family:-apple-system, sans-serif; font-size:13px; }
+  .others { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-top:22px; }
+  .others .win { height:172px; } .others h2 { margin-bottom:6px; font-size:14px; }
+  .empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px; text-align:center; }
+  .pick { padding:10px; } .pick p { padding:8px 10px; border-radius:6px; } .pick p.sel { background:#3a2010; }
+  .wins { grid-template-columns:minmax(0, 6fr) minmax(0, 7fr); height:560px; gap:8px; }
+  .others .win { height:250px; }
+  .shot { flex:none; width:172px; height:128px; padding:10px 12px; border:1px solid var(--border); border-radius:4px; background:#fbfaf7; color:#22252b; font:9px/1.5 Georgia, serif; }
+  .shot b { font-size:14px; } .shot p { display:flex; justify-content:space-between; border-bottom:1px solid #e2dfd6; }
+  .pad { flex:1; display:flex; flex-direction:column; gap:10px; padding:12px; } .pad .line { align-items:flex-start; gap:12px; }
+  .hint { align-self:flex-end; margin:-2px 8px 0 0; padding:6px 10px; border:1px solid var(--edge); border-radius:6px; background:var(--panel2); font-size:12.5px; }
+  .mac .title { justify-content:center; background:#d9dade; color:#22252b; } .mac .term { background:#fff; color:#111; }
+  .btn.off { border-style:dashed; color:var(--muted); }
+</style>
+</head>
+<body>
+  <div class="top"><span><b>NERV</b> Coding</span><span class="muted">Connected · live</span><span class="grow"></span><u>Dashboard</u><u>Workshop</u><u>Apps</u></div>
+  <main>
+    <div class="bar"><span class="muted">2 windows</span><span class="line"><span class="btn">One</span><span class="btn on">Side by side</span><span class="btn">Two by two</span></span></div>
+    <div class="wins">
+      <section class="win">
+        <div class="title"><span class="badge out">Terminal</span><span class="grow">𖣂 NERV · f-900-t02</span><span class="ic">–</span><span class="ic">▢</span><span class="btn new">Open in Mac terminal</span><span class="ic">✕</span></div>
+        <span class="hint">Opens the Mac's Terminal app in the start folder. NERV's guard does not apply there.</span>
+        <pre class="term"><span class="o">f-900-t02 %</span> npm test
+<span class="g">14 passed</span>
+
+<span class="o">f-900-t02 %</span> sudo lsof -i :5173
+<span class="r">sudo: Operation not permitted</span>
+
+<span class="o">f-900-t02 %</span> <span style="background:#e6e8ee">&nbsp;</span></pre>
+      </section>
+      <section class="win">
+        <div class="title"><span class="badge">Preview</span><span>𖣂 NERV F-900-T02</span><span class="muted grow">port 5173 · node</span><span class="btn new">Take a picture</span><span class="btn">Reload</span><span class="ic">–</span><span class="ic">▢</span><span class="ic">✕</span></div>
+          <div class="site">
+            <h3>Reminders</h3>
+            <p class="sub">4 open, the nearest first</p>
+            <ul>
+              <li><span>Water the basil</span><span class="sub">today</span></li>
+              <li><span>Order PLA</span><span class="sub">23 December</span></li>
+              <li><span>Charge the batteries</span><span class="sub">24 December</span></li>
+              <li><span>Call the workshop</span><span class="sub">no day</span></li>
+            </ul>
+            <div class="hole" style="height:110px">the page's map would be here</div>
+          </div>
+      </section>
+    </div>
+  </main>
+  <div class="others">
+    <div><h2>After "Take a picture": you look first</h2><section class="win"><div class="title"><span class="grow">Picture of the page, 10:21</span><span class="ic">✕</span></div><div class="pad"><div class="line"><div class="shot"><b>Reminders</b><p><span>Water the basil</span><span>today</span></p><p><span>Order PLA</span><span>23 December</span></p><p><span>Charge the batteries</span><span>24 December</span></p></div><div><p>Only the page, nothing of NERV.</p><p class="muted" style="margin-top:6px">Not sent and not saved yet. Look for names or keys before you give it.</p></div></div><div class="line wrap" style="gap:8px"><span class="btn on">Keep for the agent</span><span class="btn">Throw away</span></div></div></section></div>
+    <div><h2>When the job has ended: "Ask for changes"</h2><section class="win"><div class="title"><span class="grow">𖣂 NERV F-900-T02 · Ask for changes</span></div><div class="pad"><div class="line"><div class="shot" style="width:104px; height:78px; padding:6px 8px; font-size:6px"><b style="font-size:9px">Reminders</b><p><span>Water the basil</span><span>today</span></p><p><span>Order PLA</span><span>23 Dec</span></p></div><p>The dates should be closer to the names.</p></div><p class="muted">Goes to Claude, in the cloud: your words and 1 picture. NERV deletes it after 7 days, or with the job.</p><div class="line wrap" style="gap:8px"><span class="btn on">Ask for approval</span><span class="btn">Remove picture</span></div></div></section></div>
+    <div><h2>After "Open in Mac terminal"</h2><section class="win mac"><div class="title"><span>f-900-t02 · zsh · Terminal</span></div><pre class="term">f-900-t02 % sudo lsof -i :5173
+Password:</pre></section><p class="muted" style="margin-top:6px">The Mac's own app. On the phone neither button is shown.</p></div>
+  </div>
+</body>
+</html>
