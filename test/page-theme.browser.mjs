@@ -1,5 +1,5 @@
 // @ts-check
-// B-583: the lines above the page (NERV is busy, a base is off, an update) stand outside the page's shell and still
+// B-588: the lines above the page (NERV is busy, a base is off, an update) stand outside the page's shell and still
 // look as the page does, in Chrome against the real service and the production build (run `npm run build` first): in
 // every theme, mode and colour, right after a change, on every page, and from the first paint. Neutral invented data.
 import { test } from 'node:test';
@@ -65,11 +65,11 @@ const look = (host) => `(() => {
 })()`;
 
 test(
-  'B-583: the lines above the page have the page’s theme, on every page and in every theme',
+  'B-588: the lines above the page have the page’s theme, on every page and in every theme',
   { timeout: 300000 },
   async () => {
-    const root = mkdtempSync(join(tmpdir(), 'nerv-b583-web-'));
-    const home = mkdtempSync(join(tmpdir(), 'nerv-b583-home-'));
+    const root = mkdtempSync(join(tmpdir(), 'nerv-b588-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-b588-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = /** @type {any} */ (new Store(':memory:'));
     Object.assign(store, {
@@ -89,7 +89,8 @@ test(
       await browser(async ({ page, evaluate, until, errors, on }) => {
         // This base does not answer the up check, the other one does; some reads meet a full queue (server.ts answers so).
         let busy = true,
-          scripts = true;
+          scripts = true,
+          stopped = 0;
         // A request whose page has gone takes no answer.
         const reply = (/** @type {string} */ method, /** @type {object} */ params) =>
           page(method, params).catch(() => undefined);
@@ -109,8 +110,10 @@ test(
           if (url.pathname === '/api/alive') return void answer(503, {});
           if (/^\/api\/(doctor|modules|coding\/jobs)$/.test(url.pathname) && busy)
             return void answer(503, { error: 'The service is busy.', waiting: true });
-          if (/^\/main.*\.js$/.test(url.pathname) && !scripts)
+          if (/^\/main.*\.js$/.test(url.pathname) && !scripts) {
+            stopped++;
             return void reply('Fetch.failRequest', { requestId, errorReason: 'Failed' });
+          }
           void reply('Fetch.continueRequest', { requestId });
         });
         await page('Fetch.enable', { patterns: [{ urlPattern: OTHER + '/*' }, { urlPattern: origin + '/*' }] });
@@ -183,14 +186,19 @@ test(
           await check('nerv-dashboard', choice, BOTH, Object.values(choice).join(' · '));
         }
 
-        // The update line, which takes the place of the other two.
-        markUpdaterRunning(home, RUN);
-        markUpdaterFinished(home, { outcome: 'refused', ...RUN, reasons: ['An invented reason.'], recovery: [] });
+        // The update line, on its own: nothing waits.
+        busy = false;
+        // It runs, then ends while the page is open: a page tells only the endings that it saw coming.
         for (const accent of /** @type {const} */ (['orange', 'mono'])) {
-          await open('/coding', { ...PLAIN, accent });
-          await until(`!!document.querySelector('[data-testid="update-banner"]')`, 30000);
-          await until(`!!document.querySelector('nerv-dashboard')`);
-          await check('nerv-dashboard', { ...PLAIN, accent }, ['update-banner'], `update ${accent}`);
+          const choice = { ...PLAIN, accent },
+            line = `document.querySelector('[data-testid="update-banner"]')`;
+          markUpdaterRunning(home, RUN);
+          await open('/coding', choice);
+          await until(`!!${line} && !!document.querySelector('nerv-dashboard')`, 30000);
+          await check('nerv-dashboard', choice, ['update-banner'], `update runs, ${accent}`);
+          markUpdaterFinished(home, { outcome: 'refused', ...RUN, reasons: ['An invented reason.'], recovery: [] });
+          await until(`${line}?.textContent.includes('An invented reason.')`, 30000);
+          await check('nerv-dashboard', choice, ['update-banner'], `update refused, ${accent}`);
         }
 
         // The first paint: no script of the app has run yet, and the background is already the chosen one.
@@ -203,8 +211,11 @@ test(
           await until(`!!document.querySelector('nerv-dashboard')`, 30000);
           const chosen = await evaluate(background);
           scripts = false;
-          await page('Page.reload', {});
-          await until(`document.readyState === 'complete' && !document.querySelector('nerv-dashboard')`);
+          stopped = 0;
+          // Past the cache, which would hand the app over without asking.
+          await page('Page.reload', { ignoreCache: true });
+          await until(`document.readyState === 'complete' && !document.querySelector('nerv-app')?.childElementCount`);
+          assert.equal(stopped, 1, 'the app has not started');
           assert.equal(await evaluate(background), chosen, `first paint, ${Object.values(choice).join(' · ')}`);
           assert.equal(
             await evaluate(`document.querySelector('meta[name="theme-color"]').content`),
