@@ -261,6 +261,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             return big.filter(Boolean).length + urls.filter((u) => /monaco|\.ttf/.test(u)).length;
           };
           if (wide) assert.equal(await editor(), 0, 'nothing of the editor before a file opens');
+          // The service worker fetches the workspace ahead of time, without the editor.
+          if (wide) {
+            await evaluate(`navigator.serviceWorker.ready.then(() => true)`);
+            const kept = `(async () => {
+              const urls = [];
+              for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => r.url));
+              return urls;
+            })()`;
+            await until(
+              `${kept}.then((urls) => urls.some((u) => u.endsWith('/main.js') || /main-\\w+\\.js$/.test(u)))`,
+              30000,
+            );
+            await new Promise((done) => setTimeout(done, 3000));
+            const urls = await evaluate(kept);
+            const sizes = await Promise.all(urls.map(async (u) => (await (await fetch(u)).arrayBuffer()).byteLength));
+            assert.ok(Math.max(...sizes) < 1_000_000, 'no large file ahead of time');
+            assert.ok(!urls.some((u) => u.includes('monaco')), 'nor the stylesheet of the editor');
+          }
 
           // A changed file: its two texts beside each other in a wide panel, in one column on the phone.
           const sort = at('src/reminders/sort.ts');
@@ -277,6 +295,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             wide,
           );
           await until(`${code(sort)}.includes('return sorted(all)[0]')`, 10000);
+          // The + and − beside changed lines are letters of the editor's own font; without it they are squares.
+          await until(`[...document.fonts].some((f) => f.family.includes('codicon') && f.status === 'loaded')`, 10000);
           await fits('a file open');
           await shot('changes');
 
