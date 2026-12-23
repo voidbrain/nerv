@@ -377,6 +377,7 @@
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
         "test/base-offer.browser.mjs",
+        "test/update-banner.browser.mjs",
         "test/base-switcher.browser.mjs",
         "test/surface-join.browser.mjs",
         "test/health-diagnostics.browser.mjs",
