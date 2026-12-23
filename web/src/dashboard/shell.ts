@@ -8,6 +8,7 @@ import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { JobPage } from '../job-page.ts';
+import { TerminalsPanel } from '../terminals-panel.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -90,6 +91,7 @@ const ACCENT_KEY = {
     AgendaCard,
     CodingJobsCard,
     JobPage,
+    TerminalsPanel,
     LanguageControl,
     CommsPanel,
     WorkshopChat,
@@ -274,6 +276,9 @@ const ACCENT_KEY = {
           <nerv-job-page [jobId]="id" />
         } @empty {
           <nerv-coding-jobs-card />
+          @defer (on immediate) {
+            <nerv-terminals-panel />
+          }
         }
       } @else {
         @if (problemText(); as text) {
