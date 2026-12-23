@@ -14,6 +14,8 @@ import { Session } from './session.ts';
 
 /** The snapshots change when an agent session ends; a minute is often enough. */
 const EVERY_MS = 60_000;
+/** The widest the panel of the other windows gets, as its style says. */
+const PANEL_PX = 300;
 
 type ShownWindow = UnknownWindow & { known: UsageWindow | null };
 
@@ -51,11 +53,11 @@ type ShownWindow = UnknownWindow & { known: UsageWindow | null };
                   aria-controls="usage-others"
                   [attr.aria-expanded]="more.open()"
                   [title]="lines.join('\n')"
-                  (click)="more.toggle()"
+                  (click)="toward.set(room($event)); more.toggle()"
                 >
                   {{ providerName(p.provider) }}
                 </button>
-                <bx-popover #more id="usage-others" [label]="t().usAgyOthers">
+                <bx-popover #more id="usage-others" [end]="toward()" [label]="t().usAgyOthers">
                   @for (line of lines; track line) {
                     <p>{{ line }}</p>
                   }
@@ -168,6 +170,8 @@ export class UsageRings {
   protected readonly view = signal<UsageView | null>(null);
   /** Refreshed with each load, so the countdown moves with the minute timer. */
   protected readonly now = signal(Date.now());
+  /** The panel opens from its name's end edge when the screen has no room after its start edge. */
+  protected readonly toward = signal(false);
 
   constructor() {
     void this.load();
@@ -182,6 +186,11 @@ export class UsageRings {
     } catch (e) {
       this.view.set({ state: 'unavailable', reason: e instanceof Error ? e.message : '' });
     }
+  }
+
+  protected room(event: Event): boolean {
+    const { left } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return left + PANEL_PX > document.documentElement.clientWidth;
   }
 
   /** "API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". */
