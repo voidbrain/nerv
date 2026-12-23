@@ -310,6 +310,7 @@ export function makeServer(
           '.html': 'text/html; charset=utf-8',
           '.js': 'text/javascript; charset=utf-8',
           '.css': 'text/css; charset=utf-8',
+          '.ttf': 'font/ttf',
           '.svg': 'image/svg+xml',
           '.png': 'image/png',
           '.ico': 'image/x-icon',
@@ -322,7 +323,7 @@ export function makeServer(
         const others = (store.dashboards?.().origins ?? []).filter((o) => plainHttpsOrigin(o));
         res.setHeader(
           'Content-Security-Policy',
-          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
         );
         // B-310: read before the head, so a file that cannot be read still answers 404 once.
         const content = req.method === 'HEAD' ? undefined : await readFile(file);
