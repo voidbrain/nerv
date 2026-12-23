@@ -3,16 +3,12 @@
  * each panel under a filled title bar. The shell sets .eva-old only there, so Simple and the other pages never read
  * this file. Bricks' own parts take their sizes from its theme eva, which the shell sets beside the class.
  * Kept apart from the old page on purpose: fields at 16 px on a phone (iOS zooms in below that), and buttons at least
- * 24 px high (the old small ones were 20).
+ * 24 px high (the old small ones were 20), and the light mode's Needs you badge has a readable contrast.
  */
 .dash.eva-old {
   --font: 'Share Tech Mono', ui-monospace, monospace;
   --radius: 0;
   --bx-card-gap: 8px;
-  --bx-tabs-tab-bg: transparent;
-  --bx-tabs-active-bg: transparent;
-  --bx-tabs-active-fg: var(--accent);
-  --bx-tabs-tab-padding: 2px 6px;
   --bx-button-bg: transparent;
   --bx-button-danger-bg: transparent;
   --bx-button-danger-border: var(--danger);
@@ -22,6 +18,12 @@
 
   & main {
     gap: 8px;
+  }
+  & bx-tabs {
+    --bx-tabs-tab-bg: transparent;
+    --bx-tabs-active-bg: transparent;
+    --bx-tabs-active-fg: var(--accent);
+    --bx-tabs-tab-padding: 2px 6px;
   }
   & :is(button, input, select, textarea) {
     font-family: inherit;
@@ -44,8 +46,9 @@
   & .dash-head p {
     color: var(--muted);
   }
-  & main > nerv-update-prompt:empty {
-    display: none;
+  /* Silent, the update prompt takes no space (it stays in the page: it is a live region). */
+  & main > nerv-update-prompt:not(:has(.open)) {
+    margin-bottom: -8px;
   }
   & .dash-head :is(label, .feed, nav a) {
     font-size: 10px;
@@ -142,7 +145,7 @@
     font-weight: 700;
     letter-spacing: 0.12em;
   }
-  & .panel-head > [panel-meta]:not(button, bx-button, bx-icon-button, :empty) {
+  & .panel-head > [panel-meta]:not(button, bx-button, bx-icon-button, :empty, :has(button)) {
     padding: 1px 6px;
     background: var(--panel2);
     color: var(--orange);
@@ -151,8 +154,6 @@
   }
 
   & .panel-head > [panel-meta]:has(button) {
-    padding: 0;
-    background: transparent;
     color: inherit;
   }
   & .nerv-panel .panel-head button {
@@ -187,8 +188,12 @@
   & nerv-settings-panel .nerv-panel :is(.cols, .head, li, h3, label) {
     font-size: 10px;
   }
-  & nerv-running-agents .nerv-panel :is(.lines, .empty) {
+  & nerv-running-agents .nerv-panel :is(.lines, .empty),
+  & nerv-live-index-card .nerv-panel p {
     font-size: 12px;
+  }
+  & nerv-running-agents .nerv-panel .empty {
+    padding: 0;
   }
 
   /* Health: its rows stand close, without lines. Settings: two columns, its fields close under each other. */
@@ -200,6 +205,7 @@
     border-bottom: 0;
   }
   & nerv-settings-panel .nerv-panel .cols {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 8px;
   }
@@ -240,7 +246,7 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  & .nerv-panel .nd-btn.nd-primary {
+  & .nerv-panel :is(.nd-btn.nd-primary, .open[type='submit']) {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--brand-fg);
@@ -302,6 +308,10 @@
     background: color-mix(in srgb, var(--warn) 18%, transparent);
     color: var(--warn);
   }
+  /* The old light badge has a contrast of 3.8; this is the nearest tone over 4.5. */
+  &[data-bx-mode='light'] .so-state[data-state^='waiting'] {
+    color: color-mix(in srgb, var(--warn) 79%, var(--text));
+  }
 
   /* Needs you: the edge and the badge in the pattern's own colour. */
   & .nd-card {
@@ -362,6 +372,16 @@
     font-size: 10px;
     line-height: 1.5;
   }
+}
+
+html:has(.dash.eva-old)::-webkit-scrollbar,
+.dash.eva-old ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
+.dash.eva-old ::-webkit-scrollbar-thumb {
+  background: var(--border);
 }
 
 /* The simple page's paragraphs are 14 px and muted; under Eva a panel's text is the panel's. No weight, so that every

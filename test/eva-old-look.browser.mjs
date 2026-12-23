@@ -176,7 +176,9 @@ test(
             if (!was || !now) found.push(`${mode} · ${part}: ${was ? 'no new part' : 'no old part'}`);
             else
               for (const p of props)
-                if (was[p] !== now[p]) found.push(`${mode} · ${part} · ${p}: old ${was[p]}, new ${now[p]}`);
+                // The old light badge's contrast is 3.8: the new one is darker on purpose, and axe checks it below.
+                if (was[p] !== now[p] && !(mode === 'light' && part === 'sortie badge' && p === 'color'))
+                  found.push(`${mode} · ${part} · ${p}: old ${was[p]}, new ${now[p]}`);
           }
           await evaluate(AXE_SOURCE);
           const axe = await evaluate(axeRun('nerv-dashboard'));
