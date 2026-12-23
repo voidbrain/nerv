@@ -29,6 +29,7 @@ const WORDS = {
     subscription: 'Claude subscription · 41k tokens so far',
     spent: '$0.84 · 412k tokens · API credit',
     running: 'running',
+    refused: 'This job cannot be read now. NERV keeps trying.',
   },
   it: {
     tabs: ['Azioni', 'Output grezzo'],
@@ -40,6 +41,7 @@ const WORDS = {
     subscription: 'abbonamento Claude · 41k token finora',
     spent: '$0.84 · 412k token · credito API',
     running: 'in corso',
+    refused: 'Questo lavoro non si legge ora. NERV continua a provare.',
   },
 };
 
@@ -194,7 +196,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             })
           ).json();
           await page('Page.navigate', { url: 'about:blank' });
+          // The service has eight places to follow a job; with all of them taken the panel says that it cannot read.
+          const taken = new AbortController();
+          if (width === 1440)
+            for (let i = 0; i < 8; i++)
+              await fetch(`${origin}/api/coding/jobs/${running}/output`, {
+                headers: { authorization: 'Bearer ' + token },
+                signal: taken.signal,
+              });
           await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
+          if (width === 1440) {
+            await until(`${text(li(running) + ' [data-testid="cj-refused"]')} === ${JSON.stringify(W.refused)}`, 60000);
+            taken.abort();
+            await until(`!document.querySelector('${li(running)} [data-testid="cj-refused"]')`, 15000);
+          }
           await until(`${rows(running)}.length >= 9 && ${rows(failed.jobId)}.length >= 5`, 60000);
           await until(`${text(li(running) + ' [role=tab]')} === ${JSON.stringify(W.tabs[0])}`, 10000);
           await until(`${text(li(running) + ' .title')}.startsWith('𖣂')`, 10000);
@@ -277,6 +292,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // It went well, so no word stands beside it (docs/design/F-216/job-panel-v2-1440.png).
             assert.match(after.at(-2), /npm run typecheck \d/);
             assert.match(after.at(-1), /One more look\./);
+
+            // The connection breaks and comes back: an opened row stays open, the words and actions stand once.
+            const first = `${li(running)} .bx-tl-list details`;
+            await evaluate(`document.querySelector('${first} summary').click()`);
+            await until(`document.querySelector('${first}').open`, 5000);
+            server.closeAllConnections();
+            // Not a message: two in a row would fold into one row.
+            for (const m of call('Bash', { command: 'git status' }, 'clean')) tell(m);
+            await until(`${rows(running)}.at(-1)?.includes('git status')`, 20000);
+            assert.equal(await evaluate(`document.querySelector('${first}').open`), true, 'the opened row stays open');
+            assert.equal((await evaluate(rows(running))).length, after.length + 1);
+            assert.equal(
+              await evaluate(`${text(li(running) + ' [data-testid="cj-output"]')}.split('invented words').length`),
+              2,
+            );
+
+            // What an action answered goes when the panel is hidden.
+            await evaluate(`document.querySelector('${li(running)} [data-testid="cj-stop"] button').click()`);
+            await until(`!!document.querySelector('${li(running)} [data-testid="cj-act-note"]')`, 10000);
+            for (const open of ['false', 'true']) {
+              await evaluate(`document.querySelector('${li(running)} .toggle button').click()`);
+              await until(`document.querySelector('${li(running)} .toggle button').ariaExpanded === '${open}'`, 5000);
+            }
+            assert.equal(
+              await evaluate(`!!document.querySelector('${li(running)} [data-testid="cj-act-note"]')`),
+              false,
+            );
           }
         }
         assert.deepEqual(errors, []);

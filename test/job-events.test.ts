@@ -229,5 +229,7 @@ test('F-216-T03: a search carries where it looked and how many files it found, w
     { files: 3 },
   ]);
   assert.deepEqual(search('Grep', { pattern: 'x' }, 'No files found'), ['Grep x', undefined, { files: 0 }]);
-  assert.deepEqual(search('Grep', { pattern: 'x' }, 'a.ts:1: Found 9 files'), ['Grep x', undefined, undefined]);
+  // The words in a file that a search shows are not the count.
+  for (const shown of ['a.ts:1: Found 9 files', 'a line\nNo files found\nanother', 'a line\nFound 9 files\nanother'])
+    assert.deepEqual(search('Grep', { pattern: 'x' }, shown), ['Grep x', undefined, undefined]);
 });

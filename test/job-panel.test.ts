@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { CodingJobSummary } from '../src/coding-job-output.ts';
 import type { JobAction } from '../src/job-events.ts';
-import { jobLines, jobRows, mergeActions, openedJobs } from '../src/job-panel.ts';
+import { jobLines, jobRows, mergeActions, openedJobs, timelineWords } from '../src/job-panel.ts';
 import { Store } from '../src/store.ts';
 
 const rome = { timeZone: 'Europe/Rome' };
@@ -187,4 +187,18 @@ test('the job list gives a job its step title, and once it ended its end and wha
     store.close();
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the timeline’s Italian words say what Bricks counts: updates with what matters in them, and each kind of end', () => {
+  const words = timelineWords('it') as {
+    added: (n: number, what: string) => string;
+    summary: (n: number, of: { failed: number; waiting: number; running: number }) => string;
+  };
+  assert.equal(words.added(1, 'Comando npm test'), 'Comando npm test');
+  assert.equal(words.added(3, 'Errore a; Errore b'), '3 novità: Errore a; Errore b');
+  assert.equal(words.summary(1, { failed: 0, waiting: 0, running: 0 }), '1 azione');
+  assert.equal(
+    words.summary(9, { failed: 2, waiting: 1, running: 1 }),
+    '9 azioni, 2 non riuscite, 1 in attesa di te, 1 in corso',
+  );
 });
