@@ -344,6 +344,12 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-system-flows@1.3.0 / browser-workshop-m](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-m / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-n](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-n / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-o](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-o / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-v](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-v / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-w](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-w / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-p](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-p / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-x](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-x / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-y](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-y / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-z](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-z / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-q](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-q / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-r](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-r / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-s](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-s / posix-process-groups, built-browser-assets | Unmeasured |
@@ -375,7 +381,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - tools: 107 mapped cases
 - conversation-memory: 16 mapped cases
 - distributed-coordination: 3 mapped cases
-- ui-visual: 21 mapped cases
+- ui-visual: 27 mapped cases
 - security-permissions: 8 mapped cases
 - documents-data: 4 mapped cases
 - language-translation: 10 mapped cases
