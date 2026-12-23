@@ -602,13 +602,14 @@ function storedFlag(key: string): boolean {
       --rv-gap-least: 0.75rem;
       --rv-gap-room: var(--bx-river-gap-return);
     }
-    /* Every dependency's line: three beside each other, 10px apart. */
+    /* Every dependency's line: room for three beside each other, 10px apart, at any number of queues. Four then scroll
+       about 50px sideways at 1440px; with less room some lines were left out, and with five queues all of them. */
     .rv-river.rv-lines-on {
-      --rv-gap-least: var(--bx-river-gap-return);
       --rv-gap-room: calc(var(--bx-river-gap-needs) + 10px);
+      --rv-gap-least: var(--rv-gap-room);
     }
-    /* Where the queues do not fit and the River scrolls sideways anyway, the gaps have room for the lines, instead of
-       shrinking until none is drawn (five queues at 1440px). Where they fit, all stays as it is. */
+    /* The switch off: where the queues do not fit and the River scrolls sideways anyway, the gaps have room for the lines
+       of the card looked at. Where they fit, all stays as it is. */
     .rv-river ::ng-deep .bx-rv {
       --bx-river-gap-min: clamp(
         var(--rv-gap-least),
