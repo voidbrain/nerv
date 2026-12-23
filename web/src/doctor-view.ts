@@ -98,7 +98,7 @@ function sanitize(data: unknown): Record<string, unknown> {
       align-items: flex-start;
       flex-wrap: wrap;
       gap: 12px;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--border);
       padding-bottom: 16px;
     }
     .doctor-header h2 {
@@ -129,7 +129,7 @@ function sanitize(data: unknown): Record<string, unknown> {
     }
     .doctor-check {
       background: var(--bg);
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       border-radius: 6px;
       padding: 14px;
       display: flex;
@@ -141,7 +141,7 @@ function sanitize(data: unknown): Record<string, unknown> {
       border-color: var(--accent);
     }
     .doctor-check.check-error {
-      border-color: var(--error);
+      border-color: var(--danger);
     }
     .doctor-check-row {
       display: flex;
@@ -168,15 +168,15 @@ function sanitize(data: unknown): Record<string, unknown> {
     }
     .badge-ok {
       background: var(--accent);
-      color: var(--ink);
+      color: var(--brand-fg);
     }
     .badge-warn {
-      background: var(--line);
+      background: var(--border);
       color: var(--text);
     }
     .badge-error {
-      background: var(--error);
-      color: var(--ink);
+      background: var(--danger);
+      color: var(--brand-fg);
     }
     .severity-label {
       font-size: 11px;
@@ -202,17 +202,17 @@ function sanitize(data: unknown): Record<string, unknown> {
       min-width: 0;
     }
     .check-error .doctor-fix {
-      border-left-color: var(--error);
+      border-left-color: var(--danger);
     }
     .fix-title {
       font-weight: 600;
       color: var(--accent);
     }
     .check-error .fix-title {
-      color: var(--error);
+      color: var(--danger);
     }
     .doctor-raw-section {
-      border-top: 1px solid var(--line);
+      border-top: 1px solid var(--border);
       padding-top: 16px;
       min-width: 0;
       max-width: 100%;
@@ -226,7 +226,7 @@ function sanitize(data: unknown): Record<string, unknown> {
       margin: 0;
       padding: 14px;
       background: var(--bg);
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       border-radius: 4px;
       overflow-x: auto;
       max-height: 260px;
