@@ -69,6 +69,10 @@ test('the files of the folder as a tree: folders first, each once, by name', () 
 
 test('a short file takes its own height, a long one scrolls', () => {
   assert.equal(viewHeight(['one\n', 'one\ntwo\n'], 'side'), viewHeight(['one\ntwo\n'], 'modified'));
-  assert.ok(viewHeight(['a\n'.repeat(10), 'b\n'.repeat(10)], 'inline') > viewHeight(['b\n'.repeat(10)], 'modified'));
+  // One column: the new text's lines and the removed ones, nothing empty under them.
+  assert.equal(
+    viewHeight(['a\n'.repeat(9), 'b\n'.repeat(12)], 'inline', 3),
+    viewHeight(['b\n'.repeat(15)], 'modified'),
+  );
   assert.equal(viewHeight(['a\n'.repeat(5000)], 'modified'), viewHeight(['a\n'.repeat(9000)], 'modified'));
 });
