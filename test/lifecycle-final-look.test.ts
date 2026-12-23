@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serviceFixture } from './mac-service-fixture.ts';
-import { applyService, planService, type ServiceObservation } from '../src/node-lifecycle-execution.ts';
+import { applyService, doctorIdentity, planService, type ServiceObservation } from '../src/node-lifecycle-execution.ts';
 
 // B-589: states the platform adapters' own tests (upgrade-health, linux- and windows-service-lifecycle) do not make.
 const supported = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
@@ -41,3 +41,19 @@ for (const [what, look, says] of [
       f.close();
     }
   });
+
+test('B-589: only a well-formed answer of the doctor can reach a message', () => {
+  const pid = '1' as unknown as number;
+  assert.deepEqual(
+    doctorIdentity({
+      base: { id: '\u001b[2Jx' },
+      build: { commit: 'a'.repeat(40) + '\n' },
+      processes: { nervous: pid },
+    }),
+    { base: null, commit: null },
+  );
+  assert.deepEqual(
+    doctorIdentity({ base: { id: 'NERV-01' }, build: { commit: 'a'.repeat(40) }, processes: { nervous: 7 } }),
+    { base: 'NERV-01', commit: 'a'.repeat(40), nervousPid: 7 },
+  );
+});

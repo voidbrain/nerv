@@ -76,7 +76,7 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
   let execStartOverride: string | undefined;
   let serviceProc: ChildProcess | null = null;
   let doctorHangs = false;
-  let nervousPid = process.pid;
+  let nervousPid: number | undefined;
   const server = createServer((req, res) => {
     if (active && doctorHangs) return; // B-135: a busy NERV that does not answer in time
     if (!active) {
@@ -89,7 +89,7 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
         base: { id: 'LINUX-01' },
         build: { commit: execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() },
         database: { quick_check: 'ok' },
-        processes: { nervous: nervousPid, brain: process.pid, brainAlive: true },
+        processes: { nervous: nervousPid ?? process.pid, brain: process.pid, brainAlive: true },
         models: {},
       }),
     );
@@ -183,7 +183,11 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
       return { status: 1, out: '', err: 'unsupported systemctl call' };
     }
     if (program === 'ps') {
-      return { status: 0, out: serviceProc ? `${nervousPid} ${serviceProc.pid} node node nervous\n` : '', err: '' };
+      return {
+        status: 0,
+        out: serviceProc && nervousPid ? `${nervousPid} ${serviceProc.pid} node node nervous\n` : '',
+        err: '',
+      };
     }
     if (program === 'git') {
       try {
