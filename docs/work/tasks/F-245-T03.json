@@ -8,7 +8,8 @@
   "acceptance": [
     "NERV runs the 🦺 Harness release that carries F-156-T01; check-harness reports nothing to reconcile",
     "NERV declares its boundary files per architecture section in .harness.json: sandbox (EVA sandbox-exec profile and src/eva-runner.ts), tokens (src/mcp-token.ts, src/review-tokens.ts and the token files), process split (src/brain-process.ts, src/nervous-process.ts, src/tools-process.ts, src/process-client.ts), runner environment (src/coding-job-runner.ts, src/step-runner.ts, src/claude-sdk-runner.ts); a branch changing one makes npm run check:freshness name that section of docs/architecture/runtime.md",
-    "NERV declares F-245-T02's generated section; the core row keeps its regression tests and no longer says 'reconcile the architecture' for every src/** change; no safeguard removed"
+    "NERV declares F-245-T02's generated section; the core row keeps its regression tests and no longer says 'reconcile the architecture' for every src/** change; no safeguard removed",
+    "2026-12-22: tools/check-conventions.mjs and docs/agents/angular.md stay held (forked in .harness.json) in this update; only F-245-T01 takes them on, because the newer script reports 387 shared types missing from docs/entities.json"
   ],
   "dependsOn": [
     "project-harness:F-156-T01",

@@ -6,9 +6,10 @@
   "goal": "The owner's choice made in advance is used, shown and limited",
   "status": "planned",
   "acceptance": [
-    "Only after the owner's yes to question 1: docs/decisions/remote-inference.md section 3 names the one exception (chosen in advance, per role and base, shown on every answer)",
+    "The owner said yes on 2026-12-22 (question 1): the code follows the one exception in docs/decisions/remote-inference.md section 3 (chosen in advance, per role and base, shown on every answer)",
     "Failing tests first: the setting is validated; the default is refuse; Casper never takes a cloud choice; local-only and outside text never go to the cloud; without a limit or a price the call is refused; no print, coding job, merge or NERV-01 card starts in this mode",
-    "Misato's optional cloud fallback (F-155-T03, src/runtime-planning.ts) is reused or replaced, so one setting decides; when it answers, the answer names the cloud model"
+    "Misato's optional cloud fallback (F-155-T03, src/runtime-planning.ts) is reused or replaced, so one setting decides; when it answers, the answer names the cloud model",
+    "No credential is assumed: NERV-02's API key or subscription is undecided (F-263-T10). A base without one starts and works, a cloud choice there is refused with the reason, and the tests use an invented credential"
   ],
   "dependsOn": [
     "F-263-T02",

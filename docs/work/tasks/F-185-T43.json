@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "id": "F-185-T43",
+  "parent": "F-185",
+  "title": "Remove any queue with nothing running from its menu on the River, and bring it back",
+  "goal": "The owner takes a queue he does not use off the River, whichever its number, and can bring it back",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"remove q-01 (and shift)?\". The same day he moved Q-01 to the Claude subscription and restarted it, so Q-01 stays; this step is for any queue he does not use",
+    "Read in the code 2026-12-22 (main 5af1b4255). A stopped queue keeps its number and its empty column on the River, its head offering Resume; only its batches go (web/src/river-view.ts lanes, src/batch-river.ts riverPlan). The menu offers Stop only on the last queue not stopped, while another runs (src/queue-runs.ts queueControls); the API stops any queue",
+    "What a stop does today: it stops that queue's running job and ends only that queue's approval (QueueStore.setControl); the other queues' approvals, numbers and batches stay; the forecast counts one queue fewer; the saved queue count stays, so no new queue or agent takes the place, and the stopped queue still counts towards the 8; Resume brings it back and asks for a new approval card; Resume all clears a stop too",
+    "Found while reading: a stopped queue still holds the open steps of its batch (QueueStore.next, freeze), so no other queue can take them, while the River plans them on other queues",
+    "Failing tests first: the menu offers Remove on every queue with no running job, while another queue is left; Remove uses the stored stop, and the queue's column leaves the River. Stop stays for a queue whose job runs",
+    "The other queues keep their numbers, approvals, batches and history. No renumbering: jobs, approvals, branches and history are stored by queue number (the owner's \"and shift\" is answered this way)",
+    "The removed queue's open steps are free for the other queues, and are not worked on twice when it comes back",
+    "The Run panel names each removed queue with Bring back, which is today's Resume; Resume all leaves removed queues out (test/queue-controls.test.ts changes on purpose)",
+    "Browser test in English and Italian, 1440 and 390 px, axe clean (test/workshop-river-queue-menu.browser.mjs changes on purpose: a stopped queue's head no longer stays)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-runs.ts",
+    "src/queue-store.ts",
+    "web/src/river-view.ts",
+    "web/src/run-block.ts",
+    "web/src/queue-menu.ts",
+    "web/src/i18n.ts",
+    "test/queue-runs.test.ts",
+    "test/queue-controls.test.ts",
+    "test/workshop-river-queue-menu.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed from the code read. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-185-T24",
+      "kind": "distinct",
+      "why": "F-185-T24 built the menu with Stop on the last queue only and is implemented; F-185-T43 removes any idle queue and its column"
+    },
+    {
+      "step": "B-479-T01",
+      "kind": "distinct",
+      "why": "B-479-T01 keeps each queue's runner when the saved count changes; F-185-T43 leaves the count alone"
+    },
+    {
+      "step": "F-221-T04",
+      "kind": "distinct",
+      "why": "F-221-T04 puts Pause, Stop and Resume buttons on the River and the graph; F-185-T43 hides a removed queue"
+    }
+  ]
+}
