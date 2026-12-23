@@ -4,6 +4,7 @@ import fs, {
   appendFileSync,
   chmodSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -378,5 +379,163 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     assert.throws(() => t.giveBack(), /packed-refs is larger than/);
     assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
     assert.equal(existsSync(t.gitDir), false);
+  });
+});
+
+describe('B-493-T10: giveBack refuses hard links and caps total object size', () => {
+  const unixOnly = {
+    skip: process.platform === 'win32' ? 'coding jobs run on macOS and Linux bases, not Windows' : false,
+  };
+
+  it('refuses a hard link for an object, HEAD, a branch, packed-refs or the index', unixOnly, async () => {
+    const packed = `${FOREIGN} refs/heads/main\n`;
+    const cases: [string, string, (gitDir: string, other: string) => void][] = [
+      [`objects/ab/${OBJECT}`, SECRET, () => undefined],
+      ['HEAD', `${FOREIGN}\n`, () => undefined],
+      [
+        'refs/heads/main',
+        `${FOREIGN}\n`,
+        (gitDir) => {
+          writeFileSync(join(gitDir, 'HEAD'), 'ref: refs/heads/main\n');
+          mkdirSync(join(gitDir, 'refs', 'heads'), { recursive: true });
+        },
+      ],
+      [
+        'packed-refs',
+        packed,
+        (gitDir, other) => {
+          writeFileSync(join(other, 'packed-refs'), packed);
+          writeFileSync(join(gitDir, 'HEAD'), 'ref: refs/heads/main\n');
+        },
+      ],
+      ['index', SECRET, () => undefined],
+    ];
+    for (const [rel, expected, prepare] of cases) {
+      const t = await lend();
+      const startIndex = readFileSync(join(t.run, 'index'));
+      prepare(t.gitDir, t.other);
+      const outside = join(t.other, rel);
+      const inside = join(t.gitDir, rel);
+      rmSync(inside, { force: true });
+      linkSync(outside, inside);
+
+      assert.throws(() => t.giveBack(), new RegExp(`${rel.replaceAll('/', '\\/')}.*more than one link`), rel);
+      assert.equal(readFileSync(outside, 'utf8'), expected);
+      const taken = join(t.run, 'objects', 'ab', OBJECT);
+      if (rel !== 'index') assert.equal(existsSync(taken), false);
+      else assert.notEqual(readFileSync(taken, 'utf8'), SECRET);
+      assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
+      assert.deepEqual(readFileSync(join(t.run, 'index')), startIndex);
+      assert.equal(readFileSync(join(t.worktree, '.git'), 'utf8'), `gitdir: ${t.run}\n`);
+      assert.equal(existsSync(t.gitDir), false);
+    }
+  });
+
+  it('refuses a hard link swapped in right before the file is opened', unixOnly, async () => {
+    for (const [rel, expected] of [
+      [`objects/ab/${OBJECT}`, SECRET],
+      ['HEAD', `${FOREIGN}\n`],
+    ] as const) {
+      const t = await lend();
+      const outside = join(t.other, rel);
+      const inside = join(t.gitDir, rel);
+      const swapped = beforeReading([basename(rel)], () => {
+        rmSync(inside);
+        linkSync(outside, inside);
+      });
+      assert.throws(() => t.giveBack(), /more than one link/);
+      assert.ok(swapped(), 'the hard-link swap was staged');
+      mock.restoreAll();
+      syncBuiltinESMExports();
+
+      assert.equal(readFileSync(outside, 'utf8'), expected);
+      assert.equal(existsSync(join(t.run, 'objects', 'ab', OBJECT)), false);
+      assert.equal(readFileSync(join(t.run, 'HEAD'), 'utf8').trim(), t.start);
+      assert.equal(existsSync(t.gitDir), false);
+    }
+  });
+
+  it('allows more than one link on files outside a lent folder', unixOnly, async () => {
+    const t = await lend();
+    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    const jobGit = lentGit(t.worktree, t.gitDir);
+    writeFileSync(join(t.worktree, 'a.txt'), 'linked outside lent folder\n');
+    jobGit('add', 'a.txt');
+    jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'linked');
+    const commit = jobGit('rev-parse', 'HEAD');
+    t.giveBack();
+
+    linkSync(join(t.run, 'HEAD'), join(t.other, 'run-head-link'));
+    linkSync(join(t.run, 'index'), join(t.other, 'run-index-link'));
+    assert.equal(await adoptJobCommits(t.worktree), '');
+    const repo = join(t.worktree, '..', '..', 'sample');
+    linkSync(join(repo, '.git', 'worktrees', 'job-b493', 'index'), join(t.other, 'admin-index-link'));
+    await detachJobHeadAsync(t.worktree);
+    assert.equal(execFileSync('git', ['-C', repo, 'rev-parse', 'coding/b493'], { encoding: 'utf8' }).trim(), commit);
+  });
+
+  it('refuses objects under 1 GiB each that exceed 2 GiB together, copying none', unixOnly, async () => {
+    const t = await lend();
+    for (const name of [OBJECT, 'a'.repeat(38), 'b'.repeat(38)]) {
+      const file = join(t.gitDir, 'objects', 'ab', name);
+      writeFileSync(file, '');
+      truncateSync(file, 800 * 1024 * 1024);
+    }
+
+    assert.throws(() => t.giveBack(), /objects are larger than .* together/i);
+    assert.deepEqual(readdirSync(join(t.run, 'objects')), []);
+    assert.equal(readFileSync(join(t.worktree, '.git'), 'utf8'), `gitdir: ${t.run}\n`);
+    assert.equal(existsSync(t.gitDir), false);
+  });
+
+  it('stops copying when an object grows past the 2 GiB total after the first count', unixOnly, async () => {
+    const t = await lend();
+    const names = [OBJECT, 'a'.repeat(38), 'b'.repeat(38)];
+    for (const name of names) {
+      const file = join(t.gitDir, 'objects', 'ab', name);
+      writeFileSync(file, '');
+      truncateSync(file, 600 * 1024 * 1024);
+    }
+    let opened = 0;
+    let grown = '';
+    const realOpen = fs.openSync as (...args: unknown[]) => number;
+    mock.method(fs, 'openSync', (...args: unknown[]) => {
+      const arg = typeof args[0] === 'string' ? args[0] : '';
+      const hit = names.find((n) => arg.endsWith(`/${n}`));
+      // Only the job's files count, not the copies NERV makes of them ('wx').
+      if (hit && args[1] !== 'wx' && ++opened === 3) {
+        grown = hit;
+        truncateSync(join(t.gitDir, 'objects', 'ab', hit), 900 * 1024 * 1024);
+      }
+      return realOpen(...args);
+    });
+    const realRead = fs.readSync as (...args: unknown[]) => number;
+    mock.method(fs, 'readSync', (...args: unknown[]) => {
+      if (args[3] === 1024 * 1024) return 0;
+      return realRead(...args);
+    });
+    syncBuiltinESMExports();
+
+    assert.throws(() => t.giveBack(), /objects are larger than .* together/i);
+    assert.notEqual(grown, '');
+    assert.equal(existsSync(join(t.run, 'objects', 'ab', grown)), false);
+    assert.equal(existsSync(t.gitDir), false);
+  });
+
+  it('hands in an ordinary job commit', unixOnly, async () => {
+    const t = await lend();
+    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    const jobGit = lentGit(t.worktree, t.gitDir);
+    writeFileSync(join(t.worktree, 'a.txt'), 'ordinary change\n');
+    writeFileSync(join(t.worktree, 'b.txt'), 'new file\n');
+    jobGit('add', 'a.txt', 'b.txt');
+    jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'ordinary');
+    const commit = jobGit('rev-parse', 'HEAD');
+
+    t.giveBack();
+    assert.equal(await adoptJobCommits(t.worktree), '');
+    const repo = join(t.worktree, '..', '..', 'sample');
+    assert.equal(execFileSync('git', ['-C', repo, 'rev-parse', 'coding/b493'], { encoding: 'utf8' }).trim(), commit);
+    assert.equal(execFileSync('git', ['-C', repo, 'show', 'coding/b493:b.txt'], { encoding: 'utf8' }), 'new file\n');
   });
 });
