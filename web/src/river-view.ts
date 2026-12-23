@@ -323,6 +323,7 @@ function storedFlag(key: string): boolean {
       } @else {
       <bx-river
         class="rv-river"
+        [class.rv-lines-on]="dependencyLines()"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
         [queues]="riverQueues()"
         [batches]="batches()"
@@ -597,6 +598,26 @@ function storedFlag(key: string): boolean {
       min-inline-size: 0;
       /* As drawn, a batch's status leaves its count and hours whole in a narrow column. */
       --bx-badge-padding: 2px var(--bx-space-1);
+      container-type: inline-size;
+      --rv-gap-least: 0.75rem;
+      --rv-gap-room: var(--bx-river-gap-return);
+    }
+    /* Every dependency's line: three beside each other, 10px apart. */
+    .rv-river.rv-lines-on {
+      --rv-gap-least: var(--bx-river-gap-return);
+      --rv-gap-room: calc(var(--bx-river-gap-needs) + 10px);
+    }
+    /* Where the queues do not fit and the River scrolls sideways anyway, the gaps have room for the lines, instead of
+       shrinking until none is drawn (five queues at 1440px). Where they fit, all stays as it is. */
+    .rv-river ::ng-deep .bx-rv {
+      --bx-river-gap-min: clamp(
+        var(--rv-gap-least),
+        (
+            var(--bx-rv-rail, 0px) + var(--bx-rv-columns, 1) * var(--bx-rv-column-min) + (var(--bx-rv-columns, 1) - 1) *
+              var(--rv-gap-least) - 100cqi
+          ) * 999,
+        var(--rv-gap-room)
+      );
     }
     /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
        label wraps inside the column instead (see the class comment). */
@@ -2329,6 +2350,12 @@ export class RiverView {
             meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
             owner: s.owner,
             dependsOn: s.dependsOn.map((d) => refName(repos, d)),
+            needReasons: needReasons(
+              { needs: s.needs.map((n) => ({ ...n, batch: refName(repos, n.batch) })) },
+              null,
+              (id) => ({ id: this.cardIds().get(id) ?? refName(repos, id), title: byId.get(id)?.title ?? '' }),
+              t,
+            ),
           };
         }),
       })),

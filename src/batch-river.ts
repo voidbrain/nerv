@@ -413,16 +413,15 @@ export function riverPlan(
     }
   }
   for (const b of plan) {
-    const needs = new Set<string>();
     for (const s of b.steps)
       for (const d of byId.get(s.id)!.dependsOn) {
         const h = holder.get(d);
         if (!h || h === b.id) continue;
-        needs.add(h);
         const on = byId.get(d);
         if (!s.done && !s.skipped && on && !isDone(on)) b.needs.push({ step: s.id, needs: d, batch: h });
       }
-    b.dependsOn = [...needs];
+    // Only what is still waited for: a done step in a running batch holds nothing up.
+    b.dependsOn = [...new Set(b.needs.map((n) => n.batch))];
   }
   return plan;
 }
@@ -695,6 +694,8 @@ export interface RiverPoolPlanStep {
   ownerKind: string | null;
   /** The batches (their ids) and pool steps (their ids) it needs: a line to its chip starts at each. */
   dependsOn: string[];
+  /** F-238-T11: which open step it needs in each of them, as RiverPlanBatch.needs: why each line is there. */
+  needs: { step: string; needs: string; batch: string }[];
 }
 
 export interface RiverPoolPlanGroup {
@@ -808,7 +809,7 @@ export const MILESTONE_FEATURE_STEPS = 5;
  */
 export function riverPool(
   nodes: readonly WorkGraphNode[],
-  plan: readonly { id: string; steps: readonly { id: string }[] }[],
+  plan: readonly { id: string; steps: readonly { id: string; done?: boolean }[] }[],
   items: readonly { id: string; start: number; end: number }[],
   now: number,
   parked: readonly string[],
@@ -816,6 +817,7 @@ export function riverPool(
 ): { groups: RiverPoolPlanGroup[]; milestones: RiverPoolPlanMilestone[]; parked: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const holder = new Map(plan.flatMap((b) => b.steps.map((s) => [s.id, b.id] as const)));
+  const done = new Set(plan.flatMap((b) => b.steps.flatMap((s) => (s.done ? [s.id] : []))));
   const item = new Map(items.map((i) => [i.id, i]));
   const parkedSet = new Set(parked);
   const open = nodes
@@ -846,6 +848,10 @@ export function riverPool(
       steps: [],
     };
     if (start !== null) g.at = g.at === null ? start : Math.min(g.at, start);
+    const needs = n.dependsOn.flatMap((d) => {
+      const from = done.has(d) ? undefined : (holder.get(d) ?? (inPool.has(d) ? d : undefined));
+      return from ? [{ step: n.id, needs: d, batch: from }] : [];
+    });
     g.steps.push({
       id: n.id,
       title: n.title,
@@ -853,9 +859,8 @@ export function riverPool(
       hours: hoursOf(n),
       owner: isOwnersStep(n),
       ownerKind: n.ownerKind ?? null,
-      dependsOn: [
-        ...new Set(n.dependsOn.flatMap((d) => (holder.has(d) ? [holder.get(d)!] : inPool.has(d) ? [d] : []))),
-      ],
+      dependsOn: [...new Set(needs.map((x) => x.batch))],
+      needs,
     });
     groups.set(b.id, g);
   }

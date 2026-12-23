@@ -272,14 +272,24 @@ for (const queues of [4, 5, 6])
           );
           assert.ok(await evaluate(`${RIVER}.querySelectorAll('.bx-rv-need').length > 0`), `${when}: in their colours`);
         };
-        await all('the plan');
-        if (queues === 4)
+        if (queues === 4) {
+          // As in the approved picture: four fit beside the panel, with what lines have room; else all are drawn.
+          await new Promise((done) => setTimeout(done, 1500));
           assert.ok(
             await evaluate(
               `(() => { const a = ${RIVER}.querySelector('.bx-rv-scroll'); return a.scrollWidth <= a.clientWidth; })()`,
             ),
-            'four queues still fit',
+            'four queues fit',
           );
+          assert.ok(await evaluate(`${RIVER}.querySelectorAll('.bx-rv-need').length > 0`), 'four queues: lines');
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1280,
+            height: 1400,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+        }
+        await all('the plan');
         await evaluate(
           `[...document.querySelectorAll('button')].find((x) => /^What if/i.test(x.textContent.trim())).click()`,
         );

@@ -11,6 +11,8 @@ import type { BoardLander } from './landing-board.ts';
 export interface ReasonWords {
   /** "one|many" pairs of steps. */
   rvWhyWaits: string;
+  /** As rvWhyWaits, for a step in no batch. */
+  rvWhyStepWaits: string;
   rvWhyNeeds: string;
   /** "one|many" more. */
   rvWhyMore: string;
@@ -53,12 +55,12 @@ const TWO_LINES = 84;
 const SHORTEST_TITLE = 12;
 
 /**
- * Why a batch waits on each other batch, by its id: one pair of steps with as much of its title as fits, or as many
+ * Why a batch (or, with no label, a step in no batch) waits on each other batch, by its id: one pair of steps with as much of its title as fits, or as many
  * pairs by their IDs as fit whole, at least one, and the rest counted.
  */
 export function needReasons(
   b: Pick<RiverPlanBatch, 'needs'>,
-  label: string,
+  label: string | null,
   of: (step: string) => { readonly id: string; readonly title: string },
   words: ReasonWords,
 ): Record<string, string> {
@@ -68,11 +70,11 @@ export function needReasons(
     const said = fill(words.rvWhyNeeds, { step: of(n.step).id, needs: needed.id });
     pairs.set(n.batch, [...(pairs.get(n.batch) ?? []), { said, title: needed.title }]);
   }
-  const [one, many] = words.rvWhyWaits.split('|') as [string, string];
+  const [one, many] = (label === null ? words.rvWhyStepWaits : words.rvWhyWaits).split('|') as [string, string];
   return Object.fromEntries(
     [...pairs].map(([batch, on]) => {
       const { said, title } = on[0]!;
-      const waits = (why: string) => fill(on.length > 1 ? many : one, { batch: label, why });
+      const waits = (why: string) => fill(on.length > 1 ? many : one, { batch: label ?? '', why });
       if (on.length > 1) {
         const pairsNamed = (n: number) =>
           waits(
