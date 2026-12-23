@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "B-589-T02",
+  "parent": "B-589",
+  "title": "Failing test first: nerv update --confirm-running FENCE closes a healthy uncertain update",
+  "goal": "The owner closes an uncertain update of a healthy NERV with one command, without stopping it",
+  "status": "planned",
+  "acceptance": [
+    "It acts only on the update that holds the lifecycle under this fence, whose state is uncertain and whose last step is verify:started; every other state, action, fence or step is refused and nothing changes",
+    "It refuses while the handler that ran the update is alive, compared by pid and recorded identity",
+    "It runs the full health check afresh and then the final look of B-589-T01 (definition, registration, runtime, commit, base, same process); only when all pass does it mark the update completed and release the lifecycle, in one transaction that checks digest, fence and nonce again. It never stops, starts or changes NERV",
+    "The receipt keeps that the owner confirmed it, when, and the new health check; a failed check names what differs and leaves the receipt uncertain",
+    "For an update that ended at verify the printed steps name this command first, before the steps that stop NERV or go back to the older version; the help, docs/guides/updates.md and docs/decisions/node-lifecycle.md describe it",
+    "Tests run it through the macOS, Linux and Windows adapters; a security review in a fresh context reads it before it lands"
+  ],
+  "dependsOn": [
+    "B-589-T01"
+  ],
+  "resources": [
+    "src/nerv-update.ts",
+    "src/node-lifecycle-apply.ts",
+    "src/cli-help.ts",
+    "docs/guides/updates.md",
+    "docs/decisions/node-lifecycle.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2524,
+      "train": 2535,
+      "commit": "749cc3bf918ee6d6027bf8f2ccd935aedaf5e4a6"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2524,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-530",
-  "kind": "bug",
-  "title": "The test of a link in a job's object folder fails when a commit's hash starts with ab",
-  "priority": "P3",
-  "opened": "2026-12-22",
-  "reviewed": "2026-12-22"
-}

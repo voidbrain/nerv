@@ -4,7 +4,7 @@
   "parent": "B-582",
   "title": "Failing tests first, then a job stopped by its limit keeps its work and the queue goes on",
   "goal": "Failing tests first, then a job stopped by its limit keeps its work and the queue goes on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The job says 'Stopped: it reached its limit' in one line, with its real tokens and cost; its work stays on its branch; the step does not start again by itself and the queue goes on with the next one."
   ],
@@ -16,6 +16,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2511,
+      "train": 2535,
+      "commit": "5e90c8729ffebc104468066f2accdd4f643a7e45"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,7 +39,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2511,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
