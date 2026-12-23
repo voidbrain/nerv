@@ -10,6 +10,8 @@ export const PILOT_TABS: readonly PilotTab[] = ['prototype', 'test', 'production
 export interface PilotRow {
   id: string;
   name: string;
+  /** '' while it has none. */
+  secondName: string;
   /** Domain, model, and "pinned" when the owner pinned it. */
   line: string;
   badge: string;
@@ -43,6 +45,11 @@ const WORDS = {
     genericBadge: 'GENERIC',
     genericLine: (model: string) => `anything no specialist covers · ${model || 'off'}`,
     pinned: 'pinned',
+    editNames: 'Edit names',
+    callName: 'Call name',
+    secondName: 'Second name',
+    apply: 'Apply',
+    close: 'Close',
     thinking: 'THINKING',
     noneHere: 'No pilot at this stage.',
     none: 'No specialists yet. Add one: nerv pilots add ID --name … --domain … --keywords … --model …',
@@ -72,6 +79,11 @@ const WORDS = {
     genericBadge: 'GENERICO',
     genericLine: (model: string) => `tutto ciò che nessuno specialista copre · ${model || 'spento'}`,
     pinned: 'fissato',
+    editNames: 'Modifica i nomi',
+    callName: 'Nome di chiamata',
+    secondName: 'Secondo nome',
+    apply: 'Applica',
+    close: 'Chiudi',
     thinking: 'PENSA',
     noneHere: 'Nessun pilota in questa fase.',
     none: 'Nessuno specialista per ora. Aggiungine uno: nerv pilots add ID --name … --domain … --keywords … --model …',
@@ -127,6 +139,7 @@ export function pilotsView(pilotsBody: unknown, thinkingBody: unknown, language:
     rows[tab].push({
       id: str(p.id),
       name: str(p.name),
+      secondName: str(p.secondName),
       line: [str(p.domain), str(p.model), p.pinned ? w.pinned : ''].filter(Boolean).join(' · '),
       badge: w.badges[tab],
       thinking: thinkingFor(thinking, str(p.name), roster),
@@ -138,6 +151,16 @@ export function pilotsView(pilotsBody: unknown, thinkingBody: unknown, language:
     rows,
     empty: !pilots.length,
   };
+}
+
+/** What changed in a pilot's names, as PATCH /api/pilots/<id> takes it; null when nothing did or a name does not fit. */
+export function namePatch(pilot: PilotRow, name: string, secondName: string): Record<string, string> | null {
+  const next = { name: name.trim(), secondName: secondName.trim() };
+  if (!next.name || next.name.length > 40 || next.secondName.length > 40) return null;
+  const patch: Record<string, string> = {};
+  if (next.name !== pilot.name) patch.name = next.name;
+  if (next.secondName !== pilot.secondName) patch.secondName = next.secondName;
+  return Object.keys(patch).length ? patch : null;
 }
 
 /** "12 s", or "3 min 4 s", from the start to now. */

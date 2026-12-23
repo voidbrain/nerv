@@ -42,6 +42,7 @@ import { PilotsPanel } from '../pilots-panel.ts';
 import { ToolsPanel } from '../tools-panel.ts';
 import { LilithPanel } from '../lilith-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
+import { EvaCagesPanel } from '../eva-cages-panel.ts';
 import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
@@ -50,7 +51,7 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveFlow', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveFlow', 'moveBases'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -108,6 +109,7 @@ const ACCENT_KEY = {
     ModulesPanel,
     LilithPanel,
     BasesPanel,
+    EvaCagesPanel,
     BaseSwitcher,
     UpdatePrompt,
     UsageRings,
@@ -306,6 +308,7 @@ const ACCENT_KEY = {
         <nerv-models-panel />
         <nerv-usage-panel />
         <nerv-modules-panel />
+        <nerv-eva-cages-panel />
         <nerv-pilots-panel />
         <nerv-tools-panel />
         <nerv-skills-panel />
