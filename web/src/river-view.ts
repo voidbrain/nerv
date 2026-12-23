@@ -2226,13 +2226,21 @@ export class RiverView {
     const held = this.store.controls().some((c) => c.queue === h.queue);
     return (h.state === 'paused' || h.state === 'stopped') && !held && this.store.controlsRead() !== false;
   }
-  /** B-602: that the queue waits for the owner's approval, or that NERV has yet to ask for it; null when neither. */
+  /**
+   * B-602: that the queue waits for the owner's approval, or that NERV has yet to ask for it, while its health names no
+   * cause; one it names is said by the queue's head (B-545: no card repeats it) or by its running batch.
+   */
   private approvalWait(queue: number): string | null {
     if (this.store.controls().some((c) => c.queue === queue)) return null;
-    const causes = this.health().get(queue)?.causes ?? [];
+    if (
+      this.health()
+        .get(queue)
+        ?.causes.some((c) => c !== 'other')
+    )
+      return null;
     const approval = this.served().find((b) => b.queue === queue)?.approval;
-    if (causes.includes('card') || approval === 'waits') return this.t().rvHealthApproval;
-    return approval === 'next' && causes.every((c) => c === 'other') ? APPROVAL_NEXT[this.language()] : null;
+    if (!approval) return null;
+    return approval === 'waits' ? this.t().rvHealthApproval : APPROVAL_NEXT[this.language()];
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
   private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
