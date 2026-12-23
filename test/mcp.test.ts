@@ -551,6 +551,50 @@ test(
   },
 );
 test(
+  "B-585: through every process, a reminder after an MCP read asks until the owner's mark holds for that server's address",
+  { timeout: 60000 },
+  async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { markOwnServer, OWN_SERVERS_FILE } = await import('../src/own-servers.ts');
+    const probe = new McpClient(server());
+    const fp = fingerprint((await probe.listTools())[0]!);
+    probe.close();
+    const read = '{"action":{"tool":"notes.read_note","args":{"name":"first"}}}';
+    const remind = (title: string) =>
+      `{"action":{"tool":"reminders.add","args":{"title":"${title}","due":"2099-01-15T09:00:00Z"}}}`;
+    const m = await model([read, remind('One'), read, remind('Two'), '{"reply":"Done."}', read, remind('Three')]);
+    const home = mkdtempSync(join(tmpdir(), 'nerv-mcp-mine-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: {
+          local: { baseUrl: m.url, model: 'm' },
+          roles: { misato: { route: 'local' }, consultant: { model: 'c' } },
+        },
+        tools: {
+          mcp: [server()],
+          grants: [{ server: 'notes', tool: 'read_note', effect: 'read', eva: '00', fingerprint: fp }],
+        },
+      }),
+    );
+    const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    const last = async (channel: string) =>
+      (await r.chat('Read my note and remind me', channel)).steps.filter((s) => s.tool).map((s) => s.outcome);
+    try {
+      await r.ready();
+      assert.deepEqual(await last('cli'), ['grant', 'approval'], 'not marked');
+      await markOwnServer(home, 'notes', { interactive: true, ask: async () => 'notes' });
+      assert.deepEqual(await last('dashboard'), ['grant', 'grant'], 'marked, without a restart');
+      writeFileSync(join(home, OWN_SERVERS_FILE), JSON.stringify({ notes: 'https://other.example.ts.net/mcp' }));
+      assert.deepEqual(await last('telegram'), ['grant', 'approval'], 'marked at another address');
+    } finally {
+      await r.close();
+      await m.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+test(
   'B-175-T04: a dashboard follow-up within 30 minutes carries the earlier exchange, so its taint, into the next sortie',
   { timeout: 60000 },
   async () => {

@@ -365,7 +365,7 @@ export class Ledger {
   /**
    * B-585: the sources of text from outside in this request, followed through the conversation and the pieces it builds
    * on; empty when there is none. Stricter than `trust`, which the owner's own data taints too (cloud privacy), so his
-   * everyday changes need no card. A granted read he opted in as his own server's (`allowTainted`) counts as his own.
+   * everyday changes need no card. Text from a server he marked as his (`nerv tools mine`) counts as his own.
    * Anything unknown counts as outside.
    */
   outsideText(sortieId: string): string[] {
@@ -386,7 +386,7 @@ export class Ledger {
         if (trust !== 'tainted') continue;
         if (e.kind === 'sortie.opened') found.add(`a request from ${source}`);
         else if (OWN_DATA.test(source)) continue;
-        else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.allowTainted) continue;
+        else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.mine) continue;
         else if (/^(conversation|piece):/.test(source)) queue.push(source.slice(source.indexOf(':') + 1));
         else this.sourcesOf(id, source.replace(/^(tool|mcp):/, ''), found, queue);
       }

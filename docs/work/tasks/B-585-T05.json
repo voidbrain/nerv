@@ -2,21 +2,31 @@
   "version": 1,
   "id": "B-585-T05",
   "parent": "B-585",
-  "title": "The day's summary leaves out conversations that held text from outside",
-  "goal": "A mail's or a page's words, also in other words, do not reach a later conversation through the summary",
+  "title": "The day's summary keeps its mark: a change after recalling a mail's or page's words asks for a card",
+  "goal": "What a mail, a web page or an unmarked server said does not come back on another day without its mark",
   "status": "planned",
   "acceptance": [
-    "As the owner chooses in B-585-T04; written here for the recommended way",
-    "A failing test first: nothing of such a conversation (request, answer, result) is in what the model that writes the summary is given; with an invented model that says the mail's content in other words, a conversation the next day does not know it",
-    "A conversation with only the owner's own data stays in the summary; the summary says how many conversations were left out",
-    "Summaries written before the change are not touched; docs/guides/memory-and-chat.md says what is left out"
+    "As the owner chose in B-585-T04: such conversations stay in the summary, marked; a recall of the marked part makes every change in that conversation wait for a card. Servers he marked as his (nerv tools mine) do not count as outside",
+    "Two summaries for a day that has both: one written only from his own conversations, one only from those with outside text, each marked by the code and never by the model; a recall of only his own part asks nothing. One model call more on such a day",
+    "The card says why in plain words: which day's summary, and that it holds text from a mail, a web page or another server, by name where known",
+    "Failing tests first, each with an invented model that says the mail in other words. The mark survives: a later conversation that recalled the summary and the summary written from it; forgetting and restoring; an edit, if summaries ever get one; memory.recall and any search that returns the text; the copy to another base and that base's answer to this one",
+    "A recalled summary without the new mark (written before this change): the same rule over the requests of its period, looked up when it is recalled; when those requests are not all found, it counts as outside. Nothing old is rewritten",
+    "An answer from a base with an older version, which sends no mark: a recalled summary in it counts as outside, a saved fact does not",
+    "Saved facts stay his own data (B-585 record); the two messages for a print whose approval ends or was used get one small test: they say to start a new conversation",
+    "docs/guides/memory-and-chat.md says which recalled summaries ask, and why"
   ],
   "dependsOn": [
-    "B-585-T04"
+    "B-585-T04",
+    "B-585-T03"
   ],
   "resources": [
     "src/runtime-instrumentality.ts",
+    "src/memory.ts",
     "src/ledger.ts",
+    "src/outside-text.ts",
+    "src/nervous-process.ts",
+    "src/coordinator-snapshot.ts",
+    "src/coordinator-replication.ts",
     "test/**",
     "docs/**"
   ],
@@ -31,11 +41,11 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed, from the code: two summaries a day, the mark in recall and in the copy to another base, and the tests. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 3
   },
   "category": "code",
   "prs": [],

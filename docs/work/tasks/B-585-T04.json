@@ -2,12 +2,13 @@
   "version": 1,
   "id": "B-585-T04",
   "parent": "B-585",
-  "title": "Owner: may conversations with a mail or a web page be left out of the day's summary?",
+  "title": "Owner: what becomes of conversations with a mail or a web page in the day's summary?",
   "goal": "Text from outside does not come back on another day without its mark",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "docs/work/records/B-585.md, \"proposal: the day's summary and saved facts\": three ways, with what each costs in cards",
-    "The question: leave such conversations out of the summary (recommended, no new card), keep them with their mark (a card whenever such a summary is recalled), or leave it as it is?"
+    "The question: keep them in the summary with their mark (a card for each change whenever such a summary is recalled), leave them out, or leave it as it is? Decided 2026-12-23: keep them, marked",
+    "Decided by the owner on 2026-12-23, passed on by the coordinator: such conversations go into the day's summary with a mark; when such a summary is recalled, every change in that conversation needs a card; servers marked as his do not count as outside"
   ],
   "dependsOn": [
     "B-585-T03"
@@ -27,17 +28,15 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-23. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Answered by the owner in chat on 2026-12-23; owner time not measured.",
     "reviewed": "2026-12-23",
     "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "decision"
+    "ownerHours": 0
   },
   "category": "owner-check",
   "prs": [],
   "areas": [
     "security"
-  ],
-  "ownerLink": "docs/work/records/B-585.md"
+  ]
 }

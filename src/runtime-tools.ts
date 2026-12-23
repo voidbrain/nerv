@@ -1,3 +1,4 @@
+import { ownServers } from './own-servers.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderMarkdown } from './coding-job-view.ts';
@@ -129,7 +130,9 @@ export async function loadExternalTools(options: {
   const switchedOff = (tools?.grants ?? [])
     .filter((g) => off.includes(g.server))
     .map((g) => ({ name: toolName(g.server, g.tool), why: `its module is off: nerv modules on ${g.server}` }));
-  const key = off.join(',');
+  // B-585: a server marked as the owner's says so on the Tools panel at once.
+  const mine = options.home && tools ? ownServers(options.home, tools.mcp) : new Set<string>();
+  const key = `${off.join(',')}|${[...mine].join(',')}`;
   if (!grants.length) return { value: { docs: [], byName: new Map(), suspended: switchedOff }, cache: options.cache };
   if (!options.force && options.cache && options.cache.off === key && Date.now() - options.cache.at < 60_000) {
     return { value: options.cache.value, cache: options.cache };
@@ -157,6 +160,7 @@ export async function loadExternalTools(options: {
       fingerprint: g.fingerprint,
       eva: g.eva,
       ...(g.allowTainted ? { allowTainted: true as const } : {}),
+      ...(mine.has(g.server) ? { mine: true as const } : {}),
     });
     value.docs.push({
       name,

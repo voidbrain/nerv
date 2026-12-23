@@ -17,6 +17,8 @@ export interface Tool {
   /** F-021: the EVA class an MCP tool was granted for (B-025). */ eva?: Executor;
   /** B-175 stage 2: the owner lets this granted read run at its EVA class in a tainted conversation. */
   allowTainted?: true;
+  /** B-585: the server is marked as the owner's own (src/own-servers.ts): its text asks no card for a change inside NERV. */
+  mine?: true;
   /** B-163-T04: its result carries data from outside (mail, a page, screen text), so it taints the sortie it runs in. */
   outside?: true;
 }
