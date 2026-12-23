@@ -1,0 +1,575 @@
+{
+  "version": 1,
+  "kind": "page",
+  "id": "host-usage",
+  "title": "Host usage panel",
+  "description": "NERV Dashboard, right column above Models: what this Mac is using and which local models are in memory. All values are invented. Below the panel: the same panel in its other states.",
+  "parts": [
+    {
+      "id": "mac",
+      "part": "bx-card",
+      "inputs": {
+        "heading": "This Mac"
+      },
+      "children": [
+        {
+          "id": "cpu",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "CPU",
+            "status": "38 %",
+            "detail": "Load 4.6 on 12 cores",
+            "tone": "ok"
+          }
+        },
+        {
+          "id": "cpu-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "CPU",
+            "value": 38,
+            "threshold": 90,
+            "tone": "ok",
+            "valueText": "38 %"
+          }
+        },
+        {
+          "id": "cpu-trend",
+          "part": "bx-sparkline",
+          "inputs": {
+            "label": "CPU, last 5 minutes",
+            "values": [
+              42,
+              45,
+              40,
+              47,
+              53,
+              40,
+              27,
+              31,
+              31,
+              20,
+              22,
+              39,
+              44,
+              39,
+              46,
+              54,
+              44,
+              30,
+              32,
+              33,
+              21,
+              20,
+              35,
+              42,
+              37,
+              44,
+              55,
+              47,
+              32,
+              33,
+              35,
+              22,
+              18,
+              32,
+              40,
+              35,
+              42,
+              54,
+              49,
+              35,
+              35,
+              37,
+              24,
+              17,
+              29,
+              38,
+              34,
+              39
+            ],
+            "min": 0,
+            "max": 100,
+            "height": 20,
+            "fill": true
+          }
+        },
+        {
+          "id": "gpu",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "GPU",
+            "status": "64 %",
+            "detail": "Holds 28.3 GB of the memory",
+            "tone": "ok"
+          }
+        },
+        {
+          "id": "gpu-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "GPU",
+            "value": 64,
+            "threshold": 90,
+            "tone": "ok",
+            "valueText": "64 %"
+          }
+        },
+        {
+          "id": "gpu-trend",
+          "part": "bx-sparkline",
+          "inputs": {
+            "label": "GPU, last 5 minutes",
+            "values": [
+              68,
+              69,
+              58,
+              71,
+              89,
+              77,
+              66,
+              79,
+              82,
+              60,
+              52,
+              64,
+              56,
+              34,
+              37,
+              50,
+              39,
+              28,
+              45,
+              58,
+              47,
+              48,
+              72,
+              78,
+              64,
+              71,
+              89,
+              80,
+              63,
+              72,
+              78,
+              57,
+              44,
+              55,
+              53,
+              32,
+              31,
+              49,
+              44,
+              31,
+              46,
+              65,
+              57,
+              53,
+              75,
+              84,
+              70,
+              70
+            ],
+            "min": 0,
+            "max": 100,
+            "height": 20,
+            "fill": true
+          }
+        },
+        {
+          "id": "memory",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "Memory",
+            "status": "87 % · high",
+            "detail": "31.2 of 36 GB · pressure high · swap 7.3 GB",
+            "tone": "warn"
+          }
+        },
+        {
+          "id": "memory-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "Memory",
+            "value": 87,
+            "threshold": 90,
+            "tone": "warn",
+            "valueText": "87 % · high"
+          }
+        },
+        {
+          "id": "memory-trend",
+          "part": "bx-sparkline",
+          "inputs": {
+            "label": "Memory, last 5 minutes",
+            "values": [
+              86,
+              86,
+              83,
+              86,
+              89,
+              87,
+              85,
+              89,
+              90,
+              87,
+              86,
+              89,
+              88,
+              84,
+              85,
+              87,
+              84,
+              81,
+              83,
+              84,
+              80,
+              78,
+              82,
+              82,
+              78,
+              79,
+              83,
+              81,
+              79,
+              82,
+              85,
+              83,
+              82,
+              87,
+              88,
+              85,
+              86,
+              90,
+              89,
+              86,
+              88,
+              90,
+              87,
+              85,
+              87,
+              88,
+              83,
+              82
+            ],
+            "min": 0,
+            "max": 100,
+            "height": 20,
+            "fill": true
+          }
+        },
+        {
+          "id": "disk",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "Disk",
+            "status": "95 % · almost full",
+            "detail": "48 of 995 GB free",
+            "tone": "danger"
+          }
+        },
+        {
+          "id": "disk-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "Disk",
+            "value": 95,
+            "threshold": 90,
+            "tone": "danger",
+            "valueText": "95 % · almost full"
+          }
+        },
+        {
+          "id": "models",
+          "part": "bx-card",
+          "inputs": {
+            "heading": "Local models in memory",
+            "headingLevel": 3,
+            "quiet": true
+          },
+          "children": [
+            {
+              "id": "model-chat",
+              "part": "bx-status-row",
+              "inputs": {
+                "label": "gemma4:12b",
+                "status": "8.9 GB",
+                "detail": "Unloads at 12:41 · NERV used it last, for a chat with Misato",
+                "tone": "neutral"
+              }
+            },
+            {
+              "id": "model-other",
+              "part": "bx-status-row",
+              "inputs": {
+                "label": "qwen3-coder:30b",
+                "status": "19.4 GB",
+                "detail": "Unloads at 12:28 · loaded by another program · memory is tight: this model holds over half of it",
+                "tone": "warn"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "state-none",
+      "part": "bx-card",
+      "inputs": {
+        "heading": "State: nothing loaded"
+      },
+      "children": [
+        {
+          "id": "none",
+          "part": "bx-card",
+          "inputs": {
+            "heading": "Local models in memory",
+            "headingLevel": 3,
+            "quiet": true
+          },
+          "children": [
+            {
+              "id": "none-text",
+              "part": "bx-empty-state",
+              "inputs": {
+                "title": "No local model in memory"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "state-off",
+      "part": "bx-card",
+      "inputs": {
+        "heading": "State: Ollama is off"
+      },
+      "children": [
+        {
+          "id": "off",
+          "part": "bx-card",
+          "inputs": {
+            "heading": "Local models in memory",
+            "headingLevel": 3,
+            "quiet": true
+          },
+          "children": [
+            {
+              "id": "off-text",
+              "part": "bx-empty-state",
+              "inputs": {
+                "title": "Ollama is not running",
+                "hint": "No local model can be in memory."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "state-base",
+      "part": "bx-card",
+      "inputs": {
+        "heading": "State: a second base, last seen 4 min ago"
+      },
+      "children": [
+        {
+          "id": "base-cpu",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "CPU",
+            "status": "12 %",
+            "detail": "Load 0.4 on 4 cores",
+            "tone": "ok"
+          }
+        },
+        {
+          "id": "base-cpu-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "CPU",
+            "value": 12,
+            "threshold": 90,
+            "tone": "ok",
+            "valueText": "12 %"
+          }
+        },
+        {
+          "id": "base-cpu-trend",
+          "part": "bx-sparkline",
+          "inputs": {
+            "label": "CPU, last 5 minutes",
+            "values": [
+              15,
+              16,
+              14,
+              16,
+              19,
+              14,
+              8,
+              10,
+              10,
+              5,
+              6,
+              13,
+              15,
+              13,
+              16,
+              20,
+              15,
+              9,
+              10,
+              11,
+              6,
+              5,
+              12,
+              14,
+              13,
+              15,
+              20,
+              16,
+              11,
+              11,
+              11,
+              6,
+              5,
+              10,
+              14,
+              12,
+              14,
+              20,
+              18,
+              12,
+              12,
+              12,
+              7,
+              4,
+              9,
+              13,
+              11,
+              13
+            ],
+            "min": 0,
+            "max": 100,
+            "height": 20,
+            "fill": true
+          }
+        },
+        {
+          "id": "base-gpu",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "GPU",
+            "status": "not available",
+            "detail": "This base has no GPU",
+            "tone": "neutral"
+          }
+        },
+        {
+          "id": "base-memory",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "Memory",
+            "status": "41 %",
+            "detail": "3.3 of 8 GB",
+            "tone": "ok"
+          }
+        },
+        {
+          "id": "base-memory-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "Memory",
+            "value": 41,
+            "threshold": 90,
+            "tone": "ok",
+            "valueText": "41 %"
+          }
+        },
+        {
+          "id": "base-memory-trend",
+          "part": "bx-sparkline",
+          "inputs": {
+            "label": "Memory, last 5 minutes",
+            "values": [
+              43,
+              43,
+              42,
+              44,
+              45,
+              42,
+              39,
+              40,
+              40,
+              37,
+              38,
+              42,
+              43,
+              42,
+              43,
+              46,
+              43,
+              39,
+              40,
+              40,
+              37,
+              37,
+              41,
+              42,
+              41,
+              43,
+              46,
+              44,
+              40,
+              40,
+              41,
+              38,
+              37,
+              40,
+              42,
+              41,
+              42,
+              46,
+              44,
+              41,
+              41,
+              41,
+              38,
+              36,
+              39,
+              41,
+              40,
+              42
+            ],
+            "min": 0,
+            "max": 100,
+            "height": 20,
+            "fill": true
+          }
+        },
+        {
+          "id": "base-disk",
+          "part": "bx-status-row",
+          "inputs": {
+            "label": "Disk",
+            "status": "22 %",
+            "detail": "91 of 117 GB free",
+            "tone": "ok"
+          }
+        },
+        {
+          "id": "base-disk-meter",
+          "part": "bx-meter",
+          "inputs": {
+            "label": "Disk",
+            "value": 22,
+            "threshold": 90,
+            "tone": "ok",
+            "valueText": "22 %"
+          }
+        }
+      ]
+    }
+  ]
+}

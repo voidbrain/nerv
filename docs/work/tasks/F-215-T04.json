@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-215-T04",
+  "parent": "F-215",
+  "title": "Local models in memory, shown under the host usage panel",
+  "goal": "The owner sees whether a local model is in memory, which one and why",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"can we see in nerv if / what local models running? we already have a mac stats panel\"",
+    "One line per loaded model, from Ollama's /api/ps on each host that has it: name, memory it holds, 'Unloads at 12:41', and what NERV last used it for; otherwise 'loaded by another program'. Nothing loaded: 'No local model in memory'. Ollama off: 'Ollama is not running', no error. LM Studio only if it can be read as cheaply",
+    "Read only while the panel is visible, as F-215-T03 says; it never loads a model or keeps one alive: a test shows that only /api/ps is called",
+    "When memory pressure is warn or critical and a model holds much of the memory, its line says so in words",
+    "Proposal, not part of this step: an Unload button on each line, for the owner to decide"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

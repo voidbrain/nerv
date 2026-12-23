@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "A Dashboard panel with one row per host (the Mac first, then each base by name): CPU, GPU, memory and each disk volume on 🧱 Bricks bx-usage-meter with a sparkline of the last 5 minutes (kept in the browser, at most 150 samples a metric); 'not available' with the reason (e.g. 'needs sudo', 'no GPU') where a value is missing; Italian and English strings",
-    "Refreshes every 2–5 s only while the panel is visible (IntersectionObserver plus document.visibilityState); a hidden page or a scrolled-away panel makes no request; a test across GET /api/host-usage and the component, and a screenshot of the panel in the dark and light themes"
+    "Refreshes every 2–5 s only while the panel is visible (IntersectionObserver plus document.visibilityState); a hidden page or a scrolled-away panel makes no request; a test across GET /api/host-usage and the component, and a screenshot of the panel in the dark and light themes",
+    "2026-12-23, 2026-12-23: mock drafted in 🗿 Clay, waiting for the owner's OK: docs/design/F-215/host-usage.page.json with its brief.md, made through Clay's MCP server, invented values. Place agreed: right column, directly above Models, in every theme. The panel is built after that OK, bricks:F-057-T02 first"
   ],
   "dependsOn": [
     "F-215-T01",
