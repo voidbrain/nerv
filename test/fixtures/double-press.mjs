@@ -1,42 +1,25 @@
 // @ts-check
 // B-599: a decision takes one card. After the first press the next card moves into the place of the one that is gone, so
 // a second press meant for the first must not decide it. In Chrome against the real service (run `npm run build`
-// first), on /full and on the old dashboard: mouse, touch, the keys a and r, a slow refresh and a failed one. Neutral invented data.
+// first): mouse, touch, the keys a and r, a slow refresh and a failed one. Each page has a test file of its own
+// (test/double-press-*.browser.mjs), so that each runs in another browser group. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Store } from '../src/store.ts';
-import { makeServer } from '../src/server.ts';
-import { browser } from './fixtures/browser.mjs';
+import { Store } from '../../src/store.ts';
+import { makeServer } from '../../src/server.ts';
+import { browser } from './browser.mjs';
 
 const GAPS = [162, 200, 301, 451];
 const pause = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 
-for (const { name, path, cards, approve, reject } of [
-  {
-    name: '/full',
-    path: '/full',
-    cards: 'nerv-needs-panel [data-card]',
-    approve: '[aria-keyshortcuts=a]',
-    reject: '[aria-keyshortcuts=r]',
-  },
-  {
-    name: 'Home',
-    path: '/',
-    cards: 'nerv-home-needs [data-card]',
-    approve: '.approve button',
-    reject: '.reject button',
-  },
-  {
-    name: 'the old dashboard',
-    path: '/dashboard/',
-    cards: '#needs-list [data-card]',
-    approve: '[data-d=approve]',
-    reject: '[data-d=reject]',
-  },
-])
+/**
+ * The test on one page: where its cards are, and the buttons on each.
+ * @param {{ name: string, path: string, cards: string, approve: string, reject: string }} page
+ */
+export const doublePress = ({ name, path, cards, approve, reject }) =>
   test(`B-599: a double press decides one card on ${name}`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-double-press-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -75,8 +58,11 @@ for (const { name, path, cards, approve, reject } of [
               args: { title: 'Neutral ' + title, due: '2099-01-01T08:00:00Z' },
               stage: 'prototype',
             });
+          // By id: the cards of the case before can look the same and still be on the page.
+          const ids = (await store.approvals(20)).map((a) => /** @type {{ id: string }} */ (a).id);
+          assert.equal(ids.length, 3);
           await until(
-            `(() => { const c = [...document.querySelectorAll('${cards}')]; return c.length === 3 && c[0].textContent.includes('Neutral one'); })()`,
+            `(() => { const c = [...document.querySelectorAll('${cards}')]; return c.length === 3 && c.every((e) => ${JSON.stringify(ids)}.includes(e.dataset.card)) && c[0].textContent.includes('Neutral one'); })()`,
             20000,
           );
           await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);

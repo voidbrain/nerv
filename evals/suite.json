@@ -472,7 +472,6 @@
         "test/workshop-keep-time.browser.mjs",
         "test/area-edit.browser.mjs",
         "test/needs-panel.browser.mjs",
-        "test/double-press.browser.mjs",
         "test/workshop-runner.browser.mjs",
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
@@ -571,37 +570,40 @@
     {
       "id": "browser-workshop-r",
       "files": [
-        "test/job-changes.browser.mjs"
+        "test/job-changes.browser.mjs",
+        "test/double-press-full.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-s",
       "files": [
-        "test/job-changes-explain.browser.mjs"
+        "test/job-changes-explain.browser.mjs",
+        "test/double-press-old.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-t",
       "files": [
         "test/job-page.browser.mjs",
-        "test/misato-follows.browser.mjs"
+        "test/misato-follows.browser.mjs",
+        "test/double-press-home.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "workshop-turn",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "script-plans",
