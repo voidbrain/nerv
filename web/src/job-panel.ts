@@ -91,6 +91,9 @@ const AGAIN_MS = 3000;
     }
     @if (open() && !j.external) {
       <div class="body" [id]="bodyId()">
+        @if (refused()) {
+          <p class="meta" role="status" data-testid="cj-refused">{{ t().jpRefused }}</p>
+        }
         <bx-timeline-ticks [label]="actionsLabel()" [labels]="words()" [actions]="rows()" (picked)="reveal($event)" />
         <bx-tabs [label]="name()" [tabs]="tabs()" [(selected)]="tab">
           <ng-template bxTabPanel="actions">
@@ -104,7 +107,7 @@ const AGAIN_MS = 3000;
                 <bx-timeline [label]="actionsLabel()" [labels]="words()" [follow]="j.state === 'running'" [actions]="rows()">
                   <ng-template bxTimelineDetail let-row><pre class="out">{{ detail(row.id) }}</pre></ng-template>
                 </bx-timeline>
-              } @else {
+              } @else if (!refused()) {
                 <p class="meta">{{ ended() ? t().jpNoActions : t().jpWaiting }}</p>
               }
             }
@@ -387,6 +390,8 @@ export class JobPanel {
   protected readonly text = signal('');
   protected readonly truncated = signal(false);
   protected readonly ended = signal(false);
+  /** The service or the network did not give the job's stream: asked again until it does. */
+  protected readonly refused = signal(false);
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
   protected readonly rows = computed(() => jobRows(this.actions(), this.language.lang()));
@@ -395,6 +400,8 @@ export class JobPanel {
   );
   private readonly timeline = viewChild(BxTimeline);
   private stream: AbortController | null = null;
+  /** Where the output goes on after a break. */
+  private offset = 0;
 
   constructor() {
     const id = computed(() => this.job().jobId);
@@ -405,6 +412,7 @@ export class JobPanel {
       untracked(() => {
         this.stream?.abort();
         if (on) void this.follow(jobId);
+        else this.actNote.set('');
       });
     });
     inject(DestroyRef).onDestroy(() => this.stream?.abort());
@@ -487,12 +495,17 @@ export class JobPanel {
     const { signal } = controller;
     this.stream = controller;
     this.ended.set(false);
+    this.refused.set(false);
+    this.text.set('');
+    this.offset = 0;
+    this.truncated.set(false);
+    this.actions.set([]);
     void this.readView(signal);
     while (!signal.aborted && !this.ended()) {
       try {
         await this.readStream(jobId, signal);
       } catch {
-        /* The network or the service: asked again below. */
+        if (!signal.aborted) this.refused.set(true);
       }
       if (!signal.aborted && !this.ended()) await new Promise((done) => setTimeout(done, AGAIN_MS));
     }
@@ -500,16 +513,14 @@ export class JobPanel {
   }
 
   private async readStream(jobId: string, signal: AbortSignal): Promise<void> {
-    const response = await fetch(`/api/coding/jobs/${encodeURIComponent(jobId)}/output`, {
+    const response = await fetch(`/api/coding/jobs/${encodeURIComponent(jobId)}/output?after=${this.offset}`, {
       headers: { Authorization: 'Bearer ' + this.session.token(), ...SW_BYPASS },
       signal,
     });
     // A job the service no longer keeps has nothing more to say.
     if (response.status === 404) this.ended.set(true);
+    this.refused.set(!response.ok && response.status !== 404);
     if (!response.ok || !response.body) return;
-    this.text.set('');
-    this.truncated.set(false);
-    this.actions.set([]);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let pending = '';
@@ -522,6 +533,7 @@ export class JobPanel {
         if (e.event === 'output') {
           const out = e.data as OutputRead;
           this.text.update((s) => s + out.text);
+          this.offset = out.offset;
           if (out.truncated) this.truncated.set(true);
         } else if (e.event === 'actions') this.onActions(e.data as JobActionsRead);
         else if (e.event === 'end') this.ended.set(true);

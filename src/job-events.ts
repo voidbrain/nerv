@@ -211,11 +211,13 @@ export class JobEventParser {
     const tail = redactOutput(output).slice(-TAIL);
     const file = this.inside(str(call.input.file_path) || str(call.input.path));
     const files = file ? [file] : undefined;
-    // A search: where it looked, unless that is the whole folder, and the count claude's Grep says itself.
+    // A search: where it looked, unless that is the whole folder, and the count claude's Grep says itself: its first
+    // words, its last line, or all it says. Between them stand the files' own words.
     const where = file && `${file}/` !== this.folder ? file : str(call.input.glob);
-    const found = /^Found (\d+) files?\b|^Found \d+ total occurrences? across (\d+) files?\b|^No files found/m.exec(
-      output,
-    );
+    const found =
+      /^Found (\d+) files?\b|\nFound \d+ total occurrences? across (\d+) files?\.?\s*$|^No files found\s*$/.exec(
+        output,
+      );
     switch (call.name) {
       case 'Read':
         return { ...base, kind: 'read', title: `Read ${file}`, details: { files }, foldKey: `read:${file}` };
