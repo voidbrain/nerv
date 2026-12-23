@@ -792,7 +792,7 @@ export class Store {
       home: this.home,
       ledger: this.ledger,
       grants: () => this.queues().grants,
-      lanes: this.lanes,
+      lanes: () => this.lanes,
       active: () => this.hasCoordinatorAuthority(),
       workerCard: (approvalId) => !!this.workerJobs.approval(approvalId),
       tell: (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),

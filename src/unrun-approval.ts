@@ -41,7 +41,8 @@ export interface UnrunHost {
   readonly db: DatabaseSync;
   readonly home?: string;
   readonly ledger: Ledger;
-  readonly lanes: Lanes;
+  /** Read only when a lane's card is taken back: the first read creates the lanes table (B-444-T11). */
+  lanes(): Lanes;
   grants(): QueueGrants;
   /** This base is the main one now. */
   active(): boolean;
@@ -67,7 +68,7 @@ function takeBack(
   if (!host.ledger.revokeUnrun(r.actionId)) return null;
   const text = unrunText(r.title, r.tool, r.sortieId, ownerLanguage(host.home));
   host.ledger.finished(r.sortieId, r.actionId, r.tool, { error: text });
-  if (r.tool === 'lane.approve') host.lanes.releaseCard(String(r.args.laneId));
+  if (r.tool === 'lane.approve') host.lanes().releaseCard(String(r.args.laneId));
   return text;
 }
 

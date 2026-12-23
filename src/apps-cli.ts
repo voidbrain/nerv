@@ -7,6 +7,7 @@ import {
   checkRoom,
   checkSite,
   inspectApp,
+  isIdleTime,
   logApp,
   readApps,
   writeApps,
@@ -31,7 +32,8 @@ export interface AppsTerminal {
   nervPorts: () => number[];
   probes: Probes;
 }
-const USAGE = 'Usage: apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps remove ID';
+const USAGE =
+  'Usage: apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps idle ID MINUTES|always | apps remove ID';
 
 export function appsTerminal(home: string): AppsTerminal {
   return {
@@ -150,6 +152,20 @@ async function addSite(io: AppsTerminal, id: string, rest: string[]): Promise<vo
   if (await confirmed(io, id)) save(io, readApps(io.place.home), site);
 }
 
+/** F-265-T06: how long an on-demand app may stay unused; the card has no control for it. */
+function setIdle(io: AppsTerminal, id: string, time: string): void {
+  if (time !== 'always' && !(/^[1-9]\d*$/.test(time) && isIdleTime(Number(time))))
+    throw new Error('Give the minutes without use, 3 to 1440, or always.');
+  const apps = readApps(io.place.home);
+  const entry = apps.get(id);
+  if (entry?.kind !== 'mac') throw new Error(`No app ${id} on this Mac: nerv apps lists them.`);
+  if (time !== 'always' && entry.app.runs === 'always')
+    throw new Error(`${entry.app.name} is always on: macOS starts it at every login, so NERV does not stop it.`);
+  writeApps(io.place.home, apps.set(id, { ...entry, idleMinutes: time === 'always' ? null : Number(time) }));
+  const what = time === 'always' ? 'stays on until you stop it' : `stops after ${time} minutes without use`;
+  io.print(`${entry.app.name} ${what}${logged(io, id, `${what}, set in a terminal`)}.`);
+}
+
 export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
   const [sub = 'list', id, ...rest] = args;
   if (sub === 'list' && !id) {
@@ -176,6 +192,8 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     io.print(
       `${id} is no longer registered${unlogged}. NERV stopped and deleted nothing: the app, its data and its launchd file stay.`,
     );
+  } else if (sub === 'idle' && id && rest.length === 1) {
+    setIdle(io, id, rest[0]!);
   } else if ((sub === 'add' && id && !rest.length) || (sub === 'add-site' && id)) {
     if (!io.interactive) throw new Error('Only you can register an app, in a terminal: nothing can answer for you.');
     await (sub === 'add' ? add(io, id) : addSite(io, id, rest));
