@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-161-T03",
   "parent": "F-161",
-  "title": "Owner: try the model menus on the Mac and the phone",
+  "title": "Agent: the model menus at desktop and phone width",
   "goal": "The menus work for the owner in real use",
   "status": "planned",
   "acceptance": [
-    "The owner opens Settings, filters for \"coder\", sorts by strongest and changes one pilot's model and back, on the Mac and on the phone; the result is recorded"
+    "The owner opens Settings, filters for \"coder\", sorts by strongest and changes one pilot's model and back, on the Mac and on the phone; the result is recorded",
+    "2026-12-23 (owner-step check): the agent does it in headless Chrome at 1440 and 390 px, on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance: filter \"coder\", sort by strongest, change one pilot's model and back"
   ],
   "dependsOn": [
     "F-161-T02"
@@ -33,12 +34,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement.",
-    "reviewed": "2026-11-30",
-    "ownerHours": 0.25
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-11-30 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
   },
-  "category": "code",
+  "category": "evaluation",
   "prs": [
     {
       "pr": 895,

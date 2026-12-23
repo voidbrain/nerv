@@ -2,14 +2,16 @@
   "version": 1,
   "id": "B-182-T03",
   "parent": "B-182",
-  "title": "Owner phone check: no zoom-out past 100 %, no zoom on a field",
+  "title": "Record from the phone session: no zoom on the phone",
   "goal": "On the iPhone app, / and /full fill the screen at the smallest pinch and a field does not zoom in",
   "status": "planned",
   "acceptance": [
-    "Owner confirms both steps of the phone check on the record"
+    "Owner confirms both steps of the phone check on the record",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the phone session (F-004-T10). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "B-182-T02"
+    "B-182-T02",
+    "F-004-T10"
   ],
   "resources": [
     "docs/work/records/**",
@@ -27,18 +29,15 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-27: two pinches and two taps on each page. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0,
-    "ownerHours": 0.25,
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-27: two pinches and two taps on each page. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "docs",
   "areas": [
     "old-dashboard-migration"
-  ],
-  "ownerLink": "docs/work/records/B-182.md#notes"
+  ]
 }

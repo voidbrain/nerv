@@ -2,16 +2,18 @@
   "version": 1,
   "id": "F-117-T05",
   "parent": "F-117",
-  "title": "Owner runs nerv update on NERV-01",
+  "title": "Record from the update session: nerv update on NERV-01",
   "goal": "The owner updates NERV-01 with one command and sees the new dashboard",
   "status": "planned",
   "acceptance": [
     "After the migration the service runs from the install folder and the dashboard answers",
     "On a behind NERV-01: nerv update ends with the new revision and the dashboard answering",
-    "nerv update --check then says up to date"
+    "nerv update --check then says up to date",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the update session (B-190-T02). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "F-117-T03"
+    "F-117-T03",
+    "B-190-T02"
   ],
   "resources": [
     "docs/work/records/F-117.md",
@@ -30,15 +32,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-11-23",
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-23 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "docs",
   "areas": [
     "updates-and-reliability"
-  ],
-  "ownerLink": "docs/acceptance/owner-steps-2026-11-26.md"
+  ]
 }

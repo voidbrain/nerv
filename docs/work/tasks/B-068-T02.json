@@ -10,14 +10,16 @@
     "A material scope or effort increase goes to the owner"
   ],
   "id": "B-068-T02",
-  "title": "Owner check: Stop then Start from the companion",
+  "title": "Record from the Mac app session: Stop, then Start",
   "goal": "The owner stops and restarts NERV from the companion",
   "status": "planned",
   "acceptance": [
-    "After rebuilding the companion, the owner reruns F-011-T02 steps 3-4: Stop, then Start becomes enabled and the service answers 200"
+    "After rebuilding the companion, the owner reruns F-011-T02 steps 3-4: Stop, then Start becomes enabled and the service answers 200",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the Mac app session (B-543-T02). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "B-068-T01"
+    "B-068-T01",
+    "B-543-T02"
   ],
   "resources": [
     "docs/work/records/B-068.md"
@@ -25,19 +27,16 @@
   "validation": [
     "Owner-observed result recorded in the parent record"
   ],
-  "ownerLink": "docs/acceptance/f011-companion-acceptance-procedure.md#part-1--companion-ui-notifications-and-service-controls-neo-tokyo-3-terminal--ui",
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-15. Not a measurement.",
-    "reviewed": "2026-11-15",
-    "agentHours": 0,
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-15. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "docs",
   "areas": [
     "companion-and-phone"
   ]

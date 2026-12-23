@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-164-T09",
   "parent": "F-164",
-  "title": "Owner: Workshop v2 check on the Mac and the phone",
+  "title": "Agent: Workshop v2 check at desktop and phone width",
   "goal": "Workshop v2 works in real use",
   "status": "planned",
   "acceptance": [
-    "The owner prioritises two steps from the graph, collapses a lane, follows the critical path in the tree and uses the minimap, on the Mac and the phone; recorded"
+    "The owner prioritises two steps from the graph, collapses a lane, follows the critical path in the tree and uses the minimap, on the Mac and the phone; recorded",
+    "2026-12-23 (owner-step check): the design was approved by the owner (F-164-T02); what is left is whether it works. The agent does it in headless Chrome at 1440 and 390 px, on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance: prioritise two steps from the graph, collapse a lane, follow the critical path in the tree, use the minimap"
   ],
   "dependsOn": [
     "F-164-T04",
@@ -45,12 +46,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "ownerHours": 0.5
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
   },
-  "category": "code",
+  "category": "evaluation",
   "prs": [
     {
       "pr": 925,

@@ -2,14 +2,16 @@
   "version": 1,
   "id": "F-267-T02",
   "parent": "F-267",
-  "title": "The owner sees one real update with its steps",
+  "title": "Record from the update session: each step with its time",
   "goal": "The owner sees nerv update work",
   "status": "planned",
   "acceptance": [
-    "On the next update from a terminal, nerv update shows a moving sign on the running step, a time on each, and \"NERV is updated: old → new\" at the end"
+    "On the next update from a terminal, nerv update shows a moving sign on the running step, a time on each, and \"NERV is updated: old → new\" at the end",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the update session (B-190-T02). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "F-267-T01"
+    "F-267-T01",
+    "B-190-T02"
   ],
   "resources": [
     "AGENTS.md"
@@ -27,11 +29,11 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
     "agentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "docs",
   "prs": [],
   "areas": [
     "updates-and-reliability"

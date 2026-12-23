@@ -2,15 +2,17 @@
   "version": 1,
   "id": "B-056-T02",
   "parent": "B-056",
-  "title": "Owner live check: refused and unconfirmed renewal in the companion",
+  "title": "Record from the Mac app session: a refused renewal says why",
   "goal": "The fix behaves as tested on the real companion",
-  "status": "ready",
+  "status": "planned",
   "acceptance": [
     "A renewal refused on the Mac names the reason and says the pairing is unchanged, in English and Italian",
-    "The invitation field is empty when renewal opens again"
+    "The invitation field is empty when renewal opens again",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the Mac app session (B-543-T02). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "B-056-T01"
+    "B-056-T01",
+    "B-543-T02"
   ],
   "resources": [
     "docs/work/records/**",
@@ -28,17 +30,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-13 in the full audit: the record waited on this owner check with no step for it. Not a measurement.",
-    "reviewed": "2026-11-13",
-    "agentHours": 0,
-    "ownerHours": 0.25,
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-13 in the full audit: the record waited on this owner check with no step for it. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.25
   },
-  "category": "owner-check",
-  "ownerLink": "docs/acceptance/companion-live-checks.md#part-b",
+  "category": "docs",
   "areas": [
     "companion-and-phone"
   ]

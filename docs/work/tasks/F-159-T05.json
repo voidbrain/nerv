@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-159-T05",
   "parent": "F-159",
-  "title": "Owner: Grover off and on, with the copy-paste guide",
+  "title": "Agent: Grover off and on again without a new grant",
   "goal": "🧑 Follow the guide; reply \"ok\" or what looks wrong",
   "status": "planned",
   "acceptance": [
-    "Copy-paste: Grover off, \"quali piante ho?\" gets no Grover tool; Grover on, the same question works without re-granting"
+    "Copy-paste: Grover off, \"quali piante ho?\" gets no Grover tool; Grover on, the same question works without re-granting",
+    "2026-12-23 (owner-step check): no person or real tent is needed: the agent runs the check in headless Chrome on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance, with Grover's dev stack (mock drivers) as the hub. B-175-T04, B-175-T07 and F-159-T05 are one sitting on the same setup"
   ],
   "dependsOn": [
     "F-159-T04"
@@ -34,17 +35,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h agent, 0.25 h owner",
-    "basis": "Estimated 2026-11-27: four commands and two chat questions. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0,
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-11-27: four commands and two chat questions. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.5
   },
-  "category": "owner-check",
-  "ownerLink": "docs/acceptance/f159-modules-2026-11-27.md",
+  "category": "evaluation",
   "areas": [
     "assistant-skills"
   ]

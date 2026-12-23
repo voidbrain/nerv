@@ -2,15 +2,17 @@
   "version": 1,
   "id": "B-128-T02",
   "parent": "B-128",
-  "title": "Owner: scan the Settings pairing QR from the Mac with the phone",
+  "title": "Record from the phone session: the pairing code opens on the phone",
   "goal": "Settings → Pair a device on the Mac's 127.0.0.1 dashboard shows a QR of this Mac's tailnet address that the phone opens",
   "status": "planned",
   "acceptance": [
     "The note under the QR reads \"The QR opens NAME.TAILNET.ts.net, this Mac's address for the phone.\"",
-    "The phone camera opens the dashboard at that address in Safari and shows the pairing code"
+    "The phone camera opens the dashboard at that address in Safari and shows the pairing code",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the phone session (F-004-T10). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "B-128-T01"
+    "B-128-T01",
+    "F-004-T10"
   ],
   "resources": [
     "docs/acceptance/b128-pairing-qr-tailnet.md",
@@ -29,15 +31,12 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-25 in the reconciliation: open Settings, read the note, scan once. Not a measurement.",
-    "reviewed": "2026-11-25",
-    "ownerHours": 0.25,
-    "agentHours": 0,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-11-25 in the reconciliation: open Settings, read the note, scan once. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
-  "ownerLink": "docs/acceptance/b128-pairing-qr-tailnet.md",
+  "category": "docs",
   "areas": [
     "old-dashboard-migration"
   ]
