@@ -20,7 +20,7 @@ const NO_FINDINGS = { violations: [], undecided: [] };
 const SHOTS = process.env.JOB_PANEL_SHOTS;
 const WORDS = {
   en: {
-    tabs: ['Actions', 'Raw output'],
+    tabs: ['Actions', 'Changes', 'PR', 'Raw output'],
     state: ['running', 'failed'],
     fold: 'read 12 files',
     failed: 'failed 12 passed, 2 failed',
@@ -32,7 +32,7 @@ const WORDS = {
     refused: 'This job cannot be read now. NERV keeps trying.',
   },
   it: {
-    tabs: ['Azioni', 'Output grezzo'],
+    tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
     state: ['in corso', 'non riuscito'],
     fold: '12 file letti',
     failed: 'falliti 12 superati, 2 falliti',
@@ -274,7 +274,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }
 
           // A tick leads to its row, on the Actions tab, from the raw output too.
-          await evaluate(`document.querySelectorAll('${li(failed.jobId)} [role=tab]')[1].click()`);
+          await evaluate(`document.querySelectorAll('${li(failed.jobId)} [role=tab]')[3].click()`);
           await until(`${text(li(failed.jobId) + ' [data-testid="cj-output"]')}.includes('invented words')`, 5000);
           await evaluate(`document.querySelector('${li(failed.jobId)} bx-timeline-ticks button').click()`);
           await until(
