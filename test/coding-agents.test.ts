@@ -412,6 +412,65 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.throws(() => process.kill(Number(readFileSync(join(dir, 'child'), 'utf8')), 0), /ESRCH/);
     });
 
+  /** Stops an agent that has started `command` (JavaScript, ended after 5 s at the latest) in a group of its own or not. */
+  async function stopWith(command: string, own: boolean, stopGraceMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-tree-'));
+    dirs.push(dir);
+    const bin = join(dir, 'agent');
+    const script = `const fs = require('node:fs'); setTimeout(() => process.exit(), 5000); ${command} fs.writeFileSync('up', '');`;
+    writeFileSync(
+      bin,
+      `#!${process.execPath}
+const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(script)}], { detached: ${own}, stdio: 'ignore' });
+require('node:fs').writeFileSync('child', String(child.pid));
+setTimeout(() => process.exit(), 5000);
+`,
+    );
+    chmodSync(bin, 0o755);
+    const stop = new AbortController();
+    const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs })(dir, 'p', stop.signal);
+    while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+    const pid = Number(readFileSync(join(dir, 'child'), 'utf8'));
+    stop.abort();
+    await assert.rejects(p, /cancelled/);
+    const runs = () => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    const left = runs();
+    if (left) process.kill(pid, 'SIGKILL');
+    return { left, said: (file: string) => existsSync(join(dir, file)) };
+  }
+
+  // Claude Code runs each command in a process group of its own.
+  it(
+    'B-591: ends a command in a process group of its own',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const polite = await stopWith(
+        "process.on('SIGTERM', () => { fs.writeFileSync('asked', ''); process.exit(); });",
+        true,
+        3000,
+      );
+      assert.deepEqual([polite.left, polite.said('asked')], [false, true]);
+      assert.equal((await stopWith("process.on('SIGTERM', () => {});", true, 300)).left, false);
+    },
+  );
+
+  it(
+    'B-591: gives what the agent started its time to end, although the agent ended at once',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const slow =
+        "process.on('SIGTERM', () => setTimeout(() => { fs.writeFileSync('done', ''); process.exit(); }, 700));";
+      const { left, said } = await stopWith(slow, false, 4000);
+      assert.deepEqual([left, said('done')], [false, true]);
+    },
+  );
+
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(
       createAgentRunner('opencode', { bin: '/nonexistent/opencode', model: 'm', timeoutMs: 1000 })(
