@@ -112,6 +112,11 @@ test('the header says who runs it, since when, how long and what it bills', () =
     'abbonamento Claude · 41k token finora',
   );
   const done = { ...job, state: 'completed' as const, tokensSoFar: 41_200 };
+  for (const [language, words] of [
+    ['en', 'Claude subscription · 1 token'],
+    ['it', 'abbonamento Claude · 1 token'],
+  ] as const)
+    assert.equal(jobLines({ ...done, spend: { tokens: 1, costUsd: 0 } }, now, language, rome).cost, words);
   assert.equal(
     jobLines({ ...done, spend: { tokens: 96_000, costUsd: 0 } }, now, 'en', rome).cost,
     'Claude subscription · 96k tokens',

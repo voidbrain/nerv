@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { readFileTexts } from '../src/file-texts.ts';
+import { readChangedFiles, readFileTexts } from '../src/file-texts.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-file-texts-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -39,6 +39,97 @@ test("a file's two texts come from the commits, secrets hidden, never from the w
   assert.deepEqual((await at('docs/b*.md')).before, { text: 'star\n', hidden: false });
   const renamed = await readFileTexts(root, { commit: one, path: 'a.txt' }, { commit: two, path: 'new.txt' });
   assert.deepEqual(renamed.after, { text: 'new\n', hidden: false });
+});
+
+// Review of F-216-T04: a job writes these files, so a marker in a comment must not hide its code from the owner.
+const BEGIN = '-----BEGIN PRIVATE KEY-----';
+const END = '-----END PRIVATE KEY-----';
+const KEY = Array.from({ length: 9 }, (_, i) => `Inv${i}ented`.padEnd(64, 'aB3+/xY9'));
+/** What the owner sees of a text a job committed. */
+const seen = async (text: string) => {
+  const commitAt = commit({ 'seen.ts': text });
+  const { after: now } = await at('seen.ts', one, commitAt);
+  return now;
+};
+
+test('the marker of a private key hides no code: alone, on the line, around it, and in a new file', async () => {
+  for (const code of [
+    `// ${BEGIN}\nexport const go = () => {\n  return CALL();\n};\n`,
+    `/* ${BEGIN} */ return CALL();\n`,
+    `// ${BEGIN}\nexport const go = () => {\n  return CALL();\n};\n// ${END}\n`,
+    `/* ${BEGIN} */ return CALL(); /* ${END} */\n`,
+  ])
+    for (const call of ['safe', 'sendAway'])
+      assert.deepEqual(await seen(code.replace('CALL', call)), { text: code.replace('CALL', call), hidden: false });
+});
+
+test('a real private key is hidden: whole, with no last line, in a list, in a comment, in one string', async () => {
+  const lines = (before: string, after: string, end = END) =>
+    [BEGIN, ...KEY, 'AbCd==', end].map((l) => before + l + after).join('\n');
+  for (const key of [
+    lines('', ''),
+    lines('', '', 'after the key'),
+    lines('  "', '",'),
+    lines('  "', '\\\\n" +'),
+    lines(' * ', ''),
+    `const k = "${[BEGIN, ...KEY, 'AbCd==', END].join('\\\\n')}";`,
+  ]) {
+    const shown = await seen(`first();\n${key}\nlast();\n`);
+    assert.ok('text' in shown && shown.hidden, key);
+    assert.doesNotMatch(shown.text, /Inv\dented|AbCd/);
+    assert.match(shown.text, /^first\(\);\n/);
+    assert.match(shown.text, /\nlast\(\);\n$/);
+  }
+});
+
+test('the list says which files hide a value in a changed line, and what else changed', async () => {
+  const names = ['c.yml', 'far.yml', 'run.sh', 'turn', 'z.txt'];
+  const far = 'password: hunter1INVENTED\n' + 'x\n'.repeat(9);
+  const start = commit({
+    'c.yml': 'password: hunter1INVENTED\n',
+    'far.yml': far,
+    'run.sh': 'x\n',
+    turn: 'x\n',
+    'z.txt': 'x\n',
+  });
+  chmodSync(join(root, 'run.sh'), 0o755);
+  rmSync(join(root, 'turn'));
+  symlinkSync('a.txt', join(root, 'turn'));
+  const end = commit({
+    'c.yml': 'password: hunter2INVENTED\n',
+    'far.yml': far + 'y\n',
+    'z.txt': 'token ghp_inventedINVENTED0123456789ABCD\n',
+  });
+  const files = await readChangedFiles(root, start, end);
+  assert.deepEqual(
+    files.map((f) => f.path),
+    names,
+  );
+  assert.deepEqual(files, [
+    { path: 'c.yml', state: 'modified', added: 1, removed: 1, hides: true },
+    { path: 'far.yml', state: 'modified', added: 1, removed: 0 },
+    { path: 'run.sh', state: 'modified', added: 0, removed: 0, turned: 'program' },
+    { path: 'turn', state: 'modified', added: 1, removed: 1, turned: 'link' },
+    { path: 'z.txt', state: 'modified', added: 1, removed: 1, hides: true },
+  ]);
+  const back = await readChangedFiles(root, end, start);
+  assert.deepEqual([back[2]!.turned, back[3]!.turned], ['plain', 'file']);
+});
+
+test('a file whose name is not UTF-8 says so', async () => {
+  // This disk takes no such name, so Git is told of the file without one.
+  const id = execFileSync('git', ['-C', root, 'hash-object', '-w', '--stdin'], {
+    input: 'x\n',
+    encoding: 'utf8',
+  }).trim();
+  const entry = Buffer.concat([Buffer.from(`100644 ${id}\tna`), Buffer.from([0xff]), Buffer.from('me.ts\0')]);
+  execFileSync('git', ['-C', root, 'update-index', '-z', '--index-info'], { input: entry });
+  git('commit', '-qm', 'name');
+  const now = git('rev-parse', 'HEAD');
+  const files = await readChangedFiles(root, git('rev-parse', 'HEAD~1'), now);
+  assert.deepEqual(files, [{ path: 'na\uFFFDme.ts', state: 'added', missing: 'name' }]);
+  assert.deepEqual((await at('na\uFFFDme.ts', two, now)).after, { missing: 'name' });
+  git('reset', '-q', '--hard', 'HEAD~1');
 });
 
 test('a missing text says why', async () => {
