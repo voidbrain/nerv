@@ -295,7 +295,7 @@ jobs:
 
   # B-403-T03: the browser groups run on three runners in parallel (A-D, I, L and M; E-H, J, K, N and O; Q-T, the coding
   # jobs of F-216); the browser-extended job only gathers them, so the required check keeps its name. Each part uploads its evidence under its own name.
-  # B-369-T04: group V runs in the first part too, W in the second, P and X-Z in the third.
+  # B-369-T04: groups V and W run in the first part too, P and X-Z in the third.
   browser-extended-1:
     needs: plan
     if: needs.plan.outputs.frontend == 'true'
@@ -341,6 +341,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-v
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-v
+      - name: Extended Workshop browser acceptance (group W)
+        run: node tools/evaluate.mjs --only=browser-workshop-w
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-w
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -395,10 +399,6 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-o
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-o
-      - name: Extended Workshop browser acceptance (group W)
-        run: node tools/evaluate.mjs --only=browser-workshop-w
-        env:
-          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-w
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

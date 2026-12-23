@@ -667,7 +667,7 @@
         "workshop-turn",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 4
     },
     {
       "id": "script-plans",

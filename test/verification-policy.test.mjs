@@ -331,7 +331,7 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three paralle
     assert.match(parts[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
   }
   // B-369-T04: six more groups inside the same three jobs, each in one job only.
-  for (const [i, groups] of ['v', 'w', 'pxyz'].entries())
+  for (const [i, groups] of ['vw', '', 'pxyz'].entries())
     for (const g of groups)
       assert.deepEqual(
         parts.map((part) => part.split('--only=browser-workshop-' + g + '\n').length - 1),
