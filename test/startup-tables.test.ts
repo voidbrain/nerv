@@ -139,6 +139,35 @@ for (const { table, column, drop } of columns) {
   });
 }
 
+test('B-444-T12: another process cannot change the tables between the look at the summaries index and its filling', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-startup-index-'));
+  const path = join(home, 'nerv.sqlite');
+  const exec = DatabaseSync.prototype.exec;
+  let other = 'never tried';
+  try {
+    DatabaseSync.prototype.exec = function (this: DatabaseSync, sql: string) {
+      if (sql.startsWith('INSERT INTO episodes_fts')) {
+        DatabaseSync.prototype.exec = exec;
+        const second = new DatabaseSync(path, { timeout: 0 });
+        try {
+          second.exec('CREATE TABLE other_process(id TEXT)');
+          other = 'changed them';
+        } catch (e) {
+          other = (e as Error).message;
+        } finally {
+          second.close();
+        }
+      }
+      return exec.call(this, sql);
+    };
+    new Store(path, undefined, { home }).close();
+    assert.match(other, /locked/);
+  } finally {
+    DatabaseSync.prototype.exec = exec;
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 // B-444-T12: SQLite does not wait its busy timeout at the switch to WAL (the connection already reads), so the process
 // that comes second got "database is locked" at once. Real processes: the lock is between them.
 const opener = async (): Promise<ChildProcess> => {
