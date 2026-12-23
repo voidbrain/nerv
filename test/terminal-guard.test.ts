@@ -322,6 +322,29 @@ test("OpenCode's service is not reached on its port, and none starts there; anot
   for (const guard of guards) assert.equal(await run(guard(listen(closed))), '');
 });
 
+test("a port of the owner's own in OpenCode's config is closed too, whatever else that file says", mac, (t) => {
+  const p = place(t);
+  const profile = () => p.guard.shell(['true'])[2]!;
+  const config = p.at('state/opencode/service.json');
+  writeFileSync(config, JSON.stringify({ port: 40123, password: 'invented-password' }));
+  assert.match(profile(), /\(remote ip "\*:40123"\)/);
+  assert.match(profile(), /\(local ip "\*:40123"\)/);
+  assert.doesNotMatch(profile(), /invented-password/);
+  for (const text of [
+    '{',
+    '[]',
+    'null',
+    '{"port":"1\\")(allow default"}',
+    '{"port":0}',
+    '{"port":70000}',
+    '{"port":1.5}',
+  ]) {
+    writeFileSync(config, text);
+    assert.doesNotMatch(profile(), /40123|allow default"|:0"|70000|1\.5/, text);
+    assert.equal(p.sh('echo works').stdout, 'works\n', text);
+  }
+});
+
 test("the guard of a base closes OpenCode's own folders and ports", mac, (t) => {
   const { places } = place(t);
   const [, , profile] = terminalGuard(() => places)!.shell(['true']);
