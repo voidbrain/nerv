@@ -57,6 +57,11 @@ test('F-130-T07 join: a picked sortie lights the way it took', { timeout: 180000
       });
       await page('Page.navigate', { url: origin + '/full#code=' + login.code });
       await until(`${flow}?.querySelectorAll('[data-stage]').length === 11`, 30000);
+      // Simple opens on the map, with its list one press away; there is no separate timeline (owner, 2026-12-23).
+      const pressed = (/** @type {string} */ view) =>
+        `${flow}.querySelector('[data-testid="bx-wg-view-${view}"]').getAttribute('aria-pressed')`;
+      assert.deepEqual([await evaluate(pressed('draw')), await evaluate(pressed('text'))], ['true', 'false']);
+      assert.equal(await evaluate(`!!${flow}.querySelector('bx-timeline')`), false);
       // Bricks draws only the routes on screen.
       await evaluate(`${flow}.scrollIntoView()`);
       await until(`${flow}.querySelectorAll('[aria-label^="Route from"]').length === 18`, 10000);
