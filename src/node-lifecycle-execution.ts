@@ -350,8 +350,10 @@ export function liveDatabase(path: string, readOnly = true): DatabaseSync {
 /** How the refusal below begins: the updater recognises it and drains instead (F-226). */
 export const AGENT_JOBS_RUNNING = 'Coding-agent (EVA) jobs are running';
 /** The refusal while coding-agent jobs run: at plan time and again in the stop step, just before unregistering. */
-export const agentJobsRunning = (ids: string[]): string =>
-  `${AGENT_JOBS_RUNNING}: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
+export const agentJobsRunning = (ids: string[], language: 'en' | 'it' = 'en'): string =>
+  language === 'it'
+    ? `Ci sono job di coding (EVA) in corso: ${ids.join(', ')}. Un aggiornamento non ferma mai il lavoro di un agente: aspetta che finiscano (\`nerv eva jobs\` li elenca e segna come interrotto quello il cui processo si è fermato), poi ripeti \`nerv update\`.`
+    : `${AGENT_JOBS_RUNNING}: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
 /**
  * B-270-T01: the coding-agent (EVA) jobs still running, by id. An update never stops running agent work (owner
  * 2026-12-09, "Wait for the jobs"), so a stop, update or uninstall is refused while any is listed.

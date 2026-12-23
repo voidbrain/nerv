@@ -377,7 +377,9 @@ export async function applyService(
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
         if (current.agentJobs?.length) {
-          refused = [agentJobsRunning(current.agentJobs)];
+          // The last look sees them too, and says so in the owner's language.
+          refused = beforeStop?.() ?? [];
+          if (!refused.length) refused = [agentJobsRunning(current.agentJobs)];
           return;
         }
         // B-270-T01: the service's own processes are those in the group its manager's pid leads, read before the

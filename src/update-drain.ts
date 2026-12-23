@@ -213,6 +213,13 @@ async function wait(
 const look = (db: DatabaseSync, now: Date) =>
   transaction(db, () => ({ phase: drainUpdating(db, process.pid, now), ...unfinishedActions(db, now) }));
 
+/** The database is locked or broken, so nobody knows what runs. */
+const unchecked = (error: unknown, language: 'en' | 'it' = 'en'): string =>
+  (language === 'it'
+    ? 'NERV non ha potuto controllare che cosa è ancora in corso, quindi non si è fermato.'
+    : 'NERV could not check what is still running, so it did not stop.') +
+  ` (${error instanceof Error ? error.message : String(error)})`;
+
 /** Why an action holds the update back, by name and until when, and what to do. */
 function held(
   { running, unknown, until }: ReturnType<typeof unfinishedActions>,
@@ -249,7 +256,23 @@ async function actionsEnded(
 ): Promise<Drained> {
   const latest = new Date(now().getTime() + ACTION_WAIT_MS).toISOString();
   for (;;) {
-    const seen = using(open, (db) => look(db, now()));
+    let seen: ReturnType<typeof look>;
+    try {
+      seen = using(open, (db) => look(db, now()));
+    } catch (error) {
+      try {
+        release();
+      } catch {
+        // Still locked: the gate opens when this process ends, or after its 15 minutes.
+      }
+      return {
+        ok: false,
+        reasons: [unchecked(error, language)],
+        recovery: [
+          language === 'it' ? 'Aspetta un minuto e ripeti nerv update.' : 'Wait a minute, then run nerv update again.',
+        ],
+      };
+    }
     if (seen.phase === 'gone') return cancelled('update');
     const { running, unknown } = seen;
     if (!(running.length || unknown.length) || (await stopped?.()))
@@ -260,12 +283,22 @@ async function actionsEnded(
         beforeStop: () => {
           try {
             const last = using(open, (db) => look(db, now()));
-            if (last.phase === 'gone') return ['The drain ended before the stop.'];
-            if (last.phase === 'jobs') return [agentJobsRunning(using(open, liveRunningJobs).map((j) => j.id))];
+            if (last.phase === 'gone')
+              return [
+                language === 'it'
+                  ? 'L’attesa per l’aggiornamento è finita prima dell’arresto.'
+                  : 'The drain ended before the stop.',
+              ];
+            if (last.phase === 'jobs')
+              return [
+                agentJobsRunning(
+                  using(open, liveRunningJobs).map((j) => j.id),
+                  language,
+                ),
+              ];
             return last.running.length || last.unknown.length ? held(last, language).reasons : [];
           } catch (error) {
-            // The database cannot be read, so nobody knows what runs.
-            return [error instanceof Error ? error.message : String(error)];
+            return [unchecked(error, language)];
           }
         },
       };

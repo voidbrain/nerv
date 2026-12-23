@@ -83,10 +83,10 @@ export class EvaDrainingError extends RpcFault {
       REFUSED_BEFORE_GATE,
       card === 'it'
         ? `NERV si sta svuotando per ${why} dalle ${since}: nessun nuovo job di coding parte finché non finisce ` +
-            '(`nerv update --cancel-drain` annulla). La card resta in attesa: approvala dopo l’aggiornamento.'
+            '(`nerv update --cancel-drain` annulla). La card resta in attesa: approvala quando ha finito.'
         : `NERV is draining for ${why} since ${since}: no new coding job starts ` +
             'until it ends (`nerv update --cancel-drain` cancels the drain).' +
-            (card ? ' The card stays pending: approve it once the update is done.' : ''),
+            (card ? ' The card stays pending: approve it once it is done.' : ''),
     );
     this.name = 'EvaDrainingError';
     this.drain = drain;
