@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-601-T01",
+  "parent": "B-601",
+  "title": "Start the page in the language it had last on this device",
+  "goal": "Start the page in the language it had last on this device",
+  "status": "ready",
+  "acceptance": [
+    "A page opened again on the same device speaks the saved language from its first words, also while the status has not answered; a language changed on another device still wins when the status answers. A browser test fails first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/language.ts",
+    "test/language-control.browser.mjs",
+    "docs/work/records/B-601.md",
+    "docs/work/tasks/B-601-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
