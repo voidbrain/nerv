@@ -361,9 +361,9 @@ test('REST lists approval cards and applies a decision once without exposing the
       assert.deepEqual(cards[0]!.card.args, { branch: 'main' });
       assert.equal(cards[0]!.card.pattern, 'blue');
       assert.equal(
-        (await fetch(base + '/api/approvals?limit=21', { headers })).status,
+        (await fetch(base + '/api/approvals?limit=101', { headers })).status,
         400,
-        'at most 20 (F-022: a night of proposed facts fits in one bundle)',
+        'at most 100 (F-249-T03: the cards of a night)',
       );
       assert.equal((await fetch(base + '/api/approvals?x=1', { headers })).status, 400);
       const decide = (decision: string) =>

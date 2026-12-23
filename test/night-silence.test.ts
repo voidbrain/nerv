@@ -36,8 +36,6 @@ function makeHome() {
         timeZone: 'UTC',
         models: {},
         base: { id: 'NERV-01', name: 'NERV-01' },
-        // The daily digest is not due while the test runs, unless the test asks for it.
-        brief: { at: clock(2 * HOUR) },
         watch: {
           triggers: [],
           quietHours: night
@@ -66,6 +64,7 @@ async function serve(
   o: {
     device?: boolean;
     oneChannel?: OneChannel;
+    morningWaitMs?: number;
     fallbackMs?: number;
     chat?: (store: Store) => Promise<ChatReply>;
   } = {},
@@ -85,7 +84,7 @@ async function serve(
     statePath: join(home, 'telegram-state.json'),
     log: () => {},
     pushFallbackMs: o.fallbackMs ?? 60_000,
-    morningWaitMs: 0,
+    morningWaitMs: o.morningWaitMs ?? 0,
     ...(o.oneChannel ? { oneChannel: o.oneChannel } : {}),
   });
   await channel.start(40);
@@ -121,6 +120,9 @@ describe('F-249-T03: quiet hours', () => {
     const f = await fakes();
     const h = makeHome();
     const night = await serve(h.home, f);
+    // Today's daily digest was already sent, whatever the hour.
+    const today = new Date().toISOString();
+    night.store.db.prepare('INSERT INTO notice_digests(day, at) VALUES(?, ?)').run(today.slice(0, 10), today);
     brief(night.store, 'QUEUE STUCK', 'important');
     const read = brief(night.store, 'READ IN THE APP', 'important');
     brief(night.store, 'NO LEVEL');
@@ -156,6 +158,25 @@ describe('F-249-T03: quiet hours', () => {
     assert.ok(!f.bot.sent[2]!.includes('JUST AN OUTCOME'), 'info stays with the daily digest');
     brief(again.store, 'BY DAY', 'important');
     await until(() => count(f, 'BY DAY') === 1);
+  });
+
+  it('the morning message waits a moment for the daily digest, and the two are one', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    const { store } = await serve(h.home, f, { morningWaitMs: 60_000 });
+    brief(store, 'QUEUE STUCK', 'important');
+    await wait(150);
+    h.day();
+    await wait(300);
+    assert.equal(f.bot.sent.length, 0);
+    const digest = store.addBrief('Notices since the last digest (1): • OUTCOME', new Date(), undefined, {
+      telegramOnly: true,
+    }).id;
+    store.db.prepare("INSERT INTO delivery_levels(delivery_id, level, held) VALUES(?, 'digest', 0)").run(digest);
+    await until(() => f.bot.sent.length === 1);
+    await wait(150);
+    assert.equal(f.bot.sent.length, 1);
+    assert.match(f.bot.sent[0]!, /^During the quiet hours \(1\):\n• QUEUE STUCK\n\nNotices since the last digest/);
   });
 
   it('the phone is as quiet as Telegram, also for the copy of a push from before the night', async () => {
