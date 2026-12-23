@@ -54,6 +54,8 @@ export interface ManualUpdateDeps {
   stopFirst?: boolean;
   /** Bring the target revision into the managed checkout first: the lifecycle admits only a commit it can read. */
   fetchRevision?: (revision: string) => Promise<void>;
+  /** F-267-T03: the version people know (`1.N`, as `buildInfo`) of a fetched revision, null when it cannot be counted. */
+  releaseOf?: (revision: string) => Promise<string | null>;
   /**
    * F-226: the outside updater drains NERV (no new coding job starts) and waits for the running jobs instead of being
    * refused by them; the drain is kept until the update ends.
