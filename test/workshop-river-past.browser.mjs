@@ -265,6 +265,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         }
         count = 1;
         await fixture.open(b);
+        // This tab still holds the landing read back.
+        await evaluate('letGo()');
         await until(`${rows} === 1`, 15000);
         assert.equal(await evaluate(`${head}.textContent.replace(/\\s+/g, ' ').trim()`), WORDS[language].head[1]);
       });
