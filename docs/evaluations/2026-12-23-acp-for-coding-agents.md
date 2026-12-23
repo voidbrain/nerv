@@ -59,7 +59,7 @@ Four lines hold agy work: #2580 (8d3f79eb0), #2379 (2d3a828e4), fix/b-493-t10-li
 |---|---|---|---|
 | 1 | Commits behind packed-refs; a refusal is said | #2580 | The same reading of packed-refs in work/b-493-t06-1223 |
 | 2 | Hard links and total size, B-493-T10 points 2 and 3, with the changes below | fix/b-493-t10-links-and-size | Both points in work/b-493-t06-1223 |
-| 3 | B-493-T12: take a pack instead of refusing it | work/b-493-t06-1223 (its B-493-T11) | #2580's refusal of packs |
+| 3 | B-493-T12 (its step is recorded in draft #2379 only): take a pack instead of refusing it | work/b-493-t06-1223 (its B-493-T11) | #2580's refusal of packs |
 | 4 | The self-check, the kept tokens and answer, main merged in | #2379 | The older self-check commits and the secrets fix in work/b-493-t06-1223 |
 | 5 | agy compared by content, updates off, rules read again after the job, no hooks from the job's Git folder, ~/.local/bin, the signal probe, the run with agy 1.6.3 | work/b-493-t06-1223 | |
 | 6 | Ending leftover processes, B-493-T10 point 1 (src/agy-leftovers.ts) | work/b-493-t06-1223 | |
