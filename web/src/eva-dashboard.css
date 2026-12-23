@@ -50,6 +50,9 @@
   & .dash-head :is(label, .feed, nav a) {
     font-size: 10px;
   }
+  & .dash-head label {
+    text-transform: uppercase;
+  }
   & .dash-head nav a {
     color: var(--text);
   }
