@@ -11,12 +11,15 @@ const home = mkdtempSync(join(tmpdir(), 'nerv-swift-')),
   tls = initializeNativeTLS(home),
   auth = new NativeAuth(home),
   store = new Store(':memory:');
+// B-554: NERV refuses a tool name it does not have (B-497-T07), so the invented one is a granted tool here.
+store.ledger.setExternal([{ name: 'fixture.review', effect: 'irreversible', eva: 'eva-02' }]);
 const sortie = store.ledger.openSortie('native-fixture', 'Review neutral fixture', 'trusted');
 store.runAction(sortie, {
   tool: 'fixture.review',
   args: { recipients: ['review@example.invalid'], diff: '+ neutral change' },
   stage: 'production',
 });
+if (store.approvals().length !== 1) throw new Error('The fixture has no card for the Swift test to read.');
 // B-543: one of each kind of notice the inbox feed holds, as the senders write them (invented text), then a plain one.
 store.ingestAlerts(
   'grover',

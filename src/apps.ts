@@ -23,6 +23,9 @@ import { parseAgentFile, type AgentValue } from './apps-plist.ts';
  */
 export const APPS_FILE = 'apps.json';
 export const IDLE_MINUTES = 30;
+/** A visible page reports its use once a minute: from three minutes on, one lost report ends nothing. */
+export const isIdleTime = (minutes: unknown): boolean =>
+  Number.isInteger(minutes) && Number(minutes) >= 3 && Number(minutes) <= 1440;
 
 /** Where things are on this machine; tests give a scratch home. */
 export interface AppsPlace {
@@ -110,6 +113,9 @@ const AGENT_KEYS = new Set([
   'ProcessType',
 ]);
 
+/** Minutes without use before NERV stops it; null: never. */
+export const idleMinutes = ({ app, idleMinutes: own }: MacApp): number | null =>
+  own !== undefined ? own : app.runs === 'always' ? null : IDLE_MINUTES;
 export const appLabel = (id: string) => `com.voidbrain.${id}`;
 export const appBase = (place: AppsPlace, id: string) => join(place.userHome, `.${id}`);
 export const appPort = (address: string) => Number(address.slice(address.lastIndexOf(':') + 1));
@@ -339,32 +345,50 @@ export function inspectApp(place: AppsPlace, id: string, runs?: AppManifest['run
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : resolve(path));
 const holds = (outer: string, inner: string) => inner === outer || inner.startsWith(outer + sep);
 
+/** The marks an ordinary launchd file has besides comments and CDATA; none holds a < or > of its own. */
+const TAG = /<\/?[a-z]+(?:\s+[a-z]+\s*=\s*(?:"[^"<>]*"|'[^'<>]*'|[\w.]+))*\s*\/?>/iy;
+const DOCTYPE = /<!DOCTYPE\s+plist(?:\s+(?:"[^"<>]*"|'[^'<>]*'|[\w.:/-]+))*\s*>/iy;
+const DECLARATION =
+  /<\?xml(?:\s+(?:version|standalone)\s*=\s*(?:"[\w.]*"|'[\w.]*'|[\w.]+)|\s+encoding\s*=\s*(?:"utf-8"|'utf-8'|utf-8))*\s*\?>/iy;
+
 /**
  * Another program's launchd file as plain words, read once from start to end: comments left out, CDATA and
- * character codes as the text they stand for. `sure` is false when a mark is not closed or not one of these (a file
- * can define words of its own); such a mark hides nothing, its text stays.
- * F-265-T13: a comment mark in a processing instruction, a quoted name or an attribute is still taken for a comment.
+ * character codes as the text they stand for. `sure` is false when it has any other mark than those above, such as an
+ * open comment, words of its own, a processing instruction or an encoding that is not UTF-8: macOS may then read it
+ * differently, and the owner is told.
  */
 function plainWords(file: string): { words: string; sure: boolean } {
   const text = file.replaceAll('\0', '');
-  if (text.startsWith('bplist')) return { words: text, sure: true };
+  if (file.startsWith('bplist')) return { words: text, sure: true };
+  const first = text.indexOf('<');
   let words = '';
-  let sure = true;
+  // The older form of a plist, { Label = "…"; }, has codes of its own.
+  let sure = !file.includes('\0') && /^(?:\xef\xbb\xbf)?\s*</.test(file);
   let at = 0;
+  const unclosed = new Set<string>(); // a close not found once is not further on either
+  /** Where the mark that starts at `mark` ends, when it is one of `form`. */
+  const endOf = (form: RegExp, mark: number) => {
+    form.lastIndex = mark;
+    return form.test(text) ? form.lastIndex : 0;
+  };
   for (;;) {
-    const mark = text.indexOf('<!', at);
+    const mark = text.indexOf('<', at);
     words += text.slice(at, mark < 0 ? text.length : mark);
     if (mark < 0) break;
     const [open, close] = text.startsWith('<!--', mark) ? ['<!--', '-->'] : ['<![CDATA[', ']]>'];
-    const end = text.startsWith(open, mark) ? text.indexOf(close, mark + open.length) : -1;
+    // To macOS <!--> is a whole comment, so its close may share the two dashes.
+    const from = mark + (open === '<!--' ? 2 : open.length);
+    const end = text.startsWith(open, mark) && !unclosed.has(close) ? text.indexOf(close, from) : -1;
+    if (end < 0 && text.startsWith(open, mark)) unclosed.add(close);
     if (end >= 0) {
-      if (open !== '<!--') words += text.slice(mark + open.length, end);
+      if (open !== '<!--') words += text.slice(from, end);
       at = end + close.length;
-    } else {
-      sure &&= text.startsWith('<!DOCTYPE', mark);
-      words += '<!';
-      at = mark + 2;
+      continue;
     }
+    const known = endOf(TAG, mark) || endOf(DOCTYPE, mark) || (mark === first && endOf(DECLARATION, mark));
+    sure &&= Boolean(known);
+    at = known || mark + 1;
+    words += text.slice(mark, at);
   }
   words = words.replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (_, hex: string | undefined, dec: string | undefined) =>
     String.fromCharCode(hex ? parseInt(hex, 16) : Number(dec)),
@@ -453,7 +477,7 @@ function checkEntry(value: unknown): AppEntry {
     ![e.current, e.previous ?? 'app'].every((f) => typeof f === 'string' && FOLDER.test(f)) ||
     typeof e.fingerprint !== 'string' ||
     !/^[0-9a-f]{64}$/.test(e.fingerprint) ||
-    !(idle === undefined || idle === null || (Number.isInteger(idle) && Number(idle) >= 1 && Number(idle) <= 1440))
+    !(idle === undefined || idle === null || isIdleTime(idle))
   )
     throw new Error(`${id} has a wrong value.`);
   return value as unknown as MacApp;
