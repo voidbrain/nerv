@@ -4,9 +4,10 @@
   "parent": "B-584",
   "title": "Failing test for each class, then the profile refuses signals that leave the sandbox",
   "goal": "Failing test for each class, then the profile refuses signals that leave the sandbox",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "In all four classes a signal to a process outside is refused, a job still ends its own children, and the time limit still ends a job with all its children."
+    "In all four classes a signal to a process outside is refused, a job still ends its own children, and the time limit still ends a job with all its children.",
+    "2026-12-23, implemented: the macOS profile refuses signals to anything outside the job's sandbox. The four signal tests failed before the fix; the four time-limit tests passed before it. To run after the fix on macOS before this lands, since Linux skips them."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
