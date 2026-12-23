@@ -10,6 +10,7 @@ import { afterEach, describe, it } from 'node:test';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { startQueueStep, type StartStepParams } from '../src/queue-start.ts';
+import { jobsLeft, queueTerms } from '../src/queue-setting.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { TakenUnread, type TakenSteps } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
@@ -81,7 +82,18 @@ function queue(change: Record<number, Partial<WorkGraphNode>> = {}, deps: Partia
       return startQueueStep({ db: store.db, grants: queues.grants, queues, count: 5, start }, p);
     },
     coverBatch: async (p) => store.queueCoverBatch(p),
-    next: async (q) => queues.next(q, nodes, NOW),
+    // As the runtime's queueNext: the freeze is given the jobs the queue has left.
+    next: async (q) => {
+      const terms = queueTerms(
+        store.forecastSettings().get(),
+        q,
+        NOW,
+        { runner: 'claude', model: 'default' },
+        undefined,
+      );
+      const left = jobsLeft(terms, queues.grants, q, NOW);
+      return queues.next(q, nodes, NOW, undefined, [], undefined, undefined, undefined, false, left);
+    },
     now: () => NOW,
     ...deps,
   });
@@ -132,7 +144,8 @@ describe('B-602-T02 a batch from before, finished elsewhere', () => {
     assert.equal(h.batch().batch, 2);
     assert.deepEqual(
       h.batch().steps.map((s) => s.step),
-      [id(6), id(7)],
+      [id(6)],
+      'the limit of one job freezes one step',
     );
     const old = h.queues.current(5, 1)!;
     assert.deepEqual(
@@ -151,7 +164,23 @@ describe('B-602-T02 a batch from before, finished elsewhere', () => {
     h.queues.progress(5, id(6), { state: 'done', pr: 9 }, NOW, h.nodes);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
+    assert.equal(h.batch().batch, 2, 'and nothing more freezes');
     assert.deepEqual(h.status().causes, ['approval-limit']);
+    assert.ok(h.status().wait);
+    assert.match(h.queues.closing(5, 2)!.report!, /jobs are used up/);
+    // Passes later nothing has changed; a new Save goes on at once, with one job more.
+    const closed = h.queues.closing(5, 2)!.updated;
+    await h.supervisor.tick();
+    assert.equal(h.queues.closing(5, 2)!.updated, closed);
+    h.save();
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => [s.batch, s.step]),
+      [
+        [2, id(6)],
+        [3, id(7)],
+      ],
+    );
   });
 
   it('with no Save the new batch waits for one, and says so', async () => {
@@ -268,5 +297,59 @@ describe('B-602-T02 what holds the old batch, and is said', () => {
     h.save();
     await h.supervisor.tick();
     held(h, /T04.*done or skipped/);
+  });
+});
+
+// Review of #2577: the freeze ignored the limit, so a queue limited to 1 job froze up to ten steps.
+describe('B-602-T02 a freeze takes at most the jobs its queue has left', () => {
+  const run = (steps: number | null, named: string[] = []) => {
+    const h = queue();
+    for (const n of [4, 5]) h.queues.progress(5, id(n), { state: 'done' }, NOW, h.nodes);
+    h.queues.sweep(5, 'skipped', 'invented', NOW);
+    h.queues.report(5, 'Landed\nnone\nFailed\nnone\nWaiting on the owner\nnone\nNext batch\nnone', NOW);
+    const next = () => {
+      const left = jobsLeft({ runner: 'claude', steps }, h.queues.grants, 5, NOW);
+      return h.queues.next(5, h.nodes, NOW, undefined, named, undefined, undefined, undefined, false, left);
+    };
+    return { ...h, next };
+  };
+  const taken = (r: { batch: { steps: { step: string }[] } | null }) => r.batch!.steps.map((s) => s.step);
+
+  it('its setting before a Save, no limit without one, and the named steps first', () => {
+    assert.deepEqual(taken(run(1).next()), [id(6)]);
+    assert.deepEqual(taken(run(null).next()), [id(6), id(7)]);
+    assert.deepEqual(taken(run(1, [id(7)]).next()), [id(7)]);
+    assert.deepEqual(taken(run(1, [id(7), id(6)]).next()), [id(7)]);
+  });
+
+  it('a skipped step it would carry counts too', () => {
+    const h = run(1);
+    // T01 changed since its skip: it is carried first, and is the one step.
+    h.store.db.exec('DELETE FROM queue_skip_marks');
+    assert.equal(taken(h.next()).length, 1);
+  });
+
+  it('what the Save has left, and nothing once it is used up', () => {
+    const h = run(5);
+    const grant = (steps: number, state: string) =>
+      h.store.db
+        .prepare(
+          "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('g', 5, 'claude', 'default', ?, ?, '2030-01-07')",
+        )
+        .run(steps, state);
+    grant(2, 'ended');
+    const job = (n: number) =>
+      h.store.db
+        .prepare(
+          "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, started, round, grant_id) VALUES(5, 1, ?, ?, 'claude', 'default', 'ended', '2030-01-07', 1, 'g')",
+        )
+        .run(id(n), `job-${n}`);
+    job(4);
+    job(5);
+    const r = h.next();
+    assert.equal(r.frozen, false);
+    assert.match(r.note, /jobs are used up/);
+    h.store.db.exec("DELETE FROM queue_jobs WHERE job_id = 'job-5'; UPDATE queue_standing SET state = 'approved'");
+    assert.deepEqual(taken(h.next()), [id(6)], 'one of its two jobs is left');
   });
 });
