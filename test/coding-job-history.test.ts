@@ -591,7 +591,7 @@ describe('F-216-T08: one row a run, with what it came to', () => {
       );
       // A page of one job reads that run alone; one NERV does not know gives none.
       assert.deepEqual((await runsOf(s.store, `?run=${jobId}`)).runs, [runs[1]]);
-      assert.deepEqual(await runsOf(s.store, '?run=job-ffffffff'), { runs: [] });
+      assert.deepEqual((await runsOf(s.store, '?run=job-ffffffff')).runs, []);
     } finally {
       s.store.close();
     }
@@ -738,6 +738,34 @@ describe('F-216-T08: one read gives a page of runs', () => {
         before = page.next;
       } while (before);
       assert.deepEqual(seen, ['e-3', 'e-2', 'e-1', 'd-1', 'c-1', 'b-1', 'a-1']);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('the first page says how many runs its questions find, how many of them run, and what there is to choose', async () => {
+    const { store, history } = filled();
+    try {
+      const all = (await runsOf(store)).of!;
+      assert.equal(all.total, 4);
+      const one = history.page({ q: 'a-1' });
+      assert.deepEqual([one.runs.length, one.of!.total, one.of!.running], [1, 1, 0]);
+      // The choices are those of every run, whatever is chosen now.
+      assert.deepEqual([one.of!.projects, one.of!.agents], [all.projects, all.agents]);
+      assert.ok(all.projects.length > 1 && all.agents.length > 1);
+      history.begin({
+        jobId: 'e-1',
+        worktreeJob: 'e-1',
+        repoId: 'sample',
+        agent: 'claude',
+        model: null,
+        stepId: null,
+        started: '2026-12-22T10:00:00.000Z',
+        state: 'running',
+      });
+      const page = await runsOf(store, '?limit=2');
+      assert.deepEqual([page.runs.length, page.of!.total, page.of!.running], [2, 5, 1]);
+      assert.equal((await runsOf(store, `?before=${encodeURIComponent(page.next!)}`)).of, undefined);
     } finally {
       store.close();
     }

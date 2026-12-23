@@ -326,6 +326,7 @@
         "test/coding-jobs-card.browser.mjs",
         "test/job-panel.browser.mjs",
         "test/job-page.browser.mjs",
+        "test/jobs-list.browser.mjs",
         "test/job-changes.browser.mjs",
         "test/forecast-one-source.browser.mjs",
         "test/forecast-saves-order.browser.mjs"

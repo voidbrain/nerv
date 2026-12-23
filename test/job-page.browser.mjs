@@ -315,9 +315,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await check('job-page-unknown');
 
           if (wide) {
-            // The list leads to the page; a job that runs has no result until it ends, then it comes by itself.
+            // The lists lead to the page, and the page back to every job; a job that runs has no result until it ends, then it comes by itself.
             const { jobId } = jobs.start(/** @type {any} */ ({ ...claude, prompt: 'invented-wait' }), sortie);
             await evaluate(`document.querySelector('nerv-job-page .back a').click()`);
+            await until(`!!document.querySelector('nerv-jobs-list')`, 20000);
+            await evaluate(`document.querySelector('nerv-jobs-list .head a').click()`);
             const link = `li[data-job="${jobId}"] .title a`;
             await until(`!!document.querySelector('${link}')`, 20000);
             await evaluate(`document.querySelector('${link}').click()`);
