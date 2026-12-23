@@ -1573,10 +1573,7 @@ export class Store {
         this.assertActiveCoordinator();
       } catch (e) {
         if (!(e instanceof CoordinatorAuthorityError)) throw e;
-        throw this.sortiesController.refused(
-          `This base is not the active main base now, so nothing was decided and nothing ran. Decide on the main base; if this is the main base, try again in a minute. (${e.message})`,
-          `Questa base ora non è la base principale attiva, quindi non ha deciso nulla e non è partito nulla. Decidi sulla base principale; se è questa, riprova tra un minuto. (${e.message})`,
-        );
+        throw this.sortiesController.refusedHere(id);
       }
     // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
     // whose approval never ran and is withdrawn here (B-536).

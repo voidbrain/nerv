@@ -10,6 +10,7 @@ import {
 } from './printer-control.ts';
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
+import { sortieRef } from './brief.ts';
 import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
@@ -409,27 +410,56 @@ export class StoreSorties {
   }
 
   /** B-576: a refusal in the owner's language; only an `RpcFault`'s words reach him through the processes. */
-  refused(en: string, it: string): RpcFault {
+  private refused(en: string, it: string): RpcFault {
     return new RpcFault(REFUSED_BEFORE_GATE, this.language() === 'it' ? it : en);
   }
 
-  /** B-576: the owner said yes, but the approval could not be used: whether anything ran, and what to do. */
-  private notRun(tool: string, reason: string): RpcFault {
+  /**
+   * B-576: the owner said yes, but the approval cannot be used. Never "nothing ran": a queue's push resumed under a new
+   * approval, or a database copy taken before the approval was used, says otherwise.
+   */
+  private notUsed(tool: string, sortieId: string, reason: string): RpcFault {
+    const ref = sortieRef(sortieId);
     if (reason === 'already used')
       return this.refused(
-        `NERV had already used your approval of ${tool}, so it did not start it again. Its request shows how it ended.`,
-        `NERV aveva già usato la tua approvazione di ${tool}, quindi non lo ha fatto partire di nuovo. La sua richiesta mostra com’è finita.`,
+        `NERV did nothing with this answer: it had already used your approval of ${tool}, and the action may still be running. Its request ${ref}shows it.`,
+        `NERV non ha fatto nulla con questa risposta: aveva già usato la tua approvazione di ${tool}, e l’azione può essere ancora in corso. La sua richiesta ${ref}la mostra.`,
       );
-    // An approval is used up before its action starts, so an unused one started nothing.
     const [en, it] =
       reason === 'expired'
-        ? ['had expired before NERV could use it', 'era scaduta prima che NERV potesse usarla']
+        ? ['had expired', 'era scaduta']
         : reason === 'revoked'
-          ? ['was withdrawn before NERV could use it', 'è stata ritirata prima che NERV potesse usarla']
+          ? ['had been withdrawn', 'era stata ritirata']
           : ['is not for the action as it is now', 'non vale per l’azione com’è adesso'];
     return this.refused(
-      `Nothing ran: your approval of ${tool} ${en}. If you still want it, ask for it again.`,
-      `Non è partito nulla: la tua approvazione di ${tool} ${it}. Se lo vuoi ancora, chiedilo di nuovo.`,
+      `NERV did nothing with this answer: your approval of ${tool} ${en}. Before you ask for it again, look at its request ${ref}and at newer ones for the same work.`,
+      `NERV non ha fatto nulla con questa risposta: la tua approvazione di ${tool} ${it}. Prima di chiederlo di nuovo, guarda la sua richiesta ${ref}e quelle più nuove per lo stesso lavoro.`,
+    );
+  }
+
+  /** B-576: an answer on a base that is not the active main base; the card may have been answered before that. */
+  refusedHere(id: string): RpcFault {
+    const card = this.host.db
+      .prepare(
+        'SELECT a.decision, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+      )
+      .get(id) as { decision: string | null; sortieId: string } | undefined;
+    if (!card) return this.unknownCard();
+    if (card.decision)
+      return this.refused(
+        `NERV did nothing with this answer: the card was answered before. Its request ${sortieRef(card.sortieId)}shows what happened.`,
+        `NERV non ha fatto nulla con questa risposta: la card aveva già una risposta. La sua richiesta ${sortieRef(card.sortieId)}mostra che cosa è successo.`,
+      );
+    return this.refused(
+      'NERV did nothing with this answer: this base is not the active main base now, and the card still waits. Decide on the main base; if this is the main base, try again in a minute.',
+      'NERV non ha fatto nulla con questa risposta: questa base ora non è la base principale attiva, e la card aspetta ancora. Decidi sulla base principale; se è questa, riprova tra un minuto.',
+    );
+  }
+
+  private unknownCard(): RpcFault {
+    return this.refused(
+      'NERV did nothing with this answer: it has no card with that ID here. Look at the cards that wait now, and at the latest requests before you ask for it again.',
+      'NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID. Guarda le card che aspettano ora, e le ultime richieste prima di chiederlo di nuovo.',
     );
   }
 
@@ -470,11 +500,7 @@ export class StoreSorties {
 
   /** Decides the card and uses the grant of an approval; `run` then runs its action, once. */
   private decideCard(id: string, decision: Decision, source: string, options?: { useSuggestedFix?: boolean }): Decided {
-    if (!this.host.db.prepare('SELECT 1 FROM approvals WHERE id=?').get(id))
-      throw this.refused(
-        'NERV has no card with that ID here, so nothing was decided and nothing ran. Look at the cards that wait now.',
-        'NERV non ha qui una card con questo ID, quindi non ha deciso nulla e non è partito nulla. Guarda le card che aspettano ora.',
-      );
+    if (!this.host.db.prepare('SELECT 1 FROM approvals WHERE id=?').get(id)) throw this.unknownCard();
     const proactive = this.host.db
       .prepare(
         'SELECT x.sortie_id AS id FROM approvals a JOIN actions x ON x.id=a.action_id JOIN watch_runs w ON w.sortie_id=x.sortie_id WHERE a.id=?',
@@ -542,7 +568,7 @@ export class StoreSorties {
       try {
         this.host.ledger.authorize(applied.grantId, tool, args);
       } catch (e) {
-        throw e instanceof GrantDenied ? this.notRun(tool, e.reason) : e;
+        throw e instanceof GrantDenied ? this.notUsed(tool, sortieId, e.reason) : e;
       }
       return {
         result: { decision },

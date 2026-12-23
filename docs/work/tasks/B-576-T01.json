@@ -7,14 +7,16 @@
   "status": "implemented",
   "acceptance": [
     "Each of these answers says why nothing ran and what to do, in English and Italian, through the real processes; an unexpected error stays hidden",
-    "2026-12-23, failing test first (test/approval-refusals.test.ts, through the real processes): an approval that expired or was withdrawn says that nothing ran, because NERV uses an approval up before its action starts; one already used says that it was not started again; then a lane or queue card outside Telegram, an unknown card, and a base that is not the active main base. After a restore of an older database copy NERV cannot know of an action that ran after that copy"
+    "2026-12-23, failing test first (test/approval-refusals.test.ts, through the real processes): an approval that expired, was withdrawn or was already used, an unknown card, and a base that is not the active main base say that NERV did nothing with this answer, and where to look; a lane or queue card outside Telegram says where to approve it",
+    "2026-12-23, after the review of 374e93bf8: none of them says that nothing ran, because NERV cannot prove it: the first tap may have run the action before the base lost its lease; a queue's push goes on under a new approval after a restart; a database restored from an older copy, or a standby promoted from a copy taken between the approval and its use, does not know that the action ran"
   ],
   "dependsOn": [],
   "resources": [
     "src/ledger-approvals.ts",
     "src/store-sorties.ts",
     "src/store.ts",
-    "test/approval-refusals.test.ts"
+    "test/approval-refusals.test.ts",
+    "test/queue-standing-grant.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
