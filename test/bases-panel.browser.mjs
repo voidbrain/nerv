@@ -117,11 +117,6 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         writeFileSync(join(process.env.SHOTS ?? tmpdir(), name), Buffer.from(data, 'base64'));
       };
       if (process.env.SHOTS) await picture('bases.png');
-      console.log(
-        await evaluate(
-          `JSON.stringify([...${map}.querySelectorAll('.bx-tm-label,.bx-tm-state')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).slice(0, 3).map((x) => x.className?.baseVal ?? x.className)]; }))`,
-        ),
-      );
       await evaluate(AXE_SOURCE);
       assert.deepEqual(
         await evaluate(axeRun('nerv-bases-panel', { 'bx-topology-map': 'measured by textContrast below' })),
