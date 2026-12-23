@@ -10,6 +10,7 @@ import type { Ledger } from './ledger.ts';
 import type { Lanes } from './lanes.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { MISATO_SOURCE, OWNER_SOURCE } from './store.ts';
+import { PRESS_SOURCE } from './store-sorties.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
 /**
@@ -112,7 +113,7 @@ function endRequest(host: UnrunHost, r: UnrunRow, text: string): void {
     .get(r.sortieId);
   if (other) return;
   if (r.source === MISATO_SOURCE) host.ledger.closeInterrupted(r.sortieId, text);
-  else if (r.source === OWNER_SOURCE || r.source === 'instrumentality' || r.source === 'marduk')
+  else if ([OWNER_SOURCE, PRESS_SOURCE, 'instrumentality', 'marduk'].includes(r.source))
     host.ledger.close(r.sortieId, 'failed');
 }
 
