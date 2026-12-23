@@ -1309,11 +1309,6 @@ export class RiverView {
   });
   /** A train names its project only when trains of more than one project are drawn; each PR cell always does. */
   private readonly several = computed(() => new Set(this.landing().map((x) => x.repo)).size > 1);
-  /** The past's count, today's trains only (🧱 Bricks:B-096-T01 folds the past to its last train and opens it). */
-  private readonly landedToday = computed(() => {
-    const n = this.landing().filter((x) => x.landed && isoDay(Date.parse(x.mergedAt!)) === this.today).length;
-    return this.t().rvPastToday.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n));
-  });
   /** "~11:20" on a train's card, the day too when it is not today; none for a failed train, or one later than that. */
   private mergesAt(x: LandingTrainView): string | undefined {
     const at = x.checks === 'failed' ? null : expectedMerge(x, this.repoHours(x.repo));
@@ -2570,9 +2565,8 @@ export class RiverView {
     const t = this.t();
     return {
       past: t.rvPast,
-      pastCount: this.landedToday(),
-      pastOpen: t.rvPastOpen,
-      pastClose: t.rvPastClose,
+      // B-535: over the whole past, how many trains landed (🧱 Bricks:B-096-T02 fills `{count}` in).
+      pastCount: t.rvPastLanded.split('|')[this.landing().filter((x) => x.landed).length === 1 ? 0 : 1]!,
       // F-238-T08: the return lines in words, on the batches they join.
       fixing: t.rvReturnFixing,
       carriedFrom: t.rvReturnFrom,

@@ -101,7 +101,7 @@
     "@angular/service-worker": "22.3.2",
     "@anthropic-ai/claude-agent-sdk": "0.3.346",
     "@anthropic-ai/sdk": "1.8.0",
-    "@voidbrain/bricks": "https://github.com/voidbrain/bricks/releases/download/next-a97bcd6/voidbrain-bricks-0.40.0.tgz",
+    "@voidbrain/bricks": "https://github.com/voidbrain/bricks/releases/download/next-754447d/voidbrain-bricks-0.41.0.tgz",
     "@voidbrain/web-push": "0.1.0",
     "ajv": "8.20.0",
     "monaco-editor": "0.58.0",

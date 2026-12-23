@@ -12,7 +12,7 @@ Before you start: the service must run main 1b3c46a02 or later (the 04:00 update
 
 1. On the Mac, open <http://127.0.0.1:4317/workshop> and press **Batch river**.
    Expected: the River shows; the version in the header is one built after 2026-12-21.
-2. (F-181-T31) Scroll up to **Past: scroll up for earlier trains** and click a landed train row (`Train #… · landed …`).
+2. (F-181-T31) Scroll up past **now** to the landed trains (no button opens them; **▲ Past · N landed** is at their very top) and click a landed train row (`Train #… · landed …`).
    Expected: it opens to its PRs and the queue batches that train carried (`Q-01·N` under it). Only a batch whose PR is in no train sits under **Not in a train**. Fail: every past batch under Not in a train, as before B-511.
 3. (F-181-T53) Look at the running and waiting bands under the now line (every band is stacked by default).
    Expected: under each band's head a note line, such as `<step> now · <next step> ~HH:MM` or `waiting for review · …`. Take a screenshot for the answer.
@@ -53,7 +53,7 @@ or the zones that differ; each becomes a step.
 1. On the Mac open <http://127.0.0.1:4317/workshop> and press **Batch river**. It opens compact: compare the landers and trains with [compact-1440.png](../design/river-v2/compact-1440.png). Press **Stack all** and compare with [matrix-1440.png](../design/river-v2/matrix-1440.png).
    Expected: a lander per project, its trains above it, the arrows up from the queues.
 2. Look at a PR sent back or a failed train, when there is one, beside [return-lines-1440.png](../design/river-v2/return-lines-1440.png). Rest the pointer on its line.
-   Expected: a red dashed line to the batch that fixes it, or the words `nobody on it` or `being fixed outside the queues` on its card; the line says why, a failed train with the test that failed.
+   Expected: a red dashed line to the batch that fixes it, or the words `not in a queue` or `being fixed outside the queues` on its card; the line says why, a failed train with the test that failed.
 3. Click a train's name.
    Expected: its panel lists the CI jobs with their state in words, a failed one opens its run.
 4. On the phone compare with [river-phone.png](../design/river-v2/river-phone.png).
