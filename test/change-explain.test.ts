@@ -3,12 +3,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { ChangeExplanations, explainChange } from '../src/change-explain.ts';
+import { Runtime } from '../src/runtime.ts';
 import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
 import { selectRoute, type Ask } from '../src/model.ts';
+import type { ModelCall } from '../src/process-client.ts';
 import { makeServer } from '../src/server.ts';
 import { stepGoal } from '../src/step-file.ts';
 import { Store } from '../src/store.ts';
@@ -117,16 +120,134 @@ test('all changes: the files that do not fit or have no text are left out and na
   assert.equal(asked.length, 1);
 });
 
+/** A model that answers when the test says so, and says how many questions it got and whether one was stopped. */
+function slowModel() {
+  const calls: { began: () => void; answer: (text: string) => void; signal: AbortSignal }[] = [];
+  const ask = (_: Ask, call: ModelCall) =>
+    new Promise<{ text: string; model: string }>((done) => {
+      calls.push({ ...call, answer: (text) => done({ text, model: 'invented-7b' }) });
+    });
+  return { calls, ask };
+}
+const quick = { holdMs: 5, limitMs: 60_000 };
+
 test('a slow, failed or silent model says so, and the next press asks again', async () => {
   const kept = new ChangeExplanations();
   const input = { head, file: 0, language: 'en' };
-  const by = (ask: (a: Ask) => Promise<{ text: string; model: string }>, ms?: number) =>
-    explainChange({ job: job(), goal: null, ask }, input, kept, ms);
-  assert.deepEqual(await by(() => new Promise(() => {}), 10), { state: 'failed', reason: 'slow' });
+  const by = (ask: typeof slowModel extends () => { ask: infer A } ? A : never, limitMs = 60_000) =>
+    explainChange({ job: job(), goal: null, ask }, input, kept, { holdMs: 5000, limitMs });
+  const never = (_: Ask, call: ModelCall) => {
+    call.began();
+    return new Promise<never>(() => {});
+  };
+  assert.deepEqual(await by(never, 10), { state: 'failed', reason: 'slow' });
   assert.deepEqual(await by(() => Promise.reject(new Error('invented: off'))), { state: 'failed', reason: 'model' });
   assert.deepEqual(await by(async () => ({ text: '  ', model: 'm' })), { state: 'failed', reason: 'model' });
   const last = await by(model().ask);
   assert.equal(last !== 'moved' && last.state, 'ready');
+});
+
+test('while the model works the answer says for how long; a second press and a look back start no second question', async () => {
+  const kept = new ChangeExplanations();
+  const { calls, ask } = slowModel();
+  const explain = (more: object = {}) =>
+    explainChange({ job: job(), goal: GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, quick);
+  const first = await explain();
+  assert.ok(first !== 'moved' && first.state === 'working' && !first.writing);
+  while (!calls.length) await explain({ do: 'watch' });
+  calls[0]!.began();
+  const second = await explain();
+  assert.ok(second !== 'moved' && second.state === 'working' && second.writing && second.ms >= first.ms);
+  calls[0]!.answer(READY.text);
+  assert.deepEqual(await explain({ do: 'watch' }), READY);
+  assert.deepEqual(await explain({ do: 'watch' }), READY, 'another page that looks');
+  assert.equal(calls.length, 1);
+});
+
+test('Stop ends the question at the model, and the next press asks anew', async () => {
+  const kept = new ChangeExplanations();
+  const { calls, ask } = slowModel();
+  const explain = (more: object = {}) =>
+    explainChange({ job: job(), goal: GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, quick);
+  await explain();
+  while (!calls.length) await explain({ do: 'watch' });
+  const stopped = { state: 'failed', reason: 'stopped' };
+  assert.deepEqual(await explain({ do: 'stop' }), stopped);
+  assert.equal(calls[0]!.signal.aborted, true);
+  assert.deepEqual(await explain({ do: 'watch' }), stopped);
+  assert.deepEqual(await explain({ do: 'stop' }), stopped, 'nothing to stop');
+  await explain();
+  while (calls.length < 2) await explain({ do: 'watch' });
+  assert.equal(calls[1]!.signal.aborted, false);
+  await explain({ do: 'stop' });
+  assert.deepEqual(await explain({ do: 'watch', file: 2 }), { state: 'failed', reason: 'model' }, 'none was asked');
+});
+
+test("the time limit counts from the model's start, not while the question waits for its turn", async () => {
+  const kept = new ChangeExplanations();
+  const { calls, ask } = slowModel();
+  const explain = (more: object = {}) =>
+    explainChange({ job: job(), goal: GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, {
+      holdMs: 5,
+      limitMs: 150,
+    });
+  await explain();
+  while (!calls.length) await explain({ do: 'watch' });
+  await new Promise((done) => setTimeout(done, 400));
+  const waiting = await explain({ do: 'watch' });
+  assert.ok(waiting !== 'moved' && waiting.state === 'working' && !waiting.writing);
+  calls[0]!.began();
+  await new Promise((done) => setTimeout(done, 400));
+  assert.deepEqual(await explain({ do: 'watch' }), { state: 'failed', reason: 'slow' });
+  assert.equal(calls[0]!.signal.aborted, true, 'the model stops too');
+});
+
+test('the join: a question waits for its turn at the model, says when it begins, and stops there', async () => {
+  const open = new Set<object>();
+  let asked = 0;
+  const ollama = createServer((req, res) => {
+    asked++;
+    open.add(res);
+    res.on('close', () => open.delete(res));
+    req.resume();
+  });
+  await new Promise<void>((done) => ollama.listen(0, '127.0.0.1', done));
+  const home = mkdtempSync(join(root, 'home-'));
+  const { port } = ollama.address() as { port: number };
+  const local = { baseUrl: `http://127.0.0.1:${port}/v1`, model: 'invented-7b' };
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ models: { local, concurrency: { default: 1 } } }));
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; !ok() && i < 500; i++) await new Promise((done) => setTimeout(done, 20));
+    assert.ok(ok());
+  };
+  const ask = () => {
+    const stop = new AbortController();
+    const call = { stop, began: false, failed: false };
+    void runtime
+      .ask({ prompt: 'x', privacy: 'local-only' }, { signal: stop.signal, began: () => (call.began = true) })
+      .catch(() => (call.failed = true));
+    return call;
+  };
+  try {
+    await runtime.ready();
+    const one = ask();
+    await until(() => one.began && open.size === 1);
+    const [two, three] = [ask(), ask()];
+    two.stop.abort();
+    await until(() => two.failed);
+    assert.deepEqual([two.began, three.began, asked], [false, false, 1]);
+    one.stop.abort();
+    await until(() => one.failed && three.began && asked === 2 && open.size === 1);
+    const { routes } = (await runtime.doctor()) as { routes?: { local?: { state?: string } } };
+    assert.notEqual(routes?.local?.state, 'down', 'a stopped question is no fault of the model');
+    three.stop.abort();
+    await until(() => three.failed && open.size === 0);
+  } finally {
+    await runtime.close();
+    ollama.closeAllConnections();
+    ollama.close();
+  }
 });
 
 test('a question with anything else in it is refused', async () => {
@@ -138,6 +259,7 @@ test('a question with anything else in it is refused', async () => {
     { head, language: 'en', file: -1 },
     { head, language: 'en', file: 9 },
     { head, language: 'en', prompt: 'x' },
+    { head, language: 'en', do: 'x' },
   ])
     await assert.rejects(
       explainChange({ job: job(), goal: null, ask: model().ask }, bad, new ChangeExplanations()),
