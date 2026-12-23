@@ -204,7 +204,8 @@ test("Codex's window writes in its worktree, its own folder and the temporary fo
   for (const [line, ok] of [
     ['echo x > made.txt', true],
     [`echo x > ${p.at('codex/session')}`, true],
-    ['f=$(mktemp) && echo x > "$f" && rm "$f"', true],
+    // Named, for a Mac's mktemp ignores TMPDIR, and each test process has a temporary folder of its own (B-596).
+    [`f=$(mktemp "${tmpdir()}/x.XXXXXX") && echo x > "$f" && rm "$f"`, true],
     ['echo x > /dev/null', true],
     [`echo x > ${p.at('home/no')}`, false],
     [`echo x > ${p.at('code/other')}`, false],

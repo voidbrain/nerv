@@ -296,6 +296,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`!!document.activeElement?.closest('.xterm')`), false, 'a reload takes no focus');
         assert.equal(answers(), answered, 'the questions in the replay are not answered again');
 
+        // A job's page has no terminals; back on the list both windows are there again, with their last output.
+        const goTo = (address) =>
+          evaluate(`history.pushState(null, '', '${address}'); dispatchEvent(new PopStateEvent('popstate'))`);
+        await goTo('/coding/jobs/job-1');
+        await until(`!!document.querySelector('nerv-job-page')`, 10000);
+        assert.equal(await evaluate(`!!document.querySelector('nerv-terminals-panel')`), false);
+        await goTo('/coding');
+        await until(
+          `[...document.querySelectorAll('.xterm-rows')].filter((x) => /ready>|xxx/.test(x.textContent)).length === 2`,
+          30000,
+        );
+        assert.deepEqual(await places(), stacked);
+        assert.equal(answers(), answered, 'the questions in the replay are not answered again');
+        assert.equal(asked.filter((m) => m.type === 'close').length, 0, 'leaving the list closes no terminal');
+
         // A shell that ends keeps its window, closed; it opens again in the same place and folder.
         const badges = `[...document.querySelectorAll('[data-testid="tm-badge"]')].map((b) => b.textContent.trim()).join()`;
         say({ type: 'exit', id: kept()[1].id, code: 0 });
@@ -451,7 +466,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`${inJob}[0].textContent.trim()`), words.inJob);
         assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, 'axe, a job');
         const opened = asked.filter((m) => m.type === 'open').length;
-        await evaluate(`${inJob}[0].click()`);
+        await evaluate(`${inJob}[0].querySelector('button').click()`);
         await until(`${inside} === ${JSON.stringify(words.jobTitle)}`, 10000);
         assert.equal(asked.filter((m) => m.type === 'open').length, opened + 1, 'one terminal');
         await page('Emulation.setDeviceMetricsOverride', {

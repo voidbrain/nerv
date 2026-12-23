@@ -4,7 +4,7 @@ import { channelIsFresh, type ChannelState } from './channel-state.ts';
 import { checkCoordinatorLiveness, type CoordinatorLiveness } from './coordinator-liveness.ts';
 import { readConfig, readModelKey } from './config.ts';
 import { parsePrices, type Price } from './model-usage.ts';
-import { MODEL_TIMEOUT_MS, type Ask, type Reply, type RouteName } from './model.ts';
+import { MODEL_TIMEOUT_MS, MODEL_TURN_MS, type Ask, type Reply, type RouteName } from './model.ts';
 import { buildModelCatalogue, type ModelCatalogue } from './model-catalogue.ts';
 import { detectOllama, ollamaUrlOf, planModels, type ModelChange, type ModelSetup } from './model-setup.ts';
 import { writeModels } from './model-setup-store.ts';
@@ -12,14 +12,20 @@ import type { ProcessClient } from './process-client.ts';
 import type { McpHealth } from './runtime-tools.ts';
 import { FAILURES_FILE, failingReasons } from './failure-tracker.ts';
 import { degradedReasons, type RouteHealth } from './route-health.ts';
-import type { Method } from './rpc.ts';
+import type { Method, ModelCall } from './rpc.ts';
 import type { RuntimeInstrumentality } from './runtime-instrumentality.ts';
 
 export interface RuntimeRoutesHost {
   readonly home?: string;
   readonly nervous: ProcessClient;
   readonly brain: ProcessClient;
-  modelCall(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown>;
+  modelCall(
+    method: Method,
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    onUsage?: undefined,
+    model?: ModelCall,
+  ): Promise<unknown>;
   scheduledHealth(): ReturnType<RuntimeInstrumentality['scheduledHealth']>;
   remoteEndpointDegraded(): string[];
   channelState(): ChannelState;
@@ -86,8 +92,10 @@ export class RuntimeRoutes {
     return (await this.host.brain.call('models.reload')) as { error?: string; kept?: boolean; models: unknown };
   }
 
-  async ask(ask: Ask) {
-    return (await this.host.modelCall('model.complete', { ...ask }, MODEL_TIMEOUT_MS)) as Reply;
+  /** With `call` the caller waits for its turn at the model as long as it wants: it can stop. */
+  async ask(ask: Ask, call?: ModelCall) {
+    const timeoutMs = call ? MODEL_TURN_MS : MODEL_TIMEOUT_MS;
+    return (await this.host.modelCall('model.complete', { ...ask }, timeoutMs, undefined, call)) as Reply;
   }
 
   /** The brain's view of the model routes (F-030); a brain that does not answer is itself the degraded reason. */
