@@ -1,5 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import type { AppRow } from './app-row.ts';
+import { awakeSince, isIdle } from './apps-idle.ts';
 import { takeLock, type AppOperation } from './apps-lock.ts';
 import { START_LIMIT_MS, appRow, askLaunchd, macProbes, type AppWork, type Probes } from './apps-state.ts';
 import { agentPath, appLabel, appPort, logApp, readApps, type AppsPlace, type MacApp } from './apps.ts';
@@ -109,6 +110,12 @@ export class AppRunner {
     }
   }
 
+  #unused({ state, runs, busy, lastUse, idleMinutes }: AppRow, lookedAt: number): boolean {
+    const now = this.probes.now();
+    if (state !== 'running' || runs !== 'on-demand' || busy !== false || !lastUse || !idleMinutes) return false;
+    return awakeSince(lookedAt, now) && isIdle({ busy, lastUse }, idleMinutes, now);
+  }
+
   /** Loads the app and answers at once; its result comes with the row, at most a minute later. */
   start(id: string): Promise<AppAnswer> {
     return this.#locked(id, 'start', async (app, row) => {
@@ -150,9 +157,14 @@ export class AppRunner {
     }
   }
 
-  /** Stops the app and says so only when it is proven. A busy app needs the owner's second yes, `anyway`. */
-  stop(id: string, { by, anyway = false }: { by: 'tap' | 'idle'; anyway?: boolean }): Promise<AppAnswer> {
+  /**
+   * Stops the app and says so only when it is proven. A busy app needs the owner's second yes, `anyway`. The idle stop
+   * (F-265-T06) has no such yes: it needs an on-demand app that runs, still unused, on a Mac awake since `lookedAt`.
+   */
+  stop(id: string, how: { by: 'tap'; anyway?: boolean } | { by: 'idle'; lookedAt: number }): Promise<AppAnswer> {
     return this.#locked(id, 'stop', async (app, row) => {
+      if (how.by === 'idle' && !this.#unused(row, how.lookedAt)) return { status: 409, row, error: 'It is in use.' };
+      const anyway = how.by === 'tap' && how.anyway === true;
       if (row.state === 'off') return { status: 200, row };
       if (!row.buttons.includes('stop')) return { status: 409, row, error: refusal(row) };
       if (row.busy && !anyway) return { status: 409, row, error: `${row.name} has something unsaved.` };
@@ -168,8 +180,9 @@ export class AppRunner {
         this.#failed.delete(id);
         now = await appRow(this.place, this.probes, app, this.work(id));
       }
-      const why = by === 'tap' ? 'by a tap' : 'after its time without use';
-      this.#log(id, `${done ? 'stopped' : 'did not stop'} ${why}: ${now.state}`);
+      const why = how.by === 'tap' ? 'by a tap' : 'after its time without use';
+      // The idle stop tries every minute, so src/apps-idle.ts writes its failures, once.
+      if (done || how.by === 'tap') this.#log(id, `${done ? 'stopped' : 'did not stop'} ${why}: ${now.state}`);
       return done ? { status: 200, row: now } : { status: 502, row: now, error: 'It did not stop in 30 seconds.' };
     });
   }

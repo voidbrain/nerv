@@ -29,6 +29,79 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
   it('an answered owner question is not', () => {
     assert.equal(undoableNeed(code('Owner question answered 2030-01-02: (a)', 'Unit tests')), undefined);
   });
+  it('B-467-T05: "not answered" and "unanswered" owner questions stay open', () => {
+    assert.equal(undoableNeed(code('Owner question not answered yet: (a) or (b)?')), 'owner');
+    assert.equal(undoableNeed(code('Owner question unanswered: (a) or (b)?')), 'owner');
+  });
+  it('B-467-T05: a plain code step with a committed browser check is not a check need', () => {
+    assert.equal(undoableNeed(code('A committed browser check of the card, run in CI')), undefined);
+    assert.equal(undoableNeed(code('Browser check committed with the step; CI runs it')), undefined);
+  });
+  // Review of #2419: the real acceptance lines of the two steps (2026-12-22, the longer ones of F-223-T04 cut).
+  it('B-467-T05: F-242-T02 and F-223-T04, code steps with tests and a browser check, still freeze', () => {
+    assert.equal(
+      undoableNeed(
+        code(
+          'The live index lists active records by default and closed records (status closed, with closing date) through a filter, served by the backend through a validated interface and shown in the Workshop UI; the weekly closure recap is a query over closed records grouped Monday to Sunday, not a committed file; tests across the index and the API (closed hidden by default, shown with the filter, recap grouping), plus a browser check of the filter',
+        ),
+      ),
+      undefined,
+    );
+    assert.equal(
+      undoableNeed(
+        code(
+          "A coding.start_job Blue card offers Approve this job or Approve a lane (the queue's next steps on this repo, runner and model prefilled, a dollar cap and/or job count to set); the Workshop queue head offers the same; both built from Bricks parts (a new part starts in Bricks)",
+          'Browser check of the card and the queue head against the design note, screenshot in the PR',
+          '2026-12-14 (F-223-T09, owner "a for now, Telegram"): the dashboard\'s lane.approve card shows the lane with Reject only, and says it turns on by a tap in Telegram (today it still shows Approve, which the gate refuses with that reason); a test for it',
+        ),
+      ),
+      undefined,
+    );
+  });
+  it('B-467-T05: a committed test never covers a phone, printer, live or mock check', () => {
+    for (const line of [
+      'Failing test committed first; then checked on the phone',
+      'Tested on a real printer; the log is committed',
+      'Browser check of the live page, not committed',
+      'Browser test committed, run in CI; compared with the approved mock',
+      'Failing test committed first; the live service answers',
+    ])
+      assert.equal(undoableNeed(code(line, 'Unit tests')), 'check', line);
+  });
+  it('B-467-T05: a browser check no test in CI can make keeps the step out, whatever tests it asks for', () => {
+    for (const words of [
+      'on Safari',
+      'on Android',
+      'on a tablet',
+      'with the owner',
+      'with VoiceOver',
+      'in production',
+      'on NERV-02 after the update',
+      'against the approved design',
+    ])
+      assert.equal(undoableNeed(code(`Browser check of the card ${words}`, 'Unit tests')), 'check', words);
+  });
+  it('B-467-T05: a browser check in a step that also needs an iPhone or a simulator stays out (B-182-T04)', () => {
+    assert.equal(
+      undoableNeed(
+        code(
+          'A browser check at 320-430 px: every visible control of the form ends inside its card; a test for it',
+          "The When field matches the What field's height on iOS (iOS simulator, 390 px)",
+        ),
+      ),
+      'check',
+    );
+  });
+  it('B-467-T05: an owner question with no answer yet stays open, however it says so', () => {
+    for (const words of [
+      'not yet answered',
+      'never answered',
+      "hasn't been answered",
+      'still to be answered',
+      '(a) answered 2030-01-02, (b) not answered',
+    ])
+      assert.equal(undoableNeed(code(`Owner question, ${words}: (a) or (b)?`)), 'owner', words);
+  });
   it('a browser check is a check need', () => {
     assert.equal(undoableNeed(code('Browser check of the card, screenshot in the PR')), 'check');
   });
@@ -135,6 +208,21 @@ describe('B-467-T01 what a job cannot finish, from the task file', () => {
       [...undoableSteps(['a:B-001-T01', 'a:B-001-T02', 'a:B-001-T03'], tasks)],
       [['a:B-001-T01', 'owner']],
     );
+  });
+
+  it('B-467-T05: a failing git cat-file leaves every step absent, so the freeze is as before', async () => {
+    const texts = await readTaskTexts(
+      [{ id: 'a', localPath: '/invented/a', defaultBranch: 'main' }],
+      ['a:B-001-T01', 'a:B-001-T02'],
+      async () => '',
+    );
+    assert.equal(texts.size, 0);
+  });
+
+  it('B-467-T05: a git that ends before it reads a long list of steps does not end the process', async () => {
+    const steps = Array.from({ length: 5_000 }, (_, i) => `a:B-${100 + (i % 900)}-T${10 + (i % 90)}`);
+    const texts = await readTaskTexts([{ id: 'a', localPath: '/invented/none', defaultBranch: 'main' }], steps);
+    assert.equal(texts.size, 0);
   });
 
   it('readTaskTexts reads each repository in one cat-file on its origin default branch', async () => {

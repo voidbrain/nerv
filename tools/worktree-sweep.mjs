@@ -7,7 +7,8 @@
 // uses (its working folder or a file it holds open is inside); a worktree whose branch is merged is removed instead:
 // its reflog shows a commit the lane made (a fast-forward, reset or pull alone never counts) since the branch was last
 // created or renamed, made in this worktree, and its head is on the default branch; it stays, with the reason, when it
-// holds ignored files that no command rebuilds or a change hidden with git update-index. A detached worktree is never
+// holds ignored files that no command rebuilds, a change hidden with git update-index, or (B-224) the only name of a
+// commit made there with HEAD detached. A detached worktree is never
 // removed, except (B-200-T01) a coding job's as a job runner makes it (`<repo>.worktrees/job-<id>`, detached, its
 // branch coding/<id>) whose branch has a commit the job made there, all its commits on the default branch, and which
 // the job runner's database (worktreeSweep.jobsDatabase in .harness.json, a SQLite file opened read only; optional)
@@ -364,6 +365,37 @@ function hiddenFiles(dir) {
   return marked.map((entry) => entry.slice(2)).filter((p) => existsSync(join(dir, p)));
 }
 
+// A commit made in a worktree, by its HEAD log's message; what a rebase writes is not one, its originals are.
+const MADE = /^(?:commit|cherry-pick|revert|am)\b/;
+/** B-224: the commits made in this worktree that only its own HEAD log names, `git worktree remove` deleting that log:
+ * made with HEAD detached, and on no branch, remote branch, tag or other ref that outlives it, nor in the log of a
+ * branch it was on. One that `git commit --amend` replaced does not count. Null when git does not answer. */
+export function onlyNamedHere(dir) {
+  const log = (name) =>
+    git(dir, 'reflog', 'show', '--format=%H %gs', name, '--')
+      ?.split('\n')
+      .filter(Boolean)
+      .map((entry) => [entry.slice(0, entry.indexOf(' ')), entry.slice(entry.indexOf(' ') + 1)]);
+  const own = log('HEAD');
+  if (!own) return null;
+  const made = own.filter(([, message], k) => MADE.test(message) && !own[k - 1]?.[1].startsWith('commit (amend)'));
+  if (!made.length) return [];
+  const commits = [...new Set(made.map(([commit]) => commit))];
+  const ownRefs = ['bisect', 'worktree', 'rewritten'].map((kind) => `--exclude=refs/${kind}/*`); // deleted with it
+  const unheld = git(dir, 'rev-list', '--ignore-missing', ...commits, '--not', ...ownRefs, '--glob=refs/*');
+  if (unheld === null) return null;
+  if (!unheld) return [];
+  const branches = new Set(
+    own.flatMap(([, message]) => /^checkout: moving from (\S+) to (\S+)$/.exec(message)?.slice(1) ?? []),
+  );
+  branches.add(git(dir, 'symbolic-ref', '--quiet', '--short', 'HEAD') ?? '');
+  const logged = new Set(
+    [...branches].filter(Boolean).flatMap((b) => log(`refs/heads/${b}`)?.map(([commit]) => commit) ?? []),
+  );
+  const lost = new Set(unheld.split('\n'));
+  return commits.filter((commit) => lost.has(commit) && !logged.has(commit));
+}
+
 // Why a landed worktree still stays, `git worktree remove` deleting what it holds without a word; null when nothing.
 function holds(w) {
   const some = (files) => files.slice(0, 5).join(', ') + (files.length > 5 ? ` and ${files.length - 5} more` : '');
@@ -371,6 +403,10 @@ function holds(w) {
   const ignored = ignoredFiles(w.path);
   if (!hidden || !ignored) return 'merged, but its hidden or ignored files cannot be read';
   if (hidden.length) return `merged, but git is told to ignore changes in: ${some(hidden)}`;
+  const lost = onlyNamedHere(w.path);
+  if (!lost) return 'merged, but its log cannot be read';
+  if (lost.length)
+    return `merged, but only its own log names the commit ${some(lost.map((c) => c.slice(0, 9)))} (give it a branch, or remove the worktree by hand)`;
   return ignored.length ? `merged, but it holds ignored files: ${some(ignored)}` : null;
 }
 

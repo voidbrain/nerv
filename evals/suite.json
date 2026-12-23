@@ -505,14 +505,16 @@
       "id": "browser-workshop-l",
       "files": [
         "test/workshop-river-landing-board.browser.mjs",
-        "test/workshop-river-landing-read.browser.mjs"
+        "test/workshop-river-landing-read.browser.mjs",
+        "test/update-banner.browser.mjs"
       ],
       "families": [
+        "dashboard-operator",
         "workshop-graph",
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-m",

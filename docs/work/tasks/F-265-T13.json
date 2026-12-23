@@ -4,11 +4,12 @@
   "parent": "F-265",
   "title": "A comment mark that is no comment hides nothing in another launchd file",
   "goal": "nerv apps add tells the owner about every launchd file that NERV may have read differently from macOS",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found in the review of #2435, by comparing with Apple's own plist parser on 30,000 odd files: plainWords (src/apps.ts) takes <!-- for a comment also inside a processing instruction (<?a <!-- ?>), a quoted name of the DOCTYPE and an attribute. What follows, up to the next -->, is then not searched and the file is not listed as not checked",
     "Such a file is listed as \"not checked\": when it has a <? other than the XML declaration at its start, or a <! that begins inside a tag that is still open. A failing test first for each of the three",
-    "The files in /System/Library/LaunchAgents and LaunchDaemons still give no false \"not checked\"; the sentence in docs/decisions/app-contract.md and the comment in src/apps.ts that name this step say what holds then"
+    "The files in /System/Library/LaunchAgents and LaunchDaemons still give no false \"not checked\"; the sentence in docs/decisions/app-contract.md and the comment in src/apps.ts that name this step say what holds then",
+    "Built 2026-12-22 as a strict reader: only plain tags, a plain DOCTYPE, the XML declaration at the start, comments and CDATA are known; anything else lists the file. Of the 912 files in the two /System/Library folders none is called \"not checked\". After a second comparison with Apple's parser (60,000 odd files): <!--> is a whole comment, and a file with zero bytes, a declared encoding other than UTF-8 or the older { … } form is listed too; many open comments are read once"
   ],
   "dependsOn": [
     "F-265-T03"
@@ -38,7 +39,12 @@
     "estimateAgentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2465,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "security"
   ]

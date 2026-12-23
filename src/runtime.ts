@@ -1,4 +1,5 @@
 import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
+import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
@@ -510,7 +511,8 @@ export class Runtime implements StoreApi {
     source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
-    const pending = await this.approvals(20).catch(() => []);
+    // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.
+    const pending = await allApprovals(this).catch(() => []);
     const match = pending.find((a) => a.id === id);
     const keys = match ? itemKeysForTool(match.card.tool, match.card.args) : [];
     try {

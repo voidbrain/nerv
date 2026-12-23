@@ -219,6 +219,41 @@ describe('F-226-T02: the join, a lifecycle stop across the drain and the job sta
     },
   );
 
+  it("F-249-T05: a job that runs at the stop is named in the last look's own words", supported, async () => {
+    const l = lifecycle();
+    try {
+      await installed(l.f);
+      const plan = await planService(l.f.host, 'stop');
+      const inspect = l.f.host.inspect;
+      let looks = 0;
+      l.f.host.inspect = async () => {
+        if (++looks === 2) l.jobs.begin({ id: 'late', sortieId: 's', key: 'coding:nerv', hash: 'h' });
+        return inspect();
+      };
+      const receipt = await applyService(l.f.host, plan, plan.digest, undefined, () => ['Un job di coding: late.']);
+      assert.deepEqual([receipt.state, receipt.recovery], ['refused', ['Un job di coding: late.']]);
+    } finally {
+      l.done();
+    }
+  });
+
+  it('F-249-T05: a reason found right before the stop refuses it: nothing is unregistered', supported, async () => {
+    const l = lifecycle();
+    try {
+      await installed(l.f);
+      const commands: string[] = [];
+      l.f.setBeforeCommand(() => void commands.push('command'));
+      const refuse = await planService(l.f.host, 'stop');
+      const held = await applyService(l.f.host, refuse, refuse.digest, undefined, () => ['gmail.send still runs.']);
+      assert.deepEqual([held.state, held.recovery, commands], ['refused', ['gmail.send still runs.'], []]);
+      const plan = await planService(l.f.host, 'stop');
+      const receipt = await applyService(l.f.host, plan, plan.digest, undefined, () => []);
+      assert.deepEqual([receipt.state, commands.length], ['completed', 1]);
+    } finally {
+      l.done();
+    }
+  });
+
   it(
     'a job past its time limit refuses the stop: nothing is stopped and the job is not killed',
     supported,

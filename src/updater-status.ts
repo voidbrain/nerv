@@ -18,6 +18,10 @@ export interface UpdaterStatus {
   state: UpdaterState;
   channel: string;
   revision: string | null;
+  /** F-267-T03: the revision's version as the page's header names it (`1.N`), once the install folder has it. */
+  release?: string;
+  /** F-267-T03: the updater began to stop NERV: until the run ends, what NERV cannot answer is the update's doing. */
+  down?: true;
   /** When this run was handed off (or started from a terminal). */
   startedAt: string;
   /** The last change: the hand-off, a step, or the outcome. */
@@ -55,6 +59,8 @@ function readRaw(home: string): UpdaterStatus | null {
       state: v.state as UpdaterState,
       channel: typeof v.channel === 'string' ? v.channel : 'main',
       revision: typeof v.revision === 'string' ? v.revision : null,
+      ...(typeof v.release === 'string' ? { release: v.release.slice(0, 20) } : {}),
+      ...(v.down === true ? { down: true as const } : {}),
       startedAt: v.startedAt,
       at: v.at,
       ...(typeof v.step === 'string' ? { step: v.step.slice(0, 200) } : {}),
@@ -120,11 +126,27 @@ export function markUpdaterStep(home: string, step: string): void {
   }
 }
 
+/** Best effort, as a step: which version the running update installs, or that it takes NERV down now. */
+function noteUpdater(home: string, note: Pick<UpdaterStatus, 'release' | 'down'>): void {
+  try {
+    const status = readRaw(home);
+    if (status?.state === 'running') write(home, { ...status, ...note });
+  } catch {
+    /* display only */
+  }
+}
+
 function finish(home: string, input: Omit<UpdaterStatus, 'version' | 'startedAt' | 'at'>): void {
   const now = new Date().toISOString();
   const previous = readRaw(home);
   const same = previous?.state === 'running' && previous.revision === input.revision;
-  write(home, { version: 1, ...input, startedAt: same ? previous.startedAt : now, at: now });
+  write(home, {
+    version: 1,
+    ...input,
+    ...(same && previous.release ? { release: previous.release } : {}),
+    startedAt: same ? previous.startedAt : now,
+    at: now,
+  });
 }
 
 /** The updater's outcome (called with the inbox copy, `writeUpdaterResult`). `started` is not an outcome. */
@@ -219,6 +241,20 @@ export const UPDATE_STEPS = {
   },
 } as const;
 
+/** A version is only shown: the update waits for it this long, never for a git that hangs. */
+const RELEASE_MS = 3000;
+async function inTime(release: Promise<string | null> | undefined): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), RELEASE_MS)));
+  try {
+    return await Promise.race([release ?? null, late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The updater's steps, recorded (and told to `progress`) as they begin; the update itself is unchanged. */
 export function withUpdaterSteps(
   home: string,
@@ -237,9 +273,11 @@ export function withUpdaterSteps(
     ...deps,
     ...(deps.fetchRevision
       ? {
-          fetchRevision: (revision: string) => {
+          fetchRevision: async (revision: string) => {
             step(w.fetch(short(revision)));
-            return deps.fetchRevision!(revision);
+            await deps.fetchRevision!(revision);
+            const release = await inTime(deps.releaseOf?.(revision));
+            if (release) noteUpdater(home, { release });
           },
         }
       : {}),
@@ -257,7 +295,7 @@ export function withUpdaterSteps(
       if (action === 'update') step(w.plan);
       return plan(host, action, nextRevision);
     },
-    applyPlan: async (host, servicePlan, confirm) => {
+    applyPlan: async (host, servicePlan, confirm, _onStep, beforeStop) => {
       const rev = short(servicePlan.nextRevision ?? readRaw(home)?.revision ?? null);
       // The lifecycle's own steps (applyService); a short one belongs to the longer one after it.
       const parts: Record<string, string> = {
@@ -270,14 +308,21 @@ export function withUpdaterSteps(
         start: w.start,
         verify: w.verify,
       };
+      noteUpdater(home, { down: true });
       if (servicePlan.action === 'stop') step(w.stop);
       else if (servicePlan.action === 'start') step(w.start);
       else markUpdaterStep(home, w.install(rev)); // its parts follow at once
       let running: string | undefined;
-      const receipt = await apply(host, servicePlan, confirm, (name) => {
-        const part = name.endsWith(':started') ? parts[name.split(':')[0]!] : undefined;
-        if (part && part !== running && servicePlan.action === 'update') step((running = part));
-      });
+      const receipt = await apply(
+        host,
+        servicePlan,
+        confirm,
+        (name) => {
+          const part = name.endsWith(':started') ? parts[name.split(':')[0]!] : undefined;
+          if (part && part !== running && servicePlan.action === 'update') step((running = part));
+        },
+        beforeStop,
+      );
       progress?.done(receipt.state === 'completed');
       return receipt;
     },

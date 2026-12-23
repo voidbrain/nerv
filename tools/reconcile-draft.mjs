@@ -63,8 +63,12 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // B-144: a step file names its PRs in its "prs" field ({ "pr": N }), not as #N.
 const stepPRs = (text) => {
   try {
-    const prs = JSON.parse(text).prs;
-    return Array.isArray(prs) ? prs.map((p) => p?.pr) : [];
+    const { prs, history } = JSON.parse(text);
+    // F-155-T03: a merge train is named in the history of the steps it landed
+    return [...(Array.isArray(prs) ? prs : []), ...(Array.isArray(history) ? history : [])].flatMap((p) => [
+      p?.pr,
+      p?.train,
+    ]);
   } catch {
     return [];
   }

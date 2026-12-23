@@ -168,6 +168,9 @@ else if (live) {
         return [];
       }
     });
+  // F-155-T03: a step's history records them too: a train; a failed check once read (an entry with its PR and no train,
+  // since a landing says nothing about the check); a commit once reviewed
+  const history = steps.flatMap((t) => (Array.isArray(t.history) ? t.history : []));
   const archive = files(fileURLToPath(new URL('docs/archive/', records))).filter((f) => f.endsWith('.md'));
   const log = archive
     .filter((f) => /reconciliation-\d{4}\.md$/.test(f))
@@ -198,7 +201,8 @@ else if (live) {
       line.match(/\(#(\d+)\)$/)?.[1] ??
       gh('api', `repos/{owner}/{repo}/commits/${hash}/pulls`, '--jq', '.[0].number // empty');
     if (!pr) {
-      if (!evidenceOnly(hash, '') && !log.includes(hash.slice(0, 7))) commits.push(hash.slice(0, 7));
+      const reviewed = log.includes(hash.slice(0, 7)) || history.some((e) => e?.commit && hash.startsWith(e.commit));
+      if (!evidenceOnly(hash, '') && !reviewed) commits.push(hash.slice(0, 7));
       continue;
     }
     if (evidenceOnly(hash, '|work/')) continue;
@@ -209,7 +213,7 @@ else if (live) {
       warn(
         `Merged #${pr} names open step ${open.join(', ')}: mark ${open.length > 1 ? 'each' : 'it'} implemented, or record why it stays open.`,
       );
-    else if (!naming.length && !names(recordText, pr))
+    else if (!naming.length && !history.some((e) => String(e?.train) === pr) && !names(recordText, pr))
       warn(`Merged #${pr} is named by no step or record: name it in the step it implements.`);
   }
   // each merged PR's CI, in one gh call; a failed one is due until the reconciliation log names it
@@ -239,7 +243,8 @@ else if (live) {
       )
       .map((p) => String(p.number)),
   );
-  for (const pr of merged.filter((p) => failed.has(p) && !names(log, p)))
+  const read = (p) => names(log, p) || history.some((e) => String(e?.pr) === p && !e.train);
+  for (const pr of merged.filter((p) => failed.has(p) && !read(p)))
     warn(
       `Merged #${pr} failed CI: read it (npm run ci:status -- ${pr}), then record the outcome in docs/archive/reconciliation-<year>.md.`,
     );
