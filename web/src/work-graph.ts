@@ -2087,7 +2087,7 @@ function readRiverLines(): boolean {
       z-index: 0;
       pointer-events: none;
     }
-    /* B-316: the tip of a head's fold button is above the cards and the folded column's dashed card. */
+    /* The tip of a head's fold button is above the cards and the folded column's dashed card. */
     .wg-head:is(:hover, :focus-within) {
       z-index: 5;
     }
