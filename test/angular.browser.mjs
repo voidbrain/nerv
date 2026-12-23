@@ -29,7 +29,7 @@ const chrome =
   );
 
 test(
-  'F-002/F-010: reliable bilingual reminder flows, local dates and responsive accessible controls',
+  'F-002/F-010: Home signs in, and the old dashboard is bilingual, responsive and accessible',
   { timeout: 145000 },
   async (t) => {
     assert.equal(
@@ -51,7 +51,7 @@ test(
       list: async () => store.memory.list(),
       episodes: async () => store.memory.episodes(),
     });
-    // F-167-T03: signed in, the simple page's language control saves the choice before the page follows it.
+    // F-167-T03: signed in, Home's language control saves the choice before the page follows it.
     store.setLanguage = async (language) => ({ language: language === 'en' ? 'en' : 'it' });
     const bat1 = store.batteries.register({
       packNumber: 7,
@@ -191,7 +191,7 @@ test(
       await page('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Rome' });
       await viewport(1440, 1000);
       await page('Page.navigate', { url: origin });
-      await until(`document.querySelector('h1')?.textContent.includes('Your world.')`);
+      await until(`!!document.querySelector('nerv-home')`);
       await evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'));
       const audit = async (name) => {
         const result = await evaluate(
@@ -210,37 +210,16 @@ test(
         t.diagnostic(name + ': axe passed; manual-review categories ' + result.incomplete.join(', '));
       };
       assert.equal(await evaluate('document.documentElement.lang'), 'en');
-      assert.equal(
-        await evaluate(`getComputedStyle(document.querySelector('.shell')).display`),
-        'grid',
-        'full stylesheet must load under the service CSP',
-      );
-      assert.equal(
-        await evaluate(`getComputedStyle(document.querySelector('.shell')).gridTemplateColumns.split(' ').length`),
-        2,
-      );
       await audit('english-disconnected-desktop');
-      // Verify keyboard focus separately from the platform-specific native select popup.
-      await evaluate(`document.querySelectorAll('nav button')[2].focus()`);
-      await page('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-      await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-      assert.equal(
-        await evaluate('document.activeElement.tagName'),
-        'SELECT',
-        'language selector is reachable by keyboard',
-      );
       await language('it');
       await audit('italian-disconnected-desktop');
-      assert.ok(await evaluate(`document.querySelector('h1').textContent.includes('Il tuo mondo.')`));
       await language('en');
       // A refused sign-in must not reveal protected reminders or enable writes.
       await evaluate(
-        `document.querySelector('input[type=password]').value='wrong-token';[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Connect').click()`,
+        `document.querySelector('input[type=password]').value='wrong-token';document.querySelector('nerv-sign-in form').requestSubmit()`,
       );
-      await until(
-        `document.querySelector('[role=alert]')?.textContent==='Connection failed. Check the service and token.'`,
-      );
-      assert.equal(await evaluate(`document.querySelector('input[type="datetime-local"]')===null`), true);
+      await until(`!!document.querySelector('nerv-sign-in [role=alert]')?.textContent.trim()`);
+      assert.equal(await evaluate(`document.querySelector('nerv-reminders')===null`), true);
       assert.equal(
         await evaluate(`document.querySelector('input[type=password]').value`),
         '',
@@ -261,553 +240,18 @@ test(
       assert.equal(store.list().length, 0, 'unauthenticated requests cannot create reminders');
       await audit('english-refused-sign-in');
       await evaluate(
-        `document.querySelector('input[type=password]').value='${token}';[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Connect').click()`,
+        `document.querySelector('input[type=password]').value='${token}';document.querySelector('nerv-sign-in form').requestSubmit()`,
       );
-      await until(`document.querySelector('input[type="datetime-local"]')!==null`);
-      await evaluate(
-        `document.querySelector('input[maxlength]').value='Practice sketching / Disegno';document.querySelector('input[type="datetime-local"]').value='2031-04-12T09:30';[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Save reminder').click()`,
-      );
-      await until(`document.querySelector('article.reminder strong')?.textContent==='Practice sketching / Disegno'`);
-      const reminder = store.list()[0];
-      assert.equal(reminder.title, 'Practice sketching / Disegno');
-      assert.equal(reminder.due, '2031-04-12T07:30:00.000Z', 'browser-local input converted to UTC');
-      for (const lang of ['en', 'it']) {
-        await language(lang);
-        assert.equal(await evaluate(`document.querySelector('article.reminder strong').textContent`), reminder.title);
-        assert.equal(
-          await evaluate(`document.querySelector('article.reminder button').getAttribute('aria-label')`),
-          (lang === 'it' ? 'Annulla' : 'Cancel') + ' ' + reminder.title,
-          'graphical cancel control has its localized action and reminder name',
-        );
-        assert.equal(
-          await evaluate(`document.querySelector('article.reminder .edit-btn').getAttribute('aria-label')`),
-          (lang === 'it' ? 'Modifica' : 'Edit') + ' ' + reminder.title,
-          'graphical edit control has its localized action and reminder name',
-        );
-        assert.equal(
-          await evaluate(`document.querySelector('article.reminder .edit-btn').textContent.trim()`),
-          lang === 'it' ? 'Modifica' : 'Edit',
-          'visible edit button text',
-        );
-        assert.equal(
-          await evaluate(`document.querySelector('article.reminder p').textContent`),
-          // F-166-T15 (deliberate, owner 2026-12-05): a reminder's day as NERV writes every date, with its time
-          lang === 'it' ? '12 apr 2031, 09:30' : '12 Apr 2031, 09:30',
-        );
-        assert.equal(
-          await evaluate(`document.querySelector('label:has(input[type="datetime-local"]) small').textContent`),
-          lang === 'it' ? 'Ora locale del browser' : 'Browser local time',
-        );
-        // F-008-T11: battery cards render and filter by series and type.
-        await until('document.querySelectorAll("article.battery-card").length===2');
-        await evaluate(
-          `(()=>{const s=document.querySelector('#bat-filter-series');s.value='blu';s.dispatchEvent(new Event('change'));})()`,
-        );
-        await until('document.querySelectorAll("article.battery-card").length===1');
-        await evaluate(
-          `(()=>{const s=document.querySelector('#bat-filter-series');s.value='';s.dispatchEvent(new Event('change'));const t=document.querySelector('#bat-filter-type');t.value='LiHV 3S';t.dispatchEvent(new Event('change'));})()`,
-        );
-        await until('document.querySelectorAll("article.battery-card").length===1');
-        await evaluate(
-          `(()=>{const t=document.querySelector('#bat-filter-type');t.value='';t.dispatchEvent(new Event('change'));})()`,
-        );
-        await until('document.querySelectorAll("article.battery-card").length===2');
-        for (const [width, height] of [
-          [1440, 1000],
-          [390, 844],
-          [320, 740],
-        ]) {
-          await viewport(width, height);
-          await screenshot(lang + '-layout-' + width);
-          assert.equal(
-            await evaluate('document.documentElement.scrollWidth<=innerWidth'),
-            true,
-            lang +
-              ' layout at ' +
-              width +
-              ': ' +
-              JSON.stringify(
-                await evaluate(
-                  `[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right}))`,
-                ),
-              ),
-          );
-          await audit(lang + '-reminders-' + width);
-        }
-        await evaluate(`document.querySelectorAll('nav button')[2].click()`);
-        await until(`document.querySelector('nerv-doctor-view')!==null`);
-        await until(`document.querySelector('main pre')!==null`);
-        assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'), true, lang + ' doctor layout');
-        assert.equal(
-          await evaluate(`document.querySelector('.doctor-overall-badge').textContent.trim()`),
-          lang === 'it' ? 'Tutti i controlli superati' : 'All checks passing',
-        );
-        assert.ok(
-          (await evaluate(`document.querySelectorAll('.doctor-check').length`)) >= 4,
-          'structured doctor checks rendered',
-        );
-        assert.equal(
-          await evaluate(`document.querySelector('.doctor-check strong').textContent.trim()`),
-          lang === 'it' ? 'Central Dogma (database SQLite)' : 'Central Dogma (SQLite database)',
-        );
-        await evaluate(`document.querySelector('pre').focus()`);
-        assert.equal(await evaluate('document.activeElement.tagName'), 'PRE');
-        await audit(lang + '-doctor-mobile');
-
-        // F-004-T03: doctor results with severity, issues and fix hints
-        await evaluate(`{
-          const original = window.fetch;
-          window.fetch = (input, init) => String(input).includes('/api/doctor')
-            ? Promise.resolve(new Response(JSON.stringify({
-                database: { quick_check: 'failed' },
-                processes: { nervous: 0, brain: 1234, brainAlive: false },
-                routes: { local: { state: 'down', error: 'ECONNREFUSED' } },
-                degraded: ['test degraded notice'],
-                credentials: { admin: { ageSeconds: 864000 }, cloud: null },
-                credentialFailures: { telegram: { failing: true, last: '2026-12-14T10:00:00.000Z' } }
-              }), { status: 200, headers: { 'Content-Type': 'application/json', 'ngsw-bypass': '1' } }))
-            : original(input, init);
-          window.restoreDoctorFetch = () => { window.fetch = original; delete window.restoreDoctorFetch; };
-        }`);
-        await evaluate(`document.querySelector('header button').click()`);
-        await until(`document.querySelector('.doctor-check.check-error')!==null`);
-        assert.equal(
-          await evaluate(`document.querySelector('.doctor-overall-badge').textContent.trim()`),
-          lang === 'it' ? 'Rilevati problemi' : 'Issues detected',
-        );
-        assert.ok(
-          await evaluate(
-            `document.querySelector('.doctor-fix')?.textContent.includes(${JSON.stringify(lang === 'it' ? 'Esegui il controllo' : 'Run database')})`,
-          ),
-          'database fix hint rendered',
-        );
-        assert.ok(
-          (await evaluate(`document.querySelectorAll('.doctor-fix').length`)) >= 3,
-          'multiple fix hints rendered for issues and degraded items',
-        );
-        // F-138-T03: the credentials row names the refused credential and each one's age, never a value
-        assert.equal(
-          await evaluate(
-            `[...document.querySelectorAll('.doctor-check.check-warn')].map(c=>c.textContent).find(x=>x.includes(${JSON.stringify(lang === 'it' ? 'Credenziali' : 'Credentials')}))?.match(/telegram [^·]+2026-12-14 · admin 10 d · cloud [a-z ]+/)?.[0].trim()`,
-          ),
-          lang === 'it'
-            ? 'telegram rifiutata il 2026-12-14 · admin 10 d · cloud non impostata'
-            : 'telegram refused on 2026-12-14 · admin 10 d · cloud not set',
-        );
-        await audit(lang + '-doctor-issues');
-        await evaluate('window.restoreDoctorFetch()');
-        await evaluate(`document.querySelector('header button').click()`);
-        await until(`document.querySelector('.doctor-check.check-error')===null`);
-
-        await evaluate(`document.querySelectorAll('nav button')[0].click()`);
-        await until(`document.querySelector('article.reminder')!==null`);
-      }
-      assert.equal(store.list()[0].due, reminder.due, 'language changes do not reinterpret stored time');
-      // Exercise UI -> authenticated HTTP -> SQLite, not a mocked success response.
-      const save = (title, due) =>
-        evaluate(
-          `{document.querySelector('input[maxlength]').value=${JSON.stringify(title)};document.querySelector('input[type="datetime-local"]').value=${JSON.stringify(due)};document.querySelector('.grid .panel button').click();}`,
-        );
-      for (const lang of ['en', 'it']) {
-        await language(lang);
-        await viewport(390, 844);
-        const saveError =
-          lang === 'it'
-            ? 'Impossibile salvare: verifica titolo e data futura.'
-            : 'Could not save: check the title and future date.';
-        for (const [title, due] of [
-          ['', '2031-04-12T09:30'],
-          ['Missing date', ''],
-          ['Past date', '2020-01-01T09:30'],
-        ]) {
-          await evaluate(`document.querySelector('header button').click()`);
-          await until(`document.querySelector('[role=alert]')===null`);
-          const before = store.list().length;
-          await save(title, due);
-          await until(`document.querySelector('[role=alert]')?.textContent===${JSON.stringify(saveError)}`);
-          assert.equal(store.list().length, before, 'invalid input never writes: ' + lang + ' ' + title);
-          await audit(lang + '-invalid-' + (title || 'blank-title').replaceAll(' ', '-'));
-        }
-        const title = lang === 'it' ? 'Annullare questa prova' : 'Cancel this test';
-        await save(title, '2031-04-13T10:00');
-        await until(
-          `[...document.querySelectorAll('article.reminder strong')].some(e=>e.textContent===${JSON.stringify(title)})`,
-        );
-        const added = store.list().find((r) => r.title === title);
-        assert.ok(added);
-        // A failed cancellation stays visible and retryable; it is not shown as completed.
-        await evaluate(
-          `{const original=window.fetch;window.fetch=(input,init)=>init?.method==='DELETE'?Promise.resolve(new Response(JSON.stringify({error:'Temporary test failure'}),{status:503,headers:{'Content-Type':'application/json'}})):original(input,init);window.restoreCoreFetch=()=>{window.fetch=original;delete window.restoreCoreFetch;};}`,
-        );
-        const cancel = () =>
-          evaluate(
-            `[...document.querySelectorAll('article.reminder')].find(e=>e.querySelector('strong').textContent===${JSON.stringify(title)}).querySelector('button').click()`,
-          );
-        await cancel();
-        await until(
-          `document.querySelector('[role=alert]')?.textContent===${JSON.stringify(lang === 'it' ? 'Impossibile annullare il promemoria.' : 'Could not cancel the reminder.')}`,
-        );
-        assert.equal(store.list().find((r) => r.id === added.id)?.cancelled, null);
-        await audit(lang + '-cancel-failed');
-        await evaluate('window.restoreCoreFetch()');
-        await cancel();
-        await until(
-          `[...document.querySelectorAll('article.reminder')].some(e=>e.querySelector('strong').textContent===${JSON.stringify(title)}&&e.querySelector('small').textContent===${JSON.stringify(lang === 'it' ? 'Annullato' : 'Cancelled')}&&e.querySelector('button')===null)`,
-        );
-        assert.ok(store.list().find((r) => r.id === added.id)?.cancelled, 'browser cancellation reaches storage');
-        await audit(lang + '-cancelled');
-
-        // F-004-T02: edit reminder flow (inline form, validation, keep-as-is, error handling, successful patch, axe).
-        const editTargetTitle = lang === 'it' ? 'Modificare questa voce' : 'Edit this item';
-        await save(editTargetTitle, '2031-05-01T12:00');
-        await until(
-          `[...document.querySelectorAll('article.reminder strong')].some(e=>e.textContent===${JSON.stringify(editTargetTitle)})`,
-        );
-        const target = store.list().find((r) => r.title === editTargetTitle);
-        assert.ok(target);
-
-        const editBtn = () =>
-          evaluate(
-            `[...document.querySelectorAll('article.reminder')].find(e=>e.querySelector('strong')?.textContent===${JSON.stringify(editTargetTitle)}).querySelector('.edit-btn').click()`,
-          );
-        await editBtn();
-        await until(`document.querySelector('article.reminder.editing')!==null`);
-        assert.equal(
-          await evaluate(`document.querySelector('.rem-edit input[type=text]').value`),
-          editTargetTitle,
-          'prefilled title in edit form',
-        );
-        assert.equal(
-          await evaluate(`document.querySelector('.rem-edit input[type=datetime-local]').value`),
-          '2031-05-01T12:00',
-          'prefilled local time in edit form',
-        );
-        await audit(lang + '-reminder-editing');
-
-        // Cancel edit ("Keep as is") restores normal view and focus
-        await evaluate(`document.querySelector('.rem-edit .keep-btn').click()`);
-        await until(`document.querySelector('article.reminder.editing')===null`);
-        const editLabel = (lang === 'it' ? 'Modifica ' : 'Edit ') + editTargetTitle;
-        await until(`document.activeElement?.getAttribute('aria-label')===${JSON.stringify(editLabel)}`);
-        assert.equal(
-          await evaluate(`document.activeElement?.getAttribute('aria-label')`),
-          editLabel,
-          'focus restored to edit button after keep as is',
-        );
-
-        // Edit with invalid input shows error and does not update store
-        await editBtn();
-        await until(`document.querySelector('article.reminder.editing')!==null`);
-        await evaluate(
-          `{const input=document.querySelector('.rem-edit input[type=text]');input.value='';input.dispatchEvent(new Event('input'));document.querySelector('.rem-edit .save-btn').click();}`,
-        );
-        await until(`document.querySelector('[role=alert]')?.textContent===${JSON.stringify(saveError)}`);
-        assert.equal(store.list().find((r) => r.id === target.id)?.title, editTargetTitle, 'blank edit title rejected');
-
-        // Failed PATCH (e.g. 500) shows editError
-        await evaluate(
-          `{const original=window.fetch;window.fetch=(input,init)=>init?.method==='PATCH'?Promise.resolve(new Response(JSON.stringify({error:'Server error'}),{status:500,headers:{'Content-Type':'application/json'}})):original(input,init);window.restorePatchFetch=()=>{window.fetch=original;delete window.restorePatchFetch;};}`,
-        );
-        const updatedTitle = editTargetTitle + ' (updated)';
-        await evaluate(
-          `{const input=document.querySelector('.rem-edit input[type=text]');input.value=${JSON.stringify(updatedTitle)};input.dispatchEvent(new Event('input'));document.querySelector('.rem-edit .save-btn').click();}`,
-        );
-        const editError = lang === 'it' ? 'Impossibile aggiornare il promemoria.' : 'Could not update the reminder.';
-        await until(`document.querySelector('[role=alert]')?.textContent===${JSON.stringify(editError)}`);
-        assert.equal(
-          store.list().find((r) => r.id === target.id)?.title,
-          editTargetTitle,
-          'failed PATCH does not update storage',
-        );
-        await evaluate('window.restorePatchFetch()');
-
-        // Successful edit
-        await evaluate(`document.querySelector('.rem-edit .save-btn').click()`);
-        await until(`document.querySelector('article.reminder.editing')===null`);
-        await until(
-          `[...document.querySelectorAll('article.reminder strong')].some(e=>e.textContent===${JSON.stringify(updatedTitle)})`,
-        );
-        assert.equal(
-          store.list().find((r) => r.id === target.id)?.title,
-          updatedTitle,
-          'storage reflects updated title',
-        );
-        await audit(lang + '-reminder-edited');
-
-        // Clean up the edited reminder with cancel
-        const cancelEdited = () =>
-          evaluate(
-            `[...document.querySelectorAll('article.reminder')].find(e=>e.querySelector('strong')?.textContent===${JSON.stringify(updatedTitle)}).querySelector('button').click()`,
-          );
-        await cancelEdited();
-        await until(
-          `[...document.querySelectorAll('article.reminder')].some(e=>e.querySelector('strong')?.textContent===${JSON.stringify(updatedTitle)}&&e.querySelector('small')?.textContent===${JSON.stringify(lang === 'it' ? 'Annullato' : 'Cancelled')}&&e.querySelector('button')===null)`,
-        );
-      }
-      // Cancel the original example too, then advance only the test store clock.
-      await evaluate(`document.querySelector('article.reminder button').click()`);
-      await until(`document.querySelectorAll('article.reminder button').length===0`);
-      assert.equal(store.tick(new Date('2031-04-14T00:00:00Z')), 0, 'cancelled reminders never enter the inbox');
-      assert.equal(store.inbox().length, 0);
-      const deliveredTitle = '<img src=x onerror="throw new Error(1)"> Inbox test';
-      const delivered = store.add(deliveredTitle, '2031-04-15T08:00:00Z', new Date('2031-04-14T00:00:00Z'));
-      assert.equal(store.tick(new Date('2031-04-16T00:00:00Z')), 1);
-      assert.equal(store.tick(new Date('2031-04-16T00:00:00Z')), 0);
-      // F-043-T03: workspace displays all-day, from-to, from and until reminder kinds in EN and IT.
-      const kindNow = new Date('2031-04-16T00:00:00Z');
-      const kindAllDay = store.add('Kind all-day', '2031-06-10T08:00:00Z', kindNow, { kind: 'all-day' });
-      const kindFromTo = store.add('Kind from-to', '2031-06-11T10:00:00Z', kindNow, {
-        kind: 'from-to',
-        end: '2031-06-11T12:00:00Z',
-      });
-      const kindFrom = store.add('Kind from', '2031-06-12T15:00:00Z', kindNow, { kind: 'from' });
-      const kindUntil = store.add('Kind until', '2031-06-13T17:00:00Z', kindNow, {
-        kind: 'until',
-        end: '2031-06-13T18:00:00Z',
-      });
-      for (const lang of ['en', 'it']) {
-        await language(lang);
-        await evaluate(`document.querySelector('header button').click()`);
-        await until(`document.querySelector('.inbox').textContent.includes(${JSON.stringify(deliveredTitle)})`);
-        assert.equal(await evaluate(`document.querySelectorAll('.inbox p').length`), 1, 'one local delivery shown');
-        if (lang === 'en') {
-          // B-149: an inbox row counts as read only once it is on screen in a visible page (the Telegram fallback
-          // then skips it). At 390×844 the inbox sits below the reminders.
-          const readAt = () => store.inbox().find((d) => d.reminder_id === delivered.id)?.read_at ?? null;
-          await evaluate('scrollTo(0,0)');
-          assert.equal(
-            await evaluate(`document.querySelector('.inbox p').getBoundingClientRect().top>innerHeight`),
-            true,
-            'the inbox starts below the fold',
-          );
-          await new Promise((done) => setTimeout(done, 500));
-          assert.equal(readAt(), null, 'B-149: an inbox row off screen is not read');
-          await evaluate(`document.querySelector('.inbox p').scrollIntoView()`);
-          for (let n = 0; n < 100 && !readAt(); n++) await new Promise((done) => setTimeout(done, 50));
-          assert.ok(readAt(), 'B-149: an inbox row scrolled on screen is marked read');
-          await evaluate('scrollTo(0,0)');
-        }
-        assert.equal(await evaluate(`document.querySelector('.inbox img')===null`), true, 'owner content remains text');
-        assert.equal(
-          await evaluate(
-            `[...document.querySelectorAll('article.reminder')].find(e=>e.querySelector('strong').textContent===${JSON.stringify(deliveredTitle)}).querySelector('small').textContent`,
-          ),
-          lang === 'it' ? 'Nella casella' : 'In your inbox',
-        );
-        const textOf = (title) =>
-          evaluate(
-            `[...document.querySelectorAll('article.reminder')].find(e=>e.querySelector('strong').textContent===${JSON.stringify(title)})?.querySelector('p')?.textContent`,
-          );
-        assert.match(await textOf('Kind all-day'), lang === 'it' ? /tutto il giorno/ : /all day/);
-        assert.match(await textOf('Kind from-to'), /–/);
-        assert.match(await textOf('Kind from'), lang === 'it' ? /dalle / : /from /);
-        assert.match(await textOf('Kind until'), lang === 'it' ? /entro le / : /until /);
-        await audit(lang + '-local-inbox');
-      }
-      for (const r of [kindAllDay, kindFromTo, kindFrom, kindUntil]) store.cancel(r.id);
-      assert.ok(store.list().find((r) => r.id === delivered.id)?.delivered);
-
-      // Real paged UI -> HTTP -> SQLite traversal, including controls and focus in both languages.
-      for (let n = 0; n < 25; n++) {
-        store.add('Page reminder ' + n, '2035-01-01T00:00:00Z');
-        store.addBrief('Page brief ' + n);
-      }
-      for (const lang of ['en', 'it']) {
-        await language(lang);
-        await evaluate(`document.querySelector('header button').click()`);
-        await until(
-          `document.querySelectorAll('article.reminder').length===20&&document.querySelectorAll('.inbox p').length===20`,
-        );
-        const groups =
-          lang === 'en' ? ['Reminder pages', 'Inbox pages'] : ['Pagine dei promemoria', 'Pagine della posta'];
-        for (const [index, group] of groups.entries()) {
-          const selector = `[role=group][aria-label="${group}"]`;
-          const first = await evaluate(
-            index === 0
-              ? `document.querySelector('article.reminder strong').textContent`
-              : `document.querySelector('.inbox p').textContent`,
-          );
-          // Existing rows can still be visible while the shared paging guard is busy after Refresh/language change.
-          await until(
-            `document.querySelector('${selector} button:last-child').getAttribute('aria-disabled')==='false'`,
-          );
-          await evaluate(
-            `document.querySelector('${selector} button:last-child').focus();document.activeElement.click()`,
-          );
-          await until(
-            `!document.querySelector('${selector} button:first-child').disabled&&document.querySelector('${selector} button:first-child').getAttribute('aria-disabled')==='false'`,
-          );
-          assert.equal(
-            await evaluate(`document.activeElement.closest('[role=group]')?.getAttribute('aria-label')`),
-            group,
-            'keyboard focus stays in the active pager',
-          );
-          assert.notEqual(
-            await evaluate(
-              index === 0
-                ? `document.querySelector('article.reminder strong').textContent`
-                : `document.querySelector('.inbox p').textContent`,
-            ),
-            first,
-          );
-          await evaluate(`document.querySelector('${selector} button:first-child').click()`);
-          await until(
-            `document.querySelector('${selector} button:first-child').disabled&&document.querySelector('${selector} button:last-child').getAttribute('aria-disabled')==='false'`,
-          );
-          assert.equal(
-            await evaluate(
-              index === 0
-                ? `document.querySelector('article.reminder strong').textContent`
-                : `document.querySelector('.inbox p').textContent`,
-            ),
-            first,
-          );
-        }
-        await audit(lang + '-history-pages');
-      }
-
-      // F-004-T04: GenUI schema-validated registered component renderer
-      // 1. Initial valid status surface rendered through bricks' bx-surface, its state said with the label
-      await until(`document.querySelector('bx-surface bx-status-card')!==null`);
-      assert.match(
-        await evaluate(`document.querySelector('bx-surface bx-status-card').textContent`),
-        /(Status|Stato): /,
-        'status card rendered with validated props and the status label',
-      );
-
-      // 2. Extensible catalog: switch to registered notice card
-      await evaluate(
-        `window.__nervSetSurface({ version: 1, component: 'nerv-notice-card', props: { topic: 'Subsystem', message: 'Operational snapshot verified.', tone: 'info' } })`,
-      );
-      await until(`document.querySelector('bx-surface bx-notice-card')!==null`);
-      assert.match(
-        await evaluate(`document.querySelector('bx-surface bx-notice-card').textContent`),
-        /Subsystem[\s\S]*Operational snapshot verified\./,
-      );
-
-      // 3. Reject arbitrary unregistered component name
-      await evaluate(`window.__nervSetSurface({ version: 1, component: 'script', props: { src: 'evil.js' } })`);
-      await until(`document.querySelector('bx-surface bx-status-card')===null`);
-      assert.equal(await evaluate(`document.querySelector('bx-surface script')`), null);
-      assert.ok(
-        await evaluate(`window.__nervSurfaceRejections.some(r => r.reason.includes('Unregistered component'))`),
-        'unregistered component rejection logged',
-      );
-
-      // 4. Reject arbitrary code payload
-      await evaluate(
-        `window.__nervSetSurface({ version: 1, component: 'nerv-status-card', props: { title: 't', detail: 'd', status: 'ok' }, code: 'alert(1)' })`,
-      );
-      await until(`window.__nervSurfaceRejections.some(r => r.raw.code === 'alert(1)')`);
-      assert.ok(
-        await evaluate(`document.querySelector('bx-surface').textContent.includes(${JSON.stringify('REJECTED')})`),
-        'code payload rejected on screen',
-      );
-
-      // 5. Reject arbitrary action payload
-      await evaluate(
-        `window.__nervSetSurface({ version: 1, component: 'nerv-status-card', props: { title: 't', detail: 'd', status: 'ok' }, action: 'reboot' })`,
-      );
-      await until(`window.__nervSurfaceRejections.some(r => r.raw.action === 'reboot')`);
-
-      // 6. Accessible rejection alert passes AXE
-      await audit('genui-rejected-surface');
-
-      // 6b. F-082-T02: Checklist card renders, toggles item, updates UI, and passes AXE
-      await evaluate(
-        `window.__nervSetSurface({ version: 1, component: 'nerv-checklist-card', props: { listId: 'lst_demo', name: 'Shopping', items: [{ id: 'li_1', text: 'Milk', done: false }, { id: 'li_2', text: 'Pasta', done: true }] } })`,
-      );
-      await until(`document.querySelector('bx-surface bx-checklist-card')!==null`);
+      // Home's own behaviour is in home-page.browser.mjs; here its styles and its fit beside the old dashboard's.
+      await until(`document.querySelector('nerv-home .cols')!==null`);
       assert.equal(
-        await evaluate(`document.querySelector('bx-checklist-card .bx-checklist-card-name').textContent`),
-        'Shopping',
+        await evaluate(
+          `getComputedStyle(document.querySelector('nerv-home .cols')).gridTemplateColumns.split(' ').length`,
+        ),
+        2,
+        'full stylesheet must load under the service CSP',
       );
-      await evaluate(`document.querySelector('bx-checklist-card input[type="checkbox"]').click()`);
-      await until(`document.querySelector('bx-checklist-card [role="status"]').textContent === '2/2'`);
-      await audit('genui-checklist-card');
-
-      // 6c. F-083-T03: Recipe card renders the saved text verbatim and passes AXE
-      await evaluate(
-        `window.__nervSetSurface({ version: 1, component: 'nerv-recipe-card', props: { title: 'Oat cake', category: 'recipes', body: '200 g oats\\n100 ml water', working: '100 g oats -> 50 ml water' } })`,
-      );
-      await until(`document.querySelector('bx-surface bx-recipe-card')!==null`);
-      assert.match(await evaluate(`document.querySelector('bx-recipe-card pre').textContent`), /200 g oats/);
-      await audit('genui-recipe-card');
-
-      // 7. Reset back to valid surface
-      await evaluate(`window.__nervSetSurface(null)`);
-      await until(`document.querySelector('bx-surface bx-status-card')!==null`);
-
-      // F-004-T05: Web push subscription and delivery in the workspace
-      // Mock PushManager in headless Chrome where external FCM servers are unreachable
-      await evaluate(`(() => {
-        let currentSub = null;
-        const mockPushManager = {
-          getSubscription: async () => currentSub,
-          subscribe: async (opts) => {
-            currentSub = {
-              endpoint: window.location.origin + '/mock-push-endpoint/' + Math.random().toString(36).slice(2),
-              unsubscribe: async () => { currentSub = null; return true; },
-              toJSON: () => ({
-                endpoint: currentSub.endpoint,
-                keys: {
-                  p256dh: 'BIiSg_bF84f_w5pY51_mock_p256dh_key_base64url',
-                  auth: 'mock_auth_secret_16'
-                }
-              })
-            };
-            return currentSub;
-          }
-        };
-        const mockRegistration = {
-          pushManager: mockPushManager,
-          showNotification: async (title, opts) => {}
-        };
-        Object.defineProperty(navigator.serviceWorker, 'ready', {
-          configurable: true,
-          get: () => Promise.resolve(mockRegistration)
-        });
-        window.Notification = {
-          permission: 'granted',
-          requestPermission: async () => 'granted'
-        };
-        window.PushManager = function() {};
-        window.__nervApp.pushSupported.set(true);
-      })()`);
-
-      // Refresh push subscription check
-      await evaluate(`window.__nervApp.checkPushSubscription()`);
-      await until(`document.querySelector('button.push-toggle') !== null`);
-
-      // 1. Initial state: inactive
-      assert.equal(
-        await evaluate(`document.querySelector('button.push-toggle').getAttribute('aria-pressed')`),
-        'false',
-        'push toggle initially aria-pressed=false',
-      );
-      assert.equal(await evaluate(`window.__nervApp.pushSubscribed()`), false, 'pushSubscribed is false initially');
-      await audit('push-toggle-inactive');
-
-      // 2. Click to subscribe
-      await evaluate(`document.querySelector('button.push-toggle').click()`);
-      await until(`window.__nervApp.pushSubscribed() === true`);
-      assert.equal(
-        await evaluate(`document.querySelector('button.push-toggle').getAttribute('aria-pressed')`),
-        'true',
-        'push toggle aria-pressed=true after subscription',
-      );
-      assert.equal(store.listPushSubscriptions().length, 1, 'subscription stored in sqlite');
-      await audit('push-toggle-active');
-
-      // 3. Click to unsubscribe
-      await evaluate(`document.querySelector('button.push-toggle').click()`);
-      await until(`window.__nervApp.pushSubscribed() === false`);
-      assert.equal(
-        await evaluate(`document.querySelector('button.push-toggle').getAttribute('aria-pressed')`),
-        'false',
-        'push toggle aria-pressed=false after unsubscribe',
-      );
-      assert.equal(store.listPushSubscriptions().length, 0, 'subscription removed from sqlite');
+      await audit('english-home-desktop');
 
       // F-019: shipped /dashboard accounting, keyboard pager, mobile layout and actual change notifications.
       /** @type {import('../src/model-usage.ts').Price} */
@@ -1173,7 +617,7 @@ test(
       await until(`document.querySelector('#budget')?.textContent.includes('pushed-model')`);
       // Navigate away and Back: a restored tab must resume authenticated reads/notifications.
       await page('Page.navigate', { url: origin });
-      await until(`document.querySelector('h1')?.textContent.includes('Your world.')`);
+      await until(`!!document.querySelector('nerv-home')`);
       const navigation = await page('Page.getNavigationHistory');
       await page('Page.navigateToHistoryEntry', { entryId: navigation.entries[navigation.currentIndex - 1].id });
       await until(`document.querySelector('#tab-battery')!==null`);

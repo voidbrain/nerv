@@ -1,24 +1,11 @@
-import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { messages } from './i18n';
-import { keyed } from '../../src/dashboard-view.ts';
+import { Component, computed, effect, ElementRef, inject, signal, untracked } from '@angular/core';
+import { BxButton, BxCard, BxListRow } from '@voidbrain/bricks/components';
+import { sameValue } from '../../src/dashboard-view.ts';
 import { formatDate } from '../../src/dates.ts';
+import { reminderWhen } from '../../src/home-view.ts';
+import { Language } from './language.ts';
+import { LiveFeed, type ComingReminder } from './live-feed.ts';
 import { Session } from './session.ts';
-
-type Messages = { [K in keyof (typeof messages)['en']]: string };
-type ReminderKind = 'at' | 'all-day' | 'from-to' | 'from' | 'until';
-interface Reminder {
-  id: string;
-  title: string;
-  due: string;
-  kind?: ReminderKind;
-  end?: string | null;
-  delivered: string | null;
-  cancelled: string | null;
-}
-interface Page<T> {
-  items: T[];
-  next: number | null;
-}
 
 /** A datetime-local value (browser time) for an ISO time. */
 function localInput(iso: string) {
@@ -27,207 +14,289 @@ function localInput(iso: string) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** How many show before Show all. */
+const SHOWN = 3;
+
 /**
- * F-130-T17: the reminders of the simple page as their own component: the add form, the list with edit and cancel,
- * and its pages (/api/reminders/page, POST, PATCH and DELETE /api/reminders) through the shared Session of F-130-T01.
- * Rows are keyed by id, so an unchanged read leaves them in place. `reload` and every change re-read the first page, as before; `failed` gives
- * the page's alert its text ('' clears it).
+ * F-130-T17, F-130-T33: Coming up on Home: the next reminders, earliest first, from the live feed, with New reminder,
+ * Edit and Cancel (POST, PATCH and DELETE /api/reminders). Show all reads the rest from /api/reminders/page. Rows are
+ * keyed by id, so an unchanged read leaves them in place.
  */
 @Component({
   selector: 'nerv-reminders',
-  host: { style: 'display: contents' },
-  template: `<div class="section-heading"><h2>{{heading()}}</h2><span>{{reminders().length}} {{t().recorded}}</span></div><div class="grid"><section class="panel"><h3>{{t().keep}}</h3><label>{{t().what}}<input #title [placeholder]="t().example" maxlength="500"></label><label>{{t().when}} <small>{{t().browserTime}}</small><input #due type="datetime-local"></label><button (click)="add(title.value,due.value,title,due)">{{t().tie}}</button><p class="hint">{{t().delivery}}</p></section><section class="panel"><h3>{{t().horizon}}</h3>@for(r of reminders();track r.id){@if(editingId()!==r.id){<article class="reminder" [attr.data-reminder-id]="r.id"><div><strong>{{r.title}}</strong><p>{{formatReminder(r)}}</p><small>{{r.cancelled?t().cancelled:r.delivered?t().delivered:t().scheduled}}</small></div>@if(!r.cancelled&&!r.delivered){<div class="reminder-actions"><button class="quiet cancel-btn" (click)="cancel(r.id)" [attr.aria-label]="t().cancel+' '+r.title">×</button><button class="quiet edit-btn" (click)="startEdit(r)" [attr.aria-label]="t().edit+' '+r.title">{{t().edit}}</button></div>}</article>}@if(editingId()===r.id){<article class="reminder editing" [attr.data-reminder-id]="r.id"><form class="rem-edit" (submit)="saveEdit($event,r.id)" novalidate><label [attr.for]="'rem-edit-title-'+r.id">{{t().what}}</label><input [id]="'rem-edit-title-'+r.id" type="text" [value]="editTitle()" (input)="editTitle.set($any($event.target).value)" maxlength="500"><label [attr.for]="'rem-edit-due-'+r.id">{{t().when}} <small>{{t().browserTime}}</small></label><input [id]="'rem-edit-due-'+r.id" type="datetime-local" [value]="editDue()" (input)="editDue.set($any($event.target).value)"><div class="edit-actions"><button type="submit" class="save-btn">{{t().save}}</button><button type="button" class="quiet keep-btn" (click)="cancelEdit(r.id)">{{t().keepAsIs}}</button></div></form></article>}}@empty{<p class="empty">{{t().empty}}</p>}<div role="group" data-history="reminders" [attr.aria-label]="t().reminderPages"><button class="quiet" (click)="page(false)" [disabled]="before().length===1" [attr.aria-disabled]="paging()||busy()||before().length===1">{{t().previous}}</button><button class="quiet" (click)="page(true)" [disabled]="next()===null" [attr.aria-disabled]="paging()||busy()||next()===null">{{t().next}}</button></div></section></div>`,
+  imports: [BxButton, BxCard, BxListRow],
+  template: `
+    <bx-card [heading]="t().hmNext" [headingLevel]="2">
+      <bx-button bx-card-meta class="new" size="sm" variant="secondary" [expanded]="adding()" (pressed)="startAdd()">{{ t().hmNew }}</bx-button>
+      @if (problem(); as text) {
+        <p role="alert" class="bad">{{ text }}</p>
+      }
+      @if (adding()) {
+        <form class="edit add" novalidate (submit)="$event.preventDefault(); add(what.value, when.value)">
+          <label>{{ t().what }}<input #what type="text" maxlength="500" [placeholder]="t().example" /></label>
+          <label>{{ t().when }} <small>{{ t().browserTime }}</small><input #when type="datetime-local" /></label>
+          <p class="acts">
+            <bx-button type="submit" size="sm" variant="primary">{{ t().tie }}</bx-button>
+            <bx-button size="sm" variant="secondary" (pressed)="stopAdd()">{{ t().hmClose }}</bx-button>
+          </p>
+        </form>
+      }
+      <div class="rows">
+        @for (r of shown(); track r.id) {
+          <div [attr.data-reminder-id]="r.id">
+            @if (editing() === r.id) {
+              <form class="edit rem-edit" novalidate (submit)="$event.preventDefault(); save(r, what.value, when.value)">
+                <label>{{ t().what }}<input #what type="text" maxlength="500" [value]="r.title" /></label>
+                <label>{{ t().when }} <small>{{ t().browserTime }}</small><input #when type="datetime-local" [value]="local(r)" /></label>
+                <p class="acts">
+                  <bx-button type="submit" size="sm" variant="primary">{{ t().save }}</bx-button>
+                  <bx-button class="keep-btn" size="sm" variant="secondary" (pressed)="stopEdit(r.id)">{{ t().keepAsIs }}</bx-button>
+                </p>
+              </form>
+            } @else {
+              <bx-list-row [label]="r.title" [detail]="at(r)">
+                <span bx-list-row-trailing class="acts">
+                  <time class="bx-sr-only" [attr.datetime]="target(r)">{{ full(r) }}</time>
+                  <bx-button class="edit-btn" size="sm" variant="ghost" [ariaLabel]="t().edit + ' ' + r.title" (pressed)="startEdit(r.id)">{{ t().edit }}</bx-button>
+                  <bx-button class="cancel-btn" size="sm" variant="ghost" [ariaLabel]="t().cancel + ' ' + r.title" (pressed)="cancel(r.id)">{{ t().cancel }}</bx-button>
+                </span>
+              </bx-list-row>
+            }
+          </div>
+        } @empty {
+          <p class="muted">{{ t().hmNoReminders }}</p>
+        }
+      </div>
+      @if (pending() > ${SHOWN}) {
+        <bx-button class="all" size="sm" variant="ghost" [expanded]="every()" (pressed)="toggleAll()">{{
+          every() ? t().hmFewer : t().hmAll.replace('{n}', '' + pending())
+        }}</bx-button>
+      }
+    </bx-card>
+  `,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    p {
+      margin: 0;
+      color: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .bad {
+      color: var(--danger);
+      margin-bottom: 8px;
+    }
+    .rows {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    .acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .edit {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--panel2);
+    }
+    .add {
+      margin-bottom: 8px;
+    }
+    label {
+      margin: 0;
+      color: var(--text);
+      font-size: 13px;
+    }
+    small {
+      color: var(--muted);
+    }
+    input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      margin-top: 4px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    input[type='datetime-local'] {
+      min-height: 34px;
+    }
+    @media (max-width: 850px), (pointer: coarse) {
+      input {
+        font-size: var(--control-font);
+      }
+    }
+    .all {
+      display: block;
+      margin-top: 6px;
+    }
+  `,
 })
 export class RemindersPanel {
   private readonly session = inject(Session);
-  readonly t = input.required<Messages>();
-  readonly language = input.required<string>();
-  readonly heading = input.required<string>();
-  /** Changes when the page refreshes: the component re-reads the page it shows. */
-  readonly reload = input(0);
-  /** The page's own refresh runs: paging waits, as when one guard served the whole page. */
-  readonly busy = input(false);
-  readonly failed = output<string>();
-  readonly reminders = signal<readonly Reminder[]>([]);
-  readonly before = signal([0]);
-  readonly next = signal<number | null>(null);
-  readonly paging = signal(false);
-  readonly editingId = signal<string | null>(null);
-  readonly editTitle = signal('');
-  readonly editDue = signal('');
-  private revision = 0;
+  private readonly feed = inject(LiveFeed);
+  private readonly lang = inject(Language);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly t = this.lang.t;
+  protected readonly adding = signal(false);
+  protected readonly editing = signal<string | null>(null);
+  protected readonly problem = signal('');
+  /** Show all is on, and every pending reminder once it is read. */
+  protected readonly every = signal(false);
+  private readonly rest = signal<readonly ComingReminder[]>([], { equal: sameValue });
+  private readonly coming = computed(() => this.feed.history()?.reminders ?? []);
+  protected readonly pending = computed(() => this.feed.history()?.pending ?? 0);
+  protected readonly shown = computed(() => {
+    const all =
+      this.every() && this.pending() > this.coming().length && this.rest().length ? this.rest() : this.coming();
+    return this.every() ? all : all.slice(0, SHOWN);
+  });
 
   constructor() {
     effect(() => {
-      this.reload();
-      untracked(() => void this.read([0]));
+      this.feed.history(); // read again when the feed changes
+      if (this.every()) untracked(() => void this.readAll());
     });
   }
 
-  /** F-166-T15: a reminder's day as NERV writes it (src/dates.ts), with its time. */
-  formatReminder(r: Reminder) {
-    const kind = r.kind ?? 'at';
-    const lang = this.language() === 'it' ? 'it' : 'en';
-    const d = (iso: string) => formatDate(iso, lang);
-    if (kind === 'at') return `${d(r.due).short}, ${d(r.due).time}`;
-    if (kind === 'all-day') return `${d(r.due).short} · ${this.t().allDay}`;
-    if (kind === 'from-to') {
-      const endHm = r.end ? d(r.end).time : '';
-      return endHm ? `${d(r.due).short}, ${d(r.due).time}–${endHm}` : `${d(r.due).short}, ${d(r.due).time}`;
-    }
-    if (kind === 'from') return `${d(r.due).short} · ${this.t().fromTime} ${d(r.due).time}`;
-    const target = r.end || r.due;
-    return `${d(target).short} · ${this.t().untilTime} ${d(target).time}`;
+  protected at(r: ComingReminder): string {
+    return reminderWhen(r, new Date(), this.lang.lang());
+  }
+  /** The time the owner edits: an "until" reminder's end, else when it is due. */
+  protected target(r: ComingReminder): string {
+    return r.kind === 'until' && r.end ? r.end : r.due;
+  }
+  protected full(r: ComingReminder): string {
+    return formatDate(this.target(r), this.lang.lang()).full;
+  }
+  protected local(r: ComingReminder): string {
+    return localInput(this.target(r));
   }
 
-  /** Reads the page `before` names; a newer read wins. True when this read was the last one asked for. */
-  private async read(before: number[]): Promise<boolean> {
-    const revision = ++this.revision;
-    this.paging.set(true);
+  protected toggleAll(): void {
+    this.every.update((on) => !on);
+  }
+
+  /** The feed carries the next ten; beyond them the pages, newest first, are read until every pending one is in. */
+  private async readAll(): Promise<void> {
+    if (this.pending() <= this.coming().length) return;
     try {
-      const page = (await this.session.request(
-        'reminders/page' + (before.at(-1) ? '?before=' + before.at(-1) : ''),
-      )) as Page<Reminder>;
-      if (revision !== this.revision) return false;
-      this.reminders.set(keyed(this.reminders(), page.items, (r) => r.id));
-      this.next.set(page.next);
-      this.before.set(before);
-      const editing = this.editingId();
-      if (editing && !page.items.some((x) => x.id === editing && !x.cancelled && !x.delivered))
-        this.editingId.set(null);
-      return true;
+      const found: ComingReminder[] = [];
+      let before: number | null = 0;
+      do {
+        const page = (await this.session.request('reminders/page?limit=50' + (before ? '&before=' + before : ''))) as {
+          items: (ComingReminder & { delivered: unknown; cancelled: unknown })[];
+          next: number | null;
+        };
+        for (const r of page.items)
+          if (!r.delivered && !r.cancelled)
+            found.push({ id: r.id, title: r.title, due: r.due, kind: r.kind, end: r.end });
+        before = page.next;
+      } while (before !== null && found.length < this.pending());
+      this.rest.set(found.sort((a, b) => a.due.localeCompare(b.due)));
     } catch {
-      if (revision === this.revision) this.failed.emit(this.t().connectionError);
-      return false;
-    } finally {
-      if (revision === this.revision) this.paging.set(false);
+      this.problem.set(this.t().connectionError);
     }
   }
 
-  async page(next: boolean) {
-    if (this.paging() || this.busy()) return;
-    const focused = document.activeElement;
-    const group = document.querySelector('[data-history=reminders]');
-    const restoreFocus = focused instanceof HTMLButtonElement && group?.contains(focused);
-    const stack = this.before();
-    const cursor = this.next();
-    if (next ? cursor === null : stack.length === 1) return;
-    this.failed.emit('');
-    await this.read(next ? [...stack, cursor!] : stack.slice(0, -1));
-    if (restoreFocus)
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body || document.activeElement === focused) {
-          const button = focused as HTMLButtonElement;
-          (button.disabled ? group?.querySelector<HTMLButtonElement>('button:not(:disabled)') : button)?.focus();
-        }
-      });
+  protected startAdd(): void {
+    this.problem.set('');
+    this.adding.set(true);
+    this.focus('.add input');
   }
-
-  startEdit(r: Reminder) {
-    this.failed.emit('');
-    this.editingId.set(r.id);
-    this.editTitle.set(r.title);
-    this.editDue.set(localInput(r.kind === 'until' && r.end ? r.end : r.due));
-    requestAnimationFrame(() => {
-      const input = document.getElementById('rem-edit-title-' + r.id) as HTMLInputElement | null;
-      input?.focus();
-    });
+  protected stopAdd(): void {
+    this.problem.set('');
+    this.adding.set(false);
+    this.focus('.new button');
   }
-
-  cancelEdit(id: string) {
-    this.failed.emit('');
-    this.editingId.set(null);
-    this.focusEdit(id);
+  protected startEdit(id: string): void {
+    this.problem.set('');
+    this.editing.set(id);
+    this.focus('.rem-edit input');
   }
-
-  private focusEdit(id: string) {
-    requestAnimationFrame(() => {
-      const btn = document.querySelector<HTMLButtonElement>('[data-reminder-id="' + id + '"] .edit-btn');
-      btn?.focus();
-    });
+  protected stopEdit(id: string): void {
+    this.problem.set('');
+    this.editing.set(null);
+    this.focus(`[data-reminder-id="${id}"] .edit-btn button`);
+  }
+  /** Focus follows what a press opened or closed, once it is drawn. */
+  private focus(selector: string): void {
+    requestAnimationFrame(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
   }
 
   /** A title and a future browser-time value the form can save, else the save error. */
-  private valid(title: string, due: string) {
-    if (
-      !title ||
-      title.length > 500 ||
-      !due ||
-      !Number.isFinite(new Date(due).getTime()) ||
-      new Date(due).getTime() <= Date.now()
-    ) {
-      this.failed.emit(this.t().saveError);
-      return false;
-    }
-    return true;
+  private valid(title: string, due: string): boolean {
+    const at = new Date(due).getTime();
+    const good = !!title && title.length <= 500 && Number.isFinite(at) && at > Date.now();
+    this.problem.set(good ? '' : this.t().saveError);
+    return good;
   }
 
-  async saveEdit(event: Event, id: string) {
-    event.preventDefault();
-    this.failed.emit('');
-    const title = this.editTitle().trim();
-    const due = this.editDue();
+  protected async add(what: string, due: string): Promise<void> {
+    const title = what.trim();
     if (!this.valid(title, due)) return;
-    const current = this.reminders().find((r) => r.id === id);
-    if (!current) {
-      this.editingId.set(null);
-      return;
-    }
-    const patch: { title?: string; due?: string; end?: string } = {};
-    if (title !== current.title) patch.title = title;
-    const targetIso = current.kind === 'until' && current.end ? current.end : current.due;
-    if (new Date(due).toISOString() !== new Date(targetIso).toISOString()) {
-      const nextIso = new Date(due).toISOString();
-      if (current.kind === 'until') {
-        patch.end = nextIso;
-      } else {
-        patch.due = nextIso;
-        if (current.kind === 'from-to' && current.end) {
-          const span = Math.max(60_000, new Date(current.end).getTime() - new Date(current.due).getTime());
-          if (new Date(nextIso).getTime() >= new Date(current.end).getTime()) {
-            patch.end = new Date(new Date(nextIso).getTime() + span).toISOString();
-          }
-        }
-      }
-    }
-    if (Object.keys(patch).length === 0) {
-      this.cancelEdit(id);
-      return;
-    }
-    try {
-      await this.session.request('reminders/' + id, { method: 'PATCH', body: JSON.stringify(patch) });
-      this.editingId.set(null);
-      await this.read([0]);
-      this.focusEdit(id);
-    } catch {
-      this.failed.emit(this.t().editError);
-    }
-  }
-
-  async add(title: string, due: string, input: HTMLInputElement, dueInput?: HTMLInputElement) {
-    this.failed.emit('');
-    const trimmed = title.trim();
-    if (!this.valid(trimmed, due)) return;
     try {
       await this.session.request('reminders', {
         method: 'POST',
-        body: JSON.stringify({ title: trimmed, due: new Date(due).toISOString() }),
+        body: JSON.stringify({ title, due: new Date(due).toISOString() }),
       });
-      input.value = '';
-      if (dueInput) dueInput.value = '';
-      await this.read([0]);
+      await this.feed.refresh(['history']);
+      this.stopAdd();
     } catch {
-      this.failed.emit(this.t().saveError);
+      this.problem.set(this.t().saveError);
     }
   }
 
-  async cancel(id: string) {
+  protected async save(r: ComingReminder, what: string, due: string): Promise<void> {
+    const title = what.trim();
+    if (!this.valid(title, due)) return;
+    const patch: { title?: string; due?: string; end?: string } = {};
+    if (title !== r.title) patch.title = title;
+    if (due !== this.local(r)) {
+      const at = new Date(due).toISOString();
+      if (r.kind === 'until') patch.end = at;
+      else {
+        patch.due = at;
+        // A from-to reminder moved past its end keeps its length.
+        if (r.kind === 'from-to' && r.end && at >= r.end)
+          patch.end = new Date(Date.parse(at) + Math.max(60_000, Date.parse(r.end) - Date.parse(r.due))).toISOString();
+      }
+    }
+    if (!Object.keys(patch).length) return this.stopEdit(r.id);
     try {
-      if (this.editingId() === id) this.editingId.set(null);
-      await this.session.request('reminders/' + id, { method: 'DELETE' });
-      await this.read([0]);
+      await this.session.request('reminders/' + r.id, { method: 'PATCH', body: JSON.stringify(patch) });
+      await this.feed.refresh(['history']);
+      this.stopEdit(r.id);
     } catch {
-      this.failed.emit(this.t().cancelError);
+      this.problem.set(this.t().editError);
+    }
+  }
+
+  protected async cancel(id: string): Promise<void> {
+    this.problem.set('');
+    try {
+      await this.session.request('reminders/' + id, { method: 'DELETE' });
+      await this.feed.refresh(['history']);
+      this.focus('.new button');
+    } catch {
+      this.problem.set(this.t().cancelError);
     }
   }
 }

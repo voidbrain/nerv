@@ -26,7 +26,12 @@ export interface Said extends TraceLine {
   kept?: boolean;
   /** A queued request's line offers Cancel until it is used. */
   cancel?: string;
+  /** An answer's sortie (its full id): a page that shows its checklist finds it in that sortie's trace. */
+  answers?: string;
 }
+
+/** How a request goes out: typed text to POST /api/chat; spoken words say their own way (voice.ts). */
+export type Ask = (request: { conversation: string; requestId: string }) => Promise<unknown>;
 
 /**
  * F-250-T01: the one conversation with Misato, whatever the page: its id, its lines and what waits, for the floating
@@ -52,6 +57,16 @@ export class MisatoChat {
   readonly pending = computed(() => this.waiting().includes(this.conversation()));
   /** The floating chat's lines: this conversation's, without the progress the chat shows on a line of its own. */
   readonly lines = computed(() => this.said().filter((l) => l.conversation === this.conversation() && !l.progress));
+  /** This conversation's request that waits behind others, with its Cancel, while it waits. */
+  readonly queued = computed(() =>
+    this.pending()
+      ? this.said()
+          .filter((l) => l.conversation === this.conversation() && l.cancel)
+          .at(-1)
+      : undefined,
+  );
+  /** The last answer Misato or Maya gave in this tab, for Read replies aloud. */
+  readonly answered = signal<{ text: string } | null>(null);
   /** The messages kept by the service could not be read: the chat says so and offers to try again. */
   readonly unread = signal(false);
   private seq = 0;
@@ -84,14 +99,14 @@ export class MisatoChat {
   }
 
   /** Sends to Misato (or a slash command to Maya); the reply's sortie, when there is one. */
-  async send(text: string, about = ''): Promise<string> {
+  async send(text: string, about = '', ask?: Ask): Promise<string> {
     const message = text.trim();
     if (!message) return '';
     const lang = this.lang();
     this.keep();
     const conversation = this.conversation();
     const signIn = this.signIn;
-    const add = (progress: boolean, ...lines: (CommsLine & { cancel?: string })[]) =>
+    const add = (progress: boolean, ...lines: (CommsLine & Pick<Said, 'cancel' | 'answers'>)[]) =>
       signIn === this.signIn && this.add(conversation, lines, progress);
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
@@ -109,13 +124,23 @@ export class MisatoChat {
           if (queued && !settled) add(true, { who: 'misato', text: queued, tone: 'warn', cancel: requestId });
         }, 60);
     try {
-      const reply = await this.session.request('chat', {
-        method: 'POST',
-        body: JSON.stringify({ message, conversation, requestId, ...(about ? { about: about.slice(0, 300) } : {}) }),
-      });
-      add(false, ...replyLines(reply, lang));
-      const sortieId = (reply as { sortieId?: unknown } | null)?.sortieId;
-      return typeof sortieId === 'string' ? sortieId : '';
+      const reply = ask
+        ? await ask({ conversation, requestId })
+        : await this.session.request('chat', {
+            method: 'POST',
+            body: JSON.stringify({
+              message,
+              conversation,
+              requestId,
+              ...(about ? { about: about.slice(0, 300) } : {}),
+            }),
+          });
+      const sortie = (reply as { sortieId?: unknown } | null)?.sortieId;
+      const sortieId = typeof sortie === 'string' ? sortie : '';
+      const lines = replyLines(reply, lang);
+      add(false, ...lines.map((l) => ({ ...l, answers: sortieId })));
+      if (signIn === this.signIn && lines.length) this.answered.set({ text: lines[0]!.text });
+      return sortieId;
     } catch (e) {
       add(false, failureLine(e instanceof RequestError ? e.message : String(e), lang));
       return '';
@@ -153,7 +178,11 @@ export class MisatoChat {
     this.add(this.conversation(), [line]);
   }
 
-  private add(conversation: string, lines: readonly (CommsLine & { cancel?: string })[], progress = false): void {
+  private add(
+    conversation: string,
+    lines: readonly (CommsLine & Pick<Said, 'cancel' | 'answers'>)[],
+    progress = false,
+  ): void {
     const at = Date.now();
     this.said.update((shown) => [
       ...shown,

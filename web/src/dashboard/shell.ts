@@ -1,7 +1,7 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
-import { LanguageControl } from '../language-control.ts';
+import { DisplayControls } from '../display-controls.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
@@ -12,14 +12,11 @@ import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
-import { feedLabel } from '../../../src/feed-label.ts';
-import { UpdateWatch } from '../update-watch.ts';
+import { pageFeed } from '../page-feed.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
-import { NgTemplateOutlet } from '@angular/common';
 import { Panel } from '../ui.ts';
-import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { MisatoChat } from '../misato-chat.ts';
@@ -31,6 +28,7 @@ import { SortiesPanel } from '../sorties-panel.ts';
 import { GauntletPanel } from '../gauntlet-panel.ts';
 import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
+import { BatteriesPanel } from '../batteries-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
 import { shortId } from '../../../src/dashboard-view.ts';
@@ -60,17 +58,8 @@ const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | '
   budget: 'glBudget',
 };
 
-const ACCENT_KEY = {
-  orange: 'accentOrange',
-  blue: 'accentBlue',
-  green: 'accentGreen',
-  violet: 'accentViolet',
-  ochre: 'accentOchre',
-  mono: 'accentMono',
-} as const;
-
 /**
- * F-130-T01: the full dashboard's shell in the workspace, the second layout beside the simple page (Nodo, route `/`).
+ * F-130-T01: the full dashboard's shell in the workspace, the second layout beside Home (route `/`).
  * It signs in through the shared Session and reads the shared LiveFeed; sections move in one step each and render
  * their lists with `@for … track` over keyed signals, so an unchanged poll leaves their DOM in place.
  */
@@ -79,7 +68,7 @@ const ACCENT_KEY = {
   imports: [
     BxSpinner,
     BxToolbarOverflow,
-    NgTemplateOutlet,
+    DisplayControls,
     RouterLink,
     SignIn,
     Panel,
@@ -87,7 +76,6 @@ const ACCENT_KEY = {
     LiveIndexCard,
     AgendaCard,
     CodingJobsCard,
-    LanguageControl,
     CommsPanel,
     WorkshopChat,
     AwayPanel,
@@ -97,6 +85,7 @@ const ACCENT_KEY = {
     GauntletPanel,
     SortieDetail,
     ComingUp,
+    BatteriesPanel,
     UsagePanel,
     SettingsPanel,
     PushPanel,
@@ -116,8 +105,6 @@ const ACCENT_KEY = {
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
-    '[style]': 'theme.tokens()',
-    '[style.color-scheme]': 'theme.mode()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },
@@ -176,58 +163,20 @@ const ACCENT_KEY = {
         @if (!gauntlet) {
           <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
         }
-        <a routerLink="/">{{ t().simpleView }}</a>
+        <a routerLink="/">{{ t().hmBrand }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
       <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
            colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
       @if (workshop) {
         <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">
-          <ng-container [ngTemplateOutlet]="display" />
+          <nerv-display-controls />
         </bx-toolbar-overflow>
       } @else {
         <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
-          <ng-container [ngTemplateOutlet]="display" />
+          <nerv-display-controls />
         </div>
       }
-      <ng-template #display>
-        <nerv-language-control />
-        <label
-          >{{ t().themeLabel }}
-          <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">
-            <option value="simple">{{ t().themeSimple }}</option>
-            <option value="eva">{{ t().themeEva }}</option>
-          </select></label
-        >
-        <label
-          >{{ t().modeLabel }}
-          <select #modeSel [value]="theme.choice().mode" (change)="setMode(modeSel.value)">
-            <option value="auto">{{ t().modeAuto }}</option>
-            <option value="dark">{{ t().modeDark }}</option>
-            <option value="light">{{ t().modeLight }}</option>
-          </select></label
-        >
-        <label
-          >{{ t().colourLabel }}
-          <select #accentSel [value]="theme.choice().accent" (change)="setAccent(accentSel.value)">
-            @for (a of accents; track a) {
-              <option [value]="a" [selected]="a === theme.choice().accent">{{ t()[accentKey[a]] }}</option>
-            }
-          </select></label
-        >
-        @if (theme.choice().theme === 'eva') {
-          <button
-            type="button"
-            class="chrome-btn"
-            data-testid="dash-crt"
-            [attr.aria-pressed]="theme.crt()"
-            [title]="t().crtWhat"
-            (click)="theme.setCrt(!theme.crt())"
-          >
-            CRT
-          </button>
-        }
-      </ng-template>
       <p class="clock" data-testid="dash-clock">
         <b>{{ clock().time }}</b>
         @if (build(); as b) {
@@ -292,6 +241,9 @@ const ACCENT_KEY = {
         </div>
         <nerv-sortie-detail [sortie]="picked()" />
         <nerv-coming-up />
+        @if (modules.shown('fpvbuddy')) {
+          <nerv-batteries-panel />
+        }
         <!-- The card exists only while its module is on, so off also stops its polling. -->
         @if (modules.shown('coordinator')) {
           <nerv-agenda-card />
@@ -405,7 +357,7 @@ const ACCENT_KEY = {
       margin: 0;
       font-size: 13px;
     }
-    /* The simple page's global nav rule puts 65 px above every nav; the header's sits on its line. */
+    /* The global nav rule puts 65 px above every nav; the header's sits on its line. */
     nav {
       display: flex;
       gap: 12px;
@@ -480,31 +432,14 @@ const ACCENT_KEY = {
       --bx-border: var(--border);
       --bx-surface-raised: var(--panel2);
       --bx-accent: var(--accent);
-    }
-    .ws-display label {
-      color: var(--text);
+      --nerv-display-fg: var(--text);
     }
     .theme {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
     }
-    label {
-      margin: 0;
-      font-size: 12px;
-      display: flex;
-      gap: 4px;
-      align-items: center;
-    }
-    select {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 4px;
-    }
-    a:focus-visible,
-    select:focus-visible {
+    a:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 2px;
     }
@@ -585,12 +520,10 @@ export class DashboardShell {
   protected readonly status = inject(WorkshopStatus);
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
-  protected readonly accents = Object.keys(ACCENTS) as Accent[];
-  protected readonly accentKey = ACCENT_KEY;
   protected readonly moving = MOVING;
-  private readonly now = signal(new Date());
+  private readonly page = pageFeed(() => !!this.status.stale());
   private readonly timeZone = localTimeZone();
-  protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
+  protected readonly clock = computed(() => clockLine(this.page.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
   protected readonly TILE_LABEL = TILE_LABEL;
@@ -619,26 +552,8 @@ export class DashboardShell {
       { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
     ];
   });
-  private readonly updates = inject(UpdateWatch);
-  protected readonly feedLabel = computed(() => {
-    // F-267-T03: off for its own update, not a lost connection.
-    if (this.updates.off()) return this.t().feedUpdating;
-    return feedLabel(this.t(), {
-      signedIn: !!this.session.token(),
-      mode: this.feed.mode(),
-      problem: !!this.feed.problem(),
-      stale: !!this.status.stale(),
-    });
-  });
-  /** 403 and 5xx show the server's own message; an unreachable service says so. */
-  protected readonly problemText = computed(() => {
-    const problem = this.feed.problem(),
-      t = this.t();
-    if (!problem) return '';
-    return problem.kind === 'offline'
-      ? t.feedOffline + '.'
-      : `${t.feedServerError} (${problem.status}): ${problem.message}`;
-  });
+  protected readonly feedLabel = this.page.label;
+  protected readonly problemText = this.page.problem;
 
   constructor() {
     // F-250-T01: the chat's About line says the page and what is selected on it: here a sortie; the Workshop's step and
@@ -654,24 +569,8 @@ export class DashboardShell {
     });
     effect(() => {
       const signedIn = !!this.session.token();
-      untracked(() => (signedIn ? this.feed.start() : this.feed.stop()));
       // F-164-T30: the dashboard reads the modules through its Modules panel; the Workshop page reads them here.
       if (signedIn && this.workshop) untracked(() => void this.modules.load());
-    });
-    effect(() => {
-      const language = this.feed.language();
-      if (language) untracked(() => this.lang.set(language));
-    });
-    // A hidden page reads nothing; it reads and reconnects when it is visible again.
-    const visibility = () => (document.hidden ? this.feed.pause() : this.feed.resume());
-    document.addEventListener('visibilitychange', visibility);
-    visibility();
-    const tick = setInterval(() => this.now.set(new Date()), 1000);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(tick);
-      document.removeEventListener('visibilitychange', visibility);
-      this.feed.stop();
-      this.feed.resume();
     });
   }
 
@@ -683,14 +582,5 @@ export class DashboardShell {
     );
     this.copied.set(copyWord(ok, this.lang.lang()));
     setTimeout(() => this.copied.set(''), 1200);
-  }
-  protected setTheme(value: string) {
-    this.theme.set({ theme: value as Theme });
-  }
-  protected setMode(value: string) {
-    this.theme.set({ mode: value as ThemeSetting['mode'] });
-  }
-  protected setAccent(value: string) {
-    this.theme.set({ accent: value as Accent });
   }
 }

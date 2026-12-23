@@ -1,0 +1,198 @@
+/**
+ * F-130-T33: the words of Home, the page NERV opens on: the state in one line, what an approval asks in plain words,
+ * and when a reminder or a message is. Plain TypeScript, no framework; Italian and English.
+ */
+import { dayNumber, formatDate, type DateLanguage } from './dates.ts';
+import type { ApprovalRow, HealthGlance } from './dashboard-view.ts';
+import { githubCardText } from './needs-view.ts';
+import { startColourText } from './print-colour.ts';
+
+const WORDS = {
+  en: {
+    state: {
+      ok: ['✓', 'All well', 'Nothing is broken or stuck.'],
+      degraded: ['!', 'Needs a look', ''],
+      issue: ['✗', 'Something is down', 'A process of NERV is not running.'],
+      unknown: ['·', 'Checking', 'Reading the state.'],
+    },
+    yesterday: 'Yesterday',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    allDay: 'all day',
+    from: 'from',
+    until: 'until',
+    says: 'says no:',
+    seats: { melchior: 'Rules', balthasar: 'Protection', casper: 'Intent' } as Record<string, string>,
+    nothing: 'Nothing happens until you decide.',
+    expires: (n: number) => (n < 1 ? 'Expires in less than a minute.' : `Expires in ${n} min.`),
+    expired: 'Expired: it can no longer be approved.',
+  },
+  it: {
+    state: {
+      ok: ['✓', 'Tutto bene', 'Niente di rotto o bloccato.'],
+      degraded: ['!', 'Da guardare', ''],
+      issue: ['✗', 'Qualcosa è fermo', 'Un processo di NERV non è in funzione.'],
+      unknown: ['·', 'Controllo', 'Leggo lo stato.'],
+    },
+    yesterday: 'Ieri',
+    today: 'Oggi',
+    tomorrow: 'Domani',
+    allDay: 'tutto il giorno',
+    from: 'dalle',
+    until: 'entro le',
+    says: 'dice no:',
+    seats: { melchior: 'Regole', balthasar: 'Protezione', casper: 'Intento' } as Record<string, string>,
+    nothing: 'Non succede niente finché non decidi.',
+    expires: (n: number) => (n < 1 ? 'Scade fra meno di un minuto.' : `Scade fra ${n} min.`),
+    expired: 'Scaduta: non si può più approvare.',
+  },
+} satisfies Record<DateLanguage, unknown>;
+
+/** What each tool that asks for a yes does, in plain words; a tool not listed is named as it is. */
+const ASKS: Record<string, [en: string, it: string]> = {
+  'memory.remember': ['Remember this', 'Ricorda questo'],
+  'memory.edit': ['Change something it remembers', 'Cambia un ricordo'],
+  'memory.forget': ['Forget something', 'Dimentica un ricordo'],
+  'docs.save': ['Save a document', 'Salva un documento'],
+  'docs.edit': ['Change a document', 'Modifica un documento'],
+  'docs.forget': ['Delete a document', 'Elimina un documento'],
+  'gmail.draft': ['Write a mail draft', 'Scrivi una bozza di mail'],
+  'gmail.send': ['Send a mail', 'Invia una mail'],
+  'reminders.add': ['Add a reminder', 'Aggiungi un promemoria'],
+  'reminders.update': ['Change a reminder', 'Modifica un promemoria'],
+  'reminders.cancel': ['Cancel a reminder', 'Annulla un promemoria'],
+  'settings.schedule': ['Change the update schedule', 'Cambia gli orari degli aggiornamenti'],
+  'browser.click': ['Click on a web page', 'Clicca su una pagina web'],
+  'printer.start': ['Start a print', 'Avvia una stampa'],
+  'printer.pause': ['Pause the print', 'Metti in pausa la stampa'],
+  'printer.resume': ['Resume the print', 'Riprendi la stampa'],
+  'coding.start_job': ['Start a coding job', 'Avvia un lavoro di programmazione'],
+  'coding.push_pr': ['Push a pull request', 'Pubblica una pull request'],
+  'coding.install_package': ['Install a package', 'Installa un pacchetto'],
+  'github.land_pr': ['Land a pull request', 'Unisci una pull request'],
+  'github.train_add': ['Add a pull request to the next train', 'Aggiungi una pull request al prossimo treno'],
+  'github.update_branch': ['Update a pull request', 'Aggiorna una pull request'],
+  'github.rerun_failed': ['Rerun failed checks', 'Rilancia i controlli falliti'],
+  'lane.approve': ['Turn on a lane', 'Attiva una corsia'],
+  'queue.start_batch': ['Start a batch', 'Avvia un lotto'],
+  'queue.allow': ['Let the queue run', 'Lascia lavorare la coda'],
+  'queue.allow_night': ['Let the queue run tonight', 'Lascia lavorare la coda stanotte'],
+};
+
+/** The usual names of what a tool is given, in plain words; another name is shown as it is. */
+const NAMES: Record<string, [en: string, it: string]> = {
+  title: ['Title', 'Titolo'],
+  body: ['Text', 'Testo'],
+  due: ['When', 'Quando'],
+  end: ['Until', 'Fino a'],
+  to: ['To', 'A'],
+  subject: ['Subject', 'Oggetto'],
+};
+const plain = (words: Record<string, [string, string]>, key: string, language: DateLanguage) =>
+  Object.hasOwn(words, key) ? words[key]![language === 'it' ? 1 : 0] : key;
+
+export interface StateLine {
+  mark: string;
+  title: string;
+  detail: string;
+  tone: 'ok' | 'warn' | 'danger' | 'muted';
+}
+
+/** The state in one line: a mark, a few words and why, never colour alone. */
+export function stateLine(health: HealthGlance, degraded: readonly string[], language: DateLanguage): StateLine {
+  const [mark, title, detail] = WORDS[language].state[health] as [string, string, string];
+  return {
+    mark,
+    title,
+    detail: health === 'degraded' ? degraded.join(' · ') : detail,
+    tone: ({ ok: 'ok', degraded: 'warn', issue: 'danger', unknown: 'muted' } as const)[health],
+  };
+}
+
+/** A moment as the tools write it, on a whole minute; one with seconds stays as it is, so nothing is left out. */
+const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:00(\.0+)?)?(Z|[+-]\d\d:\d\d)$/;
+
+/**
+ * An approval in plain words. `detail` holds every argument, whole: what the owner approves is never shortened, and a moment is
+ * told in the owner's time. `why`
+ * is the reason it stopped and each seat that voted no.
+ */
+export function askWords(
+  row: ApprovalRow,
+  language: DateLanguage,
+  timeZone?: string,
+): { title: string; detail: string; why: string } {
+  const w = WORDS[language];
+  const entries = Object.entries(row.args);
+  const value = (v: unknown) =>
+    typeof v !== 'string' ? JSON.stringify(v) : INSTANT.test(v) ? formatDate(v, language, { timeZone }).full : v;
+  const args =
+    entries.length === 1
+      ? value(entries[0]![1])
+      : entries.map(([name, v]) => `${plain(NAMES, name, language)}: ${value(v)}`).join('\n');
+  const against = row.verdicts
+    .filter((v) => v.vote === 'reject')
+    .map((v) => `${w.seats[v.seat] ?? v.seat.replace(/^extra:/, '')} ${w.says} ${v.reason}`);
+  return {
+    title: plain(ASKS, row.tool, language),
+    detail: [githubCardText(row.tool, row.args, language) ?? args, startColourText(row.tool, row.args, language)]
+      .filter((line) => line !== null)
+      .join('\n'),
+    why: [row.reason, ...against].filter(Boolean).join(' · '),
+  };
+}
+
+/** What waits on the owner's yes, and how long: an expired card never approves. */
+export function expiryLine(expires: number, now: number, language: DateLanguage): string {
+  const w = WORDS[language];
+  return expires <= now ? w.expired : `${w.nothing} ${w.expires(Math.floor((expires - now) / 60_000))}`;
+}
+
+/** A day near today as a word (Yesterday, Today, Tomorrow), any other as its date. */
+function nearDay(iso: string, now: Date, language: DateLanguage, timeZone?: string): string {
+  const w = WORDS[language];
+  const away = dayNumber(new Date(iso), timeZone) - dayNumber(now, timeZone);
+  if (away === -1) return w.yesterday;
+  if (away === 0) return w.today;
+  if (away === 1) return w.tomorrow;
+  return formatDate(iso, language, { now, timeZone }).short;
+}
+
+export interface ReminderTime {
+  due: string;
+  kind?: 'at' | 'all-day' | 'from-to' | 'from' | 'until';
+  end?: string | null;
+}
+
+/** When a reminder is: "Today, 18:00", "28 Dec · all day", "Tomorrow, 10:00–12:00", "Today, until 18:00". */
+export function reminderWhen(r: ReminderTime, now: Date, language: DateLanguage, timeZone?: string): string {
+  const w = WORDS[language];
+  const time = (iso: string) => formatDate(iso, language, { now, timeZone }).time;
+  const start = nearDay(r.due, now, language, timeZone);
+  if (r.kind === 'all-day') return `${start} · ${w.allDay}`;
+  if (r.kind === 'from') return `${start}, ${w.from} ${time(r.due)}`;
+  if (r.kind === 'until') {
+    const end = r.end ?? r.due;
+    return `${nearDay(end, now, language, timeZone)}, ${w.until} ${time(end)}`;
+  }
+  if (r.kind === 'from-to' && r.end) {
+    const day = nearDay(r.end, now, language, timeZone);
+    return `${start}, ${time(r.due)}–${day === start ? '' : `${day}, `}${time(r.end)}`;
+  }
+  return `${start}, ${time(r.due)}`;
+}
+
+/** When a message came: "Today, 07:00". */
+export function messageWhen(created: string, now: Date, language: DateLanguage, timeZone?: string): string {
+  return `${nearDay(created, now, language, timeZone)}, ${formatDate(created, language, { now, timeZone }).time}`;
+}
+
+/** The longest message shown whole in its row; a longer one, or one of several lines, opens with Read. */
+const ROW_TEXT = 160;
+
+/** A message's row: its first line, shortened, and whether there is more to read. */
+export function messageRow(message: string): { text: string; more: boolean } {
+  const first = message.trim().split('\n', 1)[0]!;
+  const text = first.length > ROW_TEXT ? first.slice(0, ROW_TEXT - 1).trimEnd() + '…' : first;
+  return { text, more: text !== message.trim() };
+}

@@ -62,12 +62,12 @@ test('every API call of the workspace and the dashboard bypasses the service wor
   assert.equal(calls.length, 5, 'live.js API calls');
   for (const call of calls) assert.match(call, /"ngsw-bypass":"1"/, call);
   // F-130-T01: the workspace calls moved from main.ts into the shared Session (exchange, every authenticated call),
-  // the live feed (the stream) and the simple page (the checklist toggle); every one still bypasses the worker.
+  // and the live feed (the stream; Home's checklist toggle goes through the Session); every one still bypasses the worker.
   assert.match(read('web/src/session.ts'), /export const SW_BYPASS = \{ 'ngsw-bypass': '1' \};/);
-  const fetches = ['session.ts', 'live-feed.ts', 'nodo.ts'].flatMap((file) =>
+  const fetches = ['session.ts', 'live-feed.ts'].flatMap((file) =>
     [...read('web/src/' + file).matchAll(/fetch(?:er)?\('\/api\/[\s\S]*?\}\);/g)].map((m) => m[0]),
   );
-  assert.equal(fetches.length, 4, 'workspace API calls');
+  assert.equal(fetches.length, 3, 'workspace API calls');
   for (const call of fetches) assert.match(call, /\.\.\.SW_BYPASS/, call);
   assert.match(
     read('web/src/session.ts'),

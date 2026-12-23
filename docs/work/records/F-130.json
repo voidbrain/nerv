@@ -5,5 +5,14 @@
   "title": "Migrate the dashboard into the Angular workspace",
   "priority": "P2",
   "opened": "2026-11-25",
-  "reviewed": "2026-11-26"
+  "reviewed": "2026-12-23",
+  "mock": {
+    "picture": [
+      "docs/design/F-130/home-1440.png",
+      "docs/design/F-130/home-390.png"
+    ],
+    "source": "docs/design/F-130/home-drawing.ts.txt",
+    "approved": "2026-12-23",
+    "by": "owner"
+  }
 }

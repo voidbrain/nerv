@@ -12,9 +12,9 @@ import { BaseOffer } from './base-offer.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
 import { LiveFeed } from './live-feed.ts';
-import { Nodo } from './nodo.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { UpdateBannerLine } from './update-banner.ts';
 import { UpdateWatch, writingIn } from './update-watch.ts';
 
@@ -22,11 +22,17 @@ import { UpdateWatch, writingIn } from './update-watch.ts';
 export const LOGIN_CODE = new InjectionToken<string | null>('nerv.login-code');
 
 /**
- * F-130-T01: two layouts in one workspace. `/` is the simple page (Nodo), the base of the simple view (F-130-T16);
- * `/full` is the full dashboard, loaded on first visit. `/dashboard/` stays the old page until F-130-T13.
+ * F-130-T01: two layouts in one workspace. `/` is Home (F-130-T33); `/full` is the full Dashboard, loaded on first
+ * visit. `/dashboard/` stays the old page until F-130-T13.
  */
 export const routes: Routes = [
-  { path: '', component: Nodo, title: 'NERV Agency · Your devices, connected.' },
+  {
+    // F-130-T33: Home, the page NERV opens on, in a part of its own, so the first load stays small.
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./home-page.ts').then((m) => m.HomePage),
+    title: 'NERV · Home',
+  },
   {
     path: 'full',
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
@@ -65,6 +71,8 @@ export const routes: Routes = [
 })
 export class App {
   constructor() {
+    // B-588: the chosen theme goes on the document root, for every page and for the lines above it.
+    inject(ThemeService);
     const session = inject(Session);
     const router = inject(Router);
     // B-436-T06: another page: what the one before was waiting for is no longer said.

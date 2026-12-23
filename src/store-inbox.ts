@@ -130,7 +130,13 @@ export class StoreInbox {
       due: string;
       delivered: string;
     }[];
-    return { delivered, brief, pending, reminders, recent };
+    // F-130-T33: the newest item of any kind, so a page that shows the inbox hears of it on the live feed.
+    const newest =
+      (
+        this.host.db.prepare('SELECT id FROM deliveries ORDER BY rowid DESC LIMIT 1').get() as
+          { id: string } | undefined
+      )?.id ?? null;
+    return { delivered, brief, pending, reminders, recent, newest };
   }
 
   /**

@@ -163,7 +163,7 @@ export interface SearchFound {
       flex: 3 1 16rem;
       min-width: 0;
     }
-    /* The simple page's global input rule puts 9 px above every field; on this line the field sits level. */
+    /* The global input rule puts 9 px above every field; on this line the field sits level. */
     bx-search-popover ::ng-deep input {
       margin-top: 0;
     }
