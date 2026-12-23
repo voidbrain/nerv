@@ -83,7 +83,7 @@ const AGAIN_MS = 3000;
     <div class="line">
       <h3 class="title">
         @if (icon()) {
-          <span aria-hidden="true">{{ icon() }}</span>
+          <span aria-hidden="true">{{ icon() }}</span>&ngsp;
         }
         @if (result() || j.external) {
           {{ name() }}
@@ -106,7 +106,7 @@ const AGAIN_MS = 3000;
       }
     </div>
     @if (j.title || j.what) {
-      <p class="what">{{ j.title ?? j.what }}{{ j.pr ? ' · #' + j.pr : '' }}</p>
+      <p class="what">{{ j.title ?? j.what }}{{ j.pr && !result() ? ' · #' + j.pr : '' }}</p>
     }
     <p class="meta">{{ lines().who }}</p>
     @if (lines().cost) {

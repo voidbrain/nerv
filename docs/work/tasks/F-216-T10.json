@@ -15,7 +15,8 @@
     "2026-12-22 about 23:48, owner on the pictures: \"tokens in the subscription too\". The page says the same line as the panel (F-216-T03)",
     "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved as drawn in job-page-1440.png, job-page-failed-1440.png and job-page-390.png, without Delete work folder. Before it lands, a real screenshot beside the picture at 1440 and 390 px",
     "2026-12-23, built: /coding/jobs/<id> (web/src/job-page.ts, src/job-page.ts) reads its run from F-216-T08's history and shows the panel of F-216-T03 at full width. The job's name in the list on /coding leads to it. The badge has the result's one word with its icon, as the owner wanted for the list. The link back goes to /coding until F-216-T09 builds the list of all jobs",
-    "2026-12-23, different from the drawing: a job with no PR says \"NERV opened none\" and not \"nothing pushed\", which NERV does not know; on the phone the Cost tile says the tokens large and the subscription small. Try again and Ask for changes with their lines are F-216-T11, links in the reason of a failure F-216-T15"
+    "2026-12-23, different from the drawing: a job with no PR says \"NERV opened none\" and not \"nothing pushed\", which NERV does not know; on the phone the Cost tile says the tokens large and the subscription small. Try again and Ask for changes with their lines are F-216-T11, links in the reason of a failure F-216-T15",
+    "2026-12-23, also different from the drawing: a failed job's reason ends with what NERV did with the uncommitted work, with the job's branch and folder (B-383), where the drawing says only \"Nothing was pushed.\"; the queue's batch shows only when NERV kept it; the link back says \"Coding jobs\" until F-216-T09"
   ],
   "dependsOn": [
     "F-216-T04",

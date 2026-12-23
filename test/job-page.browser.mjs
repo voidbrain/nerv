@@ -20,7 +20,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SHOTS = process.env.JOB_PAGE_SHOTS;
 const DONE = 'Reminders are listed by due day, the soonest first; those with no day come last. A test covers both.';
-const WHY = 'The build stops on a type error, and two tests fail.';
+const WHY = 'The build stops on a type error, and two tests fail';
 const PR = 'https://github.com/example/nerv/pull/9001';
 const WORDS = {
   en: {
@@ -37,6 +37,7 @@ const WORDS = {
     queue: 'Started by Queue 2',
     older: 'Older job: tests, files changed, tokens and cost were not kept.',
     notKept: 'Tests not kept',
+    gone: 'NERV no longer keeps what this job did step by step.',
     unknown: 'NERV does not know this job.',
     back: '← Coding jobs',
   },
@@ -52,8 +53,9 @@ const WORDS = {
     failedFacts: ['PR nessuna NERV non ne ha aperte', 'Test 2 falliti 12 superati'],
     failedCost: 'Costo $0.84 412k token · credito API',
     queue: 'Avviato da Coda 2',
-    older: 'Lavoro vecchio: test, file modificati, token e costo non sono stati conservati.',
-    notKept: 'Test non conservato',
+    older: 'Lavoro vecchio: test, file modificati, token e costo non sono stati salvati.',
+    notKept: 'Test non salvato',
+    gone: 'NERV non conserva più i singoli passi di questo lavoro.',
     unknown: 'NERV non conosce questo lavoro.',
     back: '← Lavori di codice',
   },
@@ -130,7 +132,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       notify: () => {},
     });
     store.codingJobs = jobs;
-    const graph = { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] };
+    const graph = {
+      repos: [
+        { id: 'nerv', emoji: '𖣂', label: 'NERV' },
+        { id: 'bricks', emoji: '🧱', label: 'Bricks' },
+      ],
+    };
     Object.assign(store, { liveIndexGraph: () => ({ state: 'ready', graph }), codingJobView: () => undefined });
     const token = 'p'.repeat(32);
     const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
@@ -160,7 +167,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       );
       const text = (sel) =>
         `(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '').replace(/\\s+/g, ' ').trim()`;
-      const facts = `[...document.querySelectorAll('nerv-job-page .fact')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim())`;
+      const facts = `[...document.querySelectorAll('nerv-job-page .facts > *')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim())`;
       const came = '[data-testid="jg-came"]';
       await browser(async ({ page, evaluate, until, errors }) => {
         for (const width of [1440, 390]) {
@@ -188,6 +195,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
               `no sideways scroll at ${width} px: ${name}`,
             );
+            // The tiles are NERV's, and no word in them is broken.
+            assert.deepEqual(
+              await evaluate(`(() => {
+                const panel = getComputedStyle(document.querySelector('nerv-job-page nerv-panel')).backgroundColor;
+                const broken = (e) => [...e.firstChild.data.matchAll(/\\S+/g)].some((m) => {
+                  const r = document.createRange();
+                  r.setStart(e.firstChild, m.index);
+                  r.setEnd(e.firstChild, m.index + m[0].length);
+                  return r.getClientRects().length > 1;
+                });
+                return [...document.querySelectorAll('nerv-job-page bx-stat')]
+                  .filter((s) => getComputedStyle(s).backgroundColor !== panel || broken(s.querySelector('.bx-stat-value')))
+                  .map((s) => s.innerText);
+              })()`),
+              [],
+              `the tiles at ${width} px: ${name}`,
+            );
             await evaluate(AXE_SOURCE);
             assert.deepEqual(await evaluate(axeRun('nerv-job-page')), NO_FINDINGS, `axe at ${width} px: ${name}`);
             if (!SHOTS) return;
@@ -205,6 +229,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${text('nerv-job-panel .title')} === '𖣂 NERV F-900-T02'`, 60000);
           await until(`document.querySelectorAll('nerv-job-page bx-timeline-item').length >= 4`, 20000);
           assert.equal(await evaluate(text('nerv-job-panel .state')), W.finished);
+          assert.equal(await evaluate(text('nerv-job-panel .what')), 'Sort the reminders by due day');
           assert.equal(await evaluate(text('[data-testid="jg-pr"]')), W.pr);
           assert.equal(await evaluate(`document.querySelector('[data-testid="jg-pr"]').href`), PR);
           assert.equal(await evaluate(text(`${came} .detail`)), DONE);
@@ -234,6 +259,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await open('job-01d01d00');
           await until(`${text(came)}.includes(${JSON.stringify(W.older)})`, 30000);
           assert.equal((await evaluate(facts))[1], W.notKept);
+          await until(`${text('nerv-job-page [role=tabpanel]')} === ${JSON.stringify(W.gone)}`, 10000);
           await check('job-page-old');
 
           await open('job-ffffffff');

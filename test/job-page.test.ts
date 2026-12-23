@@ -79,6 +79,7 @@ test('what NERV does not know is said, never a zero or an empty tile', () => {
   assert.deepEqual(all[4], ['Cost', 'not known', '']);
   const old = facts({ ...unknown, older: true });
   assert.deepEqual([old[1]![1], old[2]![1], old[4]![1]], ['not kept', 'not kept', 'not kept']);
+  assert.deepEqual(facts({ filesChanged: 0, lines: { added: 0, removed: 0 } })[2], ['Files changed', '0', '']);
   // A codex job's tokens are known, how they are paid is not.
   assert.deepEqual(facts({ agent: 'codex' })[4], ['Cost', '96k tokens', 'codex']);
   // Over midnight both days are named; another run's end is unknown.

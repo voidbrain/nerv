@@ -481,7 +481,7 @@ export const messages = {
     jgReading: 'Leggo il lavoro…',
     jgUnknown: 'NERV non conosce questo lavoro.',
     jgInterrupted: 'NERV si è fermato mentre questo lavoro era in corso.',
-    jgOlder: 'Lavoro vecchio: test, file modificati, token e costo non sono stati conservati.',
+    jgOlder: 'Lavoro vecchio: test, file modificati, token e costo non sono stati salvati.',
     jpGone: 'NERV non conserva più i singoli passi di questo lavoro.',
     jpNoActions: 'Nessuna azione.',
     jpWaiting: 'Nessuna azione ancora.',

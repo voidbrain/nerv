@@ -69,7 +69,7 @@ const WORDS = {
     none: 'nessuna',
     noPr: 'NERV non ne ha aperte',
     unknown: 'non noto',
-    notKept: 'non conservato',
+    notKept: 'non salvato',
   },
 } as const;
 
@@ -132,7 +132,7 @@ export function jobFacts(
   const files: JobFact = {
     label: w.files,
     value: run.filesChanged === undefined ? missing : String(run.filesChanged),
-    detail: run.lines ? `+${run.lines.added} −${run.lines.removed}` : '',
+    detail: run.filesChanged && run.lines ? `+${run.lines.added} −${run.lines.removed}` : '',
   };
 
   const from = day(run.started);

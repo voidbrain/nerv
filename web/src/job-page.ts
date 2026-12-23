@@ -40,7 +40,7 @@ const EVERY_MS = 10_000;
               }
               <div class="facts">
                 @for (f of facts(); track f.label) {
-                  <div class="fact" [class.swaps]="f.narrow">
+                  <div [class.swaps]="f.narrow">
                     <bx-stat [label]="f.label" [value]="f.value" [detail]="f.detail" />
                     @if (f.narrow; as n) {
                       <bx-stat class="narrow" [label]="f.label" [value]="n.value" [detail]="n.detail" />
@@ -96,23 +96,31 @@ const EVERY_MS = 10_000;
       grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
       gap: 8px;
     }
-    .fact {
+    .facts > * {
+      display: grid;
       min-width: 0;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--panel);
       container-type: inline-size;
     }
-    .narrow {
+    bx-stat {
+      --bx-stat-bg: var(--panel);
+      --bx-stat-fg: var(--text);
+      --bx-stat-muted: var(--muted);
+      --bx-stat-border: var(--border);
+      --bx-stat-radius: 6px;
+      --bx-stat-padding: 8px 10px;
+    }
+    [panel-pr] {
+      font-size: 13px;
+    }
+    .swaps .narrow {
       display: none;
     }
-    @container (max-width: 160px) {
+    @container (max-width: 170px) {
       .swaps bx-stat {
         display: none;
       }
       .swaps .narrow {
-        display: block;
+        display: grid;
       }
     }
   `,
