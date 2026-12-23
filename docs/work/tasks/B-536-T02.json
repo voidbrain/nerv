@@ -23,6 +23,7 @@
     "src/runtime-approvals.ts",
     "src/unrun-approval.ts",
     "test/unrun-approval.test.ts",
+    "test/ledger.test.ts",
     "src/action-failure.ts",
     "docs/design/telegram-notice-levels.md",
     "docs/agents/areas/local-core.md",
