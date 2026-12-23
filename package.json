@@ -103,6 +103,8 @@
     "@anthropic-ai/sdk": "1.8.0",
     "@voidbrain/bricks": "https://github.com/voidbrain/bricks/releases/download/next-754447d/voidbrain-bricks-0.41.0.tgz",
     "@voidbrain/web-push": "0.1.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "ajv": "8.20.0",
     "monaco-editor": "0.58.0",
     "rxjs": "7.8.2",
@@ -128,6 +130,12 @@
   },
   "bin": {
     "nerv": "src/cli.ts"
+  },
+  "optionalDependencies": {
+    "node-pty": "1.1.0"
+  },
+  "allowScripts": {
+    "node-pty": false
   },
   "overrides": {
     "linkedom": {

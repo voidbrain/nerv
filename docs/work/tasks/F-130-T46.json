@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Coordinator 2026-12-23: the owner tries the new app while the old one is still there, and only then confirms that all is moved (F-130-T36)",
-    "1. Mac: `nerv open --phone --qr` shows a QR and a code, good for 5 minutes",
+    "1. Mac: `nerv open --phone --qr` shows a QR and a code, good for 10 minutes",
     "2. iPhone: scan the QR with the camera; Safari shows the same code. Share, Add to Home Screen, Add",
     "3. Open the new NERV icon, type the code, Sign in: Home shows",
     "4. Turn on Notifications on this device, Allow",

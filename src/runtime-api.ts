@@ -14,6 +14,7 @@ import { sanitizeVerdict, type PeerVerdict, type VerdictAsk } from './kaji-link.
 import type { BaseEntry } from './kaji.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import type { Speared } from './speared.ts';
 import { factKey, type Episode, type Fact } from './memory.ts';
 import type { Recalled, Step } from './misato.ts';
 import type { ModelCatalogue } from './model-catalogue-types.ts';
@@ -318,6 +319,8 @@ export interface StoreApi {
   runnerLastStarts?(): Map<string, string>;
   /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
   codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage?(): import('./agy-usage.ts').AgyUsage | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -610,17 +613,7 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(
-    id: string,
-    reason: string,
-  ):
-    | { revoked: number; stoodDown: number; happened: { actionId: string; tool: string; inverse: string | null }[] }
-    | null
-    | Promise<{
-        revoked: number;
-        stoodDown: number;
-        happened: { actionId: string; tool: string; inverse: string | null }[];
-      } | null>;
+  spear?(id: string, reason: string): Speared | null | Promise<Speared | null>;
   /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
   retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;
