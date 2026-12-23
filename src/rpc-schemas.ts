@@ -1191,6 +1191,33 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-174-T02: the signed-in owner's click in this service's own page: no tool or approval can be passed.
+  'terminal.opened': {
+    type: 'object',
+    required: ['folder', 'label', 'device'],
+    properties: {
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.closed': {
+    type: 'object',
+    required: ['sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      started: { type: 'string', minLength: 20, maxLength: 30 },
+      ended: { type: 'string', minLength: 20, maxLength: 30 },
+      exitCode: { type: ['integer', 'null'] },
+      bytesIn: { type: 'integer', minimum: 0 },
+      bytesOut: { type: 'integer', minimum: 0 },
+      mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
+    },
+    additionalProperties: false,
+  },
   // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
   'printer.pause': {
     type: 'object',
