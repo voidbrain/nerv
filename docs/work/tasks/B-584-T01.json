@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-584-T01",
+  "parent": "B-584",
+  "title": "Failing test for each class, then the profile refuses signals that leave the sandbox",
+  "goal": "Failing test for each class, then the profile refuses signals that leave the sandbox",
+  "status": "implemented",
+  "acceptance": [
+    "In all four classes a signal to a process outside is refused, a job still ends its own children, and the time limit still ends a job with all its children.",
+    "2026-12-23, implemented: the macOS profile refuses signals to anything outside the job's sandbox. The four signal tests failed before the fix; the four time-limit tests passed before it. With the fix, on a Mac at 2dd9dc642: all 38 tests of the EVA classes, the EVA-03 gate, the job user (with stand-in programs) and the runner pass, none skipped."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/eva-runner.ts",
+    "test/eva-classes-runner.test.ts",
+    "docs/decisions/eva-runner.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2517,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
