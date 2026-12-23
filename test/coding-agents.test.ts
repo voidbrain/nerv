@@ -442,13 +442,13 @@ describe('F-090-T06 coding agent adapters', () => {
     );
 
   it('F-268-T05: an agy job stopped at its time says what its steps used', { skip: !unix }, async () => {
-    // As a real run printed it (2026-12-23): each step's own use; their sum was the end result's.
+    // Invented numbers in agy's shape: each step's own use; their sum is the end result's.
     const step = (input_tokens: number, output_tokens: number, cache_read_tokens: number) =>
       JSON.stringify({
         event: 'step_update',
         step_update: { usage: { input_tokens, output_tokens, cache_read_tokens } },
       });
-    const slow = fakeAgent([step(14100, 162, 0), '{"event":"step_update"}', step(2400, 64, 11893)].join('\n'), {
+    const slow = fakeAgent([step(1000, 20, 0), '{"event":"step_update"}', step(300, 10, 700)].join('\n'), {
       sleepMs: 30000,
     });
     const out = await createAgentRunner('antigravity', { bin: slow.bin, timeoutMs: 1500 })(
@@ -457,7 +457,7 @@ describe('F-090-T06 coding agent adapters', () => {
       new AbortController().signal,
     );
     assert.equal(out.reachedLimit, true);
-    assert.equal(out.tokens, 28619);
+    assert.equal(out.tokens, 2030);
     assert.doesNotMatch(out.testSummary, /not measured/);
   });
 
