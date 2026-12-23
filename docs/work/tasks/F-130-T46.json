@@ -43,7 +43,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2540,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ],
