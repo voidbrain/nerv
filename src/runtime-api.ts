@@ -548,6 +548,11 @@ export interface StoreApi {
     head: string,
     n: number,
   ): ReturnType<typeof import('./coding-job-changes.ts').readCodingJobFile>;
+  /** F-216-T13: what a job's change, or one file of it, does, in plain words from a local model. */
+  explainCodingJob?(
+    jobId: string,
+    input: unknown,
+  ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */

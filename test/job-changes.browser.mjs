@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { ChangeExplanations, explainChange } from '../src/change-explain.ts';
 import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
 import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -49,6 +50,17 @@ const WORDS = {
     pr: '#9001 · open',
     checks: ['test: passed', 'browser: failed', 'package: running'],
     approve: 'Approve the PR',
+    explain: ['Explain all changes', 'Explain'],
+    writing: 'The local model is writing…',
+    by: "Written by a local model (invented-7b), from this change and the step's goal. It can be wrong: the code below is what counts.",
+    left: 'Not read, because too large or without text: docs/reminders.png, package-lock.json.',
+    turn: 'Waiting: the local model is answering another question…',
+    stop: 'Stop',
+    stopped: 'Stopped.',
+    silent: 'The local model did not answer.',
+    unstopped: 'Stop did not work: the model may still be writing. Press Stop again.',
+    lost: 'NERV did not answer. The model may still be writing: press Try again to look.',
+    again: 'Try again',
   },
   it: {
     tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
@@ -71,6 +83,17 @@ const WORDS = {
     pr: '#9001 · aperta',
     checks: ['test: superato', 'browser: non riuscito', 'package: in corso'],
     approve: 'Approva la PR',
+    explain: ['Spiega tutte le modifiche', 'Spiega'],
+    writing: 'Il modello locale sta scrivendo…',
+    by: 'Scritto da un modello locale (invented-7b), da questa modifica e dallo scopo del passo. Può sbagliare: conta il codice qui sotto.',
+    left: 'Non letti, perché troppo grandi o senza testo: docs/reminders.png, package-lock.json.',
+    turn: 'In attesa: il modello locale risponde a un’altra domanda…',
+    stop: 'Ferma',
+    stopped: 'Fermato.',
+    silent: 'Il modello locale non ha risposto.',
+    unstopped: 'Ferma non ha funzionato: il modello forse sta ancora scrivendo. Premi di nuovo Ferma.',
+    lost: 'NERV non ha risposto. Il modello forse sta ancora scrivendo: premi Riprova per guardare.',
+    again: 'Riprova',
   },
 };
 const lines = (n, word) => Array.from({ length: n }, (_, i) => `${word} ${i + 1};\n`).join('');
@@ -163,8 +186,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     });
     const graph = { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] };
     const find = (id) => findCodingJob(allow, id);
+    // F-216-T13: the model's questions: each begins, answers or fails when the test lets it.
+    /** @type {(import('../src/process-client.ts').ModelCall & { prompt: string, answer: (reply: { text: string, model: string }) => void, fail: () => void })[]} */
+    const calls = [];
+    const kept = new ChangeExplanations();
+    const ask = ({ prompt }, call) =>
+      new Promise((answer, fail) => calls.push({ ...call, prompt, answer, fail: () => fail(new Error('invented')) }));
+    // What the pictures show; a tag in an answer stays text (the answer for all changes).
+    const SAID =
+      'The list now shows the reminder that is due soonest at the top. Before, reminders stood in the order they were added.\n\nWhy: the step asks for the soonest first, so nothing due today is missed.';
+    const TAG = ' <b>Not bold</b>';
     // The service as the test needs it for a moment: a file that cannot be read, an answer that takes its time.
-    /** @type {{ refuse?: boolean, list?: Promise<void>, file?: Promise<void> }} */
+    /** @type {{ refuse?: boolean, explain?: string, list?: Promise<void>, file?: Promise<void> }} */
     const gate = {};
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', graph }),
@@ -176,6 +209,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const job = find(id);
         await gate.list;
         return job && readCodingJobChanges(job);
+      },
+      explainCodingJob: async (id, input) => {
+        const job = find(id);
+        const { do: act } = /** @type {{ do?: string }} */ (input);
+        if (gate.explain && gate.explain === act) throw new Error('invented');
+        return job && explainChange({ job, goal: async () => 'Sort the reminders by due day', ask }, input, kept);
       },
       codingJobFile: async (id, head, n) => {
         const job = find(id);
@@ -327,7 +366,83 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The + and − beside changed lines are letters of the editor's own font; without it they are squares.
           await until(`[...document.fonts].some((f) => f.family.includes('codicon') && f.status === 'loaded')`, 10000);
           await fits('a file open');
+
+          // F-216-T13: Explain, on a press only: the file's answer above its code, all changes' above the list.
+          assert.equal(calls.length, 0, 'no model before a press');
+          // Each width asks anew.
+          kept.answers.clear();
+          kept.runs.clear();
+          const told = (sel) => text(`${sel} > [data-testid="jc-explained"]`);
+          const one = `${file(sort)} .bar bx-button button`;
+          assert.equal(await evaluate(text(one)), W.explain[1]);
+          await press(one);
+          const box = (sel) => `${sel} > [data-testid="jc-explained"]`;
+          const works = (sel, words = W.writing, note = '') =>
+            `new RegExp(${JSON.stringify(`^${words} \\d+ s ${note}${W.stop}$`)}).test(${told(sel)})`;
+          await until(works(file(sort)), 10000);
+          assert.equal(await evaluate(`document.querySelector(${JSON.stringify(one)}).disabled`), true);
+          // It waits for its turn, then the seconds go on; the page can be used, and the panel closed and opened again.
+          await until(works(file(sort), W.turn), 10000);
+          calls[0].began();
+          await until(`${works(file(sort))} && / ([2-9]|\\d\\d) s /.test(${told(file(sort))})`, 15000);
+          await fits('the model at work');
+          await shot('explain-wait');
+          await press(`${li} bx-button.toggle button`);
+          await until(`!document.querySelector('${li} nerv-job-changes')`, 10000);
+          await press(`${li} bx-button.toggle button`);
+          await until(`!!document.querySelector(${JSON.stringify(`${tab}:nth-child(2)`)})`, 10000);
+          await press(`${tab}:nth-child(2)`);
+          await until(`!!document.querySelector(${JSON.stringify(`${file(sort)} button`)})`, 10000);
+          await press(`${file(sort)} button`);
+          await until(works(file(sort)), 10000);
+          assert.equal(calls.length, 1, 'the same question');
+          // A Stop that did not work says so, and the model is still at work; so does a service that is gone.
+          gate.explain = 'stop';
+          await press(`${box(file(sort))} button`);
+          await until(works(file(sort), W.writing, W.unstopped + ' '), 10000);
+          gate.explain = 'watch';
+          await until(`${told(file(sort))} === ${JSON.stringify(`${W.lost} ${W.again}`)}`, 10000);
+          gate.explain = undefined;
+          await press(`${box(file(sort))} button`);
+          await until(works(file(sort)), 10000);
+          assert.equal(calls.length, 1, 'still the same question');
+          // Stop: the model stops, and the button that said so asks again.
+          await press(`${box(file(sort))} button`);
+          await until(`${told(file(sort))} === ${JSON.stringify(`${W.stopped} ${W.again}`)}`, 10000);
+          assert.equal(calls[0].signal.aborted, true);
+          await press(`${box(file(sort))} button`);
+          await until(works(file(sort)), 10000);
+          while (calls.length < 2) await new Promise((done) => setTimeout(done, 50));
+          assert.ok(calls[1].prompt.includes('sort.ts') && !calls[1].prompt.includes('old-order.ts'));
+          calls[1].fail();
+          await until(`${told(file(sort))} === ${JSON.stringify(`${W.silent} ${W.again}`)}`, 10000);
+          await press(`${box(file(sort))} button`);
+          while (calls.length < 3) await new Promise((done) => setTimeout(done, 50));
+          calls[2].answer({ text: SAID, model: 'invented-7b' });
+          const said = SAID.replace(/\s+/g, ' ');
+          await until(`${told(file(sort))} === ${JSON.stringify(`${said} ${W.by}`)}`, 10000);
+          await until(`${code(sort)}.includes('byDueDay')`, 10000);
+          assert.ok(
+            await evaluate(
+              `getComputedStyle(document.querySelector(${JSON.stringify(`${box(file(sort))} .text`)})).color === getComputedStyle(document.querySelector('${li} .title')).color`,
+            ),
+            'the answer is as bright as the text of the page',
+          );
+          await fits('a file explained');
           await shot('changes');
+          const all = `${li} [data-testid="jc-explain-all"] button`;
+          assert.equal(await evaluate(text(all)), W.explain[0]);
+          await press(all);
+          await until(works(`${li} nerv-job-changes`), 10000);
+          while (calls.length < 4) await new Promise((done) => setTimeout(done, 50));
+          assert.ok(calls[3].prompt.includes('sort.ts') && calls[3].prompt.includes('old-order.ts'));
+          calls[3].answer({ text: SAID + TAG, model: 'invented-7b' });
+          await until(
+            `${told(`${li} nerv-job-changes`)} === ${JSON.stringify(`${said}${TAG} ${W.left} ${W.by}`)}`,
+            10000,
+          );
+          await fits('all explained');
+          calls.length = 0;
 
           // One text alone; the choice holds for the next file that has it.
           await press(`${file(sort)} [role=tab]:nth-child(${views.length - 1})`);

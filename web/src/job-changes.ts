@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { BxCodeView } from '@voidbrain/bricks/code-view';
-import { BxButton, BxFileTree, BxIcon, BxTabs } from '@voidbrain/bricks/components';
+import { BxButton, BxFileTree, BxIcon, BxSpinner, BxTabs } from '@voidbrain/bricks/components';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
 import type { ChangedFile, FileText } from '../../src/file-texts.ts';
 import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../../src/job-changes.ts';
+import { ChangeExplains, type ExplainQuestion, type ShownAnswer } from './change-explains.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -25,18 +27,50 @@ interface Shown {
  */
 @Component({
   selector: 'nerv-job-changes',
-  imports: [BxButton, BxCodeView, BxFileTree, BxIcon, BxTabs],
+  imports: [BxButton, BxCodeView, BxFileTree, BxIcon, BxSpinner, BxTabs, NgTemplateOutlet],
   template: `
+    <ng-template #explained let-file>
+      @if (explanation(file); as e) {
+        <div class="explained" data-testid="jc-explained">
+          @if (e.state === 'working') {
+            <p class="by work">
+              <bx-spinner [label]="e.writing ? t().jcExplaining : t().jcExplainTurn" />
+              <span role="timer">{{ seconds(e.ms) }}</span>
+            </p>
+          }
+          <div role="status">
+            @if (e.state === 'working' && e.unstopped) {
+              <p>{{ t().jcExplainUnstopped }}</p>
+            } @else if (e.state === 'failed') {
+              <p>{{ failure(e.reason, file) }}</p>
+            } @else if (e.state === 'ready') {
+              <p class="text">{{ e.text }}</p>
+              @if (e.left.length) {
+                <p class="by">{{ leftOut(e.left) }}</p>
+              }
+              <p class="by">{{ (e.goal ? t().jcExplainBy : t().jcExplainByNoGoal).replace('{model}', e.model) }}</p>
+            }
+          </div>
+          @if (e.state === 'working' || (e.state === 'failed' && e.reason !== 'large')) {
+            <bx-button variant="secondary" size="sm" (pressed)="e.state === 'working' ? stopExplaining(file) : explain(file)">{{ e.state === 'working' ? t().cjStop : t().jcAgain }}</bx-button>
+          }
+        </div>
+      }
+    </ng-template>
     @if (failed()) {
       <p class="sum" role="alert">{{ t().jcFailed }} <bx-button variant="secondary" size="sm" (pressed)="read()">{{ t().jcAgain }}</bx-button></p>
     } @else if (changes(); as c) {
       @if (c.files.length) {
+        <div class="head">
         <p class="sum" data-testid="jc-sum">
           {{ c.files.length === 1 ? t().jcFile : t().jcFiles.replace('{n}', '' + c.files.length) }} · <span class="plus">+{{ sum().added }}</span>&ngsp;<span class="minus">−{{ sum().removed }}</span>
           @if (hidden()) {
             · <span data-testid="cj-hidden">{{ hidden() }}</span>
           }
         </p>
+        <bx-button variant="secondary" size="sm" data-testid="jc-explain-all" [disabled]="explanation(null)?.state === 'working'" (pressed)="explain(null)">{{ t().jcExplainAll }}</bx-button>
+        </div>
+        <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: null }" />
         <ul class="files" data-testid="jc-files">
           @for (f of c.files; track $index) {
             @let on = opened() === $index;
@@ -60,7 +94,11 @@ interface Shown {
                     }
                   </p>
                 } @else if (shown(); as s) {
-                  <bx-tabs #bar class="bar" [tablistOnly]="true" [label]="t().jcView" [tabs]="viewTabs()" [selected]="view()" (selectedChange)="choose($event)" />
+                  <div class="bar">
+                    <bx-tabs #bar [tablistOnly]="true" [label]="t().jcView" [tabs]="viewTabs()" [selected]="view()" (selectedChange)="choose($event)" />
+                    <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
+                  </div>
+                  <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: $index }" />
                   @if (s.hidden) {
                     <p class="note">{{ t().jcHiddenHere }}</p>
                   }
@@ -182,9 +220,52 @@ interface Shown {
     .bar {
       --bx-tabs-gap: 6px;
       --bx-tabs-tab-padding: 4px 8px;
-      display: block;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       padding: 8px 12px;
       border-top: 1px solid var(--border);
+    }
+    .head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin-bottom: 8px;
+    }
+    .head .sum {
+      margin: 0;
+    }
+    .explained {
+      margin: 0 12px 12px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--accent);
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .head + .explained {
+      margin-inline: 0;
+    }
+    .explained p {
+      margin: 0 0 4px;
+      overflow-wrap: anywhere;
+    }
+    .explained .work {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .explained .text {
+      color: var(--text);
+      white-space: pre-line;
+    }
+    .explained .by {
+      font-size: 12px;
+      color: var(--muted);
     }
     bx-code-view {
       border-inline: 0;
@@ -230,6 +311,7 @@ export class JobChanges {
   protected readonly opened = signal<number | null>(null);
   protected readonly note = signal('');
   protected readonly shown = signal<Shown | null>(null);
+  private readonly explains = inject(ChangeExplains);
   private readonly wide = signal(false);
   private readonly kept = signal(localStorage.getItem(VIEW_KEY));
 
@@ -292,6 +374,42 @@ export class JobChanges {
     this.note.set('');
     this.shown.set(null);
     if (open) void this.readFile(n);
+  }
+
+  /** F-216-T13: Explain of a file by its place in the list, null for all of them. */
+  private question(file: number | null): ExplainQuestion {
+    return { jobId: this.jobId(), head: this.changes()!.head, file, language: this.language.lang() };
+  }
+
+  protected explanation(file: number | null): ShownAnswer | undefined {
+    return this.explains.of(this.question(file));
+  }
+
+  protected async explain(file: number | null): Promise<void> {
+    if (!(await this.explains.ask(this.question(file)))) void this.read();
+  }
+
+  protected stopExplaining(file: number | null): void {
+    void this.explains.stop(this.question(file));
+  }
+
+  protected seconds(ms: number): string {
+    return `${Math.floor(ms / 1000)} s`;
+  }
+
+  protected failure(reason: Extract<ShownAnswer, { state: 'failed' }>['reason'], file: number | null): string {
+    const t = this.t();
+    const large = file === null ? t.jcExplainLarge : t.jcExplainLargeFile;
+    const { jcExplainSlow: slow, jcExplainFailed: model, jcExplainStopped: stopped, jcExplainLost: lost } = t;
+    return { large, slow, model, stopped, lost }[reason];
+  }
+
+  protected leftOut(files: string[]): string {
+    const t = this.t();
+    const named = files.slice(0, 5).join(', ');
+    const rest = files.length - 5;
+    const all = rest > 0 ? t.jcExplainMore.replace('{files}', () => named).replace('{n}', '' + rest) : named;
+    return t.jcExplainLeft.replace('{files}', () => all);
   }
 
   protected choose(view: string): void {

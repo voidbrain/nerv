@@ -563,6 +563,7 @@ export const methodSchemas = {
       system: { type: 'string', maxLength: 8000 },
       privacy: { enum: ['local-only', 'any'] },
       route: { enum: ['local', 'cloud'] },
+      think: { enum: [false] },
     },
     additionalProperties: false,
   },

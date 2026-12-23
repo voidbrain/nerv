@@ -1,7 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchCommits,
@@ -38,6 +36,7 @@ import {
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import { stepFile } from './step-file.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -166,16 +165,6 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
-
-/** A backlog step's file, from the repository's own checkout; undefined when it cannot be read. */
-function stepFile(repoPath: string, stepId: string): { title?: unknown; resources?: unknown } | undefined {
-  if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return undefined;
-  try {
-    return JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as object;
-  } catch {
-    return undefined;
-  }
-}
 
 /** B-450: a backlog step's title; undefined when it cannot be read. */
 function stepTitle(repoPath: string, stepId: string): string | undefined {

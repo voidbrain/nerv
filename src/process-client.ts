@@ -25,14 +25,21 @@ import {
   type Method,
   PROCESS_GONE,
   RpcFault,
+  SLOW,
 } from './rpc.ts';
+/** F-216-T13: a model call its caller follows: told when the model begins, after its turn came, and stopped by `signal`. */
+export interface ModelCall {
+  /** Aborted with `SLOW` when the model took too long, which counts against its route; else its caller wants no more. */
+  signal: AbortSignal;
+  began(): void;
+}
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
   private timeoutMs: number;
   private pending = new Map<
     string,
-    { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+    { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout; began?: () => void }
   >();
   private closed = false;
   private waiting = 0;
@@ -111,6 +118,10 @@ export class ProcessClient {
         this.onThinking?.((value as { entries?: unknown }).entries);
         return;
       }
+      if ((value as { nerv?: unknown }).nerv === 'began') {
+        this.pending.get(String((value as { id?: unknown }).id))?.began?.();
+        return;
+      }
       if ((value as { nerv?: unknown }).nerv === READY.nerv) {
         this.isReady = true;
         settle(true);
@@ -147,10 +158,15 @@ export class ProcessClient {
     this.child.once('error', fail);
     this.child.once('disconnect', fail);
   }
-  async call(method: Method, params: Record<string, unknown> = {}, timeoutMs = this.timeoutMs): Promise<unknown> {
+  async call(
+    method: Method,
+    params: Record<string, unknown> = {},
+    timeoutMs = this.timeoutMs,
+    model?: ModelCall,
+  ): Promise<unknown> {
     authorize('coordinator', this.role, method);
     validateParams(method, params);
-    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs);
+    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs, model);
     // B-436-T01: pollers asking the same while a read is in flight join it (with its timeout) and get their own copy.
     const key = `${method} ${JSON.stringify(params)}`;
     let read = this.reads.get(key);
@@ -182,7 +198,12 @@ export class ProcessClient {
     console.warn(`${this.role} ${method} late, retrying once: ${reason}${more}`);
     this.warned.set(method, { atMs: now, quiet: 0 });
   }
-  private async send(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+  private async send(
+    method: Method,
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    model?: ModelCall,
+  ): Promise<unknown> {
     if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
     if (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
     this.waiting++;
@@ -205,12 +226,18 @@ export class ProcessClient {
         request = { jsonrpc: '2.0', id, method, params };
       if (Buffer.byteLength(JSON.stringify(request)) > MAX_FRAME_BYTES) throw new RpcFault(-32600, 'Frame too large.');
       return await new Promise((resolve, reject) => {
+        // The child answers a stopped call as failed; one that has ended knows the id no more.
+        const stop = () =>
+          this.child.connected &&
+          this.child.send({ nerv: 'cancel', id, ...(model?.signal.reason === SLOW ? { reason: SLOW } : {}) });
         const timer = setTimeout(() => {
+          // Nobody waits any more: it must not reach the model later.
+          if (model) stop();
           reject(
             new RpcFault(-32001, `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`),
           );
         }, timeoutMs);
-        this.pending.set(id, { resolve, reject, timer });
+        this.pending.set(id, { resolve, reject, timer, ...(model ? { began: () => model.began() } : {}) });
         sent = true;
         this.waiting--;
         this.child.send(request, (error) => {
@@ -224,6 +251,8 @@ export class ProcessClient {
             }
           }
         });
+        if (model?.signal.aborted) stop();
+        else model?.signal.addEventListener('abort', stop, { once: true });
       });
     } finally {
       if (!sent) this.waiting--;

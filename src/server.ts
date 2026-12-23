@@ -1640,6 +1640,16 @@ export function makeServer(
           if (file === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
           else reply(file ? 200 : 404, file ?? { error: 'No such changed file.' });
         }
+      } else if (req.method === 'POST' && /^\/api\/coding\/jobs\/[^/]+\/explain$/.test(path)) {
+        // F-216-T13: what a job's change does, in plain words from a local model; it reads only.
+        const jobId = decodeURIComponent(path.split('/')[4]!);
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.explainCodingJob) reply(503, { error: 'Coding jobs unavailable.' });
+        else {
+          const answer = await store.explainCodingJob(jobId, await body(req, 2000));
+          if (answer === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
+          else reply(answer ? 200 : 404, answer ?? { error: 'No such coding job.' });
+        }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+$/.test(path)) {
         // F-090-T11: read-only job view data (PR, checks, comments, diff, rendered docs, file tree).
         const jobId = decodeURIComponent(path.slice('/api/coding/jobs/'.length));

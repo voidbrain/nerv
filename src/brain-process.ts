@@ -9,11 +9,15 @@ const accounting = new AsyncLocalStorage<{
   observation: UsageObservation | null;
   cloudSpend?: CloudSpend;
   codingLeases?: Record<string, number>;
+  /** F-216-T13: the request, for a caller that follows its call. */
+  call?: { id: string; signal: AbortSignal };
 }>();
+/** The tracked calls in flight, by request: the service can stop one. */
+const calls = new Map<string, AbortController>();
 // F-148-T02: who a model call thinks for (pilot, role, sortie); run() adds the model and marks the call in `thinking`.
 const thinkingFor = new AsyncLocalStorage<Omit<ThinkingStart, 'model'>>();
 import { connect } from 'node:net';
-import { dispatchRpc, MAX_FRAME_BYTES, READY, RpcFault } from './rpc.ts';
+import { dispatchRpc, MAX_FRAME_BYTES, READY, RpcFault, SLOW } from './rpc.ts';
 import { readConfig, readModelKey, readScrolls } from './config.ts';
 import { defaultPersonas, type PersonaConfig } from './persona.ts';
 import { resolvePilotInference, type Stage } from './pilots.ts';
@@ -140,15 +144,17 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
     route === 'cloud' && m.cloud && cloudBudgetRefusal(m.cloud, accounting.getStore()?.cloudSpend, prices);
   if (refusal) throw new ModelError(refusal);
   const modelName = route === 'local' ? m.local?.model : m.cloud?.model;
+  const call = accounting.getStore()?.call;
   // F-090-T14: slots of a local model held by coding jobs are taken; all of them held tells the caller at once.
   const held = route === 'local' && modelName ? (accounting.getStore()?.codingLeases?.[modelName] ?? 0) : 0;
   let lease;
   try {
-    lease = modelName ? await modelBudget.acquire(modelName, undefined, held) : undefined;
+    lease = modelName ? await modelBudget.acquire(modelName, call?.signal, held) : undefined;
   } catch (e) {
     if (e instanceof ModelBusyError) throw new ModelError(e.message);
     throw e;
   }
+  if (call && process.connected) process.send?.({ nerv: 'began', id: call.id });
   // Marked once the model's turn comes (waiting for a free slot is not thinking); the finally clears it however it ends.
   const who = thinkingFor.getStore();
   const mark = who ? thinking.begin({ ...who, model: (modelName ?? '').slice(0, 100) }) : undefined;
@@ -165,6 +171,7 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
         ? { onFirstToken: () => firstTokens.record(modelName, warm, performance.now() - started) }
         : {}),
       timeoutMs: MODEL_TIMEOUT_MS - 5000,
+      ...(call ? { signal: call.signal } : {}),
       observe: (o) => {
         const active = accounting.getStore();
         if (active) active.observation = o;
@@ -175,7 +182,9 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
     if (route === 'cloud') reportCloudKey(true);
     return reply;
   } catch (e) {
-    if (e instanceof ModelError) note(watch.record(route, false, e.message));
+    // A call its caller stopped says nothing about the route, unless the model took too long.
+    if (e instanceof ModelError && (!call?.signal.aborted || call.signal.reason === SLOW))
+      note(watch.record(route, false, e.message));
     if (route === 'cloud' && e instanceof ModelError && e.credentialRefused) reportCloudKey(false);
     throw e;
   } finally {
@@ -216,6 +225,11 @@ setInterval(() => {
 }, 60_000).unref();
 process.on('message', (value: unknown) => {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_FRAME_BYTES) return;
+  const message = value as { nerv?: unknown; id?: unknown; reason?: unknown } | null;
+  if (message?.nerv === 'cancel') {
+    calls.get(String(message.id))?.abort(message.reason);
+    return;
+  }
   void dispatchRpc(value, async (method, params) => {
     const tracked = [
       'model.complete',
@@ -228,6 +242,7 @@ process.on('message', (value: unknown) => {
       observation: UsageObservation | null;
       cloudSpend?: CloudSpend;
       codingLeases?: Record<string, number>;
+      call?: { id: string; signal: AbortSignal };
     } = { observation: null };
     if ('cloudSpend' in params) {
       context.cloudSpend = params.cloudSpend as CloudSpend;
@@ -497,6 +512,10 @@ process.on('message', (value: unknown) => {
       throw new RpcFault(-32601, 'Method not found.');
     };
     if (!tracked) return execute();
+    const id = String(message?.id);
+    const stop = new AbortController();
+    calls.set(id, stop);
+    context.call = { id, signal: stop.signal };
     const sortieId = typeof params.sortieId === 'string' ? { sortieId: params.sortieId } : {};
     const pilot = params.pilot as { name?: unknown } | undefined;
     const who: Omit<ThinkingStart, 'model'> | undefined =
@@ -519,6 +538,8 @@ process.on('message', (value: unknown) => {
             failure: e instanceof RpcFault ? e.message : 'Model route failed.',
             accounting: context.observation,
           };
+        } finally {
+          calls.delete(id);
         }
       }),
     );
