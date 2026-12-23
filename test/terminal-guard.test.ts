@@ -192,7 +192,12 @@ test("Codex's window writes in its worktree, its own folder and the temporary fo
   const [sandbox, , profile, ...codex] = p.guard.codex(p.at('code/relay.worktrees/fix'), p.at('code/relay'));
   assert.equal(sandbox, '/usr/bin/sandbox-exec');
   assert.match(profile!, /\(deny file-write\*\)/);
-  assert.deepEqual(codex, ['codex', '--sandbox', 'danger-full-access'], 'its own sandbox off, only inside this one');
+  // A Codex server that already runs outside the guard would run the commands there, with no sandbox at all.
+  assert.deepEqual(
+    codex,
+    ['codex', '--no-daemon', '--sandbox', 'danger-full-access'],
+    'its own sandbox off, only inside this one, and no shared server',
+  );
   assert.throws(() => p.guard.codex(p.at('code/relay'), p.at('code/relay')), /protected/);
   assert.throws(() => p.guard.codex(p.at('home'), p.at('home')), /listed repository/);
 });
