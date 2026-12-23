@@ -25,6 +25,7 @@ import {
   area,
   blockers,
   command,
+  CommandTimedOut,
   CommandUnfinished,
   definition,
   exclusive,
@@ -245,16 +246,19 @@ function finalDifferences(
     registration: running ? 'owned' : 'absent',
     runtime: running ? 'owned' : 'stopped',
   } as const;
-  const why =
-    o.doctor?.outcome === 'http'
-      ? ` (the doctor answered HTTP ${o.doctor.status})`
-      : o.doctor
-        ? ` (the doctor ${o.doctor.outcome === 'timeout' ? 'did not answer in time' : 'could not be reached'})`
-        : o.answer && o.answer.commit !== o.revision
-          ? ` (commit ${o.answer.commit ?? 'unknown'} answers)`
-          : o.answer && health?.baseId && o.answer.base !== health.baseId
-            ? ` (base ${o.answer.base ?? 'unknown'} answers)`
-            : '';
+  const doctor = {
+    http: `the doctor answered HTTP ${o.doctor?.status}`,
+    busy: 'NERV answered that it is busy',
+    timeout: 'the doctor did not answer in time',
+    error: 'the doctor could not be reached',
+  };
+  const why = o.doctor
+    ? ` (${doctor[o.doctor.outcome]})`
+    : o.answer && o.answer.commit !== o.revision
+      ? ` (commit ${o.answer.commit ?? 'unknown'} answers)`
+      : o.answer && health?.baseId && o.answer.base !== health.baseId
+        ? ` (base ${o.answer.base ?? 'unknown'} answers)`
+        : '';
   const differs = (['definition', 'registration', 'runtime'] as const)
     .filter((k) => o[k] !== wanted[k])
     .map((k) => `${k} is ${o[k]}, expected ${wanted[k]}${k === 'runtime' ? why : ''}`);
@@ -272,7 +276,8 @@ function finalDifferences(
 }
 /**
  * B-589: right after a passed health check a busy machine can leave the doctor unanswered, and a healthy update ended
- * uncertain. Only that is asked again, while the process that passed the check is still there; anything else that
+ * uncertain. Only that (no answer in time, no connection, or NERV's own "busy"), or a look whose command ran out of time
+ * (B-589-T02), is asked again, while the process that passed the check is still there; anything else that
  * differs ends the operation at the first look.
  */
 export async function finalLook(
@@ -283,7 +288,14 @@ export async function finalLook(
   const { deadlineMs, intervalMs } = host.finalCheck ?? FINAL_CHECK,
     started = Date.now();
   for (;;) {
-    const { differs, ask } = finalDifferences(p, await host.inspect(), health);
+    let differs: string[], ask: boolean;
+    try {
+      ({ differs, ask } = finalDifferences(p, await host.inspect(), health));
+    } catch (error) {
+      if (!(error instanceof CommandTimedOut)) throw error;
+      differs = ['the look at the service timed out'];
+      ask = ['install', 'start', 'update'].includes(p.action) && !!health?.nervousPid;
+    }
     if (!differs.length) return;
     const asked = Date.now() - started;
     if (!ask || asked >= deadlineMs)
