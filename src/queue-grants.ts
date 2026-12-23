@@ -192,6 +192,21 @@ export class QueueGrants {
     return r ? { ...r } : null;
   }
 
+  /** F-185-T34: a grant that waits for its approval; null while the queue has a live one. It starts nothing by itself. */
+  proposeStanding(
+    queue: number,
+    choice: { runner: Runner; model: string; until: string | null; steps: number | null },
+    now = new Date(),
+  ): StandingGrant | null {
+    const id = randomUUID();
+    const changed = this.db
+      .prepare(
+        "INSERT OR IGNORE INTO queue_standing(id, queue, runner, model, until, steps, base, state, created) VALUES(?, ?, ?, ?, ?, ?, ?, 'proposed', ?)",
+      )
+      .run(id, queue, choice.runner, choice.model, choice.until, choice.steps, this.base(), now.toISOString()).changes;
+    return changed ? this.standingById(id) : null;
+  }
+
   /** F-268-T03: the owner's Save, approved in the Ledger as `approval`, takes the place of the queue's grant. */
   setStanding(
     s: { queue: number; runner: Runner; model: string; until?: string; steps?: number; base: string | null },

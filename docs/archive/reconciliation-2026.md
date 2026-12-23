@@ -1527,3 +1527,11 @@ Records whose steps were all closed (second batch, #2533), records only: 21 clos
 ## 2026-12-23 — merge train #2539
 
 Merge train #2539: #2532, #2533, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — main `3d7f8c5`
+
+Steps landed in train #2558, records only (#2561): B-558-T02, B-568-T03, B-589-T02 and B-597 closed; the CI of the train was read. Kept open: B-589-T01 (the next busy update) and B-596-T01 (a full `npm test` that leaves no folder).
+
+## 2026-12-23 — merge train #2579
+
+Merge train #2579: #2570, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.

@@ -115,6 +115,10 @@ describe('F-185-T10 queue runs', () => {
       [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 2, at: AT } }],
       [{ runner: 'claude', model: 'default', start: AT, until: { at: AT } }],
       [{ runner: 'claude', model: 'default', start: 'now', extra: 1 }],
+      [{ runner: 'claude', model: 'default', start: 'now', queue: 0 }],
+      [{ runner: 'claude', model: 'default', start: 'now', queue: 9 }],
+      [{ runner: 'claude', model: 'default', start: AT, queue: 2 }],
+      [1, 1].map((queue) => ({ runner: 'claude', model: 'default', start: 'now', queue })),
       Array.from({ length: 9 }, () => ({ runner: 'claude', model: 'default', start: 'now' })),
     ])
       assert.throws(() => parseQueueRuns(bad), Error, JSON.stringify(bad));
@@ -130,7 +134,8 @@ describe('F-185-T10 queue runs', () => {
     const now = AT - 3_600_000;
     const added = addRun({ queues: 2 }, { runner: 'claude', model: 'default', start: 'now' });
     assert.equal(added.queues, 3);
-    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now' }]);
+    // B-479 (changed on purpose): a run added now names the queue it is for.
+    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now', queue: 3 }]);
     const later = addRun(added, { runner: 'antigravity', model: 'default', start: AT });
     assert.equal(later.queues, 3);
     assert.deepEqual(laterRuns(later, now), [{ runner: 'antigravity', model: 'default', start: AT }]);

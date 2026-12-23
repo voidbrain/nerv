@@ -4,7 +4,7 @@
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
-import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
+import { AGY_OTHERS, isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
@@ -240,6 +240,13 @@ export function quotaResetAt(provider: string, snapshots: readonly AllowanceSnap
     .map((b) => Date.parse(b.resetsAt as string));
   return resets.length ? new Date(Math.max(...resets)).toISOString() : null;
 }
+
+/**
+ * B-492-T01: the provider whose reading holds a job's limits (`AllowanceSnapshot.provider`): the runner's own name, but
+ * Antigravity counts its Claude and GPT models apart from Gemini, which its default is.
+ */
+export const allowanceProvider = (runner: string, model: string): string =>
+  runner === 'antigravity' && /^(claude|gpt)/i.test(model) ? AGY_OTHERS : runner;
 
 /** The provider whose allowance a runner spends; null for a local model, which has none. */
 const PROVIDER: Record<string, string | null | undefined> = {

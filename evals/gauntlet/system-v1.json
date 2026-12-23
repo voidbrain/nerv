@@ -407,14 +407,11 @@
         "src/",
         "shared/",
         "web/",
-        "test/updater-status.browser.mjs",
         "test/doctor-run.browser.mjs",
-        "test/dashboard-shell.browser.mjs",
         "test/live-index.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs",
-        "test/workshop-runner.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -441,10 +438,8 @@
         "shared/",
         "web/",
         "test/workshop-river.browser.mjs",
-        "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
-        "test/workshop-river-phone-height.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -512,6 +507,7 @@
         "test/timeline-calendar-width.browser.mjs",
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
+        "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/updater-status.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
@@ -551,7 +547,6 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
-        "test/misato-follows.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -663,6 +658,115 @@
         "test/workshop-river-default-lines.browser.mjs",
         "test/positions-arrange.browser.mjs",
         "test/workshop-chat-theme.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-q",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-q",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/job-panel.browser.mjs",
+        "test/river-queue-health.browser.mjs",
+        "test/workshop-river-past.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-r",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-r",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/job-changes.browser.mjs",
+        "test/fixtures/job-changes.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-s",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-s",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/job-changes-explain.browser.mjs",
+        "test/fixtures/job-changes.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-t",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-t",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/job-page.browser.mjs",
+        "test/misato-follows.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

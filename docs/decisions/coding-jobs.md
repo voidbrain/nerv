@@ -337,11 +337,58 @@ card. Nothing merges: the lander does, after CI and review.
   dropped by the bound. Claude jobs have them; for the other runners `reason` says why there are none.
 - **Job data:** PR state, checks, review comments, the diff, changed Markdown rendered (sanitised) and the worktree
   file tree, read through the owner's `gh` login, read-only.
+- **Changes (F-216-T04):** `GET /api/coding/jobs/<id>/changes` gives the changed files with their counts and the commit
+  they were read at; `…/changes/<n>` gives one file's two texts, by its place in that list, when the reader opens it.
+  Both hide secrets, and only them: a job writes these texts, so between a private key's markers only what looks like a
+  key is hidden, never code. The list says in how many changed
+  lines a file hides a value. A job that has a newer commit by then answers 409, and the page reads the list again. A binary file
+  or one over the limit has its size, no text.
+- **Explain (F-216-T13):** `POST /api/coding/jobs/<id>/explain` asks a local model what a file's change, or all of it,
+  does and why. The change is data: secrets hidden, no tool offered, the answer shown as text only. Code goes to no
+  cloud model until the owner can allow it (F-216-T18). An answer takes a minute and more, so a request returns after a
+  second with how long the question has been at work, and the page asks again: a connection closed after 15 quiet seconds
+  loses nothing, and the same question asked twice is one question. The model's 110 s count from its start, which the
+  brain reports (`began`); a stop reaches it (`cancel`), so the local model stops writing. A stopped call says nothing
+  about the health of the route.
+- **The code editor (F-216-T04):** Monaco is asked for when a file opens, never before: the build moves its files to a
+  service worker group that is fetched on use (`tools/lazy-editor.mjs`). Its signs are letters of a font inside its
+  stylesheet, so the page's policy allows fonts from the page and from `data:` addresses.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
   has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
   again in the job's own worktree and branch (`coding.followup_job`); Stop is `coding.stop_job`.
+
+## What NERV keeps of a job
+
+F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
+
+- **One row a run** (`coding_runs`): job, repository, agent, model, step and its title, queue or lane, who acted, start
+  and end, result, what it came to (600 characters), tokens and cost, tests, files and lines changed, PR. Its queue's batch is read from the queue. It is written when the
+  run starts and completed when it ends. A follow-up is a run of its own on the first run's job. The result is one of
+  `running`, `finished`, `no-changes` (it ended well and left no commit of its own and no change), `failed` (also
+  refused before its agent ran, or sent back) and `stopped` (by the owner, at a usage limit, or cut off, then marked
+  `interrupted`). Tokens are kept for subscription jobs too.
+- **Its actions and output** (`coding_run_actions`, `coding_run_logs`), for the newest runs: written every 5 seconds
+  while it runs and at its end, so a stop loses 5 seconds at most. The live stream reads them after a restart as before.
+- **Limits:** a run keeps what the live view keeps, 256 KB of actions and 64 K characters of output. Of these the newest
+  200 runs stay, for 90 days and 32 MB in all: at their most 200 runs would take about 64 MB, and the database is copied
+  whole into each of NERV's local snapshots (`src/snapshots.ts`). Rows are small (under 5 KB, usually well under 1 KB): 10,000 stay, for two years. The oldest go
+  first, a running job never.
+- **It stays on its base**, like the receipts (`eva_jobs`) and the queue's jobs: the copy a standby holds takes only
+  listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
+  there. After a takeover the new main starts with an empty history; the old main keeps its own.
+- **A job from before a restart** is marked `past`: NERV cannot ask it for changes, so nothing offers it, until F-216-T11.
+- **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
+- **Secrets** are hidden before anything is written, never on reading. A receipt from before was cut at 600 characters
+  first, so the last word of one that long is left out: it could be the start of a token.
+- **Unknown is absent:** a count, a cost or tokens the runner did not report are left out, never 0. Tests are the counts
+  of the last test report among the actions, so only runners whose actions are parsed have them. Files are those the
+  job's branch changes against its base. How the PR stands, and when NERV saw it end, comes from the PR poller.
+- **Older jobs** (before this history) are read once from their receipts (`eva_jobs`) and queue rows when the database
+  opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
+- `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
+  `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before).
 
 ## Out of scope
 

@@ -165,6 +165,18 @@ describe('F-216-T02: the claude runner streams its messages', posix, () => {
     );
   });
 
+  it('F-216-T16: a long stderr does not push the words of a failed run out of what is kept', async () => {
+    const bin = join(mkdtempSync(join(root, 'both-')), 'claude');
+    writeFileSync(
+      bin,
+      `#!${process.execPath}\nprocess.stdout.write('Invalid API key · Please run /login'); process.stderr.write('warning '.repeat(200) + 'last'); process.exitCode = 1;\n`,
+    );
+    chmodSync(bin, 0o755);
+    const { testSummary } = await run(bin, { messages: [], output: '' });
+    assert.match(testSummary, /^claude exit 1: Invalid API key · Please run \/login\n….*warning last$/);
+    assert.ok(testSummary.length < 640, String(testSummary.length));
+  });
+
   it('one line of 40 MB is passed over at once, and the result after it read', async () => {
     const bin = join(mkdtempSync(join(root, 'long-')), 'claude');
     writeFileSync(

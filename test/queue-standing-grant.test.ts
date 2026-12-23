@@ -20,6 +20,7 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
+import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
@@ -279,6 +280,9 @@ const ownerSaves = (h: ReturnType<typeof setup>) => {
   const { approved } = h.store.saveQueueSetting({ queues, runs, seen, save }, 'page');
   assert.ok(approved.length, 'the Save approves a queue');
 };
+
+/** The owner allows the queue: his Save (F-268), where a queue card was approved before. */
+const approveAllow = ownerSaves;
 
 // B-447-T03: after a coverBatch refusal the batch asks with the owner's card: made through the gate as the
 // supervisor's act makes it, it waits for the owner, neither approved nor covered by the grant.
@@ -965,6 +969,29 @@ describe(
       );
     });
 
+    it('B-436-T03: a covered push that could not begin holds its step until the restart that runs it, once', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) => {
+        if (source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id))
+          throw new Error('disk I/O error');
+        return decide(id, d, source);
+      }) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      h.store.decide = decide;
+      assert.match(h.notices()[0]!.summary!, /disk I\/O error/, 'the owner reads why');
+      const held = () => [...waitingJobCards(h.store.db, new Date()).keys()];
+      assert.equal(held().length, 1, 'its approval still stands, so no second job starts the step');
+      h.store.resumeGrantPushes();
+      h.store.resumeGrantPushes();
+      assert.equal(h.opened.length, 1, 'the restart opens the PR once');
+      assert.deepEqual(held(), []);
+    });
+
     it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
@@ -1630,5 +1657,93 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
     await h.settled();
     assert.equal(h.agents.length, 0);
     assert.equal(h.queues.grants.standing(1)?.state, 'ended');
+  });
+});
+
+// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run. The
+// owner's Save approves (F-268), so it must approve the queue it adds and no other.
+describe('B-479 a queue count change approves only the queue it adds', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex' | 'antigravity') => ({ runner, model: 'default', start: 'now' as const });
+  /** The owner's Save with this count on the page, then the supervisor's pass; the queues it approved. */
+  const saves = async (
+    h: ReturnType<typeof setup>,
+    queues: number,
+    runs?: ReturnType<typeof run>[],
+    save: number[] = [],
+  ) => {
+    const seen = h.store.forecastSettings().get();
+    const { approved } = h.store.saveQueueSetting({ queues, runs: runs ?? seen.runs ?? [], seen, save }, 'page');
+    await h.supervisor.settingsSaved(false);
+    await h.supervisor.tick();
+    return approved;
+  };
+  const grants = (h: ReturnType<typeof setup>) =>
+    h.store.db
+      .prepare("SELECT id, queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
+      .all()
+      .map((g) => ({ ...g })) as { id: string; queue: number; runner: string }[];
+  const named = (h: ReturnType<typeof setup>) => grants(h).map((g) => `${g.queue} ${g.runner}`);
+
+  it('two approved queues keep their approval when a third is added and removed again', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    h.hold();
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('codex')]), [1, 2]);
+    const both = grants(h);
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+
+    assert.deepEqual(await saves(h, 3), [3]);
+    assert.deepEqual(grants(h).slice(0, 2), both, 'with 3 queues both approvals hold');
+    assert.deepEqual(await saves(h, 2), []);
+    assert.deepEqual(grants(h), both, 'with 2 queues both approvals hold');
+    assert.equal(h.of('queue.set').length, 3, 'nothing is approved again');
+    assert.deepEqual(h.pending(), [], 'nothing is asked');
+  });
+
+  it('an added queue with a batch is the only one approved; the count lowered again ends its approval alone', async () => {
+    const h = setup();
+    // As an older NERV saved them: no run names its queue.
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    for (const [i, step] of [A1, A2, A3].entries()) h.queues.freeze(i + 1, [step]);
+    h.hold();
+    ownerSaves(h);
+    await h.supervisor.tick();
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+    const both = grants(h);
+
+    assert.deepEqual(await saves(h, 3), [3], 'one approval, for the added queue');
+    assert.deepEqual(named(h), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
+    assert.deepEqual(grants(h).slice(0, 2), both);
+
+    assert.deepEqual(await saves(h, 2), [], 'nothing is approved again');
+    assert.deepEqual(grants(h), both);
+  });
+
+  it('three queues, one fewer, then two more: the last one ends and no other changes its agent', async () => {
+    const h = setup();
+    h.hold();
+    await saves(h, 3, [run('claude'), run('codex'), run('antigravity')]);
+    const first = grants(h);
+    assert.deepEqual(named(h), ['1 claude', '2 codex', '3 antigravity']);
+    assert.deepEqual(await saves(h, 2), []);
+    assert.deepEqual(grants(h), first.slice(0, 2));
+    assert.deepEqual(await saves(h, 4), [3, 4]);
+    assert.deepEqual(grants(h).slice(0, 2), first.slice(0, 2));
+    assert.deepEqual(named(h).slice(2), ['3 claude', '4 claude'], 'an added queue has no run of its own');
+  });
+
+  it('the first Save after runs were saved without their queue approves only the queue that changed', async () => {
+    const h = setup();
+    h.hold();
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    // The page may send its runs as it first read them, with no queue either.
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('codex')]), []);
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('antigravity')]), [2]);
+    assert.deepEqual(named(h), ['2 antigravity']);
   });
 });

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-550-T08",
+  "parent": "B-550",
+  "title": "Job texts stored before B-550-T03 are shown with their secrets hidden",
+  "goal": "A secret in an old job's receipt or notice is not shown anywhere",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-23 while building F-216-T06: texts stored before B-550-T03 keep what they hold. They can be read in `nerv eva jobs`, the inbox (page and Telegram), a queue's reasons, and in the copies of the database (snapshots, the standby base). Read in the code, invented data only; the owner's database was not looked at",
+    "A failing test first, invented values: an old receipt, notice and queue reason with a secret are read through each of these places and show it hidden. The stored data stays as it is"
+  ],
+  "dependsOn": [
+    "B-550-T03"
+  ],
+  "resources": [
+    "src/eva-jobs.ts",
+    "src/store.ts",
+    "src/coding-job-notice.ts",
+    "docs/work/records/B-550.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "security"
+  ]
+}

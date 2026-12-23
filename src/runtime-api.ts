@@ -14,6 +14,7 @@ import { sanitizeVerdict, type PeerVerdict, type VerdictAsk } from './kaji-link.
 import type { BaseEntry } from './kaji.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import type { Speared } from './speared.ts';
 import { factKey, type Episode, type Fact } from './memory.ts';
 import type { Recalled, Step } from './misato.ts';
 import type { ModelCatalogue } from './model-catalogue-types.ts';
@@ -34,7 +35,10 @@ import type { RoleTimingStats } from './timing.ts';
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
   docs: { name: string; effect: string; about: string; args: string; version: string; source: `mcp:${string}` }[];
-  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true }>;
+  byName: Map<
+    string,
+    { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true; mine?: true }
+  >;
   suspended: { name: string; why: string }[];
 }
 
@@ -324,6 +328,8 @@ export interface StoreApi {
   runnerLastStarts?(): Map<string, string>;
   /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
   codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage?(): import('./agy-usage.ts').AgyUsage | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -543,6 +549,10 @@ export interface StoreApi {
   /** F-090-T10: the newest coding jobs this service ran. */
   codingJobList?():
     import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;
+  /** F-216-T08: a page of every coding job's runs, newest first. */
+  codingRuns?(
+    query: import('./coding-job-history.ts').CodingRunsQuery,
+  ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,
@@ -560,6 +570,18 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
+  codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
+  codingJobFile?(
+    jobId: string,
+    head: string,
+    n: number,
+  ): ReturnType<typeof import('./coding-job-changes.ts').readCodingJobFile>;
+  /** F-216-T13: what a job's change, or one file of it, does, in plain words from a local model. */
+  explainCodingJob?(
+    jobId: string,
+    input: unknown,
+  ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */
@@ -600,17 +622,7 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(
-    id: string,
-    reason: string,
-  ):
-    | { revoked: number; stoodDown: number; happened: { actionId: string; tool: string; inverse: string | null }[] }
-    | null
-    | Promise<{
-        revoked: number;
-        stoodDown: number;
-        happened: { actionId: string; tool: string; inverse: string | null }[];
-      } | null>;
+  spear?(id: string, reason: string): Speared | null | Promise<Speared | null>;
   /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
   retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;

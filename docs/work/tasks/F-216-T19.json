@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-216-T19",
+  "parent": "F-216",
+  "title": "Changes tab on a phone: a file's name on its own line, its note and numbers below",
+  "goal": "Read a file's whole name in the list of changes at 390 px",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-23 by the coordinator on the pictures of F-216-T13: at 390 px a file's name breaks inside a word when the note beside it is long (\"docs/reminders.pn|g\", \"src/reminders/s|ervice.ts\")",
+    "At phone width the name has its own line and breaks at a slash first; the note (new, deleted, hides secret values) and the added and removed lines stand below it. On a wide screen the row stays as drawn",
+    "The row is NERV's own (web/src/job-changes.ts), no Bricks part; the changes browser test measures it at 390 px, in English and Italian"
+  ],
+  "dependsOn": [
+    "F-216-T04"
+  ],
+  "resources": [
+    "web/src/job-changes.ts",
+    "test/job-changes.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

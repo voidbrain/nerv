@@ -1,3 +1,4 @@
+import { firstOf, oneLine } from './outside-text.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -16,6 +17,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
 import {
+  OutcomeUnknown,
   builtinTools,
   CONTENT_TRUST,
   ERROR_FROM_GITHUB,
@@ -185,6 +187,8 @@ export class StoreSorties {
   private settledOnce = false;
   /** B-552: the worker jobs whose approved action runs in this process now. */
   private readonly runningLeases = new Set<string>();
+  /** B-436-T03: the approved actions that run, or wait to, in this process now. */
+  private readonly runningActions = new Set<string>();
 
   constructor(host: StoreSortiesHost) {
     this.host = host;
@@ -610,7 +614,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const log = (what: string, e: unknown) =>
       console.error(`${tool} in ${sortieId}: ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
+      this.runningActions.delete(actionId);
+      if (this.host.store.leftToNextStart(actionId)) return outcome;
       try {
         this.settleRun(sortieId, tool, outcome);
       } catch (e) {
@@ -856,8 +863,14 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
-      const proposed = this.host.ledger.propose(sortieId, normalizedProposal, new Date(), approvalUntil);
+      const proposed = this.host.ledger.propose(
+        sortieId,
+        about && !proposal.askReason ? { ...normalizedProposal, askReason: about } : normalizedProposal,
+        new Date(),
+        approvalUntil,
+      );
       if (proposed.approvalId && !covered) this.deliverApproval(proposed.approvalId);
       return proposed;
     });
@@ -880,6 +893,29 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */
+  private namedByID({ tool, args }: Proposal): string | undefined {
+    const ids = (Array.isArray(args.ids) ? args.ids : [args.id]).filter((id) => typeof id === 'string').slice(0, 20);
+    const named = ids.flatMap((id) => {
+      if (/^reminders\.(update|cancel|restore)$/.test(tool)) {
+        const r = this.host.db.prepare('SELECT title,due FROM reminders WHERE id=?').get(id) as
+          { title: string; due: string } | undefined;
+        return r ? [`"${oneLine(r.title, 60)}" (${r.due})`] : [];
+      }
+      if (tool === 'memory.forget') {
+        const f = this.host.db.prepare('SELECT text FROM facts WHERE id=?').get(id) as { text: string } | undefined;
+        return f ? [`"${oneLine(f.text, 200)}"`] : [];
+      }
+      if (tool === 'docs.forget') {
+        const d = this.host.db.prepare('SELECT title FROM saved_documents WHERE id=?').get(id) as
+          { title: string } | undefined;
+        return d ? [`"${oneLine(d.title)}"`] : [];
+      }
+      return [];
+    });
+    return named.length ? `About ${firstOf(named, 10, ', ')}.` : undefined;
   }
 
   /** Runs an action its ballot granted, its grant already used, and closes its sortie. `once`: another base's (B-552). */
@@ -1025,7 +1061,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
     const execT0 = performance.now();
-    const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
+    const failed = (e: unknown): RunOutcome => ({
+      error: e instanceof Error ? e.message : 'Executor failed.',
+      ...(e instanceof OutcomeUnknown ? { unknown: true } : {}),
+    });
     let raw: unknown;
     try {
       raw = execute(this.host.store, tool, args, {
@@ -1035,6 +1074,20 @@ export class StoreSorties {
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
         ...(approvalId ? { approvalId } : {}),
+        line: {
+          wait: (ms) => this.host.ledger.waitInLine(actionId, ms),
+          leave: () =>
+            !this.host.store.stopping() &&
+            this.host.store.queueGrantHolds(approvalId) &&
+            this.host.ledger.leaveLine(actionId),
+          late: (outcome) => {
+            try {
+              this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
+            } catch (e) {
+              console.error(`${tool} in ${sortieId}: its late result was not recorded: ${String(e)}`);
+            }
+          },
+        },
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
@@ -1044,12 +1097,10 @@ export class StoreSorties {
     if (raw instanceof Promise) {
       const bound = this.host.store.executorTimeoutMs ?? lateExecutorMs(tool);
       let timer: NodeJS.Timeout | undefined;
-      let timedOut = false;
       const late = new Promise<never>((_, fail) => {
         timer = setTimeout(() => {
-          timedOut = true;
           fail(
-            new Error(
+            new OutcomeUnknown(
               `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
             ),
           );
@@ -1058,7 +1109,7 @@ export class StoreSorties {
       return Promise.race([raw, late])
         .then(
           (result: unknown) => this.ran(sortieId, actionId, tool, { result }, execT0, deferRemote),
-          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote, timedOut),
+          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote),
         )
         .finally(() => clearTimeout(timer));
     }
@@ -1073,8 +1124,9 @@ export class StoreSorties {
     ranOutcome: RunOutcome,
     execT0: number,
     deferRemote: boolean,
-    timedOut = false,
   ): RunOutcome {
+    if (this.host.store.leftToNextStart(actionId)) return ranOutcome;
+    if (this.host.ledger.waits(actionId)) this.host.ledger.dropFromLine(actionId);
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
     // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
@@ -1089,21 +1141,34 @@ export class StoreSorties {
     // B-413-T02: and so does its error (a server message, the page's control names, a window title).
     if (outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
-    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-436-T03: its sortie may have closed meanwhile (stopped, or its time was over).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.taintLate(sortieId, 'tool:' + tool);
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
-    if ('result' in outcome && judge)
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        judge(outcome.result, (id) => this.host.ledger.trust(id)),
-      );
+    if ('result' in outcome && judge) {
+      const { ledger } = this.host;
+      const trust = judge(outcome.result, {
+        sortie: (id) => ledger.trust(id),
+        document: (id) => (ledger.documentText(id) === 'trusted' ? 'trusted' : 'tainted'),
+      });
+      // B-585: a result tainted only by the owner's own data is his own data here too.
+      const outside = judge(outcome.result, {
+        sortie: (id) => (ledger.outsideText(id).length ? 'tainted' : 'trusted'),
+        document: (id) => (ledger.documentText(id) === 'outside' ? 'tainted' : 'trusted'),
+      });
+      this.host.ledger.intake(sortieId, (trust === outside ? 'tool:' : 'own:') + tool, trust);
+    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingBlueprintPrint(outcome.result)) {
       if (deferRemote) return outcome;
       // F-121-T05: approved on a card, no coordinator is waiting to read FPVBuddy and Blueprints: nothing is sliced.
       outcome = {
-        result: { handled: true, sliced: false, reply: 'Approved after the request; ask again to print it.' },
+        result: {
+          handled: true,
+          sliced: false,
+          reply:
+            'Approved after the request: nothing was printed. Start a new conversation and ask for the print there.',
+        },
       };
     }
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
@@ -1111,7 +1176,12 @@ export class StoreSorties {
       // Approved on a card: no coordinator is waiting to send the part, so nothing is sent or half done.
       const { base, prepared } = outcome.result.remote;
       outcome = {
-        result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
+        result: finishPrintPart(
+          prepared,
+          new Error(
+            `approved after the request; start a new conversation and ask for the print there to send it to ${base}.`,
+          ),
+        ),
       };
     }
     if ('result' in outcome && isPendingPrinterStatus(outcome.result)) {
@@ -1119,8 +1189,7 @@ export class StoreSorties {
       // F-087-T16: a pause approved on a card has no coordinator waiting to ask the other base.
       outcome = { error: 'The printer is on another base: ask for the pause in chat. Nothing was sent.' };
     }
-    const recorded = 'error' in outcome && timedOut ? { ...outcome, unknown: true as const } : outcome;
-    this.host.ledger.finished(sortieId, actionId, tool, recorded, new Date(), durationMs);
+    this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
   }
 
@@ -1241,8 +1310,23 @@ export class StoreSorties {
           });
         }
       });
+    if (!this.settledOnce)
+      // B-436-T03: an action an earlier run of NERV started and never finished: nobody waits for it any more.
+      for (const { sortieId, actionId, tool } of this.host.ledger.running())
+        if (!this.runningActions.has(actionId))
+          transaction(this.host.db, () => {
+            this.host.ledger.finished(
+              sortieId,
+              actionId,
+              tool,
+              { error: effectUnknown(tool, this.language()), unknown: true },
+              now,
+            );
+            this.host.store.tellCutOffGrantPush(actionId);
+          });
     if (n || !this.settledOnce) {
       this.settledOnce = true;
+      const busy = this.host.ledger.busySorties();
       const stuck = this.host.db
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
@@ -1254,6 +1338,7 @@ export class StoreSorties {
         // B-536-T02: a request whose approved action has not run stays open until the owner is told, by the main base.
         .all(OWNER_SOURCE, this.host.store.unrunSettled() ? 1 : 0) as { id: string; source: string }[];
       for (const s of stuck) {
+        if (busy.has(s.id)) continue;
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
         const ran = this.host.db.prepare("SELECT 1 FROM events WHERE sortie_id=? AND kind='action.done'").get(s.id);
         this.host.ledger.close(s.id, s.source === OWNER_SOURCE && !ran ? 'failed' : 'done', now);

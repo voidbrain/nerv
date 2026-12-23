@@ -12,6 +12,7 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
+import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
@@ -21,6 +22,7 @@ import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
 import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
+import { ownServers } from './own-servers.ts';
 import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
@@ -164,6 +166,7 @@ const external = () => {
     const t = process.argv[3] ? readConfig(process.argv[3]).tools : undefined;
     // F-159: an off module's grants are kept in config.json but grant nothing until it is on again.
     const off = (t?.mcp ?? []).filter((s) => s.off).map((s) => s.id);
+    const mine = t ? ownServers(process.argv[3]!, t.mcp) : new Set<string>();
     return (t?.grants ?? [])
       .filter((g) => !off.includes(g.server))
       .map((g) => ({
@@ -171,6 +174,7 @@ const external = () => {
         effect: g.effect,
         eva: `eva-${g.eva}` as const,
         ...(g.allowTainted ? { allowTainted: true as const } : {}),
+        ...(mine.has(g.server) ? { mine: true as const } : {}),
       }));
   } catch {
     return [];
@@ -235,6 +239,9 @@ process.on('message', (value: unknown) => {
       case 'coding.list':
         // F-090-T10: the newest coding jobs and their live output, read-only.
         return store.codingJobs?.list() ?? [];
+      case 'coding.runs':
+        // F-216-T08: a page of every run, newest first, read-only.
+        return store.codingRuns(params as import('./coding-job-history.ts').CodingRunsQuery);
       case 'coding.output':
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'coding.actions':
@@ -689,6 +696,11 @@ process.on('message', (value: unknown) => {
         return store.pausePrinter(params as unknown as PauseAsk);
       case 'printer.resume':
         return store.resumePrinter(params as unknown as Parameters<typeof store.resumePrinter>[0]);
+      case 'terminal.opened':
+        return recordTerminalOpen(store.ledger, params as unknown as TerminalOpening);
+      case 'terminal.closed':
+        recordTerminalClosed(store.ledger, params as unknown as TerminalEnd);
+        return {};
       case 'actions.act':
         store.ledger.setExternal(external());
         return store

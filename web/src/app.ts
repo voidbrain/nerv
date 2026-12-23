@@ -15,6 +15,7 @@ import { LiveFeed } from './live-feed.ts';
 import { Nodo } from './nodo.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { UpdateBannerLine } from './update-banner.ts';
 import { UpdateWatch, writingIn } from './update-watch.ts';
 
@@ -53,6 +54,13 @@ export const routes: Routes = [
     data: { coding: true },
     title: 'NERV · Coding',
   },
+  {
+    // F-216-T10: one coding job on a page of its own, in the same shell.
+    path: 'coding/jobs/:job',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { coding: true },
+    title: 'NERV · Coding',
+  },
   { path: '**', redirectTo: '' },
 ];
 
@@ -65,6 +73,8 @@ export const routes: Routes = [
 })
 export class App {
   constructor() {
+    // B-588: the chosen theme goes on the document root, for every page and for the lines above it.
+    inject(ThemeService);
     const session = inject(Session);
     const router = inject(Router);
     // B-436-T06: another page: what the one before was waiting for is no longer said.

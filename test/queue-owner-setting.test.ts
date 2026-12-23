@@ -85,8 +85,9 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
 
   it('only the queue that changed is approved', () => {
     const store = open();
-    store.forecastSettings().save({ queues: 3, runs: [run('claude'), run('claude'), run('claude')] });
-    const out = save(store, 3, [run('claude'), run('codex'), run('claude')]);
+    const runs = [1, 2, 3].map((queue) => run('claude', { queue }));
+    store.forecastSettings().save({ queues: 3, runs });
+    const out = save(store, 3, [runs[0]!, run('codex', { queue: 2 }), runs[2]!]);
     assert.deepEqual(out.approved, [2]);
     assert.deepEqual(
       standing(store).map((s) => s.queue),
@@ -257,7 +258,7 @@ describe('F-268-T03 nothing else can set a queue', () => {
       assert.equal((await send('PUT', path, session, { ...setting, by: 'phone' })).status, 400);
       const saved = await send('PUT', path, session, { ...setting, seen: { hoursPerDay: 6 } });
       assert.equal(saved.status, 200);
-      assert.deepEqual(saved.json, { hoursPerDay: 6, queues: 1, runs: [run('claude')] });
+      assert.deepEqual(saved.json, { hoursPerDay: 6, queues: 1, runs: [run('claude', { queue: 1 })] });
       assert.equal(standing(store).length, 1);
       assert.equal(actions(store)[0]!.source, 'owner-setting:page');
       assert.deepEqual(calls, [false, true], 'the whole-page save is no queue save; the Save goes on at once');
@@ -279,7 +280,7 @@ it('F-268-T03: the whole-page save keeps the queues the service has', () => {
   settings.save({ queues: 2, runs: [run('codex')] });
   assert.deepEqual(settings.saveOthers({ queues: 5, runs: [], hoursPerDay: 4 }), {
     queues: 2,
-    runs: [run('codex')],
+    runs: [run('codex', { queue: 2 })],
     hoursPerDay: 4,
   });
   assert.throws(() => settings.saveOthers({ hoursPerDay: -1 }));
