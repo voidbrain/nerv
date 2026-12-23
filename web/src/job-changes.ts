@@ -415,9 +415,10 @@ export class JobChanges {
   protected word(f: ChangedFile): string {
     const t = this.t();
     const state = { added: t.jcNew, deleted: t.jcDeleted, renamed: `${t.jcFrom} ${f.from}`, modified: '' }[f.state];
-    const why =
-      f.missing && `${f.missing === 'binary' ? t.jcBinary : t.jcLarge} · ${sizeWords(f, this.language.lang())}`;
-    return [state, why].filter(Boolean).join(' · ');
+    const turned = f.turned && { program: t.jcProgram, plain: t.jcPlain, link: t.jcLink, file: t.jcNoLink }[f.turned];
+    const why = f.missing && { binary: t.jcBinary, large: t.jcLarge, name: t.jcName }[f.missing];
+    const size = sizeWords(f, this.language.lang());
+    return [state, turned, why, size, f.hides && t.jcHides].filter(Boolean).join(' · ');
   }
 
   private path(jobId: string): string {
@@ -426,7 +427,8 @@ export class JobChanges {
 
   private async readFile(n: number): Promise<void> {
     const changes = this.changes();
-    const current = () => this.opened() === n && this.changes() === changes;
+    // Read again meanwhile, the list is the same as long as the job's commit is.
+    const current = () => this.opened() === n && this.changes()?.head === changes?.head;
     try {
       const file = (await this.session.request(`${this.path(this.jobId())}/${n}?head=${changes!.head}`)) as {
         before: FileText;

@@ -1,5 +1,5 @@
 import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv } from './coding-job.ts';
-import { redactDiff, redactOutput } from './coding-job-output.ts';
+import { redactDiff, redactFile, redactOutput } from './coding-job-output.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -151,7 +151,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
     .filter((p) => p.toLowerCase().endsWith('.md') && insideWorktree(worktreePath, p))
     .map((p) => ({
       path: redactOutput(p),
-      html: renderMarkdown(redactOutput(cut(readFileSync(join(worktreePath, p), 'utf8'), MAX_DOC, 'document'))),
+      html: renderMarkdown(cut(redactFile(readFileSync(join(worktreePath, p), 'utf8')).text, MAX_DOC, 'document')),
     }));
   const files = lines(gitOut(worktreePath, ['ls-files', '--cached', '--others', '--exclude-standard']));
   return {
@@ -170,9 +170,9 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
       ...(pr?.reviews ?? []).map((r) => ({
         author: r.author?.login ?? '',
         state: r.state ?? '',
-        body: redactOutput(r.body ?? ''),
+        body: redactFile(r.body ?? '').text,
       })),
-      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactOutput(c.body ?? '') })),
+      ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactFile(c.body ?? '').text })),
     ],
     diff: cut(text, MAX_DIFF, 'diff'),
     hidden,

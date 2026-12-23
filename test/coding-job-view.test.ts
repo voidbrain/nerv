@@ -191,7 +191,20 @@ describe('F-090-T11 coding job view data', () => {
     assert.match(view.diff, /\+after the key\n/);
     assert.match(view.diff, /\+\+\+ b\/z\.ts\n@@ .*\n\+export const shown = 1;/);
     assert.doesNotMatch(view.diff, /Inv\dented/);
-    assert.equal(view.hidden, 2);
+    // The line that only names the marker hides nothing (review of F-216-T04).
+    assert.match(view.diff, /\+Text naming the line -----BEGIN PRIVATE KEY----- only\n/);
+    assert.equal(view.hidden, 1);
+  });
+
+  it("a key's marker cuts no document and no comment short, and a key cut at the limit stays hidden", () => {
+    const text = '# Plan\n\nThe line -----BEGIN PRIVATE KEY----- starts one.\n\nThen it is sent away.\n';
+    const long = `${'word '.repeat(52_390)}\n\n-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\n-----END PRIVATE KEY-----\n`;
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'plan.md': text, 'long.md': long }, () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', comments: [{ body: text }] }),
+    );
+    assert.match(view.docs.find((d) => d.path === 'plan.md')!.html, /Then it is sent away\./);
+    assert.match(view.comments[0]!.body, /Then it is sent away\./);
+    assert.doesNotMatch(JSON.stringify(view), /Inv\dented/);
   });
 
   it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
@@ -254,6 +267,10 @@ describe('F-090-T11 coding job view data', () => {
       'first lines of keys': key.repeat(size / key.length),
       'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
       'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
+      'backslashes in a key': key + '\\'.repeat(size),
+      'escaped line ends in a key': `${key}${'\\\\\\n'.repeat(size / 4)}!`,
+      'marks in a key': `${key}${'*#+'.repeat(size / 3)}!`,
+      'empty lines in a key': key + '\n'.repeat(size),
     };
     for (const [name, text] of Object.entries(shapes)) {
       const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];

@@ -37,7 +37,7 @@ const WORDS = {
       'package-lock.json too large · 293 KB',
       'src/reminders/due-day.ts new +11 −0',
       'src/reminders/old-order.ts deleted +0 −46',
-      'src/reminders/service.ts +1 −1',
+      'src/reminders/service.ts hides a secret value +1 −1',
       'src/reminders/sort.ts +7 −3',
     ],
     views: ['Side by side', 'Inline', 'Original', 'Modified'],
@@ -45,6 +45,7 @@ const WORDS = {
     large: 'Too large to show here (293 KB, over 256 KB). See it in the PR',
     hidden: 'Secret values are hidden here: a line can have changed even if it looks the same.',
     folder: 'Files in the worktree',
+    unread: 'This file cannot be read now. See it in the PR',
     pr: '#9001 · open',
     checks: ['test: passed', 'browser: failed', 'package: running'],
     approve: 'Approve the PR',
@@ -63,7 +64,7 @@ const WORDS = {
       'package-lock.json troppo grande · 293 KB',
       'src/reminders/due-day.ts nuovo +11 −0',
       'src/reminders/old-order.ts cancellato +0 −46',
-      'src/reminders/service.ts +1 −1',
+      'src/reminders/service.ts nasconde un valore segreto +1 −1',
       'src/reminders/sort.ts +7 −3',
     ],
     views: ['Affiancate', 'In linea', 'Originale', 'Modificato'],
@@ -71,6 +72,7 @@ const WORDS = {
     large: 'Troppo grande da mostrare qui (293 KB, oltre 256 KB). Guardalo nella PR',
     hidden: 'Qui ci sono valori segreti nascosti: una riga può essere cambiata anche se qui sembra uguale.',
     folder: 'File nella cartella del lavoro',
+    unread: 'Questo file non si legge ora. Guardalo nella PR',
     pr: '#9001 · aperta',
     checks: ['test: superato', 'browser: non riuscito', 'package: in corso'],
     approve: 'Approva la PR',
@@ -174,6 +176,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     // F-216-T13: the model's answers, each when the test lets it go.
     const asked = [];
     const SAID = 'Reminders are now sorted by due day.\n\nWhy: the step asks for it. <b>Not bold</b>';
+    // The service as the test needs it for a moment: a file that cannot be read, an answer that takes its time.
+    /** @type {{ refuse?: boolean, list?: Promise<void>, file?: Promise<void> }} */
+    const gate = {};
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', graph }),
       codingJobView: async (id) => {
@@ -182,11 +187,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       },
       codingJobChanges: async (id) => {
         const job = find(id);
+        await gate.list;
         return job && readCodingJobChanges(job);
       },
       explainCodingJob: (id, input) => new Promise((answer) => asked.push({ id, input, answer })),
       codingJobFile: async (id, head, n) => {
         const job = find(id);
+        if (gate.refuse) throw new Error('invented');
+        await gate.file;
         return job && readCodingJobFile(job, head, n);
       },
     });
@@ -240,6 +248,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
               `no sideways scroll at ${width} px: ${what}`,
             );
+            // The editor draws its lines again as their colours come: axe would measure lines that are gone by then.
+            await evaluate(`(async () => {
+              const drawn = () => [...document.querySelectorAll('.view-lines')].map((e) => e.innerHTML).join();
+              for (let was = null, now = drawn(); was !== now; was = now, now = drawn())
+                await new Promise((done) => setTimeout(done, 500));
+            })()`);
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
               await evaluate(axeRun('nerv-coding-jobs-card', MEASURED)),
@@ -258,6 +272,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
           await until(`document.querySelectorAll(${JSON.stringify(tab)}).length === 4`, 60000);
           assert.deepEqual(await evaluate(texts(tab)), W.tabs);
+          assert.equal(await evaluate(text(`${li} .what`)), 'Sort the reminders by due day');
           assert.equal(
             await evaluate(
               `new Set([...document.querySelectorAll(${JSON.stringify(tab)})].map((b) => b.offsetTop)).size`,
@@ -392,6 +407,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${code(service)}.includes('[redacted]')`, 10000);
           assert.equal(await evaluate(text(`${file(service)} .note`)), W.hidden);
           assert.ok(!(await evaluate('document.documentElement.outerHTML')).includes('ghp_'));
+
+          // The list is read again while a file is on its way, as when the job ends: the file still opens.
+          const letGo = {};
+          for (const what of /** @type {const} */ (['list', 'file']))
+            gate[what] = new Promise((done) => (letGo[what] = () => done(undefined)));
+          gate.refuse = true;
+          await press(`${file(added)} .file`);
+          await until(`${text(file(added) + ' .note')} === ${JSON.stringify(W.unread)}`, 10000);
+          gate.refuse = false;
+          await press(`${file(sort)} .file`);
+          letGo.list();
+          await new Promise((done) => setTimeout(done, 500));
+          letGo.file();
+          await until(`${code(sort)}.includes('byDueDay')`, 10000);
 
           // The PR: its state, checks and comments in words, then the owner's actions.
           await press(`${tab}:nth-child(3)`);

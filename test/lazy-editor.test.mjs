@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { editorFiles, editorOnUse } from '../tools/lazy-editor.mjs';
+import { editorOnUse } from '../tools/lazy-editor.mjs';
 
 const file = (/** @type {string[]} */ ...inputs) => ({ inputs: Object.fromEntries(inputs.map((i) => [i, {}])) });
 const stats = {
@@ -18,33 +18,40 @@ const stats = {
   },
 };
 
-test('the files with the editor alone are its files, never one that also holds the workspace', () => {
-  assert.deepEqual(editorFiles(stats), ['/chunk-a.js', '/chunk-b.js', '/monaco-editor.css']);
-});
-
 test('the worker fetches them on use and everything else as before', () => {
   const shell = {
     name: 'shell',
     installMode: 'prefetch',
     updateMode: 'prefetch',
     patterns: [],
-    urls: ['/main.js', '/chunk-a.js'],
+    urls: ['/main.js', '/chunk-a.js', '/chunk-b.js', '/chunk-d.js', '/monaco-editor.css'],
   };
-  const worker = editorOnUse({ index: '/index.html', assetGroups: [shell] }, editorFiles(stats));
+  const worker = editorOnUse({ index: '/index.html', assetGroups: [shell] }, stats);
   assert.deepEqual(worker, {
     index: '/index.html',
     assetGroups: [
-      { ...shell, urls: ['/main.js'] },
-      { ...shell, name: 'editor', installMode: 'lazy', updateMode: 'lazy', urls: ['/chunk-a.js'] },
+      { ...shell, urls: ['/main.js', '/chunk-d.js'] },
+      {
+        ...shell,
+        name: 'editor',
+        installMode: 'lazy',
+        updateMode: 'lazy',
+        urls: ['/chunk-a.js', '/chunk-b.js', '/monaco-editor.css'],
+      },
     ],
   });
 });
 
 test('a build with no file of its own for the editor stops', () => {
   assert.throws(
-    () => editorOnUse({ assetGroups: [{ name: 'shell', urls: ['/main.js'] }] }, []),
+    () => editorOnUse({ assetGroups: [{ name: 'shell', urls: ['/main.js'] }] }, stats),
     /no file of the code editor/,
   );
+});
+
+test('a file with a part of the editor beside the workspace stops the build: every page would fetch it', () => {
+  const urls = ['/main.js', '/chunk-a.js', '/chunk-c.js'];
+  assert.throws(() => editorOnUse({ assetGroups: [{ name: 'shell', urls }] }, stats), /chunk-c\.js/);
 });
 
 test('the build runs it', () => {

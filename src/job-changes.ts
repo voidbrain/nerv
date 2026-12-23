@@ -44,6 +44,10 @@ export function missingWords(file: Missing, language: DateLanguage): string {
     return it
       ? `Troppo grande da mostrare qui (${big}, oltre 256 KB).`
       : `Too large to show here (${big}, over 256 KB).`;
+  if (file.missing === 'name')
+    return it
+      ? 'Il nome di questo file non è un testo valido, quindi qui non si può mostrare.'
+      : 'The name of this file is not valid text, so it cannot be shown here.';
   return it
     ? 'Un collegamento a un altro file o progetto: non c’è testo da confrontare.'
     : 'A link to another file or project: there is no text to compare.';

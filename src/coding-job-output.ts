@@ -184,6 +184,36 @@ const KEY_BODY =
 /** A full line of one, whose key may have started before the text; a hash (hex) has no capitals beside small letters. */
 const KEY_FULL = /^\s*["'`]?(?=[a-z0-9+/]{0,75}[A-Z])(?=[A-Z0-9+/]{0,75}[a-z])[A-Za-z0-9+/]{60,76}(?:\\n)?["'`]?,?\s*$/;
 
+/** A line between a key's first and last one, with what a comment, a list or a joined string puts around it. */
+const KEY_MARKED =
+  /^[\s"'`*#+>|]*(?:[A-Za-z0-9+/]{16,}={0,2}|[A-Za-z0-9+/]+={1,2}|=[A-Za-z0-9+/]{4}|(?:Proc-Type|DEK-Info):.*)(?:\\+[nr])*["'`]?[\s+,;\\]*$/;
+/** Between a key's first line and its body: an empty line, or a header ("Version: …"). */
+const KEY_ABOVE = /^\W*(?:[A-Za-z][A-Za-z-]*: .*)?$/;
+/** The last line of a key, after a line of its body: as long as what is left of it. */
+const KEY_REST = /^[\s"'`*#+>|]*[A-Za-z0-9+/]+(?:\\+[nr])*["'`]?[\s+,;\\]*$/;
+/** A key's lines in one string; and a run that long is no code, whatever stands around it. */
+const KEY_STRING = /^(?=.*[A-Za-z0-9+/]{16})(?:\\+[nr]|[A-Za-z0-9+/=:,\s-])*["'`]?[\s+,;\\]*$/;
+const KEY_RUN = /(?:\\{1,8}[nr]|[A-Za-z0-9+/]){40,}={0,2}/g;
+
+/**
+ * What to hide of the text between a key's markers. Only what looks like a key: the markers can stand in a comment, and
+ * a job must not hide its code with them.
+ */
+function keySpans(text: string, from: number, to: number): [number, number][] {
+  const spans: [number, number][] = [];
+  let body = false;
+  for (let at = from; at < to;) {
+    const end = Math.min(endOfLine(text, at), to);
+    const line = text.slice(at, end);
+    const rest = body && KEY_REST.test(line);
+    body = KEY_MARKED.test(line) || KEY_STRING.test(line);
+    if (body || rest) spans.push([at, end]);
+    else for (const m of line.matchAll(KEY_RUN)) spans.push([at + m.index, at + m.index + m[0].length]);
+    at = end + 1;
+  }
+  return spans;
+}
+
 /**
  * Where the secrets of a part of a file are, in order and apart. A key with no last line ends where its lines stop
  * looking like one. A job writes this text, so nothing here may take long for a long one.
@@ -198,14 +228,23 @@ function secretSpans(text: string): [from: number, to: number][] {
     const end = ends && KEY_END.exec(text.slice(from));
     if (!end) ends = false;
     at = end ? from + end.index : endOfLine(text, from);
-    while (!end && at < text.length && KEY_BODY.test(text.slice(at + 1, endOfLine(text, at + 1))))
-      at = endOfLine(text, at + 1);
-    spans.push([from, at]);
+    let body = false;
+    while (!end && at < text.length) {
+      const to = endOfLine(text, at + 1);
+      const line = text.slice(at + 1, to);
+      const rest = body && KEY_REST.test(line);
+      body = KEY_MARKED.test(line);
+      if (!body && !rest && !KEY_ABOVE.test(line)) break;
+      at = to;
+    }
+    spans.push(...keySpans(text, from, at));
   }
   let at = 0;
   let run: [number, number][] = [];
-  for (const line of [...text.split('\n'), '']) {
-    const part = KEY_FULL.test(line) || (run.length > 0 && KEY_BODY.test(line));
+  const lines = [...text.split('\n'), ''];
+  for (const [i, line] of lines.entries()) {
+    const last = run.length > 0 && KEY_REST.test(line) && KEY_END.test(lines[i + 1] ?? '');
+    const part = last || KEY_FULL.test(line) || (run.length > 0 && KEY_BODY.test(line));
     if (part) run.push([at, at + line.length]);
     else {
       if (run.length > 1) spans.push(...run);
@@ -230,6 +269,18 @@ const endOfLine = (text: string, from: number): number => {
   const at = text.indexOf('\n', from);
   return at < 0 ? text.length : at;
 };
+
+/** F-216-T04: a file's whole text with its secrets hidden, and nothing else of it: the owner reads it before approving. */
+export function redactFile(text: string): { text: string; hidden: boolean } {
+  let out = '';
+  let done = 0;
+  for (const [from, to] of secretSpans(text)) {
+    if (from === to) continue;
+    out += `${text.slice(done, from)}[redacted]`;
+    done = to;
+  }
+  return { text: out + text.slice(done), hidden: done > 0 };
+}
 
 /**
  * B-565: `redactOutput` for a git diff, which the owner reads before approving it: each hunk by itself, its old and its
