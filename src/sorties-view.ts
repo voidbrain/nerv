@@ -3,8 +3,9 @@
  * renderSorties, sortiesEmpty, matchesSearch and renderDetail; live.js liveOlder and liveSearch) so both filter, page
  * and explain a sortie the same way. Plain TypeScript, no framework; Italian and English.
  */
-import type { SortieRow, SortieStatus } from './dashboard-view.ts';
+import { shortId, type SortieRow, type SortieStatus } from './dashboard-view.ts';
 import type { DateLanguage } from './dates.ts';
+import type { Speared } from './speared.ts';
 import { SYNC_THRESHOLD, seatLabel, syncFormula } from './needs-view.ts';
 
 export const SORTIE_FILTERS = ['all', 'active', 'waiting', 'done', 'problem'] as const;
@@ -32,11 +33,19 @@ const WORDS = {
       no: 'Cancel',
       ask: (id: string) =>
         `Stop ${id}? Unused grants are revoked and waiting cards stood down. What already ran is not undone.`,
-      done: (grants: number, cards: number) =>
-        `Stopped: ${grants} ${grants === 1 ? 'grant' : 'grants'} revoked, ${cards} ${cards === 1 ? 'card' : 'cards'} stood down.`,
+      done: (withdrawn: string) => `Stopped: ${withdrawn}.`,
+      withdrawn: (grants: number, cards: number) =>
+        `${grants} ${grants === 1 ? 'grant' : 'grants'} revoked, ${cards} ${cards === 1 ? 'card' : 'cards'} stood down`,
       already: 'Already done:',
       undo: (tool: string | null) => (tool ? `undo: ${tool}` : 'no undo'),
       nothing: 'Nothing had been changed yet.',
+      ended: (id: string) => `${id} had already ended.`,
+      left: (withdrawn: string) => `What it had left was withdrawn: ${withdrawn}.`,
+      unchanged: 'Nothing was stopped or changed.',
+      running: 'Still running, it may finish:',
+      broken: 'Failed, it may have changed something:',
+      remote: (n: number) =>
+        `${n} ${n === 1 ? 'request for another base is' : 'requests for another base are'} being cancelled; ${n === 1 ? 'it' : 'they'} may still happen there.`,
       failed: 'Not stopped:',
     },
   },
@@ -58,11 +67,21 @@ const WORDS = {
       no: 'Annulla',
       ask: (id: string) =>
         `Fermare ${id}? I permessi non usati sono revocati e le schede in attesa ritirate. Ciò che è già stato fatto non si annulla.`,
-      done: (grants: number, cards: number) =>
-        `Fermata: ${grants} ${grants === 1 ? 'permesso revocato' : 'permessi revocati'}, ${cards} ${cards === 1 ? 'scheda ritirata' : 'schede ritirate'}.`,
+      done: (withdrawn: string) => `Fermata: ${withdrawn}.`,
+      withdrawn: (grants: number, cards: number) =>
+        `${grants} ${grants === 1 ? 'permesso revocato' : 'permessi revocati'}, ${cards} ${cards === 1 ? 'scheda ritirata' : 'schede ritirate'}`,
       already: 'Già fatto:',
       undo: (tool: string | null) => (tool ? `si annulla con: ${tool}` : 'non si può annullare'),
       nothing: 'Niente era ancora cambiato.',
+      ended: (id: string) => `${id} era già finita.`,
+      left: (withdrawn: string) => `Ciò che aveva lasciato è stato ritirato: ${withdrawn}.`,
+      unchanged: 'Niente è stato fermato o cambiato.',
+      running: 'Ancora in corso, può finire:',
+      broken: 'Fallito, può aver cambiato qualcosa:',
+      remote: (n: number) =>
+        n === 1
+          ? '1 richiesta per un’altra base è in annullamento; può ancora avvenire lì.'
+          : `${n} richieste per un’altra base sono in annullamento; possono ancora avvenire lì.`,
       failed: 'Non fermata:',
     },
   },
@@ -197,18 +216,34 @@ export function spearWords(language: DateLanguage) {
   return WORDS[language].spear;
 }
 
-/** What POST /api/sorties/:id/spear did, and what the sortie had already changed; an action that only read is left out. */
-export function spearText(
-  d: FeedSortieDetail,
-  result: {
-    revoked: number;
-    stoodDown: number;
-    happened: { actionId: string; tool: string; inverse: string | null }[];
-  },
-  language: DateLanguage,
-): string {
+/**
+ * What POST /api/sorties/:id/spear did, from the sortie as read after it: what was done, what still runs, what failed,
+ * and what another base may still do. An action that only read is left out.
+ */
+export function spearText(d: FeedSortieDetail, result: Speared, language: DateLanguage): string {
   const w = WORDS[language].spear;
-  const read = new Set(d.detail.filter((a) => a.ballot.effect === 'read').map((a) => a.id));
-  const changed = result.happened.filter((h) => !read.has(h.actionId)).map((h) => `${h.tool} (${w.undo(h.inverse)})`);
-  return `${w.done(result.revoked, result.stoodDown)} ${changed.length ? `${w.already} ${changed.join(', ')}.` : w.nothing}`;
+  const actions = new Map(d.detail.map((a) => [a.id, a]));
+  const far = result.remotePending ?? 0;
+  if (result.ended) {
+    const left = result.revoked || result.stoodDown ? w.left(w.withdrawn(result.revoked, result.stoodDown)) : '';
+    return [w.ended(shortId(d.id)), left, far ? w.remote(far) : '', left || far ? '' : w.unchanged]
+      .filter(Boolean)
+      .join(' ');
+  }
+  // An action that handed work to another base is not done while that work has no answer.
+  const handed = result.happened.filter((h) => h.tool === 'kaji.run').length;
+  const said = { done: [] as string[], running: [] as string[], failed: [] as string[] };
+  for (const h of result.happened) {
+    const a = actions.get(h.actionId);
+    if (a?.ballot.effect === 'read' || (h.tool === 'kaji.run' && far >= handed)) continue;
+    if (a?.status === 'done') said.done.push(`${h.tool} (${w.undo(h.inverse)})`);
+    else said[a?.status === 'failed' ? 'failed' : 'running'].push(h.tool);
+  }
+  const parts = [
+    said.done.length ? `${w.already} ${said.done.join(', ')}.` : '',
+    said.running.length ? `${w.running} ${said.running.join(', ')}.` : '',
+    said.failed.length ? `${w.broken} ${said.failed.join(', ')}.` : '',
+    far ? w.remote(far) : '',
+  ].filter(Boolean);
+  return [w.done(w.withdrawn(result.revoked, result.stoodDown)), ...(parts.length ? parts : [w.nothing])].join(' ');
 }

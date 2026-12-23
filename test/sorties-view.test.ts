@@ -183,6 +183,10 @@ test('F-130-T37: a stop says what ended before it, what still runs or failed, an
     'S-ABCD era già finita. Niente è stato fermato o cambiato.',
   );
   assert.equal(
+    spearText(d, { ended: 'failed', revoked: 0, stoodDown: 1, happened: [], remotePending: 1 }, 'en'),
+    'S-ABCD had already ended. What it had left was withdrawn: 0 grants revoked, 1 card stood down. 1 request for another base is being cancelled; it may still happen there.',
+  );
+  assert.equal(
     spearText(d, { ...none, happened: all.slice(0, 3) }, 'en'),
     'Stopped: 0 grants revoked, 0 cards stood down. Already done: reminders.add (undo: reminders.cancel). Still running, it may finish: browser.click. Failed, it may have changed something: gmail.send.',
   );

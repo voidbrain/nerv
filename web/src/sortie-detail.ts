@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { sameValue, shortId } from '../../src/dashboard-view.ts';
+import type { Speared } from '../../src/speared.ts';
 import { planView, spearText, spearWords, type FeedSortieDetail } from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -223,6 +224,11 @@ export class SortieDetail {
       this.feed.sorties(); // read again when the feed changes
       untracked(() => void this.read(id));
     });
+    // A question left for another sortie is asked again, not found open on the way back.
+    effect(() => {
+      const id = this.sortie();
+      untracked(() => this.asked() !== id && this.asked.set(null));
+    });
   }
 
   /** Asks, with the focus on Cancel; or drops the question, with the focus back on the button. */
@@ -243,19 +249,17 @@ export class SortieDetail {
     if (!d || this.busy()) return;
     this.busy.set(true);
     try {
-      const result = await this.session.request(`sorties/${d.id}/spear`, {
+      const result = (await this.session.request(`sorties/${d.id}/spear`, {
         method: 'POST',
         body: JSON.stringify({ reason: 'Spear from the dashboard' }),
-      });
-      this.note.set({
-        id: d.id,
-        text: spearText(d, result as Parameters<typeof spearText>[1], this.language()),
-        bad: false,
-      });
-      this.focus('sd-spear-note');
+      })) as Speared;
+      // What it had done is told from the sortie as it is now, not as it was when the question opened.
+      const now = (await this.session.request('sorties/' + d.id).catch(() => d)) as FeedSortieDetail;
+      this.note.set({ id: d.id, text: spearText(now, result, this.language()), bad: false });
+      if (d.id === this.sortie()) this.focus('sd-spear-note');
     } catch (e) {
       this.note.set({ id: d.id, text: `${this.spearing().failed} ${(e as Error).message}`, bad: true });
-      this.focus('sd-spear');
+      if (d.id === this.sortie()) this.focus('sd-spear');
     } finally {
       this.busy.set(false);
       this.asked.set(null);

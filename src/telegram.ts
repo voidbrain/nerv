@@ -958,10 +958,14 @@ export class TelegramChannel {
           await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Spear unavailable.' });
           return;
         }
-        await this.store.spear(sortieId!, 'telegram:/spear');
-        await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: 'Stopped.' });
+        const ended = !!(await this.store.spear(sortieId!, 'telegram:/spear'))?.ended;
+        await this.api.call('answerCallbackQuery', {
+          callback_query_id: q.id,
+          text: ended ? 'It had already ended.' : 'Stopped.',
+        });
         if (q.message) await this.markup(q.message.message_id, []).catch(() => {});
-        await this.sendLocal(`🔱 Stopped S-${sortieId!.slice(0, 4).toUpperCase()}.`);
+        const ref = `S-${sortieId!.slice(0, 4).toUpperCase()}`;
+        await this.sendLocal(ended ? `${ref} had already ended.` : `🔱 Stopped ${ref}.`);
         return;
       }
       const match = /^([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
