@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-083-T09",
   "parent": "F-083",
-  "title": "Owner check: a recipe cooked hands-free",
+  "title": "Agent: a recipe cooked step by step in chat",
   "goal": "The owner cooks one saved recipe with steps and a timer",
   "status": "planned",
   "acceptance": [
-    "Copy and paste: `nerv chat \"dimmi gli ingredienti per gli special brownie\"`, then \"vai col primo step\", \"imposta un timer di 10 minuti\", \"avanti\"; expected: ingredients, steps in order, the timer announced"
+    "Copy and paste: `nerv chat \"dimmi gli ingredienti per gli special brownie\"`, then \"vai col primo step\", \"imposta un timer di 10 minuti\", \"avanti\"; expected: ingredients, steps in order, the timer announced",
+    "2026-12-23 (owner-step check): the four messages above need no person: the agent sends them on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance. Expected as above: ingredients, steps in order, the timer announced"
   ],
   "dependsOn": [
     "F-083-T07"
@@ -18,26 +19,38 @@
     "bounded-edit"
   ],
   "privacy": "Owner fleet and kitchen data stay local-only; tests use invented batteries, drones and recipes.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "npm run check:work"
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "ownerLink": "docs/design/fpv-and-cooking-plan-2026-11-14.md",
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-14 from the owner request at agent speed (harness 8.14.3: implementation steps 0.75 h). Not a measurement.",
-    "reviewed": "2026-11-14",
-    "agentHours": 0,
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-11-14 from the owner request at agent speed (harness 8.14.3: implementation steps 0.75 h). Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.5
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

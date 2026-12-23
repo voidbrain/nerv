@@ -4,13 +4,14 @@
   "parent": "B-542",
   "title": "A gate timeout is recorded as an unknown outcome, never as malformed",
   "goal": "A gate timeout is recorded as an unknown outcome, never as malformed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A gate call with an unknown outcome is recorded as such (or its recorded action is read back), never as malformed, and the planner does not repeat it; an error before the action was sent says so; failing test first with a stalled nervous process, en and it.",
     "2026-12-22: touches the approval gate, so a security review follows before it lands (coordinator).",
     "2026-12-22, implemented on fix/b-542-t01-gate-unknown (test/gate-unknown-outcome.test.ts committed failing first). An action sent without an answer (timeout, answer too large, process gone) is recorded as 'may have run'; that tool is not run again in the same request, in other words either, and the owner reads why, in English or Italian; a gate that failed before sending says nothing ran; a read may be repeated. Limits for the security review: another action with the same tool in that request is refused too; a new message from the owner can run it again; an 'Internal error' answer still reads as malformed.",
     "2026-12-22, security review APPROVE at 106192b4; its should-fix done after it: every reply after an unknown outcome starts with NERV's own 'I do not know whether …' line (English or Italian), so a model's 'Done' never stands alone.",
-    "Review: security review in a fresh context, APPROVE at e0e6d768dff1a102f894d1a5b4790811fb54f144 (2026-12-22)."
+    "Review: security review in a fresh context, APPROVE at e0e6d768dff1a102f894d1a5b4790811fb54f144 (2026-12-22).",
+    "2026-12-23, closed (closing sweep): #2406, #2429 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,6 +25,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -32,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +56,10 @@
     {
       "pr": 2429,
       "note": "implements"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

@@ -30,6 +30,7 @@ import { normalize } from '../tools/gauntlet-adapter.mjs';
 import { main, systemSourceKey, systemPacks, pending } from '../tools/gauntlet.mjs';
 import { readSuite } from '../tools/evaluate.mjs';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
+import { watchSharedBuild } from './fixtures/shared-build.mjs';
 
 /** A pack the pinned Gauntlet release ships; the tests below name only packs it has. @typedef {ReturnType<typeof import('../tools/gauntlet.mjs').commonPacks>[number]} CommonPack */
 
@@ -803,7 +804,8 @@ test('every pack the pinned Gauntlet release ships is consumed unless excluded w
   }
 });
 
-test('B-059: browser case refuses a missing build without writing failed evidence', SLOW_HOST, async () => {
+test('B-059: browser case refuses a missing build without writing failed evidence', SLOW_HOST, async (t) => {
+  t.after(watchSharedBuild());
   const { caseHash } = await import('@voidbrain/gauntlet-protocol');
   const { readSystemPackWithInputs, systemSourceKey } = await import('../tools/gauntlet.mjs');
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-gauntlet-b059-'));
@@ -895,7 +897,8 @@ test('B-059: browser case refuses a missing build without writing failed evidenc
   }
 });
 
-test('B-059: browser case still executes when the required build exists', async () => {
+test('B-059: browser case still executes when the required build exists', async (t) => {
+  t.after(watchSharedBuild());
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-gauntlet-b059-built-'));
   const previousBuild = process.env.NERV_GAUNTLET_BROWSER_BUILD;
   process.env.NERV_GAUNTLET_BROWSER_BUILD = join(dir, 'browser-build');
@@ -1483,7 +1486,8 @@ test('check:gauntlet-runs fails for a pending case that no unfinished task lists
 test(
   'F-074-T10: identity-bound ledger coverage detects source, model, runtime and scenario changes',
   SLOW_HOST,
-  async () => {
+  async (t) => {
+    t.after(watchSharedBuild());
     const { caseHash, evidenceProfile, hash } = await import('@voidbrain/gauntlet-protocol');
     const { commonPacks, nervModelPacks, projectPacks, systemSourceKey, caseSourceKey, modelProfile } =
       await import('../tools/gauntlet.mjs');
