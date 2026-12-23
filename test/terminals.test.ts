@@ -603,6 +603,9 @@ const AGENT_LINES = {
   agy: 'agy --no-server',
   opencode: 'opencode --standalone',
 };
+/** A shell that reads a line asks for paste marks (mode 2004), as zsh, fish and bash from 5.1 do. */
+const PROMPT = '\x1b[?2004hready> ';
+const quiet = () => new Promise((done) => setTimeout(done, 400));
 const typed = (host: FakeHost) =>
   host.asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));
 const FOLDERS = [
@@ -627,7 +630,7 @@ test("an agent's command is typed in and waits for Enter; once run it starts by 
   const start = async () =>
     (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body.id;
   const first = await start();
-  b.host.say({ type: 'data', id: first, data: Buffer.from('ready> ') });
+  b.host.say({ type: 'data', id: first, data: Buffer.from(PROMPT) });
   await until(() => typed(b.host).length === 1);
   assert.deepEqual(typed(b.host), ['agy --no-server'], 'typed, not run');
   const { client } = await joined(b, first);
@@ -637,11 +640,11 @@ test("an agent's command is typed in and waits for Enter; once run it starts by 
   await until(() => typed(b.host).length === 3);
   await until(() => usedCommands(b.store.db).length === 1);
   const second = await start();
-  b.host.say({ type: 'data', id: second, data: Buffer.from('ready> ') });
+  b.host.say({ type: 'data', id: second, data: Buffer.from(PROMPT) });
   await until(() => typed(b.host).length === 4);
   assert.equal(typed(b.host)[3], 'agy --no-server\r');
   const other = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'qwen' })).body.id;
-  b.host.say({ type: 'data', id: other, data: Buffer.from('ready> ') });
+  b.host.say({ type: 'data', id: other, data: Buffer.from(PROMPT) });
   await until(() => typed(b.host).length === 5);
   assert.equal(typed(b.host)[4], 'qwen', 'another command waits again');
 });
@@ -649,7 +652,7 @@ test("an agent's command is typed in and waits for Enter; once run it starts by 
 test('a command changed before Enter, by the arrow for the last one say, does not count as run', async (t) => {
   const b = await launcher(t);
   const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
-  b.host.say({ type: 'data', id, data: Buffer.from('ready> ') });
+  b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
   await until(() => typed(b.host).length === 1);
   const { client } = await joined(b, id);
   client.send(Buffer.from('\x1b[A'));
@@ -659,14 +662,13 @@ test('a command changed before Enter, by the arrow for the last one say, does no
 });
 
 test('what the owner types before the command stops it: nothing joins, runs by itself or counts as run', async (t) => {
-  const quiet = () => new Promise((done) => setTimeout(done, 400));
   for (const before of [false, true]) {
     const b = await launcher(t);
     if (before) useCommand(b.store.db, 'agy --no-server');
     const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
     const { client, text } = await joined(b, id);
     client.send(Buffer.from('rm -r '));
-    b.host.say({ type: 'data', id, data: Buffer.from('ready> ') });
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
     await until(() => text.some((x) => x.includes('typed')));
     await quiet();
     assert.deepEqual(typed(b.host), ['rm -r '], before ? 'a command used before' : 'the first time');
@@ -678,22 +680,116 @@ test('what the owner types before the command stops it: nothing joins, runs by i
   }
 });
 
-test("only the emulator's whole answers leave the command to come; typing joined to one does not", async (t) => {
+/** All that @xterm/xterm 6.0.0 answers by itself with NERV's settings, each in a frame of its own. */
+const ANSWERS = [
+  '\x1b[I',
+  '\x1b[O',
+  '\x1b[?1;2c',
+  '\x1b[>0;276;0c',
+  '\x1b[0n',
+  '\x1b[3;17R',
+  '\x1b[?3;17R',
+  '\x1b[?2004;1$y',
+  '\x1b[4;2$y',
+  '\x1b]4;12;rgb:0000/ffff/0a0b\x1b\\',
+  '\x1b]11;rgb:0000/0000/0000\x1b\\',
+  '\x1bP1$r0"q\x1b\\',
+  '\x1bP1$r61;1"p\x1b\\',
+  '\x1bP1$r1;24r\x1b\\',
+  '\x1bP1$r0m\x1b\\',
+  '\x1bP1$r2 q\x1b\\',
+  '\x1bP0$r\x1b\\',
+];
+/** What a paste without marks can hold: the shape of an answer around, before or after a text. */
+const NO_ANSWERS = [
+  '\x1bP x; rm -r \x1b\\',
+  '\x1bP1$r; rm -r \x1b\\',
+  '\x1b]11;rm -r \x07',
+  '\x1b]11;rgb:; rm -r \x1b\\',
+  '\x1b[Irm -r ',
+  'rm -r \x1b[I',
+  '\x1b[I\x1b[O',
+  '\x1b[5n',
+  '\x1b]',
+];
+
+test("only an exact answer of the page's emulator leaves the command to come", async (t) => {
   const b = await launcher(t);
-  const start = async () => {
+  useCommand(b.store.db, 'agy --no-server');
+  const early = async (sent: string) => {
     const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
-    return { id, client: (await joined(b, id)).client };
+    const { client } = await joined(b, id);
+    const before = typed(b.host).length;
+    client.send(Buffer.from(sent));
+    await until(() => typed(b.host).length > before);
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await quiet();
+    const got = typed(b.host).slice(before);
+    b.terminals.close(id);
+    client.terminate();
+    return got;
   };
-  const answers = '\x1b[I\x1b[?1;2c\x1b[3;1R\x1b]11;rgb:0000/0000/0000\x1b\\';
-  const first = await start();
-  first.client.send(Buffer.from(answers));
-  await until(() => typed(b.host).includes('agy --no-server'));
-  const count = typed(b.host).length;
-  const second = await start();
-  second.client.send(Buffer.from('\x1b[Irm -r '));
-  await until(() => typed(b.host).length === count + 1);
-  await new Promise((done) => setTimeout(done, 400));
-  assert.deepEqual(typed(b.host).slice(count), ['\x1b[Irm -r ']);
+  for (const answer of ANSWERS)
+    assert.deepEqual(await early(answer), [answer, 'agy --no-server\r'], JSON.stringify(answer));
+  for (const text of NO_ANSWERS) assert.deepEqual(await early(text), [text], JSON.stringify(text));
+});
+
+test('a text in the shape of an answer, pasted after the command, does not count as an unchanged run', async (t) => {
+  for (const text of NO_ANSWERS) {
+    const b = await launcher(t);
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await until(() => typed(b.host).length === 1);
+    const { client } = await joined(b, id);
+    client.send(Buffer.from(text));
+    client.send(Buffer.from('\r'));
+    await until(() => typed(b.host).length === 3);
+    assert.deepEqual(usedCommands(b.store.db), [], JSON.stringify(text));
+  }
+});
+
+test('a question of a start-up file does not get the command, however long it stands', async (t) => {
+  for (const before of [false, true]) {
+    const b = await launcher(t);
+    if (before) useCommand(b.store.db, 'agy --no-server');
+    const start = async () => {
+      const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+      return { id, ...(await joined(b, id)) };
+    };
+    // Enter alone answers the question: no command comes, and none counts as run.
+    const one = await start();
+    b.host.say({ type: 'data', id: one.id, data: Buffer.from('Update now? [y/N] ') });
+    await quiet();
+    assert.deepEqual(typed(b.host), []);
+    one.client.send(Buffer.from('\r'));
+    await until(() => one.text.some((x) => x.includes('typed')));
+    b.host.say({ type: 'data', id: one.id, data: Buffer.from(PROMPT) });
+    await quiet();
+    assert.deepEqual(typed(b.host), ['\r']);
+    assert.deepEqual(usedCommands(b.store.db), before ? ['agy --no-server'] : []);
+    // A question that ends by itself: the command comes at the prompt after it.
+    const two = await start();
+    b.host.say({ type: 'data', id: two.id, data: Buffer.from('\x1b[?2004h\x1b[?2004lUpdate now? [y/N] ') });
+    await quiet();
+    assert.equal(typed(b.host).length, 1, 'paste marks switched off again are no prompt');
+    b.host.say({ type: 'data', id: two.id, data: Buffer.from(PROMPT) });
+    await until(() => typed(b.host).length === 2);
+    assert.equal(typed(b.host)[1], before ? 'agy --no-server\r' : 'agy --no-server');
+  }
+});
+
+test('a shell that never asks for paste marks gets no command, and the page hears which one', async (t) => {
+  const b = await launcher(t, { typeByMs: 300 });
+  for (const said of ['', 'bash-3.2$ ']) {
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    const { text } = await joined(b, id);
+    if (said) b.host.say({ type: 'data', id, data: Buffer.from(said) });
+    await until(() => text.some((x) => x.includes('typed')));
+    assert.deepEqual(JSON.parse(text.at(-1)!), { typed: false, line: 'agy --no-server' });
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await quiet();
+    assert.deepEqual(typed(b.host), [], 'nor later, when the owner may be typing it');
+  }
 });
 
 test('Codex opens only in a worktree, inside its own guard; without that guard never', async (t) => {
