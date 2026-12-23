@@ -222,7 +222,7 @@ describe('F-268-T03 nothing else can set a queue', () => {
       assert.deepEqual(saved.json, { hoursPerDay: 6, queues: 1, runs: [run('claude')] });
       assert.equal(standing(store).length, 1);
       assert.equal(actions(store)[0]!.source, 'owner-setting:page');
-      assert.deepEqual(calls, [true], 'the supervisor goes on at once');
+      assert.deepEqual(calls, [false, true], 'the whole-page save is no queue save; the Save goes on at once');
       const stale = await send('PUT', path, session, { ...setting, runs: [run('codex')] });
       assert.equal(stale.status, 409);
       assert.equal(standing(store)[0]!.runner, 'claude');

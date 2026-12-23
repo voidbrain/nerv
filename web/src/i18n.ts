@@ -981,7 +981,8 @@ export const messages = {
     rvHealthApprovalMany: 'aspettano la tua approvazione',
     rvNeedsSave: '{queues} aspetta un tuo Salva: premilo una volta e da lì in poi lavora senza carte.',
     rvNeedsSaveMany: '{queues} aspettano un tuo Salva: premilo una volta e da lì in poi lavorano senza carte.',
-    rvQueuesChanged: 'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
+    rvQueuesChanged:
+      'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
     rvQueuesRefused: 'NERV non ha salvato le code: {why}',
     rvModelHeading: 'Modello di {queue}',
     rvModelSave: 'Salva',
@@ -2679,7 +2680,8 @@ export const messages = {
     rvHealthApprovalMany: 'wait for your approval',
     rvNeedsSave: '{queues} waits for your Save: press it once, and from then on it works with no cards.',
     rvNeedsSaveMany: '{queues} wait for your Save: press it once, and from then on they work with no cards.',
-    rvQueuesChanged: 'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',
+    rvQueuesChanged:
+      'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',
     rvQueuesRefused: 'NERV did not save the queues: {why}',
     rvModelHeading: 'Model of {queue}',
     rvModelSave: 'Save',

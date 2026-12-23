@@ -133,7 +133,8 @@ test('F-062-T04: restore drill recovers identities, revoked grants, and checkpoi
       // 5. Ticking again at or after restore time must not replay any already-delivered work.
       assert.equal(restored.tick(new Date('2026-11-15T09:10:00Z')), 0);
       const count = restored.db.prepare('SELECT COUNT(*) AS n FROM deliveries').get() as { n: number };
-      assert.equal(count.n, 2);
+      // The reminder, the brief and the message of the queue's Save.
+      assert.equal(count.n, 3);
     } finally {
       restored.close();
     }

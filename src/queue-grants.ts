@@ -157,8 +157,8 @@ export function codexLimitHit(db: DatabaseSync): CodexLimitHit | null {
 
 export class QueueGrants {
   private readonly db: DatabaseSync;
-  private readonly base: string | null;
-  constructor(db: DatabaseSync, base: string | null = null) {
+  private readonly base: () => string | null;
+  constructor(db: DatabaseSync, base: () => string | null = () => null) {
     this.db = db;
     this.base = base;
     db.exec(SCHEMA);
@@ -241,14 +241,12 @@ export class QueueGrants {
 
   /** F-185-T34: the queue grant is approved on this base and its end time not reached. */
   standingLive(s: StandingGrant | null, now = new Date()): s is StandingGrant {
-    return (
-      !!s && s.state === 'approved' && s.base === this.base && (s.until === null || s.until > now.toISOString())
-    );
+    return !!s && s.state === 'approved' && s.base === this.base() && (s.until === null || s.until > now.toISOString());
   }
 
   /** F-268-T04: the queue grant a job was started under still covers that job's own PR, though it may have ended since. */
   coversPr(s: StandingGrant | null): s is StandingGrant {
-    return !!s && ['approved', 'ended'].includes(s.state) && s.base === this.base;
+    return !!s && ['approved', 'ended'].includes(s.state) && s.base === this.base();
   }
 
   /** F-185-T34: a proposed batch grant gets its start card, approved under a queue grant. */

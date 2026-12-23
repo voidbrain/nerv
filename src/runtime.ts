@@ -199,6 +199,7 @@ import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
+import type { ForecastSettings } from './forecast.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';

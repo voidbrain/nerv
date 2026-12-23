@@ -8,7 +8,7 @@ import { queueName, RUNNERS, runRows, type QueueRun, type Runner, type RunnerCho
 /** A Save of the queues from the owner's page or phone. */
 export interface QueueSetting {
   queues: number;
-  runs: QueueRun[];
+  runs: readonly QueueRun[];
   /** The queues as the page last read them: an old page saves nothing. */
   seen: { queues?: number; runs?: readonly QueueRun[] };
   /** The queues whose Save the owner pressed though nothing in them changed. */
@@ -119,7 +119,9 @@ export function queuesSetText(set: readonly QueueSetAction[], language: 'en' | '
   const it = language === 'it';
   const list = set
     .map((s) => {
-      const end = s.steps ? ` (${s.steps} ${it ? (s.steps === 1 ? 'passo' : 'passi') : s.steps === 1 ? 'step' : 'steps'})` : '';
+      const end = s.steps
+        ? ` (${s.steps} ${it ? (s.steps === 1 ? 'passo' : 'passi') : s.steps === 1 ? 'step' : 'steps'})`
+        : '';
       return `${queueName(s.queue)}: ${s.runner}${s.model === 'default' ? '' : ` ${s.model}`}${end}`;
     })
     .join(', ');

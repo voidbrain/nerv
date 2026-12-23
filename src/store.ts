@@ -1,5 +1,7 @@
 import { codingNoticeLevel, DEFAULT_NOTICE_SETTING, NoticeLevels, type NoticeLevel } from './notice-levels.ts';
-import { queueCap, queueName } from './queue-runs.ts';
+import { isDeepStrictEqual } from 'node:util';
+import type { ForecastSettings } from './forecast.ts';
+import { DEFAULT_QUEUE_RUNNER, queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
@@ -2026,7 +2028,7 @@ export class Store {
   private queueStore?: QueueStore;
   /** F-185-T01: each queue's closed batch, in this database. */
   queues(): QueueStore {
-    this.queueStore ??= new QueueStore(this.db, this.baseId());
+    this.queueStore ??= new QueueStore(this.db, () => this.baseId());
     return this.queueStore;
   }
   /** F-268-T03: this base's id; null where none is configured (a test's bare store). */
@@ -2050,7 +2052,8 @@ export class Store {
   /** F-268-T03: the queue.set executor: the owner's Save of a queue, as the queue's grant. */
   queueSet(args: Record<string, unknown>, approvalId: string | undefined) {
     const set = parseQueueSet(args);
-    if (!approvalId || set.queue > this.queueCount()) throw new Error(`${queueName(set.queue)} is not on: not approved.`);
+    if (!approvalId || set.queue > this.queueCount())
+      throw new Error(`${queueName(set.queue)} is not on: not approved.`);
     this.queues().grants.setStanding(set, approvalId, this.queueNow());
     return { queue: set.queue, approved: true };
   }

@@ -55,7 +55,9 @@ export function restoreBackupCopy(opts: {
   const restored = new DatabaseSync(dbPath);
   try {
     if (restored.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'queue_standing'").get())
-      restored.exec("UPDATE queue_standing SET state = 'refused', reason = 'the database was restored from a copy' WHERE state IN ('proposed', 'approved')");
+      restored.exec(
+        "UPDATE queue_standing SET state = 'refused', reason = 'the database was restored from a copy' WHERE state IN ('proposed', 'approved')",
+      );
   } finally {
     restored.close();
   }

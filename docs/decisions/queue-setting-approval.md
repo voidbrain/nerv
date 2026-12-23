@@ -50,6 +50,15 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
   job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
 
+## The two cards that remain
+
+Both came from an owner answer from before 2026-12-23; he is asked again whether they stay.
+
+| Card | Why it asks | Without it |
+|---|---|---|
+| A queue on opencode-local asks for each batch | OpenCode has no sandbox here, so its job can read and change what the owner's own account can, the NERV database and the admin token included. The other agents' jobs run in a sandbox. Owner 2026-12-18, "2 B" (B-447-T04, B-447-T06) | A local model working from a step's text has the owner's rights with nobody looking first. A sandbox for OpenCode would remove the reason |
+| A queue held by its provider's limit offers another agent with room (F-221-T02) | The other agent is not the one the owner saved for the queue, and it can use another subscription or be opencode-local. Owner 2026-12-16, "Any runner", with his tap for each switch | The queue waits for the reset and goes on by itself, also when nobody answers the card, so the card only offers to be faster. A list of agents the owner allows for each queue would replace it |
+
 ## At 90% of a subscription's window
 
 The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription window": "OK but i can override".

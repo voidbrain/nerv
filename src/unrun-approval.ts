@@ -25,7 +25,7 @@ export function unrunText(title: string, tool: string, sortieId: string, languag
         : 'Save the number of queues to ask again.'
       : it
         ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.`
-          : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;
+        : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;
   const what = title.slice(0, 120);
   return it
     ? `Hai approvato “${what}”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. ${again}`

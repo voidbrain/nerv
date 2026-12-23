@@ -124,6 +124,7 @@ function harness(
       if (running) queues.grants.markStopped(running.jobId, clock);
       return running ? { jobId: running.jobId } : null;
     },
+    cancelCard: async (id) => void decisions.set(id, { ...decisions.get(id)!, decision: 'reject' }),
     notify: (message) => notes.push(message),
     allowances: () => options.allowances ?? [],
     branchPrs: async (_repo, branch) => {
@@ -513,7 +514,8 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     const h = harness({
       queues: 1,
       repos: ['alpha'],
-      nodes: [node(A1, { runner: 'antigravity' }), node(B1)],
+      // F-268-T04: the queue's runner is the owner's; a step's own names none any more.
+      runs: [{ runner: 'antigravity', model: 'default', start: 'now' }],
     });
     h.queues.freeze(1, [A1, B1]);
     await h.supervisor.tick();
@@ -566,7 +568,11 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it('opencode-local takes the owner’s local model on the card', async () => {
-    const h = harness({ queues: 1, nodes: [node(A3, { runner: 'opencode-local' })] });
+    const h = harness({
+      queues: 1,
+      nodes: [node(A3)],
+      runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }],
+    });
     h.queues.freeze(1, [A3]);
     await h.supervisor.tick();
     assert.deepEqual(h.cards[0]!.args.steps[0], {
@@ -847,6 +853,18 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     assert.match(h.status(1).wait!, new RegExp(reset));
     h.advance(4 * 3_600_000);
     await h.supervisor.tick();
+    assert.equal(h.cards.length, 3);
+    assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // F-268: an offer nobody answered kept the queue still after the limit had reset, until the card expired: all night.
+  it('an unanswered offer does not hold the queue past the reset: it is declined and the queue goes on', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: null, expires: '2030-01-09T09:00:00.000Z' });
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.decisions.get('ap-2')!.decision, 'reject');
     assert.equal(h.cards.length, 3);
     assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
   });

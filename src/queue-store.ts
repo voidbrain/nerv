@@ -211,8 +211,8 @@ export class QueueStore {
   private readonly db: DatabaseSync;
   /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
   readonly grants: QueueGrants;
-  /** `base`: this base's id (F-268-T03: a queue saved on another base starts nothing here). */
-  constructor(db: DatabaseSync, base: string | null = null) {
+  /** `base`: this base's id, read when a grant is checked (F-268-T03: a queue saved on another base starts nothing here). */
+  constructor(db: DatabaseSync, base: () => string | null = () => null) {
     this.db = db;
     db.exec(
       'CREATE TABLE IF NOT EXISTS queue_batches(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, ' +

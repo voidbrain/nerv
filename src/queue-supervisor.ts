@@ -27,14 +27,7 @@ import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
-import {
-  queueName,
-  runnerAgent,
-  runRows,
-  type QueueRun,
-  type Runner,
-  type RunnerChoice,
-} from './queue-runs.ts';
+import { queueName, runnerAgent, runRows, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
 import {
   cardRequest,
   ownCardNote,
@@ -480,7 +473,7 @@ export class QueueSupervisor {
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.started = (deps.now?.() ?? new Date()).toISOString();
-    this.store = new QueueStore(deps.db, deps.base ?? null);
+    this.store = new QueueStore(deps.db, () => deps.base ?? null);
     new EvaJobs(deps.db);
   }
 
@@ -1144,7 +1137,11 @@ export class QueueSupervisor {
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
       if (decided === null) {
-        return this.waitCard(st, this.words.card, g.approval);
+        if (!g.switchTo || !this.limitOver(queue, b.batch, ctx.now)) return this.waitCard(st, this.words.card, g.approval);
+        // F-268-T04: the limit is over and the offer of another agent unanswered: the queue goes on with its own.
+        this.store.grants.refuse(queue, b.batch, this.words.expired, ctx.now);
+        await this.deps.cancelCard?.(g.approval!).catch(() => console.error('An old switch offer was not declined.'));
+        return propose();
       }
       st.wait = decided;
       if (!ctx.resaved) return;
@@ -1260,6 +1257,13 @@ export class QueueSupervisor {
     return reason;
   }
 
+  /** F-221-T02: the limit that held the batch's last job has reset. */
+  private limitOver(queue: number, batch: number, now: Date): boolean {
+    const held = this.store.grants.jobs(queue, batch).at(-1);
+    const at = held?.state === 'failed' ? this.failure(held).resetAt : null;
+    return !!at && Date.parse(at) <= now.getTime();
+  }
+
   /** F-185-T34: the runner, model and end a queue grant for this queue is bound to: the queue's + Queue run, else config. */
   private queueTerms(queue: number, settings: { runs?: readonly QueueRun[]; queues?: number }, now: Date) {
     return queueTerms(settings, queue, now, this.deps.queueRunner(), this.deps.localModel());
@@ -1301,10 +1305,10 @@ export class QueueSupervisor {
     const terms = this.queueTerms(queue, ctx.settings, ctx.now);
     if (terms.runner === 'opencode-local') return this.propose(queue, b, ctx, true);
     const s = this.store.grants.standing(queue);
+    // Review of #1888: a run of N steps whose grant started them all is over; only a Save goes on.
+    const used = s?.state === 'ended' && this.stepsDone(s);
     if (!this.store.grants.standingLive(s, ctx.now)) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
-      // Review of #1888: a run of N steps whose grant started them all is over; only a Save goes on.
-      const used = s?.state === 'ended' && this.stepsDone(s);
       // B-441-T07: the queue health names the used-up step limit, not 'other'.
       st.causes = [used ? 'approval-limit' : 'needs-save'];
       return void (st.wait = used ? this.words.runEnded : this.words.needsSave);

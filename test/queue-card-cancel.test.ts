@@ -17,10 +17,11 @@ it('a queue card from before the update is a reject by queue-supervisor', { time
   const file = databasePath(home);
   const seed = new Store(file);
   seed.forecastSettings().save({ queues: 1 });
-  const { approvalId } = seed.ledger.propose(
-    seed.ledger.openSortie(OWNER_SOURCE, 'Invented queue card', 'trusted'),
-    { tool: 'queue.start_batch', args: { queue: 1, runner: 'claude', model: 'default' }, stage: 'production' },
-  );
+  const { approvalId } = seed.ledger.propose(seed.ledger.openSortie(OWNER_SOURCE, 'Invented queue card', 'trusted'), {
+    tool: 'queue.start_batch',
+    args: { queue: 1, runner: 'claude', model: 'default' },
+    stage: 'production',
+  });
   // As the version before wrote it: this one no longer knows the tool.
   seed.db.prepare("UPDATE actions SET tool = 'queue.allow'").run();
   seed.db.prepare("UPDATE approvals SET card = json_set(card, '$.tool', 'queue.allow')").run();
