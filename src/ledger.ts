@@ -24,7 +24,15 @@ import {
 } from './policy.ts';
 import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
-import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
+import {
+  DOCUMENTS_IN,
+  namedSources,
+  namedSummary,
+  oneLine,
+  OWN_DATA,
+  outsideSentence,
+  visible,
+} from './outside-text.ts';
 import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
 import {
@@ -369,9 +377,11 @@ export class Ledger {
    * Anything unknown counts as outside.
    */
   outsideText(sortieId: string): string[] {
+    return this.follow([sortieId], new Set());
+  }
+  /** `inSummary`: inside a recalled summary, whose card line names the first sources, not a chain of summaries. */
+  private follow(queue: string[], seen: Set<string>, inSummary = false): string[] {
     const found = new Set<string>();
-    const seen = new Set<string>();
-    const queue = [sortieId];
     for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
       if (seen.has(id)) continue;
       seen.add(id);
@@ -383,6 +393,16 @@ export class Ledger {
       if (!events.length) found.add('an unknown request');
       for (const e of events) {
         const { source, trust } = JSON.parse(e.payload) as { source: string; trust: Trust };
+        // Also one recalled as trusted: a late answer can have marked one of its requests since.
+        if (source.startsWith('memory:')) {
+          const summary = this.summarized(source.slice('memory:'.length));
+          if (!summary || seen.has(source)) continue;
+          seen.add(source);
+          const inside = this.follow(summary.requests, seen, true);
+          if (inSummary) for (const name of inside) found.add(name);
+          else if (inside.length) found.add(namedSummary(summary.until, inside));
+          continue;
+        }
         if (trust !== 'tainted') continue;
         if (e.kind === 'sortie.opened') found.add(`a request from ${source}`);
         else if (OWN_DATA.test(source)) continue;
@@ -392,6 +412,18 @@ export class Ledger {
       }
     }
     return [...found];
+  }
+  /**
+   * B-585-T05: a recalled summary and the requests it was written from; undefined for a fact. One stored without them (an
+   * older version) goes by the requests of its period; when some are gone, by one nobody can find, which counts as outside.
+   */
+  private summarized(id: string): { until: string; requests: string[] } | undefined {
+    const e = this.db.prepare('SELECT since,until,exchanges,requests FROM episodes WHERE id=?').get(id) as
+      { since: string; until: string; exchanges: number; requests: string | null } | undefined;
+    if (!e) return undefined;
+    if (e.requests) return { until: e.until, requests: JSON.parse(e.requests) as string[] };
+    const requests = this.requestsBetween(e.since, e.until).map((r) => r.sortie_id);
+    return { until: e.until, requests: requests.length === e.exchanges ? requests : [...requests, ''] };
   }
   /** What a tool's results in this request hold: the mails or page, the requests its documents came from, or its name. */
   private sourcesOf(sortieId: string, tool: string, found: Set<string>, queue: string[]): void {
@@ -452,7 +484,7 @@ export class Ledger {
       throw new Error('Invalid action.');
     return this.tx(() => {
       const sortie = this.db.prepare('SELECT * FROM sorties WHERE id=?').get(sortieId) as
-        { trust: Trust; status: string; rejects: number; spent: number } | undefined;
+        { source: string; trust: Trust; status: string; rejects: number; spent: number } | undefined;
       if (!sortie || sortie.status !== 'open') throw new Error('Sortie is not open.');
       const controls = this.db
         .prepare('SELECT stage,max_actions FROM sortie_controls WHERE sortie_id=?')
@@ -523,7 +555,10 @@ export class Ledger {
         });
       if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
       // B-585: on every card of such a request, first: also the ones that asked before.
-      const source = outside.length && result.outcome === 'approval' ? outsideSentence(outside) : undefined;
+      const source =
+        outside.length && result.outcome === 'approval'
+          ? outsideSentence(outside, sortie.source === 'instrumentality')
+          : undefined;
       if (source) result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
       this.db
@@ -752,13 +787,18 @@ export class Ledger {
     since: string,
     until: string,
     limit = 200,
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
-    const rows = this.db
+  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean; outside: boolean }[] {
+    return this.requestsBetween(since, until, limit).map((r) => ({
+      ...this.exchange(r.sortie_id, r.payload),
+      outside: this.outsideText(r.sortie_id).length > 0,
+    }));
+  }
+  private requestsBetween(since: string, until: string, limit = 200) {
+    return this.db
       .prepare(
         "SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND sortie_id NOT IN (SELECT id FROM sorties WHERE source='hyuga') AND created>=? AND created<? ORDER BY sequence LIMIT ?",
       )
       .all(since, until, limit) as { sortie_id: string; payload: string }[];
-    return rows.map((r) => this.exchange(r.sortie_id, r.payload));
   }
   /** Open Misato sorties whose latest wait is over: every approval it waited for is decided, and no resume has claimed it. */
   resumable(): string[] {

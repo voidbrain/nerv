@@ -79,55 +79,76 @@ export class RuntimeInstrumentality {
       });
       return { exchanges: 0, proposed: 0, skipped: 0 };
     }
-    const ask = () =>
-      this.host.modelCall('instrumentality.digest', { exchanges }, MODEL_TIMEOUT_MS).catch(() => ({
-        error: 'Brain unavailable.',
-      })) as Promise<{ digest?: Digest; error?: string }>;
-    let out = await ask();
-    if (!out.digest && out.error === 'The digest reply was not readable.') out = await ask();
-    if (!out.digest) return { exchanges: exchanges.length, proposed: 0, skipped: 0, error: out.error ?? 'No digest.' };
-    const tainted = exchanges.some((e) => e.tainted !== false);
-    const known = new Set((await this.host.nervous.call('memory.known', { texts: out.digest.facts })) as string[]);
-    const fresh = out.digest.facts.filter((f) => !known.has(f));
-    if (fresh.length) {
-      const sortieId = (await this.host.nervous.call('sorties.open', {
-        title: `Instrumentality: ${fresh.length} fact(s) to confirm`,
-        source: 'instrumentality',
-      })) as string;
-      // B-585: the untrusted requests themselves, so that the card can name the mail or page; one without an ID stays unknown.
-      const sources = exchanges.filter((e) => e.tainted !== false).map((e) => e.source);
-      for (const source of new Set(sources))
-        await this.host.nervous.call('context.intake', {
-          sortieId,
-          source: source ? `conversation:${source}`.slice(0, 100) : 'instrumentality',
-          trust: 'tainted',
-        });
-      for (const text of fresh)
-        await this.host.gate(
-          sortieId,
-          {
-            request: 'Instrumentality: a fact the owner stated, to confirm before it is remembered.',
-            tool: 'memory.remember',
-            args: { text },
-          },
-          false,
-        );
+    // B-585-T05: the owner's own conversations and those with text from outside get a summary each, so that recalling his
+    // own part asks for no card. Both are read before anything is stored or proposed.
+    const parts: { exchanges: Exchange[]; digest: Digest }[] = [];
+    for (const outside of [false, true]) {
+      const part = exchanges.filter((e) => (e.outside !== false) === outside);
+      if (!part.length) continue;
+      const ask = () =>
+        this.host.modelCall('instrumentality.digest', { exchanges: part }, MODEL_TIMEOUT_MS).catch(() => ({
+          error: 'Brain unavailable.',
+        })) as Promise<{ digest?: Digest; error?: string }>;
+      let out = await ask();
+      if (!out.digest && out.error === 'The digest reply was not readable.') out = await ask();
+      if (!out.digest)
+        return { exchanges: exchanges.length, proposed: 0, skipped: 0, error: out.error ?? 'No digest.' };
+      parts.push({ exchanges: part, digest: out.digest });
     }
+    const episodes = [];
+    for (const { exchanges: part, digest } of parts)
+      episodes.push({
+        since,
+        until,
+        summary: digest.summary,
+        tainted: part.some((e) => e.tainted !== false),
+        exchanges: part.length,
+        proposed: await this.proposeFacts(digest.facts, part),
+        requests: part.map((e) => e.source ?? ''),
+      });
+    const [first, also] = episodes;
     await this.host.nervous.call('memory.saveEpisode', {
-      since,
-      until,
-      summary: out.digest.summary,
-      tainted,
-      exchanges: exchanges.length,
-      proposed: fresh.length,
+      ...first,
+      ...(also ? { also } : {}),
       ...(runId ? { runId } : {}),
     });
+    const proposed = episodes.reduce((n, e) => n + e.proposed, 0);
     return {
-      summary: out.digest.summary,
+      summary: episodes.map((e) => e.summary).join('\n'),
       exchanges: exchanges.length,
-      proposed: fresh.length,
-      skipped: out.digest.facts.length - fresh.length,
+      proposed,
+      skipped: parts.reduce((n, p) => n + p.digest.facts.length, 0) - proposed,
     };
+  }
+
+  /** A card for each new fact of one part of the day, in a sortie that holds where that part comes from; how many. */
+  private async proposeFacts(facts: string[], exchanges: Exchange[]): Promise<number> {
+    const known = new Set((await this.host.nervous.call('memory.known', { texts: facts })) as string[]);
+    const fresh = facts.filter((f) => !known.has(f));
+    if (!fresh.length) return 0;
+    const sortieId = (await this.host.nervous.call('sorties.open', {
+      title: `Instrumentality: ${fresh.length} fact(s) to confirm`,
+      source: 'instrumentality',
+    })) as string;
+    // B-585: the untrusted requests themselves, so that the card can name the mail or page; one without an ID stays unknown.
+    const sources = exchanges.filter((e) => e.tainted !== false).map((e) => e.source);
+    for (const source of new Set(sources))
+      await this.host.nervous.call('context.intake', {
+        sortieId,
+        source: source ? `conversation:${source}`.slice(0, 100) : 'instrumentality',
+        trust: 'tainted',
+      });
+    for (const text of fresh)
+      await this.host.gate(
+        sortieId,
+        {
+          request: 'Instrumentality: a fact the owner stated, to confirm before it is remembered.',
+          tool: 'memory.remember',
+          args: { text },
+        },
+        false,
+      );
+    return fresh.length;
   }
 
   startBrief(

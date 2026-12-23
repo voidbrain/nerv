@@ -4,7 +4,7 @@
  */
 
 /**
- * Tainted intakes that are the owner's own data, not text from outside: memories Lilith recalled (B-443), his reminders
+ * Tainted intakes that are the owner's own data, not text from outside: facts Lilith recalled (B-443), his reminders
  * and facts, here or on another base, and a print's data from FPVBuddy and Blueprints. `own:` marks a result judged by
  * what it holds that held no text from outside (src/store-sorties.ts).
  */
@@ -43,8 +43,12 @@ export function visible<T>(value: T): T {
 export const firstOf = (names: readonly string[], max: number, separator: string): string =>
   [...names.slice(0, max), ...(names.length > max ? [`and ${names.length - max} more not shown`] : [])].join(separator);
 
-export const outsideSentence = (sources: readonly string[]): string =>
-  `Text from outside is in this conversation: ${firstOf(sources, 3, '; ')}.`;
+export const outsideSentence = (sources: readonly string[], night = false): string =>
+  `${night ? 'This comes from a conversation with text from outside' : 'Text from outside is in this conversation'}: ${firstOf(sources, 3, '; ')}.`;
+
+/** B-585-T05: a recalled summary on a card: when it was written, and the mails, page or server its text came from. */
+export const namedSummary = (until: string, sources: readonly string[]): string =>
+  `the summary written on ${until.slice(0, 10)}, which holds text from ${firstOf(sources, 2, ' and ')}`;
 
 /** The mails, the page or the saved FPV notes in a tool's result, for a card; empty when it holds none. */
 export function namedSources(value: unknown): string[] {

@@ -68,9 +68,20 @@ export interface Episode {
   created: string;
   tainted?: boolean;
   forgotten?: boolean;
+  /** B-585-T05: the requests it was written from, which say where its text comes from; absent in an older summary. */
+  requests?: string[];
 }
-type EpisodeRow = Omit<Episode, 'tainted' | 'forgotten'> & { tainted: number; forgotten: number };
-const toEpisode = (e: EpisodeRow): Episode => ({ ...e, tainted: e.tainted === 1, forgotten: e.forgotten === 1 });
+type EpisodeRow = Omit<Episode, 'tainted' | 'forgotten' | 'requests'> & {
+  tainted: number;
+  forgotten: number;
+  requests: string | null;
+};
+const toEpisode = ({ requests, ...e }: EpisodeRow): Episode => ({
+  ...e,
+  tainted: e.tainted === 1,
+  forgotten: e.forgotten === 1,
+  ...(requests ? { requests: JSON.parse(requests) as string[] } : {}),
+});
 /** `nerv memory episodes`: recallable episodes, then forgotten ones, whose ids memory restore-episode takes. */
 export function formatEpisodes(recallable: Episode[], forgotten: Episode[]): string {
   const line = (e: Episode) =>
@@ -146,6 +157,7 @@ export class Memory {
         db.exec('ALTER TABLE episodes ADD COLUMN tainted INTEGER NOT NULL DEFAULT 1');
       if (!episodeColumns.some((c) => c.name === 'forgotten'))
         db.exec('ALTER TABLE episodes ADD COLUMN forgotten INTEGER NOT NULL DEFAULT 0');
+      if (!episodeColumns.some((c) => c.name === 'requests')) db.exec('ALTER TABLE episodes ADD COLUMN requests TEXT');
     });
     // Pre-provenance model-written facts may have come from any earlier untrusted context.
     this.tx(() => {
@@ -350,26 +362,38 @@ export class Memory {
       return true;
     });
   }
-  saveEpisode(e: Omit<Episode, 'id' | 'created'>, now = new Date(), afterSave?: () => void): Episode {
-    const id = randomUUID();
-    this.tx(() => {
-      this.db
-        .prepare(
-          'INSERT INTO episodes(id,since,until,summary,exchanges,proposed,created,tainted) VALUES(?,?,?,?,?,?,?,?)',
-        )
-        .run(
-          id,
-          e.since,
-          e.until,
-          e.summary.slice(0, 1500),
-          e.exchanges,
-          e.proposed,
-          now.toISOString(),
-          e.tainted === false ? 0 : 1,
-        );
-      this.db.prepare('INSERT INTO episodes_fts(summary,episode_id) VALUES(?,?)').run(e.summary.slice(0, 1500), id);
+  /** `also`: the second summary of the same night (B-585-T05); both are stored, or neither. */
+  saveEpisode(
+    e: Omit<Episode, 'id' | 'created'>,
+    now = new Date(),
+    afterSave?: () => void,
+    also?: Omit<Episode, 'id' | 'created'>,
+  ): Episode {
+    return this.tx(() => {
+      const saved = this.insertEpisode(e, now);
+      if (also) this.insertEpisode(also, now);
       afterSave?.();
+      return saved;
     });
+  }
+  private insertEpisode(e: Omit<Episode, 'id' | 'created'>, now: Date): Episode {
+    const id = randomUUID();
+    this.db
+      .prepare(
+        'INSERT INTO episodes(id,since,until,summary,exchanges,proposed,created,tainted,requests) VALUES(?,?,?,?,?,?,?,?,?)',
+      )
+      .run(
+        id,
+        e.since,
+        e.until,
+        e.summary.slice(0, 1500),
+        e.exchanges,
+        e.proposed,
+        now.toISOString(),
+        e.tainted === false ? 0 : 1,
+        e.requests ? JSON.stringify(e.requests) : null,
+      );
+    this.db.prepare('INSERT INTO episodes_fts(summary,episode_id) VALUES(?,?)').run(e.summary.slice(0, 1500), id);
     return { ...e, tainted: e.tainted !== false, id, created: now.toISOString() };
   }
   historyOf(id: string): { kind: string; text: string; source: string; created: string }[] {
