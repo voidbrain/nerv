@@ -364,9 +364,15 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   while it runs and at its end, so a stop loses 5 seconds at most. The live stream reads them after a restart as before.
 - **Limits:** a run keeps what the live view keeps, 256 KB of actions and 64 K characters of output. Of these the newest
   200 runs stay, for 90 days and 32 MB in all: at their most 200 runs would take about 64 MB, and the database is copied
-  into every snapshot. Rows are small (under 5 KB, usually well under 1 KB): 10,000 stay, for two years. The oldest go
+  whole into each of NERV's local snapshots (`src/snapshots.ts`). Rows are small (under 5 KB, usually well under 1 KB): 10,000 stay, for two years. The oldest go
   first, a running job never.
-- **Secrets** are hidden before anything is written, never on reading.
+- **It stays on its base**, like the receipts (`eva_jobs`) and the queue's jobs: the copy a standby holds takes only
+  listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
+  there. After a takeover the new main starts with an empty history; the old main keeps its own.
+- **A job from before a restart** is marked `past`: NERV cannot ask it for changes, so nothing offers it, until F-216-T11.
+- **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
+- **Secrets** are hidden before anything is written, never on reading. A receipt from before was cut at 600 characters
+  first, so the last word of one that long is left out: it could be the start of a token.
 - **Unknown is absent:** a count, a cost or tokens the runner did not report are left out, never 0. Tests are the counts
   of the last test report among the actions, so only runners whose actions are parsed have them. Files are those the
   job's branch changes against its base. How the PR stands, and when NERV saw it end, comes from the PR poller.

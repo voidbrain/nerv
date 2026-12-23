@@ -2023,15 +2023,25 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
 
 /**
  * F-216-T08: what a job's branch came to, for the history: its commit, how many it has beyond its base and how many
- * files and lines they change. Git runs as in `jobBranchCommits`, without waiting on the event loop.
+ * files and lines they change. Git runs as in `jobBranchCommits`, without waiting on the event loop. The job's end waits
+ * for this, so all of it has one time limit.
  */
 export async function jobBranchWork(
   repo: AllowedCodingRepo,
   branch: string,
-): Promise<{ head: string; commits: number; files: number; lines: { added: number; removed: number } }> {
+  signal: AbortSignal = AbortSignal.timeout(30_000),
+): Promise<{
+  head: string;
+  commits: number;
+  files: number;
+  lines: { added: number; removed: number };
+  pushed: boolean;
+}> {
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const run = async (...args: string[]) =>
-    (await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env })).stdout.trim();
+    (
+      await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env, signal })
+    ).stdout.trim();
   const remote = `refs/remotes/origin/${repo.defaultBranch}`;
   const base = (await run('for-each-ref', '--format=%(refname)', remote)) || `refs/heads/${repo.defaultBranch}`;
   const head = await run('rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
@@ -2044,6 +2054,7 @@ export async function jobBranchWork(
       added: Number(/(\d+) insertion/.exec(files)?.[1] ?? 0),
       removed: Number(/(\d+) deletion/.exec(files)?.[1] ?? 0),
     },
+    pushed: !!(await run('for-each-ref', '--format=%(refname)', `refs/remotes/origin/${branch}`)),
   };
 }
 

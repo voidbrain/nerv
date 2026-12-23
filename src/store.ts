@@ -752,7 +752,8 @@ export class Store {
   }
   /** F-216-T08: a page of the coding jobs NERV ever ran, newest first. */
   codingRuns(query: CodingRunsQuery) {
-    return this.codingHistory.page(query);
+    const page = this.codingHistory.page(query);
+    return { ...page, runs: page.runs.map((r) => this.codingJobs?.marked(r) ?? r) };
   }
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);

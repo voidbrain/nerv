@@ -34,6 +34,8 @@ export interface CodingJobSummary {
   /** B-368-T04: what an outside agent says it is doing, and its PR, when it named one. */
   what?: string;
   pr?: number;
+  /** F-216-T06: known from the history only, so it cannot be asked for changes (F-216-T11 brings that). */
+  past?: true;
 }
 
 /**

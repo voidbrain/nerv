@@ -14,7 +14,7 @@ import {
 } from './coding-job.ts';
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
-import { CodingJobHistory, type CodingRunEnd } from './coding-job-history.ts';
+import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -224,7 +224,7 @@ function jobCameTo(
     detail: res.limit ? `Usage limit. ${detail}` : (sentBack ?? detail),
     tokens: res.spend.tokens,
     costUsd: res.spend.costUsd,
-    ...(work ? { filesChanged: work.files, lines: work.lines, head: work.head } : {}),
+    ...(work ? { filesChanged: work.files, lines: work.lines, pushed: work.pushed, head: work.head } : {}),
   };
 }
 
@@ -959,7 +959,16 @@ export class CodingJobs {
   list(): CodingJobSummary[] {
     const kept = new Map((this.kept(() => this.history.newest(KEEP_RECENT)) ?? []).map((r) => [r.jobId, r]));
     const own = [...this.recent.entries()].map(([id, r]) => ({ ...kept.get(id), ...r.summary })).reverse();
-    return [...own, ...[...kept.values()].filter((r) => !this.recent.has(r.jobId))].slice(0, KEEP_RECENT);
+    return [...own, ...[...kept.values()].filter((r) => !this.recent.has(r.jobId)).map((r) => this.marked(r))].slice(
+      0,
+      KEEP_RECENT,
+    );
+  }
+
+  /** F-216-T06: a kept run, marked when `followUp` does not know its job any more. */
+  marked(run: CodingRun): CodingRun {
+    const known = [...this.recent.values()].some((r) => r.summary.worktreeJob === run.worktreeJob);
+    return known ? run : { ...run, past: true };
   }
 
   /** F-216-T06: a history that cannot be read or written is said in the log and never changes a job. */

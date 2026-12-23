@@ -13,7 +13,8 @@
     "A failing test first, across the runner, the store and the HTTP API: a job ends, the Store is closed and opened again, and the job's list entry and actions are the same",
     "2026-12-23, written: failing tests first in their own commit (ded8dcbc1, test/coding-job-history.test.ts). A run's actions and output are written every 5 seconds while it runs and at its end (src/coding-job-history.ts), so after a restart the job list, the live stream's actions and the output are the same; a job cut off keeps what it had, state cancelled and marked `interrupted`. The raw output is kept too, for the runners whose actions are not parsed",
     "2026-12-23, the caps and why: per run what the live view keeps (256 KB of actions, 64 K characters of output); of these the newest 200 runs, for 90 days and 32 MB in all, because 200 runs at their most would take about 64 MB and the database is copied into every snapshot. Oldest first, a running job never",
-    "2026-12-23: Ask for changes on a job from before the restart is still refused, in words (CodingJobs.followUp); finding its folder from the kept row is F-216-T11"
+    "2026-12-23: Ask for changes on a job from before the restart is still refused, in words (CodingJobs.followUp); finding its folder from the kept row is F-216-T11",
+    "2026-12-23, after the review: a full output is read in parts here too (B-577), also after a restart, tested through the real processes. A job from before a restart is not offered Ask for changes, which NERV would refuse only after the owner's approval; F-216-T11 brings it back"
   ],
   "dependsOn": [
     "F-216-T02"
