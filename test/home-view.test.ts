@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askWords, expiryLine, messageRow, messageWhen, reminderWhen, stateLine } from '../src/home-view.ts';
+import {
+  approvalMessage,
+  askWords,
+  expiryLine,
+  messageRow,
+  messageWhen,
+  reminderWhen,
+  stateLine,
+} from '../src/home-view.ts';
 import type { ApprovalRow } from '../src/dashboard-view.ts';
+import { ballot, defaultPolicy } from '../src/policy.ts';
 
 const NOW = new Date('2030-12-23T08:41:00Z');
 const ZONE = 'Europe/Rome';
@@ -66,6 +75,38 @@ test('F-130-T33: a seat that voted no is named with its reason', () => {
     askWords(row({ verdicts }), 'en').why,
     'New document. · Protection says no: too wide · NERV-02 says no: not here',
   );
+});
+
+test("F-130-T33: a card says that the owner asked for it, and leaves the gate's standard reasons to the Dashboard", () => {
+  const asked = { pilot: 'misato', trust: 'trusted' } as const;
+  const ratio = row({ reason: 'Sync Ratio 60% below 80%.' });
+  assert.equal(askWords(ratio, 'en', ZONE, asked).why, 'You asked for it in the chat.');
+  assert.equal(askWords(ratio, 'it', ZONE, asked).why, 'L’hai chiesto nella chat.');
+  // Not said of a sortie that read something untrusted, of one NERV opened, or of one the page does not know.
+  assert.equal(askWords(ratio, 'en', ZONE, { ...asked, trust: 'tainted' }).why, '');
+  assert.equal(askWords(ratio, 'en', ZONE, { ...asked, pilot: 'owner' }).why, '');
+  assert.equal(askWords(ratio, 'en', ZONE).why, '');
+  // A reason worth knowing before the yes stays.
+  const repeat = 'NERV does not know whether docs.save took effect the first time: check before you approve.';
+  assert.equal(askWords(row({ reason: repeat }), 'en', ZONE, asked).why, `You asked for it in the chat. ${repeat}`);
+  // Join with the gate: its own words for these reasons are the ones left out.
+  const action = { tool: 'x.y', args: {}, stage: 'production', trust: 'trusted', cost: 0 } as const;
+  const yes = { seat: 'casper', vote: 'approve', reason: 'fine', confidence: 0.6 } as const;
+  for (const [tool, said] of [
+    [{ name: 'x.y', effect: 'write-external' }, /^Sync Ratio/],
+    [{ name: 'x.y', effect: 'irreversible' }, /^Pattern Blue/],
+    [{ name: 'x.y', effect: 'read', card: true }, /^Every call/],
+  ] as const) {
+    const gate = ballot(action, tool, defaultPolicy, 0, yes);
+    assert.match(gate.reason, said);
+    assert.equal(askWords(row({ reason: gate.reason }), 'en').why, '');
+  }
+});
+
+test('F-130-T33: the message about a card names the card, while it waits and after', () => {
+  assert.equal(approvalMessage('reminders.add', true, 'en'), 'Add a reminder: waits for your yes');
+  assert.equal(approvalMessage('reminders.add', false, 'en'), 'Add a reminder: asked for your yes');
+  assert.equal(approvalMessage('reminders.add', true, 'it'), 'Aggiungi un promemoria: aspetta il tuo sì');
 });
 
 test('F-130-T33: a card says how long it waits, and an expired one that it can no longer be approved', () => {

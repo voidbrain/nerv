@@ -3,7 +3,7 @@
  * and when a reminder or a message is. Plain TypeScript, no framework; Italian and English.
  */
 import { dayNumber, formatDate, type DateLanguage } from './dates.ts';
-import type { ApprovalRow, HealthGlance } from './dashboard-view.ts';
+import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
 import { githubCardText } from './needs-view.ts';
 import { startColourText } from './print-colour.ts';
 
@@ -23,6 +23,9 @@ const WORDS = {
     until: 'until',
     says: 'says no:',
     seats: { melchior: 'Rules', balthasar: 'Protection', casper: 'Intent' } as Record<string, string>,
+    asked: 'You asked for it in the chat.',
+    waits: 'waits for your yes',
+    waited: 'asked for your yes',
     nothing: 'Nothing happens until you decide.',
     expires: (n: number) => (n < 1 ? 'Expires in less than a minute.' : `Expires in ${n} min.`),
     expired: 'Expired: it can no longer be approved.',
@@ -42,6 +45,9 @@ const WORDS = {
     until: 'entro le',
     says: 'dice no:',
     seats: { melchior: 'Regole', balthasar: 'Protezione', casper: 'Intento' } as Record<string, string>,
+    asked: 'L’hai chiesto nella chat.',
+    waits: 'aspetta il tuo sì',
+    waited: 'ha chiesto il tuo sì',
     nothing: 'Non succede niente finché non decidi.',
     expires: (n: number) => (n < 1 ? 'Scade fra meno di un minuto.' : `Scade fra ${n} min.`),
     expired: 'Scaduta: non si può più approvare.',
@@ -109,18 +115,26 @@ export function stateLine(health: HealthGlance, degraded: readonly string[], lan
   };
 }
 
+/**
+ * The gate's own standard reasons (policy.ts, ballot): how NERV decided to ask, not something to know before the yes, so
+ * Home leaves them to the Dashboard's card. Any other reason, such as a warning about a repeat, always shows.
+ */
+const STANDARD_REASON =
+  /^(Sync Ratio \d+% below \d+%\.|Pattern Blue always needs the owner\.|Every call of this tool waits for the owner\.)$/;
+
 /** A moment as the tools write it, on a whole minute; one with seconds stays as it is, so nothing is left out. */
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:00(\.0+)?)?(Z|[+-]\d\d:\d\d)$/;
 
 /**
  * An approval in plain words. `detail` holds every argument, whole: what the owner approves is never shortened, and a moment is
- * told in the owner's time. `why`
- * is the reason it stopped and each seat that voted no.
+ * told in the owner's time. `why` says that the owner asked for it in the chat (only of a sortie that Misato opened there
+ * and that read nothing untrusted), a reason worth knowing and each seat that voted no.
  */
 export function askWords(
   row: ApprovalRow,
   language: DateLanguage,
   timeZone?: string,
+  sortie?: Pick<SortieRow, 'pilot' | 'trust'>,
 ): { title: string; detail: string; why: string } {
   const w = WORDS[language];
   const entries = Object.entries(row.args);
@@ -138,8 +152,19 @@ export function askWords(
     detail: [githubCardText(row.tool, row.args, language) ?? args, startColourText(row.tool, row.args, language)]
       .filter((line) => line !== null)
       .join('\n'),
-    why: [row.reason, ...against].filter(Boolean).join(' · '),
+    why: [
+      sortie?.pilot === 'misato' && sortie.trust === 'trusted' ? w.asked : '',
+      [STANDARD_REASON.test(row.reason) ? '' : row.reason, ...against].filter(Boolean).join(' · '),
+    ]
+      .filter(Boolean)
+      .join(' '),
   };
+}
+
+/** A card's message among the messages: the card by its name, while it waits and after. */
+export function approvalMessage(tool: string, waiting: boolean, language: DateLanguage): string {
+  const w = WORDS[language];
+  return `${plain(ASKS, tool, language)}: ${waiting ? w.waits : w.waited}`;
 }
 
 /** What waits on the owner's yes, and how long: an expired card never approves. */
