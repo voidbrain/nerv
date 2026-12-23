@@ -4,12 +4,13 @@
   "parent": "F-130",
   "title": "EVA cages with heartbeats, and a pilot's call names, on /full",
   "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "/api/eva/instances matches live.js; heartbeats keep animating",
     "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
     "A pilot's call name and second name are edited on its card as live.js does (PATCH /api/pilots/<id>), with a test across the handler and the component",
-    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the heartbeat trace is bricks:F-076-T01 (bx-heartbeat-trace); the cages and name fields are built on it"
+    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the heartbeat trace is bricks:F-076-T01 (bx-heartbeat-trace); the cages and name fields are built on it",
+    "2026-12-23: can start: bx-heartbeat-trace (bricks:F-076-T01, closed) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)"
   ],
   "dependsOn": [
     "F-130-T29",

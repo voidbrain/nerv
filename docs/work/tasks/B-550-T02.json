@@ -4,13 +4,14 @@
   "parent": "B-550",
   "title": "Redaction hides a password in a web address, a private key block and a secret cut in half",
   "goal": "Redaction hides a password in a web address, a private key block and a secret cut in half",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests, committed failing first with invented secrets: the password of a web address (https://user:password@host) is hidden and the host stays; an address with no password stays as it is",
     "What stands between a private key's first and last line is hidden, in one text, as a list of lines and in the live output; an unfinished key stays hidden to the end",
     "The job view hides secrets before it cuts an output's tail, an edit's diff or a message's title",
     "The live output shows no part of a secret wherever a long line is split: each kind at every split point around it",
-    "JSON inside a JSON string is read like JSON; no pattern takes seconds on odd text"
+    "JSON inside a JSON string is read like JSON; no pattern takes seconds on odd text",
+    "2026-12-23, closed (closing sweep): #2437 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,6 +26,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,7 +43,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0
@@ -43,6 +53,10 @@
     {
       "pr": 2437,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

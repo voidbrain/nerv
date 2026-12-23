@@ -1511,3 +1511,7 @@ Merge train #2496: #2441, merged together from main and tested by one CI run; ea
 ## 2026-12-23 — merge train #2501
 
 Merge train #2501: #2477, #2465, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — main `c63a1b8`
+
+Closing sweep #2515, records only: PRs #2279–#2512 reconciled. 78 steps and 20 records closed; the CI of each closed step's PRs was read (#2420 landed in green train #2493).
