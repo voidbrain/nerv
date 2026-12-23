@@ -104,7 +104,9 @@ function message(content: ({ type: 'text'; text: string } | { type: 'tool_use'; 
   return events;
 }
 
-const post = (url: string, token: string | null, body: unknown = { model: 'claude-sonnet-5-5', messages: [] }) =>
+/** B-603: a request names its largest answer, as the API requires; without one it is priced at the model's own limit. */
+const ASK = { model: 'claude-sonnet-5-5', max_tokens: 500, messages: [] };
+const post = (url: string, token: string | null, body: unknown = ASK) =>
   fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { 'x-api-key': token } : {}) },
@@ -204,7 +206,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
         cookie: 'session=1',
         'x-forwarded-for': '10.0.0.1',
       },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+      body: JSON.stringify(ASK),
     });
     assert.equal(ok.status, 200);
     const h = api.seen[0]!.headers;
@@ -239,7 +241,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
     const res = await fetch(`${grant.baseUrl}/v1/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': grant.token },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+      body: JSON.stringify(ASK),
       signal: ac.signal,
     });
     await res.body!.getReader().read();

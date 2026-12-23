@@ -383,6 +383,18 @@ describe('B-603: the day never spends more than its cap', () => {
     assert.equal(spend.spentOn(DAY1), 2 * COST);
   });
 
+  it('gives the CLI an answer limit of a quarter of the budget, as its own (128,000 tokens) fits in no $1 job', async () => {
+    const { proxy } = await setup();
+    const limits: unknown[] = [];
+    const query: SdkQuery = (call) => {
+      limits.push(call.options.env!.CLAUDE_CODE_MAX_OUTPUT_TOKENS);
+      return job(async () => {})(call);
+    };
+    for (const jobUsd of [0.1, 1, 5])
+      await run(proxy, new ApiCreditSpend(new DatabaseSync(':memory:')), { jobUsd, dayUsd: 5 }, query);
+    assert.deepEqual(limits, ['8000', '25000', '64000']);
+  });
+
   it('a job that ends with a result waits for the requests still running', async () => {
     const { proxy, paid, release } = await setup(whole, { held: true });
     const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
