@@ -29,7 +29,7 @@ const WORDS = {
     ended: 'The terminal ended. Exit code: 0',
     titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
     second: 'Terminal 2 · Home folder',
-    inJob: 'Open in a terminal · F-900-T02',
+    inJob: 'Open in a terminal · relay F-900-T02',
     jobTitle: 'Terminal · relay · job-t02',
     count: '2 of 8 terminals',
     open: 'open',
@@ -49,7 +49,7 @@ const WORDS = {
     ended: 'Il terminale è finito. Codice di uscita: 0',
     titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
     second: 'Terminale 2 · Cartella personale',
-    inJob: 'Apri in un terminale · F-900-T02',
+    inJob: 'Apri in un terminale · relay F-900-T02',
     jobTitle: 'Terminale · relay · job-t02',
     count: '2 di 8 terminali',
     open: 'aperto',
@@ -463,7 +463,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         jobs.push(job('t01'), job('t02', { state: 'running' }));
         await until(`${inJob}.length === 1`, 20000);
         assert.equal(await evaluate(`${inJob}[0].closest('[data-job]').dataset.job`), 't02');
-        assert.equal(await evaluate(`${inJob}[0].textContent.trim()`), words.inJob);
+        assert.equal(await evaluate(`${inJob}[0].querySelector('button').getAttribute('aria-label')`), words.inJob);
         assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, 'axe, a job');
         const opened = asked.filter((m) => m.type === 'open').length;
         await evaluate(`${inJob}[0].querySelector('button').click()`);
