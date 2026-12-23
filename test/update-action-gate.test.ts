@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { codingJobArgs } from '../src/coding-job-start.ts';
 import { databasePath } from '../src/config.ts';
-import { activeDrain, clearDrain, drainUpdating, requestDrain } from '../src/eva-jobs.ts';
+import { activeDrain, clearDrain, drainUpdating, EvaJobs, requestDrain } from '../src/eva-jobs.ts';
 import { executeManualUpdate, type ManualUpdateDeps } from '../src/manual-update.ts';
 import {
   liveDatabase,
@@ -317,6 +317,50 @@ describe('F-249-T05: no action starts once the updater has decided', () => {
     }
   });
 
+  for (const [language, job, ended, unread] of [
+    [
+      'en',
+      /^Coding-agent \(EVA\) jobs are running: late-job\./,
+      /^The drain ended before the stop\.$/,
+      /^NERV could not check what is still running, so it did not stop\. \(disk I\/O error\)$/,
+    ],
+    [
+      'it',
+      /^Ci sono job di coding \(EVA\) in corso: late-job\./,
+      /^L’attesa per l’aggiornamento è finita prima dell’arresto\.$/,
+      /^NERV non ha potuto controllare che cosa è ancora in corso, quindi non si è fermato\. \(disk I\/O error\)$/,
+    ],
+  ] as const)
+    it(`the very last look refuses, and says why (${language})`, async () => {
+      const s = service(language);
+      const jobs = new EvaJobs(s.store.db);
+      jobs.begin({ id: 'late-job', sortieId: 's', key: 'coding:nerv', hash: 'h' });
+      jobs.finish('late-job', 'completed');
+      const refused = async (onStop: () => unknown, words: RegExp, open = s.open) => {
+        const result = await update({ ...s, open }, { language, onStop });
+        assert.deepEqual([result.outcome, result.applied], ['refused', []], JSON.stringify(result));
+        assert.match(result.reasons.join(' '), words);
+        assert.equal(activeDrain(s.store.db), undefined, 'the drain is over');
+      };
+      await refused(() => s.store.db.exec("UPDATE eva_jobs SET state='running'"), job);
+      s.store.db.exec("UPDATE eva_jobs SET state='completed'");
+      await refused(() => clearDrain(s.store.db, process.pid), ended);
+      let broken = 0;
+      const open = () => {
+        if (broken && !--broken) throw new Error('disk I/O error');
+        return s.open();
+      };
+      await refused(() => (broken = 1), unread, open);
+      // The same while it still waits for an action.
+      const running = s.approve(s.card()).pending;
+      const waiting = await update({ ...s, open }, { language, sleep: () => (broken = 1) });
+      assert.deepEqual([waiting.outcome, waiting.applied], ['refused', []], JSON.stringify(waiting));
+      assert.match(waiting.reasons.join(' '), unread);
+      assert.match(waiting.recovery.join(' '), language === 'it' ? /Non ho fermato nulla/ : /Nothing was stopped/);
+      s.mails[0]!('sent-1');
+      await running;
+    });
+
   it('waits for a pause that is on its way to the printer of another base', async () => {
     const s = service('en', { prints: { slicer: 'NERV-02' } });
     let pause: Awaited<ReturnType<Store['pausePrinter']>> | undefined;
@@ -356,13 +400,10 @@ describe('F-249-T05: no action starts once the updater has decided', () => {
   });
 
   for (const [language, words] of [
-    [
-      'en',
-      /^NERV is draining for an update since \d\d:\d\d: .*The card stays pending: approve it once the update is done\.$/,
-    ],
+    ['en', /^NERV is draining for an update since \d\d:\d\d: .*The card stays pending: approve it once it is done\.$/],
     [
       'it',
-      /^NERV si sta svuotando per un aggiornamento dalle \d\d:\d\d: .*La card resta in attesa: approvala dopo l’aggiornamento\.$/,
+      /^NERV si sta svuotando per un aggiornamento dalle \d\d:\d\d: .*La card resta in attesa: approvala quando ha finito\.$/,
     ],
   ] as const)
     it(`through the real processes: a coding job's card says why it waits while the update waits for jobs (${language})`, async () => {
