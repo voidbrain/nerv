@@ -40,7 +40,8 @@ In the quiet hours (`watch.quietHours`), whatever `notices.telegramLevel` says:
   still waits for every other open run: one whose turn is not over, that has a job running or ended uncertain, or an
   action let through (by the owner or the gate) that has no outcome yet. An action whose time was up or whose result was
   lost may still run: it holds the update back for one hour, also when its run is closed. The held card is the same after
-  the update.
+  the update. Once the updater is about to stop NERV, no action starts: an approval then decides nothing, says so, and the
+  card keeps waiting (F-249-T05).
 - **20, update available:** one that is found at night is told in the morning, after it was applied.
 - **Another base** follows its own quiet hours, and the main base holds what it relays unless it is urgent. A card held
   only by the main base keeps the time its own base gave it. If another base takes over during the night, what this one held stays in

@@ -4,6 +4,7 @@ import { CODING_JOB_TIMEOUT_MS } from './coding-job-runner.ts';
 import { databasePath } from './config.ts';
 import { formatDate } from './dates.ts';
 import { activeDrain, clearDrain, drainFor, drainUpdating, liveRunningJobs, requestDrain } from './eva-jobs.ts';
+import { unfinishedActions } from './ledger-queries.ts';
 import {
   applyService,
   liveDatabase,
@@ -25,6 +26,9 @@ export type DrainReason = 'update' | 'stop' | 'uninstall';
 /** Time for a job that reached its limit to settle its receipt, on top of the limit itself. */
 export const DRAIN_GRACE_MS = 5 * 60_000;
 const POLL_MS = 15_000;
+/** F-249-T05: how long an update waits for the actions that run: more than the longest limit of one (3 minutes). */
+const ACTION_WAIT_MS = 5 * 60_000;
+const ACTION_POLL_MS = 2_000;
 
 export interface DrainWait {
   /** The running jobs, by id. */
@@ -137,8 +141,9 @@ async function wait(
     }));
     if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
-      const phase = using(open, (db) => drainUpdating(db));
-      if (phase === 'updating') return { ok: true, release };
+      const phase = using(open, (db) => drainUpdating(db, process.pid, now()));
+      if (phase === 'updating')
+        return reason === 'update' ? actionsEnded(open, onWait, sleep, now, release) : { ok: true, release };
       if (phase === 'jobs') continue;
       return cancelled(reason);
     }
@@ -163,6 +168,38 @@ async function wait(
     }
     onWait?.({ jobs: ids, until });
     await sleep(POLL_MS);
+  }
+}
+
+/**
+ * F-249-T05: from here on the service starts no action (`stoppingForUpdate`), so the ones that run can only get fewer.
+ * Waits for them; when one does not end, or nobody knows whether it has, the update gives up and changes nothing.
+ */
+async function actionsEnded(
+  open: () => DatabaseSync,
+  onWait: ((w: DrainWait) => void) | undefined,
+  sleep: (ms: number) => Promise<void>,
+  now: () => Date,
+  release: () => void,
+): Promise<Drained> {
+  const until = new Date(now().getTime() + ACTION_WAIT_MS).toISOString();
+  for (;;) {
+    const { running, unknown } = using(open, (db) => unfinishedActions(db, now()));
+    if (!running.length && !unknown.length) return { ok: true, release };
+    if (unknown.length || now().toISOString() > until) {
+      release();
+      return {
+        ok: false,
+        reasons: [
+          unknown.length
+            ? `NERV does not know whether ${unknown.join(', ')} has ended, so it may still run.`
+            : `An approved action still runs: ${running.join(', ')}.`,
+        ],
+        recovery: ['Check it, then run nerv update again. An action holds an update back for one hour at most.'],
+      };
+    }
+    onWait?.({ jobs: running, until });
+    await sleep(ACTION_POLL_MS);
   }
 }
 

@@ -4,13 +4,14 @@
   "parent": "F-249",
   "title": "The service starts no new action from the moment the updater decides, and no approval is lost",
   "goal": "An update never cuts off an action that was approved between its check and the stop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the moment the updater decides to stop NERV, the service starts no action: an approval that comes then decides nothing, the card stays as it is, and the answer says so in English and Italian (press again in a few minutes). An approval is never lost silently. Failing test first",
     "Right before the stop the updater looks at the database itself, at all runs: while an approved action runs or its outcome is not known it does not stop NERV; past a stated time it gives up and changes nothing",
     "If the update is given up, or the updater dies, the service starts actions again by itself. Tests with a stand-in host; no real update",
     "It lands only together with F-249-T04, which is what first lets a card wait during an update",
-    "B-536-T02 stays its own step: it tells the owner about an approved action that did not run because NERV stopped"
+    "B-536-T02 stays its own step: it tells the owner about an approved action that did not run because NERV stopped",
+    "2026-12-23, implemented, failing tests first (test/update-action-gate.test.ts): waits up to 5 minutes for running actions, then gives up; an unknown outcome refuses at once, for one hour at most; also for an update by hand. Not covered: a new chat request without an action, made between the check and the stop, can lose its answer; a service that crashes and starts again in the seconds before the stop has an open gate; nerv service stop, a move and a promotion do not wait for actions. Not checked: a real update"
   ],
   "dependsOn": [
     "F-249-T04"
@@ -18,9 +19,13 @@
   "resources": [
     "src/eva-jobs.ts",
     "src/update-drain.ts",
-    "src/store-sorties.ts",
+    "src/ledger.ts",
     "src/ledger-queries.ts",
-    "docs/design/telegram-notice-levels.md"
+    "src/store.ts",
+    "test/update-action-gate.test.ts",
+    "docs/guides/updates.md",
+    "docs/design/telegram-notice-levels.md",
+    "docs/work/records/F-249.md"
   ],
   "capabilities": [
     "bounded-edit"

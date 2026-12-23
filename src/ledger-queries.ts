@@ -15,6 +15,33 @@ export interface LedgerQueryHost {
 
 const UNSETTLED_MS = 60 * 60_000;
 
+/**
+ * F-249-T05: the tools of the actions that may still run, in all runs: `running` were let through and have no outcome
+ * yet; `unknown` ended without a known one. An action older than an hour counts no more (NERV stopped while it ran).
+ */
+export function unfinishedActions(db: DatabaseSync, now: Date): { running: string[]; unknown: string[] } {
+  // As for the coding jobs: a database without a ledger has run no action.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='grants'").get())
+    return { running: [], unknown: [] };
+  const since = new Date(now.getTime() - UNSETTLED_MS).toISOString();
+  const tools = (sql: string, ...args: string[]) =>
+    (db.prepare(sql).all(...args) as { tool: string }[]).map((r) => r.tool);
+  return {
+    running: tools(
+      `SELECT DISTINCT x.tool FROM grants g JOIN actions x ON x.id=g.action_id
+       WHERE (g.used>? OR (g.used IS NULL AND g.revoked IS NULL AND g.expires>?))
+       AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+      since,
+      now.toISOString(),
+    ),
+    unknown: tools(
+      `SELECT DISTINCT json_extract(payload,'$.tool') AS tool FROM events
+       WHERE kind='action.failed' AND created>? AND json_extract(payload,'$.unknown')=1`,
+      since,
+    ),
+  };
+}
+
 export class LedgerQueries {
   private readonly host: LedgerQueryHost;
   constructor(host: LedgerQueryHost) {

@@ -146,13 +146,23 @@ export function liveRunningJobs(db: DatabaseSync): { id: string; started: string
  * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
  * update stops) or after (it is refused). True when this owner's drain moved on to updating.
  */
-export function drainUpdating(db: DatabaseSync, owner = process.pid): 'updating' | 'jobs' | 'gone' {
+export function drainUpdating(db: DatabaseSync, owner = process.pid, now = new Date()): 'updating' | 'jobs' | 'gone' {
   return transaction(db, () => {
     if (activeDrain(db)?.owner !== owner) return 'gone';
     if (liveRunningJobs(db).length) return 'jobs';
-    db.prepare("UPDATE eva_drain SET phase='updating' WHERE owner=?").run(owner);
+    db.prepare('UPDATE eva_drain SET phase=? WHERE owner=?').run('updating ' + now.toISOString(), owner);
     return 'updating';
   });
+}
+
+/**
+ * F-249-T05: an updater is about to stop the service that has run since `since` (ISO time), so no action starts in it.
+ * The service it starts afterwards is a later one and works at once; an updater that gave up or died holds nothing.
+ */
+export function stoppingForUpdate(db: DatabaseSync, since: string): boolean {
+  if (activeDrain(db)?.reason !== 'update') return false;
+  const { phase } = db.prepare('SELECT phase FROM eva_drain WHERE id=1').get() as { phase: string };
+  return phase.startsWith('updating ') && phase.slice('updating '.length) >= since;
 }
 
 interface Row {
