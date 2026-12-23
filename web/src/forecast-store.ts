@@ -236,15 +236,16 @@ export class ForecastStore {
       return true;
     } catch (e) {
       this.refusals++;
-      this.queuesRefused.set({
-        changed: e instanceof RequestError && e.status === 409,
-        words: e instanceof Error ? e.message : String(e),
-      });
       try {
         this.served = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       } catch {
         this.unsaved.set(true);
       }
+      // Said only now: the page shows the current queues, and Save can be pressed again.
+      this.queuesRefused.set({
+        changed: e instanceof RequestError && e.status === 409,
+        words: e instanceof Error ? e.message : String(e),
+      });
       return false;
     }
   }
