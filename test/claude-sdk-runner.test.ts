@@ -593,6 +593,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(out.testPassed, false);
     assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$1\.00 \(spent \$1\.02\)/);
     assert.equal(out.costUsd, 1.02);
+    // B-582: the queue reads the limit from this, never from the words.
+    assert.equal(out.reachedLimit, true);
     assert.equal(spend.spentOn('2026-12-13'), 1.02);
   });
 
