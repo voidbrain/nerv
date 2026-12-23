@@ -2211,23 +2211,24 @@ export class Store {
   }
   /** F-268-T07: the queue.go_on executor. */
   queueGoOn(args: Record<string, unknown>, approvalId: string | undefined) {
-    const { provider, until } = parseGoOnAction(args);
+    const { queue, provider, until } = parseGoOnAction(args);
     if (!approvalId) throw new Error('queue.go_on runs only from the owner’s press.');
-    this.queues().grants.setGoOn(provider, until, approvalId);
-    return { provider, until };
+    this.queues().grants.setGoOn(queue, provider, until, approvalId);
+    return { queue, provider, until };
   }
   /**
-   * F-268-T07: the nervous RPC queue.goOn: the owner's Go on anyway for a subscription until its window renews, or its
-   * end, from a page or phone session (`by`, set by the server), through the gate and the Ledger as a queue's Save.
+   * F-268-T07: the nervous RPC queue.goOn: the owner's Go on anyway for one queue until its subscription's window
+   * renews, or its end, from a page or phone session (`by`, set by the server), through the gate and the Ledger as a queue's Save.
    */
   saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
-    const { provider, on } = parseGoOn(input);
+    const { queue, provider, on } = parseGoOn(input);
+    const q = queueName(queue);
     const now = this.queueNow();
     const use = on ? windowUse(provider, allowanceReadings(this.home), now.getTime()) : null;
     const name = SUBSCRIPTION_NAME[provider];
     if (use && use.state !== 'held')
-      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its window now: nothing holds its queues.`);
-    const action: GoOnAction = { provider, until: use?.until ?? null };
+      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its window now: nothing holds ${q}.`);
+    const action: GoOnAction = { queue, provider, until: use?.until ?? null };
     const config = this.home ? readConfig(this.home) : undefined;
     const language = config?.language ?? 'en';
     const at = use && nearWhen(Date.parse(use.until), now.getTime(), language, { timeZone: config?.timeZone });
@@ -2235,18 +2236,18 @@ export class Store {
       this.assertActiveCoordinator();
       this.approveOwner(
         'queue.go_on',
-        `${name} window: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
+        `${q}, ${name} window: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
         action,
         by,
       );
       this.addBrief(
         language === 'it'
           ? at
-            ? `Le code su ${name} vanno avanti oltre il 90% della finestra, fino a ${at}, come hai chiesto.`
-            : `Le code su ${name} si fermano di nuovo al 90% della finestra.`
+            ? `${q} va avanti oltre il 90% della finestra di ${name}, fino a ${at}, come hai chiesto.`
+            : `${q} si ferma di nuovo al 90% della finestra di ${name}.`
           : at
-            ? `The queues on ${name} go on past 90% of its window until ${at}, as you asked.`
-            : `The queues on ${name} stop again at 90% of its window.`,
+            ? `${q} goes on past 90% of the ${name} window until ${at}, as you asked.`
+            : `${q} stops again at 90% of the ${name} window.`,
         new Date(),
         undefined,
         { level: 'info' },

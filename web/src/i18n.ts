@@ -1132,6 +1132,14 @@ export const messages = {
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
     rvQueuesRefused: 'NERV non ha salvato le code: {why}',
+    rvWindow: '{queues}: è usato il {percent}% della finestra di {name} (letto alle {read}). Riparte alle {time}.',
+    rvWindowMany:
+      '{queues}: è usato il {percent}% della finestra di {name} (letto alle {read}). Ripartono alle {time}.',
+    rvGoesOn: '{queues} va avanti oltre il 90% della finestra di {name} fino alle {time}, come hai chiesto.',
+    rvGoesOnMany: '{queues} vanno avanti oltre il 90% della finestra di {name} fino alle {time}, come hai chiesto.',
+    rvGoOn: '{queue}: vai avanti lo stesso',
+    rvGoOnEnd: '{queue}: fermati di nuovo al 90%',
+    rvGoOnRefused: '{queue}: NERV non ha preso il cambio: {why}',
     rvModelHeading: 'Modello di {queue}',
     rvModelSave: 'Salva',
     qfAdd: '+ Coda',
@@ -2981,6 +2989,13 @@ export const messages = {
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',
     rvQueuesRefused: 'NERV did not save the queues: {why}',
+    rvWindow: '{queues}: {percent}% of the {name} window is used (read at {read}). It goes on at {time}.',
+    rvWindowMany: '{queues}: {percent}% of the {name} window is used (read at {read}). They go on at {time}.',
+    rvGoesOn: '{queues} goes on past 90% of the {name} window until {time}, as you asked.',
+    rvGoesOnMany: '{queues} go on past 90% of the {name} window until {time}, as you asked.',
+    rvGoOn: '{queue}: go on anyway',
+    rvGoOnEnd: '{queue}: stop at 90% again',
+    rvGoOnRefused: '{queue}: NERV did not take the change: {why}',
     rvModelHeading: 'Model of {queue}',
     rvModelSave: 'Save',
     qfAdd: '+ Queue',

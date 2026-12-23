@@ -1,8 +1,8 @@
 # A queue the owner has set needs no card (F-268)
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
-Built in F-268-T03, F-268-T04, F-268-T05 (the use limits) and F-268-T07 (the 90% rule); its button on the River
-(F-268-T08) is not yet.
+Built in F-268-T03, F-268-T04, F-268-T05 (the use limits), F-268-T07 (the 90% rule) and F-268-T08 (its buttons on the
+River).
 
 ## The owner's words
 
@@ -85,8 +85,12 @@ The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription w
 
 - At 90% of the five-hour window no queue on that subscription starts a job; a running one finishes. They go on by
   themselves when the window renews. Queues on another subscription or on the API key are not touched.
-- "Go on anyway" lifts it for that subscription until the window renews. Only a page or phone session can press it; it is
-  written in the Ledger and can be taken back. No card asks for it.
+- "Go on anyway" lifts it for one queue until its subscription's window renews, never for longer: the next window has its
+  own 90%. Only a page or phone session can press it; it is written in the Ledger and can be taken back. No card asks for
+  it. The River says which queues wait and which go on, with one button per queue. (Until 2026-12-24 the plan was one
+  press for every queue on the subscription.)
+- A window ends at most five hours after its reading, whatever reset the reading names. A reading dated more than five
+  minutes ahead counts as no reading. The queue's line names the time of the reading.
 - The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).
 - When there is no reading, or the newest is over a day old, the queues run and NERV says so once: a failed read must
   not stop the work. A window that renewed after its last reading counts as free.

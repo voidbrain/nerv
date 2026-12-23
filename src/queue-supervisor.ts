@@ -40,7 +40,7 @@ import {
 import { formatDate, nearWhen } from './dates.ts';
 import { queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { SUBSCRIPTION_NAME, subscriptionOf, windowUse, type Subscription } from './window-hold.ts';
+import { SUBSCRIPTION_NAME, subscriptionOf, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   QueueStore,
@@ -197,8 +197,8 @@ export interface QueueStatus {
   causes: QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
-  /** F-268-T07: the subscription behind the cause 'window'. */
-  window?: Subscription;
+  /** F-268-T07: the subscription's window behind the cause 'window'. */
+  window?: QueueHealth['window'];
   waiting: QueueWait[];
 }
 
@@ -275,8 +275,8 @@ const WORDS = {
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     dayCredit: (at: string) =>
       `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
-    window: (name: string, percent: number, at: string) =>
-      `${percent}% of the ${name} window is used: it goes on at ${at}`,
+    window: (name: string, percent: number, at: string, read: string) =>
+      `${percent}% of the ${name} window is used (read at ${read}): it goes on at ${at}`,
     windowUnread: (name: string) =>
       `NERV cannot read how much of the ${name} window is used, so the 90% stop is off for now. The queues keep running.`,
     usageReading: 'waits for the next reading of Antigravity’s limits',
@@ -393,8 +393,8 @@ const WORDS = {
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     dayCredit: (at: string) =>
       `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
-    window: (name: string, percent: number, at: string) =>
-      `è usato il ${percent}% della finestra di ${name}: riparte alle ${at}`,
+    window: (name: string, percent: number, at: string, read: string) =>
+      `è usato il ${percent}% della finestra di ${name} (letto alle ${read}): riparte alle ${at}`,
     windowUnread: (name: string) =>
       `NERV non riesce a leggere quanto è usata la finestra di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
     usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
@@ -1104,8 +1104,8 @@ export class QueueSupervisor {
   }
 
   /**
-   * F-268-T07: at 90% of the subscription's window its queues start nothing until it renews, unless the owner said Go on
-   * anyway. A use that cannot be read stops nothing and is said once.
+   * F-268-T07: at 90% of the subscription's window its queues start nothing until it renews, except one the owner told to
+   * go on anyway (F-268-T08). A use that cannot be read stops nothing and is said once.
    */
   private windowHeld(runner: string, ctx: { now: Date; st: QueueStatus; health: Health }): boolean {
     const provider = subscriptionOf(runner);
@@ -1119,12 +1119,13 @@ export class QueueSupervisor {
       return false;
     }
     grants.markRead(provider);
-    if (use.state === 'free' || grants.goesOn(provider, now)) return false;
-    const { time } = formatDate(use.until, this.deps.language(), { now, timeZone: this.deps.timeZone?.() });
-    st.wait = this.words.window(SUBSCRIPTION_NAME[provider], Math.floor(use.percent), time);
+    if (use.state === 'free' || grants.goesOn(st.queue, provider, now)) return false;
+    const { percent, until, read } = use;
+    const clock = (at: string) => formatDate(at, this.deps.language(), { now, timeZone: this.deps.timeZone?.() }).time;
+    st.wait = this.words.window(SUBSCRIPTION_NAME[provider], Math.floor(percent), clock(until), clock(read));
     st.causes = ['window'];
-    st.window = provider;
-    ctx.health.until = use.until;
+    st.window = { provider, percent, until, read };
+    ctx.health.until = until;
     return true;
   }
 
@@ -1183,7 +1184,11 @@ export class QueueSupervisor {
       const control = this.store.control(s.queue);
       return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
     });
-    return queueHealth(statuses, this.idleSince, now, this.deps.language());
+    return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
+      // F-268-T08: read now, so a press shows before the next pass.
+      const goesOn = this.store.grants.goingOn(h.queue, now);
+      return goesOn.length ? { ...h, goesOn } : h;
+    });
   }
 
   /** B-545: the queue waits for the owner's card. */

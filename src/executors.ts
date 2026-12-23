@@ -314,7 +314,7 @@ export const builtinTools: Tool[] = [
   // F-268-T03: the owner's Save of a queue is its approval: each next batch starts and each of its jobs' PRs opens with no
   // card, each still its own ledger action approved by the grant. Only Store.saveQueueSetting proposes and approves it.
   { name: 'queue.set', effect: 'write-local', owner: true },
-  // F-268-T07: the owner's Go on anyway past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
+  // F-268-T07: the owner's Go on anyway for a queue past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
   { name: 'queue.go_on', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
@@ -1032,8 +1032,8 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   },
   'queue.go_on': {
     about:
-      "The owner's Go on anyway on the page or the phone: the queues on a subscription start jobs past 90% of its window until it renews; null takes it back; nothing else can propose it.",
-    args: '{"provider": "claude" or "codex", "until": ISO time or null}',
+      "The owner's Go on anyway on the page or the phone: one queue starts jobs past 90% of a subscription's window until it renews; null takes it back; nothing else can propose it.",
+    args: '{"queue": 1-8, "provider": "claude" or "codex", "until": ISO time or null}',
   },
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',

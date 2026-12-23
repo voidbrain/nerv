@@ -214,8 +214,12 @@ export const methodSchemas = {
     properties: {
       go: {
         type: 'object',
-        required: ['provider', 'on'],
-        properties: { provider: { enum: ['claude', 'codex'] }, on: { type: 'boolean' } },
+        required: ['queue', 'provider', 'on'],
+        properties: {
+          queue: { type: 'integer', minimum: 1, maximum: 8 },
+          provider: { enum: ['claude', 'codex'] },
+          on: { type: 'boolean' },
+        },
         additionalProperties: false,
       },
       by: { enum: ['page', 'phone'] },

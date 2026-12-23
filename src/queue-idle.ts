@@ -5,7 +5,7 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
-import type { Subscription } from './window-hold.ts';
+import type { GoesOn, Subscription, WindowHold } from './window-hold.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
@@ -52,8 +52,8 @@ export interface QueueIdleStatus {
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
-  /** F-268-T07: the subscription behind the cause 'window'. */
-  window?: Subscription;
+  /** F-268-T07: the subscription's window behind the cause 'window'. */
+  window?: QueueHealth['window'];
 }
 
 export interface QueueHealth {
@@ -76,8 +76,10 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
-  /** F-268-T07: the subscription whose window holds the queue. */
-  window?: Subscription;
+  /** F-268-T07: the subscription's window that holds the queue. */
+  window?: { provider: Subscription } & WindowHold;
+  /** F-268-T08: the subscriptions the owner's Go on anyway moves it past 90% of; absent when none. */
+  goesOn?: GoesOn[];
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {

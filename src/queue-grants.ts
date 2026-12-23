@@ -3,6 +3,7 @@
  * started under it, in NERV's SQLite beside the batches (operational state). One grant per queue and batch: its key is
  * the no-duplicate-card rule. Plain TypeScript; the tables are created when missing, so no migration.
  */
+import type { GoesOn, Subscription } from './window-hold.ts';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -88,9 +89,11 @@ const SCHEMA =
   'CREATE TABLE IF NOT EXISTS queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, ' +
   "model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), " +
   'reason TEXT, created TEXT NOT NULL, decided TEXT);' +
-  // F-268-T07: until when a subscription's queues go on past 90% of its window (the owner's press), and when NERV said
-  // that its use cannot be read.
-  'CREATE TABLE IF NOT EXISTS queue_windows(provider TEXT PRIMARY KEY, until TEXT, approval TEXT, unread TEXT);' +
+  // F-268-T07: when NERV said that a subscription's use cannot be read.
+  'CREATE TABLE IF NOT EXISTS queue_windows(provider TEXT PRIMARY KEY, unread TEXT);' +
+  // F-268-T08: until when a queue goes on past 90% of a subscription's window (the owner's press).
+  'CREATE TABLE IF NOT EXISTS queue_go_on(queue INTEGER NOT NULL, provider TEXT NOT NULL, until TEXT, approval TEXT NOT NULL, ' +
+  'PRIMARY KEY(queue, provider));' +
   // One live queue grant (waiting for its card, or approved) per queue.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved')";
 
@@ -179,18 +182,22 @@ export class QueueGrants {
     if (!standingColumns.includes('base')) db.exec('ALTER TABLE queue_standing ADD COLUMN base TEXT');
   }
 
-  /** F-268-T07: the owner's Go on anyway for a subscription, until its window renews; null takes it back. */
-  setGoOn(provider: string, until: string | null, approval: string): void {
+  /** F-268-T08: the owner's Go on anyway for a queue, until the subscription's window renews; null takes it back. */
+  setGoOn(queue: number, provider: Subscription, until: string | null, approval: string): void {
     this.db
       .prepare(
-        'INSERT INTO queue_windows(provider, until, approval) VALUES(?, ?, ?) ON CONFLICT(provider) DO UPDATE SET until = excluded.until, approval = excluded.approval',
+        'INSERT INTO queue_go_on(queue, provider, until, approval) VALUES(?, ?, ?, ?) ON CONFLICT(queue, provider) DO UPDATE SET until = excluded.until, approval = excluded.approval',
       )
-      .run(provider, until, approval);
+      .run(queue, provider, until, approval);
   }
-  goesOn(provider: string, now: Date): boolean {
-    const r = this.db.prepare('SELECT until FROM queue_windows WHERE provider = ?').get(provider) as
-      { until: string | null } | undefined;
-    return !!r?.until && r.until > now.toISOString();
+  /** The subscriptions a queue goes on with past 90% at `now`. */
+  goingOn(queue: number, now: Date): GoesOn[] {
+    return this.db
+      .prepare('SELECT provider, until FROM queue_go_on WHERE queue = ? AND until > ? ORDER BY provider')
+      .all(queue, now.toISOString()) as unknown as GoesOn[];
+  }
+  goesOn(queue: number, provider: Subscription, now: Date): boolean {
+    return this.goingOn(queue, now).some((g) => g.provider === provider);
   }
   /** F-268-T07: marks that the subscription's use cannot be read; true the first time since it last could. */
   markUnread(provider: string, now: Date): boolean {

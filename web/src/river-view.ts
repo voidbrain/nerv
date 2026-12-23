@@ -120,6 +120,7 @@ import {
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
+import { SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
 import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
@@ -305,7 +306,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length || waitForSave() || store.queuesRefused() || phoneStates()) {
+      @if (store.controlsRead() === false || failedControls().length || waitForSave() || store.queuesRefused() || windowLines().length || goOnRefused() || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -338,6 +339,24 @@ function storedFlag(key: string): boolean {
               {{ refused.changed ? t().rvQueuesChanged : t().rvQueuesRefused.replace('{why}', refused.words) }}
               <span bx-alert-actions>
                 <bx-button size="sm" variant="ghost" (pressed)="store.queuesRefused.set(null)">{{ t().rvDismiss }}</bx-button>
+              </span>
+            </bx-alert>
+          }
+          @for (w of windowLines(); track w.provider) {
+            <bx-alert tone="warn" announce="polite" data-testid="rv-window">
+              {{ w.words }}
+              <span bx-alert-actions>
+                @for (b of w.buttons; track b.words) {
+                  <bx-button size="sm" [disabled]="goingOn()" (pressed)="goOn(b.queue, w.provider, b.on)">{{ b.words }}</bx-button>
+                }
+              </span>
+            </bx-alert>
+          }
+          @if (goOnRefused(); as refused) {
+            <bx-alert tone="danger" announce="assertive" data-testid="rv-window-refused">
+              {{ refused }}
+              <span bx-alert-actions>
+                <bx-button size="sm" variant="ghost" (pressed)="goOnRefused.set(null)">{{ t().rvDismiss }}</bx-button>
               </span>
             </bx-alert>
           }
@@ -2196,6 +2215,76 @@ export class RiverView {
     this.saving.set(true);
     await this.store.saveQueues(queues);
     this.saving.set(false);
+    this.readHealthSoon();
+  }
+  /**
+   * F-268-T08: per subscription, the queues held at 90% of its window and those the owner's Go on anyway moves past it,
+   * in one line with one button per queue.
+   */
+  protected readonly windowLines = computed(() => {
+    const t = this.t();
+    const health = [...this.health().values()];
+    return SUBSCRIPTIONS.flatMap((provider) => {
+      const on = health.flatMap((h) => {
+        const g = h.goesOn?.find((x) => x.provider === provider);
+        return g ? [{ queue: h.queue, until: g.until }] : [];
+      });
+      const held = health.flatMap((h) =>
+        h.causes.includes('window') && h.window?.provider === provider && !on.some((x) => x.queue === h.queue)
+          ? [{ queue: h.queue, ...h.window }]
+          : [],
+      );
+      if (!held.length && !on.length) return [];
+      const say = (words: string, queues: readonly { queue: number; until: string }[]) =>
+        words
+          .replace('{queues}', queues.map((q) => this.queueName(q.queue)).join(', '))
+          .replace('{name}', SUBSCRIPTION_NAME[provider])
+          .replace('{time}', this.eta(Date.parse(queues[0]!.until)));
+      const first = held[0];
+      return [
+        {
+          provider,
+          words: [
+            ...(first
+              ? [
+                  say(held.length > 1 ? t.rvWindowMany : t.rvWindow, held)
+                    .replace('{percent}', String(Math.floor(first.percent)))
+                    .replace('{read}', this.eta(Date.parse(first.read))),
+                ]
+              : []),
+            ...(on.length ? [say(on.length > 1 ? t.rvGoesOnMany : t.rvGoesOn, on)] : []),
+          ].join(' '),
+          buttons: [
+            ...held.map(({ queue }) => ({
+              queue,
+              on: true,
+              words: t.rvGoOn.replace('{queue}', this.queueName(queue)),
+            })),
+            ...on.map(({ queue }) => ({
+              queue,
+              on: false,
+              words: t.rvGoOnEnd.replace('{queue}', this.queueName(queue)),
+            })),
+          ],
+        },
+      ];
+    });
+  });
+  protected readonly goingOn = signal(false);
+  protected readonly goOnRefused = signal<string | null>(null);
+  protected async goOn(queue: number, provider: Subscription, on: boolean): Promise<void> {
+    this.goingOn.set(true);
+    this.goOnRefused.set(null);
+    try {
+      await this.session.request('queues/window', { method: 'POST', body: JSON.stringify({ queue, provider, on }) });
+    } catch (e) {
+      this.goOnRefused.set(
+        this.t()
+          .rvGoOnRefused.replace('{queue}', this.queueName(queue))
+          .replace('{why}', e instanceof Error ? e.message : String(e)),
+      );
+    }
+    this.goingOn.set(false);
     this.readHealthSoon();
   }
   /** B-545: the pass that obeys a control goes on after the answer: the queue's health is read as it ends, too. */
