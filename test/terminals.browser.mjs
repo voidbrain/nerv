@@ -159,6 +159,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // decide their contrast: it is measured below.
         const measured = {
           '.xterm-rows': 'measured with textContrast below',
+          '.xterm-accessibility': 'the transparent copy of the rows for screen readers',
           '.bx-wl-title': 'measured with textContrast below',
         };
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe');
@@ -227,6 +228,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           [0, 0, 100, 50],
           [0, 50, 100, 50],
         ];
+        await until(`${windows}[0].style.width === '100%'`, 5000);
         assert.deepEqual(await places(), stacked);
         const kept = () => readTerminalLayout(store.db, 'dashboard');
         for (let i = 0; i < 60 && kept()[1]?.y !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
@@ -277,7 +279,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].getAttribute('aria-selected') === 'true'`,
           10000,
         );
-        await until(`${screen}.includes('ready>')`, 30000);
+        await until(
+          `[...document.querySelectorAll('[data-testid="tm-screen"]')].some((x) => x.checkVisibility() && x.textContent.includes('ready>'))`,
+          30000,
+        );
         assert.ok(
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
