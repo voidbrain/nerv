@@ -158,13 +158,8 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import {
-  readAllowances,
-  recordsWorkUsage,
-  silentSources,
-  workUsageStore,
-  type ApiCreditGrant,
-} from './usage-allowance.ts';
+import { recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -1878,11 +1873,7 @@ export class Store {
     };
   }
   private silentUsageSources() {
-    try {
-      return silentSources(readAllowances(workUsageStore()), this.runnerLastStarts(), Date.now());
-    } catch {
-      return [];
-    }
+    return silentSources(allowanceReadings(this.home), this.runnerLastStarts(), Date.now());
   }
   /** F-188-T01: this base's coordinator epoch and fence and the newest epoch in the registry, where a state exists. */
   private coordinatorDoctor() {
@@ -2182,6 +2173,10 @@ export class Store {
   /** B-512-T01: the newest Codex queue job's usage-limit failure, for /api/usage. */
   codexLimitHit() {
     return codexLimitHit(this.db);
+  }
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage() {
+    return readAgyUsage(this.home);
   }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
