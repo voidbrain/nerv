@@ -284,9 +284,12 @@ export class TerminalsPanel {
   protected name(folder: string): string {
     return folder === 'home' ? this.t().tmHome : (this.list()?.folders.find((f) => f.id === folder)?.label ?? folder);
   }
+  /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". */
   protected title(w: SavedWindow): string {
     const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
-    return `${agent ?? this.t().tmOne} · ${this.name(w.folder)}`;
+    const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent);
+    const n = same.findIndex((x) => x.id === w.id) + 1;
+    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${this.name(w.folder)}`;
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {

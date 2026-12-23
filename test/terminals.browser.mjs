@@ -25,6 +25,7 @@ const WORDS = {
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
     titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
+    second: 'Terminal 2 · Home folder',
     count: '2 of 8 terminals',
     open: 'open',
     closed: 'closed',
@@ -38,6 +39,7 @@ const WORDS = {
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     ended: 'Il terminale è finito. Codice di uscita: 0',
     titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
+    second: 'Terminale 2 · Cartella personale',
     count: '2 di 8 terminali',
     open: 'aperto',
     closed: 'chiuso',
@@ -317,6 +319,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-open');
         await until(`!${shown}`, 5000);
         await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 3`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].textContent.trim()`),
+          words.second,
+          'two terminals in one folder have two names',
+        );
         await until(
           `document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].getAttribute('aria-selected') === 'true'`,
           10000,
@@ -372,6 +379,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await new Promise((done) => setTimeout(done, 50));
         assert.deepEqual(usedCommands(store.db), [line]);
         assert.equal(await start(5), line + '\r', 'from the second time it starts by itself');
+        assert.ok((await titles()).includes('Codex 2 · relay · fix-1'));
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
