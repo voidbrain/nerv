@@ -202,7 +202,8 @@ export interface InboxEntry {
   /** B-149: when the owner first saw it in the app; null until then. */
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'brief_inbox' | 'approval' | 'alert' | 'alert_inbox' | 'coding_job';
-  approval?: { id: string; expires: string; pending: boolean };
+  /** `tool`, F-130-T33: in the history only, so that Home names the card; no channel sends it. */
+  approval?: { id: string; expires: string; pending: boolean; tool?: string };
   /** F-173-T04: who acted, for a line a coding job wrote. */
   actor?: Actor;
   /** B-450: what a coding job came to, for its Telegram notice. */

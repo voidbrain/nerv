@@ -173,7 +173,7 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
     const facts = store.ledger.openSortie('owner', 'Neutral facts', 'trusted');
     for (const text of ['Ada likes tea', 'Ada reads maps'])
       store.runAction(facts, { tool: 'memory.remember', args: { text }, stage: 'prototype' });
-    const errand = store.ledger.openSortie('owner', 'Neutral errand', 'trusted');
+    const errand = store.ledger.openSortie('misato', 'Neutral errand', 'trusted');
     store.runAction(errand, {
       tool: 'reminders.add',
       args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
@@ -187,7 +187,10 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       );
       assert.match(cards[0], /Remember these facts.*Ada likes tea.*Ada reads maps/);
       assert.match(cards[1], /Add a reminder.*Title: Neutral reminder.*When: Thursday, 1 January 2099 at 09:00/);
-      assert.match(cards[1], /Nothing happens until you decide\. Expires in \d+ min\./);
+      assert.match(cards[1], /You asked for it in the chat\. Nothing happens until you decide\. Expires in \d+ min\./);
+      assert.doesNotMatch(cards.join(' '), /Sync Ratio/, 'the ratio stays on the Dashboard');
+      // The message about a card names it, and follows the decision.
+      await until(`${INBOX}[0] === 'Add a reminder: waits for your yes'`);
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(axeRun('nerv-home')), NO_FINDINGS, 'axe with cards');
       await evaluate(press('[data-card]:nth-of-type(2) .approve'));
@@ -197,6 +200,7 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
         ['Neutral reminder'],
         'the service ran it once',
       );
+      await until(`${INBOX}.includes('Add a reminder: asked for your yes')`);
       await evaluate(press('[data-card] .reject'));
       await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 0`);
       assert.equal((await store.approvals(20)).length, 0);

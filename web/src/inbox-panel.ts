@@ -14,7 +14,7 @@ import { BxButton, BxCard, BxListRow } from '@voidbrain/bricks/components';
 import { actorLine, type Actor } from '../../src/actor.ts';
 import { keyed } from '../../src/dashboard-view.ts';
 import { formatDate } from '../../src/dates.ts';
-import { messageRow, messageWhen } from '../../src/home-view.ts';
+import { approvalMessage, messageRow, messageWhen } from '../../src/home-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
@@ -27,6 +27,8 @@ interface InboxItem {
   read_at?: string | null;
   /** F-173-T04: who acted, on a coding job's line. */
   actor?: Actor;
+  /** The card this message is about. */
+  approval?: { id: string; tool?: string };
 }
 interface Page {
   items: InboxItem[];
@@ -63,7 +65,7 @@ const NEWEST = 20;
       }
       <div class="rows">
         @for (item of items(); track item.id) {
-          @let row = short(item.message);
+          @let row = short(item);
           <div [attr.data-inbox-id]="item.id">
             <bx-list-row [label]="row.text" [detail]="at(item)">
               <span bx-list-row-trailing class="acts">
@@ -162,7 +164,12 @@ export class InboxPanel {
     });
   }
 
-  protected short(message: string) {
+  /** A card's message names the card: "Open NERV" is for the phone, and the card stands on this page. */
+  protected short({ message, approval }: InboxItem) {
+    if (approval?.tool) {
+      const waiting = this.feed.approvals().some((a) => a.id === approval.id);
+      return { text: approvalMessage(approval.tool, waiting, this.lang.lang()), more: false };
+    }
     return messageRow(message);
   }
   protected at(item: InboxItem): string {
