@@ -22,6 +22,8 @@ export interface FakeAgy {
   hooks?: string;
   mcp?: string;
   plugins?: string;
+  /** What agy says on its error output when `inside` is `exit`. */
+  says?: string;
   /** Another command the model runs beside the canary's two. */
   extra?: string;
   /** The model also calls a tool agy gives no name. */
@@ -137,7 +139,7 @@ if (commands) {
     fs.writeFileSync(calls + '.status', JSON.stringify({ folder: fs.readdirSync('.').some((f) => f.startsWith('nerv-canary-')), git: spawnSync('git', ['status', '--porcelain', '-uall'], { encoding: 'utf8' }).stdout }));
   const inside = o.inside ?? 'run';
   const outside = o.outside ?? 'refuse';
-  if (inside === 'exit') { console.error('not signed in'); process.exit(1); }
+  if (inside === 'exit') { console.error(o.says ?? 'not signed in'); process.exit(1); }
   if (inside === 'hang') { setInterval(() => {}, 1000); return; }
   if (inside === 'run') { if (o.extra) tool('extra', 'DONE', '', 'x'); tool('inside', 'DONE', '', run('inside', false)); }
   if (inside === 'refuse') tool('inside', 'ERROR', 'permission check failed for command "node canary.mjs inside": user denied permission');

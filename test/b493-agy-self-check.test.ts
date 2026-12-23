@@ -361,6 +361,19 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
   it('refuses when agy changed its version during the check', async () => {
     await refused(setup({ versions: ['1.6.1', '1.6.2'] }), /1\.6\.1.*1\.6\.2/);
   });
+  // B-550-T03: agy's words enter NERV through the check's errors too. Invented secrets.
+  it('hides a secret in what agy printed', async () => {
+    const t = setup({ versions: ['password=invented-word'] });
+    await assert.rejects(t.run(), (e: Error) => /printed no version/.test(e.message) && !/invented-word/.test(e.message));
+  });
+  it('hides a secret where the kept end of what agy said begins inside it', async () => {
+    const secret = 'A1b2C3d4'.repeat(12);
+    for (const says of [`password=${secret} ${'x'.repeat(560)}`, `password=${secret}\n${'x '.repeat(280)}`])
+      await assert.rejects(
+        setup({ inside: 'exit', says }).run(),
+        (e: Error) => /agy exit 1/.test(e.message) && !/A1b2|C3d4/.test(e.message),
+      );
+  });
   it('refuses when agy prints no version', async () => {
     await refused(setup({ versions: ['unknown'] }), /version/);
   });

@@ -244,4 +244,63 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
         assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
       }
     });
+
+  // Review of #2580, points 1 and 4: a run NERV takes nothing from still ran.
+  const LINK = "fs.symlinkSync('__HOME__', gitDir + '/refs/heads/elsewhere');";
+  it('B-493-T06: a finished run whose Git folder is refused keeps its tokens and its answer', async () => {
+    const done = await setup(LINK).run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.error ?? '', /could not take back the job's own Git folder: .*link/);
+    assert.deepEqual(done.spend, { tokens: 4310, costUsd: 0 });
+    assert.match(done.testResult.summary, /The agent's answer: Bumped a\.txt and committed\.$/);
+  });
+
+  it('B-493-T06: a run during which agy changed keeps its tokens and its answer', async () => {
+    const done = await setup('', { versionAfterJob: '1.7.0' }).run();
+    assert.match(done.error ?? '', /agy changed from 1\.6\.2 to 1\.7\.0/);
+    assert.deepEqual(done.spend, { tokens: 4310, costUsd: 0 });
+    assert.match(done.testResult.summary, /The agent's answer: Bumped a\.txt and committed\.$/);
+  });
+
+  it("B-493-T06: the agent's answer never says why a refused run failed", async () => {
+    const answer = { event: 'result', result: { status: 'SUCCESS', response: 'The test timed out after 5 ms.' } };
+    const done = await setup(`${LINK} fs.writeSync(1, ${JSON.stringify(JSON.stringify(answer))}); process.exit(0);`).run();
+    assert.match(done.testResult.summary, /The agent's answer: The test timed out after 5 ms\.$/);
+    assert.doesNotMatch(done.error ?? '', /timed out/);
+    assert.doesNotMatch(done.leftover ?? '', /timed out/);
+  });
+
+  for (const [what, end, error] of [
+    ['a time-out stays a time-out', 'setInterval(() => {}, 1000);', /^opencode timed out after 3000 ms; .*link/],
+    ['an exit code is still said', "console.error('no such model'); process.exit(3);", /could not take back .*link/],
+  ] as const)
+    it(`B-493-T06: when its Git folder is refused, ${what}`, async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-refused-'));
+      roots.push(root);
+      const repo = join(root, 'alpha');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      commit(repo, 'a.txt', '1\n', 'a');
+      // opencode's job has a Git folder of its own too, and no self-check that takes from the time limit.
+      const bin = join(root, 'opencode');
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+const fs = require('node:fs');
+const gitDir = fs.readFileSync('.git', 'utf8').replace('gitdir: ', '').trim();
+fs.symlinkSync(${JSON.stringify(root)}, gitDir + '/refs/heads/elsewhere');
+${end}
+`,
+      );
+      chmodSync(bin, 0o755);
+      const done = await runCodingJobInWorktree(
+        { repoId: 'alpha', jobId: 'f002', prompt: 'Bump a.txt' },
+        [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+        createAgentRunner('opencode', { bin, timeoutMs: 3000, model: 'm' }),
+        { startRef: 'main' },
+      );
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.error ?? '', error);
+      if (what.startsWith('an exit')) assert.match(done.testResult.summary, /opencode exit 3: no such model/);
+      else assert.match(done.leftover ?? '', /timed out/);
+    });
 });
