@@ -205,6 +205,7 @@ function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined
     return { cause: limited && !limited.startsWith(NEEDS_ATTENTION) ? 'session-resume' : 'quota', resetAt };
   }
   if (res.status === 'cancelled') return { cause: 'cancelled' };
+  if (res.reachedLimit) return { cause: 'use-limit' };
   if (res.status === 'failed') return { cause: classifyRunFailure(agent, res.error ?? '').cause };
   return {};
 }

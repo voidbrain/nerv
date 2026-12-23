@@ -1,11 +1,13 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BxStat } from '@voidbrain/bricks/components';
 import type { CodingRun, CodingRunsPage } from '../../src/coding-job-history.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
+import { jobAbout } from '../../src/job-panel.ts';
 import { jobFacts, jobOffers, prWords, resultOf } from '../../src/job-page.ts';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
 import { Panel } from './ui.ts';
@@ -167,6 +169,9 @@ export class JobPage {
   });
 
   constructor() {
+    // F-250-T01: this job is what the chat with Misato is about.
+    const chat = inject(MisatoChat);
+    effect(() => chat.item.set(jobAbout(this.kept())));
     queueMicrotask(() => void this.read());
     const timer = setInterval(() => void this.read(), EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

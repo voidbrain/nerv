@@ -153,6 +153,7 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
             outsideUpdaterDeps({
               host,
               git: lifecycleGit,
+              language,
               // F-226: while it drains, the Health page shows which coding jobs the update waits for.
               onDrainWait: (wait) => {
                 markUpdaterStep(dataHome(), drainingLine(wait, 'update', language));

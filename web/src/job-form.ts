@@ -44,7 +44,7 @@ import { Session } from './session.ts';
           <bx-tabs [tablistOnly]="true" [label]="t().jfWhat" [tabs]="kinds()" [(selected)]="kind" />
           @if (kind() === 'step') {
             <bx-form-field [label]="t().jfStep" [hint]="t().jfStepHint">
-              <bx-input data-testid="jf-step" placeholder="F-001-T02" [(value)]="step" />
+              <bx-input data-testid="jf-step" placeholder="F-…-T…" [(value)]="step" />
             </bx-form-field>
           } @else {
             <bx-form-field [label]="t().jfTask" [hint]="t().jfTaskHint">
@@ -135,7 +135,10 @@ export class JobForm {
   }));
   protected readonly projectOptions = computed<SelectOption[]>(() => [
     { value: '', label: this.t().jfChoose },
-    ...this.projects().map((p) => ({ value: p, label: [this.icons().get(p), projectName(p)].filter(Boolean).join(' ') })),
+    ...this.projects().map((p) => ({
+      value: p,
+      label: [this.icons().get(p), projectName(p)].filter(Boolean).join(' '),
+    })),
   ]);
   protected readonly models = computed<SelectOption[]>(() =>
     runnerModels(this.agent()).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),

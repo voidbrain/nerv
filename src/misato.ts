@@ -1,3 +1,4 @@
+import { MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
 import type { AppliedSkill } from './skills.ts';
@@ -10,7 +11,6 @@ export { parseReminderRequest, reconcileReminderArgs, type ParsedReminderRequest
  * proposes goes through the per-action gate, which may grant, reject (back to Misato) or ask the owner.
  */
 export const MAX_STEPS = 6;
-const MAX_REQUEST_CHARS = 4000;
 const MAX_HISTORY_CHARS = 8000;
 export const MAX_REPLY_CHARS = 4000;
 export interface ToolDoc {
@@ -363,7 +363,7 @@ export function consultantAsk(
   ].join('\n');
   return {
     prompt: JSON.stringify({
-      request: request.slice(0, MAX_REQUEST_CHARS),
+      request: request.slice(0, MAX_WITH_PAGE),
       ...(previousAdvice ? { previousAdvice } : {}),
       ...(tools.length
         ? { tools: tools.slice(0, 80).map((t) => ({ name: t.name, about: t.about.slice(0, 200) })) }
@@ -675,7 +675,7 @@ export function misatoAsk(input: StepInput, preferredRoute: RouteName): Ask {
     ...(input.clarification ? { clarification: true } : {}),
     ...(originalRequest ? { originalRequest } : {}),
     ...(pendingQuestion ? { pendingQuestion } : {}),
-    request: input.request.slice(0, MAX_REQUEST_CHARS),
+    request: input.request.slice(0, MAX_WITH_PAGE),
     steps,
   });
   const sys = system(

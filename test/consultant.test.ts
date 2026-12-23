@@ -5,15 +5,42 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consultantAsk, filterConsultantInput, misatoAsk, parseAdvice } from '../src/misato.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-/** A fake local model: the consultant gives `advice`, Casper approves, Misato follows its script; every Misato prompt is kept. */
+/**
+ * A fake local model: the consultant gives `advice`, Casper approves, Misato follows its script; every Misato prompt is
+ * kept. B-572: its port may have belonged to another test's server whose clients still call it, so this test's own
+ * requests carry a path of their own; a stranger is refused and named, and a request of ours without a chat fails `close`.
+ */
 async function fake(advice: string, script: string[]) {
-  const asked = { consultant: 0, consultantPrompts: [] as string[], misato: [] as string[], systems: [] as string[] };
+  const asked = {
+    consultant: 0,
+    consultantPrompts: [] as string[],
+    misato: [] as string[],
+    systems: [] as string[],
+    strangers: [] as string[],
+  };
+  const unexpected: string[] = [];
   const s = createServer((req, res) => {
     let raw = '';
     req
       .on('data', (c) => (raw += c))
       .on('end', () => {
+        if (req.url !== '/nerv-test/v1/chat/completions') {
+          let keys = 'no JSON';
+          try {
+            keys = Object.keys(JSON.parse(raw) as object).join(',');
+          } catch {
+            // no body
+          }
+          const what = `${req.method} ${req.url} [${keys}]`;
+          if (req.url?.startsWith('/nerv-test/')) unexpected.push(what);
+          else {
+            asked.strangers.push(what);
+            console.error(`The fake model was asked by a stranger: ${what}`);
+          }
+          return void res.writeHead(404).end();
+        }
         const r = JSON.parse(raw) as { model: string; messages: { content: string }[] };
         const sys = r.messages[0]!.content;
         let out: string;
@@ -33,15 +60,28 @@ async function fake(advice: string, script: string[]) {
   });
   await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
   return {
-    url: `http://127.0.0.1:${(s.address() as { port: number }).port}/v1`,
+    url: `http://127.0.0.1:${(s.address() as { port: number }).port}/nerv-test/v1`,
     asked,
-    close: () =>
-      new Promise<void>((d) => {
+    close: async () => {
+      await new Promise<void>((d) => {
         s.close(() => d());
         s.closeAllConnections();
-      }),
+      });
+      assert.deepEqual(unexpected, [], 'this test asked its model for something other than a chat');
+    },
   };
 }
+test('B-572: a request that is not of this test is refused and named, and one of its own that asks no chat fails it', async () => {
+  const f = await fake('none', []);
+  const { origin } = new URL(f.url);
+  const post = (url: string) =>
+    fetch(url, { method: 'POST', body: '{"jsonrpc":"2.0"}', headers: { 'content-type': 'application/json' } });
+  assert.equal((await post(`${origin}/mcp`)).status, 404);
+  assert.equal((await fetch(`${origin}/api/ps`)).status, 404);
+  assert.deepEqual(f.asked.strangers, ['POST /mcp [jsonrpc]', 'GET /api/ps [no JSON]']);
+  assert.equal((await post(f.url.replace('/v1', '/api/show'))).status, 404);
+  await assert.rejects(f.close(), /POST \/nerv-test\/api\/show \[jsonrpc\]/);
+});
 async function runtimeWith(url: string, consultant: boolean, scrolls?: object) {
   const { Runtime } = await import('../src/runtime.ts');
   const home = mkdtempSync(join(tmpdir(), 'nerv-consult-'));
@@ -223,7 +263,7 @@ test(
     await r.ready();
     r.setBaseKey(k1);
     const issued = new Date().toISOString();
-    await r.kaji.add([
+    await enrolBases(r, [
       signRecord(root.privateKey, {
         kind: 'enrol',
         serial: 1,

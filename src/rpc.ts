@@ -102,6 +102,7 @@ export const communicationGraph = [
       'usage.finish',
       'usage.page',
       'usage.cloudSpend',
+      'orchestration.modelReply',
       'coding.modelLeases',
       'coding.list',
       'coding.runs',
@@ -136,6 +137,7 @@ export const communicationGraph = [
       'push.status',
       'deliveries.record',
       'deliveries.state',
+      'deliveries.unread',
       'deliveries.fallback',
       'push.opened',
       'inbox.read',
@@ -149,6 +151,7 @@ export const communicationGraph = [
       'inbox.page',
       'approvals.pending',
       'approvals.pendingIds',
+      'approvals.hold',
       'approvals.expired',
       'approvals.decide',
       'events.page',
@@ -163,6 +166,7 @@ export const communicationGraph = [
       'sorties.timings',
       'sorties.explain',
       'sorties.spear',
+      'sorties.retry',
       'sorties.open',
       'sorties.finish',
       'sorties.remoteResults',
@@ -225,8 +229,11 @@ export const communicationGraph = [
       'misato.step',
       'consultant.advise',
       'models.reload',
+      'models.discover',
       'model.warm',
       'instrumentality.digest',
+      'orchestration.turn',
+      'orchestration.abort',
     ],
   },
 ] as const;
@@ -245,9 +252,15 @@ const error = (id: string | number | null, code: number, message: string): RpcRe
   id,
   error: { code, message },
 });
-/** Sent by a child process once it handles requests; the coordinator sends nothing before it (B-007). */
 /** Why a model call was stopped: the model took too long. */
 export const SLOW = 'slow';
+/** F-216-T13: a model call its caller follows: told when the model begins, after its turn came, and stopped by `signal`. */
+export interface ModelCall {
+  /** Aborted with `SLOW` when the model took too long, which counts against its route; else its caller wants no more. */
+  signal: AbortSignal;
+  began(): void;
+}
+/** Sent by a child process once it handles requests; the coordinator sends nothing before it (B-007). */
 export const READY = { nerv: 'ready' } as const;
 /** B-126-T02: sent by a child before each start-up step, so a coordinator that waited in vain can say where it stopped. */
 export const startupStep = (step: string) => ({ nerv: 'starting', step }) as const;

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-580",
+  "kind": "bug",
+  "title": "The checks chosen for a change never name the start-up tables test",
+  "priority": "P3",
+  "opened": "2026-12-23",
+  "reviewed": "2026-12-23"
+}

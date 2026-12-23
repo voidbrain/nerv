@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-576-T01",
+  "parent": "B-576",
+  "title": "The refusals of an approval that NERV knows are said in English and Italian (failing test through the runtime first)",
+  "goal": "The owner knows why NERV did nothing with an approval, and where to look",
+  "status": "implemented",
+  "acceptance": [
+    "Each of these answers says why NERV did nothing with it and where to look, in English and Italian, through the real processes; an unexpected error stays hidden",
+    "2026-12-23, failing test first (test/approval-refusals.test.ts, through the real processes): an approval that expired, was withdrawn or was already used, an unknown card, and a base that is not the active main base say that NERV did nothing with this answer, and where to look; a lane or queue card outside Telegram says where to approve it",
+    "2026-12-23, after the review of 374e93bf8: none of them says that nothing ran, because NERV cannot prove it: the first tap may have run the action before the base lost its lease; a queue's push goes on under a new approval after a restart; a database restored from an older copy, or a standby promoted from a copy taken between the approval and its use, does not know that the action ran"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/ledger-approvals.ts",
+    "src/store-sorties.ts",
+    "src/store.ts",
+    "test/approval-refusals.test.ts",
+    "test/queue-standing-grant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2499,
+      "train": 2512,
+      "commit": "d7275e41961105b551a65aebb61d00fd04f3f9eb"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2499,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

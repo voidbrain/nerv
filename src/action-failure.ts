@@ -146,6 +146,20 @@ const KINDS: readonly { test: RegExp; failure: ActionFailure }[] = [
       },
     },
   },
+  {
+    // B-536-T02: unrunText's words (src/unrun-approval.ts).
+    test: /^(You approved “.*”, but NERV stopped|Hai approvato “.*”, ma NERV si è fermato)/s,
+    failure: {
+      en: {
+        reason: 'NERV stopped and has no record that it ran.',
+        next: 'Look at the latest requests for the same work and check whether it is already done, then ask again if you still want it.',
+      },
+      it: {
+        reason: 'NERV si è fermato e non gli risulta che sia partito.',
+        next: 'Guarda le ultime richieste per lo stesso lavoro e controlla se è già stato fatto, poi chiedilo di nuovo se serve ancora.',
+      },
+    },
+  },
 ];
 
 const OTHER: ActionFailure = {
@@ -162,6 +176,22 @@ const OTHER: ActionFailure = {
 /** B-424: the explanation of a known kind of executor error, or null when only the raw text says what happened. */
 export function knownActionFailure(error: string): ActionFailure | null {
   return KINDS.find((k) => k.test.test(error))?.failure ?? null;
+}
+
+/** F-216-T11: why a press started no coding job. A press has no card, so an unknown reason never says to approve again. */
+export function pressFailure(error: string): ActionFailure {
+  return (
+    knownActionFailure(error) ?? {
+      en: {
+        reason: 'NERV could not start this job.',
+        next: 'Look in the jobs list that it is not running, then start it again.',
+      },
+      it: {
+        reason: 'NERV non è riuscito ad avviare questo lavoro.',
+        next: 'Guarda nell’elenco dei lavori che non sia in corso, poi avvialo di nuovo.',
+      },
+    }
+  );
 }
 
 /** The owner-facing explanation of an executor error. */

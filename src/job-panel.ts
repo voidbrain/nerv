@@ -165,6 +165,10 @@ export const shortCount = (n: number): string => (n < 1000 ? String(n) : `${Math
 export const tokenCount = (n: number, language: DateLanguage): string =>
   `${shortCount(n)} ${WORDS[language].tokens(n)}`;
 
+/** F-250-T01: how the chat with Misato names a job: its step, or the job itself. */
+export const jobAbout = (job: CodingJobSummary | null | undefined): string =>
+  job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '';
+
 /** The header's lines: who runs it and since when; then what it bills, with the count once it is known. */
 export function jobLines(
   job: CodingJobSummary,
@@ -266,6 +270,14 @@ export function timelineWords(language: DateLanguage) {
         .filter(Boolean)
         .join(', '),
   };
+}
+
+/**
+ * The open job that Misato's chat is about: the one the owner opened last, `chosen` in the order they did. With none of
+ * those open, the first that opened by itself: the newest at page load, and one that starts later does not take over.
+ */
+export function jobInFocus(open: readonly string[], chosen: readonly string[]): string | undefined {
+  return chosen.filter((id) => open.includes(id)).at(-1) ?? open[0];
 }
 
 /** Running jobs followed at once: each holds one of the few connections a browser opens to a server. */

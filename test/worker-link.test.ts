@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { signedHeaders } from '../src/kaji-auth.ts';
 import { fixture, item, keys, until } from './fixtures/worker-link.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 test(
   'F-014: actual outbound WebSocket, signed identities, destination gate, lost result and reconnect replay one effect',
   { timeout: 30000 },
@@ -138,7 +139,7 @@ test(
       }
       await f.start();
       const revoke = f.record({ kind: 'revoke', baseId: 'NERV-02', publicKey: f.b.publicKey });
-      await Promise.all([f.ra.kaji.add([revoke]), f.rb.kaji.add([revoke])]);
+      await Promise.all([enrolBases(f.ra, [revoke]), enrolBases(f.rb, [revoke])]);
       await assert.rejects(f.main.run('NERV-02', item(5), 2000));
       await until(() => !f.main.connected('NERV-02'));
       assert.equal((await f.rb.list()).length, 0);
@@ -224,7 +225,7 @@ test(
       await f.start();
       const result = f.main.run('NERV-02', item(13), 5000).catch((e) => e);
       await until(() => entered);
-      await f.rb.kaji.add([f.record({ kind: 'revoke', baseId: 'NERV-02', publicKey: f.b.publicKey })]);
+      await enrolBases(f.rb, [f.record({ kind: 'revoke', baseId: 'NERV-02', publicKey: f.b.publicKey })]);
       release();
       await until(() => finished);
       await result;
@@ -289,7 +290,7 @@ test(
       const request = f.main.run('NERV-02', item(16), 5000).catch((e) => e);
       await until(() => entered);
       const replacement = keys();
-      await f.rb.kaji.add([
+      await enrolBases(f.rb, [
         f.record({
           kind: 'enrol',
           baseId: 'NERV-01',
@@ -344,7 +345,7 @@ test(
       await f.start();
       assert.equal(((await f.main.run('NERV-02', item(30), 5000)) as { outcome: string }).outcome, 'grant');
       const c = keys();
-      await f.rb.kaji.add([
+      await enrolBases(f.rb, [
         f.record({ kind: 'enrol', baseId: 'NERV-03', name: 'Relay', publicKey: c.publicKey, address: '127.0.0.1:1' }),
         f.record({ kind: 'main', baseId: 'NERV-03', coordinatorEpoch: 2 }),
       ]);

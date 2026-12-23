@@ -443,14 +443,20 @@ export class QueueGrants {
     return claim;
   }
 
+  /** B-516-T05: takes back the claim of a job that never began: its repository was held. */
+  dropClaim(claim: string): void {
+    this.db.prepare("DELETE FROM queue_jobs WHERE job_id = ? AND state = 'running'").run(claim);
+  }
+
   setJobId(claim: string, jobId: string): void {
     this.db.prepare('UPDATE queue_jobs SET job_id = ? WHERE job_id = ?').run(jobId, claim);
   }
 
   /** A running job ends (the nervous process's job-end callback, or a start that threw). */
   endJob(jobId: string, state: 'ended' | 'failed', reason: string | null, now = new Date(), end: JobEnd = {}): void {
-    // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it.
-    if (end.cause === 'test-first' || end.cause === 'fix-missing')
+    // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it
+    // (B-582: or leaves it out).
+    if (end.cause === 'test-first' || end.cause === 'fix-missing' || end.cause === 'use-limit')
       this.db
         .prepare(
           "UPDATE queue_steps SET state = 'open', pr = NULL, note = NULL, updated = ? WHERE state = 'done' AND (queue, batch, step) IN " +

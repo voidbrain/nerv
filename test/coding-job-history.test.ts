@@ -366,9 +366,29 @@ describe('F-216-T08: one row a run, with what it came to', () => {
       const jobId = await s.ran();
       const [run] = (await runsOf(s.store)).runs;
       assert.equal(run!.detail, 'It broke.');
-      const where = `(branch coding/${jobId}, worktree ${odd}.worktrees/job-`;
+      const where = `(branch coding/${jobId}, worktree ${join(`${odd}.worktrees`, 'job-')}`;
       assert.ok(run!.leftover!.startsWith(`The work in progress is committed as "WIP: job failed" ${where}`));
       assert.ok(run!.leftover!.endsWith('); nothing was pushed.'), run!.leftover);
+    } finally {
+      s.store.close();
+    }
+  });
+
+  it('a job stopped by its own use limit has failed, and what NERV did with its work is a text of its own', async () => {
+    const said = 'Stopped: it reached its limit of $3.00 (used $3.01).';
+    const s = open(newDb(), async (w) => {
+      writeFileSync(join(w, 'half.txt'), 'x\n');
+      return { testPassed: false, testSummary: said, tokens: 20_429, costUsd: 3.01, reachedLimit: true };
+    });
+    try {
+      const jobId = await s.ran();
+      const [run] = (await runsOf(s.store)).runs;
+      assert.deepEqual([run!.result, run!.detail, run!.filesChanged], ['failed', said, 1]);
+      assert.ok(
+        run!.leftover!.startsWith(
+          `The work in progress is committed as "WIP: job reached its limit" (branch coding/${jobId}`,
+        ),
+      );
     } finally {
       s.store.close();
     }

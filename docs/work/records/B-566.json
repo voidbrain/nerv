@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-566",
+  "kind": "bug",
+  "title": "README names the pages, coding queues, lander, printing and update command that are on main",
+  "priority": "P3",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

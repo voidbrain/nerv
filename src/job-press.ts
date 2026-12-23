@@ -60,7 +60,7 @@ export function readJobPress(body: Record<string, unknown>, from: JobPress['from
   const { repoId, agent, model, stepId, task } = fields(ask.start, ['repoId', 'agent'], ['model', 'stepId', 'task']);
   if (!isCodingAgent(agent!)) throw new Error('This agent does no coding jobs.');
   if ((stepId === undefined) === (task === undefined)) throw new Error('A job needs a step or a task, one of them.');
-  if (stepId !== undefined && !STEP.test(stepId)) throw new Error('A step looks like F-001-T02.');
+  if (stepId !== undefined && !STEP.test(stepId)) throw new Error('The step must be a backlog step ID.');
   const base = { repoId: repoId!, agent, ...(model ? { model } : {}) };
   return { press, from, start: stepId !== undefined ? { ...base, stepId } : { ...base, task: task! } };
 }

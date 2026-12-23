@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-564-T02",
+  "parent": "B-564",
+  "title": "Failing test first: the end of a coding job runs its git calls without blocking the event loop",
+  "goal": "Failing test first: the end of a coding job runs its git calls without blocking the event loop",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first with the asking git of test/coding-job-event-loop.test.ts, over a whole job: the four git calls after the agent ends (summarizeWorktreeDiff in src/coding-job.ts: two git config reads, git diff --stat, git status --short) still run synchronously, found by a trace on 2026-12-22. They become child processes the event loop does not wait for; the job's result is unchanged.",
+    "The lookup of /home/linuxbrew/.linuxbrew/bin in gitCommandEnv holds the loop 16 to 81 ms on macOS, at about a dozen git calls per job start: it is asked once per process, or only on Linux."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "test/coding-job-event-loop.test.ts",
+    "docs/work/tasks/B-564-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

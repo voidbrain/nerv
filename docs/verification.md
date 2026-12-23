@@ -2,7 +2,7 @@
 
 NERV adopts the shared [verification policy](agents/verification.md) from harness v4.1.0. `.harness.json` owns its risk paths and test groups; `tools/verification.mjs` is copied unchanged. The NERV adapters report CI outputs and run selected Node regression files. No tool launches real-model evaluation automatically.
 
-At job start, run `npm run check:freshness` and `npm run verification:plan` with GitHub access. Inspect the reasons and changed joins. Run applicable fast backlog/roadmap/queue/integration/rule/maintenance/convention checks and selected regressions. Reconcile the plan after edits. Unknown paths and missing verified history request full work. Do not repeat a successful broad local suite at an unchanged revision before CI; after a narrow fix, rerun its affected tests and use final CI for the full result.
+At job start, run `npm run check:freshness` and `npm run verification:plan` with GitHub access. Inspect the reasons and changed joins. Run applicable fast backlog/queue/integration/rule/maintenance/convention checks and selected regressions. Reconcile the plan after edits. Unknown paths and missing verified history request full work. Do not repeat a successful broad local suite at an unchanged revision before CI; after a narrow fix, rerun its affected tests and use final CI for the full result.
 
 | Change | Default application work with current full evidence |
 |---|---|
@@ -12,6 +12,8 @@ At job start, run `npm run check:freshness` and `npm run verification:plan` with
 | CLI/service or process integration | Node regressions, build, headless lifecycle and Windows service integration |
 | Native companion | Node pairing/protocol regressions plus Swift/TLS fixture and ad-hoc package build |
 | Authentication, persistence, grants, worker protocol, shared contracts, dependencies, policy/workflow/planner or unknown path | Complete deterministic CI |
+
+The `startup` group (B-580) covers what the nervous process opens at start, with `test/startup-tables.test.ts`. A module the Store opens at start belongs in it only when it is already in another group or in the risk list (today `src/model-usage.ts`). `src/lanes.ts`, `src/store-sorties.ts` and the others stay in no group on purpose: an unmapped source asks for the full suite, a mapped one only for its group's tests.
 
 Risk mappings deliberately stay conservative. A shared runtime change usually requires full CI; optimization still avoids duplicate push workflows, repeated local full/evaluation runs and unrelated stress/model campaigns. Add or widen groups when a changed join cannot be established. Test-only changes run the changed test plus mapped join tests; deletion without remaining regressions fails explicitly.
 

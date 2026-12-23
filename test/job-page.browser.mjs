@@ -308,7 +308,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           if (wide) {
             // Each starts at once on the owner's press (no card), says so while it is sent, and says a refusal in words.
             const note = text('[data-testid="cj-act-note"]');
-            const goes = async (/** @type {string} */ button, /** @type {any[]} */ what) => {
+            const goes = async (/** @type {string} */ button, /** @type {object} */ what) => {
               await evaluate(`document.querySelector('[data-testid="${button}"] button').click()`);
               await until(`${note} === ${JSON.stringify(W.sending)}`, 10000);
               assert.equal(await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`), true);
@@ -361,7 +361,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             evaluate(`history.pushState(null, '', '/coding/jobs/${id}'), dispatchEvent(new PopStateEvent('popstate'))`);
           await within(done);
           await until(`${text(`${came} .detail`)} === ${JSON.stringify(DONE)}`, 20000);
-          assert.equal(await evaluate(text('nerv-job-panel .title')), '𖣂 NERV F-900-T02');
+          // The project's icon is read after the job.
+          await until(`${text('nerv-job-panel .title')} === '𖣂 NERV F-900-T02'`, 10000);
 
           await open('job-01d01d00');
           await until(`${text(came)}.includes(${JSON.stringify(W.older)})`, 30000);

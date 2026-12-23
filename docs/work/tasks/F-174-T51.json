@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "F-174-T51",
+  "parent": "F-174",
+  "title": "Reopen a window that ran an agent: offer to continue the same conversation, and warn before an update ends a working agent",
+  "goal": "After a restart or an update of NERV the owner goes on with the agent where he left it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"will agents / panels keep memory / context if i change page or close and reopen browser?\" Changing the page or the browser is covered (docs/decisions/web-terminals.md section 2: the terminals run on, and a reload redraws the last 256 KB). A service restart or `nerv update` ends every terminal, and Reopen only opens the same folder. This step adds the conversation",
+    "A failing test first. Reopen on a window that ran an agent offers \"Continue the conversation\" and \"Start new\". Nothing continues by itself: only the owner's press starts it, in the same folder; a folder that is gone is said, and nothing starts",
+    "It uses the program's own command. Seen in each program's help on 2026-12-23, not tried: Claude Code `--resume <id>`, Codex `codex resume <id>`, Qwen Code `--resume <id>`, agy `--conversation <id>`, OpenCode `--session <id>`. Try each once in a folder made for it. Never \"the last conversation\" (`--continue`, `--last`): with two windows in one folder that can be the wrong one",
+    "NERV keeps only the ID of the conversation, with the saved layout, never its text, and opens none of the programs' saved conversations. Claude Code and Qwen Code take an ID chosen at the start (`--session-id`), and the help of OpenCode says `--session` creates one that does not exist; the help of Codex and agy names no such option, so first find out how they tell their ID. The ID is checked before it goes into a command",
+    "An agent without such a command, one whose ID is unknown, or a conversation the program no longer finds: the window says so in words and offers to start new, never another conversation instead",
+    "Before an update ends a working agent the owner is told. Today the update waits only for coding jobs (src/update-drain.ts), and nothing written counts a terminal. `nerv update`, \"Update now\", and a stop of the service name the terminals whose agent works (its state is F-174-T05's; an unknown state counts as working) and go on only after his yes: a terminal has no time limit, so waiting for it could take forever. The update of the night cannot ask: it leaves that night out and says why",
+    "Italian and English, browser test with axe; a test ends the terminal host and reopens two agent windows of one folder, each with its own conversation"
+  ],
+  "dependsOn": [
+    "F-174-T03",
+    "F-174-T05",
+    "F-174-T12"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/web-terminals.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2509,
+      "train": 2510,
+      "commit": "2f395df83184fde5a09e4012048fba8ecbaa3754"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2509,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

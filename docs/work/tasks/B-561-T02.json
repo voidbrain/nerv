@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-561-T02",
+  "parent": "B-561",
+  "title": "Helpers in Codex, agy and OpenCode jobs: probe what each can start, then hold them to the owner's rule where the agent has a setting",
+  "goal": "Helpers in Codex, agy and OpenCode jobs: probe what each can start, then hold them to the owner's rule where the agent has a setting",
+  "status": "planned",
+  "acceptance": [
+    "A probe of each agent says which helpers start in a NERV job and whether the job's limits reach them; for Codex and OpenCode the documented settings are tried (agents.enabled, a subagent deny rule)",
+    "Where a setting works, a failing test first and the setting; where none exists (agy documents none), docs/decisions/coding-jobs.md says so"
+  ],
+  "dependsOn": [
+    "B-561-T01"
+  ],
+  "resources": [
+    "src/coding-agents.ts",
+    "test/coding-agents.test.ts",
+    "docs/decisions/coding-jobs.md",
+    "docs/work/records/B-561.md",
+    "docs/work/tasks/B-561-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

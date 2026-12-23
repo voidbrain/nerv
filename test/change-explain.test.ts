@@ -12,7 +12,7 @@ import { Runtime } from '../src/runtime.ts';
 import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
 import { complete, selectRoute, type Ask } from '../src/model.ts';
 import { validateParams } from '../src/rpc.ts';
-import type { ModelCall } from '../src/process-client.ts';
+import type { ModelCall } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
 import { stepGoal } from '../src/step-file.ts';
 import { Store } from '../src/store.ts';

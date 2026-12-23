@@ -32,7 +32,7 @@ function homeWith(t: TestContext, codingRepos: object[]): string {
 /** A store whose coding jobs only record what they were asked. */
 function storeWith(t: TestContext) {
   const home = homeWith(t, [{ id: 'alpha', localPath: '/nowhere/alpha', defaultBranch: 'main' }]);
-  const store = new Store(databasePath(home), undefined, home);
+  const store = new Store(databasePath(home), undefined, { home });
   t.after(() => store.close());
   const asked: unknown[] = [];
   const says: { refuses?: Error } = {};
@@ -86,7 +86,7 @@ it('a double press starts one job, and says the same one', posix, async (t) => {
   const ask = {
     press: randomUUID(),
     from: 'phone' as const,
-    start: { repoId: 'alpha', agent: 'claude', stepId: 'F-001-T02' },
+    start: { repoId: 'alpha', agent: 'claude' as const, stepId: 'F-001-T02' },
   };
   const both = await Promise.all([store.pressJob(ask), store.pressJob(ask)]);
   assert.deepEqual(
@@ -196,8 +196,7 @@ it(
       const login = await post('/api/session/codes', token, {});
       const session = (await post('/api/session/exchange', undefined, { code: login.body.code })).body.token!;
       const pairing = await post('/api/device/codes', token, {});
-      const phone = (await post('/api/device/pair', undefined, { code: pairing.body.code, name: 'Phone' })).body
-        .credential!;
+      const phone = (await post('/api/device/pair', undefined, { code: pairing.body.code, name: 'Phone' })).body.token!;
       const start = { repoId: 'alpha', agent: 'claude', task: 'Sort the list.' };
       const jobs = async () => (await runtime.codingJobList()).length;
 

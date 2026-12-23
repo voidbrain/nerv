@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { readChangedFiles, readFileTexts } from '../src/file-texts.ts';
+import { readChangedFiles, readFileTexts, repositoryGit } from '../src/file-texts.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-file-texts-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -19,9 +19,12 @@ const commit = (files: Record<string, string | Buffer>) => {
   return git('rev-parse', 'HEAD');
 };
 git('init', '-q', '-b', 'main');
+// The same on Windows, where Git by default writes no links and turns line ends.
+git('config', 'core.symlinks', 'true');
+git('config', 'core.autocrlf', 'false');
 mkdirSync(join(root, 'docs'));
 symlinkSync('a.txt', join(root, 'link'));
-const one = commit({ 'a.txt': 'one\n', 'docs/b*.md': 'star\n', 'docs/bc.md': 'other\n' });
+const one = commit({ 'a.txt': 'one\n', 'docs/b[c].md': 'star\n', 'docs/bc.md': 'other\n' });
 const two = commit({
   'a.txt': 'two\ntoken ghp_inventedINVENTED0123456789ABCD\n',
   'new.txt': 'new\n',
@@ -36,7 +39,7 @@ test("a file's two texts come from the commits, secrets hidden, never from the w
   const { before, after: now } = await at('a.txt');
   assert.deepEqual(before, { text: 'one\n', hidden: false });
   assert.deepEqual(now, { text: 'two\ntoken [redacted]\n', hidden: true });
-  assert.deepEqual((await at('docs/b*.md')).before, { text: 'star\n', hidden: false });
+  assert.deepEqual((await at('docs/b[c].md')).before, { text: 'star\n', hidden: false });
   const renamed = await readFileTexts(root, { commit: one, path: 'a.txt' }, { commit: two, path: 'new.txt' });
   assert.deepEqual(renamed.after, { text: 'new\n', hidden: false });
 });
@@ -93,6 +96,8 @@ test('the list says which files hide a value in a changed line, and what else ch
     'z.txt': 'x\n',
   });
   chmodSync(join(root, 'run.sh'), 0o755);
+  // Windows has no such mode on disk: Git keeps it in its index.
+  git('update-index', '--chmod=+x', 'run.sh');
   rmSync(join(root, 'turn'));
   symlinkSync('a.txt', join(root, 'turn'));
   const end = commit({
@@ -171,4 +176,10 @@ test('a job with more text than Git may print at once keeps its list, without wh
   const files = await readChangedFiles(root, was, now);
   assert.equal(files.length, 90);
   assert.ok(files.every((f) => f.added === 16_000 && !('hides' in f)));
+});
+
+test('F-216-T04: a git that ends before it read its input does not stop NERV', async () => {
+  const git = await repositoryGit(root);
+  assert.match((await git(['--version'], 'x'.repeat(1024 * 1024))).toString(), /^git version/);
+  await assert.rejects(git(['no-such-command'], 'x'.repeat(1024 * 1024)));
 });

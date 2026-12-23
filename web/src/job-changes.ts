@@ -272,6 +272,10 @@ interface Shown {
       border-block-end: 0;
       border-radius: 0;
     }
+    /* On Linux Monaco dims the number of an empty last line below what can be read; Bricks does not set it yet. */
+    bx-code-view ::ng-deep .monaco-editor .line-numbers.dimmed-line-number {
+      color: var(--bx-code-muted);
+    }
     .name {
       margin: 12px 0 4px;
       font-size: 13px;

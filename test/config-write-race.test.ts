@@ -206,3 +206,97 @@ console.log(JSON.stringify({ error, opens, ms: Date.now() - start }));
       assert.equal(r.language, 'en');
     });
 });
+
+// B-557-T02: Windows also refuses the delete or the move of a lock another process has open for a moment. `patch` makes
+// those calls fail in the child, `change` is the save it runs.
+describe('B-557-T02 config.json.lock whose release or takeover is refused', () => {
+  const lockOf = (home: string) => join(home, 'config.json.lock');
+  const run = (patch: string, { change = '(c) => ({ ...c, language: "it" })', stale = false } = {}) => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-config-release-'));
+    roots.push(home);
+    initialize(home);
+    if (stale) {
+      writeFileSync(lockOf(home), String(process.pid));
+      const old = new Date(Date.now() - 120_000);
+      utimesSync(lockOf(home), old, old);
+    }
+    const script = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const { updateConfig } = await import(${JSON.stringify(CONFIG)});
+const { openSync, rmSync, renameSync } = fs;
+const refuse = () => {
+  throw Object.assign(new Error('EPERM: injected'), { code: 'EPERM' });
+};
+let opens = 0;
+let refused = 0;
+fs.openSync = (path, ...rest) => {
+  if (String(path).endsWith('config.json.lock')) opens++;
+  return openSync(path, ...rest);
+};
+${patch}
+syncBuiltinESMExports();
+const start = Date.now();
+let error = null;
+try {
+  updateConfig(${JSON.stringify(home)}, ${change});
+} catch (e) {
+  error = e.message;
+}
+console.log(JSON.stringify({ error, opens, refused, ms: Date.now() - start }));
+`;
+    const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    assert.equal(r.status, 0, r.stderr || 'the save never ended');
+    const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+    const out = JSON.parse(r.stdout) as { error: string | null; opens: number; refused: number; ms: number };
+    return { ...out, home, language: config.language };
+  };
+  /** The first `times` deletes of the lock (`.lock`) or of a stale lock moved aside (`.stale-`) are refused. */
+  const refuseDelete = (part: string, times: number) =>
+    `fs.rmSync = (path, ...rest) => (String(path).includes(${JSON.stringify(part)}) && refused < ${times} ? (refused++, refuse()) : rmSync(path, ...rest));`;
+
+  it('a delete refused for a moment is tried again: the save succeeds and no lock stays', () => {
+    const r = run(refuseDelete('config.json.lock', 2));
+    assert.equal(r.error, null);
+    assert.equal(r.refused, 2);
+    assert.equal(r.language, 'it');
+    assert.equal(existsSync(lockOf(r.home)), false);
+  });
+
+  it('a delete refused for good does not report the written save as failed; the lock left is taken over once stale', () => {
+    const r = run(refuseDelete('config.json.lock', 1e9));
+    assert.equal(r.error, null);
+    assert.equal(r.language, 'it');
+    assert.ok(existsSync(lockOf(r.home)));
+    const old = new Date(Date.now() - 120_000);
+    utimesSync(lockOf(r.home), old, old);
+    setLanguage(r.home, 'en');
+    assert.equal(existsSync(lockOf(r.home)), false);
+  });
+
+  it("a save that fails keeps its own error when the lock's delete is refused too", () => {
+    const r = run(refuseDelete('config.json.lock', 1e9), { change: '() => { throw new Error("not valid"); }' });
+    assert.equal(r.error, 'not valid');
+    assert.equal(r.language, 'en');
+  });
+
+  it('a stale lock moved aside but not deletable does not stop the save', () => {
+    const r = run(refuseDelete('.stale-', 1e9), { stale: true });
+    assert.equal(r.error, null);
+    assert.equal(r.language, 'it');
+  });
+
+  it('a stale lock that cannot be moved is tried with pauses and given up at the limit', () => {
+    const r = run(
+      `fs.renameSync = (from, to) => (String(from).endsWith('.lock') ? (refused++, refuse()) : renameSync(from, to));`,
+      { stale: true },
+    );
+    assert.match(r.error ?? '', /another NERV process/);
+    assert.ok(r.ms >= 2900 && r.ms < 10_000, `gave up after ${r.ms} ms`);
+    assert.ok(r.opens < 400, `${r.opens} tries`);
+    assert.equal(r.language, 'en');
+  });
+});
