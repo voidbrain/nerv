@@ -754,7 +754,10 @@ export class Store {
   codingRuns(query: CodingRunsQuery) {
     this.codingJobs?.nameOlder();
     const page = this.codingHistory.page(query);
-    return { ...page, runs: page.runs.map((r) => this.codingJobs?.marked(r) ?? r) };
+    const jobs = this.codingJobs;
+    if (!jobs) return page;
+    // What it takes to start a job again goes to that job's page only.
+    return { ...page, runs: page.runs.map((r) => (query.run ? jobs.withRetry(jobs.marked(r)) : jobs.marked(r))) };
   }
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);
@@ -1581,7 +1584,8 @@ export class Store {
           ...proposal,
           args: {
             ...proposal.args,
-            prompt: `${proposal.args.prompt}\n\nThe owner's note on this step (${note.updated.slice(0, 10)}): ${note.text}`,
+            // F-216-T11: a job tried again brings the note it was started with.
+            prompt: `${proposal.args.prompt.replace(/\n\nThe owner's note on this step \([^]*$/, '')}\n\nThe owner's note on this step (${note.updated.slice(0, 10)}): ${note.text}`,
           },
         };
     }

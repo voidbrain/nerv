@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS coding_runs(
   state TEXT NOT NULL, result TEXT NOT NULL, interrupted INTEGER NOT NULL DEFAULT 0, older INTEGER NOT NULL DEFAULT 0,
   detail TEXT, tokens INTEGER, cost_usd REAL, tests_passed INTEGER, tests_failed INTEGER, files_changed INTEGER,
   lines_added INTEGER, lines_removed INTEGER,
-  leftover TEXT, pushed INTEGER, head TEXT, pr INTEGER, pr_url TEXT);
+  leftover TEXT, pushed INTEGER, head TEXT, pr INTEGER, pr_url TEXT, prompt TEXT);
 CREATE INDEX IF NOT EXISTS coding_runs_started ON coding_runs(started, run_id);
 CREATE INDEX IF NOT EXISTS coding_runs_job ON coding_runs(job_id);
 CREATE TABLE IF NOT EXISTS coding_run_logs(
@@ -116,6 +116,8 @@ const DAY = 24 * 3600_000;
 const TITLE = 300;
 const DETAIL = 600;
 const PAGE = 50;
+/** The longest prompt kept to try a job again: `POST /api/actions` takes 8 KB. */
+const PROMPT_BYTES = 7 * 1024;
 /** One page or list in bytes: within a frame between the processes (64 KB), with room for its envelope. */
 const PAGE_BYTES = 56 * 1024;
 
@@ -149,6 +151,7 @@ interface Row {
   lines_removed: number | null;
   pr: number | null;
   pr_url: string | null;
+  prompt: string | null;
 }
 
 const text = (s: string, max: number) => redactOutput(s).slice(0, max);
@@ -166,6 +169,8 @@ function parted(state: string, words: string | null | undefined): [detail: strin
 }
 /** A receipt's detail, cut at 600 characters before NERV hid anything in it: a token cut there does not look like one. */
 const receiptText = (s: string | null) => (s && s.length >= DETAIL ? s.replace(/\s*\S+$/, '') : s);
+/** A prompt that holds a secret, or is too long to send again, is not kept: the job cannot be tried again. */
+const safePrompt = (s: string) => Buffer.byteLength(JSON.stringify(s)) <= PROMPT_BYTES && redactOutput(s) === s;
 const cursorOf = (r: { started: string; jobId: string }) => `${r.started}~${r.jobId}`;
 /** The newest run of a job. */
 const NEWEST = 'FROM coding_runs WHERE job_id = ? ORDER BY started DESC, run_id DESC LIMIT 1';
@@ -182,11 +187,11 @@ export class CodingJobHistory {
   }
 
   /** A run starts: its row, with the PR its job already has. */
-  begin(run: CodingJobSummary, extra: { title?: string; queue?: number; lane?: string } = {}): void {
+  begin(run: CodingJobSummary, extra: { title?: string; queue?: number; lane?: string; prompt?: string } = {}): void {
     this.db
       .prepare(
         'INSERT OR REPLACE INTO coding_runs(run_id, job_id, repo_id, agent, model, billing, step_id, title, queue, lane, ' +
-          'actor, started, state, result, pr, pr_url) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ' +
+          'actor, started, state, result, prompt, pr, pr_url) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ' +
           `(SELECT pr ${NEWEST}), (SELECT pr_url ${NEWEST}))`,
       )
       .run(
@@ -204,6 +209,7 @@ export class CodingJobHistory {
         run.started,
         'running',
         'running',
+        extra.prompt && safePrompt(extra.prompt) ? extra.prompt : null,
         run.worktreeJob,
         run.worktreeJob,
       );
@@ -242,6 +248,20 @@ export class CodingJobHistory {
       .prepare('SELECT head FROM coding_runs WHERE job_id = ? AND head IS NOT NULL ORDER BY started DESC LIMIT 1')
       .get(jobId) as { head: string } | undefined;
     return row?.head;
+  }
+
+  /** F-216-T11: the first run of a job: what it was started with is what it is asked again, or tried again, with. */
+  firstOf(jobId: string): (CodingRun & { prompt: string | null }) | undefined {
+    const row = this.row(jobId);
+    return row && { ...this.toRun(row), prompt: row.prompt };
+  }
+
+  /** F-216-T11: whether NERV saw the job's PR merged. */
+  merged(jobId: string): boolean {
+    const urls = this.db
+      .prepare('SELECT DISTINCT pr_url FROM coding_runs WHERE job_id = ? AND pr_url IS NOT NULL')
+      .all(jobId);
+    return urls.some((r) => this.prState(String(r.pr_url)).prState === 'merged');
   }
 
   /** F-216-T09: gives the older runs their step's title, once; what `titleOf` does not know stays without one. */
@@ -582,6 +602,9 @@ export class CodingJobHistory {
         if (i >= logs || bytes > logBytes || l.started < ago(logDays)) drop.run(l.run_id);
       });
       this.db.exec('DELETE FROM coding_run_actions WHERE run_id NOT IN (SELECT run_id FROM coding_run_logs)');
+      this.db.exec(
+        "UPDATE coding_runs SET prompt = NULL WHERE prompt IS NOT NULL AND state != 'running' AND run_id NOT IN (SELECT run_id FROM coding_run_logs)",
+      );
     });
   }
 }

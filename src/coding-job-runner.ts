@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchCommits,
@@ -18,8 +19,14 @@ import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-jo
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
-import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
-import { JobOutput, outputPart, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
+import {
+  JobOutput,
+  outputPart,
+  type CodingJobRetry,
+  type CodingJobSummary,
+  type OutputRead,
+} from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -180,6 +187,8 @@ function stepResources(repoPath: string, stepId: string): string[] {
 
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
+/** `POST /api/actions` takes 8 KB, and what it takes to start a job again goes through it. */
+const RETRY_BYTES = 7.5 * 1024;
 /** F-216-T06: how often a running job's new actions and output are written: a stop loses at most this. */
 const WRITE_EVERY_MS = 5000;
 
@@ -363,9 +372,16 @@ export class CodingJobs {
     input: { jobId: string; prompt: string },
     sortieId: string,
   ): { jobId: string; runId: string; state: 'running' } {
-    const first = [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary;
-    if (!first) throw new Error(`Coding job ${input.jobId} is not known since the service started; start a new job.`);
+    // F-216-T11: also a job from before this start, from its row in the history.
+    const first =
+      [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary ??
+      this.history.firstOf(input.jobId);
+    if (!first) throw new Error(`Coding job ${input.jobId} is not known; start a new job.`);
     if (this.runningOn(input.jobId)) throw new Error(`Coding job ${input.jobId} is still running; stop it or wait.`);
+    // Without its folder the runner would make a new one from the default branch, without the work done so far.
+    if (!this.hasFolder(first)) throw new Error(`Coding job ${input.jobId} has no folder any more; start a new job.`);
+    if (this.history.merged(input.jobId))
+      throw new Error(`The pull request of coding job ${input.jobId} is merged; start a new job.`);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Asking for changes needs a prompt.');
     const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;
@@ -974,10 +990,9 @@ export class CodingJobs {
   list(): CodingJobSummary[] {
     const kept = new Map((this.kept(() => this.history.newest(KEEP_RECENT)) ?? []).map((r) => [r.jobId, r]));
     const own = [...this.recent.entries()].map(([id, r]) => ({ ...kept.get(id), ...r.summary })).reverse();
-    return [...own, ...[...kept.values()].filter((r) => !this.recent.has(r.jobId)).map((r) => this.marked(r))].slice(
-      0,
-      KEEP_RECENT,
-    );
+    return [...own, ...[...kept.values()].filter((r) => !this.recent.has(r.jobId))]
+      .slice(0, KEEP_RECENT)
+      .map((r) => this.marked(r));
   }
 
   private olderNamed = false;
@@ -994,10 +1009,32 @@ export class CodingJobs {
     );
   }
 
-  /** F-216-T06: a kept run, marked when `followUp` does not know its job any more. */
-  marked(run: CodingRun): CodingRun {
-    const known = [...this.recent.values()].some((r) => r.summary.worktreeJob === run.worktreeJob);
-    return known ? run : { ...run, past: true };
+  /** F-216-T11: whether the job's own folder is still there: old ones are cleaned up. */
+  private hasFolder(job: { repoId: string; worktreeJob: string }): boolean {
+    const path = this.repoPath(job.repoId);
+    return path !== undefined && existsSync(codingJobWorktree(path, job.worktreeJob));
+  }
+
+  /** F-216-T11: a run, marked when it cannot be asked for changes because its folder is gone. */
+  marked<T extends CodingJobSummary>(run: T): T {
+    return run.state === 'running' || this.hasFolder(run) ? run : { ...run, noFolder: true };
+  }
+
+  /** F-216-T11: with what a failed or stopped run's job was started, to start it once more; its steps too. */
+  withRetry(run: CodingRun): CodingRun {
+    if (run.result !== 'failed' && run.result !== 'stopped') return run;
+    const first = this.history.firstOf(run.worktreeJob);
+    if (!first?.prompt) return run;
+    const steps = this.plans.steps(run.worktreeJob).map((s) => s.instruction);
+    const retry: CodingJobRetry = {
+      repoId: first.repoId,
+      agent: first.agent,
+      ...(first.model ? { model: first.model } : {}),
+      ...(first.stepId ? { stepId: first.stepId } : {}),
+      prompt: first.prompt,
+      ...(steps.length ? { steps } : {}),
+    };
+    return Buffer.byteLength(JSON.stringify(retry)) <= RETRY_BYTES ? { ...run, retry } : run;
   }
 
   /** F-216-T06: a history that cannot be read or written is said in the log and never changes a job. */
@@ -1024,6 +1061,7 @@ export class CodingJobs {
         ...(title ? { title } : {}),
         ...(queue === undefined ? {} : { queue: Number(queue) }),
         ...(input.laneId ? { lane: input.laneId } : {}),
+        prompt: input.prompt,
       }),
     );
     const log = this.history.log(summary.jobId, events, () => output.read(0));
