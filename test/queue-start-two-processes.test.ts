@@ -28,17 +28,20 @@ const node = {
   dependsOn: [],
 } as unknown as WorkGraphNode;
 
-for (const { does, design, waitsAt } of [
+for (const { does, design, passes, waitsAt } of [
   {
     does: "B-516-T07: a start that falls between a job's end and its Open PR card does not do the step again",
     design: false,
-    // The first git command between the job's end and its card (jobBranchCommits).
+    // The first git command between the job's end and its card (jobBranchCommits, for the card). The same command runs
+    // once before it, for the owner's check, while the job still holds the repository (B-564-T02).
+    passes: 1,
     waitsAt: '"for-each-ref --format=%(objectname) %(subject) refs/heads/coding/f-001-t01-"',
   },
   {
     does: "B-564-T02: nor one that falls while NERV adds the owner's check of the job's design document",
     design: true,
     // That commit no longer blocks the nervous process, which answers a start meanwhile: the repository must be held.
+    passes: 0,
     waitsAt: '"add -- docs/work/tasks/"',
   },
 ])
@@ -61,7 +64,7 @@ for (const { does, design, waitsAt } of [
         codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
       }),
     );
-    // The git command `waitsAt` waits for the file `go`.
+    // The git command `waitsAt` waits for the file `go`, after it ran `passes` times.
     const [reached, go] = [join(home, 'reached'), join(home, 'go')];
     const git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
     writeFileSync(
@@ -69,8 +72,11 @@ for (const { does, design, waitsAt } of [
       `#!/bin/sh
 case "$*" in
   *${waitsAt}*)
-    : > '${reached}'
-    while [ -d '${home}' ] && [ ! -f '${go}' ]; do sleep 0.02; done ;;
+    echo x >> '${home}/calls'
+    if [ "$(wc -l < '${home}/calls')" -gt ${passes} ]; then
+      : > '${reached}'
+      while [ -d '${home}' ] && [ ! -f '${go}' ]; do sleep 0.02; done
+    fi ;;
 esac
 exec '${git}' "$@"
 `,

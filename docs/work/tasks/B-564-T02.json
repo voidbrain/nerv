@@ -4,15 +4,22 @@
   "parent": "B-564",
   "title": "Failing test first: the end of a coding job runs its git calls without blocking the event loop",
   "goal": "Failing test first: the end of a coding job runs its git calls without blocking the event loop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Failing test first with the asking git of test/coding-job-event-loop.test.ts, over a whole job: the four git calls after the agent ends (summarizeWorktreeDiff in src/coding-job.ts: two git config reads, git diff --stat, git status --short) still run synchronously, found by a trace on 2026-12-22. They become child processes the event loop does not wait for; the job's result is unchanged.",
-    "The lookup of /home/linuxbrew/.linuxbrew/bin in gitCommandEnv holds the loop 16 to 81 ms on macOS, at about a dozen git calls per job start: it is asked once per process, or only on Linux."
+    "Failing test first with the asking git of test/coding-job-event-loop.test.ts, over a whole job: the four git calls after the agent ends (summarizeWorktreeDiff in src/coding-job.ts: two git config reads, git diff --stat, git status --short) still run synchronously, found by a trace on 2026-12-22; when the agent fails, saving its unfinished work (commitOnJobTip) adds 18 more. They become child processes the event loop does not wait for; the job's result is unchanged.",
+    "The lookup of /home/linuxbrew/.linuxbrew/bin in gitCommandEnv held the loop 16 to 81 ms each time on macOS, 8 times per job start and 11 times per whole job: only Linux looks there now.",
+    "The test records every synchronous child process (execFileSync, spawnSync, execSync), git or not and however short, and expects none; a start that fails says why instead of hanging (accaffddbb3f406e2's review of #2456). Starting a child process itself holds the loop for a moment: up to 31 ms measured under coverage, 62 ms seen in that review; these are measurements, not limits.",
+    "2026-12-23, rebuilt on main without B-436-T03, which it does not need. All three endings of a whole job (finishes, fails, reaches its limit) failed first and pass. Found while testing: the owner's check of a design document (B-464) was committed after the job had let go of the repository, so once that commit no longer blocked the process, a queue's start in between did the finished step again (test/queue-start-two-processes.test.ts, failing first). The check is now committed before the job lets go."
   ],
   "dependsOn": [],
   "resources": [
     "src/coding-job.ts",
+    "src/coding-job-runner.ts",
+    "src/design-doc-check.ts",
+    "src/package-install.ts",
     "test/coding-job-event-loop.test.ts",
+    "test/queue-start-two-processes.test.ts",
+    "test/fixtures/nervous-queue-jobs.ts",
     "docs/work/tasks/B-564-T02.json"
   ],
   "capabilities": [

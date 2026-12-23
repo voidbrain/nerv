@@ -598,6 +598,10 @@ export class CodingJobs {
             end({ result: res });
             return res;
           }
+          // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
+          // B-564-T02: while the job still holds the repository, because a queue's start can come in between.
+          if (res.status === 'completed' && res.testResult.passed && !res.limit && !sentBack && !asked && input.stepId)
+            await this.ownerCheck(repo, res, input.stepId);
           this.jobs.finish(
             `coding-${runId}`,
             !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
@@ -663,8 +667,6 @@ export class CodingJobs {
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
               `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
             const done = res.status === 'completed' && res.testResult.passed;
-            // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
-            if (done && !res.limit && input.stepId) this.ownerCheck(repo, res, input.stepId);
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
             if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
@@ -901,9 +903,9 @@ export class CodingJobs {
   }
 
   /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
-  private ownerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): void {
+  private async ownerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): Promise<void> {
     try {
-      leaveOwnerCheck(repo, res, stepId);
+      await leaveOwnerCheck(repo, res, stepId);
     } catch (e) {
       this.deps.notify(
         `Coding job ${stepId} (${repo.id}) wrote a design document but its owner-check step was not added: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
