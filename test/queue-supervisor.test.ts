@@ -247,8 +247,8 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.equal(h.queues.grants.get(1, 1)!.state, 'refused');
     assert.equal(h.queues.grants.get(2, 1)!.state, 'refused');
-    assert.match(h.status(1).wait!, /declined: save the queue count to ask again/);
-    assert.match(h.status(2).wait!, /expired: save the queue count to ask again/);
+    assert.match(h.status(1).wait!, /declined: to ask again, press Pause, then Resume/);
+    assert.match(h.status(2).wait!, /expired: to ask again, press Pause, then Resume/);
     await h.supervisor.tick();
     assert.equal(h.cards.length, 2);
     await h.supervisor.saved();
@@ -729,7 +729,7 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
     await h.supervisor.tick();
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /save the queue count/, 'what the owner does today, not a Resume button');
+    assert.match(h.notes[0]!, /press Pause, then Resume, on the queue in the River/, 'what the owner does today');
     assert.doesNotMatch(h.notes[0]!, /Resume/);
     const notes: string[] = [];
     const again = new QueueSupervisor({ ...h.deps, notify: (m) => notes.push(m) });
@@ -1115,6 +1115,19 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     await h.supervisor.control(1, 'resume');
     assert.equal(h.cards.length, 2);
     assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
+  });
+
+  it('F-268: a declined card is asked again by Resume, as its words say, and by nothing else', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.decisions.set('ap-1', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 1);
+    await h.supervisor.control(1, 'pause');
+    await h.supervisor.control(1, 'resume');
+    assert.equal(h.cards.length, 2);
   });
 
   it('review #1792: a Stop that lands during a pass, before its start, starts nothing', async () => {

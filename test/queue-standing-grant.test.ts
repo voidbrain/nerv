@@ -460,6 +460,77 @@ describe(
       assert.equal(h.agents.length, 1, 'the step started with no save');
     });
 
+    it('F-268: a NERV that stays busy is asked again with growing pauses, at most five minutes, never refused', async () => {
+      const calls: number[] = [];
+      const t0 = Date.parse('2030-01-08T09:00:00.000Z');
+      let minute = 0;
+      const h = setup({
+        coverBatch: async (store, p) => {
+          calls.push(minute);
+          if (minute < 20) throw new RpcFault(-32004, 'Process queue is full.');
+          return store.queueCoverBatch(p);
+        },
+      });
+      h.setClock(new Date(t0));
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      ownerSaves(h);
+      for (; minute <= 24; minute++) {
+        h.setClock(new Date(t0 + minute * 60_000));
+        await h.supervisor.tick();
+        assert.notEqual(h.queues.grants.get(1, 1)?.state, 'refused');
+        if (h.queues.grants.get(1, 1)?.state === 'approved') break;
+      }
+      await h.settled();
+      assert.deepEqual(calls, [0, 1, 3, 7, 12, 17, 22]);
+      assert.equal(h.agents.length, 1, 'the step started with no save and no card');
+      assert.deepEqual(h.pending(), []);
+    });
+
+    // Live 2026-12-23: queues 2, 3 and 4 stood since the evening before with exactly this row, and after NERV's restart
+    // the River said "stuck since" the restart. The owner approved nothing, so one Save starts them, with no card.
+    it('F-268: a queue whose old card NERV itself refused says since when it stands, and one Save starts it', async () => {
+      const h = setup();
+      const refused = '2030-01-08T21:27:00.000Z';
+      h.setClock(new Date('2030-01-08T21:26:00.000Z'));
+      h.queues.freeze(1, [A1], new Date('2030-01-08T20:00:00.000Z'));
+      h.store.db
+        .prepare(
+          "INSERT INTO queue_standing(id, queue, runner, model, state, reason, created, decided) VALUES('old', 1, 'claude', 'default', 'refused', 'no card: Process queue is full.', ?, ?)",
+        )
+        .run(refused, refused);
+      h.setClock(new Date('2030-01-09T09:16:00.000Z'));
+      h.restart();
+      await h.supervisor.tick();
+      const [health] = h.supervisor.health();
+      assert.deepEqual([health!.state, health!.since, health!.causes], ['idle', refused, ['needs-save']]);
+      assert.deepEqual(h.rows(), [], 'no card');
+      ownerSaves(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1);
+      assert.deepEqual(h.pending(), []);
+    });
+
+    for (const reason of [
+      'no card: Process queue is full.',
+      'no card: nervous actions.run timed out after 5000 ms; outcome may be unknown.',
+    ])
+      it(`F-268: a batch NERV itself refused before its restart goes on by itself (${reason})`, async () => {
+        const h = setup();
+        h.queues.freeze(1, [A1]);
+        ownerSaves(h);
+        const grants = h.queues.grants;
+        const b = h.queues.current(1)!;
+        grants.propose(1, 1, b.frozen, [{ step: A1, repo: 'alpha', runner: 'claude', model: 'default' }]);
+        grants.refuse(1, 1, reason, new Date(Date.now() - 60_000));
+        h.restart();
+        await h.supervisor.tick();
+        await h.settled();
+        assert.equal(h.agents.length, 1);
+        assert.deepEqual(h.pending(), []);
+      });
+
     it('B-490-T01: a timed-out coverBatch that did run starts its batch once', async () => {
       let calls = 0;
       const h = setup({
