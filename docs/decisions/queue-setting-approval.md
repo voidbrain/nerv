@@ -14,7 +14,8 @@ Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) an
 1. The queue that the owner saves on the signed-in page is the approval. It goes through the gate and into the Ledger
    with that source: who, when, which queue, runner, model and limits. The gate is never passed by.
 2. No queue card and no night card, and no new card after a number of steps, a model the owner changed, a restart, an
-   update or Resume. Pause and Stop work at once.
+   update or Resume. Pause and Stop work at once: neither lets a step start. Pause does not hold the PR of a
+  job that has finished; Stop does.
 3. The limits stop the work: the time per job, a use limit per job for every runner that can have one, the daily and
    per-job API credit (`apiCredit.dayUsd`, `apiCredit.jobUsd`), a subscription's own limits, the open-PR limit and free
    disk space. A queue needs no dollar cap of its own; one that is set still holds (F-213-T06).
