@@ -29,6 +29,7 @@ import { remoteOutcomeText } from '../src/runtime-api.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { CODE, fakePrinter, PRINTER, type FakeOptions } from './fixtures/fake-printer.ts';
 import { slicedPlate } from './fixtures/print-meshes.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const FULL = {
   mc_percent: 42,
@@ -432,7 +433,7 @@ describe('F-087-T16: over the Kaji line', () => {
         });
         try {
           await runtime.ready();
-          await runtime.kaji.add(records);
+          await enrolBases(runtime, records);
           runtime.setBaseKey(A.publicKey);
           const link = (la = new KajiLink({
             baseId: 'NERV-01',

@@ -24,6 +24,7 @@ import { activateSkillVersion, stageSkillPackage } from '../src/skills.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { cubeStl } from './fixtures/print-meshes.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 test('Misato is asked for one JSON step with the tools, the time and the latest steps; its reply is read strictly', () => {
   const ask = misatoAsk(
     {
@@ -1393,7 +1394,7 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
     await agent(
       script,
       async (runtime, _m, _base, _headers, home) => {
-        await runtime.kaji.add(records);
+        await enrolBases(runtime, records);
         runtime.setBaseKey(A.publicKey);
         // Wired as serve does: the Mac's link hears Tabgha's offers and sends parts for the gate.
         const link = new KajiLink({
