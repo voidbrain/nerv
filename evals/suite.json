@@ -414,6 +414,7 @@
         "test/control-theme.browser.mjs",
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",
+        "test/sortie-spear.browser.mjs",
         "test/work-graph.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",

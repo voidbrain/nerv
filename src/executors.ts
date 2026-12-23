@@ -11,16 +11,9 @@ import { printerStatusResult, type PendingPrinterStatus } from './printer-status
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
+import type { CodingJobPrOpener, PrNaming } from './coding-job.ts';
+import { openPr } from './pr-worker.ts';
 import { prReviewClass, type ReviewClass } from './review-class.ts';
-import {
-  openAreaEditPrs,
-  openNewRecordPr,
-  openNotesPrs,
-  openRunnerPrs,
-  openPositionsPr,
-  openReorderPr,
-} from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
 import { parseRunnerPrRequest, suggestRunnersFromEvidence } from './step-runner.ts';
@@ -127,6 +120,8 @@ export interface ReminderBackend {
   prNotNamed?: (naming: PrNaming, error: string) => void;
   /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
   jobPrOpened?: (branch: string, prUrl: string) => void;
+  /** B-436-T03: NERV is stopping: what a late push came to can no longer be written. */
+  stopping?: () => boolean;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -1134,6 +1129,15 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
 }
 
 /**
+ * B-436-T03: how long an approved PR waits for those before it, and how long it may take once it started: the push
+ * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
+ */
+export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
+/** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
+export class OutcomeUnknown extends Error {}
+/** Both and a margin, so that src/pr-worker.ts always answers first. */
+export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
+/**
  * Executors that answer later (a promise) and how long the store waits for each before it records action.failed
  * (B-132). The browser driver makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
  */
@@ -1154,6 +1158,14 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
   'printer.pause': 80_000,
   'printer.resume': 80_000,
+  // B-436-T03: the wait for the PRs approved before it, then its own time (src/pr-worker.ts).
+  'coding.push_pr': PR_WORKER_MS,
+  'solution.reorder_pr': PR_WORKER_MS,
+  'solution.positions_pr': PR_WORKER_MS,
+  'solution.area_edit_pr': PR_WORKER_MS,
+  'solution.notes_pr': PR_WORKER_MS,
+  'solution.runner_pr': PR_WORKER_MS,
+  'solution.new_record_pr': PR_WORKER_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1168,6 +1180,14 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   if (!(tool in LATE_EXECUTOR_MS)) return undefined;
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
 }
+export interface ActionLine {
+  /** It waits, at most this long: stopping it now means that it never happened. */
+  wait(ms: number): void;
+  /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
+  leave(): boolean;
+  /** What it came to after its time was over and its outcome was called unknown. */
+  late(outcome: { result: unknown } | { error: string }): void;
+}
 /** `ownerApproved`: the grant came from the owner approving this action's card (F-089-T06). */
 export interface ExecuteContext {
   sortieId?: string;
@@ -1178,6 +1198,8 @@ export interface ExecuteContext {
   ownerApproved?: boolean;
   /** F-185-T04: the card the owner approved, when the grant came from one. */
   approvalId?: string;
+  /** B-436-T03: an action that waits for others before it starts (src/pr-worker.ts). */
+  line?: ActionLine;
   /** B-379: the request's time, for tools that compare dates (pantry); the clock when absent. */
   now?: Date;
 }
@@ -1838,27 +1860,29 @@ function executeRaw(
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
       };
-      const pushed = pushBranchAndOpenPr(request, backend.codingPrOpener);
-      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
-      // review class is set now, from the files the pushed head changes, and stored with the thread.
-      try {
-        backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
-      } catch (e) {
-        console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
-      try {
-        backend.jobPrOpened?.(request.branch, pushed.prUrl);
-      } catch (e) {
-        console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
-      try {
-        if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
-      } catch (e) {
-        console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      return pushed;
+      return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
+        if (backend.stopping?.()) return pushed;
+        // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
+        // review class is set now, from the files the pushed head changes, and stored with the thread.
+        try {
+          backend.watchPr?.(pushed.prUrl, prReviewClass(files));
+        } catch (e) {
+          console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+        try {
+          backend.jobPrOpened?.(request.branch, pushed.prUrl);
+        } catch (e) {
+          console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
+        try {
+          if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
+        } catch (e) {
+          console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        return pushed;
+      });
     }
     case 'coding.install_package': {
       only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
@@ -1872,51 +1896,58 @@ function executeRaw(
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
-      return openReorderPr({
-        checkout: solutionCheckout(backend),
-        ...parseReorderRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      const request = { checkout: solutionCheckout(backend), ...parseReorderRequest(args) };
+      return openPr('solution.reorder_pr', request, backend.codingPrOpener, context.line, (out) => out);
     }
     case 'solution.positions_pr':
-      return openPositionsPr({
-        checkout: solutionCheckout(backend),
-        ...parsePositionsRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.positions_pr',
+        { checkout: solutionCheckout(backend), ...parsePositionsRequest(args) },
+        backend.codingPrOpener,
+        context.line,
+        (out) => out,
+      );
     case 'solution.area_edit_pr':
-      return openAreaEditPrs({
-        checkout: solutionCheckout(backend),
-        ...parseAreaEditRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.area_edit_pr',
+        { checkout: solutionCheckout(backend), ...parseAreaEditRequest(args) },
+        backend.codingPrOpener,
+        context.line,
+        (out) => out,
+      );
     case 'solution.notes_pr': {
       const request = parseNotesPrRequest(args);
-      const out = openNotesPrs({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
-      // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
-      const notes = backend.stepNotes?.();
-      if (notes) {
-        const now = new Map(notes.list().map((n) => [n.ref, n.text]));
-        for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
-      }
-      return out;
+      const options = { checkout: solutionCheckout(backend), ...request };
+      return openPr('solution.notes_pr', options, backend.codingPrOpener, context.line, (out) => {
+        // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
+        const notes = backend.stepNotes?.();
+        if (notes) {
+          const now = new Map(notes.list().map((n) => [n.ref, n.text]));
+          for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
+        }
+        return out;
+      });
     }
     case 'solution.runner_suggest':
       return suggestRunnersFromEvidence(args, backend.home);
     case 'solution.runner_pr':
-      return openRunnerPrs({
-        checkout: solutionCheckout(backend),
-        ...parseRunnerPrRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.runner_pr',
+        { checkout: solutionCheckout(backend), ...parseRunnerPrRequest(args) },
+        backend.codingPrOpener,
+        context.line,
+        (out) => out,
+      );
     case 'solution.new_record_pr': {
       const request = parseNewRecordRequest(args);
-      const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
-      // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
-      if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
-      // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
-      if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
-      return out;
+      const options = { checkout: solutionCheckout(backend), ...request };
+      return openPr('solution.new_record_pr', options, backend.codingPrOpener, context.line, (out) => {
+        // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
+        if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
+        // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
+        if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
+        return out;
+      });
     }
     case 'coding.stop_job': {
       only(args, ['jobId', 'runId']);

@@ -116,7 +116,15 @@ export function policy(value) {
  */
 export function plan(
   settings,
-  { files = [], baseline = null, merges = null, requested = false, now = Date.now(), unavailable = null } = {},
+  {
+    files = [],
+    baseline = null,
+    merges = null,
+    requested = false,
+    now = Date.now(),
+    unavailable = null,
+    unread = null,
+  } = {},
 ) {
   const p = policy(settings);
   if (!p) return { schemaVersion: 1, full: true, reasons: ['Scoped verification is not enabled'], groups: [], files };
@@ -124,6 +132,7 @@ export function plan(
     selected = new Set(),
     unique = [...new Set(files)].sort();
   if (requested) reasons.push('Full checks explicitly requested');
+  if (unread) reasons.push('The change could not be read: ' + unread);
   if (
     !baseline ||
     !Number.isFinite(Date.parse(baseline.completed)) ||
@@ -266,11 +275,33 @@ export async function run(args = process.argv.slice(2), cwd = process.cwd(), env
       stdio: ['ignore', 'pipe', 'pipe'],
       maxBuffer: 256 * 1024 * 1024,
     }).trim(); // B-188
+  const contains = (commit, tip) => {
+    try {
+      git('merge-base', '--is-ancestor', commit, tip);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // B-221-T01: after a push to main HEAD is in origin/main; the change to test is the one since the push's previous commit.
+  const push = !records && !seen.has('base') && env.GITHUB_EVENT_NAME === 'push' && contains('HEAD', options.base);
+  let unread = null;
+  if (push) {
+    let before;
+    try {
+      before = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')).before;
+    } catch {
+      // no event payload: the previous commit is unknown
+    }
+    if (/^[a-f0-9]{40,64}$/.test(before ?? '') && !/^0+$/.test(before)) options.base = before;
+    else unread = 'the push names no previous commit';
+  }
   let base,
     paths,
     odd = [];
   try {
-    base = git('rev-parse', '--verify', options.base);
+    if (unread) throw Error(unread);
+    base = git('rev-parse', '--verify', `${options.base}^{commit}`);
     const mergeBase = git('merge-base', base, 'HEAD');
     // `:<old mode> <new mode> <old> <new> <status>`, then the path; a submodule counts whatever .gitmodules says
     const raw = git('diff', '--raw', '-z', '--no-renames', '--ignore-submodules=none', mergeBase, '--').split('\0');
@@ -281,7 +312,8 @@ export async function run(args = process.argv.slice(2), cwd = process.cwd(), env
     if (records) odd = oddFiles(cwd, git, changes);
     paths = [...changes.map(({ file }) => file), ...added];
   } catch (error) {
-    if (!records) throw error;
+    if (push) unread ??= 'the previous commit of the push could not be read';
+    else if (!records) throw error;
   }
   if (records) {
     const ci = env.GITHUB_ACTIONS === 'true';
@@ -308,6 +340,7 @@ export async function run(args = process.argv.slice(2), cwd = process.cwd(), env
   }
   let evidence = {};
   if (p) {
+    const tip = push ? 'HEAD' : base; // the merge just pushed counts too
     try {
       const repository =
         env.GITHUB_REPOSITORY ||
@@ -329,21 +362,14 @@ export async function run(args = process.argv.slice(2), cwd = process.cwd(), env
       evidence = await history(p, {
         api,
         base: config.defaultBranch || 'main',
-        ancestor: (commit) => {
-          try {
-            git('merge-base', '--is-ancestor', commit, base);
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        countMerges: (commit) => Number(git('rev-list', '--first-parent', '--count', `${commit}..${base}`)),
+        ancestor: (commit) => contains(commit, tip),
+        countMerges: (commit) => Number(git('rev-list', '--first-parent', '--count', `${commit}..${tip}`)),
       });
     } catch {
       evidence = { unavailable: 'GitHub full-run history could not be verified' };
     }
   }
-  const result = plan(config.verification, { files: paths, ...evidence, requested: options.full });
+  const result = plan(config.verification, { files: paths, ...evidence, requested: options.full, unread });
   if (options.githubOutput) {
     if (!env.GITHUB_OUTPUT) throw Error('GITHUB_OUTPUT is required');
     appendFileSync(env.GITHUB_OUTPUT, `full=${result.full}\ngroups=${result.groups.join(',')}\n`);
