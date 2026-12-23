@@ -1045,7 +1045,7 @@ export class StoreSorties {
         return { answer: this.unstarted(sortieId, e instanceof Error ? e.message : String(e)) };
       }
     });
-    if ('answer' in opened) return opened.answer;
+    if (opened.answer) return opened.answer;
     const { sortieId, actionId, approvalId, grantId } = opened;
     let ran: RunOutcome;
     try {

@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "From the job list and page: start a job, ask for changes, try again, stop",
   "goal": "Act on a coding job where it is read",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: what one can do with a job; what a job did is never edited",
     "New job asks for the project, the agent and model, a step or a task in words, and goes through the existing coding.start_job approval card; Try again starts the same job again through the same card; Ask for changes and Stop exist (coding.followup_job, coding.stop_job)",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed: one form and one new action on existing tools. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2.5
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
