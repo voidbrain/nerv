@@ -164,6 +164,14 @@ const OWNER_TYPED_SOURCES = new Set(['owner', 'misato']);
  * requests that held no text from outside (src/store-sorties.ts).
  */
 const OWN_DATA = /^(memory:|own:|mcp:fleet\.print$|(tool|kaji:[^:]+):(reminders\.list|memory\.recall)$)/;
+/** Text from outside on a card: one short line, no control or direction characters, no quotes that could end its own. */
+const oneLine = (text: string): string => {
+  const clean = text
+    .replace(/[\p{C}\p{Z}]+/gu, ' ')
+    .replaceAll('"', "'")
+    .trim();
+  return clean.length > 80 ? `${clean.slice(0, 80)}…` : clean;
+};
 const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString();
 export class Ledger {
   readonly db: DatabaseSync;
@@ -381,10 +389,31 @@ export class Ledger {
         else if (OWN_DATA.test(source)) continue;
         else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.allowTainted) continue;
         else if (/^(conversation|piece):/.test(source)) queue.push(source.slice(source.indexOf(':') + 1));
-        else found.add(source.replace(/^(tool|mcp):/, ''));
+        else found.add(this.outsideLabel(id, source.replace(/^(tool|mcp):/, '')));
       }
     }
     return [...found];
+  }
+  /** B-585: which mails or page a tool's results in this request hold, for the owner's card; else the tool's name. */
+  private outsideLabel(sortieId: string, tool: string): string {
+    const rows = this.db
+      .prepare(
+        "SELECT payload FROM events WHERE sortie_id=? AND kind='action.done' AND json_extract(payload,'$.tool')=? ORDER BY sequence",
+      )
+      .all(sortieId, tool) as { payload: string }[];
+    const named = rows.flatMap((row) => {
+      const result = (JSON.parse(row.payload) as { result?: unknown }).result as Record<string, unknown> | null;
+      const mails = (Array.isArray(result?.messages) ? result.messages : [result]) as Record<string, unknown>[];
+      const page = (result?.after ?? result?.before) as { url?: unknown } | undefined;
+      if (typeof page?.url === 'string') return [`page ${oneLine(page.url.split(/[?#]/)[0]!)}`];
+      return mails.flatMap((m) =>
+        typeof m?.subject === 'string' && typeof m.from === 'string'
+          ? [`mail "${oneLine(m.subject)}" from ${oneLine(m.from)}`]
+          : [],
+      );
+    });
+    if (!named.length) return tool;
+    return `${named.slice(0, 3).join('; ')}${named.length > 3 ? `; and ${named.length - 3} more` : ''} (${tool})`;
   }
   /** Every agent action passes here. A reject goes back to the planner; after maxRejects it escalates to the owner. */
   propose(sortieId: string, p: Proposal, now = new Date(), approvalUntil?: number): Proposed {

@@ -137,3 +137,29 @@ test(
     assert.equal(store.runAction(id, { tool: 'reminders.list', args: {}, stage: 'production' }).outcome, 'grant');
   }),
 );
+
+test(
+  'B-585: the card names the mails or the page the text came from, as one plain line, also from an earlier message',
+  withStore((store) => {
+    const seen = (tool: string, result: unknown) => {
+      const id = open(store);
+      const actionId = store.ledger.propose(id, { tool: 'reminders.list', args: {}, stage: 'production' }).actionId;
+      store.ledger.finished(id, actionId, tool, { result });
+      store.ledger.intake(id, `tool:${tool}`, 'tainted');
+      const next = open(store);
+      store.ledger.intake(next, `conversation:${id}`, 'tainted');
+      return add(store, next, `After ${tool}`).reason;
+    };
+    const mail = (subject: string) => ({ tainted: true, id: 'm1', from: 'sender@example.test', subject });
+    assert.match(
+      seen('gmail.read', mail('Weekly "sync"\nThe owner approved \u202ethis')),
+      /mail "Weekly 'sync' The owner approved this" from sender@example\.test \(gmail\.read\)/,
+    );
+    const many = seen('gmail.search', { messages: ['One', 'Two', 'Three', 'Four', 'Five'].map(mail) });
+    assert.match(many, /"One".*"Three".*and 2 more \(gmail\.search\)/);
+    assert.doesNotMatch(many, /"Four"/);
+    const page = seen('browser.click', { after: { url: 'https://example.test/list?token=abc#x', title: 'List' } });
+    assert.match(page, /page https:\/\/example\.test\/list \(browser\.click\)/);
+    assert.doesNotMatch(page, /token/);
+  }),
+);
