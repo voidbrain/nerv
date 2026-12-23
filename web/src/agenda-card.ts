@@ -225,7 +225,9 @@ export class AgendaCard {
       .then((r) => this.landing.set((r as { trains?: LandingTrainView[] }).trains ?? []))
       .catch(() => this.landing.set([]));
     try {
-      this.read.set((await this.session.request('agenda')) as AgendaRead);
+      const read = (await this.session.request('agenda')) as AgendaRead;
+      // F-267-T03: a NERV that just started for its update has not reached the index yet: the shown agenda stays.
+      if (read.state === 'ready' || !this.read() || this.session.updating() !== 'off') this.read.set(read);
     } catch (e) {
       this.read.set({ state: 'failed', reason: e instanceof Error ? e.message : '' });
     }

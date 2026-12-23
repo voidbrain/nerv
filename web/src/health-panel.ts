@@ -9,6 +9,7 @@ import {
   updaterView,
   type DoctorRun,
 } from '../../src/health-view.ts';
+import { healthGlance, onlyTheUpdate } from '../../src/dashboard-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { Panel } from './ui.ts';
@@ -304,7 +305,8 @@ export class HealthPanel {
       this.get('update/policy'),
       this.get('update/status'),
     ]);
-    if (doctor) this.doctor.set(doctor);
+    if (doctor && !onlyTheUpdate(this.session.updating() === 'off', healthGlance(this.doctor()), doctor))
+      this.doctor.set(doctor);
     this.update.set(update);
     this.metrics.set(metrics);
     this.policy.set(policy);

@@ -434,7 +434,8 @@ export function updaterView(status: unknown, language: DateLanguage): UpdaterVie
   const s = obj(status);
   if (typeof s['state'] !== 'string') return null;
   const w = WORDS[language],
-    rev = typeof s['revision'] === 'string' ? s['revision'].slice(0, 7) : '',
+    // F-267-T03: the version people know, else the commit.
+    rev = s['release'] ? `v${str(s['release'])}` : typeof s['revision'] === 'string' ? s['revision'].slice(0, 7) : '',
     on = rev ? ` · ${rev}` : '';
   const title =
     s['state'] === 'running'
