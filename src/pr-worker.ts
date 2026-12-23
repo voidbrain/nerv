@@ -85,10 +85,10 @@ export function openPr<K extends keyof Openers, T>(
       }
     };
     let gaveUp = false;
-    line?.wait();
+    // A minute more than it may wait: its approval lasts until then for whoever reads the grant.
+    line?.wait(waitMs + 60_000);
     const waiting = setTimeout(() => {
       gaveUp = true;
-      mayStart();
       notStarted('the PRs approved before this one are still being opened');
     }, waitMs);
     last = last.then(async () => {
@@ -134,14 +134,15 @@ function inWorker(tool: keyof Openers, options: unknown): Promise<unknown> {
 export function workerAnswer(tool: string, worker: Worker): Promise<unknown> {
   return new Promise((done, fail) => {
     worker.once('message', (reply: PrWorkerReply) => (reply.ok ? done(reply.result) : fail(new Error(reply.error))));
-    worker.once('error', fail);
-    worker.once('exit', (code) =>
+    // It may have pushed before it broke, so no crash is a known failure.
+    const died = (why: string) =>
       fail(
         new OutcomeUnknown(
-          `${tool} stopped before it answered (code ${code}): outcome unknown. Look at the open PRs on GitHub before you ask again.`,
+          `${tool} stopped before it answered (${why}): outcome unknown. Look at the open PRs on GitHub before you ask again.`,
         ),
-      ),
-    );
+      );
+    worker.once('error', (e) => died(e instanceof Error ? e.message : String(e)));
+    worker.once('exit', (code) => died(`code ${code}`));
   });
 }
 

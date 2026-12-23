@@ -503,7 +503,7 @@ export class Ledger {
         actionId: row.id,
         tool: row.tool,
         args: JSON.parse(row.args) as Record<string, unknown>,
-        used: row.used !== null,
+        used: row.used !== null || this.approvals.waits(row.id),
       }
     );
   }
@@ -981,8 +981,14 @@ export class Ledger {
   authorize(grantId: string, tool: string, args: Record<string, unknown>, now = new Date()): void {
     return this.approvals.authorize(grantId, tool, args, now);
   }
-  waitInLine(actionId: string): void {
-    this.approvals.waitInLine(actionId);
+  waitInLine(actionId: string, ms: number): void {
+    this.approvals.waitInLine(actionId, ms);
+  }
+  waits(actionId: string): boolean {
+    return this.approvals.waits(actionId);
+  }
+  dropFromLine(actionId: string): void {
+    this.approvals.dropFromLine(actionId);
   }
   leaveLine(actionId: string): boolean {
     return this.approvals.leaveLine(actionId);
@@ -999,15 +1005,16 @@ export class Ledger {
       .all() as { sortieId: string; actionId: string; tool: string }[];
   }
   /**
-   * The open sorties that wait for such an action of NERV's own. An outside tool's call is the coordinator's: when its
+   * The open sorties that wait for such an action of NERV's own, or for one still in line. An outside tool's call is the coordinator's: when its
    * result could not be recorded, nothing here would ever end that wait.
    */
   busySorties(): Set<string> {
-    return new Set(
-      this.running()
+    return new Set([
+      ...this.running()
         .filter((r) => this.tools.has(r.tool))
         .map((r) => r.sortieId),
-    );
+      ...this.approvals.sortiesInLine(),
+    ]);
   }
   spear(sortieId: string, reason: string, now = new Date()) {
     return this.approvals.spear(sortieId, reason, now);

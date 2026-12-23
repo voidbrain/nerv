@@ -102,11 +102,11 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
       `SELECT a.id AS id, a.decision AS decision, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id
    WHERE x.tool = 'coding.push_pr' AND ((a.decision IS NULL AND a.expires > ?) OR (a.decision = 'approve'
     AND EXISTS (SELECT 1 FROM grants g WHERE g.action_id = x.id AND g.revoked IS NULL
-     AND (g.used > ? OR (g.used IS NULL AND a.source LIKE 'grant:%')))
+     AND (g.used > ? OR (g.used IS NULL AND (a.source LIKE 'grant:%' OR g.expires > ?))))
     AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id = x.sortie_id AND e.action_id = x.id
      AND e.kind IN ('action.done','action.failed') AND json_extract(e.payload,'$.unknown') IS NULL)))`,
     )
-    .all(now.toISOString(), new Date(now.getTime() - PR_WORKER_MS).toISOString()) as {
+    .all(now.toISOString(), new Date(now.getTime() - PR_WORKER_MS).toISOString(), now.toISOString()) as {
     id: string;
     decision: string | null;
     args: string;

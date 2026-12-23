@@ -119,6 +119,8 @@ export interface ReminderBackend {
   prNotNamed?: (naming: PrNaming, error: string) => void;
   /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
   jobPrOpened?: (branch: string, prUrl: string) => void;
+  /** B-436-T03: NERV is stopping: what a late push came to can no longer be written. */
+  stopping?: () => boolean;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -1162,9 +1164,9 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
 }
 export interface ActionLine {
-  /** It waits: stopping it now means that it never happened. */
-  wait(): void;
-  /** It waits no more; false when it was stopped, or NERV is stopping: it must not start. */
+  /** It waits, at most this long: stopping it now means that it never happened. */
+  wait(ms: number): void;
+  /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
   leave(): boolean;
   /** What it came to after its time was over and its outcome was called unknown. */
   late(outcome: { result: unknown } | { error: string }): void;
@@ -1841,6 +1843,7 @@ function executeRaw(
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
       };
       return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
+        if (backend.stopping?.()) return pushed;
         // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
         // review class is set now, from the files the pushed head changes, and stored with the thread.
         try {

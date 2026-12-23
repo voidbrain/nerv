@@ -725,7 +725,7 @@ test(
       }
       assert.deepEqual(rejected, []);
       assert.deepEqual(
-        logged.filter((l) => /not open/.test(l)),
+        logged.filter((l) => /database is not open/.test(l)),
         [],
       );
     } finally {

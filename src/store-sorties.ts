@@ -612,6 +612,7 @@ export class StoreSorties {
     this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
       this.runningActions.delete(actionId);
+      if (this.host.store.leftToNextStart(actionId)) return outcome;
       try {
         this.settleRun(sortieId, tool, outcome);
       } catch (e) {
@@ -1038,12 +1039,11 @@ export class StoreSorties {
         ...(ownerApproved ? { ownerApproved } : {}),
         ...(approvalId ? { approvalId } : {}),
         line: {
-          wait: () => this.host.ledger.waitInLine(actionId),
+          wait: (ms) => this.host.ledger.waitInLine(actionId, ms),
           leave: () =>
-            this.host.db.isOpen &&
-            process.connected !== false &&
-            this.host.ledger.leaveLine(actionId) &&
-            this.host.store.queueGrantHolds(approvalId),
+            !this.host.store.stopping() &&
+            this.host.store.queueGrantHolds(approvalId) &&
+            this.host.ledger.leaveLine(actionId),
           late: (outcome) => {
             try {
               this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
@@ -1089,6 +1089,8 @@ export class StoreSorties {
     execT0: number,
     deferRemote: boolean,
   ): RunOutcome {
+    if (this.host.store.leftToNextStart(actionId)) return ranOutcome;
+    if (this.host.ledger.waits(actionId)) this.host.ledger.dropFromLine(actionId);
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
     // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
@@ -1259,13 +1261,16 @@ export class StoreSorties {
       // B-436-T03: an action an earlier run of NERV started and never finished: nobody waits for it any more.
       for (const { sortieId, actionId, tool } of this.host.ledger.running())
         if (!this.runningActions.has(actionId))
-          this.host.ledger.finished(
-            sortieId,
-            actionId,
-            tool,
-            { error: effectUnknown(tool, this.language()), unknown: true },
-            now,
-          );
+          transaction(this.host.db, () => {
+            this.host.ledger.finished(
+              sortieId,
+              actionId,
+              tool,
+              { error: effectUnknown(tool, this.language()), unknown: true },
+              now,
+            );
+            this.host.store.tellCutOffGrantPush(actionId);
+          });
     if (n || !this.settledOnce) {
       this.settledOnce = true;
       const busy = this.host.ledger.busySorties();
