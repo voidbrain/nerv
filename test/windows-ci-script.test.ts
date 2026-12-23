@@ -77,14 +77,11 @@ test('B-486-T01: test-shard gives an --alone file its own shard and deals every 
   assert.throws(() => shardArgs(script, 1, 1, alone), /Cannot shard/);
 });
 
-// B-568-T02: Windows shard 1 held both files that run the Gauntlet tests again in a child (gauntlet-ledger 358 s,
-// shared-build 78 s, which then passed its 120 s limit), while shard 3 had half the work of shard 2.
-test('B-568: test-shard keeps shared-build off the Gauntlet files and gives every Windows shard about the same time', () => {
+// B-568-T02: Windows shard 3 had half the work of shard 2. B-568-T03: shared-build no longer runs the Gauntlet tests
+// again in a child, so it may share a shard with them.
+test('B-568: test-shard gives every Windows shard about the same time', () => {
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:windows-ci'] as string;
   const shards = [1, 2, 3].map((shard) => (shardArgs(script, shard, 3) as string[]).filter((a) => !a.startsWith('-')));
-  const of = (file: string) => shards.findIndex((files) => files.includes(file));
-  for (const gauntlet of ['test/gauntlet-ledger.test.mjs', 'test/gauntlet.test.mjs'])
-    assert.notEqual(of('test/shared-build.test.mjs'), of(gauntlet), gauntlet);
   const seconds = shards.map((files) => files.reduce((sum, file) => sum + secondsOf(file), 0));
   assert.ok(Math.max(...seconds) - Math.min(...seconds) < 60, seconds.map(Math.round).join(', '));
 });

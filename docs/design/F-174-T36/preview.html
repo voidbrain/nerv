@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F-174-T36: a coding job beside the page it is working on</title>
+<style>
+  :root { --bg:#0b0c10; --panel:#12141a; --panel2:#0e1015; --border:#2a2e3a; --text:#e6e8ee; --muted:#8b93a7; --accent:#ff6600; --ok:#22c55e; --warn:#f59e0b; --edge:#6b7388; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:14px/1.45 -apple-system, 'Segoe UI', sans-serif; }
+  p, h1, h2, h3 { margin:0; }
+  .muted { color:var(--muted); }
+  .top { display:flex; align-items:baseline; gap:20px; padding:0 4px 16px; }
+  .top b { letter-spacing:.12em; } .top u { color:var(--muted); }
+  .page { display:grid; grid-template-columns:372px minmax(0, 1fr); gap:16px; }
+  .jobs { padding:14px; border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+  .jobs h2 { margin-bottom:10px; font-size:13px; letter-spacing:.12em; }
+  .job { padding:14px; border:1px solid var(--border); border-radius:8px; }
+  .line { display:flex; align-items:center; gap:8px; } .wrap { flex-wrap:wrap; } .grow { flex:1; min-width:0; }
+  .badge { padding:2px 9px; border-radius:4px; background:var(--accent); color:#0b0c10; font-size:12px; font-weight:700; }
+  .badge.out { border:1px solid var(--edge); background:none; color:var(--text); }
+  .btn { display:inline-flex; align-items:center; min-height:28px; padding:3px 11px; border:1px solid var(--border); border-radius:8px; color:var(--text); font-weight:500; font-size:13px; }
+  .btn.on { border-color:var(--accent); background:var(--accent); color:#0b0c10; }
+  .btn.new { border-color:var(--accent); }
+  .steps { margin:12px 0 0; padding:0; list-style:none; } .steps li { display:flex; gap:8px; padding:7px 0; } .steps time { margin-left:auto; color:var(--muted); }
+  .bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .wins { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); height:640px; }
+  .win { display:flex; flex-direction:column; min-width:0; border:1px solid var(--border); border-radius:4px; background:var(--panel); overflow:hidden; }
+  .title { display:flex; align-items:center; gap:8px; min-height:38px; padding:4px 8px 4px 10px; border-bottom:1px solid var(--border); background:var(--bg); font-weight:600; white-space:nowrap; }
+  .title .muted { font-weight:400; overflow:hidden; text-overflow:ellipsis; }
+  .ic { display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border:1px solid var(--border); border-radius:6px; flex:none; color:var(--text); font-weight:400; }
+  .term { flex:1; margin:0; padding:12px; background:var(--bg); font:12.5px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
+  .o { color:var(--accent); } .g { color:var(--ok); } .r { color:#ef4444; } .w { color:var(--warn); }
+  .note { display:flex; gap:8px; padding:7px 10px; border-bottom:1px solid var(--border); background:var(--panel); font-size:13px; } .note b { color:var(--warn); }
+  .site { flex:1; margin:8px; padding:20px 24px; border-radius:4px; background:#fbfaf7; color:#22252b; font:15px/1.45 Georgia, serif; }
+  .site h3 { font-size:24px; } .site .sub { color:#6c7078; }
+  .site ul { margin:14px 0; padding:0; list-style:none; } .site li { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #e2dfd6; }
+  .site li.new { margin:0 -10px; padding:10px; border-radius:6px; background:#e4f3e6; }
+  .hole { display:flex; align-items:center; justify-content:center; height:150px; border:2px dashed #b9b5a8; border-radius:6px; color:#6c7078; font-family:-apple-system, sans-serif; font-size:13px; }
+  .others { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:16px; margin-top:22px; }
+  .others .win { height:172px; } .others h2 { margin-bottom:6px; font-size:14px; }
+  .empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px; text-align:center; }
+  .pick { padding:10px; } .pick p { padding:8px 10px; border-radius:6px; } .pick p.sel { background:#3a2010; }
+</style>
+</head>
+<body>
+  <div class="top"><span><b>NERV</b> Coding</span><span class="muted">Connected · live</span><span class="grow"></span><u>Dashboard</u><u>Workshop</u><u>Apps</u></div>
+  <div class="page">
+    <aside class="jobs">
+      <h2>CODING JOBS</h2>
+      <section class="job">
+        <div class="line"><b class="grow">𖣂 NERV F-900-T02</b><span class="badge">running</span><span class="btn">Stop</span></div>
+        <p style="margin-top:8px">Sort the reminders by due day</p>
+        <p class="muted">claude · opus · started 10:12 · 9 min so far</p>
+        <div class="line wrap" style="margin:10px 0"><span class="btn">Open in a terminal</span><span class="btn new">Preview</span></div>
+        <div class="line wrap"><span class="btn on">Actions</span><span class="btn">Changes</span><span class="btn">PR</span><span class="btn">Raw output</span></div>
+        <ul class="steps">
+          <li>I read the reminders list first. <time>10:12</time></li>
+          <li>read 12 files <time>10:12</time></li>
+          <li>edited 3 files <time>10:14</time></li>
+          <li>14 tests passed <time>10:16</time></li>
+          <li>started the page, port 5173 <time>10:17</time></li>
+          <li>edited due.ts <time>10:20</time></li>
+        </ul>
+      </section>
+      <p class="muted" style="margin-top:14px">Preview shows only while the job runs a page.</p>
+    </aside>
+    <main>
+      <div class="bar"><span class="muted">2 windows</span><span class="line"><span class="btn">One</span><span class="btn on">Side by side</span><span class="btn">Two by two</span></span></div>
+      <div class="wins">
+        <section class="win">
+          <div class="title"><span class="grow">due.ts · what the job changed</span><span class="ic">–</span><span class="ic">▢</span><span class="ic">✕</span></div>
+          <pre class="term"><span class="muted">src/reminders/due.ts</span>
+
+  export function sorted(all) {
+<span class="r">-   return all;</span>
+<span class="g">+   return [...all].sort(byDueDay);</span>
+  }
+
+<span class="g">+ /** The earliest day first.
++  *  No day comes last. */</span>
+<span class="g">+ function byDueDay(a, b) {
++   if (!a.due) return 1;
++   if (!b.due) return -1;
++   return a.due &lt; b.due ? -1 : 1;
++ }</span></pre>
+        </section>
+        <section class="win">
+          <div class="title"><span class="badge">Preview</span><span>𖣂 NERV F-900-T02</span><span class="muted grow">port 5173 · node</span><span class="btn">Reload</span><span class="ic">–</span><span class="ic">▢</span><span class="ic">✕</span></div>
+          <div class="note"><b>!</b><span>This page asks for things from the internet. They are not loaded here: a map.</span></div>
+          <div class="site">
+            <h3>Reminders</h3>
+            <p class="sub">4 open, the nearest first</p>
+            <ul>
+              <li><span>Water the basil</span><span class="sub">today</span></li>
+              <li><span>Order PLA</span><span class="sub">23 December</span></li>
+              <li><span>Charge the batteries</span><span class="sub">24 December</span></li>
+              <li><span>Call the workshop</span><span class="sub">no day</span></li>
+            </ul>
+            <div class="hole">the page's map would be here</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div class="others">
+    <div><h2>If the job runs two pages, you pick</h2><section class="win"><div class="title"><span class="badge">Preview</span><span>𖣂 NERV F-900-T02</span></div><div class="pick"><p class="sel">Port 5173 · node</p><p>Port 5180 · node</p></div></section></div>
+    <div><h2>When the job ends</h2><section class="win"><div class="title"><span class="badge out">Preview</span><span class="grow">𖣂 NERV F-900-T02</span><span class="ic">✕</span></div><div class="empty"><p>The job has ended, and its page with it.</p><span class="btn">See the changes</span></div></section></div>
+    <div><h2>On the phone</h2><section class="win"><div class="title"><span class="badge out">Preview</span><span>𖣂 NERV F-900-T02</span></div><div class="empty"><p>The preview works on the Mac.</p><p class="muted">The page runs there and is not sent out.</p></div></section></div>
+  </div>
+</body>
+</html>

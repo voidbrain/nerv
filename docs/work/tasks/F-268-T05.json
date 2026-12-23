@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Tests: with no card, a claude-sdk queue stops at apiCredit.dayUsd and each job at apiCredit.jobUsd; a claude subscription job gets the measured limit as an equivalent value; no queue is asked for a dollar cap, and one that is set still holds",
-    "Codex has no such switch in its command, and as read in src/coding-agents.ts it reports tokens when a turn completes: check with a real run whether it reports them earlier; if not, its limit is the time, and the record says so. OpenCode reports no tokens: its limit is the time"
+    "Codex has no such switch in its command, and as read in src/coding-agents.ts it reports tokens when a turn completes: check with a real run whether it reports them earlier; if not, its limit is the time, and the record says so. OpenCode reports no tokens: its limit is the time",
+    "Failing test first (review of #2511): a claude-sdk job that the day's credit refuses, or cuts below its own limit, leaves its step to start again when the credit is there; today such a step waits for the owner as a job that ended without a report"
   ],
   "dependsOn": [
     "F-268-T02",
