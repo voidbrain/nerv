@@ -39,7 +39,7 @@ export class SteadyCards {
   /** Whether the cards stood still when a press began. */
   settled(at: number): boolean {
     if (at - this.movedAt >= SETTLE_MS) return true;
-    this.movedAt = at;
+    this.movedAt = Math.max(this.movedAt, at);
     return false;
   }
 }

@@ -460,7 +460,7 @@ function healthIssues() {
 var needsOrder = "", needsMoved = -Infinity, needsPress = null, deciding = 0; // var: renderNeeds may run before this line
 function needsSettled(at) {
   if (at - needsMoved >= 700) return true;
-  needsMoved = at; return false;
+  needsMoved = Math.max(needsMoved, at); return false;
 }
 function mayDecide(button, at) {
   const press = needsPress; needsPress = null;
