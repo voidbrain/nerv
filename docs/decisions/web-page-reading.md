@@ -72,7 +72,7 @@ text from outside; this tool is not switched on before it works.
 |---|---|
 | The page's own text, and the request and conversation that hold it, for planning, advice or a fallback | Only the model on this Mac. The owner's setting that lets untrusted tool results go to the cloud (`tool-results-tainted`, `src/cloud-privacy.ts`) does not count for this tool |
 | At night, for the day's summary: what the owner asked and what Misato answered, so also her words about a page, never the page's own text | The model Misato uses. If that is a cloud model, only when the owner allows conversations there (`conversation`), as for every other conversation of his |
-| The summary, when it is recalled on another day | The model that answers. If that is a cloud model, only when the owner allows both summaries (`memory-summaries`) and untrusted results (`tool-results-tainted`) there; both are off unless he turns them on. The same rule holds for every marked summary today |
+| The summary, when it is recalled on another day | Only the model on this Mac, as every recalled summary today, whatever the cloud settings say (`fillLcl`, `src/misato.ts`) |
 
 **What is kept.** The ledger: site, path without what follows `?` or `#`, size, checksum, time and outcome. Today the ledger
 keeps every tool's result (`action.done`) and hands the first 300 characters to the next message. This tool needs a rule of
