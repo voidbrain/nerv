@@ -38,6 +38,10 @@
     {
       "pr": 2541,
       "note": "record"
+    },
+    {
+      "pr": 2565,
+      "note": "ci-audit tried read-only, findings ranked, skill dropped"
     }
   ],
   "areas": [
