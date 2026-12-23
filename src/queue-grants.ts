@@ -454,7 +454,8 @@ export class QueueGrants {
 
   /** A running job ends (the nervous process's job-end callback, or a start that threw). */
   endJob(jobId: string, state: 'ended' | 'failed', reason: string | null, now = new Date(), end: JobEnd = {}): void {
-    // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it (B-582: or leaves it out).
+    // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it
+    // (B-582: or leaves it out).
     if (end.cause === 'test-first' || end.cause === 'fix-missing' || end.cause === 'use-limit')
       this.db
         .prepare(
