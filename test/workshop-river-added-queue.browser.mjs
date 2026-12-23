@@ -73,8 +73,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 }
 
 const LIMIT = {
-  en: { stops: 'stops after this job', used: 'its jobs are used up: save the queue again to go on' },
-  it: { stops: 'si ferma dopo questo job', used: 'i suoi job sono finiti: salva di nuovo la coda per continuare' },
+  en: {
+    head: 'jobs used up',
+    stops: 'stops after this job',
+    used: 'its jobs are used up: remove the queue and add it again to go on',
+  },
+  it: {
+    head: 'job finiti',
+    stops: 'si ferma dopo questo job',
+    used: 'i suoi job sono finiti: togli la coda e aggiungila di nuovo per continuare',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -110,6 +118,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.stops)})`, 10000);
           assert.deepEqual(await states(), ['todo']);
           assert.equal(await evaluate(`!!${band('q3-b2')}`), false, 'nothing is planned after it');
+          // The other four stay the queue's: nowhere are they listed as free.
+          const listed = () =>
+            evaluate(
+              `['T22','T23','T24','T25'].filter((x) => document.querySelector('[data-testid="wg-river"]').textContent.includes(x))`,
+            );
+          assert.deepEqual(await listed(), []);
 
           // The one job ran and its step is done.
           const store = /** @type {import('../src/store.ts').Store} */ (kept);
@@ -128,6 +142,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const text = await evaluate(`${band('q3-b1')}.textContent`);
           assert.doesNotMatch(text, new RegExp(`${WORDS[language].next}|${WORDS[language].noJob}`));
           assert.equal(await evaluate(`!!${band('q3-b2')}`), false);
+          assert.deepEqual(await listed(), []);
+
+          // The next batch, frozen before the queue got more jobs: none of it will run, and the queue's head says why.
+          store.queues().progress(3, id(22), { state: 'done', pr: 8 });
+          for (const n of [23, 24, 25]) store.queues().progress(3, id(n), { state: 'done' });
+          store.queues().sweep(3, 'skipped', 'invented');
+          store.queues().report(3, 'Landed\nnone\nFailed\nnone\nWaiting on the owner\nnone\nNext batch\nnone');
+          store.queues().freeze(3, [26, 27].map(id));
+          await fixture.open(b);
+          await until(
+            `(document.querySelector('[data-testid="wg-river"]')?.textContent ?? '').includes(${JSON.stringify(w.head)})`,
+            10000,
+          );
+          assert.equal(await evaluate(`!!${band('q3-b1')}`), false);
         });
       } finally {
         fixture.close();

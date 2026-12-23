@@ -212,3 +212,65 @@ test('B-602: the jobs a queue has left, from its own approval, else from its set
   row('approved', null, '2030-01-03');
   assert.equal(grants.jobLimit(1, 1, now), null, 'approved with no limit');
 });
+
+// Second review of #2577: the steps left out were listed as free, with a day; and the one step drawn could be another
+// than the one NERV starts.
+test('B-602: a step its queue holds past its limit is not free, and what needs it has no day', () => {
+  const after = { ...node(2), id: 'alpha:F-002-T02', dependsOn: [id(8)], placement: 11 };
+  const free = { ...node(3), id: 'alpha:F-002-T03', placement: 12 };
+  const all = [...five, after, free] as WorkGraphNode[];
+  const current = new Map([[1, frozen5]]);
+  const limits = new Map([[1, 1]]);
+  const plan = river.riverPlan(all, { queues: 1, current, limits });
+  const held = river.pastLimit(current, limits, plan);
+  assert.deepEqual(
+    [...held],
+    five.slice(1).map((n) => [n.id, 1]),
+  );
+  const items = all.map((n, i) => ({ id: n.id, start: 1000 * i, end: 1000 * i + 500 }));
+  const noEnd = river.noEndSteps(all, plan, new Set(), held);
+  const pool = river.riverPool(all, plan, items, 0, [], 'day', noEnd, held);
+  assert.deepEqual(
+    pool.groups.flatMap((g) => g.steps.map((s) => [s.id, g.at, s.noEnd])),
+    [
+      [free.id, 6000, null],
+      [after.id, null, 1],
+    ],
+  );
+  assert.deepEqual([...river.pastLimit(current, new Map(), plan)], [], 'no limit, nothing held past it');
+});
+
+test('B-602: the step drawn is the one NERV starts next', () => {
+  const current = new Map([[1, frozen5]]);
+  const first = (over: Partial<WorkGraphNode>, limit = 1, more = {}) =>
+    river
+      .riverPlan([node(6, over), ...five.slice(1)], { queues: 1, current, limits: new Map([[1, limit]]), ...more })[0]!
+      .steps.map((s) => s.id);
+  assert.deepEqual(first({ prs: [{ number: 12, state: 'open', ci: null }] } as never), [id(7)], 'an open PR');
+  assert.deepEqual(first({ claim: { owner: 'x', branch: null, since: null, expires: null } }), [id(7)], 'a claim');
+  // A step that waits on another of the batch comes once that one ran.
+  assert.deepEqual(first({ dependsOn: [id(7)] }), [id(7)]);
+  assert.deepEqual(first({ dependsOn: [id(7)] }, 2), [id(6), id(7)]);
+  // With none it can start, the batch keeps the first ones.
+  const none = five.map((n) => ({ ...n, state: 'blocked' })) as WorkGraphNode[];
+  assert.deepEqual(
+    river.riverPlan(none, { queues: 1, current, limits: new Map([[1, 1]]) })[0]!.steps.map((s) => s.id),
+    [id(6)],
+  );
+});
+
+test('B-602: the steps the owner named for a queue come first, as the freeze takes them', () => {
+  const named = new Map([[1, ['F-001-T10', id(8)]]]);
+  const plan = (o: object) => river.riverPlan(five, { queues: 1, named, ...o }).map((b) => b.steps.map((s) => s.id));
+  assert.deepEqual(plan({ limits: new Map([[1, 1]]) }), [['alpha:F-001-T10']]);
+  assert.deepEqual(plan({}), [['alpha:F-001-T10', id(8), id(6), id(7), id(9)]]);
+  // One the queue had in its last batch is not taken again.
+  const closed = new Map([[1, { steps: [{ step: 'alpha:F-001-T10', state: 'done' }], before: [] }]]);
+  assert.deepEqual(plan({ closed, limits: new Map([[1, 1]]) }), [[id(8)]]);
+  // A planned first step is no step with an open PR: the freeze leaves it out.
+  const pr = [node(6, { prs: [{ number: 12, state: 'open', ci: null }] } as never), ...five.slice(1)];
+  assert.deepEqual(
+    river.riverPlan(pr, { queues: 1, limits: new Map([[1, 1]]) }).map((b) => b.steps.map((s) => s.id)),
+    [[id(7)]],
+  );
+});
