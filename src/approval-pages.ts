@@ -15,3 +15,6 @@ export async function allApprovals(store: Pick<StoreApi, 'approvals'>): Promise<
 /** The cards that make the automatic update wait. F-249-T03: not one held for the morning; its open run still does. */
 export const approvalsInTheWay = async (store: Pick<StoreApi, 'approvals'>, now = new Date()): Promise<number> =>
   (await allApprovals(store)).filter((a) => !(a.card.heldUntil && a.card.heldUntil > now.toISOString())).length;
+/** The open runs that make the automatic update wait. */
+export const runsInTheWay = async (store: Pick<StoreApi, 'sorties'>): Promise<number> =>
+  (await store.sorties(50)).filter((s) => s.closed === null).length;
