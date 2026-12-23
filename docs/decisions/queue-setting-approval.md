@@ -89,6 +89,8 @@ The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription w
   own 90%. Only a page or phone session can press it; it is written in the Ledger and can be taken back. No card asks for
   it. The River says which queues wait and which go on, with one button per queue. (Until 2026-12-24 the plan was one
   press for every queue on the subscription.)
+- Going on past 90% can also run past 100%, which costs money if the owner has switched on paid extra use in the
+  subscription account. NERV cannot see that for sure, so the River's line says it beside the buttons.
 - A window ends at most five hours after its reading, whatever reset the reading names. A reading dated more than five
   minutes ahead counts as no reading. The queue's line names the time of the reading.
 - The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).

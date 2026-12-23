@@ -2253,6 +2253,7 @@ export class RiverView {
                 ]
               : []),
             ...(on.length ? [say(on.length > 1 ? t.rvGoesOnMany : t.rvGoesOn, on)] : []),
+            t.rvGoOnCost.replace('{name}', SUBSCRIPTION_NAME[provider]),
           ].join(' '),
           buttons: [
             ...held.map(({ queue }) => ({

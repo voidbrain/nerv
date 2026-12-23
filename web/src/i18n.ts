@@ -1137,6 +1137,8 @@ export const messages = {
       '{queues}: è usato il {percent}% della finestra di {name} (letto alle {read}). Ripartono alle {time}.',
     rvGoesOn: '{queues} va avanti oltre il 90% della finestra di {name} fino alle {time}, come hai chiesto.',
     rvGoesOnMany: '{queues} vanno avanti oltre il 90% della finestra di {name} fino alle {time}, come hai chiesto.',
+    rvGoOnCost:
+      'Oltre il 100% può costare denaro, se nel tuo account {name} è attivo l’uso extra a pagamento: NERV non può vederlo.',
     rvGoOn: '{queue}: vai avanti lo stesso',
     rvGoOnEnd: '{queue}: fermati di nuovo al 90%',
     rvGoOnRefused: '{queue}: NERV non ha preso il cambio: {why}',
@@ -2993,6 +2995,7 @@ export const messages = {
     rvWindowMany: '{queues}: {percent}% of the {name} window is used (read at {read}). They go on at {time}.',
     rvGoesOn: '{queues} goes on past 90% of the {name} window until {time}, as you asked.',
     rvGoesOnMany: '{queues} go on past 90% of the {name} window until {time}, as you asked.',
+    rvGoOnCost: 'Past 100% this can cost money, if paid extra use is on in your {name} account: NERV cannot see that.',
     rvGoOn: '{queue}: go on anyway',
     rvGoOnEnd: '{queue}: stop at 90% again',
     rvGoOnRefused: '{queue}: NERV did not take the change: {why}',
