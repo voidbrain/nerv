@@ -89,6 +89,15 @@ function norm(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+/** The longest name, citation and note kept: a card shows them whole, and a wiring answer repeats them (B-585). */
+const MAX = { name: 120, citation: 500, note: 1000 };
+const SIGNALS: readonly string[] = ['tx', 'rx', 'power_5v', 'power_vbat', 'gnd', 'boot', 'sbus', 'video', 'other'];
+function within(kind: keyof typeof MAX, values: Record<string, unknown>): void {
+  for (const [field, value] of Object.entries(values))
+    if (value !== undefined && (typeof value !== 'string' || value.trim().length > MAX[kind]))
+      throw new Error(`${field} is text of at most ${MAX[kind]} characters.`);
+}
+
 /**
  * Local FPV build notes, component lists, and cited manufacturer pinout documents (F-099-T03).
  * Every wiring answer cites its saved build note or manufacturer document; unknown or illegible wiring refuses to guess.
@@ -116,6 +125,19 @@ export class FpvBuildStore {
     if (!cleanSource) throw new Error('Build sourceRef is required.');
     if (!Array.isArray(input.components) || input.components.length === 0) {
       throw new Error('At least one build component is required.');
+    }
+    within('name', { name: input.name });
+    within('citation', { sourceRef: input.sourceRef });
+    within('note', { notes: input.notes });
+    for (const { role, model, sourceRef, notes } of input.components) {
+      within('name', { role, model });
+      within('citation', { sourceRef });
+      within('note', { notes });
+    }
+    for (const { fromComponent, fromPad, toComponent, toPad, uart, sourceRef, notes } of input.wiring ?? []) {
+      within('name', { fromComponent, fromPad, toComponent, toPad, uart });
+      within('citation', { sourceRef });
+      within('note', { notes });
     }
     const nowIso = now.toISOString();
     const nName = norm(cleanName);
@@ -195,6 +217,13 @@ export class FpvBuildStore {
     const title = input.title.trim();
     const sourceRef = input.sourceRef.trim();
     if (!model || !title || !sourceRef) throw new Error('model, title, and sourceRef are required.');
+    within('name', { model, title });
+    within('citation', { sourceRef });
+    for (const { pad, signal, uart, notes } of input.pinouts) {
+      if (!SIGNALS.includes(signal)) throw new Error(`Unknown pinout signal; use one of ${SIGNALS.join(', ')}.`);
+      within('name', { pad, uart });
+      within('note', { notes });
+    }
     const nowIso = now.toISOString();
     const nModel = norm(model);
     const pinoutJson = JSON.stringify(input.pinouts);

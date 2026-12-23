@@ -212,7 +212,7 @@ repository's own Git folder is outside it, so what contains the job's Git is a *
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
-folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back.
+folder's HEAD (its branch may be in `packed-refs`), index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back. A pack that was not there at the start, or a HEAD that gives no commit ID, fails the run with a message, never in silence (B-493-T11).
 `allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
 deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
 job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP
@@ -272,8 +272,26 @@ times per job.
 
 ## Gate and ledger
 
-- **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
-  model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **Starting** a job that anyone else proposes (Misato, chat, `nerv job start`, a queue, a lane, another base) is an
+  owner approval card (repo, step, agent, model, limits, the prompt's first lines), unless an approved lane or queue
+  already covers it. A local model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **The owner's own press starts a job at once, without a card** (F-216-T11, owner, 2026-12-23): New job, Try again and
+  Ask for changes on the page.
+  - One address takes it, `POST /api/coding/press`: from a dashboard session or a paired phone (which can approve the
+    same card), never with the admin token, nor from another web page (its origin is compared, and told as an attack).
+    It is not a tool, so nothing that proposes actions can reach it.
+  - It names a project and an agent with a step or a task, a run to try again (NERV takes the words from its own
+    history), or a job and what to change; a lane, a start commit or a queue cannot be named.
+  - All else holds: `codingRepos`, one job per repository, the dollar and time limits, the drain before an update, the
+    votes of the gate. The page says a refusal in plain words.
+  - The words of a job tried again may be Misato's or a queue's, and the owner's note on the step is added as it is now:
+    the page shows the whole text beside **Try again**.
+  - Its later push follows the rule of any job: it needs the owner's card, except on a queue's job (also after Ask for
+    changes), whose push the queue's own approval may cover, never one that touches `.github` or a guard file.
+  - The ledger keeps it as a sortie of its own (source `owner-press`, page or phone) with project, agent, model and
+    task. Each press has an ID: sent twice, it starts one job.
+  - The limit of this: a program on this computer that can read the admin token can make itself a dashboard session and
+    press, as it could approve cards before. This neither opens nor closes that.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
 - **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes, whose agent reports success (NERV runs
   no checks of its own here), with commits beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
@@ -337,11 +355,63 @@ card. Nothing merges: the lander does, after CI and review.
   dropped by the bound. Claude jobs have them; for the other runners `reason` says why there are none.
 - **Job data:** PR state, checks, review comments, the diff, changed Markdown rendered (sanitised) and the worktree
   file tree, read through the owner's `gh` login, read-only.
+- **Changes (F-216-T04):** `GET /api/coding/jobs/<id>/changes` gives the changed files with their counts and the commit
+  they were read at; `…/changes/<n>` gives one file's two texts, by its place in that list, when the reader opens it.
+  Both hide secrets, and only them: a job writes these texts, so between a private key's markers only what looks like a
+  key is hidden, never code. The list says in how many changed
+  lines a file hides a value. A job that has a newer commit by then answers 409, and the page reads the list again. A binary file
+  or one over the limit has its size, no text.
+- **Explain (F-216-T13):** `POST /api/coding/jobs/<id>/explain` asks a local model what a file's change, or all of it,
+  does and why. The change is data: secrets hidden, no tool offered, the answer shown as text only. Code goes to no
+  cloud model until the owner can allow it (F-216-T18). An answer takes a minute and more, so a request returns after a
+  second with how long the question has been at work, and the page asks again: a connection closed after 15 quiet seconds
+  loses nothing, and the same question asked twice is one question. The model's 110 s count from its start, which the
+  brain reports (`began`); a stop reaches it (`cancel`), so the local model stops writing. A stopped call says nothing
+  about the health of the route.
+- **The code editor (F-216-T04):** Monaco is asked for when a file opens, never before: the build moves its files to a
+  service worker group that is fetched on use (`tools/lazy-editor.mjs`). Its signs are letters of a font inside its
+  stylesheet, so the page's policy allows fonts from the page and from `data:` addresses.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
   has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
-  again in the job's own worktree and branch (`coding.followup_job`); Stop is `coding.stop_job`.
+  again in the job's own worktree and branch (`coding.followup_job`), since F-216-T11 on the owner's press alone; Stop is
+  `coding.stop_job`.
+
+## What NERV keeps of a job
+
+F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
+
+- **One row a run** (`coding_runs`): job, repository, agent, model, step and its title, queue or lane, who acted, start
+  and end, result, what it came to (600 characters), tokens and cost, tests, files and lines changed, PR. Its queue's batch is read from the queue. It is written when the
+  run starts and completed when it ends. A follow-up is a run of its own on the first run's job. The result is one of
+  `running`, `finished`, `no-changes` (it ended well and left no commit of its own and no change), `failed` (also
+  refused before its agent ran, or sent back) and `stopped` (by the owner, at a usage limit, or cut off, then marked
+  `interrupted`). Tokens are kept for subscription jobs too.
+- **Its actions and output** (`coding_run_actions`, `coding_run_logs`), for the newest runs: written every 5 seconds
+  while it runs and at its end, so a stop loses 5 seconds at most. The live stream reads them after a restart as before.
+- **Limits:** a run keeps what the live view keeps, 256 KB of actions and 64 K characters of output. Of these the newest
+  200 runs stay, for 90 days and 32 MB in all: at their most 200 runs would take about 64 MB, and the database is copied
+  whole into each of NERV's local snapshots (`src/snapshots.ts`). Rows are small (under 5 KB, usually well under 1 KB): 10,000 stay, for two years. The oldest go
+  first, a running job never.
+- **It stays on its base**, like the receipts (`eva_jobs`) and the queue's jobs: the copy a standby holds takes only
+  listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
+  there. After a takeover the new main starts with an empty history; the old main keeps its own.
+- **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
+  stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger still keeps the task as the action's arguments, a secret included (B-598).
+- **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
+  gone or whose PR is merged, and the page does not offer it.
+- **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
+- **Secrets** are hidden before anything is written, never on reading. A receipt from before was cut at 600 characters
+  first, so the last word of one that long is left out: it could be the start of a token.
+- **Unknown is absent:** a count, a cost or tokens the runner did not report are left out, never 0. Tests are the counts
+  of the last test report among the actions, so only runners whose actions are parsed have them. Files are those the
+  job's branch changes against its base. How the PR stands, and when NERV saw it end, comes from the PR poller.
+- **Older jobs** (before this history) are read once from their receipts (`eva_jobs`) and queue rows when the database
+  opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
+- `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
+  `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before). The first page also says in `of` how many runs the question finds, how many of them run, and every run's projects and agents to choose from (F-216-T09).
 
 ## Out of scope
 

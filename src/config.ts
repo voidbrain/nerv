@@ -107,6 +107,48 @@ export interface Config {
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
+/** Every setting by name; the type keeps the list complete. */
+const SETTINGS: Record<keyof Config, true> = {
+  port: true,
+  language: true,
+  timeZone: true,
+  nativePort: true,
+  models: true,
+  telegram: true,
+  brief: true,
+  notices: true,
+  instrumentality: true,
+  base: true,
+  push: true,
+  kaji: true,
+  codingRepos: true,
+  codingPackages: true,
+  codingContextWindows: true,
+  apiCredit: true,
+  pilots: true,
+  tools: true,
+  watch: true,
+  updatePolicy: true,
+  health: true,
+  seats: true,
+  operator: true,
+  eva: true,
+  backup: true,
+  prints: true,
+  personas: true,
+  packs: true,
+  browser: true,
+  appWorkflow: true,
+  solution: true,
+  phone: true,
+  channelFreshSeconds: true,
+  alerts: true,
+  quickCommands: true,
+  queueOpenPrLimit: true,
+  queueWaitingChecksLimit: true,
+  queueRunner: true,
+};
+export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
   id: string;

@@ -143,6 +143,23 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'coding.runs': {
+    type: 'object',
+    properties: {
+      q: { type: 'string', maxLength: 200 },
+      run: { type: 'string', maxLength: 200 },
+      project: { type: 'string', maxLength: 200 },
+      agent: { type: 'string', maxLength: 200 },
+      result: { enum: ['running', 'finished', 'no-changes', 'failed', 'stopped'] },
+      by: { enum: ['queue', 'hand'] },
+      queue: { type: 'integer', minimum: 0, maximum: 99 },
+      since: { type: 'string', maxLength: 40 },
+      until: { type: 'string', maxLength: 40 },
+      limit: { type: 'integer', minimum: 1, maximum: 50 },
+      before: { type: 'string', maxLength: 200 },
+    },
+    additionalProperties: false,
+  },
   'coding.output': {
     type: 'object',
     required: ['jobId', 'after'],
@@ -594,6 +611,7 @@ export const methodSchemas = {
       system: { type: 'string', maxLength: 8000 },
       privacy: { enum: ['local-only', 'any'] },
       route: { enum: ['local', 'cloud'] },
+      think: { enum: [false] },
     },
     additionalProperties: false,
   },
@@ -1191,6 +1209,65 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  // F-216-T11: the owner's press on a coding job (readJobPress made it): no tool or approval can be passed.
+  'coding.press': {
+    type: 'object',
+    required: ['press', 'from'],
+    properties: {
+      press: { type: 'string', pattern: '^[0-9a-f-]{36}$' },
+      from: { enum: ['dashboard', 'phone'] },
+      again: { type: 'string', minLength: 1, maxLength: 200 },
+      start: {
+        type: 'object',
+        required: ['repoId', 'agent'],
+        properties: {
+          repoId: { type: 'string', minLength: 1, maxLength: 200 },
+          agent: { type: 'string', minLength: 1, maxLength: 200 },
+          model: { type: 'string', minLength: 1, maxLength: 200 },
+          stepId: { type: 'string', minLength: 1, maxLength: 200 },
+          task: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+      changes: {
+        type: 'object',
+        required: ['jobId', 'prompt'],
+        properties: {
+          jobId: { type: 'string', minLength: 1, maxLength: 200 },
+          prompt: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+  },
+  // F-174-T02: the signed-in owner's click in this service's own page: no tool or approval can be passed.
+  'terminal.opened': {
+    type: 'object',
+    required: ['folder', 'label', 'device'],
+    properties: {
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.closed': {
+    type: 'object',
+    required: ['sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      started: { type: 'string', minLength: 20, maxLength: 30 },
+      ended: { type: 'string', minLength: 20, maxLength: 30 },
+      exitCode: { type: ['integer', 'null'] },
+      bytesIn: { type: 'integer', minimum: 0 },
+      bytesOut: { type: 'integer', minimum: 0 },
+      mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
     },
     additionalProperties: false,
   },

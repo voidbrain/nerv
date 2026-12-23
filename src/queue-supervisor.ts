@@ -18,6 +18,7 @@ import {
   classifyRunFailure,
   describeFailure,
   queueState,
+  allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
   type QueueState,
@@ -61,6 +62,7 @@ import {
   type TakenSteps,
   type WaitingJobCard,
 } from './step-taken.ts';
+import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -209,6 +211,8 @@ interface Health {
 /** Below the ledger's 8192-byte cap on an action's arguments. */
 const CARD_MAX_BYTES = 8000;
 
+/** B-492-T01: how long a window named without its share holds a queue. */
+const UNKNOWN_SHARE_MS = 60 * 60_000;
 const WORDS = {
   en: {
     noBatch: 'no batch frozen',
@@ -239,6 +243,7 @@ const WORDS = {
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
     jobCardWait: (step: string, job: string) => `${step} is done in ${job}, whose Open PR card waits for you`,
+    jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
       `The queues start nothing since ${since} because GitHub is busy: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
@@ -274,6 +279,8 @@ const WORDS = {
       `${percent}% of the ${name} window is used: it goes on at ${at}`,
     windowUnread: (name: string) =>
       `NERV cannot read how much of the ${name} window is used, so the 90% stop is off for now. The queues keep running.`,
+    usageReading: 'waits for the next reading of Antigravity’s limits',
+    usageUnknown: 'waits for the next reading of Antigravity’s limits: the last one gives no share for a window',
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
@@ -353,6 +360,8 @@ const WORDS = {
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
     jobCardWait: (step: string, job: string) => `${step} è fatto in ${job}: la carta per aprire la sua PR ti aspetta`,
+    jobOpeningWait: (step: string, job: string) =>
+      `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
       `Le code non avviano nulla da ${since} perché GitHub è occupato: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
@@ -388,6 +397,8 @@ const WORDS = {
       `è usato il ${percent}% della finestra di ${name}: riparte alle ${at}`,
     windowUnread: (name: string) =>
       `NERV non riesce a leggere quanto è usata la finestra di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
+    usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
+    usageUnknown: 'aspetta la prossima lettura dei limiti di Antigravity: l’ultima non dà la quota di una finestra',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
@@ -1549,15 +1560,28 @@ export class QueueSupervisor {
     const card = this.card(queue, b, ctx.settings, ctx.now, ctx.switchTo?.runner);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
-    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner);
+    // F-268-T04: a Save made since this pass read the settings wins: no card for what the queue was before it.
+    const claimed = transaction(this.deps.db, () => {
+      const saved = this.deps.settings();
+      const terms = (of: typeof ctx.settings) => this.queueTerms(queue, of, ctx.now);
+      return queue <= (saved.queues ?? 0) && isDeepStrictEqual(terms(saved), terms(ctx.settings))
+        ? { grant: this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner) }
+        : null;
+    });
+    if (!claimed) return void (this.again = true);
+    const { grant } = claimed;
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
+    const waits = async (id: string) => {
+      if (this.store.grants.setApproval(queue, b.batch, grant.round, id)) return this.waitCard(st, this.words.card, id);
+      this.again = true;
+      await this.deps
+        .cancelCard?.(id)
+        .catch(() => console.error(`The start card of ${queueName(queue)} from before its Save was not declined.`));
+    };
     // B-581: the card of an earlier try whose answer came late is this batch's card.
     const made = this.lateCard(card, ctx.now);
-    if (made) {
-      this.store.grants.setApproval(queue, b.batch, grant.round, made);
-      return this.waitCard(st, this.words.card, made);
-    }
+    if (made) return waits(made);
     try {
       const res = await this.deps.act({
         request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
@@ -1565,8 +1589,7 @@ export class QueueSupervisor {
         args: { ...card },
       });
       if (!res.approvalId) throw new Error(res.reason);
-      this.store.grants.setApproval(queue, b.batch, grant.round, res.approvalId);
-      this.waitCard(st, this.words.card, res.approvalId);
+      await waits(res.approvalId);
     } catch (e) {
       // A switch offer (F-221-T02) is refused as before: a new round would ask for the limited runner again.
       if (isBusy(e) && !ctx.switchTo) {
@@ -1682,6 +1705,11 @@ export class QueueSupervisor {
       if (creditBack) {
         ctx.health.until = creditBack;
         return void (st.wait = this.words.dayCredit(creditBack));
+      }
+      const reading = this.agyReadingDue(last, ctx.now);
+      if (reading) {
+        ctx.health.until = reading.until;
+        return void (st.wait = reading.unknown ? this.words.usageUnknown : this.words.usageReading);
       }
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped && j.cause !== 'day-credit').length;
@@ -1907,6 +1935,9 @@ export class QueueSupervisor {
       } else if (s.kind === 'claim') {
         waits.push(w.claimedWait(s.step, s.by));
         causes.add('claimed');
+      } else if (s.kind === 'card' && s.card!.opening) {
+        waits.push(w.jobOpeningWait(s.step, s.card!.job));
+        causes.add('in-pr');
       } else if (s.kind === 'card') {
         waits.push(w.jobCardWait(s.step, s.card!.job));
         causes.add('card');
@@ -1929,14 +1960,42 @@ export class QueueSupervisor {
    * reset is the job's own, else the allowance snapshots' kept on the job row the first time one is known.
    */
   private failure(job: QueueJob): RunFailure {
-    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
-    const cause = known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+    let cause = this.cause(job);
     let resetAt = job.resetAt;
-    if (!resetAt && (cause === 'quota' || cause === 'rate-limit')) {
-      resetAt = quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
+    // B-492-T01: what agy prints at its quota is not known, so a crash with its window used up is the quota.
+    const agyCrash = job.runner === 'antigravity' && cause === 'crash';
+    if (!resetAt && (cause === 'quota' || cause === 'rate-limit' || agyCrash)) {
+      const provider = allowanceProvider(job.runner, job.model);
+      resetAt = quotaResetAt(provider, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
+    if (agyCrash && resetAt) cause = 'quota';
     return describeFailure(cause, job.runner, resetAt);
+  }
+
+  private cause(job: QueueJob): RunFailure['cause'] {
+    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
+    return known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+  }
+
+  /**
+   * B-492-T01: whether only a later reading can say if its quota stopped an Antigravity job, and until when to wait:
+   * the last reading is older than the job's end (two readings' time at most), or it names a window without its share,
+   * which may be used up (until that window's reset, an hour at most). Null when there is nothing to wait for, as with no reading.
+   */
+  private agyReadingDue(job: QueueJob, now: Date): { until: string; unknown: boolean } | null {
+    if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return null;
+    if (!['crash', 'quota', 'rate-limit'].includes(this.cause(job))) return null;
+    const provider = allowanceProvider(job.runner, job.model);
+    const reading = (this.deps.allowances?.() ?? []).find((s) => s.provider === provider);
+    if (!reading) return null;
+    const ended = Date.parse(job.ended);
+    const due = (until: number, unknown: boolean) =>
+      until > now.getTime() ? { until: new Date(until).toISOString(), unknown } : null;
+    if (Date.parse(reading.observedAt) < ended) return due(ended + 2 * AGY_USAGE_EVERY_MS, false);
+    if (quotaResetAt(provider, [reading], ended)) return null;
+    const reset = Math.max(0, ...(reading.unknown ?? []).map((w) => Date.parse(w.resetsAt ?? '') || 0));
+    return due(Math.min(reset, ended + UNKNOWN_SHARE_MS), true);
   }
 
   private keepsApprovals(): boolean {

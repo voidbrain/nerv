@@ -327,16 +327,26 @@ function rebuilt(dir, path) {
   return at !== null && (!at[1] || existsSync(join(dir, at[1], 'package.json')));
 }
 const OUTCOMES = '.harness/review-outcomes.json';
-/** Whether the worktree's committed maintenance receipt holds every outcome of its OUTCOMES file, the input `maintenance
+/** Whether the worktree's committed maintenance reviews hold every outcome of its OUTCOMES file, the input `maintenance
  * review` leaves behind; a draft not yet recorded exists nowhere else. */
 function outcomesRecorded(dir) {
   try {
     const read = (p) => JSON.parse(readFileSync(join(dir, p), 'utf8'));
-    const recorded = new Set(read('docs/agents/maintenance-review.json').outcomes.map((row) => JSON.stringify(row)));
+    const own = 'docs/agents/maintenance-reviews'; // B-227: a file each; the single one before them may still be there
+    const files = [
+      'docs/agents/maintenance-review.json',
+      ...(existsSync(join(dir, own)) ? readdirSync(join(dir, own)).map((f) => `${own}/${f}`) : []),
+    ];
+    const recorded = new Set(
+      files
+        .filter((f) => existsSync(join(dir, f)))
+        .flatMap((f) => read(f).outcomes)
+        .map((row) => JSON.stringify(row)),
+    );
     const rows = read(OUTCOMES);
     return rows.length > 0 && rows.every((row) => recorded.has(JSON.stringify(row)));
   } catch {
-    return false; // no receipt, or a file that cannot be read
+    return false; // a file that cannot be read
   }
 }
 /** The files and folders git ignores in a clean worktree that nothing rebuilds (local settings, notes): `git worktree

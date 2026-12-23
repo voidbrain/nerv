@@ -390,6 +390,7 @@ test(
       const optIn = run('tools', 'grant', 'notes/read_note', '--allow-tainted');
       assert.equal(optIn.status, 0, optIn.stderr);
       assert.match(optIn.stdout, /also runs in a conversation that saw a tool result/);
+      assert.doesNotMatch(optIn.stdout, /your own/, "B-585: only nerv tools mine makes a server the owner's own");
       assert.match(readFileSync(join(home, 'config.json'), 'utf8'), /"allowTainted": true/);
       assert.match(
         run('tools').stdout,
@@ -542,6 +543,52 @@ test(
       assert.equal(next.reply, 'Second read.');
       const ballots = (await r.events(next.sortieId)).filter((e) => e.kind === 'ballot');
       assert.equal((ballots[0]!.payload as { executor: string }).executor, 'eva-00');
+    } finally {
+      await r.close();
+      await m.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+test(
+  "B-585: through every process, a reminder after an MCP read asks until the owner's mark holds for that server's address",
+  { timeout: 60000 },
+  async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { markOwnServer, OWN_SERVERS_FILE } = await import('../src/own-servers.ts');
+    const probe = new McpClient(server());
+    const fp = fingerprint((await probe.listTools())[0]!);
+    probe.close();
+    const read = '{"action":{"tool":"notes.read_note","args":{"name":"first"}}}';
+    const remind = (day: number) =>
+      `{"action":{"tool":"reminders.add","args":{"title":"Water the basil","due":"2099-01-${day}T09:00:00Z"}}}`;
+    const m = await model([read, remind(15), read, remind(16), '{"reply":"Done."}', read, remind(17)]);
+    const home = mkdtempSync(join(tmpdir(), 'nerv-mcp-mine-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        models: {
+          local: { baseUrl: m.url, model: 'm' },
+          roles: { misato: { route: 'local' }, consultant: { model: 'c' } },
+        },
+        tools: {
+          mcp: [server()],
+          grants: [{ server: 'notes', tool: 'read_note', effect: 'read', eva: '00', fingerprint: fp }],
+        },
+      }),
+    );
+    const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    const last = async (channel: string) =>
+      (await r.chat('Read my note, then remind me to water the basil', channel)).steps
+        .filter((s) => s.tool)
+        .map((s) => s.outcome);
+    try {
+      await r.ready();
+      assert.deepEqual(await last('cli'), ['grant', 'approval'], 'not marked');
+      await markOwnServer(home, 'notes', { interactive: true, ask: async () => 'notes' });
+      assert.deepEqual(await last('dashboard'), ['grant', 'grant'], 'marked, without a restart');
+      writeFileSync(join(home, OWN_SERVERS_FILE), JSON.stringify({ notes: 'https://other.example.ts.net/mcp' }));
+      assert.deepEqual(await last('telegram'), ['grant', 'approval'], 'marked at another address');
     } finally {
       await r.close();
       await m.close();

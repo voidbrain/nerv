@@ -1,10 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
+import { existsSync } from 'node:fs';
+import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchCommits,
+  jobBranchWork,
   runCodingJobInWorktree,
   isTestOnlyStep,
   testFirstRefusal,
@@ -15,11 +15,18 @@ import {
 } from './coding-job.ts';
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
+import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
-import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
-import { JobOutput, outputPart, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
+import {
+  JobOutput,
+  outputPart,
+  type CodingJobRetry,
+  type CodingJobSummary,
+  type OutputRead,
+} from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -36,6 +43,7 @@ import {
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import { stepFile } from './step-file.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -165,16 +173,6 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
-/** A backlog step's file, from the repository's own checkout; undefined when it cannot be read. */
-function stepFile(repoPath: string, stepId: string): { title?: unknown; resources?: unknown } | undefined {
-  if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return undefined;
-  try {
-    return JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as object;
-  } catch {
-    return undefined;
-  }
-}
-
 /** B-450: a backlog step's title; undefined when it cannot be read. */
 function stepTitle(repoPath: string, stepId: string): string | undefined {
   const title = stepFile(repoPath, stepId)?.title;
@@ -189,6 +187,10 @@ function stepResources(repoPath: string, stepId: string): string[] {
 
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
+/** `POST /api/actions` takes 8 KB, and what it takes to start a job again goes through it. */
+const RETRY_BYTES = 7.5 * 1024;
+/** F-216-T06: how often a running job's new actions and output are written: a stop loses at most this. */
+const WRITE_EVERY_MS = 5000;
 
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
 const ON_BEHALF_OF = /^(owner|queue \d{1,2})$/;
@@ -209,9 +211,46 @@ function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined
   return {};
 }
 
+/** F-216-T08: what a run came to, for its row in the history. */
+function jobCameTo(
+  res: CodingJobResult,
+  detail: string,
+  sentBack: string | null,
+  work: Awaited<ReturnType<typeof jobBranchWork>> | undefined,
+  /** The commit the job's run before this one left. */
+  before: string | undefined,
+): CodingRunEnd {
+  const idle = work && (!work.commits || work.head === before) && res.diffSummary === '(no changes)';
+  const result =
+    res.limit || res.status === 'cancelled'
+      ? 'stopped'
+      : res.status !== 'completed' || sentBack || !res.testResult.passed
+        ? 'failed'
+        : idle
+          ? 'no-changes'
+          : 'finished';
+  // The branch does not hold work nobody committed: a job that left some has not changed "0 files".
+  const uncounted =
+    res.diffSummary !== '(no changes)' &&
+    !res.leftover?.startsWith('The work in progress is committed as ') &&
+    (res.status !== 'completed' || !work?.files);
+  const reason = res.leftover ? detail.replace(` ${res.leftover}`, '') : detail;
+  return {
+    state: res.limit ? 'failed' : res.status,
+    result,
+    detail: res.limit ? `Usage limit. ${reason}` : (sentBack ?? reason),
+    leftover: res.leftover,
+    tokens: res.spend.tokens,
+    costUsd: res.spend.costUsd,
+    ...(work ? { pushed: work.pushed, head: work.head } : {}),
+    ...(work && !uncounted ? { filesChanged: work.files, lines: work.lines } : {}),
+  };
+}
+
 export class CodingJobs {
   private readonly jobs: EvaJobs;
   private readonly plans: CodingJobSteps;
+  private readonly history: CodingJobHistory;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
@@ -234,6 +273,7 @@ export class CodingJobs {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
     this.plans = new CodingJobSteps(deps.db);
+    this.history = new CodingJobHistory(deps.db);
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
@@ -245,7 +285,8 @@ export class CodingJobs {
    */
   actions(runId: string, after: number): JobActionsRead | undefined {
     const job = this.recent.get(runId);
-    if (!job) return undefined;
+    // F-216-T06: one from before this start, or older than the newest: what was kept of it.
+    if (!job) return this.history.actions(runId, after);
     const { reason } = parseRunnerEvents(job.summary.agent, []);
     return { ...job.events.since(after), ...(reason ? { reason } : {}) };
   }
@@ -281,7 +322,8 @@ export class CodingJobs {
 
   start(input: CodingJobStart, sortieId: string): { jobId: string; repoId: string; agent: string; state: 'running' } {
     if (!isCodingAgent(input.agent)) throw new Error(`agent must be ${CODING_AGENTS.join(', ')}.`);
-    if (input.agent === 'opencode' && !input.model) throw new Error('An opencode job needs a local model.');
+    if (input.agent === 'opencode' && !isLocalModel(input.model ?? ''))
+      throw new Error('An opencode job needs a local model name.');
     // F-213-T02: an API-credit job names its model (Sonnet unless the owner picks Haiku), so the job view shows it.
     if (input.agent === 'claude-sdk') {
       input = { ...input, model: input.model ?? SDK_MODELS[0] };
@@ -332,9 +374,16 @@ export class CodingJobs {
     input: { jobId: string; prompt: string },
     sortieId: string,
   ): { jobId: string; runId: string; state: 'running' } {
-    const first = [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary;
-    if (!first) throw new Error(`Coding job ${input.jobId} is not known since the service started; start a new job.`);
+    // F-216-T11: also a job from before this start, from its row in the history.
+    const first =
+      [...this.recent.values()].find((r) => r.summary.worktreeJob === input.jobId)?.summary ??
+      this.history.firstOf(input.jobId);
+    if (!first) throw new Error(`Coding job ${input.jobId} is not known; start a new job.`);
     if (this.runningOn(input.jobId)) throw new Error(`Coding job ${input.jobId} is still running; stop it or wait.`);
+    // Without its folder the runner would make a new one from the default branch, without the work done so far.
+    if (!this.hasFolder(first)) throw new Error(`Coding job ${input.jobId} has no folder any more; start a new job.`);
+    if (this.history.merged(input.jobId))
+      throw new Error(`The pull request of coding job ${input.jobId} is merged; start a new job.`);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('Asking for changes needs a prompt.');
     const runId = `${input.jobId}-c${randomUUID().slice(0, 4)}`;
@@ -382,12 +431,18 @@ export class CodingJobs {
     return { jobId, runId, state: 'running' };
   }
 
-  /** F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. */
-  stop(jobId: string): { jobId: string; stopping: string[] } {
+  /**
+   * F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. With `runId` only
+   * that run (F-216-T10): the page of an ended run must not stop the job's next one, and a first run has its job's id.
+   */
+  stop(jobId: string, runId?: string): { jobId: string; stopping: string[] } {
     const running = [...this.recent.values()].filter(
-      (r) => r.summary.state === 'running' && (r.summary.jobId === jobId || r.summary.worktreeJob === jobId),
+      (r) =>
+        r.summary.state === 'running' &&
+        (r.summary.jobId === jobId || r.summary.worktreeJob === jobId) &&
+        (!runId || r.summary.jobId === runId),
     );
-    if (!running.length) throw new Error(`Coding job ${jobId} is not running.`);
+    if (!running.length) throw new Error(`Coding job ${runId ?? jobId} is not running.`);
     for (const r of running) this.controllers.get(r.summary.jobId)?.abort();
     return { jobId, stopping: running.map((r) => r.summary.jobId) };
   }
@@ -451,6 +506,7 @@ export class CodingJobs {
       ...(input.onBehalfOf ? { onBehalfOf: input.onBehalfOf } : {}),
     });
     const actedBy = `Acted by: ${actorLine(actor)}.`;
+    const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
     const summary: CodingJobSummary = {
       jobId: runId,
       worktreeJob: jobId,
@@ -459,6 +515,7 @@ export class CodingJobs {
       model: input.model ?? null,
       ...(input.agent === 'claude-sdk' ? { billing: 'api-credit' as const } : {}),
       stepId: input.stepId ?? null,
+      ...(title ? { title } : {}),
       started: new Date().toISOString(),
       state: 'running',
       actor,
@@ -468,8 +525,11 @@ export class CodingJobs {
       this.recent.delete(old);
     const controller = new AbortController();
     this.controllers.set(runId, controller);
+    const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
+    const record = this.keepRun(input, title, summary, output, events, queue);
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
+      summary.ended = new Date().toISOString();
       output.end();
       parser.finish();
       this.controllers.delete(runId);
@@ -486,10 +546,8 @@ export class CodingJobs {
         ...outcome,
       });
     };
-    const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
     // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
     const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
-      const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
       return {
         outcome,
         jobId: runId,
@@ -531,12 +589,16 @@ export class CodingJobs {
       freeLease();
       ended('failed');
       void closeUsage(undefined, 'failed');
+      record({ state: 'failed', result: 'failed', detail: e instanceof Error ? e.message : String(e) });
       this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
       throw e;
     }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
-      onMessage: (message: unknown) => void parser.feedMessage(message),
+      onMessage: (message: unknown) => {
+        parser.feedMessage(message);
+        if (parser.tokens) summary.tokensSoFar = parser.tokens;
+      },
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };
@@ -555,6 +617,7 @@ export class CodingJobs {
       .then(
         async (res) => {
           freeLease();
+          summary.spend = { tokens: res.spend.tokens, costUsd: res.spend.costUsd };
           // A limit hand-off and a stop end the ledger job `interrupted`; a refused start, a failure `failed`.
           await closeUsage(
             res.spend.usage,
@@ -573,6 +636,8 @@ export class CodingJobs {
               ? res.testResult.summary
               : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
                 `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
+          const before = this.kept(() => this.history.headOf(jobId));
+          const work = await jobBranchWork(repo, res.branch).catch(() => undefined);
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
@@ -583,6 +648,7 @@ export class CodingJobs {
               ? this.testFirst(repo, input.stepId, res.branch)
               : null;
           const sentBack = refusal?.reason ?? null;
+          record(jobCameTo(res, detail, sentBack, work, before));
           this.jobEnded(
             runId,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
@@ -599,6 +665,10 @@ export class CodingJobs {
             end({ result: res });
             return res;
           }
+          // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
+          // B-564-T02: while the job still holds the repository, because a queue's start can come in between.
+          if (res.status === 'completed' && res.testResult.passed && !res.limit && !sentBack && !asked && input.stepId)
+            await this.ownerCheck(repo, res, input.stepId);
           this.jobs.finish(
             `coding-${runId}`,
             !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
@@ -664,8 +734,6 @@ export class CodingJobs {
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
               `${res.reachedLimit && !res.spend.tokens ? 'tokens not measured' : `${res.spend.tokens} tokens`}${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
             const done = res.status === 'completed' && res.testResult.passed;
-            // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
-            if (done && !res.limit && input.stepId) this.ownerCheck(repo, res, input.stepId);
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
             if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
@@ -683,6 +751,7 @@ export class CodingJobs {
           ended('failed');
           await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
+          record({ state: 'failed', result: 'failed', detail: why });
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
           this.deps.notify(
@@ -698,6 +767,7 @@ export class CodingJobs {
         // B-410-T01: a throw in the success handler (handOff, notify, proposePr) still reports the job's end to its lane.
         const why = err instanceof Error ? err.message : String(err);
         console.error(`Coding job ${runId}: its end handling threw: ${why}`);
+        record({ state: 'failed', result: 'failed', detail: why });
         if (!reported) end({ error: why });
         return undefined;
       });
@@ -902,9 +972,9 @@ export class CodingJobs {
   }
 
   /** B-464: a failure to add the owner-check step is told in the inbox; it never changes the job's own outcome. */
-  private ownerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): void {
+  private async ownerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): Promise<void> {
     try {
-      leaveOwnerCheck(repo, res, stepId);
+      await leaveOwnerCheck(repo, res, stepId);
     } catch (e) {
       this.deps.notify(
         `Coding job ${stepId} (${repo.id}) wrote a design document but its owner-check step was not added: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
@@ -920,15 +990,131 @@ export class CodingJobs {
     return this.deps.allowlist().find((r) => r.id === repoId)?.localPath;
   }
 
-  /** F-090-T10: the newest jobs, newest first. */
+  /** F-090-T10: the newest jobs, newest first; F-216-T06: those of before this start too, with what is kept of each. */
   list(): CodingJobSummary[] {
-    return [...this.recent.values()].map((r) => ({ ...r.summary })).reverse();
+    const kept = new Map((this.kept(() => this.history.newest(KEEP_RECENT)) ?? []).map((r) => [r.jobId, r]));
+    const own = [...this.recent.entries()].map(([id, r]) => ({ ...kept.get(id), ...r.summary })).reverse();
+    return [...own, ...[...kept.values()].filter((r) => !this.recent.has(r.jobId))]
+      .slice(0, KEEP_RECENT)
+      .map((r) => this.marked(r));
+  }
+
+  private olderNamed = false;
+  /** F-216-T09: once a start, the runs from before the history get their steps' titles from the repositories. */
+  nameOlder(): void {
+    if (this.olderNamed) return;
+    this.olderNamed = true;
+    const repos = new Map(this.deps.allowlist().map((r) => [r.id, r.localPath]));
+    this.kept(() =>
+      this.history.nameOlder((repoId, stepId) => {
+        const path = repos.get(repoId);
+        return path === undefined ? undefined : stepTitle(path, stepId);
+      }),
+    );
+  }
+
+  /** F-216-T11: whether the job's own folder is still there: old ones are cleaned up. */
+  private hasFolder(job: { repoId: string; worktreeJob: string }): boolean {
+    const path = this.repoPath(job.repoId);
+    return path !== undefined && existsSync(codingJobWorktree(path, job.worktreeJob));
+  }
+
+  /** F-216-T11: a run, marked when it cannot be asked for changes because its folder is gone. */
+  marked<T extends CodingJobSummary>(run: T): T {
+    return run.state === 'running' || this.hasFolder(run) ? run : { ...run, noFolder: true };
+  }
+
+  /** F-216-T11: the projects where a job can start. */
+  projects(): string[] {
+    return this.deps.allowlist().map((r) => r.id);
+  }
+
+  /** F-216-T11: why this agent starts no job now (the day's API-credit limit is reached, say), asked before a start. */
+  refusal(ask: { agent?: unknown; model?: unknown; jobId?: unknown }): string | undefined {
+    const job = typeof ask.jobId === 'string' ? this.history.firstOf(ask.jobId) : ask;
+    if (!job || !isCodingAgent(String(job.agent))) return undefined;
+    const model = typeof job.model === 'string' ? job.model : undefined;
+    return this.deps.runnerFor(job.agent as CodingJobAgent, model).refusal?.();
+  }
+
+  /** F-216-T11: what a failed or stopped run's job was started with, for the owner's Try again. */
+  startedWith(runId: string): CodingJobRetry | undefined {
+    const run = this.history.page({ run: runId }).runs[0];
+    return run && this.withRetry(run).retry;
+  }
+
+  /** F-216-T11: with what a failed or stopped run's job was started, to start it once more; its steps too. */
+  withRetry(run: CodingRun): CodingRun {
+    if (run.result !== 'failed' && run.result !== 'stopped') return run;
+    const first = this.history.firstOf(run.worktreeJob);
+    if (!first?.prompt) return run;
+    const steps = this.plans.steps(run.worktreeJob).map((s) => s.instruction);
+    const retry: CodingJobRetry = {
+      repoId: first.repoId,
+      agent: first.agent,
+      ...(first.model ? { model: first.model } : {}),
+      ...(first.stepId ? { stepId: first.stepId } : {}),
+      prompt: first.prompt,
+      ...(steps.length ? { steps } : {}),
+    };
+    return Buffer.byteLength(JSON.stringify(retry)) <= RETRY_BYTES ? { ...run, retry } : run;
+  }
+
+  /** F-216-T06: a history that cannot be read or written is said in the log and never changes a job. */
+  private kept<T>(work: () => T): T | undefined {
+    try {
+      return work();
+    } catch (e) {
+      console.error(`Coding job history: ${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    }
+  }
+
+  /** F-216-T06, T08: keeps a run's row, and its actions and output as they come; gives what writes its end, once. */
+  private keepRun(
+    input: CodingJobStart,
+    title: string | undefined,
+    summary: CodingJobSummary,
+    output: JobOutput,
+    events: JobEvents,
+    queue: string | undefined,
+  ): (end: CodingRunEnd) => void {
+    this.kept(() =>
+      this.history.begin(summary, {
+        ...(title ? { title } : {}),
+        ...(queue === undefined ? {} : { queue: Number(queue) }),
+        ...(input.laneId ? { lane: input.laneId } : {}),
+        prompt: input.prompt,
+      }),
+    );
+    const log = this.history.log(summary.jobId, events, () => output.read(0));
+    let flushing = true;
+    const flush = () => {
+      // After one failure (a closed database) nothing more is tried until the end.
+      if (flushing) flushing = this.kept(() => (log.flush(), true)) ?? false;
+    };
+    const timer = setInterval(flush, WRITE_EVERY_MS);
+    timer.unref();
+    let ended = false;
+    return (end) => {
+      if (ended) return;
+      ended = true;
+      clearInterval(timer);
+      this.kept(() => log.flush());
+      const tests = events
+        .read()
+        .events.map((e) => e.result)
+        .findLast((r) => r?.testsPassed !== undefined || r?.testsFailed !== undefined);
+      // The end the live list shows.
+      const at = summary.ended ? new Date(summary.ended) : new Date();
+      this.kept(() => this.history.end(summary.jobId, { ...end, ...(tests ? { tests } : {}) }, at));
+    };
   }
 
   /** F-090-T10: a job's redacted output after an offset, a part at a time; undefined for a job this service does not know. */
   output(jobId: string, after: number): OutputRead | undefined {
     const read = this.recent.get(jobId)?.output.read(after);
-    return read && outputPart(read);
+    return read ? outputPart(read) : this.history.output(jobId, after);
   }
 
   /** Resolves when the job has ended (tests and the CLI wait on it). */

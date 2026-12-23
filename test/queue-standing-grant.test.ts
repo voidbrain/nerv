@@ -17,11 +17,13 @@ import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
-import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
+import { changeQueueAgent, type QueueRun, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
+import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
+import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const A1 = 'alpha:F-001-T01';
 const A2 = 'alpha:F-001-T02';
@@ -96,6 +98,10 @@ function setup(
     creditBackAt?: () => string | null;
     /** Review of #2530: runs while a pass reads the graph. */
     duringPass?: () => void;
+    /** The local model of an opencode-local queue. */
+    localModel?: string;
+    /** The readings of the subscriptions' limits. */
+    allowances?: AllowanceSnapshot[];
     /** B-581: what the service answers a proposed card instead of making it (`made`: it made it, and answered late). */
     actFails?: (call: number, tool: string) => { error: Error; made?: true } | undefined;
   } = {},
@@ -189,7 +195,8 @@ function setup(
       },
       repos: () => ['alpha'],
       queueRunner: () => runner,
-      localModel: () => undefined,
+      localModel: () => options.localModel,
+      allowances: () => options.allowances ?? [],
       language: () => options.language ?? 'en',
       timeZone: () => 'UTC',
       note: () => undefined,
@@ -282,6 +289,9 @@ const ownerSaves = (h: ReturnType<typeof setup>) => {
   const { approved } = h.store.saveQueueSetting({ queues, runs, seen, save }, 'page');
   assert.ok(approved.length, 'the Save approves a queue');
 };
+
+/** The owner allows the queue: his Save (F-268), where a queue card was approved before. */
+const approveAllow = ownerSaves;
 
 // B-447-T03: after a coverBatch refusal the batch asks with the owner's card: made through the gate as the
 // supervisor's act makes it, it waits for the owner, neither approved nor covered by the grant.
@@ -966,6 +976,29 @@ describe(
         h.notices().map((n) => [n.outcome, n.queue, n.prUrl]),
         [['done', 1, 'https://example.invalid/alpha/pull/1']],
       );
+    });
+
+    it('B-436-T03: a covered push that could not begin holds its step until the restart that runs it, once', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) => {
+        if (source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id))
+          throw new Error('disk I/O error');
+        return decide(id, d, source);
+      }) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      h.store.decide = decide;
+      assert.match(h.notices()[0]!.summary!, /disk I\/O error/, 'the owner reads why');
+      const held = () => [...waitingJobCards(h.store.db, new Date()).keys()];
+      assert.equal(held().length, 1, 'its approval still stands, so no second job starts the step');
+      h.store.resumeGrantPushes();
+      h.store.resumeGrantPushes();
+      assert.equal(h.opened.length, 1, 'the restart opens the PR once');
+      assert.deepEqual(held(), []);
     });
 
     it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {
@@ -1727,5 +1760,297 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
     await h.settled();
     assert.equal(h.agents.length, 0);
     assert.equal(h.queues.grants.standing(1)?.state, 'ended');
+  });
+});
+
+// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run. The
+// owner's Save approves (F-268), so it must approve the queue it adds and no other.
+describe('B-479 a queue count change approves only the queue it adds', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex' | 'antigravity') => ({ runner, model: 'default', start: 'now' as const });
+  /** The owner's Save with this count on the page, then the supervisor's pass; the queues it approved. */
+  const saves = async (
+    h: ReturnType<typeof setup>,
+    queues: number,
+    runs?: ReturnType<typeof run>[],
+    save: number[] = [],
+  ) => {
+    const seen = h.store.forecastSettings().get();
+    const { approved } = h.store.saveQueueSetting({ queues, runs: runs ?? seen.runs ?? [], seen, save }, 'page');
+    await h.supervisor.settingsSaved(false);
+    await h.supervisor.tick();
+    return approved;
+  };
+  const grants = (h: ReturnType<typeof setup>) =>
+    h.store.db
+      .prepare("SELECT id, queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
+      .all()
+      .map((g) => ({ ...g })) as { id: string; queue: number; runner: string }[];
+  const named = (h: ReturnType<typeof setup>) => grants(h).map((g) => `${g.queue} ${g.runner}`);
+
+  it('two approved queues keep their approval when a third is added and removed again', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    h.hold();
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('codex')]), [1, 2]);
+    const both = grants(h);
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+
+    assert.deepEqual(await saves(h, 3), [3]);
+    assert.deepEqual(grants(h).slice(0, 2), both, 'with 3 queues both approvals hold');
+    assert.deepEqual(await saves(h, 2), []);
+    assert.deepEqual(grants(h), both, 'with 2 queues both approvals hold');
+    assert.equal(h.of('queue.set').length, 3, 'nothing is approved again');
+    assert.deepEqual(h.pending(), [], 'nothing is asked');
+  });
+
+  it('an added queue with a batch is the only one approved; the count lowered again ends its approval alone', async () => {
+    const h = setup();
+    // As an older NERV saved them: no run names its queue.
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    for (const [i, step] of [A1, A2, A3].entries()) h.queues.freeze(i + 1, [step]);
+    h.hold();
+    ownerSaves(h);
+    await h.supervisor.tick();
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+    const both = grants(h);
+
+    assert.deepEqual(await saves(h, 3), [3], 'one approval, for the added queue');
+    assert.deepEqual(named(h), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
+    assert.deepEqual(grants(h).slice(0, 2), both);
+
+    assert.deepEqual(await saves(h, 2), [], 'nothing is approved again');
+    assert.deepEqual(grants(h), both);
+  });
+
+  it('three queues, one fewer, then two more: the last one ends and no other changes its agent', async () => {
+    const h = setup();
+    h.hold();
+    await saves(h, 3, [run('claude'), run('codex'), run('antigravity')]);
+    const first = grants(h);
+    assert.deepEqual(named(h), ['1 claude', '2 codex', '3 antigravity']);
+    assert.deepEqual(await saves(h, 2), []);
+    assert.deepEqual(grants(h), first.slice(0, 2));
+    assert.deepEqual(await saves(h, 4), [3, 4]);
+    assert.deepEqual(grants(h).slice(0, 2), first.slice(0, 2));
+    assert.deepEqual(named(h).slice(2), ['3 claude', '4 claude'], 'an added queue has no run of its own');
+  });
+
+  it('the first Save after runs were saved without their queue approves only the queue that changed', async () => {
+    const h = setup();
+    h.hold();
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    // The page may send its runs as it first read them, with no queue either.
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('codex')]), []);
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('antigravity')]), [2]);
+    assert.deepEqual(named(h), ['2 antigravity']);
+  });
+});
+
+// Second security review of #2530: a batch started on a card of its own (an unsandboxed queue's, or the switch to
+// another agent) went on with that agent after a Save that had chosen another one.
+describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex' | 'opencode-local', extra: Partial<QueueRun> = {}): QueueRun => ({
+    runner,
+    model: 'default',
+    start: 'now',
+    ...extra,
+  });
+  const saves = (h: ReturnType<typeof setup>, queues: number, runs: QueueRun[], save: number[] = []) =>
+    h.store.saveQueueSetting({ queues, runs, seen: h.store.forecastSettings().get(), save }, 'page').approved;
+  const passes = async (h: ReturnType<typeof setup>) => {
+    for (let i = 0; i < 3; i++) {
+      await h.supervisor.settingsSaved(true);
+      await h.settled();
+    }
+  };
+  const runners = (h: ReturnType<typeof setup>) => h.queues.grants.jobs(1, 1).map((j) => j.runner);
+  const ownCard = (h: ReturnType<typeof setup>) => h.pending().filter((r) => r.tool === 'queue.start_batch');
+  /** Queue 1 on opencode-local, its batch of three steps waiting on its own card. */
+  const asked = async (options: Parameters<typeof setup>[0] = {}) => {
+    const h = setup({ localModel: 'invented-model:4b', ...options });
+    saves(h, 1, [run('opencode-local')]);
+    h.queues.freeze(1, [A1, A2, A3]);
+    await h.supervisor.tick();
+    assert.equal(ownCard(h).length, 1);
+    return { h, card: ownCard(h)[0]!.approvalId };
+  };
+  /** The same with the card approved and the first step tried. */
+  const started = async () => {
+    const { h, card } = await asked();
+    h.store.decide(card, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.settled();
+    assert.deepEqual(runners(h), ['opencode-local']);
+    return h;
+  };
+
+  it('a Save on another agent: the next step starts on that agent', async () => {
+    const h = await started();
+    assert.deepEqual(saves(h, 1, [run('claude')]), [1]);
+    await passes(h);
+    assert.ok(runners(h).length > 1, 'the queue goes on');
+    assert.deepEqual([...new Set(runners(h).slice(1))], ['claude']);
+  });
+
+  it('a Save whose end has passed: nothing more starts', async () => {
+    const h = await started();
+    assert.deepEqual(saves(h, 1, [run('opencode-local', { until: { at: Date.now() - 60_000 } })]), []);
+    await passes(h);
+    assert.deepEqual(runners(h), ['opencode-local']);
+  });
+
+  it('the queue removed and added again on another agent: the next step starts on that agent', async () => {
+    const h = setup({ localModel: 'invented-model:4b' });
+    const second = () => h.queues.grants.jobs(2, 1).map((j) => j.runner);
+    saves(h, 2, [run('claude', { queue: 1 }), run('opencode-local', { queue: 2 })]);
+    h.queues.freeze(2, [A1, A2, A3]);
+    await h.supervisor.tick();
+    h.store.decide(ownCard(h)[0]!.approvalId, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.settled();
+    assert.deepEqual(second(), ['opencode-local']);
+    assert.deepEqual(saves(h, 1, [run('claude', { queue: 1 })]), []);
+    assert.deepEqual(saves(h, 2, [run('claude', { queue: 1 }), run('claude', { queue: 2 })]), [2]);
+    await passes(h);
+    assert.ok(second().length > 1, 'the queue goes on');
+    assert.deepEqual([...new Set(second().slice(1))], ['claude']);
+  });
+
+  it('a start card not answered yet is declined with the Save; a late tap starts nothing', async () => {
+    const { h, card } = await asked();
+    saves(h, 1, [run('claude')]);
+    assert.equal(h.rows().find((r) => r.approvalId === card)!.decision, 'reject', 'declined in the Save itself');
+    h.store.decide(card, 'approve', 'telegram');
+    await passes(h);
+    assert.deepEqual([...new Set(runners(h))], ['claude']);
+  });
+
+  it('a Save that fails keeps the batch and its card', async () => {
+    const { h, card } = await asked();
+    const brief = h.store.addBrief.bind(h.store);
+    h.store.addBrief = () => {
+      throw new Error('disk I/O error');
+    };
+    assert.throws(() => saves(h, 1, [run('claude')]), /disk I\/O error/);
+    h.store.addBrief = brief;
+    assert.equal(h.rows().find((r) => r.approvalId === card)!.decision, null);
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
+  });
+
+  it('a running job goes on and hands in its work', async () => {
+    const { h, card } = await asked();
+    const release = h.hold();
+    h.store.decide(card, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.started(1);
+    saves(h, 1, [run('claude')]);
+    await h.supervisor.settingsSaved(true);
+    assert.equal(h.queues.grants.jobs(1, 1)[0]!.state, 'running');
+    release();
+    await h.settled();
+    const [job] = h.queues.grants.jobs(1, 1);
+    assert.equal(job!.state, 'ended');
+    const push = h.of('coding.push_pr').find((r) => r.args.branch === `coding/${job!.jobId}`);
+    assert.equal(push?.decision, null, 'its PR asks, as it did under its own card');
+  });
+
+  it('a Save of the same setting keeps the approved batch', async () => {
+    const h = await started();
+    saves(h, 1, [run('opencode-local')], [1]);
+    await passes(h);
+    assert.ok(runners(h).length > 1, 'the queue goes on');
+    assert.deepEqual([...new Set(runners(h))], ['opencode-local']);
+    assert.equal(h.of('queue.start_batch').length, 1, 'no second card');
+  });
+
+  for (const when of ['before the card is claimed', 'while the card is made'] as const)
+    it(`a Save during the pass, ${when}, leaves no card of the old agent waiting`, async () => {
+      const at: { save: (() => void) | null } = { save: null };
+      const once = () => {
+        const save = at.save;
+        at.save = null;
+        save?.();
+      };
+      const h = setup(
+        when === 'before the card is claimed' ? { duringPass: once } : { actFails: () => void once() as undefined },
+      );
+      saves(h, 1, [run('opencode-local')]);
+      h.queues.freeze(1, [A1, A2, A3]);
+      at.save = () => void saves(h, 1, [run('claude')]);
+      await h.supervisor.tick();
+      assert.equal(at.save, null, 'the Save came during the pass');
+      await passes(h);
+      assert.deepEqual(ownCard(h), []);
+      assert.deepEqual([...new Set(runners(h))], ['claude']);
+    });
+
+  /** Queue 1 on claude, stopped by its limit: the card that offers codex waits (F-221-T02). */
+  const offered = async () => {
+    const now = new Date().toISOString();
+    const reset = new Date(Date.now() + 3 * 3_600_000).toISOString();
+    const snap = (provider: string, usedPercent: number): AllowanceSnapshot => ({
+      provider,
+      observedAt: now,
+      buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
+    });
+    const h = setup({ allowances: [snap('claude', 100), snap('codex', 20)] });
+    saves(h, 1, [run('claude')]);
+    h.queues.freeze(1, [A1, A2, A3]);
+    const release = h.hold();
+    await h.supervisor.tick();
+    await h.started(1);
+    const { jobId } = h.queues.grants.jobs(1, 1)[0]!;
+    h.queues.grants.endJob(jobId, 'failed', 'usage limit reached', new Date(), { cause: 'quota', resetAt: reset });
+    release();
+    await h.settled();
+    await h.supervisor.tick();
+    assert.equal(ownCard(h).length, 1, 'codex is offered');
+    return { h, card: ownCard(h)[0]!.approvalId };
+  };
+  const later = () => run('claude', { until: { at: Date.now() + 3_600_000 } });
+
+  it('the offer of another agent is declined with a Save that changes the queue; a late tap starts nothing', async () => {
+    const { h, card } = await offered();
+    saves(h, 1, [later()]);
+    assert.equal(h.rows().find((r) => r.approvalId === card)!.decision, 'reject');
+    h.store.decide(card, 'approve', 'telegram');
+    await passes(h);
+    assert.deepEqual([...new Set(runners(h))], ['claude']);
+  });
+
+  it('an approved switch ends with a Save that changes the queue: the next step starts on the saved agent', async () => {
+    const { h, card } = await offered();
+    h.store.decide(card, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.settled();
+    const before = runners(h);
+    assert.equal(before.at(-1), 'codex');
+    saves(h, 1, [later()]);
+    await passes(h);
+    assert.ok(runners(h).length > before.length, 'the queue goes on');
+    assert.deepEqual([...new Set(runners(h).slice(before.length))], ['claude']);
+  });
+
+  it('a Save during the last job of a limited run approves the next ones, once', async () => {
+    const h = setup();
+    const runs = [run('claude', { until: { steps: 1 } })];
+    saves(h, 1, runs);
+    h.queues.freeze(1, [A1, A2, A3]);
+    const release = h.hold();
+    await h.supervisor.tick();
+    await h.started(1);
+    assert.deepEqual(saves(h, 1, runs, [1]), [1]);
+    assert.deepEqual(saves(h, 1, runs, [1]), [], 'a second press adds nothing');
+    await h.supervisor.settingsSaved(true);
+    release();
+    await h.settled();
+    await passes(h);
+    assert.equal(h.opened.length, 2, 'the PR of the running job opens, and one more step starts');
+    assert.equal(runners(h).length, 2);
   });
 });

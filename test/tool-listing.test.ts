@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { builtinToolDescriptors } from '../src/executors.ts';
 import type { ExternalTools } from '../src/runtime-api.ts';
+import { toolsView } from '../src/pilots-view.ts';
 import { toolListing } from '../src/tool-listing.ts';
 
 const external: ExternalTools = {
@@ -125,4 +126,17 @@ test('F-021-T05: the Tools panel shows granted tools first, suspended ones with 
   };
   assert.equal(toolListing(optedIn).tools.find((t) => t.name === 'notes.read_note')?.allowTainted, true);
   assert.match(toolsHtml(toolListing(optedIn)), /granted · mcp:notes · EVA-00 · runs after tool results/);
+  // B-585: a server the owner marked as theirs says so on each of its grants, here and in the workspace panel.
+  const mine: ExternalTools = {
+    ...external,
+    byName: new Map([
+      [
+        'notes.read_note',
+        { server: 'notes', tool: 'read_note', fingerprint: 'abc123', eva: '00', mine: true as const },
+      ],
+    ]),
+  };
+  assert.match(toolsHtml(toolListing(mine)), /granted · mcp:notes · EVA-00 · your server/);
+  assert.match(toolsView(toolListing(mine), 'en').granted[0]!.line, /EVA-00 · your server$/);
+  assert.match(toolsView(toolListing(mine), 'it').granted[0]!.line, /EVA-00 · server tuo$/);
 });

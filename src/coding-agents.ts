@@ -28,6 +28,10 @@ export type CodingJobAgent = (typeof CODING_AGENTS)[number];
 export const isCodingAgent = (name: string): name is CodingJobAgent =>
   (CODING_AGENTS as readonly string[]).includes(name);
 
+/** A local model's name as opencode takes it (e.g. `name:tag`), as long as NERV records one. An Ollama `-cloud` tag runs remotely, where nothing meters it. */
+export const isLocalModel = (name: string): boolean =>
+  /^[a-z0-9][a-z0-9._:/-]{0,199}$/i.test(name) && !/cloud/i.test(name);
+
 export interface AgentCommandInput {
   prompt: string;
   worktree: string;
@@ -562,10 +566,17 @@ export function createAgentRunner(
         if (code !== 0) {
           const said = errors.read(0).text.trim();
           // Without a result, claude's own words and stderr may each say why; a message cut in the middle says it last.
-          const why = read && !read.result ? `${read.other}${said}` || read.cut : stdout || said;
+          // Each is cut on its own (F-216-T16), so a long stderr leaves the words.
+          const why =
+            read && !read.result
+              ? [read.other.trim(), said]
+                  .filter(Boolean)
+                  .map((part) => kept(part, 300))
+                  .join('\n') || kept(read.cut)
+              : kept((stdout || said).trim());
           return resolve({
             testPassed: false,
-            testSummary: `${kind} exit ${code}: ${kept(why.trim())}`,
+            testSummary: `${kind} exit ${code}: ${why}`,
             tokens: 0,
             costUsd: 0,
           });

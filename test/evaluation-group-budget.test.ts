@@ -36,6 +36,15 @@ test('evaluation report guard fails when a group durationMs passes 50% of groupT
       { id: 'browser-workshop-b', durationMs: 118_000 },
     ]);
     assert.equal(within.status, 0, within.stderr);
+
+    // Over 80% of the limit (120 s of 150 s) passes, and is said, so a full group is split before it fails a PR.
+    const near = checkReport('near.json', 300_000, [
+      { id: 'browser-workshop-a', durationMs: 120_000 },
+      { id: 'browser-workshop-b', durationMs: 120_001 },
+    ]);
+    assert.equal(near.status, 0, near.stderr);
+    assert.match(near.stderr, /^::warning::Group browser-workshop-b took 120 s, over 80% of its 150 s limit$/m);
+    assert.doesNotMatch(near.stderr, /browser-workshop-a/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -62,7 +71,7 @@ test('browser suite groups keep every file once and split so each group runs in 
     } else {
       assert.ok(
         ci.includes(`node tools/evaluate.mjs --only=${group.id}`),
-        `ci.yml browser-extended-1 or -2 must run ${group.id}`,
+        `ci.yml browser-extended-1, -2 or -3 must run ${group.id}`,
       );
     }
   }

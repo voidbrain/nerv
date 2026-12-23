@@ -1,5 +1,7 @@
+import { parseBatteryChatCommand, parseBatteryRegisterPhrase, type BatteryRegistry } from './batteries.ts';
 import {
   defaultPartPositions,
+  handleFleetChat,
   normalizePartCategory,
   normalizePosition,
   parseFleetImport,
@@ -300,6 +302,36 @@ function stockEdit(categoryWord: string, model: string, counts: Array<[string, s
 
 function ask(question: string): FleetEditReply {
   return { handled: true, needsAnswer: true, reply: question };
+}
+
+/** Stands in for a registry a question only reads; anything else it is asked for would change or look up something. */
+const askOnly = <T extends object>(reads: Partial<T>) =>
+  new Proxy(reads as T, {
+    get: (target, key) =>
+      (target as Record<PropertyKey, unknown>)[key] ??
+      (() => {
+        throw new Error('Not a question.');
+      }),
+  });
+/** B-585: whether this call of fleet.chat or batteries.chat is a question or no command at all, so it writes nothing. */
+export function changesNothing(tool: string, args: Record<string, unknown>): boolean {
+  const { phrase } = args;
+  if (typeof phrase !== 'string') return false;
+  if (tool === 'batteries.chat') return !parseBatteryRegisterPhrase(phrase) && !parseBatteryChatCommand(phrase);
+  if (tool !== 'fleet.chat') return false;
+  try {
+    const edit = parseFleetEditPhrase(phrase);
+    if (edit) return edit.kind === 'ask';
+    // The real handler, so that it and this answer can never differ.
+    handleFleetChat(
+      askOnly<FleetStore>({ lastCrashForPart: () => undefined, listSpares: () => [] }),
+      askOnly<BatteryRegistry>({}),
+      phrase,
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Apply a fleet edit phrase through the src/fleet.ts rules; `{ handled: false }` when it is not one. */
