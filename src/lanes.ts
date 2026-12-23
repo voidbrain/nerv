@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { codingJobArgs } from './coding-job-start.ts';
 import { freshDefaultRef, gitCommandEnv, NO_CODING_ON_WINDOWS } from './coding-job.ts';
+import { isLocalModel } from './coding-agents.ts';
 import { laneFloor, SDK_MODELS } from './claude-sdk-runner.ts';
 
 /**
@@ -68,8 +69,6 @@ export const LANE_MAX_FAILURES = 2;
 
 const STEP = /^[A-Z]-\d{3}-T\d{2}$/;
 const REPO = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
-/** A local model name as opencode takes it (e.g. `name:tag`). */
-const LOCAL_MODEL = /^[a-z0-9][a-z0-9._:/-]{0,59}$/i;
 
 /** The step's task file and its record's two files: what the owner approved, by blob hash. */
 export function stepPaths(step: string): string[] {
@@ -288,9 +287,7 @@ export class Lanes {
       if (capUsd > limits.dayUsd)
         throw new Error(`A lane's cap is at most the day cap ($${limits.dayUsd.toFixed(2)}).`);
     } else {
-      // An Ollama `-cloud` tag runs remotely, where nothing meters it: never a local lane (design review).
-      if (!LOCAL_MODEL.test(input.model) || /cloud/i.test(input.model))
-        throw new Error('An opencode lane needs a local model name (--model).');
+      if (!isLocalModel(input.model)) throw new Error('An opencode lane needs a local model name (--model).');
       if (input.capUsd !== undefined)
         throw new Error('An opencode lane has no dollar meter: give it a job count (--jobs), not --cap-usd.');
       if (input.jobs === undefined) throw new Error('An opencode lane needs a job count (--jobs).');

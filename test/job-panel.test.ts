@@ -138,7 +138,12 @@ test('the header says who runs it, since when, how long and what it bills', () =
     who: 'claude-sdk · iniziato 22 dic 10:12 · durato 1 h 5 min',
     cost: '$0.84 · 412k token · credito API',
   });
-  assert.equal(jobLines({ ...job, agent: 'codex' }, now, 'en', rome).cost, '', 'nothing is said that is not known');
+  // F-216-T09: the same words as the job page's Cost. A session NERV only sees can be paid in any way.
+  const paid = (agent: string, language: 'en' | 'it' = 'en', external?: true) =>
+    jobLines({ ...job, agent, ...(external ? { external } : {}) }, now, language, rome).cost;
+  assert.deepEqual([paid('codex'), paid('codex', 'it')], ['Codex subscription', 'abbonamento Codex']);
+  assert.deepEqual([paid('opencode'), paid('opencode', 'it')], ['local model', 'modello locale']);
+  assert.deepEqual([paid('claude', 'en', true), paid('codex', 'en', true), paid('other')], ['', '', '']);
 });
 
 test('the running jobs open, up to three; a page with fewer than two open shows ended ones too', () => {

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-598-T01",
+  "parent": "B-598",
+  "title": "Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs",
+  "goal": "Secrets are hidden in an action's kept arguments and errors, and the approval still binds exactly what runs",
+  "status": "planned",
+  "acceptance": [
+    "A test starts a job with an invented token in the task and in the error: no table of the ledger holds it, the approved arguments still bind the run, and the owner still sees on the card that something was hidden."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

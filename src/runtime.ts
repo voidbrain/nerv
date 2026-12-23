@@ -1980,6 +1980,14 @@ export class Runtime implements StoreApi {
     return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
   }
   /** F-216-T08: a page of every coding job's runs. */
+  /** F-216-T11: the owner's own press on a coding job (StoreSorties.pressJob). */
+  async pressJob(ask: import('./job-press.ts').JobPress) {
+    return (await this.nervous.call(
+      'coding.press',
+      { ...ask },
+      gateCallTimeoutMs('coding.start_job'),
+    )) as import('./job-press.ts').JobPressed;
+  }
   async codingRuns(query: import('./coding-job-history.ts').CodingRunsQuery) {
     return (await this.nervous.call('coding.runs', { ...query })) as import('./coding-job-history.ts').CodingRunsPage;
   }
