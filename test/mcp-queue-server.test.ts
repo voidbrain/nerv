@@ -121,7 +121,13 @@ describe('F-185-T08 queue MCP server', () => {
 
   it("B-437-T01: a job's queue_progress reaches only its own step, not another step or the sweep", async () => {
     const s = start({ step: steps[0]! });
+    // B-467-T06: a job reads the job's brief, not the one of an agent that makes its own branch and PR.
     await s.send(init);
+    await s.send(call(9, 'queue_batch', {}));
+    const brief = s.reply(9).result.content[1].text;
+    assert.match(brief, /coding\/<job>/);
+    assert.match(brief, /^Your step: alpha:F-001-T01\.\n/);
+    assert.doesNotMatch(brief, /queue\/q1-b1/);
     await s.send(call(2, 'queue_progress', { step: steps[1], state: 'done', pr: 5 }));
     assert.equal(s.reply(2).result.isError, true);
     assert.match(s.reply(2).result.content[0].text, /only your own step alpha:F-001-T01/);
