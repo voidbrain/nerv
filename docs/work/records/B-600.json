@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-600",
+  "kind": "bug",
+  "title": "A NERV update just after a tap on Open leaves the app's waiting tab waiting",
+  "priority": "P3",
+  "opened": "2026-12-23",
+  "reviewed": "2026-12-23"
+}

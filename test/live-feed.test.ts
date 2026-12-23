@@ -568,6 +568,30 @@ test('B-436-T06 review: a hidden page asks nothing until it is shown again, and 
   assert.deepEqual([spread(1000, 0), spread(1000, 0.5), spread(15_000, 1)], [1000, 1125, 18_750]);
 });
 
+test('B-600: a hidden page asks again only for a read that something else waits for', async () => {
+  const asked: string[] = [];
+  const session: Session = new Session(
+    deps({
+      fetch: async (input) => {
+        const again = asked.includes(String(input));
+        asked.push(String(input));
+        return again
+          ? new Response('{"ok":true}')
+          : new Response(JSON.stringify({ error: 'Process queue is full.', waiting: true }), { status: 503 });
+      },
+      pause: async () => {},
+      shown: () => new Promise(() => {}),
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  void session.request('modules', {}, () => false);
+  await untilWaiting(session);
+  const read = session.request('apps', {}, () => true);
+  const late = new Promise((done) => setTimeout(() => done('still waiting'), 1000));
+  assert.deepEqual(await Promise.race([read, late]), { ok: true });
+  assert.deepEqual(asked, ['/api/modules', '/api/apps', '/api/apps']);
+});
+
 test('B-436-T06 review: polls that pile up on a waiting read act on its one answer once', async () => {
   let free = () => {};
   const pause = new Promise<void>((done) => (free = done));

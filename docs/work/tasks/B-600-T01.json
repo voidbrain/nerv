@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-600-T01",
+  "parent": "B-600",
+  "title": "Failing test first: an Apps page that a tab waits for keeps asking while it is hidden",
+  "goal": "The waiting tab goes on to the app after NERV's own update, without a visit to the Apps page",
+  "status": "ready",
+  "acceptance": [
+    "A browser test with an update running, a tap on Open and a NERV that answers 502 for a moment: the app's tab comes by itself; the test is committed first and fails",
+    "A hidden page that no tab waits for still asks nothing until it is shown (B-436-T06)"
+  ],
+  "dependsOn": [
+    "F-265-T05"
+  ],
+  "resources": [
+    "web/src/session.ts",
+    "web/src/apps-page.ts",
+    "test/apps-page.browser.mjs",
+    "test/live-feed.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

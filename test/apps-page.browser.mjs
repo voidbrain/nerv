@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { appsApi } from '../src/apps-api.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { markUpdaterRunning } from '../src/updater-status.ts';
 import { drawnApps, troubledApps } from './fixtures/apps-rows.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { browser } from './fixtures/browser.mjs';
@@ -29,7 +30,13 @@ async function nerv(t, apps, language = 'en') {
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = new Store(':memory:', undefined, { home });
   const token = 'k'.repeat(32);
-  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', apps });
+  const server = makeServer(store, token, {
+    webRoot: root,
+    language,
+    timeZone: 'Europe/Rome',
+    apps,
+    updaterHome: home,
+  });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   t.after(async () => {
     await new Promise((done) => {
@@ -51,7 +58,7 @@ async function nerv(t, apps, language = 'en') {
     await page('Page.navigate', { url: 'about:blank' });
     await page('Page.navigate', { url });
   };
-  return { origin, open, link };
+  return { origin, open, link, home };
 }
 const size = (page, width) =>
   page('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 641 });
@@ -370,6 +377,46 @@ test(
       await new Promise((done) => setTimeout(done, 500));
       assert.equal(await evaluate('window.opened.length'), 1, 'one waiting tab');
       assert.deepEqual(asked, ['/api/apps/chalk/start']);
+      assert.deepEqual(errors, []);
+    });
+  },
+);
+
+test(
+  'B-600: NERV goes off for its update after a tap on Open, and the waiting tab still goes on',
+  { timeout: 120000 },
+  async (t) => {
+    const app = createServer((_, res) => res.setHeader('Content-Type', 'text/html').end('<title>Chalk</title>'));
+    await new Promise((done) => app.listen(0, '127.0.0.1', () => done(undefined)));
+    t.after(() => {
+      app.closeAllConnections();
+      return new Promise((done) => app.close(() => done(undefined)));
+    });
+    const address = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (app.address()).port}`;
+    const row = { ...drawnApps()[1], address };
+    let off = 0;
+    const service = await nerv(t, async (req) => {
+      if (req.method === 'POST') {
+        Object.assign(row, { state: 'running', buttons: ['open', 'stop'] });
+        off = 2; // as a proxy says while NERV is down
+        return { status: 202, body: { app: row } };
+      }
+      return off-- > 0 ? { status: 502, body: {} } : { status: 200, body: { mac: true, apps: [row] } };
+    });
+    markUpdaterRunning(service.home, { channel: 'main', revision: 'b'.repeat(40) });
+    await browser(async ({ page, until, errors, call }) => {
+      await service.open(page);
+      const openIt = button('chalk', 'open');
+      await until(`!!${openIt} && !${openIt}.disabled`, 30000);
+      await until(`!!document.querySelector('[data-testid="update-banner"]')`, 15000);
+      await tap(page, openIt);
+      /** @type {string[]} */
+      let urls = [];
+      for (const end = Date.now() + 30000; Date.now() < end && !urls.includes(address + '/');) {
+        await new Promise((done) => setTimeout(done, 200));
+        urls = (await call('Target.getTargets')).targetInfos.map((i) => i.url);
+      }
+      assert.ok(urls.includes(address + '/'), urls.join(' '));
       assert.deepEqual(errors, []);
     });
   },
