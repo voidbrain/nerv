@@ -1,0 +1,193 @@
+// @ts-check
+// F-268-T08: the queues held at 90% of a subscription's window are one line in the River, with one Go on anyway per
+// queue; a press moves only that queue, until the window renews, and can be taken back; a press the service refuses is
+// said. In Chrome (run `npm run build` first), 1440 and 390 px, Italian and English. Invented data. With
+// NERV_SHOTS=<folder> it keeps a picture of each state, to look at.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+for (const [language, words] of /** @type {const} */ ([
+  [
+    'en',
+    {
+      held: 'Q-01, Q-02: 93% of the Claude window is used (read at ',
+      heldOne: 'Q-02: 93% of the Claude window is used',
+      press: ['Q-01: go on anyway', 'Q-02: go on anyway'],
+      on: 'Q-01 goes on past 90% of the Claude window until ',
+      back: 'Q-01: stop at 90% again',
+      refused: 'Q-02: NERV did not take the change: Claude is not at 90%',
+    },
+  ],
+  [
+    'it',
+    {
+      held: 'Q-01, Q-02: è usato il 93% della finestra di Claude (letto alle ',
+      heldOne: 'Q-02: è usato il 93% della finestra di Claude',
+      press: ['Q-01: vai avanti lo stesso', 'Q-02: vai avanti lo stesso'],
+      on: 'Q-01 va avanti oltre il 90% della finestra di Claude fino alle ',
+      back: 'Q-01: fermati di nuovo al 90%',
+      refused: 'Q-02: NERV non ha preso il cambio: Claude is not at 90%',
+    },
+  ],
+])) {
+  test(
+    `the River names the queues held at 90%, and Go on anyway moves one of them (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-queue-window-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-queue-window-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          {
+            id: 'alpha:F-001-T01',
+            repo: 'alpha',
+            stepId: 'F-001-T01',
+            parent: 'F-001',
+            kind: 'step',
+            title: 'Invented step',
+            state: 'available',
+            areas: ['core'],
+            area: 'core',
+            placement: 1,
+            remainingHours: 2,
+            dependsOn: [],
+            category: 'code',
+          },
+        ],
+        edges: [],
+        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      store.forecastSettings().save({ queues: 2 });
+      const usage = join(home, 'usage');
+      mkdirSync(join(usage, 'allowances'), { recursive: true });
+      const kept = process.env.NERV_WORK_USAGE_STORE;
+      process.env.NERV_WORK_USAGE_STORE = usage;
+      const read = new Date().toISOString();
+      const ends = new Date(Date.now() + 3 * 3_600_000).toISOString();
+      const use = (/** @type {number} */ usedPercent) =>
+        writeFileSync(
+          join(usage, 'allowances', 'a'.repeat(64) + '.json'),
+          JSON.stringify({
+            version: 1,
+            provider: 'claude',
+            observedAt: read,
+            buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: ends }],
+          }),
+        );
+      use(93);
+      const goes = (/** @type {number} */ q) => store.queues().grants.goesOn(q, 'claude', new Date());
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        queueControls: () => [],
+        queueHealth: () =>
+          [1, 2].map((queue) => ({
+            queue,
+            state: 'waiting',
+            batch: null,
+            wait: null,
+            causes: goes(queue) ? [] : ['window'],
+            noEnd: null,
+            since: null,
+            action: null,
+            ...(goes(queue)
+              ? { goesOn: [{ provider: 'claude', until: ends }] }
+              : { window: { provider: 'claude', percent: 93, until: ends, read } }),
+          })),
+      });
+      const token = 'n'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const q = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"]')`;
+      const text = (/** @type {string} */ id) => `(${q(id)}?.textContent ?? '').replace(/\\s+/g, ' ')`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!${q('wg-view-river')}?.querySelector('button')`, 30000);
+          await evaluate(`${q('wg-view-river')}.querySelector('button').click()`);
+          await evaluate(AXE_SOURCE);
+          const buttons = `[...document.querySelectorAll('[data-testid="rv-window"] button')].map((b) => b.textContent.trim())`;
+          const press = (/** @type {string} */ name) =>
+            evaluate(
+              `[...document.querySelectorAll('[data-testid="rv-window"] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)}).click()`,
+            );
+          const drawn = async (/** @type {string} */ state) => {
+            for (const width of [1440, 390]) {
+              await page('Emulation.setDeviceMetricsOverride', {
+                width,
+                height: 900,
+                deviceScaleFactor: 1,
+                mobile: width < 600,
+              });
+              assert.deepEqual(
+                await evaluate(axeRun('[data-testid="rv-window"]')),
+                { violations: [], undecided: [] },
+                `axe, ${state}, at ${width}`,
+              );
+              assert.ok(
+                await evaluate(
+                  `[...document.querySelectorAll('[data-testid="rv-window"], [data-testid="rv-window"] button')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })`,
+                ),
+                `inside the screen, ${state}, at ${width}`,
+              );
+              if (process.env.NERV_SHOTS) {
+                const { data } = await page('Page.captureScreenshot', { format: 'png' });
+                writeFileSync(
+                  join(process.env.NERV_SHOTS, `window-${state}-${language}-${width}.png`),
+                  Buffer.from(data, 'base64'),
+                );
+              }
+            }
+          };
+          await until(`${text('rv-window')}.includes(${JSON.stringify(words.held)})`, 15000);
+          assert.deepEqual(await evaluate(buttons), words.press);
+          await drawn('held');
+          await press(words.press[0]);
+          await until(`${text('rv-window')}.includes(${JSON.stringify(words.on)})`, 15000);
+          assert.ok((await evaluate(text('rv-window'))).includes(words.heldOne), 'the other queue still waits');
+          assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-window"]').length`), 1);
+          assert.deepEqual([goes(1), goes(2)], [true, false]);
+          assert.deepEqual(await evaluate(buttons), [words.press[1], words.back]);
+          await drawn('goes-on');
+          await press(words.back);
+          await until(`${text('rv-window')}.includes(${JSON.stringify(words.held)})`, 15000);
+          assert.deepEqual([goes(1), goes(2)], [false, false]);
+          // The window renewed since the page read it: the press changes nothing, and the page says why.
+          use(10);
+          await press(words.press[1]);
+          await until(`${text('rv-window-refused')}.includes(${JSON.stringify(words.refused)})`, 10000);
+          assert.deepEqual([goes(1), goes(2)], [false, false]);
+          assert.deepEqual(store.ledger.pendingApprovals(), []);
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        if (kept === undefined) delete process.env.NERV_WORK_USAGE_STORE;
+        else process.env.NERV_WORK_USAGE_STORE = kept;
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}

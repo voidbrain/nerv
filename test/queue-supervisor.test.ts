@@ -659,7 +659,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
       ],
     });
     // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
-    h.queues.grants.setGoOn('claude', reset, 'ap-invented');
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     await approved(h);
     h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached');
     await h.supervisor.tick();
@@ -790,7 +790,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
   });
   const limited = async (h: ReturnType<typeof harness>) => {
     // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
-    h.queues.grants.setGoOn('claude', reset, 'ap-invented');
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
     h.approve(0);
@@ -1537,12 +1537,18 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'waiting');
-    assert.equal(h.status(1).wait, '90% of the Claude window is used: it goes on at 13:00');
+    assert.equal(h.status(1).wait, '90% of the Claude window is used (read at 09:00): it goes on at 13:00');
     assert.deepEqual(h.status(1).causes, ['window']);
     h.advance(3 * 3_600_000);
     await h.supervisor.tick();
     const health = h.supervisor.health()[0]!;
-    assert.deepEqual([health.state, health.window], ['waiting', 'claude'], 'a wait with a known end is not idle');
+    assert.equal(health.state, 'waiting', 'a wait with a known end is not idle');
+    assert.deepEqual(health.window, {
+      provider: 'claude',
+      percent: 90,
+      until: reset,
+      read: '2030-01-08T09:00:00.000Z',
+    });
     assert.deepEqual([h.starts.length, h.cards.length, h.notes], [1, 1, []], 'no card and no question');
     h.advance(3_600_000);
     await h.supervisor.tick();
@@ -1552,7 +1558,7 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
 
   it('says it in Italian', async () => {
     const h = await started([at(96)], 'claude', 'it');
-    assert.equal(h.status(1).wait, 'è usato il 96% della finestra di Claude: riparte alle 13:00');
+    assert.equal(h.status(1).wait, 'è usato il 96% della finestra di Claude (letto alle 09:00): riparte alle 13:00');
   });
 
   it('a queue on another subscription, or on the API key, starts', async () => {
@@ -1564,14 +1570,34 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
   it('Go on anyway starts it until the window renews; taken back, 90% holds again', async () => {
     const h = await started([at(95)]);
     assert.equal(h.starts.length, 0);
-    h.queues.grants.setGoOn('claude', reset, 'ap-invented');
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     h.queues.progress(1, A1, { state: 'done', pr: 7 });
     h.endJob('job-1');
-    h.queues.grants.setGoOn('claude', null, 'ap-invented');
+    h.queues.grants.setGoOn(1, 'claude', null, 'ap-invented');
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
+  });
+
+  it('Go on anyway is for one queue: another on the same subscription still waits, and the health names both', async () => {
+    const h = harness({ queues: 2, runs: [on('claude'), on('claude')], allowances: [at(95)] });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    h.approve(1);
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.queue),
+      [1],
+    );
+    assert.deepEqual(h.status(2).causes, ['window']);
+    const goesOn = () => h.supervisor.health().map((q) => q.goesOn);
+    assert.deepEqual(goesOn(), [[{ provider: 'claude', until: reset }], undefined]);
+    h.advance(4 * 3_600_000);
+    assert.deepEqual(goesOn(), [undefined, undefined], 'it ends with the window');
   });
 
   it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {

@@ -1,5 +1,5 @@
 // F-268-T07 (owner 2026-12-23, "OK but i can override"): at 90% of a subscription's five-hour window its queues start
-// nothing new; "Go on anyway" lifts it until the window renews, only from the owner's page or phone session. Invented
+// nothing new; "Go on anyway" lifts it for one queue until the window renews, only from the owner's page or phone session. Invented
 // readings in a throwaway store; no provider is asked.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -34,14 +34,35 @@ describe('F-268-T07 the rule', () => {
   const until = iso(NOW + 3 * HOUR);
 
   it('holds from 90% of the five-hour window until it renews', () => {
-    assert.deepEqual(windowUse('claude', [reading([session(90, until)])], NOW), { state: 'held', percent: 90, until });
+    assert.deepEqual(windowUse('claude', [reading([session(90, until)])], NOW), {
+      state: 'held',
+      percent: 90,
+      until,
+      read: iso(NOW),
+    });
     assert.deepEqual(windowUse('claude', [reading([session(89.9, until)])], NOW), { state: 'free' });
     assert.deepEqual(windowUse('claude', [reading([session(97, until)])], NOW + 3 * HOUR), { state: 'free' });
   });
 
   it('a reading with no reset holds for the length of its window', () => {
     const held = windowUse('claude', [reading([session(95, null)])], NOW);
-    assert.deepEqual(held, { state: 'held', percent: 95, until: iso(NOW + 5 * HOUR) });
+    assert.deepEqual(held, { state: 'held', percent: 95, until: iso(NOW + 5 * HOUR), read: iso(NOW) });
+  });
+
+  // Review of #2546: a reset in March held the queues, and Go on anyway, until March.
+  it('a reset further away than the window is long, or no time at all, ends with the window', () => {
+    const read = iso(NOW - 4 * HOUR);
+    for (const reset of [iso(NOW + 60 * 24 * HOUR), 'not a time'])
+      assert.deepEqual(
+        windowUse('claude', [reading([session(95, reset)], read)], NOW),
+        { state: 'held', percent: 95, until: iso(NOW + HOUR), read },
+        reset,
+      );
+  });
+
+  it('a reading dated in the future is unread; a few minutes between two clocks are not', () => {
+    const ahead = (ms: number) => windowUse('claude', [reading([session(95, until)], iso(NOW + ms))], NOW).state;
+    assert.deepEqual([ahead(60_000), ahead(HOUR), ahead(60 * 24 * HOUR)], ['held', 'unread', 'unread']);
   });
 
   it('counts the five-hour window only, and only this provider’s', () => {
@@ -103,21 +124,22 @@ describe('F-268-T07 Go on anyway', () => {
 
   it('is written in the Ledger, holds until the window renews, is said once and can be taken back', () => {
     read(93);
-    store.saveQueueGoOn({ provider: 'claude', on: true }, 'phone');
-    assert.equal(store.queues().grants.goesOn('claude', new Date(at)), true);
-    assert.equal(store.queues().grants.goesOn('codex', new Date(at)), false);
-    assert.equal(store.queues().grants.goesOn('claude', new Date(until)), false, 'the next window has its own 90%');
-    store.saveQueueGoOn({ provider: 'claude', on: false }, 'page');
-    assert.equal(store.queues().grants.goesOn('claude', new Date(at)), false);
+    store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'phone');
+    assert.equal(store.queues().grants.goesOn(2, 'claude', new Date(at)), false, 'only the queue pressed');
+    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(at)), true);
+    assert.equal(store.queues().grants.goesOn(1, 'codex', new Date(at)), false);
+    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(until)), false, 'the next window has its own 90%');
+    store.saveQueueGoOn({ queue: 1, provider: 'claude', on: false }, 'page');
+    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(at)), false);
     assert.deepEqual(rows(), [
-      { args: { provider: 'claude', until }, decision: 'approve', source: 'owner-setting:phone' },
-      { args: { provider: 'claude', until: null }, decision: 'approve', source: 'owner-setting:page' },
+      { args: { queue: 1, provider: 'claude', until }, decision: 'approve', source: 'owner-setting:phone' },
+      { args: { queue: 1, provider: 'claude', until: null }, decision: 'approve', source: 'owner-setting:page' },
     ]);
     const told = store.inboxPage(0, 20).items.map((i) => i.message);
     assert.equal(told.length, 2);
     // The inbox lists the oldest first.
-    assert.match(told[0]!, /Claude.*until/);
-    assert.match(told[1]!, /Claude stop again at 90%/);
+    assert.match(told[0]!, /Q-01 goes on.*Claude.*until/);
+    assert.match(told[1]!, /Q-01 stops again at 90% of the Claude window/);
   });
 
   it('crosses to the process that holds the Ledger, and so does its refusal', async () => {
@@ -128,14 +150,15 @@ describe('F-268-T07 Go on anyway', () => {
     const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
     try {
       await runtime.ready();
-      assert.deepEqual(await runtime.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), {
+      assert.deepEqual(await runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), {
+        queue: 1,
         provider: 'claude',
         until,
       });
-      assert.equal(runtime.queues().grants.goesOn('claude', new Date(at)), true);
+      assert.equal(runtime.queues().grants.goesOn(1, 'claude', new Date(at)), true);
       read(50);
       await assert.rejects(
-        runtime.saveQueueGoOn({ provider: 'claude', on: true }, 'page'),
+        runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'),
         (e) => e instanceof RpcFault && e.code === SETTING_CHANGED && /not at 90%/.test(e.message),
       );
     } finally {
@@ -145,18 +168,18 @@ describe('F-268-T07 Go on anyway', () => {
 
   it('with no usage store on this base there is nothing to lift', () => {
     rmSync(join(dir, 'allowances'), { recursive: true });
-    assert.throws(() => store.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), /nothing holds its queues/);
+    assert.throws(() => store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), /nothing holds Q-01/);
   });
 
   it('a window under 90% has nothing to lift', () => {
     read(50);
-    assert.throws(() => store.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), /not at 90%/);
+    assert.throws(() => store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), /not at 90%/);
     assert.deepEqual(rows(), []);
   });
 
   it('chat, a model, an MCP call, another base, the CLI and the API cannot make or approve it', () => {
     read(93);
-    const args = { provider: 'claude', until };
+    const args = { queue: 1, provider: 'claude', until };
     for (const action of [
       { tool: 'queue.go_on', args },
       { tool: ' Queue.Go_On ', args },
@@ -169,7 +192,7 @@ describe('F-268-T07 Go on anyway', () => {
     const { approvalId } = store.ledger.propose(sortie, { tool: 'queue.go_on', args, stage: 'production' });
     for (const source of ['telegram', 'peer:NERV-01', 'api', 'cli', 'grant:invented'])
       assert.throws(() => store.decide(approvalId!, 'approve', source), /page or the phone/);
-    assert.equal(store.queues().grants.goesOn('claude', new Date(at)), false);
+    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(at)), false);
   });
 
   it('the route takes a page session, never the admin token, and the queues move at once', async () => {
@@ -189,19 +212,21 @@ describe('F-268-T07 Go on anyway', () => {
       ).status;
     try {
       const page = await ownerSession(origin, token);
-      assert.equal(await send(token, { provider: 'claude', on: true }), 403);
+      assert.equal(await send(token, { queue: 1, provider: 'claude', on: true }), 403);
       for (const bad of [
-        { provider: 'claude' },
-        { provider: 'other', on: true },
-        { provider: 'claude', on: true, until },
+        { queue: 1, provider: 'claude' },
+        { provider: 'claude', on: true },
+        { queue: 9, provider: 'claude', on: true },
+        { queue: 1, provider: 'other', on: true },
+        { queue: 1, provider: 'claude', on: true, until },
       ])
         assert.equal(await send(page, bad), 400, JSON.stringify(bad));
       assert.deepEqual(rows(), []);
-      assert.equal(await send(page, { provider: 'claude', on: true }), 200);
+      assert.equal(await send(page, { queue: 1, provider: 'claude', on: true }), 200);
       assert.equal(rows()[0]!.source, 'owner-setting:page');
       assert.deepEqual(saved, [false]);
       read(40);
-      assert.equal(await send(page, { provider: 'claude', on: true }), 409);
+      assert.equal(await send(page, { queue: 1, provider: 'claude', on: true }), 409);
     } finally {
       await new Promise<void>((done) => {
         server.close(() => done());
