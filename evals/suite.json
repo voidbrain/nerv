@@ -211,14 +211,12 @@
         "test/workshop-timeline-goal.browser.mjs",
         "test/workshop-step-details.browser.mjs",
         "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs",
-        "test/workshop-river-line-room.browser.mjs"
+        "test/workshop-columns.browser.mjs"
       ],
       "families": [
         "workshop-search",
         "workshop-turn",
         "workshop-treemap",
-        "workshop-river",
         "accessibility"
       ],
       "minimumTests": 2
@@ -241,9 +239,7 @@
         "test/workshop-river-queue-form.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
         "test/workshop-river-lines.browser.mjs",
-        "test/workshop-river-default-lines.browser.mjs",
         "test/workshop-river-landing.browser.mjs",
-        "test/workshop-river-batch-menu.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
         "test/workshop-scrollbars.browser.mjs",
         "test/workshop-backlog.browser.mjs",
@@ -274,7 +270,6 @@
         "test/workshop-stall-alerts.browser.mjs",
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
-        "test/workshop-chat-theme.browser.mjs",
         "test/workshop-queues-select.browser.mjs",
         "test/plan-column-panel.browser.mjs",
         "test/workshop-turn.browser.mjs",
@@ -282,7 +277,6 @@
         "test/workshop-verify.browser.mjs",
         "test/workshop-working.browser.mjs",
         "test/workshop-window.browser.mjs",
-        "test/positions-arrange.browser.mjs",
         "test/project-names.browser.mjs",
         "test/runway-panel.browser.mjs",
         "test/tree-highlight.browser.mjs",
@@ -290,13 +284,11 @@
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
         "test/workshop-baseline.browser.mjs",
-        "test/workshop-plan-scroll.browser.mjs",
-        "test/workshop-river-steady.browser.mjs"
+        "test/workshop-plan-scroll.browser.mjs"
       ],
       "families": [
         "workshop-turn",
         "workshop-graph",
-        "workshop-river",
         "accessibility"
       ],
       "minimumTests": 2
@@ -537,6 +529,24 @@
       "families": [
         "workshop-graph",
         "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-o",
+      "files": [
+        "test/workshop-river-steady.browser.mjs",
+        "test/workshop-river-line-room.browser.mjs",
+        "test/workshop-river-batch-menu.browser.mjs",
+        "test/workshop-river-default-lines.browser.mjs",
+        "test/positions-arrange.browser.mjs",
+        "test/workshop-chat-theme.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "workshop-turn",
         "accessibility"
       ],
       "minimumTests": 2
