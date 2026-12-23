@@ -7,6 +7,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { RpcFault, SETTING_CHANGED } from '../src/rpc.ts';
+import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import type { AllowanceBucket, AllowanceSnapshot } from '../src/usage-allowance.ts';
@@ -113,7 +115,32 @@ describe('F-268-T07 Go on anyway', () => {
     ]);
     const told = store.inboxPage(0, 20).items.map((i) => i.message);
     assert.equal(told.length, 2);
-    assert.match(told[1]!, /Claude.*until/);
+    // The inbox lists the oldest first.
+    assert.match(told[0]!, /Claude.*until/);
+    assert.match(told[1]!, /Claude stop again at 90%/);
+  });
+
+  it('crosses to the process that holds the Ledger, and so does its refusal', async () => {
+    const home = join(dir, 'home');
+    mkdirSync(home);
+    writeFileSync(join(home, 'config.json'), '{}');
+    read(93);
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    try {
+      await runtime.ready();
+      assert.deepEqual(await runtime.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), {
+        provider: 'claude',
+        until,
+      });
+      assert.equal(runtime.queues().grants.goesOn('claude', new Date(at)), true);
+      read(50);
+      await assert.rejects(
+        runtime.saveQueueGoOn({ provider: 'claude', on: true }, 'page'),
+        (e) => e instanceof RpcFault && e.code === SETTING_CHANGED && /not at 90%/.test(e.message),
+      );
+    } finally {
+      await runtime.close();
+    }
   });
 
   it('a window under 90% has nothing to lift', () => {
