@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 14 | 6 | 72 | 34 |
+| **This week** | 14 | 6 | 73 | 34 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 133 | 208 |
+| **Open** | 133 | 209 |
 | **Require Human 🧑** | 27 | 14 |
 
 ### Require Human 🧑
@@ -43,7 +43,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1115.75 h agent + 35 h owner across 763 open steps of 129 features and 159 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1115.75 h agent + 35 h owner across 764 open steps of 129 features and 160 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1107,6 +1107,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-550-T01: [PR #2430](https://github.com/voidbrain/nerv/pull/2430) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-550-T02: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded · B-550-T03: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded · B-550-T04: [PR #2451](https://github.com/voidbrain/nerv/pull/2451) recorded · B-550-T05: [PR #2437](https://github.com/voidbrain/nerv/pull/2437) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-550-T06: [PR #2451](https://github.com/voidbrain/nerv/pull/2451) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-554"></a>[🐞 B-554](#top)
+
+**The native macOS run on main fails: its pairing fixture proposes a tool NERV does not have, and the run goes on without it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-554-T01 — The native pairing fixture starts again, and native.yml stops with its error when it does not (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Every native macOS run on main has failed since 2026-12-22 14:43 UTC. `PairingTests.testPinnedTLSAndReadOnlySession` cannot open its invitation file, because `test/native-fixture.ts` stops before it writes one: it proposes an action of an invented tool, `fixture.review`, and since B-497-T07 NERV refuses a tool name it does not have. The workflow step waited five seconds and then ran the Swift tests without the fixture, so the failure named a missing file and not its cause. The Mac app's pairing is not affected: only the test's fixture used an unknown tool. |
+| **Reproduce** | `NERV_NATIVE_FIXTURE=<a new file> node test/native-fixture.ts` ends with "NERV has no tool by that name: nothing was proposed." |
+| **Check** | `test/native-fixture.test.ts`: the fixture starts and writes its invitations; and native.yml's own step, with a fixture that stops, fails by itself before any Swift test. After the merge, the native macOS run on main is green. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-554-t01"></a>B-554-T01 — The native pairing fixture starts again, and native.yml stops with its error when it does not | — | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #2441](https://github.com/voidbrain/nerv/pull/2441) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-554.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-554-T01: [PR #2441](https://github.com/voidbrain/nerv/pull/2441) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
