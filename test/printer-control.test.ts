@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { drainUpdating, requestDrain } from '../src/eva-jobs.ts';
 import { builtinTools, execute, toolDocs } from '../src/executors.ts';
 import { KajiLink } from '../src/kaji-link.ts';
 import { createRootKey, Registry, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
@@ -245,6 +246,15 @@ describe('F-087-T16: the one exception to the card', () => {
       assert.deepEqual([printer.commands, printer.starts, printer.ports], [[], [], []]);
       assert.ok(!PEER_APPROVED_TOOLS.has('printer.pause'), "another base's approval never covers a pause");
       assert.ok(PEER_APPROVED_TOOLS.has('printer.resume'), 'resume takes the approval of its card, as printer.start');
+    }));
+
+  it('F-249-T05: a pause goes through although NERV is about to stop for an update', () =>
+    withStore(RUNNING, async (store, printer) => {
+      requestDrain(store.db, 'update');
+      drainUpdating(store.db);
+      const r = await store.pausePrinter({ words: 'metti in pausa la stampa', conversation: 'cli' });
+      assert.equal((r.result as PrinterControl).confirmed, true);
+      assert.equal(printer.commands.length, 1);
     }));
 
   it('the owner words pause at once and leave a whole action in the log', () =>

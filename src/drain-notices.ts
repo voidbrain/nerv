@@ -12,15 +12,9 @@ import { drainUntil } from './update-drain.ts';
 const SCHEMA =
   'CREATE TABLE IF NOT EXISTS drain_notices(drain TEXT PRIMARY KEY,started_delivery TEXT NOT NULL,ended_delivery TEXT)';
 
-const IT_FOR: Record<string, string> = {
-  update: 'un aggiornamento',
-  stop: 'un arresto del servizio',
-  uninstall: 'una disinstallazione',
-};
-
 function startText(language: 'en' | 'it', reason: string, jobs: string[], time: string): string {
   return language === 'it'
-    ? `NERV si sta svuotando per ${IT_FOR[reason] ?? IT_FOR.update}: nessun nuovo job di coding parte. Attendo ${jobs.join(', ')} fino alle ${time} al massimo; il lavoro in corso non viene mai interrotto. \`nerv update --cancel-drain\` annulla.`
+    ? `NERV si sta svuotando per ${drainFor(reason, 'it')}: nessun nuovo job di coding parte. Attendo ${jobs.join(', ')} fino alle ${time} al massimo; il lavoro in corso non viene mai interrotto. \`nerv update --cancel-drain\` annulla.`
     : `NERV is draining for ${drainFor(reason)}: no new coding job starts. Waiting for ${jobs.join(', ')} until ${time} at the latest; running work is never stopped. \`nerv update --cancel-drain\` cancels.`;
 }
 

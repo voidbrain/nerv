@@ -31,9 +31,12 @@ const OWNER_CATEGORIES = new Set(['owner-check', 'purchase', 'night-run']);
 // An open owner question, or an approval or check only the owner gives; a line that says it was answered is not one.
 const OWNER = [/\bowner question\b/i, /\bapproval is the owner's\b/i, /\bstep waits (for|on) the owner\b/i];
 const ANSWERED = /\banswered\b/i;
+// "not yet answered", "never answered", "hasn't been answered", "still to be answered": the question is open.
+const NOT_ANSWERED = /\b(?:(?:not|never|\w+n['’]t)\s+(?:(?:yet|been|fully)\s+)*|be\s+)answered\b/i;
+const answered = (l: string): boolean => ANSWERED.test(l) && !NOT_ANSWERED.test(l);
 // Evidence a queue job cannot make: no browser, no live service, no device in a job.
 const CHECK = [
-  /\bbrowser (automation|check)\b/i,
+  /\bbrowser automation\b/i,
   /^live check\b/i,
   /\bthe live service\b/i,
   /\b(checked|tested|verified|tried) on (a|the) (real )?(phone|device|printer)\b/i,
@@ -42,6 +45,15 @@ const CHECK = [
   /\bcompared? (side by side )?(with|to) the approved (mock|design)\b/i,
   /\bCI runs of browser/i,
 ];
+const BROWSER_CHECK = /\bbrowser check\b/i;
+// The one exception (B-467-T05): a code step's browser check is a browser test CI runs when its line says it is
+// committed, or when the step asks for tests too. Never when the line names what no test in CI can reach (the live
+// index is a part of NERV, not a live check), or when the step also needs an iPhone, an iPad or a simulator.
+const COMMITTED = /\b(committed|CI runs? it|run in CI)\b/i;
+const ASKS_TESTS = /\btests?\b/i;
+const OUT_OF_CI =
+  /\b(not committed|by hand|manual(ly)?|live(?! index)|real|phone|device|printer|mock|approved design|Safari|Android|tablet|with the owner|VoiceOver|in production|on NERV-\d+)\b/i;
+const IOS = /\b(iPhone|iPad|simulator)\b/i;
 // A screenshot as the evidence counts for a step that is not code (a code step's screenshot is a PR extra).
 const SCREENSHOT = /\bscreenshot/i;
 const PACKAGE = [/NERV-PACKAGE-REQUEST/, /\bnew (npm )?(package|dependency)\b/i];
@@ -58,8 +70,13 @@ export function undoableNeed(task: TaskText): UndoableNeed | undefined {
   if (OWNER_CATEGORIES.has(category)) return 'owner';
   if (category === 'hardware') return 'check';
   const text = [...lines(task.title), ...lines(task.acceptance), ...lines(task.notes), ...lines(task.validation)];
-  if (text.some((l) => !ANSWERED.test(l) && OWNER.some((re) => re.test(l)))) return 'owner';
-  if (text.some((l) => CHECK.some((re) => re.test(l)) || (category !== 'code' && SCREENSHOT.test(l)))) return 'check';
+  if (text.some((l) => !answered(l) && OWNER.some((re) => re.test(l)))) return 'owner';
+  const asksTests = lines(task.acceptance).some((l) => ASKS_TESTS.test(l));
+  const ios = text.some((l) => IOS.test(l));
+  const inCi = (l: string): boolean =>
+    category === 'code' && !ios && (asksTests || COMMITTED.test(l)) && !OUT_OF_CI.test(l);
+  const check = (l: string): boolean => CHECK.some((re) => re.test(l)) || (BROWSER_CHECK.test(l) && !inCi(l));
+  if (text.some((l) => check(l) || (category !== 'code' && SCREENSHOT.test(l)))) return 'check';
   if (text.some((l) => PACKAGE.some((re) => re.test(l)) || (BRICKS_FIRST.test(l) && !BRICKS_STEP.test(l))))
     return 'package';
   return undefined;
@@ -93,6 +110,8 @@ const catFile: CatFile = (cwd, input) =>
       { timeout: DEADLINE_MS, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8' },
       (e, out) => done(e ? '' : out),
     );
+    // A git that ends before it has read the list closes the pipe (EPIPE); the callback above already answers ''.
+    child.stdin?.on('error', () => undefined);
     child.stdin?.end(input);
   });
 
