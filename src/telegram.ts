@@ -1,6 +1,7 @@
 import { oneLine } from './outside-text.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
+import { isQueueRefusal, refusalLog } from './refusal-log.ts';
 import type { StoreApi } from './runtime.ts';
 import type { DocumentStore } from './documents.ts';
 import { builtinPackRegistry } from './packs.ts';
@@ -617,11 +618,11 @@ export class TelegramChannel {
             const rows = message.rows.filter((row) => row.some((b) => keep.has(b.callback_data.split(':').at(-1)!)));
             if (JSON.stringify(rows) !== JSON.stringify(message.rows))
               await this.markup(message.messageId, rows, true, deadline).catch((e) =>
-                this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`),
+                this.refused('Telegram card cleanup', e, 'failed'),
               );
           }
         } catch (e) {
-          this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
+          this.refused('Telegram card cleanup', e, 'failed');
         }
       }
       this.cleanupCursor = (this.cleanupCursor + 1) % Math.max(1, entries.length);
@@ -695,7 +696,7 @@ export class TelegramChannel {
           const rows = await this.pendingRows(buttons, baseId);
           if (JSON.stringify(rows) !== JSON.stringify(buttons)) await this.markup(id, rows, true);
         } catch (e) {
-          this.log(`Telegram card cleanup: ${e instanceof Error ? e.message : 'failed'}.`);
+          this.refused('Telegram card cleanup', e, 'failed');
         }
       }
     } catch (e) {
@@ -769,6 +770,7 @@ export class TelegramChannel {
     this.chatId = options.chatId;
     this.statePath = options.statePath;
     this.log = options.log ?? ((line) => console.error(line));
+    this.refused = refusalLog(this.log);
     if (existsSync(this.statePath)) {
       try {
         const saved = savedState(JSON.parse(readFileSync(this.statePath, 'utf8')) as Partial<State>);
@@ -778,6 +780,8 @@ export class TelegramChannel {
       }
     }
   }
+  /** B-436-T04: a refused or late call is retried on the next pass; its log line is rate-limited per kind. */
+  private readonly refused: ReturnType<typeof refusalLog>;
   private readonly authority: ((() => boolean) & { close?: () => void }) | undefined;
   private readonly continuity: TelegramContinuity | undefined;
   private readonly standbyCheckMs: number;
@@ -1185,12 +1189,18 @@ export class TelegramChannel {
     });
     return this.delivery;
   }
+  /** B-436-T04: outcomes the full or late process queue did not take, by inbox item: written on a later pass. */
+  private readonly unwritten = new Map<string, { outcome: 'sent' | 'failed'; reason?: string }>();
   /** F-124-T01: Telegram's part of the shared delivery state; never blocks or repeats a delivery when it cannot be written. */
   private async recordDelivery(id: string, outcome: 'sent' | 'failed', reason?: string): Promise<void> {
     try {
       await this.store.recordDelivery?.(id, 'telegram', outcome, reason);
+      this.unwritten.delete(id);
     } catch (e) {
-      this.log(`Telegram delivery state: ${e instanceof Error ? e.message : 'not recorded'}.`);
+      if (isQueueRefusal(e)) this.unwritten.set(id, { outcome, ...(reason === undefined ? {} : { reason }) });
+      // Another error may last: it must not hold back the push fallback of every other message.
+      else this.unwritten.delete(id);
+      this.refused('Telegram delivery state', e, 'not recorded');
     }
   }
   private async deliverCards(): Promise<void> {
@@ -1227,9 +1237,7 @@ export class TelegramChannel {
   private async deliverOnce(): Promise<void> {
     try {
       // F-249-T03: cards that cannot be read or sent never hold back a reminder or an alarm.
-      await this.deliverCards().catch((e: unknown) =>
-        this.log(`Telegram cards: ${e instanceof Error ? e.message : 'failed'}.`),
-      );
+      await this.deliverCards().catch((e: unknown) => this.refused('Telegram cards', e, 'failed'));
       for (;;) {
         const at = this.state.inbox ?? { sequence: 0 };
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
@@ -1291,9 +1299,14 @@ export class TelegramChannel {
         this.state.inbox = page.next;
         this.save();
       }
+      for (const [id, { outcome, reason }] of [...this.unwritten]) {
+        await this.recordDelivery(id, outcome, reason);
+        // The fallback hands out again what has no outcome, so it waits until each one is written.
+        if (this.unwritten.has(id)) return;
+      }
       await this.pushFallback();
     } catch (e) {
-      this.log(`Telegram delivery: ${e instanceof Error ? e.message : 'failed'}.`);
+      this.refused('Telegram delivery', e, 'failed');
     }
   }
   private line(message: string, notice?: CodingJobNotice): string {
