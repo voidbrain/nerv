@@ -8,7 +8,8 @@ import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
-// B-576: what the owner reads when NERV refuses an approval for a reason it knows, through the real processes.
+// B-576: what the owner reads when NERV refuses an approval for a reason it knows, through the real processes. It never
+// says that nothing ran: an earlier tap, a newer approval of the same work or a restored copy may have run it.
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c();
@@ -34,33 +35,37 @@ function service(language: 'en' | 'it') {
 const WORDS = {
   en: {
     expired:
-      /^Nothing ran: your approval of gmail\.send had expired before NERV could use it\. If you still want it, ask for it again\.$/,
+      /^NERV did nothing with this answer: your approval of gmail\.send had expired\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work\.$/,
     withdrawn:
-      /^Nothing ran: your approval of gmail\.send was withdrawn before NERV could use it\. If you still want it, ask for it again\.$/,
-    used: /^NERV had already used your approval of gmail\.send, so it did not start it again\. Its request shows how it ended\.$/,
+      /^NERV did nothing with this answer: your approval of gmail\.send had been withdrawn\. Before you ask for it again, look at its request S-[0-9A-F]{4} and at newer ones for the same work\.$/,
+    used: /^NERV did nothing with this answer: it had already used your approval of gmail\.send, and the action may still be running\. Its request S-[0-9A-F]{4} shows it\.$/,
     lane: /^A lane turns on only by a tap in Telegram; here it can only be rejected\.$/,
     queue: /^A queue card is approved only by a tap in Telegram; here it can only be rejected\.$/,
     unknown:
-      /^NERV has no card with that ID here, so nothing was decided and nothing ran\. Look at the cards that wait now\.$/,
+      /^NERV did nothing with this answer: it has no card with that ID here\. Look at the cards that wait now, and at the latest requests before you ask for it again\.$/,
     standby:
-      /^This base is not the active main base now, so nothing was decided and nothing ran\. Decide on the main base; if this is the main base, try again in a minute\. \(.+\)$/,
+      /^NERV did nothing with this answer: this base is not the active main base now, and the card still waits\. Decide on the main base; if this is the main base, try again in a minute\.$/,
+    answered:
+      /^NERV did nothing with this answer: the card was answered before\. Its request S-[0-9A-F]{4} shows what happened\.$/,
   },
   it: {
     expired:
-      /^Non è partito nulla: la tua approvazione di gmail\.send era scaduta prima che NERV potesse usarla\. Se lo vuoi ancora, chiedilo di nuovo\.$/,
+      /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era scaduta\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro\.$/,
     withdrawn:
-      /^Non è partito nulla: la tua approvazione di gmail\.send è stata ritirata prima che NERV potesse usarla\. Se lo vuoi ancora, chiedilo di nuovo\.$/,
-    used: /^NERV aveva già usato la tua approvazione di gmail\.send, quindi non lo ha fatto partire di nuovo\. La sua richiesta mostra com’è finita\.$/,
+      /^NERV non ha fatto nulla con questa risposta: la tua approvazione di gmail\.send era stata ritirata\. Prima di chiederlo di nuovo, guarda la sua richiesta S-[0-9A-F]{4} e quelle più nuove per lo stesso lavoro\.$/,
+    used: /^NERV non ha fatto nulla con questa risposta: aveva già usato la tua approvazione di gmail\.send, e l’azione può essere ancora in corso\. La sua richiesta S-[0-9A-F]{4} la mostra\.$/,
     lane: /^Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
     queue: /^Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
     unknown:
-      /^NERV non ha qui una card con questo ID, quindi non ha deciso nulla e non è partito nulla\. Guarda le card che aspettano ora\.$/,
+      /^NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID\. Guarda le card che aspettano ora, e le ultime richieste prima di chiederlo di nuovo\.$/,
     standby:
-      /^Questa base ora non è la base principale attiva, quindi non ha deciso nulla e non è partito nulla\. Decidi sulla base principale; se è questa, riprova tra un minuto\. \(.+\)$/,
+      /^NERV non ha fatto nulla con questa risposta: questa base ora non è la base principale attiva, e la card aspetta ancora\. Decidi sulla base principale; se è questa, riprova tra un minuto\.$/,
+    answered:
+      /^NERV non ha fatto nulla con questa risposta: la card aveva già una risposta\. La sua richiesta S-[0-9A-F]{4} mostra che cosa è successo\.$/,
   },
 };
 
-describe('B-576: a refused approval says why nothing ran and what to do', () => {
+describe('B-576: a refused approval says why, claims nothing it cannot know, and where to look', () => {
   for (const language of ['en', 'it'] as const) {
     const words = WORDS[language];
     it(`through the real processes (${language})`, async () => {
@@ -87,6 +92,9 @@ describe('B-576: a refused approval says why nothing ran and what to do', () => 
       await refused(card('queue.allow', { id: 'x' }), words.queue);
       await refused('00000000-0000-4000-8000-000000000000', words.unknown);
 
+      // An action that ran, and then the base lost its lease: a second tap on the same card.
+      const ran = card('system.status');
+      assert.equal((await runtime.decide(ran, 'approve', 'dashboard')).decision, 'approve');
       const waiting = mail();
       store.db.exec(COORDINATOR_STATE_SCHEMA);
       store.db
@@ -94,6 +102,7 @@ describe('B-576: a refused approval says why nothing ran and what to do', () => 
           "INSERT OR REPLACE INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, lease_expires_at) VALUES (1, 1, 1, 'standby', 0)",
         )
         .run();
+      await refused(ran, words.answered);
       await refused(waiting, words.standby);
       assert.ok(store.ledger.pendingApprovals().some((a) => a.id === waiting));
     });
