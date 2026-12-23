@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LanguageControl } from '../language-control.ts';
@@ -265,9 +266,10 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        @if (codingJob) {
-          <nerv-job-page [jobId]="codingJob" />
-        } @else {
+        <!-- A page of its own for each job: a link from one to another starts anew. -->
+        @for (id of codingJobs(); track id) {
+          <nerv-job-page [jobId]="id" />
+        } @empty {
           <nerv-coding-jobs-card />
         }
       } @else {
@@ -571,8 +573,9 @@ export class DashboardShell {
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
-  /** F-216-T10: /coding/jobs/<id> shows that job alone. */
-  protected readonly codingJob = this.route.snapshot.paramMap.get('job');
+  /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  protected readonly codingJobs = computed(() => this.params().getAll('job'));
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */

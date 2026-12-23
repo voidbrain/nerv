@@ -388,6 +388,8 @@ export class JobPanel {
   /** What the job came to, on the job's own page (F-216-T10): the panel stays open there, with the page's own parts. */
   readonly result = input<ReturnType<typeof resultOf> | null>(null);
   readonly toggled = output<void>();
+  /** The job's PR as GitHub has it, each time the panel read it. */
+  readonly prRead = output<JobView['pr']>();
 
   private readonly session = inject(Session);
   private readonly language = inject(Language);
@@ -531,7 +533,9 @@ export class JobPanel {
   private async readView(signal: AbortSignal): Promise<void> {
     try {
       const v = (await this.session.request(`coding/jobs/${encodeURIComponent(this.job().worktreeJob)}`)) as JobView;
-      if (!signal.aborted) this.view.set(v);
+      if (signal.aborted) return;
+      this.view.set(v);
+      this.prRead.emit(v.pr);
     } catch {
       if (!signal.aborted) this.view.set(null);
     }

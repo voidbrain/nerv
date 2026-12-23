@@ -23,7 +23,7 @@ const EVERY_MS = 10_000;
     <nerv-panel [heading]="t().jgTitle" headingId="job-page">
       <p class="back"><a routerLink="/coding">{{ t().jgBack }}</a></p>
       @if (run(); as r) {
-        <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()">
+        <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" (prRead)="seenPr.set($event)">
           @if (r.prUrl) {
             <a panel-pr [href]="r.prUrl" target="_blank" rel="noopener" data-testid="jg-pr">PR {{ pr() }}</a>
           }
@@ -131,7 +131,15 @@ export class JobPage {
   private readonly session = inject(Session);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
-  protected readonly run = signal<CodingRun | null>(null);
+  private readonly kept = signal<CodingRun | null>(null);
+  /** The PR the panel found at GitHub: NERV's history does not know one that was opened by hand. */
+  protected readonly seenPr = signal<{ number: number; state: string; url: string } | null>(null);
+  protected readonly run = computed<CodingRun | null>(() => {
+    const run = this.kept();
+    const pr = this.seenPr();
+    if (!run || !pr || run.pr !== undefined) return run;
+    return { ...run, pr: pr.number, prUrl: pr.url, prState: pr.state.toLowerCase() as CodingRun['prState'] };
+  });
   protected readonly state = signal<'reading' | 'failed' | 'unknown'>('reading');
   protected readonly now = signal(Date.now());
   protected readonly icon = signal('');
@@ -172,9 +180,9 @@ export class JobPage {
         const { jobs } = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
         run = { ...run, ...jobs.find((j) => j.jobId === run!.jobId && j.state === 'running') };
       }
-      const first = !this.run();
+      const first = !this.kept();
       this.now.set(Date.now());
-      this.run.set(run);
+      this.kept.set(run);
       if (first) this.icon.set(await readProjectIcon(this.session, run.repoId));
     } catch {
       // The page keeps what it has; the next read tries again.

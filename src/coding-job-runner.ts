@@ -221,12 +221,14 @@ function jobCameTo(
   // The branch does not hold work nobody committed: a job that left some has not changed "0 files".
   const uncounted =
     res.diffSummary !== '(no changes)' &&
-    !detail.includes('The work in progress is committed as ') &&
+    !res.leftover?.startsWith('The work in progress is committed as ') &&
     (res.status !== 'completed' || !work?.files);
+  const reason = res.leftover ? detail.replace(` ${res.leftover}`, '') : detail;
   return {
     state: res.limit ? 'failed' : res.status,
     result,
-    detail: res.limit ? `Usage limit. ${detail}` : (sentBack ?? detail),
+    detail: res.limit ? `Usage limit. ${reason}` : (sentBack ?? reason),
+    leftover: res.leftover,
     tokens: res.spend.tokens,
     costUsd: res.spend.costUsd,
     ...(work ? { pushed: work.pushed, head: work.head } : {}),

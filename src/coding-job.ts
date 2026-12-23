@@ -103,6 +103,8 @@ export interface CodingJobResult {
   limit?: { sessionId: string; resetAt: number };
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
+  /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
+  leftover?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -1843,6 +1845,7 @@ export async function runCodingJobInWorktree(
     }
     const why = err instanceof Error ? err.message : String(err);
     const diffSummary = summarizeWorktreeDiff(worktreePath);
+    const leftover = commitsRefused ? undefined : keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why));
     return {
       status: 'failed',
       repoId: repo.id,
@@ -1851,10 +1854,9 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: commitsRefused
-          ? `${why}.`
-          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+        summary: `${why}.${leftover ? ` ${leftover}` : ''}`,
       },
+      ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
     };

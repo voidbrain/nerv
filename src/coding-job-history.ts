@@ -93,6 +93,8 @@ export interface CodingRunEnd {
   state: Exclude<CodingJobSummary['state'], 'running'>;
   result: Exclude<CodingRunResult, 'running'>;
   detail?: string;
+  /** What NERV did with the work a failed run left. */
+  leftover?: string;
   tokens?: number;
   costUsd?: number;
   tests?: { testsPassed?: number; testsFailed?: number };
@@ -148,13 +150,16 @@ interface Row {
 }
 
 const text = (s: string, max: number) => redactOutput(s).slice(0, max);
-/** What `keepWork` (coding-job.ts) says after the reason of a failure: one of its three sentences, or what a cut left. */
+/**
+ * What `keepWork` (coding-job.ts) says after the reason of a failure, in a receipt, which holds both as one text: one of
+ * its three sentences, or what a cut left. A path that itself holds such an end is cut there.
+ */
 const LEFTOVER =
   /\s*(No uncommitted work was left \([^]*?(?:\)\.|$)|The work in progress is committed as "[^]*?(?:; nothing was pushed\.|$)|The work in progress could not be committed \([^]*?(?:, worktree [^]*?\.(?=\s|$)|$))/;
-/** What a run came to and, if it failed, what NERV did with the work it left, as two texts. */
+const kept = (s: string | null | undefined) => (s && text(s, DETAIL)) || null;
+/** A receipt's text: what the run came to and, if it failed, what NERV did with the work it left. */
 function parted(state: string, words: string | null | undefined): [detail: string | null, leftover: string | null] {
   const left = state === 'failed' ? LEFTOVER.exec(words ?? '') : null;
-  const kept = (s: string | null | undefined) => (s && text(s, DETAIL)) || null;
   return [kept(left ? words!.replace(left[0], '').trim() : words), kept(left?.[1])];
 }
 /** A receipt's detail, cut at 600 characters before NERV hid anything in it: a token cut there does not look like one. */
@@ -212,7 +217,8 @@ export class CodingJobHistory {
         end.state,
         end.result,
         now.toISOString(),
-        ...parted(end.state, end.detail),
+        kept(end.detail),
+        kept(end.leftover),
         // A runner that reports no tokens or cost says 0.
         end.tokens || null,
         end.costUsd || null,

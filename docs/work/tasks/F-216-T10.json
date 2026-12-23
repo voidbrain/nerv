@@ -18,7 +18,8 @@
     "2026-12-23, NOT the whole drawing yet; the page is complete only with these steps: Try again and Ask for changes with the line that explains each (F-216-T11), links to the place that failed (F-216-T15), and the list of all jobs, which the link back then names \"All coding jobs\" (F-216-T09)",
     "2026-12-23, different from the drawing on purpose: \"nothing pushed\" and \"Nothing was pushed.\" show only when the job's branch was not at the origin, else a job with no PR says \"NERV opened none\"; on the phone the Cost tile says the tokens large and the subscription small; the queue's batch shows when NERV kept it",
     "2026-12-23, after the coordinator's look at the pictures: the reason of a failure stands without NERV's technical words; the branch and folder of the work it left are in the PR tab. Stop names its run, so the page of an ended run cannot stop the job's next one. On the phone a row's note and time wrap together: Bricks B-116-T01, here with its pin",
-    "2026-12-23, coordinator: the files of a failed job count what it left, also what NERV committed for it at the end; tested, and shown in the picture (3, +61 −5). Work nobody committed (a stopped job) is \"not known\", never 0"
+    "2026-12-23, coordinator: the files of a failed job count what it left, also what NERV committed for it at the end; tested, and shown in the picture (3, +61 −5). Work nobody committed (a stopped job) is \"not known\", never 0",
+    "2026-12-23, points of its review: a PR opened by hand, which the panel reads at GitHub, stands in the tile and \"Nothing was pushed\" goes; a link from one job's page to another's shows the other; a failed run's result and what NERV did with its work are two texts from the start, the pattern is for older receipts only"
   ],
   "dependsOn": [
     "F-216-T04",
@@ -28,11 +29,13 @@
     "AGENTS.md",
     "src/coding-job-history.ts",
     "src/coding-job-runner.ts",
+    "src/coding-job.ts",
     "src/executors.ts",
     "src/job-page.ts",
     "test/coding-job-history.test.ts",
     "test/job-page.browser.mjs",
     "test/job-page.test.ts",
+    "web/src/dashboard/shell.ts",
     "web/src/job-page.ts",
     "web/src/job-panel.ts"
   ],
