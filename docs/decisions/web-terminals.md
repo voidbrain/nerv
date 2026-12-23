@@ -98,9 +98,11 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     never a text the page sends. The first time it waits for the owner's Enter; once run unchanged it starts by itself
     on this base. What the owner types before the command stands there cancels it: nothing joins it in one line, and
     the page says that it was not typed in. It is typed only at a prompt, when the shell asks for paste marks (mode
-    2004): a question of a start-up file does not get it. A shell that asks for none within 10 seconds (macOS's own
-    bash 3.2) gets no command, and the page shows it for the owner to type. NERV's keys are not in that shell; a key the owner exports in their own shell files is, as in any
-    terminal.
+    2004), so an ordinary question of a start-up file does not get it. **Known limit:** a question that itself asks for
+    paste marks (zsh's `vared`, or one after a program that left mode 2004 on) still gets the command, and Enter on it
+    then counts as a run. A shell that asks for none within 10 seconds (macOS's own bash 3.2) gets no command, and the
+    page shows it for the owner to type. NERV's keys are not in that shell; a key the owner exports in their own shell
+    files is, as in any terminal.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.

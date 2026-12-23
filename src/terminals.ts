@@ -440,8 +440,9 @@ export class Terminals {
   }
 
   /**
-   * Types the agent's command at the shell's prompt: when it asks for paste marks and is quiet. A question of a start-up
-   * file asks for none, so it does not get the command as its answer.
+   * Types the agent's command at the shell's prompt: when it asks for paste marks and is quiet. An ordinary question of
+   * a start-up file asks for none, so it does not get the command as its answer. Known limit: one that does ask for them
+   * (zsh's `vared`, or after a program that left mode 2004 on) still gets it, and Enter on it then counts as a run.
    */
   private typeSoon(entry: Entry, output: Buffer): void {
     const { toType } = entry;
