@@ -4,7 +4,7 @@
   "parent": "B-467",
   "title": "Freeze screening follow-ups from the #2059 review: narrower browser-check match, a test for the git-failure path, 'not answered' read as open",
   "goal": "Freeze screening follow-ups from the #2059 review: narrower browser-check match, a test for the git-failure path, 'not answered' read as open",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Steps like F-242-T02 and F-223-T04 (a plain code step with a committed browser check) still freeze; a test proves a failing git cat-file leaves the freeze as before; an owner question line marked 'not answered' still leaves the step out; failing tests first"
   ],
@@ -12,7 +12,10 @@
     "B-467-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/queue-undoable.ts",
+    "test/queue-undoable.test.ts",
+    "docs/work/records/B-467.md",
+    "docs/work/tasks/B-467-T05.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,6 +39,10 @@
     {
       "pr": 2080,
       "note": "step recorded"
+    },
+    {
+      "pr": 2419,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
