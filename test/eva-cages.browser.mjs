@@ -111,7 +111,7 @@ test('F-130-T31 join: the EVA cages beat on, and a pilot is renamed on its card'
         evaluate(
           `(() => { const i = ${ada}.querySelectorAll('input')[${n}]; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
         );
-      const apply = `${ada}.querySelector('nerv-pilot-names [type=submit]')`;
+      const apply = `${ada}.querySelector('nerv-pilot-names button[type=submit]')`;
       assert.equal(await evaluate(`${apply}.disabled`), true, 'nothing changed yet');
       await type(1, 'The Second');
       await until(`!${apply}.disabled`);
