@@ -29,6 +29,7 @@ import {
   definition,
   exclusive,
   expectedDefinition,
+  FINAL_CHECK,
   fileHash,
   handler,
   hash,
@@ -44,11 +45,13 @@ import {
   processIdentity,
   resource,
   safe,
+  seconds,
   stored,
   syncDirectory,
   waitFor,
   windowsLauncherPath,
   type ServiceContext,
+  type ServiceHealthCheck,
   type ServiceHost,
   type ServiceObservation,
   type ServicePlan,
@@ -222,9 +225,65 @@ function verifyUpdateBackup(
  * children (a tools process, a model call) start and end on their own. The service's pid stays, so a restarted service,
  * another registration, definition, revision or handler still refuses with a fresh plan to make.
  */
-function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids'> {
-  const { pids: _pids, ...rest } = o;
+function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids' | 'answer'> {
+  const { pids: _pids, answer: _answer, ...rest } = o;
   return rest;
+}
+/** What an observation after the operation lacks; `ask` when only a busy doctor's answer is missing (B-589). */
+function finalDifferences(
+  p: ServicePlan,
+  o: ServiceObservation,
+  health: ServiceHealthCheck | undefined,
+): { differs: string[]; ask: boolean } {
+  const running = p.action !== 'uninstall' && p.action !== 'stop';
+  const wanted = {
+    definition: p.action === 'uninstall' ? 'absent' : 'owned',
+    registration: running ? 'owned' : 'absent',
+    runtime: running ? 'owned' : 'stopped',
+  } as const;
+  const why =
+    o.doctor?.outcome === 'http'
+      ? ` (the doctor answered HTTP ${o.doctor.status})`
+      : o.doctor
+        ? ` (the doctor ${o.doctor.outcome === 'timeout' ? 'did not answer in time' : 'could not be reached'})`
+        : o.answer && o.answer.commit !== o.revision
+          ? ` (commit ${o.answer.commit ?? 'unknown'} answers)`
+          : o.answer && health?.baseId && o.answer.base !== health.baseId
+            ? ` (base ${o.answer.base ?? 'unknown'} answers)`
+            : '';
+  const differs = (['definition', 'registration', 'runtime'] as const)
+    .filter((k) => o[k] !== wanted[k])
+    .map((k) => `${k} is ${o[k]}, expected ${wanted[k]}${k === 'runtime' ? why : ''}`);
+  if (!running) return { differs, ask: false };
+  const revision = p.nextRevision ?? p.before.revision,
+    pid = health?.nervousPid;
+  if (o.revision !== revision) differs.push(`the installed commit is ${o.revision}, expected ${revision}`);
+  if (pid && o.answer && o.answer.nervousPid !== pid)
+    differs.push(`NERV's process changed since the health check (pid ${pid}, now ${o.answer.nervousPid ?? 'unknown'})`);
+  if (pid && !o.answer && !o.pids.includes(pid)) differs.push(`the process of the health check is gone (pid ${pid})`);
+  return {
+    differs,
+    ask: !!pid && differs.length === 1 && o.runtime === 'unknown' && !!o.doctor && o.doctor.outcome !== 'http',
+  };
+}
+/**
+ * B-589: right after a passed health check a busy machine can leave the doctor unanswered, and a healthy update ended
+ * uncertain. Only that is asked again, while the process that passed the check is still there; anything else that
+ * differs ends the operation at the first look.
+ */
+async function finalLook(host: ServiceHost, p: ServicePlan, health: ServiceHealthCheck | undefined): Promise<void> {
+  const { deadlineMs, intervalMs } = host.finalCheck ?? FINAL_CHECK,
+    started = Date.now();
+  for (;;) {
+    const { differs, ask } = finalDifferences(p, await host.inspect(), health);
+    if (!differs.length) return;
+    const asked = Date.now() - started;
+    if (!ask || asked >= deadlineMs)
+      throw Error(
+        `Final service state did not match the operation: ${differs.join('; ')}${ask ? `; asked for ${seconds(asked)}` : ''}.`,
+      );
+    await new Promise((done) => setTimeout(done, intervalMs));
+  }
 }
 export async function applyService(
   host: ServiceHost,
@@ -543,15 +602,7 @@ export async function applyService(
       }
       // B-364-T03: the final state is read after the health wait; a snapshot from before it can still show a service
       // that is starting, although health then passed (2026-12-17 update ended uncertain).
-      const current = await host.inspect();
-      if (
-        p.action === 'uninstall'
-          ? current.definition !== 'absent' || current.registration !== 'absent' || current.runtime !== 'stopped'
-          : p.action === 'stop'
-            ? current.definition !== 'owned' || current.registration !== 'absent' || current.runtime !== 'stopped'
-            : current.definition !== 'owned' || current.registration !== 'owned' || current.runtime !== 'owned'
-      )
-        throw Error('Final service state did not match the operation.');
+      await finalLook(host, p, receipt!.health);
     });
     // B-169-T02: the `nerv` launcher follows the verified definition (same context), or goes with it on uninstall.
     if (p.action !== 'stop') {
