@@ -4,10 +4,11 @@
   "parent": "F-238",
   "title": "A train's panel lists its CI jobs and its reruns again",
   "goal": "A train's panel lists its CI jobs and its reruns again",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The old Landing zone named each CI job of a train with its state in words and its reruns (F-191-T13). The landing board counts the jobs and names only the failed ones, as drawn; the rest belongs in the train's panel, and 🧱 Bricks bx-train-panel draws neither the jobs nor the reruns it is given: a Bricks step first",
-    "Failing browser test first: test/workshop-landing-jobs.browser.mjs reads each job with its state in words, the failed one as a link to its run, and the reruns, in the panel; en and it, axe"
+    "Failing browser test first: test/workshop-landing-jobs.browser.mjs reads each job with its state in words, the failed one as a link to its run, and the reruns, in the panel; en and it, axe",
+    "2026-12-23, Implemented: the panel lists each CI job with its state in words, the failed one as a link to its run, and the reruns, in NERV's words, in the River and in the Timeline's calendar, which share them. test/workshop-landing-jobs.browser.mjs, committed failing first, en and it, axe. On 🧱 Bricks:B-126-T01."
   ],
   "dependsOn": [
     "F-238-T04"
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

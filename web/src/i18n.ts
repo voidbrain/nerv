@@ -923,6 +923,7 @@ export const messages = {
     rvLineNoRoom: '{batch}: linea senza spazio',
     rvReturnFixedIn: '{what} si sistema in {batch}',
     rvReturnNobody: '{what} da rifare · nessuno ci lavora',
+    rvReturnOutside: '{what} si sistema fuori dalle code',
     rvWhyWaits: '{batch} aspetta: {why}, non ancora fatto|{batch} aspetta: {why}, non ancora fatti',
     rvWhyStepWaits: '{why}, non ancora fatto|{why}, non ancora fatti',
     rvWhyNeeds: '{step} ha bisogno di {needs}',
@@ -1127,6 +1128,7 @@ export const messages = {
     rvTpMerge: 'Merge',
     rvTpPrs: 'Pull request',
     rvTpBatches: 'Batch',
+    rvTpJobs: 'Job della CI',
     rvChecksOf: 'controlli {done} di {total}',
     // F-238-T02: a batch whose steps are done, apart from where its PRs stand.
     rvStepsFinished: 'Passi finiti',
@@ -2620,6 +2622,7 @@ export const messages = {
     rvLineNoRoom: '{batch}: no room for a line',
     rvReturnFixedIn: '{what} fixed in {batch}',
     rvReturnNobody: '{what} sent back · nobody on it',
+    rvReturnOutside: '{what} being fixed outside the queues',
     rvWhyWaits: '{batch} waits: {why}, not done yet|{batch} waits: {why}, not done yet',
     rvWhyStepWaits: '{why}, not done yet|{why}, not done yet',
     rvWhyNeeds: '{step} needs {needs}',
@@ -2823,6 +2826,7 @@ export const messages = {
     rvTpMerge: 'Merge',
     rvTpPrs: 'Pull requests',
     rvTpBatches: 'Batches',
+    rvTpJobs: 'CI jobs',
     rvChecksOf: 'checks {done} of {total}',
     // F-238-T02: a batch whose steps are done, apart from where its PRs stand.
     rvStepsFinished: 'Steps finished',

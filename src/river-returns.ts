@@ -29,9 +29,10 @@ type ReturnPr = Pick<PrLanding, 'repo' | 'number' | 'failed' | 'sentBack'>;
 type ReturnJob = Pick<CodingJobSummary, 'repoId' | 'stepId' | 'pr'> & { state: string };
 
 export type RiverReturnLink =
-  | { kind: 'fix'; repo: string; pr: number; train: number; to: string; reason: string | null }
-  /** From its repository's lander; `to` null: nobody is on it. */
-  | { kind: 'sent-back'; repo: string; pr: number; to: string | null; reason: string | null }
+  /** `outside`: with no `to`, somebody works on it where no batch drawn has it. */
+  | { kind: 'fix'; repo: string; pr: number; train: number; to: string | null; outside?: true; reason: string | null }
+  /** From its repository's lander; `to` null and not `outside`: nobody is on it. */
+  | { kind: 'sent-back'; repo: string; pr: number; to: string | null; outside?: true; reason: string | null }
   | { kind: 'carry'; step: string; from: string; to: string; reason: string | null };
 
 /** The PR that broke a train: its only one, or the only one that fails a check of the same name on its own. */
@@ -72,20 +73,22 @@ export function riverReturns(
             (!s.done && !s.skipped && (ids.has(s.id) || (s.pr === pr && repoOf(s.id) === repo))),
         ),
     );
-    return { to, known, busy: working.length > 0 || known.some((s) => s.busy) };
+    const outside = !to && steps !== null && (working.length > 0 || known.some((s) => s.busy));
+    return { known, at: { to: to?.id ?? null, ...(outside ? { outside } : {}) } };
   };
   for (const x of trains) {
     if (x.landed || x.number === null || x.checks !== 'failed') continue;
     const pr = brokenPr(x, prs);
     if (pr === null) continue;
-    const { to } = onPr(x.repo, pr);
-    if (to) out.push({ kind: 'fix', repo: x.repo, pr, train: x.number, to: to.id, reason: null });
+    const { at } = onPr(x.repo, pr);
+    if (at.to || at.outside) out.push({ kind: 'fix', repo: x.repo, pr, train: x.number, ...at, reason: null });
   }
   for (const p of prs) {
     if (!p.sentBack || out.some((r) => r.kind === 'fix' && r.repo === p.repo && r.pr === p.number)) continue;
-    const { to, known, busy } = onPr(p.repo, p.number);
-    if (to || (known.length && !busy))
-      out.push({ kind: 'sent-back', repo: p.repo, pr: p.number, to: to?.id ?? null, reason: p.sentBack.reason });
+    const { known, at } = onPr(p.repo, p.number);
+    // With the steps unread or none known, only a batch that has it is said.
+    if (at.to || at.outside || known.length)
+      out.push({ kind: 'sent-back', repo: p.repo, pr: p.number, ...at, reason: p.sentBack.reason });
   }
   for (const [i, b] of batches.entries())
     for (const s of b.steps) {

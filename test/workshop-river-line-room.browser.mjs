@@ -13,9 +13,9 @@ const CLOCK = pinClock();
 const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
 const RIVER = `document.querySelector('[data-testid="wg-river"]')`;
 
-for (const [language, noRoom, waits, through, other] of /** @type {const} */ ([
-  ['en', 'no room for a line', 'waits on', 'through', 'other'],
-  ['it', 'linea senza spazio', 'aspetta', 'tramite', 'altr'],
+for (const [language, noRoom, waits, through] of /** @type {const} */ ([
+  ['en', 'no room for a line', 'waits on', 'through'],
+  ['it', 'linea senza spazio', 'aspetta', 'tramite'],
 ]))
   test(`a dependency whose line has no room says so on its card (${language})`, { timeout: 180000 }, async () => {
     const fixture = await riverMock({
@@ -71,25 +71,6 @@ for (const [language, noRoom, waits, through, other] of /** @type {const} */ ([
           `(() => { const r = ${row}; return { cut: r.scrollHeight > r.clientHeight + 1 || r.scrollWidth > r.clientWidth + 1, lines: Math.round(r.clientHeight / parseFloat(getComputedStyle(r).lineHeight)) }; })()`,
         );
         assert.deepEqual(seen, { cut: false, lines: 2 });
-        // F-238-T14: a card that counts some of them names every one on hover and in the popover a press opens.
-        const counted = `[...${RIVER}.querySelectorAll('.bx-bb-note')].filter((n) => /\\+ \\d+ ${other}/.test(n.textContent))`;
-        const whole = await evaluate(`${counted}.map((n) => n.title)`);
-        assert.ok(whole.length > 0, 'a card that counts');
-        for (const said of whole) {
-          assert.ok(said.includes(waits), said);
-          assert.doesNotMatch(said, /\+ \d+/);
-        }
-        await evaluate(`${counted}[0].querySelector('button').click()`);
-        await until(
-          `document.body.innerText.includes(${JSON.stringify(whole[0].slice(whole[0].indexOf(waits)))})`,
-          5000,
-        );
-        await page('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          key: 'Escape',
-          code: 'Escape',
-          windowsVirtualKeyCode: 27,
-        });
         assert.ok(missing.length > 0, 'a plan with a line that has no room');
         assert.deepEqual(
           missing.filter((/** @type {{ told: boolean }} */ m) => !m.told),
@@ -109,3 +90,55 @@ for (const [language, noRoom, waits, through, other] of /** @type {const} */ ([
       fixture.close();
     }
   });
+
+for (const [language, waits, other] of /** @type {const} */ ([
+  ['en', 'waits on', 'other'],
+  ['it', 'aspetta', 'altr'],
+]))
+  test(
+    `F-238-T14: a card that counts what it waits on names it all on hover and press (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        later: false,
+        // Seven queues (steps 60 and 61 have their own night); every later step needs one of each batch before it.
+        batches: [21, 31, 41, 51, 71].map((from) => Array.from({ length: 9 }, (_, i) => id(from + i))),
+        dependsOn: Object.fromEntries(
+          Array.from({ length: 21 }, (_, i) => 80 + i).map((n) => [
+            id(n),
+            [11, 21, 31, 41, 51, 62, 71, 80, 90].filter((k) => k + 9 < n).map(id),
+          ]),
+        ),
+      });
+      try {
+        await browser(async (b) => {
+          const { evaluate, until, page } = b;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1400,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await fixture.open(b);
+          await until(`${RIVER}.querySelectorAll('[data-batch-id]').length > 7`, 15000);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          const notes = `[...${RIVER}.querySelectorAll('.bx-bb-note')]`;
+          const counted = `${notes}.filter((n) => /\\+ \\d+ ${other}/.test(n.querySelector('button').textContent))`;
+          await until(`${counted}.length > 0`, 10000);
+          const whole = await evaluate(`${counted}[0].title`);
+          assert.ok(whole.startsWith(waits), whole);
+          assert.doesNotMatch(whole, /\+ \d+/);
+          for (const q of [2, 3, 4, 5, 6, 7]) assert.ok(whole.includes(`Q-0${q}·1`), whole);
+          await evaluate(`${counted}[0].querySelector('button').click()`);
+          await until(
+            `${counted}[0].querySelector('bx-popover').textContent.trim() === ${JSON.stringify(whole)}`,
+            5000,
+          );
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );

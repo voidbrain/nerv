@@ -1234,6 +1234,7 @@ export class RiverView {
       // F-238-T08: a return line in words, on the card it leaves.
       fixedIn: t.rvReturnFixedIn,
       nobody: t.rvReturnNobody,
+      outside: t.rvReturnOutside,
     };
   });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
@@ -1413,7 +1414,7 @@ export class RiverView {
           what: `#${r.pr}`,
           ...marked,
           from: { id: r.repo, label: this.t().rvLbName.replace('{project}', name) },
-          ...(r.to ? { to: end(r.to) } : {}),
+          ...(r.to ? { to: end(r.to) } : r.outside ? { outside: true } : {}),
           ...why('sent-back', `#${r.pr}`, r.reason),
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
@@ -1423,7 +1424,7 @@ export class RiverView {
         what: `#${r.pr}`,
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
-        to: end(r.to),
+        ...(r.to ? { to: end(r.to) } : { outside: true }),
         ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
       };
     });
@@ -1791,8 +1792,11 @@ export class RiverView {
     const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
     // With the lines on, also through which batch a wait follows that has no line of its own.
     const waits = waitsNote(b.id, plan, (id) => labels.get(id)!, t, through);
-    const words = [...(state ? [state] : []), ...(waits ? [waits] : [])];
-    return words.length ? { note: words.join(' · ') } : {};
+    const say = (on: string | null) => [state, on].filter((x) => x).join(' · ');
+    const note = say(waits);
+    // F-238-T14: what the card counts, by name on hover and in the popover.
+    const noteFull = say(waitsNote(b.id, plan, (id) => labels.get(id)!, t, through, true));
+    return note ? { note, ...(noteFull === note ? {} : { noteFull }) } : {};
   }
   protected readonly batches = computed(() => [
     ...this.pastBands(),
