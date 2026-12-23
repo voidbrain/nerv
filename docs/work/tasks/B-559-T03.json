@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-559-T03",
+  "parent": "B-559",
+  "title": "The browser tests leave no Chrome folders: Playwright's headless shell where it can be used, else Chrome closed properly",
+  "goal": "A browser test leaves nothing in the temporary folder, so there is nothing to clean up",
+  "status": "planned",
+  "acceptance": [
+    "First, ten runs each, ended about 2 seconds after the browser's start and after a long browser test, on the Mac with: the installed Chrome closed by the DevTools command Browser.close, and Playwright's headless shell (through CHROME_BIN). Recorded: folders left, time, and whether every browser test still passes. The one that leaves nothing is taken; if the headless shell, the step says how a Mac without it gets it or falls back",
+    "Test failing first: after a run of test/fixtures/browser.mjs the socket folder its Chrome made (found through the profile's own SingletonSocket link, so other runs do not count) is gone, or none was made",
+    "One shared way to start and end the browser, used by test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs and test/diyfpv-read.browser.mjs; a test that fails halfway or loses its connection still ends its browser: SIGTERM after a few seconds, then SIGKILL",
+    "2026-12-22 (clay-agent), why, few runs, in temporary folders of my own: SIGTERM or SIGKILL left the socket folder each time (5 of 5). Browser.close left nothing after 100 seconds (one run), nor in two earlier runs (their waiting time was not printed), but 2 seconds after the start it left the folders (3 of 3; two took 10 seconds and exited with 2). Playwright's headless shell made none, ended either way after 5 seconds (one run each); its Chrome for Testing left one too, under another name (`com.google.chrome.for.testing.XXXXXX`), which the entries of project-harness:F-151-T03 do not match. The option of B-559-T01 stays"
+  ],
+  "dependsOn": [
+    "B-559-T01"
+  ],
+  "resources": [
+    "test/fixtures/browser.mjs",
+    "test/angular.browser.mjs",
+    "test/browser-click.browser.mjs",
+    "test/diyfpv-read.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

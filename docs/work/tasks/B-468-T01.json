@@ -7,10 +7,7 @@
   "status": "planned",
   "acceptance": [
     "A browser test opens a recipe card with a photo and the image loads (naturalWidth > 0) without putting the long-lived token in the address",
-    "The photo is fetched with the owner's token only from /api/photos/<id>: any other address is refused before the fetch. The surface keeps that address; the image reaches bx-surface through bricks:F-091-T01's input.",
-    "src/server.ts adds blob: to img-src only; no other directive changes.",
-    "Blob addresses are released when the card goes or changes, and a slow card never replaces a newer one (as B-477 fixed).",
-    "A test puts the result through Bricks' own bx-surface, so a refused card fails it.",
+    "2026-12-22 (review of #2416, whose code swapped the photo's address for a blob: one, so bx-surface refused the whole card): first 🧱 Bricks:F-091-T01 (bx-surface takes the image from the page, its address check unchanged). Then NERV fetches only addresses of the form /api/photos/<id> with the owner's token, supplies each image through that input, adds blob: to img-src only (src/server.ts), releases blob addresses it no longer shows, and never lets a slow card replace a newer one (as B-477). A test puts the result through the real bx-surface.",
     "Before the work starts: a normal way to reach a recipe card on the page exists, or this step names it."
   ],
   "dependsOn": [

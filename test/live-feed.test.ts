@@ -3,10 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computed } from '@angular/core';
+import { RpcFault } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, STREAM_SAFETY_MS, type FeedTimers } from '../web/src/live-feed.ts';
-import { RequestError, Session, takeLoginCode, type SessionDeps } from '../web/src/session.ts';
+import { waitingText } from '../src/service-waiting.ts';
+import { oneAtATime } from '../web/src/one-at-a-time.ts';
+import { RequestError, Session, spread, takeLoginCode, type SessionDeps } from '../web/src/session.ts';
 
 const noTimers: FeedTimers = { set: () => null, clear: () => {} };
 
@@ -374,6 +377,266 @@ test("F-130-T01 review: 403 and 5xx keep the status and the server's message; no
   });
   await feed.refresh();
   assert.deepEqual(feed.problem(), { kind: 'offline' });
+});
+
+/** A signed-in session whose service answers "it waits" `busy` times, then `value`; `waits` holds each pause. */
+async function busySession(busy: number, value: unknown = { ok: true }) {
+  const asked: string[] = [],
+    waits: number[] = [];
+  const session: Session = new Session(
+    deps({
+      fetch: async (input, init) => {
+        asked.push(`${init?.method ?? 'GET'} ${String(input)}`);
+        return busy-- > 0
+          ? new Response(JSON.stringify({ error: 'Process queue is full.', waiting: true }), { status: 503 })
+          : new Response(JSON.stringify(value));
+      },
+      pause: async (ms) => {
+        waits.push(ms);
+        // At the start of the pause: a sign-out or another page clears the line at once.
+        if (waits.length === 1) assert.equal(session.waiting(), true, 'the page can say that it waits');
+        await new Promise((done) => setImmediate(done));
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  return { session, asked, waits };
+}
+
+async function untilWaiting(session: Session) {
+  for (let turn = 0; turn < 100 && !session.waiting(); turn++) await new Promise((done) => setImmediate(done));
+  assert.equal(session.waiting(), true);
+}
+
+test('B-436-T06: the service answers a call its full queue refused with 503 and says it waits, and the page then reads it', async () => {
+  const store = new Store(':memory:');
+  let full = 2;
+  const modules = async () => {
+    if (full-- > 0) throw new RpcFault(-32004, 'Process queue is full.');
+    return [];
+  };
+  const token = 'f'.repeat(32);
+  const server = makeServer(Object.assign(store, { modules }), token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const refused = await fetch(origin + '/api/modules', { headers: { Authorization: 'Bearer ' + token } });
+    assert.equal(refused.status, 503);
+    assert.deepEqual(await refused.json(), { error: 'Process queue is full.', waiting: true });
+    const session = new Session(
+      deps({ fetch: (input, init) => fetch(origin + String(input), init), pause: async () => {} }),
+    );
+    await session.signIn(token);
+    assert.deepEqual(await session.request('modules'), { modules: [] });
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  }
+});
+
+test('B-436-T06: a read that meets a full service queue waits and tries again by itself until it is answered', async () => {
+  const { session, asked, waits } = await busySession(7);
+  assert.deepEqual(await session.request('modules'), { ok: true });
+  assert.equal(asked.length, 8);
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000, 15000, 15000, 15000]);
+  assert.equal(session.waiting(), false, 'the line goes away once it is answered');
+});
+
+test('B-436-T06: the same read asked again while it waits joins it', async () => {
+  const { session, asked } = await busySession(2);
+  const first = session.request('modules');
+  await untilWaiting(session);
+  assert.deepEqual(await Promise.all([first, session.request('modules')]), [{ ok: true }, { ok: true }]);
+  assert.equal(asked.length, 3);
+});
+
+test('B-436-T06: a write is never repeated by itself, and a sign-out ends the wait', async () => {
+  const write = await busySession(1);
+  await assert.rejects(
+    write.session.request('modules/x', { method: 'PUT', body: '{}' }),
+    (e) => e instanceof RequestError && e.status === 503,
+  );
+  assert.equal(write.asked.length, 1);
+  const read = await busySession(99);
+  const waiting = read.session.request('modules');
+  await untilWaiting(read.session);
+  read.session.end();
+  await assert.rejects(waiting, (e) => e instanceof RequestError && e.status === 503);
+  assert.equal(read.session.waiting(), false);
+});
+
+test('B-436-T07: a read the service gave up on after 5 s is asked again by the page; a write is not', async () => {
+  const store = new Store(':memory:');
+  let late = 0;
+  const giveUp = async () => {
+    if (late-- > 0) throw new RpcFault(-32001, 'nervous modules timed out after 5000 ms; outcome may be unknown.');
+    return [];
+  };
+  const token = 'f'.repeat(32);
+  const server = makeServer(Object.assign(store, { modules: giveUp, setModule: giveUp }), token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  let asked = 0;
+  const session = new Session(
+    deps({ fetch: (input, init) => (asked++, fetch(origin + String(input), init)), pause: async () => {} }),
+  );
+  try {
+    await session.signIn(token);
+    late = 2;
+    assert.deepEqual(await session.request('modules'), { modules: [] });
+    assert.equal(asked, 3);
+    late = 1;
+    await assert.rejects(
+      session.request('modules/x', { method: 'PUT', body: '{"on":true}' }),
+      (e) => e instanceof RequestError && e.status === 400 && /outcome may be unknown/.test(e.message),
+    );
+    assert.equal(asked, 4);
+    late = 99;
+    await assert.rejects(
+      session.request('modules'),
+      (e) => e instanceof RequestError && e.status === 503 && e.message === 'NERV did not answer in time.',
+    );
+    assert.equal(asked, 10, 'the first read and five more');
+    assert.equal(session.waiting(), false);
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  }
+});
+
+test('B-436-T07 review: once a read was late, a full queue counts too, so the read ends', async () => {
+  let asked = 0;
+  const session = new Session(
+    deps({
+      fetch: async () =>
+        new Response(JSON.stringify({ error: 'x', waiting: true, ...(++asked === 1 ? { late: true } : {}) }), {
+          status: 503,
+        }),
+      pause: async () => {
+        if (asked > 50) throw new Error('it never ends');
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  await assert.rejects(session.request('modules'), /NERV did not answer in time\./);
+  assert.equal(asked, 6);
+});
+
+test('B-436-T06 review: a new sign-in never joins a read that waits for the old one', async () => {
+  let full = true;
+  const session: Session = new Session(
+    deps({
+      fetch: async () =>
+        full
+          ? new Response(JSON.stringify({ error: 'Process queue is full.', waiting: true }), { status: 503 })
+          : new Response('{"ok":true}'),
+      pause: () => new Promise((done) => setTimeout(done, 20)),
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  const old = session.request('modules').catch((e: RequestError) => e.status);
+  await untilWaiting(session);
+  session.end();
+  assert.equal(session.waiting(), false, 'nothing waits once signed out');
+  await session.signIn('b'.repeat(32));
+  full = false;
+  assert.deepEqual(await session.request('modules'), { ok: true });
+  assert.equal(await old, 503);
+});
+
+test('B-436-T06 review: a hidden page asks nothing until it is shown again, and tabs do not ask together', async () => {
+  let show = () => {};
+  const shown = new Promise<void>((done) => (show = done));
+  let asked = 0;
+  const session: Session = new Session(
+    deps({
+      fetch: async () =>
+        ++asked === 1
+          ? new Response(JSON.stringify({ error: 'Process queue is full.', waiting: true }), { status: 503 })
+          : new Response('{"ok":true}'),
+      pause: () => new Promise((done) => setTimeout(done, 5)),
+      shown: () => shown,
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  const read = session.request('modules');
+  await untilWaiting(session);
+  await new Promise((done) => setTimeout(done, 60));
+  assert.equal(asked, 1);
+  show();
+  assert.deepEqual(await read, { ok: true });
+  assert.deepEqual([spread(1000, 0), spread(1000, 0.5), spread(15_000, 1)], [1000, 1125, 18_750]);
+});
+
+test('B-436-T06 review: polls that pile up on a waiting read act on its one answer once', async () => {
+  let free = () => {};
+  const pause = new Promise<void>((done) => (free = done));
+  let asked = 0;
+  const session: Session = new Session(
+    deps({
+      fetch: async () =>
+        ++asked === 1
+          ? new Response(JSON.stringify({ error: 'Process queue is full.', waiting: true }), { status: 503 })
+          : new Response('[{"sequence":1}]'),
+      pause: () => pause,
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  let saves = 0;
+  const poll = oneAtATime(async () => {
+    await session.request('sorties/x/events?after=0');
+    saves++;
+  });
+  const polls = Array.from({ length: 20 }, () => poll());
+  free();
+  await Promise.all(polls);
+  assert.equal(saves, 1);
+  await poll();
+  assert.equal(saves, 2, 'the next turn polls again');
+});
+
+test('B-436-T06 review: the line goes when the owner leaves the page that asked, and comes back only for the new page', async () => {
+  const { session } = await busySession(3);
+  const old = session.request('modules');
+  await untilWaiting(session);
+  session.leavePage();
+  assert.equal(session.waiting(), false);
+  const joined = session.request('modules');
+  assert.equal(session.waiting(), true, 'the new page asks for the same');
+  assert.deepEqual(await Promise.all([old, joined]), [{ ok: true }, { ok: true }]);
+  assert.equal(session.waiting(), false);
+});
+
+test('B-436-T06 review: only a read is told to ask again: a write may have done part of its work', async () => {
+  const store = new Store(':memory:');
+  const add = async () => {
+    throw new RpcFault(-32004, 'Process queue is full.');
+  };
+  const token = 'f'.repeat(32);
+  const server = makeServer(Object.assign(store, { add }) as never, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const answer = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/reminders`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
+      body: '{"title":"Neutral reminder","due":"2099-01-01T00:00:00Z"}',
+    });
+    assert.deepEqual([answer.status, await answer.json()], [400, { error: 'Process queue is full.' }]);
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  }
+});
+
+test('B-436-T06: the page says what waits, in English and Italian', () => {
+  assert.equal(
+    waitingText('en'),
+    'NERV is busy: this page waits for its turn to be read. It tries again by itself; you do not need to reload.',
+  );
+  assert.equal(
+    waitingText('it'),
+    'NERV è occupato: questa pagina aspetta il suo turno per essere letta. Riprova da sola; non serve ricaricarla.',
+  );
 });
 
 test("F-130-T01 review: a 401 on the simple page is the caller's to decide; Session keeps the token", async () => {

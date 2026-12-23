@@ -3,7 +3,7 @@
 // node --test-shard deals the sorted files by index, which put test/gauntlet-ledger.test.mjs and test/gauntlet.test.mjs
 // (about 5 minutes each on Windows) on one shard, side by side; B-165's test in the first runs the second again in a
 // child, and with three copies of the heaviest file on the runner that child overran its 280 s limit. The slowest
-// files are dealt first, one per shard, so they never share one; the rest follow by index.
+// files are dealt first, so the first three never share a shard; every file goes to the shard with the least time.
 // B-486-T01: the Linux tests job runs the test:coverage script the same way: its `node --test` command, quotes
 // removed (no shell runs it), with the reporters' folders created first.
 // An --alone file gets a shard of its own (the first shards, in the order given); the others are dealt over the rest.
@@ -15,8 +15,64 @@ import { globSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Slowest first (Windows CI, 2026-12-17): gauntlet-ledger 328 s, gauntlet 296 s, publish-views 107 s. */
-export const SLOWEST = ['test/gauntlet-ledger.test.mjs', 'test/gauntlet.test.mjs', 'test/publish-views.test.mjs'];
+/**
+ * Seconds of every file that took 15 s or more (Windows CI, run 51191254247, 2026-12-22); the first three never share
+ * a shard.
+ * B-568-T02: dealing the other files by index left the shards at 1268, 1447 and 735 s.
+ * @type {Record<string, number>}
+ */
+const SECONDS = {
+  'test/gauntlet-ledger.test.mjs': 358,
+  'test/gauntlet.test.mjs': 475,
+  'test/publish-views.test.mjs': 116,
+  'test/coding-job.test.ts': 178,
+  'test/shared-build.test.mjs': 78,
+  'test/misato.test.ts': 70,
+  'test/worker-link-heartbeat.test.ts': 47,
+  'test/telegram.test.ts': 46,
+  'test/coding-job-pr-proposal.test.ts': 36,
+  'test/mcp.test.ts': 36,
+  'test/solution-order.test.ts': 35,
+  'test/root-migration.test.ts': 33,
+  'test/coordinator-partition.test.ts': 32,
+  'test/worker-link-admission.test.ts': 32,
+  'test/queue-closing-join.test.ts': 32,
+  'test/b523-job-procedures.test.ts': 27,
+  'test/model-setup.test.ts': 27,
+  'test/watch-runtime.test.ts': 26,
+  'test/modules.test.ts': 26,
+  'test/coordinator-shipping.test.ts': 26,
+  'test/kaji.test.ts': 25,
+  'test/blueprints-module.test.ts': 25,
+  'test/mcp-token.test.ts': 24,
+  'test/worker-link.test.ts': 24,
+  'test/gate-unknown-outcome.test.ts': 23,
+  'test/design-doc-owner-check.test.ts': 23,
+  'test/queue-store.test.ts': 23,
+  'test/coding-job-timeout.test.ts': 23,
+  'test/placement-campaign.test.ts': 23,
+  'test/clarification.test.ts': 21,
+  'test/node-bootstrap-races.test.ts': 21,
+  'test/local-answer.test.ts': 20,
+  'test/queue-open-prs.test.ts': 20,
+  'test/kaji-run.test.ts': 20,
+  'test/pilots.test.ts': 19,
+  'test/coding-job-runner.test.ts': 18,
+  'test/ledger.test.ts': 17,
+  'test/worker-link-exit.test.ts': 17,
+  'test/config-write-race.test.ts': 17,
+  'test/resume.test.ts': 17,
+  'test/runtime-exit.test.ts': 16,
+  'test/windows-service-lifecycle.test.ts': 16,
+  'test/work-graph.test.ts': 16,
+  'test/backlog-built-views.test.mjs': 16,
+  'test/area-edit.test.ts': 15,
+  'test/instrumentality.test.ts': 15,
+  'test/printer-control.test.ts': 15,
+};
+export const SLOWEST = Object.keys(SECONDS).slice(0, 3);
+/** A file's seconds: as listed, or the mean of all the others in that run. @param {string} file */
+export const secondsOf = (file) => SECONDS[file] ?? 2.1;
 
 /**
  * The node arguments for shard `shard` (1-based) of `total`: the options of the script's `node --test` command, then
@@ -37,10 +93,15 @@ export function shardArgs(script, shard, total, alone = []) {
   const options = words.slice(1, first);
   if (shard <= alone.length) return [...options, alone[shard - 1]];
   const rest = files.filter((file) => !alone.includes(file));
-  const slow = SLOWEST.filter((file) => rest.includes(file));
-  const dealt = [...slow, ...rest.filter((file) => !slow.includes(file))];
-  const shards = total - alone.length;
-  return [...options, ...dealt.filter((_, i) => i % shards === shard - alone.length - 1)];
+  const slow = Object.keys(SECONDS).filter((file) => rest.includes(file));
+  const shards = Array.from({ length: total - alone.length }, () => ({ seconds: 0, files: /** @type {string[]} */ ([]) }));
+  // Each file goes to the shard with the least time so far.
+  for (const file of [...slow, ...rest.filter((file) => !slow.includes(file))]) {
+    const least = shards.reduce((a, b) => (b.seconds < a.seconds ? b : a));
+    least.seconds += secondsOf(file);
+    least.files.push(file);
+  }
+  return [...options, ...(shards[shard - alone.length - 1]?.files ?? [])];
 }
 
 const direct = (() => {

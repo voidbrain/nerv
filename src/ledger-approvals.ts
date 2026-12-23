@@ -26,15 +26,16 @@ export class LedgerApprovals {
   constructor(host: LedgerApprovalHost) {
     this.host = host;
   }
-  pendingApprovals(now = new Date(), limit = 5): Approval[] {
+  pendingApprovals(now = new Date(), limit = 5, offset = 0): Approval[] {
     // Up to 20: one Instrumentality night can propose 10 facts, sent to the owner as one bundled card (F-022).
-    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Invalid approval page.');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20 || !Number.isInteger(offset) || offset < 0)
+      throw new Error('Invalid approval page.');
     return (
       this.host.db
         .prepare(
-          'SELECT id,card,expires,decision FROM approvals WHERE decision IS NULL AND expires>? ORDER BY expires LIMIT ?',
+          'SELECT id,card,expires,decision FROM approvals WHERE decision IS NULL AND expires>? ORDER BY expires,rowid LIMIT ? OFFSET ?',
         )
-        .all(iso(now), limit) as { id: string; card: string; expires: string; decision: null }[]
+        .all(iso(now), limit, offset) as { id: string; card: string; expires: string; decision: null }[]
     ).map((r) => ({ ...r, card: JSON.parse(r.card) as Card }));
   }
   /** F-042: open clarification questions currently waiting for the owner's answer. */
@@ -71,6 +72,40 @@ export class LedgerApprovals {
         )
         .all(...ids, iso(now)) as { id: string }[]
     ).map((r) => r.id);
+  }
+  /**
+   * F-249-T03 (owner 2026-12-23): cards held in quiet hours have the time they were given from `until`, when they are
+   * sent; one that still has an hour then is not moved. The time is read from the request, so asking again adds none.
+   * Three keep their own end: one a job's lease fixed, one that moves a machine, here or on another base (its moment
+   * passes), and the night card (it is for the night only).
+   */
+  hold(ids: string[], until: Date, now = new Date()): void {
+    this.host.tx(() => {
+      const read = this.host.db.prepare(
+        `SELECT a.card,a.expires,e.created,json_extract(e.payload,'$.expires') AS first FROM approvals a
+         JOIN actions x ON x.id=a.action_id
+         JOIN events e ON e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind='approval.requested'
+         WHERE a.id=? AND a.decision IS NULL AND a.expires>?`,
+      );
+      for (const id of ids) {
+        const row = read.get(id, iso(now)) as
+          { card: string; expires: string; created: string; first: string } | undefined;
+        if (!row) continue;
+        const card = JSON.parse(row.card) as Card;
+        const tool = card.tool === 'kaji.run' ? String(card.args.tool) : card.tool;
+        const there = card.tool === 'kaji.run' ? (this.host.tools.get(tool)?.effect ?? 'physical') : card.effect;
+        const time = Date.parse(row.first) - Date.parse(row.created);
+        const keeps =
+          card.fixedEnd ||
+          there === 'physical' ||
+          tool === 'queue.allow_night' ||
+          Date.parse(row.expires) >= until.getTime() + Math.min(time, 3_600_000);
+        const expires = keeps ? row.expires : iso(until, time);
+        this.host.db
+          .prepare('UPDATE approvals SET expires=?,card=? WHERE id=?')
+          .run(expires, JSON.stringify({ ...card, expires, heldUntil: iso(until) }), id);
+      }
+    });
   }
   /** Applied once: repeating a decision returns the first outcome. Expiry never approves. */
   decide(

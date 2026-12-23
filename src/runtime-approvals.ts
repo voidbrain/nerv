@@ -10,7 +10,7 @@ import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
 import type { RouteHealth } from './route-health.ts';
-import { ActionStillRunning, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, MAY_HAVE_RUN, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   matchesExtraSeat,
   runExtraSeat,
@@ -573,8 +573,10 @@ export class RuntimeApprovals {
           .catch((e: unknown) => {
             // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
             if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
-            // B-542: an answer too large for the bus, or a process that ended first: the action may have run too.
-            if (!(e instanceof RpcFault) || e.code === -32005) throw outcomeUnknown(e);
+            // B-542: an answer too large for the bus, a process that ended first, or a failure once the action had
+            // started: it may have run too.
+            if (!(e instanceof RpcFault) || [-32005, MAY_HAVE_RUN, PROCESS_GONE].includes(e.code))
+              throw outcomeUnknown(e);
             throw e;
           }),
       { owner: sortieId },

@@ -1,7 +1,8 @@
 /**
  * F-238-T08: the work that goes back down the River (approved drawing docs/design/river-v2/return-lines-1440.png), from
  * what NERV knows: a PR that broke its train, to the batch that fixes it, and a skipped step, to the later batch that
- * took it. A PR sent back needs its review verdict (F-241-T03) and draws nothing yet; what is not known says nothing.
+ * took it; F-241-T08: a PR a review sent back, to the batch that has its step, or to nobody. What is not known says
+ * nothing.
  * No Node import: the River uses it.
  */
 import type { CodingJobSummary } from './coding-job-output.ts';
@@ -14,16 +15,27 @@ export type ReturnTrain = Pick<LandingTrainView, 'repo' | 'number' | 'members' |
 /** A batch drawn under the now line, in the River's order, its steps with the PR each works on. */
 export interface ReturnBatch {
   id: string;
+  /** F-241-T08: only forecast, not frozen yet: it has no step's work now. */
+  planned?: boolean;
   steps: readonly { id: string; done: boolean; skipped: boolean; pr: number | null }[];
 }
+/** F-241-T08: a step with an open PR, in the live index: `busy` when a job or a live claim is on it. */
+export interface ReturnStep {
+  id: string;
+  prs: readonly number[];
+  busy: boolean;
+}
+type ReturnPr = Pick<PrLanding, 'repo' | 'number' | 'failed' | 'sentBack'>;
 type ReturnJob = Pick<CodingJobSummary, 'repoId' | 'stepId' | 'pr'> & { state: string };
 
 export type RiverReturnLink =
-  | { kind: 'fix'; repo: string; pr: number; train: number; to: string }
-  | { kind: 'carry'; step: string; from: string; to: string };
+  | { kind: 'fix'; repo: string; pr: number; train: number; to: string; reason: string | null }
+  /** From its repository's lander; `to` null: nobody is on it. */
+  | { kind: 'sent-back'; repo: string; pr: number; to: string | null; reason: string | null }
+  | { kind: 'carry'; step: string; from: string; to: string; reason: string | null };
 
 /** The PR that broke a train: its only one, or the only one that fails a check of the same name on its own. */
-function brokenPr(x: ReturnTrain, prs: readonly Pick<PrLanding, 'repo' | 'number' | 'failed'>[]): number | null {
+function brokenPr(x: ReturnTrain, prs: readonly ReturnPr[]): number | null {
   if (x.members.length === 1) return x.members[0]!;
   const names = new Set(x.failed.map((f) => f.name));
   const own = prs.filter(
@@ -32,33 +44,54 @@ function brokenPr(x: ReturnTrain, prs: readonly Pick<PrLanding, 'repo' | 'number
   return own.length === 1 ? own[0]!.number : null;
 }
 
+const repoOf = (step: string) => step.slice(0, step.indexOf(':'));
+
+/** `steps`: the steps with an open PR; null when they, the queues or the jobs were not all read. */
 export function riverReturns(
   trains: readonly ReturnTrain[],
-  prs: readonly Pick<PrLanding, 'repo' | 'number' | 'failed'>[],
+  prs: readonly ReturnPr[],
   batches: readonly ReturnBatch[],
   jobs: readonly ReturnJob[],
+  steps: readonly ReturnStep[] | null = null,
 ): RiverReturnLink[] {
   const out: RiverReturnLink[] = [];
+  const onPr = (repo: string, pr: number) => {
+    const known = (steps ?? []).filter((s) => repoOf(s.id) === repo && s.prs.includes(pr));
+    const ids = new Set(known.map((s) => s.id));
+    const working = jobs.flatMap((j) => {
+      if (j.state !== 'running' || j.repoId !== repo) return [];
+      const id = j.stepId && (j.stepId.includes(':') ? j.stepId : `${repo}:${j.stepId}`);
+      return j.pr === pr || (id && ids.has(id)) ? [id] : [];
+    });
+    const to = batches.find(
+      (b) =>
+        !b.planned &&
+        b.steps.some(
+          (s) =>
+            working.includes(s.id) ||
+            (!s.done && !s.skipped && (ids.has(s.id) || (s.pr === pr && repoOf(s.id) === repo))),
+        ),
+    );
+    return { to, known, busy: working.length > 0 || known.some((s) => s.busy) };
+  };
   for (const x of trains) {
     if (x.landed || x.number === null || x.checks !== 'failed') continue;
     const pr = brokenPr(x, prs);
     if (pr === null) continue;
-    const running = new Set(
-      jobs.flatMap((j) => (j.state === 'running' && j.repoId === x.repo && j.pr === pr && j.stepId ? [j.stepId] : [])),
-    );
-    const to = batches.find((b) =>
-      b.steps.some(
-        (s) =>
-          running.has(s.id) || (!s.done && !s.skipped && s.pr === pr && s.id.slice(0, s.id.indexOf(':')) === x.repo),
-      ),
-    );
-    if (to) out.push({ kind: 'fix', repo: x.repo, pr, train: x.number, to: to.id });
+    const { to } = onPr(x.repo, pr);
+    if (to) out.push({ kind: 'fix', repo: x.repo, pr, train: x.number, to: to.id, reason: null });
+  }
+  for (const p of prs) {
+    if (!p.sentBack || out.some((r) => r.kind === 'fix' && r.repo === p.repo && r.pr === p.number)) continue;
+    const { to, known, busy } = onPr(p.repo, p.number);
+    if (to || (known.length && !busy))
+      out.push({ kind: 'sent-back', repo: p.repo, pr: p.number, to: to?.id ?? null, reason: p.sentBack.reason });
   }
   for (const [i, b] of batches.entries())
     for (const s of b.steps) {
       if (!s.skipped) continue;
       const to = batches.slice(i + 1).find((n) => n.steps.some((x) => x.id === s.id && !x.done && !x.skipped));
-      if (to) out.push({ kind: 'carry', step: s.id, from: b.id, to: to.id });
+      if (to) out.push({ kind: 'carry', step: s.id, from: b.id, to: to.id, reason: null });
     }
   return out;
 }

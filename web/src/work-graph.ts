@@ -2,7 +2,6 @@ import { queueName } from '../../src/queue-runs.ts';
 import { TimelineView } from './timeline-view.ts';
 import { RiverView } from './river-view.ts';
 import { BacklogView } from './backlog-view.ts';
-import { WorkshopChat } from './workshop-chat.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
@@ -152,6 +151,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
 import type { FeatureMockView } from '../../src/feature-mock.ts';
@@ -331,11 +331,9 @@ function readRiverLines(): boolean {
     RiverView,
     BacklogView,
     BxDraftBar,
-    WorkshopChat,
     StallAlerts,
   ],
   template: `
-    <nerv-workshop-chat [context]="selectedId()" />
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
@@ -2435,6 +2433,8 @@ function readRiverLines(): boolean {
     .wg-pos-bar {
       display: inline-flex;
       flex-wrap: wrap;
+      /* The toolbar group keeps its controls on one line; a sentence in it wraps. */
+      white-space: normal;
       align-items: center;
       gap: 6px;
       color: var(--muted);
@@ -3383,8 +3383,6 @@ export class WorkGraphView {
   private openMenu(id: string, anchor: HTMLElement | null, point: MenuPoint | null): void {
     this.menuRunners.set(false);
     this.menuFor.set(id);
-    const active = document.activeElement;
-    this.menuOpener = active instanceof HTMLElement && active !== document.body ? active : anchor;
     void this.fetchSuggestion(this.menuRefs());
     this.menuAnchor.set(anchor);
     this.menuPoint.set(point);
@@ -4162,6 +4160,11 @@ export class WorkGraphView {
   private readonly theme = inject(ThemeService);
 
   constructor() {
+    // F-250-T01: the selected step is what the chat with Misato is about.
+    const chat = inject(MisatoChat);
+    effect(() => {
+      chat.item.set(this.selectedId());
+    });
     void this.viewsStore.read();
     void this.readNotes();
     // F-185-T19: Your turn reads the steps skipped twice when it shows.
@@ -4578,8 +4581,6 @@ export class WorkGraphView {
    */
   protected readonly suggestion = signal<SuggestState>({ state: 'loading' });
   private suggestFor = '';
-  /** What had focus when the menu opened: a redrawn menu gives focus back to it, as bx-menu does. */
-  private menuOpener: HTMLElement | null = null;
   private async fetchSuggestion(refs: readonly string[]): Promise<void> {
     const key = refs.join(',');
     this.suggestFor = key;
@@ -4596,23 +4597,8 @@ export class WorkGraphView {
     } catch (e) {
       next = { state: 'error', message: e instanceof Error ? e.message : String(e) };
     }
-    if (this.suggestFor === key) this.settleSuggestion(next);
-  }
-  /**
-   * bx-menu places itself once, when it opens: an item that grows while it is open could draw past the screen's edge.
-   * So a settled suggestion redraws the open menu in place, focus kept on what opened it (until Bricks re-places it).
-   */
-  private settleSuggestion(next: SuggestState): void {
-    this.suggestion.set(next);
-    if (!this.menuOpen() || this.menuRunners()) return;
-    this.menuOpen.set(false);
-    afterNextRender(
-      () => {
-        this.menuOpener?.focus();
-        this.menuOpen.set(true);
-      },
-      { injector: this.injector },
-    );
+    // B-548: bx-menu places itself again when its items change; closing and reopening it here lost a key pressed meanwhile.
+    if (this.suggestFor === key) this.suggestion.set(next);
   }
   private async postSuggestion(): Promise<void> {
     const s = this.suggestion();
@@ -4622,7 +4608,7 @@ export class WorkGraphView {
     setTimeout(() => this.menuOpen.set(true));
     const posted = await this.setRunner(s.refs, s.runner, s.evidence);
     if (this.suggestFor !== key) return;
-    this.settleSuggestion(posted ? { state: 'posted' } : { state: 'error', message: this.runnerState() });
+    this.suggestion.set(posted ? { state: 'posted' } : { state: 'error', message: this.runnerState() });
   }
 
   /** F-185-T28: the steps whose runner card waits on the owner; their cards say so until it is decided. */

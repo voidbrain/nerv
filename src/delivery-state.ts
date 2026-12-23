@@ -36,6 +36,8 @@ export interface FallbackItem {
   id: string;
   kind: string;
   message: string;
+  /** F-249-T03: may go out in quiet hours. */
+  urgent?: true;
 }
 
 export const DELIVERY_CHANNELS = ['telegram', 'push'] as const;
@@ -82,9 +84,14 @@ export class DeliveryChannels {
     db.exec(DELIVERY_CHANNELS_SCHEMA);
     // F-004-T09, additive: the hash of a push's receipt (the phone reports an open with it) and when Telegram last
     // started a fallback send (a claim with no outcome yet is in flight and never handed out again).
-    const columns = (db.prepare('PRAGMA table_info(delivery_channels)').all() as { name: string }[]).map((c) => c.name);
-    if (!columns.includes('receipt')) db.exec('ALTER TABLE delivery_channels ADD COLUMN receipt TEXT');
-    if (!columns.includes('attempt_at')) db.exec('ALTER TABLE delivery_channels ADD COLUMN attempt_at TEXT');
+    // B-444-T12: the look and the ALTERs are one write transaction (a second process cannot add a column between them).
+    transaction(db, () => {
+      const columns = (db.prepare('PRAGMA table_info(delivery_channels)').all() as { name: string }[]).map(
+        (c) => c.name,
+      );
+      if (!columns.includes('receipt')) db.exec('ALTER TABLE delivery_channels ADD COLUMN receipt TEXT');
+      if (!columns.includes('attempt_at')) db.exec('ALTER TABLE delivery_channels ADD COLUMN attempt_at TEXT');
+    });
     db.exec(
       'CREATE UNIQUE INDEX IF NOT EXISTS delivery_channels_receipt ON delivery_channels(receipt) WHERE receipt IS NOT NULL',
     );
@@ -187,6 +194,14 @@ export class DeliveryChannels {
       )
       .run(...(outcome === 'failed' ? [at, why, deliveryId, channel] : [at, deliveryId, channel]));
     return true;
+  }
+
+  /** F-249-T03: which of these inbox items the owner has neither read in the app nor opened on the phone. */
+  unread(ids: string[]): string[] {
+    const read = this.db.prepare(
+      'SELECT 1 FROM deliveries d WHERE d.id=? AND (d.read_at IS NOT NULL OR EXISTS (SELECT 1 FROM delivery_channels c WHERE c.delivery_id=d.id AND c.opened_at IS NOT NULL))',
+    );
+    return ids.filter((id) => !read.get(id));
   }
 
   /** Every channel's state for one inbox item; empty when no channel has handled it yet. */

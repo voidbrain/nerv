@@ -112,8 +112,8 @@ for (const [language, words] of /** @type {const} */ ([
       const items = `[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;
       const item = (n) => `document.querySelectorAll('[role="menu"] [role="menuitem"]')[${n}]`;
       const inMenu = `document.activeElement?.getAttribute('role') === 'menuitem'`;
-      // F-185-T28: the menu redraws once its Suggest runner item settles (bx-menu places itself once), so a click or key
-      // waits for the settled item, not only for the open menu.
+      // F-185-T28: Suggest runner's item changes when its answer comes (B-548: in the open menu, which bx-menu places
+      // again), so a click or key waits for the settled item, not only for the open menu.
       const settled = `${items}.includes(${JSON.stringify(words.items[6])})`;
       const open = `!!${menu} && ${inMenu} && ${settled}`;
       const key = (target, k, shift = false) =>
@@ -150,6 +150,36 @@ for (const [language, words] of /** @type {const} */ ([
             true,
             'focus back on ⋯',
           );
+
+          // B-548: a key pressed in the moment Suggest runner's answer arrives counts, before the menu draws it: Escape
+          // closes the menu for good, and an arrow's move stays where it is.
+          const keyAsAnswerArrives = async (k) => {
+            await evaluate(`(() => {
+              const json = Response.prototype.json;
+              window.answered = 0;
+              Response.prototype.json = async function () {
+                const value = await json.call(this);
+                if (this.url.endsWith('/live-index/runners/suggest')) {
+                  Response.prototype.json = json;
+                  setTimeout(() => { ${key('document.activeElement', k)}; window.answered = performance.now(); });
+                }
+                return value;
+              };
+            })()`);
+            await evaluate(`${more('alpha:F-001-T01')}.click()`);
+            await until(`window.answered && performance.now() - window.answered > 500`, 10000);
+          };
+          await keyAsAnswerArrives('Escape');
+          assert.equal(await evaluate(`!!${menu}`), false, 'Escape closed the menu, and it stays closed');
+          await keyAsAnswerArrives('ArrowDown');
+          assert.equal(await evaluate(settled), true, 'the answer is shown');
+          assert.equal(
+            await evaluate(`document.activeElement === ${item(1)}`),
+            true,
+            'the arrow moved to the second item',
+          );
+          await evaluate(key('document.activeElement', 'Escape'));
+          await until(`!${menu}`, 5000);
 
           // A right click opens it at the pointer; Pin to Now saves the draft.
           await evaluate(

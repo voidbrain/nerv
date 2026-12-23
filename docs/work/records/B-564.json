@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-564",
+  "kind": "bug",
+  "title": "The event-loop test of coding jobs fails on a slow machine",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}
