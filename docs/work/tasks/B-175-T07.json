@@ -10,11 +10,12 @@
   "dependsOn": [
     "B-175-T06"
   ],
-  "title": "Owner check: an opted-in Grover read answers twice in one dashboard conversation",
+  "title": "Agent: an opted-in Grover read answers twice in one conversation",
   "goal": "With the opt-in on a Grover read grant, two Grover questions within 30 minutes both answer",
   "status": "planned",
   "acceptance": [
-    "With the opt-in on, two Grover questions in one dashboard conversation both answer; with it off, the second gets the stage 1 message"
+    "With the opt-in on, two Grover questions in one dashboard conversation both answer; with it off, the second gets the stage 1 message",
+    "2026-12-23 (owner-step check): no person or real tent is needed: the agent runs the check in headless Chrome on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance, with Grover's dev stack (mock drivers) as the hub. B-175-T04, B-175-T07 and F-159-T05 are one sitting on the same setup"
   ],
   "resources": [
     "docs/work/records/B-175.md",
@@ -23,23 +24,47 @@
   "capabilities": [
     "owner-check"
   ],
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "owner, per the record"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-26. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-11-26. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.5
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "areas": [
     "assistant-skills"
   ],
-  "ownerLink": "docs/work/records/B-175.md#notes"
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ],
+  "relates": [
+    {
+      "step": "B-175-T04",
+      "kind": "distinct",
+      "why": "Same setup and sitting; T04 checks the refusal without the opt-in and the New conversation button, T07 the two answers with the opt-in on"
+    },
+    {
+      "step": "F-159-T05",
+      "kind": "distinct",
+      "why": "Same setup and sitting; F-159-T05 checks that switching Grover off and on keeps the grant"
+    }
+  ]
 }

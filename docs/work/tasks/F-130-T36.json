@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-130-T36",
+  "parent": "F-130",
+  "title": "Owner: confirm that everything of the old dashboard has moved",
+  "goal": "The old dashboard is removed only on the owner's word",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated.\" The owner reads the list of F-130-T35 and says so in chat; the words and the day are recorded here. Until then the page and its links stay, even when every other step is closed"
+  ],
+  "dependsOn": [
+    "F-130-T35"
+  ],
+  "resources": [
+    "docs/work/records/F-130.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h owner",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.5,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T14",
+      "kind": "distinct",
+      "why": "T14 checks the pages after the old one is gone; this is the word that lets it go"
+    }
+  ]
+}
