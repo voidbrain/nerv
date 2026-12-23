@@ -39,19 +39,23 @@ export function reasonLine(text: string | null | undefined): string | null {
 const fill = (words: string, values: Readonly<Record<string, string>>) =>
   words.replace(/\{(\w+)\}/g, (all, name: string) => values[name] ?? all);
 
-function several(parts: readonly string[], words: ReasonWords, separator: string): string {
-  const more = parts.length - NAMED;
+function several(parts: readonly string[], words: ReasonWords, separator: string, named = NAMED): string {
+  const more = parts.length - named;
   const [one, many] = words.rvWhyMore.split('|') as [string, string];
   return [
-    parts.slice(0, NAMED).join(separator),
+    parts.slice(0, named).join(separator),
     ...(more > 0 ? [fill(more === 1 ? one : many, { n: String(more) })] : []),
   ].join(' ');
 }
 
-/** The longest title of a step beside its ID: the tip has two lines, and cuts no pair of steps. */
-const TITLE = 40;
+/** What the tip's two lines hold in a wide font too (Linux, a phone), and the shortest cut title still worth reading. */
+const TWO_LINES = 84;
+const SHORTEST_TITLE = 12;
 
-/** Why a batch waits on each other batch, by its id: one pair of steps with its title, or two by their IDs alone. */
+/**
+ * Why a batch waits on each other batch, by its id: one pair of steps with as much of its title as fits, or as many
+ * pairs by their IDs as fit whole, at least one, and the rest counted.
+ */
 export function needReasons(
   b: Pick<RiverPlanBatch, 'needs'>,
   label: string,
@@ -68,16 +72,24 @@ export function needReasons(
   return Object.fromEntries(
     [...pairs].map(([batch, on]) => {
       const { said, title } = on[0]!;
-      const short = title.length > TITLE ? `${title.slice(0, TITLE - 1).trimEnd()}…` : title;
-      const why =
-        on.length > 1
-          ? several(
+      const waits = (why: string) => fill(on.length > 1 ? many : one, { batch: label, why });
+      if (on.length > 1) {
+        const pairsNamed = (n: number) =>
+          waits(
+            several(
               on.map((p) => p.said),
               words,
               '; ',
-            )
-          : said + (short && ` (${short})`);
-      return [batch, reasonLine(fill(on.length > 1 ? many : one, { batch: label, why }))!];
+              n,
+            ),
+          );
+        const two = pairsNamed(NAMED);
+        return [batch, reasonLine(two.length > TWO_LINES ? pairsNamed(1) : two)!];
+      }
+      const room = TWO_LINES - waits(`${said} ()`).length;
+      const short = title.length > room ? `${title.slice(0, Math.max(0, room - 1)).trimEnd()}…` : title;
+      const fits = title.length <= room || room >= SHORTEST_TITLE;
+      return [batch, reasonLine(waits(said + (title && fits ? ` (${short})` : '')))!];
     }),
   );
 }
