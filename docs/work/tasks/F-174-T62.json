@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T62",
+  "parent": "F-174",
+  "title": "Owner: may the Preview window be built although a hostile page can send text out, and connect to programs on this Mac, through WebRTC?",
+  "goal": "A known way out is his choice, not a surprise",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/coding-preview-window.md, section 4: tried in Chrome 159, the browser's own block does not hold. A hostile page could send out the project's text it holds, and open a connection to a program on this Mac (seen with a turn: address over TCP). NERV's API asks for a token the page does not have",
+    "The question: accept it, with words on the window, or wait for a second Chrome of NERV's own (a new design, no longer a window on the Coding page)? Recommended: accept"
+  ],
+  "dependsOn": [
+    "F-174-T36"
+  ],
+  "resources": [
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/decisions/coding-preview-window.md#4-what-the-shown-page-cannot-reach"
+}

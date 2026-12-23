@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-130-T42",
+  "parent": "F-130",
+  "title": "Sorties on /full: where it came from, when, who thinks and the reply",
+  "goal": "A row says as much as on the old page",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "A row shows its origin (Telegram, the brief, another base), when it started, the pattern of each action, who thinks now and the last line of the reply; the words searched for are marked",
+    "An empty filter offers Show all; the search also filters Comms and Lilith, or the owner's list says that it no longer does",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+  ],
+  "dependsOn": [
+    "F-130-T06"
+  ],
+  "resources": [
+    "web/src/sorties-panel.ts",
+    "src/sorties-view.ts",
+    "test/sorties-panel.browser.mjs",
+    "web/src/i18n.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2540,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

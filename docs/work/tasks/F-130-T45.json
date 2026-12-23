@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-130-T45",
+  "parent": "F-130",
+  "title": "The pairing QR opens the new page, which shows the code and how to install the app",
+  "goal": "A phone is paired with the new app, not the old one",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing the two installed apps for docs/acceptance/f130-old-dashboard-moved.md",
+    "The link of Pair a device and of nerv open --phone --qr (src/pairing-qr.ts) opens / and not /dashboard/. In a browser tab that page shows the code, how long it is valid and Share, Add to Home Screen, as the old page does; it never pairs and takes the code out of the address",
+    "The code travels only after # (never ?), so no server log has it, and the page takes it out of the address as soon as it has read it",
+    "An old QR or link gives a clear answer: a code that ran out or was used says so and how to get a new one; an old /dashboard/#pair= link still shows its code",
+    "Installed from there, the app is the new one (start address /), and a typed code signs it in; an old link to /dashboard/ still works until F-130-T13",
+    "Failing first: a test across the link and the page; Italian and English, axe clean, 390 px"
+  ],
+  "dependsOn": [
+    "F-130-T33"
+  ],
+  "resources": [
+    "src/pairing-qr.ts",
+    "src/cli-commands.ts",
+    "web/src/sign-in.ts",
+    "web/src/home-page.ts",
+    "web/src/session.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2540,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

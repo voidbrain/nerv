@@ -53,6 +53,8 @@ export interface AgentResult {
   tokens: number;
   /** null when the agent does not report a cost (Codex, agy). */
   costUsd: number | null;
+  /** B-582: claude stopped at `--max-budget-usd`. */
+  reachedLimit?: true;
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
   limitResetAt?: number;
@@ -234,6 +236,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
           }
         : {}),
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
+      ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
         ? { limitResetAt: limitResetOf(j.result)! }
@@ -503,6 +506,15 @@ export function createAgentRunner(
         if (kind === 'claude' && code !== 0) {
           try {
             const r = parseAgentOutput(kind, stdout);
+            if (r.reachedLimit)
+              return resolve({
+                testPassed: false,
+                testSummary: `Stopped: it reached its limit of $${(options.maxBudgetUsd ?? 0).toFixed(2)} (used $${(r.costUsd ?? 0).toFixed(2)}).`,
+                tokens: r.tokens,
+                costUsd: r.costUsd ?? 0,
+                ...(r.usage ? { usage: r.usage } : {}),
+                reachedLimit: true,
+              });
             if (r.limitResetAt !== undefined && r.sessionId)
               return resolve({
                 testPassed: false,
@@ -522,10 +534,17 @@ export function createAgentRunner(
         if (code !== 0) {
           const said = errors.read(0).text.trim();
           // Without a result, claude's own words and stderr may each say why; a message cut in the middle says it last.
-          const why = read && !read.result ? `${read.other}${said}` || read.cut : stdout || said;
+          // Each is cut on its own (F-216-T16), so a long stderr leaves the words.
+          const why =
+            read && !read.result
+              ? [read.other.trim(), said]
+                  .filter(Boolean)
+                  .map((part) => kept(part, 300))
+                  .join('\n') || kept(read.cut)
+              : kept((stdout || said).trim());
           return resolve({
             testPassed: false,
-            testSummary: `${kind} exit ${code}: ${kept(why.trim())}`,
+            testSummary: `${kind} exit ${code}: ${why}`,
             tokens: 0,
             costUsd: 0,
           });

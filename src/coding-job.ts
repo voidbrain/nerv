@@ -50,6 +50,8 @@ export interface CodingJobAgentOutput {
   usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-582: the job's own use limit stopped it, as the runner's result says; never read from the agent's words. */
+  reachedLimit?: true;
   /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
   notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
@@ -105,8 +107,12 @@ export interface CodingJobResult {
     usage?: AgentUsage[];
   };
   limit?: { sessionId: string; resetAt: number };
+  /** B-582: the job's own use limit stopped it: failed, its work kept on its branch. */
+  reachedLimit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
+  /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
+  leftover?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -925,8 +931,11 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'ignore', 'pipe'],
       timeout: ADOPT_TIMEOUT_MS,
     });
+    // B-586: either can end before it read all of this (EPIPE); how they ended says what went wrong. Once index-pack
+    // ended, pack-objects would wait to write for ever, so its output is closed too.
+    index.stdin.on('error', () => undefined).on('close', () => pack.stdout.destroy());
     pack.stdout.pipe(index.stdin);
-    pack.stdin.end(ids.join('\n') + '\n');
+    pack.stdin.on('error', () => undefined).end(ids.join('\n') + '\n');
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
     if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
@@ -1609,9 +1618,9 @@ function worktreeGit(worktreePath: string): (...args: string[]) => string {
  * repository's own checkout. A HEAD the job re-points meanwhile moves nothing; NERV then detaches HEAD at the commit
  * and puts its index in place, both by renaming (`replaceAdminFile`).
  */
-function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
+function keepWork(worktreePath: string, branch: string, why: 'timed out' | 'failed' | 'reached its limit'): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
-  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  const message = `WIP: job ${why}`;
   try {
     const commit = commitOnJobTip(worktreePath, message, (add) => add('-A'));
     return commit
@@ -1916,6 +1925,21 @@ export async function runCodingJobInWorktree(
         spend,
       };
     }
+    if (out.reachedLimit) {
+      const diffSummary = summarizeWorktreeDiff(worktreePath);
+      const leftover = keepWork(worktreePath, branch, 'reached its limit');
+      return {
+        status: 'failed',
+        repoId: repo.id,
+        worktreePath,
+        branch,
+        diffSummary,
+        testResult: { passed: false, summary: `${out.testSummary}${note} ${leftover}` },
+        leftover,
+        spend,
+        reachedLimit: true,
+      };
+    }
     return {
       status: out.notStarted ? 'not_started' : 'completed',
       repoId: repo.id,
@@ -1940,6 +1964,9 @@ export async function runCodingJobInWorktree(
     }
     const why = err instanceof Error ? err.message : String(err);
     const diffSummary = summarizeWorktreeDiff(worktreePath);
+    const leftover = commitsRefused
+      ? undefined
+      : keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why) ? 'timed out' : 'failed');
     return {
       status: 'failed',
       repoId: repo.id,
@@ -1948,10 +1975,9 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: commitsRefused
-          ? `${why}.`
-          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+        summary: `${why}.${leftover ? ` ${leftover}` : ''}`,
       },
+      ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
     };
@@ -2115,6 +2141,43 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
     tip: space < 0 ? '' : read.slice(space + 1),
     stat: run(['diff', '--stat', `${base}...${head}`]),
     head,
+  };
+}
+
+/**
+ * F-216-T08: what a job's branch came to, for the history: its commit, how many it has beyond its base and how many
+ * files and lines they change. Git runs as in `jobBranchCommits`, without waiting on the event loop. The job's end waits
+ * for this, so all of it has one time limit.
+ */
+export async function jobBranchWork(
+  repo: AllowedCodingRepo,
+  branch: string,
+  signal: AbortSignal = AbortSignal.timeout(30_000),
+): Promise<{
+  head: string;
+  commits: number;
+  files: number;
+  lines: { added: number; removed: number };
+  pushed: boolean;
+}> {
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = async (...args: string[]) =>
+    (
+      await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env, signal })
+    ).stdout.trim();
+  const remote = `refs/remotes/origin/${repo.defaultBranch}`;
+  const base = (await run('for-each-ref', '--format=%(refname)', remote)) || `refs/heads/${repo.defaultBranch}`;
+  const head = await run('rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+  const files = await run('diff', '--shortstat', '--no-ext-diff', '--no-textconv', `${base}...${head}`);
+  return {
+    head,
+    commits: Number(await run('rev-list', '--count', `${base}..${head}`)),
+    files: Number(/^(\d+) files? changed/.exec(files)?.[1] ?? 0),
+    lines: {
+      added: Number(/(\d+) insertion/.exec(files)?.[1] ?? 0),
+      removed: Number(/(\d+) deletion/.exec(files)?.[1] ?? 0),
+    },
+    pushed: !!(await run('for-each-ref', '--format=%(refname)', `refs/remotes/origin/${branch}`)),
   };
 }
 

@@ -30,6 +30,7 @@ import { normalize } from '../tools/gauntlet-adapter.mjs';
 import { main, systemSourceKey, systemPacks, pending } from '../tools/gauntlet.mjs';
 import { readSuite } from '../tools/evaluate.mjs';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
+import { watchSharedBuild } from './fixtures/shared-build.mjs';
 
 /** A pack the pinned Gauntlet release ships; the tests below name only packs it has. @typedef {ReturnType<typeof import('../tools/gauntlet.mjs').commonPacks>[number]} CommonPack */
 
@@ -803,7 +804,8 @@ test('every pack the pinned Gauntlet release ships is consumed unless excluded w
   }
 });
 
-test('B-059: browser case refuses a missing build without writing failed evidence', SLOW_HOST, async () => {
+test('B-059: browser case refuses a missing build without writing failed evidence', SLOW_HOST, async (t) => {
+  t.after(watchSharedBuild());
   const { caseHash } = await import('@voidbrain/gauntlet-protocol');
   const { readSystemPackWithInputs, systemSourceKey } = await import('../tools/gauntlet.mjs');
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-gauntlet-b059-'));
@@ -895,7 +897,8 @@ test('B-059: browser case refuses a missing build without writing failed evidenc
   }
 });
 
-test('B-059: browser case still executes when the required build exists', async () => {
+test('B-059: browser case still executes when the required build exists', async (t) => {
+  t.after(watchSharedBuild());
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-gauntlet-b059-built-'));
   const previousBuild = process.env.NERV_GAUNTLET_BROWSER_BUILD;
   process.env.NERV_GAUNTLET_BROWSER_BUILD = join(dir, 'browser-build');
@@ -1151,8 +1154,9 @@ test(
         // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases; B-369-T01 adds browser-workshop-g; B-403-T01 browser-workshop-h.
         // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
         // F-238-T04 (deliberate): browser-workshop-l and -m are two more system cases.
-        // B-545-T01 (deliberate): browser-workshop-n is one more system case.
-        assert.equal(recorded.length, win32 ? 127 : 131);
+        // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
+        // F-216-T10 (deliberate): browser-workshop-q..t are four more system cases.
+        assert.equal(recorded.length, win32 ? 132 : 136);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1213,8 +1217,9 @@ test(
     // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
     // F-126-T10 (deliberate): the four real-work packs add sixteen model cases.
     // F-238-T04 (deliberate): browser-workshop-l and -m are two more system cases.
-    // B-545-T01 (deliberate): browser-workshop-n is one more system case.
-    assert.equal(listed.stdout.trim().split('\n').length, 346);
+    // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
+    // F-216-T10 (deliberate): browser-workshop-q..t are four more system cases.
+    assert.equal(listed.stdout.trim().split('\n').length, 351);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1483,7 +1488,8 @@ test('check:gauntlet-runs fails for a pending case that no unfinished task lists
 test(
   'F-074-T10: identity-bound ledger coverage detects source, model, runtime and scenario changes',
   SLOW_HOST,
-  async () => {
+  async (t) => {
+    t.after(watchSharedBuild());
     const { caseHash, evidenceProfile, hash } = await import('@voidbrain/gauntlet-protocol');
     const { commonPacks, nervModelPacks, projectPacks, systemSourceKey, caseSourceKey, modelProfile } =
       await import('../tools/gauntlet.mjs');
@@ -1590,8 +1596,9 @@ test(
       // F-185-T27's pair (198); F-155-T08's printer-pilot cases (206); F-120-T11's grover cases (243); F-120-T12's 0.12.0 pin (314).
       // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
       // F-238-T04 (deliberate): browser-workshop-l and -m are two more system cases.
-      // B-545-T01 (deliberate): browser-workshop-n is one more system case.
-      assert.equal(scenarioChanged.pendingLines.length, 336);
+      // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
+      // F-216-T10 (deliberate): browser-workshop-q..t are four more system cases.
+      assert.equal(scenarioChanged.pendingLines.length, 341);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

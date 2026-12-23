@@ -3,6 +3,7 @@ import { queueCap, queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { OutsideAgents } from './outside-agents.ts';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import { CodingJobHistory, type CodingRunsQuery } from './coding-job-history.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
@@ -68,7 +69,7 @@ import {
   type FallbackItem,
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
-import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
   approveQueueAllow,
@@ -127,6 +128,7 @@ import { createFpvStoreSlice, type FpvStoreSlice, type RegisterBatteryInput } fr
 import {
   advanceCoordinatorFence,
   assertActiveCoordinator,
+  CoordinatorAuthorityError,
   isActiveCoordinator,
   readCoordinatorFencingState,
 } from './coordinator-authority.ts';
@@ -156,7 +158,13 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import {
+  readAllowances,
+  recordsWorkUsage,
+  silentSources,
+  workUsageStore,
+  type ApiCreditGrant,
+} from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -344,6 +352,8 @@ export class Store {
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
   codingAgentRunner?: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
   private codingJobsValue?: CodingJobs;
+  /** F-216-T08: one row a coding job's run, with what it came to. */
+  private codingHistory!: CodingJobHistory;
   /** F-090-T07: headless coding jobs over config.json codingRepos; results land in the inbox. Tests may assign one. */
   get codingJobs(): CodingJobs | undefined {
     if (this.codingJobsValue || !this.home) return this.codingJobsValue;
@@ -352,7 +362,7 @@ export class Store {
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
       // F-166-T27: the reader's own store path; the harness tool does the writing.
-      usageStore: () => workUsageStore(),
+      ...(recordsWorkUsage() ? { usageStore: () => workUsageStore() } : {}),
       runnerFor: (agent, model, { queue, step, laneId } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
@@ -393,7 +403,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
-              maxBudgetUsd: 2,
+              maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
               ...(model ? { model } : {}),
               ...(queueMcp ? { queueMcp } : {}),
             });
@@ -437,7 +447,9 @@ export class Store {
   jobPrOpened(branch: string, prUrl: string): void {
     const pr = Number(/\/pull\/(\d+)\/?$/.exec(prUrl.trim())?.[1]);
     const jobId = /^coding\/(.+)$/.exec(branch.trim())?.[1];
-    if (jobId && Number.isSafeInteger(pr) && pr > 0) this.queues().jobPr(jobId, pr);
+    if (!jobId || !Number.isSafeInteger(pr) || pr <= 0) return;
+    this.queues().jobPr(jobId, pr);
+    this.codingHistory.prOpened(jobId, pr, prUrl.trim());
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(
@@ -821,6 +833,11 @@ export class Store {
   codingJobList() {
     return this.codingJobs?.list() ?? [];
   }
+  /** F-216-T08: a page of the coding jobs NERV ever ran, newest first. */
+  codingRuns(query: CodingRunsQuery) {
+    const page = this.codingHistory.page(query);
+    return { ...page, runs: page.runs.map((r) => this.codingJobs?.marked(r) ?? r) };
+  }
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);
   }
@@ -1116,6 +1133,8 @@ export class Store {
       transaction(this.db, () => {
         new EvaJobs(this.db);
         this.queues();
+        // F-216-T06: after the receipts and queues it reads the older runs from.
+        this.codingHistory = new CodingJobHistory(this.db);
         void this.prThreads;
         void this.lander;
         void this.fpv.batteryStorageReminders;
@@ -1616,7 +1635,13 @@ export class Store {
     this.sortiesController.releaseWorker(id, reason, confirmedStopped);
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
-    if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
+    if (!this.workerJobs.approval(id))
+      try {
+        this.assertActiveCoordinator();
+      } catch (e) {
+        if (!(e instanceof CoordinatorAuthorityError)) throw e;
+        throw this.sortiesController.refusedHere(id);
+      }
     // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
     // whose approval never ran and is withdrawn here (B-536).
     const packageCard =
@@ -2146,6 +2171,7 @@ export class Store {
   recoverQueues(now = new Date()): void {
     transaction(this.db, () => {
       new EvaJobs(this.db).recover(this.ledger, now);
+      this.codingHistory.settle();
       this.queues().grants.recover(now);
     });
   }
@@ -2246,5 +2272,6 @@ export class Store {
   close() {
     this.landerValue?.stop();
     this.db.close();
+    this.photos.close();
   }
 }

@@ -149,4 +149,40 @@ describe('F-099-T03: FPV build import and cited wiring answers', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('B-585: refuses a build note or a manufacturer document with a text longer than a citation, a name or a note', () => {
+    const store = new Store(':memory:');
+    const long = 'x'.repeat(4000);
+    try {
+      const doc = { model: 'Fixture FC', title: 'Manual', sourceRef: 'manual:1', pinouts: [] };
+      const pin = { pad: 'T1', signal: 'tx' as const };
+      for (const bad of [
+        ...[{ model: long }, { title: long }, { sourceRef: long }],
+        ...[{ pinouts: [{ ...pin, pad: long }] }, { pinouts: [{ ...pin, uart: long }] }],
+        ...[{ pinouts: [{ ...pin, notes: long }] }, { pinouts: [{ ...pin, signal: long as 'tx' }] }],
+      ])
+        assert.throws(() => store.fpvBuilds.registerManufacturerDoc({ ...doc, ...bad }), /characters|signal/);
+      const wire = { fromComponent: 'A', fromPad: 'T1', toComponent: 'B', toPad: 'R1' };
+      const build = { name: 'Fixture', sourceRef: 'build:1', components: [{ role: 'fc', model: 'A' }], wiring: [wire] };
+      for (const bad of [
+        ...[{ name: long }, { sourceRef: long }, { notes: long }],
+        ...[{ role: long }, { model: long }, { sourceRef: long }, { notes: long }].map((c) => ({
+          components: [{ role: 'fc', model: 'A', ...c }],
+        })),
+        ...['fromComponent', 'fromPad', 'toComponent', 'toPad', 'uart', 'sourceRef', 'notes'].map((k) => ({
+          wiring: [{ ...wire, [k]: long }],
+        })),
+      ])
+        assert.throws(
+          () => store.fpvBuilds.importBuild({ ...build, ...bad }),
+          /characters/,
+          JSON.stringify(Object.keys(bad)),
+        );
+      assert.deepEqual(store.fpvBuilds.listBuilds(), []);
+      store.fpvBuilds.importBuild(build);
+      store.fpvBuilds.registerManufacturerDoc({ ...doc, pinouts: [pin] });
+    } finally {
+      store.close();
+    }
+  });
 });

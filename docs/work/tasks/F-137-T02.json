@@ -4,10 +4,11 @@
   "parent": "F-137",
   "title": "Owner decides the retention limits",
   "goal": "The owner picks a limit per table from F-137-T01's options",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The decision is recorded with its date and words",
-    "Owner 2026-12-09 in chat (\"retentiion a\"): option A for every table in docs/design/personal-content-inventory.md"
+    "Owner 2026-12-09 in chat (\"retentiion a\"): option A for every table in docs/design/personal-content-inventory.md",
+    "2026-12-23 (owner-step check): answered 2026-12-09 (\"retentiion a\"): option A for every table. Nothing is left for the owner; F-137-T03 builds it"
   ],
   "dependsOn": [
     "F-137-T01"
@@ -22,6 +23,15 @@
     "regression-design"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "npm test",
     "npm run check:fast"
@@ -33,15 +43,19 @@
     "size": "small",
     "estimate": "0.25 h owner",
     "basis": "Estimated 2026-11-26: read one page and choose. Not a measurement.",
-    "reviewed": "2026-11-26",
+    "reviewed": "2026-12-23",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
   "prs": [
     {
       "pr": 1350
+    },
+    {
+      "pr": 2516,
+      "note": "closed"
     }
   ],
   "areas": [

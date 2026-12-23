@@ -1,3 +1,4 @@
+import { firstOf, oneLine } from './outside-text.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -10,6 +11,8 @@ import {
 } from './printer-control.ts';
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
+import { sortieRef } from './brief.ts';
+import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
@@ -407,6 +410,65 @@ export class StoreSorties {
     }
   }
 
+  /** B-576: a refusal in the owner's language; only an `RpcFault`'s words reach him through the processes. */
+  private refused(en: string, it: string): RpcFault {
+    return new RpcFault(REFUSED_BEFORE_GATE, this.language() === 'it' ? it : en);
+  }
+
+  /**
+   * B-576: the owner said yes, but the approval cannot be used. Never "nothing ran": a queue's push resumed under a new
+   * approval, or a database copy taken before the approval was used, says otherwise.
+   */
+  private notUsed(tool: string, sortieId: string, reason: string): RpcFault {
+    const ref = sortieRef(sortieId);
+    if (reason === 'already used')
+      return this.refused(
+        `NERV did nothing with this answer: it had already used your approval of ${tool}, and the action may still be running. Its request ${ref}shows it.`,
+        `NERV non ha fatto nulla con questa risposta: aveva già usato la tua approvazione di ${tool}, e l’azione può essere ancora in corso. La sua richiesta ${ref}la mostra.`,
+      );
+    const [en, it] =
+      reason === 'expired'
+        ? ['had expired', 'era scaduta']
+        : reason === 'revoked'
+          ? ['had been withdrawn', 'era stata ritirata']
+          : ['is not for the action as it is now', 'non vale per l’azione com’è adesso'];
+    // A restored copy shows no run either, so only the result tells; a queue's push that went on is a newer request.
+    const [doneEn, doneIt] =
+      tool === 'coding.push_pr'
+        ? ['', '']
+        : [', and check whether it is already done', ', e controlla se è già stato fatto'];
+    return this.refused(
+      `NERV did nothing with this answer: your approval of ${tool} ${en}. Before you ask for it again, look at its request ${ref}and at newer ones for the same work${doneEn}.`,
+      `NERV non ha fatto nulla con questa risposta: la tua approvazione di ${tool} ${it}. Prima di chiederlo di nuovo, guarda la sua richiesta ${ref}e quelle più nuove per lo stesso lavoro${doneIt}.`,
+    );
+  }
+
+  /** B-576: an answer on a base that is not the active main base; the card may have closed before that. */
+  refusedHere(id: string): RpcFault {
+    const card = this.host.db
+      .prepare(
+        'SELECT a.decision, a.expires, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+      )
+      .get(id) as { decision: string | null; expires: string; sortieId: string } | undefined;
+    if (!card) return this.unknownCard();
+    if (card.decision || card.expires <= new Date().toISOString())
+      return this.refused(
+        `NERV did nothing with this answer: the card is already closed. Its request ${sortieRef(card.sortieId)}shows what happened.`,
+        `NERV non ha fatto nulla con questa risposta: la card è già chiusa. La sua richiesta ${sortieRef(card.sortieId)}mostra che cosa è successo.`,
+      );
+    return this.refused(
+      'NERV did nothing with this answer: this base is not the active main base now, and the card still waits. Decide on the main base; if this is the main base, try again in a minute.',
+      'NERV non ha fatto nulla con questa risposta: questa base ora non è la base principale attiva, e la card aspetta ancora. Decidi sulla base principale; se è questa, riprova tra un minuto.',
+    );
+  }
+
+  private unknownCard(): RpcFault {
+    return this.refused(
+      'NERV did nothing with this answer: it has no card with that ID here. Before you ask for it again, look at the cards that wait now and check whether it is already done.',
+      'NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID. Prima di chiederlo di nuovo, guarda le card che aspettano ora e controlla se è già stato fatto.',
+    );
+  }
+
   /**
    * F-226: approving a card that starts a coding job while NERV drains for an update decides nothing: the card stays
    * pending (never refused) and can be approved once the update is done.
@@ -444,6 +506,7 @@ export class StoreSorties {
 
   /** Decides the card and uses the grant of an approval; `run` then runs its action, once. */
   private decideCard(id: string, decision: Decision, source: string, options?: { useSuggestedFix?: boolean }): Decided {
+    if (!this.host.db.prepare('SELECT 1 FROM approvals WHERE id=?').get(id)) throw this.unknownCard();
     const proactive = this.host.db
       .prepare(
         'SELECT x.sortie_id AS id FROM approvals a JOIN actions x ON x.id=a.action_id JOIN watch_runs w ON w.sortie_id=x.sortie_id WHERE a.id=?',
@@ -458,7 +521,10 @@ export class StoreSorties {
       )
       .get(id) as { args: string } | undefined;
     if (laneCard && decision !== 'reject' && !ownerTap(source))
-      throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
+      throw this.refused(
+        'A lane turns on only by a tap in Telegram; here it can only be rejected.',
+        'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
+      );
     // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
     // turns on only by a tap in Telegram.
     const queueCard = this.host.db
@@ -467,7 +533,10 @@ export class StoreSorties {
       )
       .get(id);
     if (queueCard && decision !== 'reject' && !ownerTap(source))
-      throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
+      throw this.refused(
+        'A queue card is approved only by a tap in Telegram; here it can only be rejected.',
+        'Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare.',
+      );
     // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
     let applied = transaction(this.host.db, () => {
       if (decision === 'approve' && options?.useSuggestedFix) {
@@ -502,7 +571,11 @@ export class StoreSorties {
     if (decision === 'approve' && applied.decision === 'approve' && applied.grantId && unrun) {
       const { sortieId, actionId, tool, args } = unrun;
       const { decision } = applied;
-      this.host.ledger.authorize(applied.grantId, tool, args);
+      try {
+        this.host.ledger.authorize(applied.grantId, tool, args);
+      } catch (e) {
+        throw e instanceof GrantDenied ? this.notUsed(tool, sortieId, e.reason) : e;
+      }
       return {
         result: { decision },
         run: {
@@ -778,8 +851,14 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
-      const proposed = this.host.ledger.propose(sortieId, normalizedProposal, new Date(), approvalUntil);
+      const proposed = this.host.ledger.propose(
+        sortieId,
+        about && !proposal.askReason ? { ...normalizedProposal, askReason: about } : normalizedProposal,
+        new Date(),
+        approvalUntil,
+      );
       if (proposed.approvalId && !covered) this.deliverApproval(proposed.approvalId);
       return proposed;
     });
@@ -802,6 +881,29 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */
+  private namedByID({ tool, args }: Proposal): string | undefined {
+    const ids = (Array.isArray(args.ids) ? args.ids : [args.id]).filter((id) => typeof id === 'string').slice(0, 20);
+    const named = ids.flatMap((id) => {
+      if (/^reminders\.(update|cancel|restore)$/.test(tool)) {
+        const r = this.host.db.prepare('SELECT title,due FROM reminders WHERE id=?').get(id) as
+          { title: string; due: string } | undefined;
+        return r ? [`"${oneLine(r.title, 60)}" (${r.due})`] : [];
+      }
+      if (tool === 'memory.forget') {
+        const f = this.host.db.prepare('SELECT text FROM facts WHERE id=?').get(id) as { text: string } | undefined;
+        return f ? [`"${oneLine(f.text, 200)}"`] : [];
+      }
+      if (tool === 'docs.forget') {
+        const d = this.host.db.prepare('SELECT title FROM saved_documents WHERE id=?').get(id) as
+          { title: string } | undefined;
+        return d ? [`"${oneLine(d.title)}"`] : [];
+      }
+      return [];
+    });
+    return named.length ? `About ${firstOf(named, 10, ', ')}.` : undefined;
   }
 
   /** Runs an action its ballot granted, its grant already used, and closes its sortie. `once`: another base's (B-552). */
@@ -1014,18 +1116,30 @@ export class StoreSorties {
     if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
-    if ('result' in outcome && judge)
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        judge(outcome.result, (id) => this.host.ledger.trust(id)),
-      );
+    if ('result' in outcome && judge) {
+      const { ledger } = this.host;
+      const trust = judge(outcome.result, {
+        sortie: (id) => ledger.trust(id),
+        document: (id) => (ledger.documentText(id) === 'trusted' ? 'trusted' : 'tainted'),
+      });
+      // B-585: a result tainted only by the owner's own data is his own data here too.
+      const outside = judge(outcome.result, {
+        sortie: (id) => (ledger.outsideText(id).length ? 'tainted' : 'trusted'),
+        document: (id) => (ledger.documentText(id) === 'outside' ? 'tainted' : 'trusted'),
+      });
+      this.host.ledger.intake(sortieId, (trust === outside ? 'tool:' : 'own:') + tool, trust);
+    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingBlueprintPrint(outcome.result)) {
       if (deferRemote) return outcome;
       // F-121-T05: approved on a card, no coordinator is waiting to read FPVBuddy and Blueprints: nothing is sliced.
       outcome = {
-        result: { handled: true, sliced: false, reply: 'Approved after the request; ask again to print it.' },
+        result: {
+          handled: true,
+          sliced: false,
+          reply:
+            'Approved after the request: nothing was printed. Start a new conversation and ask for the print there.',
+        },
       };
     }
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
@@ -1033,7 +1147,12 @@ export class StoreSorties {
       // Approved on a card: no coordinator is waiting to send the part, so nothing is sent or half done.
       const { base, prepared } = outcome.result.remote;
       outcome = {
-        result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
+        result: finishPrintPart(
+          prepared,
+          new Error(
+            `approved after the request; start a new conversation and ask for the print there to send it to ${base}.`,
+          ),
+        ),
       };
     }
     if ('result' in outcome && isPendingPrinterStatus(outcome.result)) {

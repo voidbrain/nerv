@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-597-T01",
+  "parent": "B-597",
+  "title": "A message counts as read after one full second on screen",
+  "goal": "A message counts as read after one full second on screen",
+  "status": "implemented",
+  "acceptance": [
+    "The browser case \"an inbox row on screen for a moment is not read\" passes, and B-149's own checks pass unchanged.",
+    "2026-12-23: `web/src/seen-rows.ts`: at least half of the row on screen for one second without a break, in a visible page. The browser case fails without the fix and passes with it; it also covers a hidden tab. Home (F-130, PR #2534) takes the same file"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/seen-rows.ts",
+    "web/src/inbox-panel.ts",
+    "test/angular.browser.mjs",
+    "docs/work/records/B-597.json",
+    "docs/work/records/B-597.md",
+    "docs/work/tasks/B-597-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2538,
+      "train": 2558,
+      "commit": "bd6f059c8a828e5ccf447c670bac9b178c810d20"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2538,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

@@ -13,6 +13,7 @@ import {
 import { messages } from './i18n';
 import { keyed } from '../../src/dashboard-view.ts';
 import { actorLine, type Actor } from '../../src/actor.ts';
+import { SeenRows } from './seen-rows.ts';
 import { Session } from './session.ts';
 
 type Messages = { [K in keyof (typeof messages)['en']]: string };
@@ -31,7 +32,7 @@ interface Page<T> {
 /**
  * F-130-T17: the inbox of the simple page as its own component: its pages (/api/inbox/history) through the shared
  * Session of F-130-T01, rows keyed by id so an unchanged read leaves them in place, and B-149's read receipts: a row
- * at least half on screen in a visible page is reported read once. `reload` re-reads the first page; `failed` gives
+ * seen for a second (SeenRows, B-597) is reported read once. `reload` re-reads the first page; `failed` gives
  * the page's alert its text ('' clears it).
  */
 @Component({
@@ -59,21 +60,14 @@ export class InboxPanel {
   private revision = 0;
   /** B-149: the items already reported read, so each is reported once. */
   private readonly readReported = new Set<string>();
-  /** B-149 review: the ids of inbox items at least half on screen, from an IntersectionObserver. */
-  private readonly onScreen = new Set<string>();
-  private observer?: IntersectionObserver;
+  private readonly rows = new SeenRows((id) => this.reportRead(id));
 
   constructor() {
     effect(() => {
       this.reload();
       untracked(() => void this.read([0]));
     });
-    const report = () => this.reportRead();
-    document.addEventListener('visibilitychange', report);
-    inject(DestroyRef).onDestroy(() => {
-      document.removeEventListener('visibilitychange', report);
-      this.observer?.disconnect();
-    });
+    inject(DestroyRef).onDestroy(() => this.rows.destroy());
   }
 
   private async read(before: number[]) {
@@ -87,7 +81,9 @@ export class InboxPanel {
       this.inbox.set(keyed(this.inbox(), page.items, (i) => i.id));
       this.next.set(page.next);
       this.before.set(before);
-      afterNextRender(() => this.observe(), { injector: this.injector });
+      afterNextRender(() => this.rows.watch(document.querySelectorAll<HTMLElement>('.inbox [data-inbox-id]')), {
+        injector: this.injector,
+      });
     } catch {
       if (revision === this.revision) this.failed.emit(this.t().connectionError);
     } finally {
@@ -114,38 +110,13 @@ export class InboxPanel {
       });
   }
 
-  /** B-149 review: watch the inbox rows now in the page; the observer reports each one's first on-screen state. */
-  private observe() {
-    if (typeof IntersectionObserver === 'undefined') return;
-    this.observer ??= new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset['inboxId'];
-          if (!id) continue;
-          if (entry.isIntersecting) this.onScreen.add(id);
-          else this.onScreen.delete(id);
-        }
-        this.reportRead();
-      },
-      { threshold: 0.5 },
-    );
-    this.observer.disconnect();
-    this.onScreen.clear();
-    for (const row of document.querySelectorAll<HTMLElement>('.inbox [data-inbox-id]')) this.observer.observe(row);
-  }
-
-  /**
-   * B-149: an inbox item the owner sees counts as read, so its Telegram fallback is skipped. Only rows at least half
-   * on screen (IntersectionObserver) in a visible page; a hidden tab reports them when it becomes visible again.
-   */
-  private reportRead() {
-    if (document.visibilityState !== 'visible') return;
-    for (const item of this.inbox()) {
-      if (item.read_at || !this.onScreen.has(item.id) || this.readReported.has(item.id)) continue;
-      this.readReported.add(item.id);
-      this.session
-        .request('inbox/' + encodeURIComponent(item.id) + '/read', { method: 'POST' })
-        .catch(() => this.readReported.delete(item.id));
-    }
+  /** B-149: an inbox item the owner has seen (SeenRows) counts as read, so its Telegram fallback is skipped. */
+  private reportRead(id: string) {
+    const item = this.inbox().find((i) => i.id === id);
+    if (!item || item.read_at || this.readReported.has(id)) return;
+    this.readReported.add(id);
+    this.session
+      .request('inbox/' + encodeURIComponent(id) + '/read', { method: 'POST' })
+      .catch(() => this.readReported.delete(id));
   }
 }

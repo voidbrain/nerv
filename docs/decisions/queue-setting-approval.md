@@ -1,7 +1,7 @@
 # A queue the owner has set needs no card (F-268)
 
-Status: **decided** by the owner on 2026-12-23, in chat; the points under "Proposed" are the agent's and not yet
-confirmed. Not built: until F-268-T03 and F-268-T04 land, the queue cards work as before.
+Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
+Not built: until F-268-T03 and F-268-T04 land, the queue cards work as before.
 
 ## The owner's words
 
@@ -37,7 +37,7 @@ page ([lane approval](lane-approval.md), "An agent approving its own lane"). Wit
 queue. The code can keep out chat, models' tools, MCP calls, other bases and sandboxed jobs, which cannot read the token.
 It cannot tell a program that runs as the owner, outside the sandbox, from the owner.
 
-## Proposed, to confirm
+## Details
 
 - The admin token (the CLI, `/api/…` with the token) does not approve a queue; only a page or phone session does. A
   program that has the token can still open such a session, so this is a hurdle, not a wall.
@@ -46,7 +46,21 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - Only the changed queue is approved, not the whole saved page: the page saves every setting at each change, and an
   old page can send old values.
 - A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.
-- Queues saved before the change, a restored copy and a new main base wait for one Save.
+- Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
+- One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
+  job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
+
+## At 90% of a subscription's window
+
+The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription window": "OK but i can override".
+
+- At 90% of the five-hour window no queue on that subscription starts a job; a running one finishes. They go on by
+  themselves when the window renews. Queues on another subscription or on the API key are not touched.
+- "Go on anyway" lifts it for that subscription until the window renews. Only a page or phone session can press it; it is
+  written in the Ledger and can be taken back. No card asks for it.
+- The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).
+- When the usage cannot be read, the queues run and NERV says so once: a failed read must not stop the work.
+- Steps: F-268-T07 (service) and F-268-T08 (River).
 
 ## Rejected
 
